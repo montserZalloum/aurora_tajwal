@@ -1,5 +1,6 @@
 import { appPool } from '../../../src/platform/db/pool.js'
 import { reasonCodeId } from '../p1/keys.js'
+import { ensureReservedReasonsForExistingEntities } from '../../../src/kernel/audit/reserved-reasons.js'
 
 /**
  * The `domain = 'workflow'` reason-code vocabulary the C-1/C-2 reject modal needs
@@ -33,19 +34,26 @@ const PHASE_6_WORKFLOW_REASON_CODES: ReadonlyArray<{
 
 export async function loadWorkflowReasonCodes(): Promise<void> {
   const pool = appPool()
+  await ensureReservedReasonsForExistingEntities(pool)
   const { rows: entities } = await pool.query<{ id: string; is_default: boolean }>(
     'SELECT id, is_default FROM legal_entity ORDER BY id',
   )
   for (const entity of entities) {
     for (const reason of PHASE_6_WORKFLOW_REASON_CODES) {
+      const existingByName = await pool.query<{ id: string }>(
+        `SELECT id FROM reason_code WHERE legal_entity_id = $1 AND domain = 'workflow'
+          AND retired_at IS NULL AND lower(btrim(name_ar)) = lower(btrim($2)) LIMIT 1`,
+        [entity.id, reason.nameAr],
+      )
+      if (existingByName.rows[0]) continue
       // Preserve the original default-entity IDs referenced by existing seed readers.
       const id = reasonCodeId(entity.is_default ? reason.code : `${entity.id}:${reason.code}`)
       await pool.query(
       `INSERT INTO reason_code
-         (id, legal_entity_id, domain, code, name_ar, requires_note, requires_approval, created_by)
-       VALUES ($1, $2, 'workflow', $3, $4, $5, false, 'seed:p6')
-       ON CONFLICT (legal_entity_id, domain, code) DO NOTHING`,
-        [id, entity.id, reason.code, reason.nameAr, reason.requiresNote],
+         (id, legal_entity_id, domain, name_ar, requires_note, requires_approval, created_by)
+       VALUES ($1, $2, 'workflow', $3, $4, false, 'seed:p6')
+       ON CONFLICT DO NOTHING`,
+        [id, entity.id, reason.nameAr, reason.requiresNote],
       )
     }
   }
@@ -84,18 +92,26 @@ const PHASE_6_CLOSE_REASON_CODES: ReadonlyArray<{
 
 export async function loadCloseReasonCodes(): Promise<void> {
   const pool = appPool()
+  await ensureReservedReasonsForExistingEntities(pool)
   const { rows: entities } = await pool.query<{ id: string; is_default: boolean }>(
     'SELECT id, is_default FROM legal_entity ORDER BY id',
   )
   for (const entity of entities) {
     for (const reason of PHASE_6_CLOSE_REASON_CODES) {
+      if (reason.code === 'RC-CL1') continue
+      const existingByName = await pool.query<{ id: string }>(
+        `SELECT id FROM reason_code WHERE legal_entity_id = $1 AND domain = 'close'
+          AND retired_at IS NULL AND lower(btrim(name_ar)) = lower(btrim($2)) LIMIT 1`,
+        [entity.id, reason.nameAr],
+      )
+      if (existingByName.rows[0]) continue
       const id = reasonCodeId(entity.is_default ? reason.code : `${entity.id}:${reason.code}`)
       await pool.query(
       `INSERT INTO reason_code
-         (id, legal_entity_id, domain, code, name_ar, requires_note, requires_approval, created_by)
-       VALUES ($1, $2, 'close', $3, $4, $5, $6, 'seed:p6')
-       ON CONFLICT (legal_entity_id, domain, code) DO NOTHING`,
-        [id, entity.id, reason.code, reason.nameAr, reason.requiresNote, reason.requiresApproval],
+         (id, legal_entity_id, domain, name_ar, requires_note, requires_approval, created_by)
+       VALUES ($1, $2, 'close', $3, $4, $5, 'seed:p6')
+       ON CONFLICT DO NOTHING`,
+        [id, entity.id, reason.nameAr, reason.requiresNote, reason.requiresApproval],
       )
     }
   }

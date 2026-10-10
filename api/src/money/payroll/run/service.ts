@@ -380,39 +380,24 @@ async function classifyAndReadPayrollCoverage(
   }
 }
 
-/**
- * PD-542 owns a payroll-specific fallback reason. `reason_code` has a global
- * `(domain, code)` uniqueness constraint, so an entity that cannot claim the base code
- * gets a stable entity-suffixed code while the reason itself remains entity-scoped.
- */
+/** PD-542's reserved reason is provisioned for every legal entity by the catalogue seed. */
 async function ensureClassificationOverrideReasonCode(
   tx: Tx,
   legalEntityId: string,
 ): Promise<string> {
-  const baseCode = 'RC-P12'
-  const entityCode = `${baseCode}-${legalEntityId.slice(-8)}`
-  for (const code of [baseCode, entityCode]) {
-    const existing = await tx.query<{ id: string }>(
-      `SELECT id FROM reason_code
-        WHERE legal_entity_id = $1 AND domain = 'payroll' AND code = $2`,
-      [legalEntityId, code],
-    )
-    if (existing.rows[0]) return existing.rows[0].id
-    await tx.query(
-      `INSERT INTO reason_code
-         (id, legal_entity_id, domain, code, name_ar, requires_note, requires_approval)
-       VALUES ($1, $2, 'payroll', $3, 'احتساب الرواتب رغم نقص تصنيف أيام الدوام', true, true)
-       ON CONFLICT (legal_entity_id, domain, code) DO NOTHING`,
-      [ulid(), legalEntityId, code],
-    )
-    const after = await tx.query<{ id: string }>(
-      `SELECT id FROM reason_code
-        WHERE legal_entity_id = $1 AND domain = 'payroll' AND code = $2`,
-      [legalEntityId, code],
-    )
-    if (after.rows[0]) return after.rows[0].id
-  }
-  throw new Error(`payroll classification override: could not resolve reason for ${legalEntityId}`)
+  const { rows } = await tx.query<{ id: string }>(
+    `SELECT id FROM reason_code
+      WHERE legal_entity_id = $1 AND system_key = 'payroll.classification_override' AND retired_at IS NULL`,
+    [legalEntityId],
+  )
+  if (rows[0]) return rows[0].id
+  throw new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 409,
+    messageAr: 'سبب تجاوز نقص تصنيف أيام الرواتب غير متاح لهذا الكيان',
+    messageEn: 'the classification override reason is unavailable for this legal entity',
+    details: { legal_entity_id: legalEntityId },
+  })
 }
 
 /** Resolve an explicit override reason inside the same legal entity, or create a fallback. */

@@ -32,32 +32,42 @@ async function exceptionReasonCodes(rows: readonly ReportRow[], ctx: ScopeContex
   const ids = [...new Set(rows.map((row) => row['reason_code_id']).filter((id): id is string => typeof id === 'string'))]
   if (ids.length === 0) return new Map()
   const query = entityScoped({
-    text: `SELECT rc.id, rc.code FROM reason_code rc
+    text: `SELECT rc.id, rc.name_ar FROM reason_code rc
             WHERE rc.legal_entity_id = $1 AND rc.id = ANY($2::text[])`,
     values: [ctx.principal.legalEntityId, ids],
   }, ctx)
-  const { rows: codes } = await appPool().query<{ id: string; code: string }>(query.text, query.values)
-  return new Map(codes.map((row) => [row.id, row.code]))
+  const { rows: codes } = await appPool().query<{ id: string; name_ar: string }>(query.text, query.values)
+  return new Map(codes.map((row) => [row.id, row.name_ar]))
 }
 
-async function allExceptionReasonCodes(ctx: ScopeContext): Promise<Array<{ id: string; code: string; domain: string }>> {
+async function allExceptionReasonCodes(ctx: ScopeContext): Promise<Array<{ id: string; name_ar: string; domain: string; system_key: string | null }>> {
   const query = entityScoped({
-    text: `SELECT rc.id, rc.code, rc.domain FROM reason_code rc
+    text: `SELECT rc.id, rc.name_ar, rc.domain, rc.system_key FROM reason_code rc
             WHERE rc.legal_entity_id = $1`,
     values: [ctx.principal.legalEntityId],
   }, ctx)
-  const { rows } = await appPool().query<{ id: string; code: string; domain: string }>(query.text, query.values)
+  const { rows } = await appPool().query<{ id: string; name_ar: string; domain: string; system_key: string | null }>(query.text, query.values)
   return rows
 }
 
 async function reasonCodeIdFor(ctx: ScopeContext, value: string): Promise<string | undefined> {
   const query = entityScoped({
     text: `SELECT rc.id FROM reason_code rc
-            WHERE rc.legal_entity_id = $1 AND (rc.id = $2 OR rc.code = $2)`,
+            WHERE rc.legal_entity_id = $1 AND rc.id = $2`,
     values: [ctx.principal.legalEntityId, value],
   }, ctx)
   const { rows } = await appPool().query<{ id: string }>(query.text, query.values)
-  return rows[0]?.id
+  const id = rows[0]?.id
+  if (!id) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 422,
+      messageAr: 'اختر سبباً متاحاً من قائمة الأسباب',
+      messageEn: 'choose an available reason from the reason list',
+      details: { reason_code_id: value },
+    })
+  }
+  return id
 }
 
 function stringIds(rows: readonly ReportRow[], key: string): string[] {
@@ -113,7 +123,7 @@ async function fullSetReasonedCount(
   filters: readonly NonNullable<ReportDefinition['filters']>[],
 ): Promise<number> {
   const codes = await allExceptionReasonCodes(ctx)
-  const reasonedCodes = codes.filter((row) => row.code !== 'MIG-UNEXPLAINED')
+  const reasonedCodes = codes.filter((row) => row.system_key !== 'migration.unexplained')
   if (reasonedCodes.length === 0) return 0
   const reasonedFilter: NonNullable<ReportDefinition['filters']> = {
     any: reasonedCodes.map((row) => equalFilter('reason_code_id', row.id)),
@@ -150,7 +160,7 @@ export async function runExceptionsLedger(params: Record<string, unknown>, ctx: 
   if (unexplained === null) throw invalidFixedParams('unexplained must be true or false', { parameter: 'unexplained' })
   if (unexplained !== undefined) {
     const reasonCodes = await allExceptionReasonCodes(ctx)
-    const selected = reasonCodes.filter((row) => (row.code === 'MIG-UNEXPLAINED') === unexplained)
+    const selected = reasonCodes.filter((row) => (row.system_key === 'migration.unexplained') === unexplained)
     filters.push(selected.length === 0
       ? equalFilter('reason_code_id', '__unknown_reason_code__')
       : { any: selected.map((row) => equalFilter('reason_code_id', row.id)) })
@@ -171,6 +181,8 @@ export async function runExceptionsLedger(params: Record<string, unknown>, ctx: 
   const unreasonedCount = result.total_row_count - reasonedCount
   const reasonedPercent = decimalPercent(reasonedCount, result.total_row_count)
   const reasonCodes = await exceptionReasonCodes(result.rows, ctx)
+  const unexplainedIds = new Set((await allExceptionReasonCodes(ctx))
+    .filter((reasonCode) => reasonCode.system_key === 'migration.unexplained').map((reasonCode) => reasonCode.id))
   const personNames = await exceptionPersonNames(result.rows, ctx)
   const actorNames = await exceptionActorNames(result.rows, ctx)
   const named = result.rows.map((row) => {
@@ -182,6 +194,7 @@ export async function runExceptionsLedger(params: Record<string, unknown>, ctx: 
     return {
       ...row,
       reason_code: reasonCodes.get(String(row['reason_code_id'] ?? '')) ?? null,
+      unexplained: unexplainedIds.has(String(row['reason_code_id'] ?? '')),
       person_name_ar: typeof personId === 'string' && personId !== ''
         ? personNames.get(personId) ?? MASKED_VALUE
         : null,

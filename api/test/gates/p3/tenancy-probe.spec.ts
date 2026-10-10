@@ -586,8 +586,8 @@ describe('tenancy probes — a session in a SECOND legal entity, against the FIR
           [departmentId, second.id, siteId],
         )
         await ownerPool().query(
-          `INSERT INTO reason_code (id, legal_entity_id, domain, code, name_ar, requires_note)
-           VALUES ($1, $2, 'overtime_authorization', 'T29E2REASON', 'سبب الكيان الثاني', false)`,
+          `INSERT INTO reason_code (id, legal_entity_id, domain, name_ar, requires_note)
+           VALUES ($1, $2, 'overtime_authorization', 'سبب الكيان الثاني', false)`,
           [reasonCodeId, second.id],
         )
         // R2-006: requested_by now names a real staff user_account, and (S1) it must

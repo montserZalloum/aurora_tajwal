@@ -584,7 +584,7 @@ describe('GET /api/sync/reference-data — P3-T26 (PD-179, PD-300; sync.ts:182-3
       // unscoped `WHERE retired_at IS NULL` would ship it onto the tablet.
       const foreign = fixtureId('RSNT26FOREIGN')
       await ownerPool().query(
-        `INSERT INTO reason_code (id, legal_entity_id, domain, code, name_ar) VALUES ($1, $2, 'attendance', 'T26-FOREIGN', 'سبب الكيان الآخر')
+        `INSERT INTO reason_code (id, legal_entity_id, domain, name_ar) VALUES ($1, $2, 'attendance', 'سبب الكيان الآخر')
          ON CONFLICT DO NOTHING`,
         [foreign, second.id],
       )
@@ -599,7 +599,6 @@ describe('GET /api/sync/reference-data — P3-T26 (PD-179, PD-300; sync.ts:182-3
       expect(ids).not.toContain(foreign)
       expect(body.counts.reason_codes).toBeGreaterThanOrEqual(1)
       expect(body.reason_codes.find((row) => row.id === live)).toMatchObject({
-        code: 'T26-LIVE',
         name_ar: expect.any(String),
         applies_to: ['attendance'],
       })

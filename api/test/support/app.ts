@@ -8,6 +8,7 @@ import { configureApp } from '../../src/platform/http/bootstrap.js'
 import { SESSION_COOKIE, sessionSecret } from '../../src/platform/http/session.guard.js'
 import { PERMISSIONS } from '../authz/matrix.js'
 import { fixtureId, seedSession, seedUser } from '../fixtures/p0/index.js'
+import { ensureReservedReasons } from '../../src/kernel/audit/reserved-reasons.js'
 import { ownerPool } from '../setup.js'
 
 /**
@@ -345,6 +346,7 @@ export async function seedSecondLegalEntity(): Promise<SecondLegalEntity> {
   )
   const row = rows[0]
   if (!row) throw new Error('seedSecondLegalEntity: insert-then-read-back found no row')
+  await ensureReservedReasons(ownerPool(), row.id)
   return {
     id: row.id,
     code: row.code,
@@ -386,6 +388,12 @@ export async function seedSecondLegalEntity(): Promise<SecondLegalEntity> {
       await pool.query('DELETE FROM department WHERE legal_entity_id = $1', [entityId])
       await pool.query('DELETE FROM site WHERE legal_entity_id = $1', [entityId])
       await pool.query('DELETE FROM client WHERE legal_entity_id = $1', [entityId])
+      await pool.query(
+        `DELETE FROM suspense_balance
+          WHERE legal_entity_id = $1
+             OR reason_code_id IN (SELECT id FROM reason_code WHERE legal_entity_id = $1)`,
+        [entityId],
+      )
       await pool.query('DELETE FROM reason_code WHERE legal_entity_id = $1', [entityId])
 
       await pool.query('DELETE FROM legal_entity WHERE id = $1', [entityId])

@@ -713,7 +713,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         }}
         reasonAndNote={(
           <div className="space-y-2 border-t border-slate-200 pt-2">
-            <Field label="رمز السبب" required>
+            <Field label="السبب" required>
               <Select data-testid={TESTIDS.t3.reason} value={editReason} onChange={(e) => setEditReason(e.target.value)}>
                 <option value="">اختر السبب</option>
                 {reasonRows.map((r) => <option key={r.id} value={r.id}>{r.name_ar}</option>)}

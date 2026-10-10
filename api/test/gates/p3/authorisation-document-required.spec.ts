@@ -540,10 +540,8 @@ describe('authorisation-document-required · the end-to-end path INV-21 leaves t
         // authorisation row's, is what makes "joined" checkable rather than assumed.
         expect(found.document_name).toBe(originalName)
         expect(found.document_size_bytes).toBe(4096)
-        // Likewise `reason_code_name_ar` is joined from `reason_code`; `seedReasonCode` sets
-        // `name_ar` to the code string itself (`p0/index.ts:391-393`), so the code IS the
-        // expected Arabic name here.
-        expect(found.reason_code_name_ar).toBe('OTAUTH')
+        // `reason_code_name_ar` is joined from the human-readable fixture reason name.
+        expect(found.reason_code_name_ar).toMatch(/^سبب تجريبي لقائمة الإضافي رقم /u)
         expect(found.hours_ceiling).toBe(HOURS_CEILING)
         expect(found.consumed).toEqual({ seconds: consumedSeconds })
         // `remaining = ceiling − consumed`, via `Hours.sub`, never bare subtraction.

@@ -107,7 +107,7 @@ type OverrideListDbRow = {
   approved_by: string | null
   proposed_by_display_name: string | null
   approved_by_display_name: string | null
-  reason_code_code: string | null
+  reason_code_name_ar: string | null
   migration_id: string | null
   proposed_at: string | Date
 }
@@ -157,7 +157,7 @@ function mapOverrideListRow(row: OverrideListDbRow): PayrollOverrideRow {
     approved_by_display_name: row.approved_by_display_name,
     applied_value: appliedValueString(row.applied_value),
     money_effect: row.money_effect,
-    reason_code_code: row.reason_code_code,
+    reason_code_name_ar: row.reason_code_name_ar,
     migration_id: row.migration_id,
   }
 }
@@ -527,27 +527,49 @@ async function readNegativeNetTarget(
   }
 }
 
-async function decisionForReasonCode(tx: Tx, reasonCodeId: string): Promise<NegativeNetDecision> {
-  const { rows } = await tx.query<{ code: string }>(
-    `SELECT code FROM reason_code WHERE id = $1 AND domain = 'payroll'`,
-    [reasonCodeId],
+async function assertPayrollReason(
+  tx: Tx,
+  reasonCodeId: string,
+  legalEntityId: string,
+  decision: NegativeNetDecision,
+): Promise<void> {
+  const { rows } = await tx.query<{ id: string; system_key: string | null }>(
+    `SELECT id, system_key FROM reason_code
+      WHERE id = $1 AND legal_entity_id = $2 AND domain = 'payroll' AND retired_at IS NULL`,
+    [reasonCodeId, legalEntityId],
   )
-  const byCode: Record<string, NegativeNetDecision> = {
-    'RC-P08': 'carry_forward',
-    'RC-P09': 'employer_absorbs',
-    'RC-P10': 'documented_suspension',
-  } as const
-  const decision = rows[0] ? byCode[rows[0].code] : undefined
-  if (!decision) {
+  const reason = rows[0]
+  if (!reason) {
     throw new DomainError({
       code: DOMAIN_ERROR_CODES.ValidationFailed,
       status: 422,
-      messageAr: 'رمز السبب لا يطابق أحد قرارات صافي الراتب السالب',
-      messageEn: 'reason code must be RC-P08, RC-P09, or RC-P10 for a negative-net decision',
-      details: { reason_code_id: reasonCodeId },
+      messageAr: 'اختر سبباً متاحاً من أسباب الرواتب',
+      messageEn: 'choose an active payroll reason for this decision',
+      details: { reason_code_id: reasonCodeId, legal_entity_id: legalEntityId },
     })
   }
-  return decision
+  const expectedSystemKey = `payroll.negative_net.${decision}`
+  if (reason.system_key?.startsWith('payroll.negative_net.') && reason.system_key !== expectedSystemKey) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 422,
+      messageAr: 'اختر سبباً يوافق قرار الصافي السالب',
+      messageEn: 'choose the negative-net reason that matches the selected decision',
+      details: { reason_code_id: reasonCodeId, decision, system_key: reason.system_key },
+    })
+  }
+}
+
+function storedNegativeNetDecision(subject: Record<string, unknown>): NegativeNetDecision {
+  const decision = subject['negative_net_decision']
+  if (decision === 'carry_forward' || decision === 'employer_absorbs' || decision === 'documented_suspension') return decision
+  throw new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 409,
+    messageAr: 'قرار الصافي السالب غير محفوظ بشكل صحيح',
+    messageEn: 'negative-net override is missing a valid stored decision',
+    details: { decision },
+  })
 }
 
 /** The premium lines are pure products `hours × unit_rate × multiplier` (premiums.ts). */
@@ -1142,7 +1164,7 @@ export function createPayrollOverrideService(): PayrollOverrideService {
                         o.status, o.proposed_by, o.approved_by,
                         proposer.display_name AS proposed_by_display_name,
                         approver.display_name AS approved_by_display_name,
-                        reason.code AS reason_code_code,
+                        reason.name_ar AS reason_code_name_ar,
                         o.migration_id,
                         COALESCE(decision.applied_at, o.proposed_at) AS proposed_at
                    FROM "override" o
@@ -1212,9 +1234,22 @@ export function createPayrollOverrideService(): PayrollOverrideService {
         }
         const negativeRef = negativeNetSubject(subject)
         const negativeTarget = negativeRef ? await readNegativeNetTarget(tx, subject, writeCtx) : null
-        const negativeDecision = negativeRef
-          ? await decisionForReasonCode(tx, input.reason_code_id)
-          : null
+        if (negativeRef && !input.decision) {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.ValidationFailed,
+            status: 422,
+            messageAr: 'اختر قرار الصافي السالب',
+            messageEn: 'negative-net decision is required',
+            details: { field: 'decision' },
+          })
+        }
+        if (negativeRef) await assertPayrollReason(
+          tx,
+          input.reason_code_id,
+          negativeTarget?.legalEntityId ?? writeCtx.legalEntityId ?? '',
+          input.decision!,
+        )
+        const negativeDecision = negativeRef ? input.decision! : null
         if (negativeTarget && !negativeTarget.suspensionId && !['open', 'reopened'].includes(negativeTarget.periodStatus)) {
           throw new PeriodClosed({
             periodId: negativeTarget.periodId,
@@ -1243,7 +1278,7 @@ export function createPayrollOverrideService(): PayrollOverrideService {
           }
         }
         const override = await createOverrideService().propose({
-          subjectRef: subject,
+          subjectRef: negativeRef ? { ...subject, negative_net_decision: negativeDecision } : subject,
           computedValue: effect?.computedValue ?? {},
           appliedValue: effect?.appliedValue ?? input.applied_value,
           moneyEffect: effect?.moneyEffect ?? null,
@@ -1320,7 +1355,7 @@ export function createPayrollOverrideService(): PayrollOverrideService {
           const newLine = subject['payslip_line_new']
           let affectedSlip: SlipRow | null = null
           if (negativeRef) {
-            const decision = await decisionForReasonCode(tx, override.reason_code_id)
+            const decision = storedNegativeNetDecision(subject)
             const target = await readNegativeNetTarget(tx, subject, writeCtx)
             if (!target.suspensionId && !['open', 'reopened'].includes(target.periodStatus)) {
               throw new PeriodClosed({

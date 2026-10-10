@@ -1453,10 +1453,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {reasonCodesError !== null ? (
               <p className="text-[10px] text-red-600">{reasonCodesError}</p>
             ) : (
-              <Field label="رمز السبب" required>
+              <Field label="السبب" required>
                 <Select data-testid={TESTIDS.t1.editReason} disabled={writePending} value={effectiveReason} onChange={(e) => setDraftReason(e.target.value)}>
                   <option value="">اختر السبب</option>
-                  {reasonRows.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar} — {rc.code}</option>)}
+                  {reasonRows.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar}</option>)}
                 </Select>
               </Field>
             )}

@@ -157,7 +157,7 @@ it('posts all eight plan kinds to audited domain records and rejects invalid sou
     const plan = planById.get(row.source_ref)
     expect(plan).toBeDefined()
     if (row.source === 'opening_held') {
-      expect(row.reason).toBe('MIG-HOLD')
+      expect(row.reason).toBe('تعليق صرف قائم وقت القطع')
       expect(row.amount).toMatch(/^\d+\.\d{2}$/)
       expect(plan?.kind).toBe('suspense')
       const source = world.planInputs.find((candidate) => candidate.source_ref === plan?.source_ref)
@@ -206,7 +206,7 @@ it('posts all eight plan kinds to audited domain records and rejects invalid sou
     [transferPersonIds],
   )
   expect(transfers.rows).toHaveLength(2)
-  expect(transfers.rows.every((row) => row.decided_by === actors.posterId && row.reason === 'MIG-INFLIGHT' && row.status === 'draft')).toBe(true)
+  expect(transfers.rows.every((row) => row.decided_by === actors.posterId && row.reason === 'تحويل داخلي قائم عند تاريخ القطع' && row.status === 'draft')).toBe(true)
   expect(transfers.rows.some((row) => row.hours_seconds === 3600 && row.amount === null)).toBe(true)
   expect(transfers.rows.some((row) => row.hours_seconds === null && row.amount === '75.0000')).toBe(true)
   const advanceRows = await ownerPool().query<{ id: string; requested_amount: string; approved_amount: string | null; channel: string | null; disbursed_at: string | null; requested_at: string; reviewed_by: string | null; approved_by: string | null; recovery_status: string; opening_balance_plan_id: string; plan_entered_by: string; plan_verified_by: string; as_of_date: string }>(

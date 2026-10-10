@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import { loadPayrollReasonCodes } from '../../../db/seed/p5/reason-codes.js'
 
 /**
  * PD-571 (owner decision, 27 Sep 2026) — SS reasons and advance reasons are managed through
@@ -13,7 +14,7 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  * it, a list shows only it, and an edit or archive cannot reach an OT code by its id.
  */
 
-type ReasonRow = { id: string; code: string; name_ar: string; name_en: string | null; archived_at: string | null; usage_count: number }
+type ReasonRow = { id: string; name_ar: string; name_en: string | null; archived_at: string | null; usage_count: number }
 
 async function reasonRow(id: string): Promise<{ domain: string; name_ar: string; retired_at: Date | null } | undefined> {
   const { rows } = await ownerPool().query<{ domain: string; name_ar: string; retired_at: Date | null }>(
@@ -38,10 +39,10 @@ describe('PD-571 · SS and advance reasons are A-6 reference lists over reason_c
     const { agent } = await app.asStaff()
     const otCode = await seedReasonCode({ domain: 'overtime_authorization', code: 'PD571-OT' })
 
-    const created = await agent.post('/api/lookups/ss-reasons').send({ code: 'PD571-SS-1', name_ar: 'سبب ضمان تجريبي', name_en: null })
+    const created = await agent.post('/api/lookups/ss-reasons').send({ name_ar: 'سبب ضمان تجريبي', name_en: null })
     expect(created.status, created.text).toBe(201)
     const row = created.body as ReasonRow
-    expect(row).toMatchObject({ code: 'PD571-SS-1', name_ar: 'سبب ضمان تجريبي', archived_at: null, usage_count: 0 })
+    expect(row).toMatchObject({ name_ar: 'سبب ضمان تجريبي', archived_at: null, usage_count: 0 })
     expect((await reasonRow(row.id))?.domain).toBe('ss')
 
     const { rows: audit } = await ownerPool().query<{ action: string }>(
@@ -62,7 +63,7 @@ describe('PD-571 · SS and advance reasons are A-6 reference lists over reason_c
 
   it('b. edit, archive and unarchive work on the row and cannot reach another domain\'s code', async () => {
     const { agent } = await app.asStaff()
-    const created = await agent.post('/api/lookups/advance-reasons').send({ code: 'PD571-ADV-1', name_ar: 'سبب سلفة تجريبي', name_en: null })
+    const created = await agent.post('/api/lookups/advance-reasons').send({ name_ar: 'سبب سلفة تجريبي', name_en: null })
     expect(created.status, created.text).toBe(201)
     const id = (created.body as ReasonRow).id
 
@@ -93,7 +94,7 @@ describe('PD-571 · SS and advance reasons are A-6 reference lists over reason_c
     const crossGet = await agent.get(`/api/lookups/ss-reasons/${otCode}`)
     expect(crossGet.status, crossGet.text).toBe(404)
     const ot = await reasonRow(otCode)
-    expect(ot?.name_ar).toBe('PD571-OT2')
+    expect(ot?.name_ar).toMatch(/^سبب تجريبي لقائمة الإضافي رقم [\d,]+$/u)
     expect(ot?.retired_at).toBeNull()
 
     // The same wording fix reaches every lookup: an unknown id is a 404, never a 500.
@@ -101,21 +102,34 @@ describe('PD-571 · SS and advance reasons are A-6 reference lists over reason_c
     expect(unknownBank.status, unknownBank.text).toBe(404)
   })
 
-  it('c. a duplicate code within the domain is a 409 LookupCodeExists and writes nothing', async () => {
+  it('c. a duplicate active Arabic name within the domain is a 409 and writes nothing', async () => {
     const { agent } = await app.asStaff()
-    const first = await agent.post('/api/lookups/ss-reasons').send({ code: 'PD571-DUP', name_ar: 'أول', name_en: null })
+    const first = await agent.post('/api/lookups/ss-reasons').send({ name_ar: 'اسم مكرر', name_en: null })
     expect(first.status, first.text).toBe(201)
-    const second = await agent.post('/api/lookups/ss-reasons').send({ code: 'PD571-DUP', name_ar: 'ثانٍ', name_en: null })
+    const second = await agent.post('/api/lookups/ss-reasons').send({ name_ar: ' اسم مكرر ', name_en: null })
     expect(second.status, `a duplicate is a 409, not the generic 500 — got ${second.text}`).toBe(409)
     expect((second.body as ErrorEnvelope).code).toBe(DOMAIN_ERROR_CODES.LookupCodeExists)
-    expect((second.body as ErrorEnvelope).details?.['code']).toBe('PD571-DUP')
-    // The same code in ANOTHER reason domain is a different row (reason_code's key is (domain, code)).
-    const elsewhere = await agent.post('/api/lookups/advance-reasons').send({ code: 'PD571-DUP', name_ar: 'في السلف', name_en: null })
+    expect((second.body as ErrorEnvelope).details?.['name_ar']).toBe(' اسم مكرر ')
+    // The same name in ANOTHER reason domain remains a separate row.
+    const elsewhere = await agent.post('/api/lookups/advance-reasons').send({ name_ar: 'اسم مكرر', name_en: null })
     expect(elsewhere.status, elsewhere.text).toBe(201)
     const { rows } = await ownerPool().query<{ count: string }>(
-      `SELECT count(*)::text AS count FROM reason_code WHERE domain = 'ss' AND code = 'PD571-DUP'`,
+      `SELECT count(*)::text AS count FROM reason_code WHERE domain = 'ss' AND name_ar = 'اسم مكرر'`,
     )
     expect(rows[0]?.count).toBe('1')
+  })
+
+  it('refuses to retire a reserved system reason and leaves the row active', async () => {
+    await loadPayrollReasonCodes()
+    const { rows } = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM reason_code WHERE system_key = 'payroll.classification_override' AND retired_at IS NULL`,
+    )
+    expect(rows).toHaveLength(1)
+    const { agent } = await app.asStaff()
+    const response = await agent.post(`/api/lookups/advance-reasons/${rows[0]!.id}/archive`).send({ reason: null })
+    expect(response.status, response.text).toBe(409)
+    expect(response.body).toMatchObject({ message_ar: 'سبب يستخدمه النظام ولا يمكن إيقافه' })
+    expect((await reasonRow(rows[0]!.id))?.retired_at).toBeNull()
   })
 
   it('d. the lookup permissions gate the lists: read opens the selector, create needs lookups.lookup.create', async () => {

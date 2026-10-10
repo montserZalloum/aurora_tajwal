@@ -120,11 +120,11 @@ export async function runOcS2ActionSmoke(token: Token): Promise<void> {
     const client = required('TAJWAL_E2E_T16_RETURNED_CLIENT')
     const note = required('TAJWAL_E2E_T16_RETURNED_NOTE')
     const correctionReason = readonlyQuery(
-      "SELECT json_build_object('code', code, 'label', name_ar)::text FROM reason_code WHERE domain='attendance_correction' AND retired_at IS NULL AND requires_note=false ORDER BY code,id LIMIT 1",
+      "SELECT json_build_object('label', name_ar)::text FROM reason_code WHERE domain='attendance_correction' AND retired_at IS NULL AND requires_note=false ORDER BY name_ar,id LIMIT 1",
       { name: 'oc-s2-t16-smoke-reason', config },
     ).result.trim()
     if (!correctionReason) throw new HarnessError('CONFIGURATION', 'No active attendance correction reason is available for the T-16 smoke.')
-    const reason = JSON.parse(correctionReason) as { code: string; label: string }
+    const reason = JSON.parse(correctionReason) as { label: string }
     const name = workerName(alias)
     const scope = { date, site, department, client }
     const before = await t16.readReturnedSegments(page, { ...scope, worker: name }, { config })
@@ -183,7 +183,7 @@ export async function runOcS2ActionSmoke(token: Token): Promise<void> {
         actor: 'U-133/hr-reviewer', station: 'T-16 returned internal holder', alias, date,
         verdict: 'FAIL', class: 'harness', action: 'editReturnedSegments', mode, status: error.status ?? null,
         code: typeof payload.code === 'string' ? payload.code : '', beforeClock,
-        expectedClock, reasonCode: reason.code,
+        expectedClock, reasonName: reason.label,
         rootCause: 'The smoke write was refused; verify the selected target was typed or the planned typed interval did not touch device evidence.',
       }
       mkdirSync(path.join(config.runDir, 'data'), { recursive: true, mode: 0o700 })
@@ -208,7 +208,7 @@ export async function runOcS2ActionSmoke(token: Token): Promise<void> {
     const changes = await t16.readChanges(page, scope, { config })
     const safe = {
       actor: 'U-133/hr-reviewer', station: 'T-16 returned internal holder', alias, date, status: result.status, segmentCount: segments.length, mode,
-      beforeClock, expectedClock, afterClock, persisted, deviceEvidenceUnchanged, reasonCode: reason.code,
+      beforeClock, expectedClock, afterClock, persisted, deviceEvidenceUnchanged, reasonName: reason.label,
       typedSegmentsBefore: typedBefore.map(({ origin, ...segment }) => ({ origin, in_at: segment.in_at, out_at: segment.out_at })),
       expectedTypedSegments: segments,
       effectiveSegmentsAfter: activeAfter, supersededTypedSegmentCount: persistedAfter.filter((segment) =>

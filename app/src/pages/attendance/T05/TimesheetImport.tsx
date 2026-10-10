@@ -31,7 +31,7 @@ const FIELD_OPTIONS: Array<{ field: TimesheetImportField; label: string }> = [
   { field: 'out', label: 'خروج' },
   { field: 'out_date', label: 'تاريخ الخروج' },
   { field: 'ends_next_day', label: 'ينتهي في اليوم التالي' },
-  { field: 'reason_code', label: 'رمز السبب' },
+  { field: 'reason_code', label: 'السبب' },
   { field: 'note', label: 'ملاحظة' },
 ]
 
@@ -188,7 +188,7 @@ export default function T05TimesheetImport() {
           <Field label="سبب الإدخال الافتراضي" required>
             <Select data-testid="t5-timesheet-reason" value={reasonCodeId} onChange={(event) => setSelectedReasonCodeId(event.target.value)}>
               <option value="">اختر السبب</option>
-              {reasons.map((reason) => <option key={reason.id} value={reason.id}>{reason.name_ar} · {reason.code}</option>)}
+              {reasons.map((reason) => <option key={reason.id} value={reason.id}>{reason.name_ar}</option>)}
             </Select>
           </Field>
           <Field label="ملاحظة افتراضية" hint="تُستخدم إذا لم ترد ملاحظة في الصف">

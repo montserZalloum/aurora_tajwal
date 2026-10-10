@@ -157,7 +157,7 @@ it('scopes financial-account, exceptions, reconciliation and override void reads
     await createOpeningBalancePostingService().post(posted.batchId, migrationWriteContext(actors.posterId))
 
     const reasonCodeId = world.reasonCodeIds['MIG-UNEXPLAINED']
-    const sourceRow = world.overrideRegister.find((row) => row.reason_code === 'MIG-UNEXPLAINED')
+    const sourceRow = world.overrideRegister.find((row) => row.kind === 'unexplained')
     if (!reasonCodeId || !sourceRow) throw new Error('synthetic MIG-UNEXPLAINED subject is missing')
     const overrides = createOverrideService()
     const aProposal = await overrides.propose({

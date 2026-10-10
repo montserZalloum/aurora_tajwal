@@ -191,8 +191,8 @@ describe('P3-T28 · overtime revoke and unauthorised routes (PD-179, PD-343)', (
     try {
       await ownerPool().query(
         `INSERT INTO reason_code
-           (id, legal_entity_id, domain, code, name_ar, requires_note)
-         VALUES ($1, $2, 'attendance', 'P3T28E2REVOKE', 'سبب من الكيان الثاني', false)`,
+           (id, legal_entity_id, domain, name_ar, requires_note)
+         VALUES ($1, $2, 'attendance', 'سبب من الكيان الثاني', false)`,
         [foreignReasonCodeId, second.id],
       )
       const { agent } = await app.asStaff()

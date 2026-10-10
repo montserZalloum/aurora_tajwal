@@ -44,6 +44,7 @@ export const proposeOverrideSchema = z.strictObject({
   subject: overrideSubjectSchema,
   applied_value: z.string(),
   reason_code_id: id,
+  decision: z.enum(['carry_forward', 'employer_absorbs', 'documented_suspension']).optional(),
   note: z.string().max(1000).nullable().default(null),
 })
 export type ProposeOverrideInput = z.infer<typeof proposeOverrideSchema>
@@ -82,7 +83,7 @@ export const payrollOverrideRowSchema = z.strictObject({
   applied_value: z.string(),
   money_effect: moneyString.nullable(),
   /** Present on the payroll reader so a P-4 BR-9e row can name its decision. */
-  reason_code_code: z.string().nullable().optional(),
+  reason_code_name_ar: z.string().nullable().optional(),
   /**
    * The standing-register migration this override came from (R-16, W3-9); NULL/absent on
    * an ordinary override. It is the handle the A-24 panel's second-hand approve names

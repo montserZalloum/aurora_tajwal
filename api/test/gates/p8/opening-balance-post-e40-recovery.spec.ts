@@ -119,7 +119,7 @@ it('posts E40 opening balance with the migrated runtime reason code and recovers
   expect(asOfRow.rows[0]).toEqual({ as_of_date: AS_OF, status: 'posted' })
 
   const reasonCode = await ownerPool().query<{ id: string }>(
-    `SELECT id FROM reason_code WHERE legal_entity_id = default_legal_entity_id() AND domain = 'migration' AND code = 'MIG-OPENING-POST' AND retired_at IS NULL`,
+    `SELECT id FROM reason_code WHERE legal_entity_id = default_legal_entity_id() AND system_key = 'migration.opening_post' AND retired_at IS NULL`,
   )
   expect(reasonCode.rows).toHaveLength(1)
   const batchAudit = await ownerPool().query<{ before_status: string; after_status: string; reason_code_id: string | null }>(

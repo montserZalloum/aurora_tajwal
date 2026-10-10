@@ -985,7 +985,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Field>
         <Field label="سبب التأجيل" required hint={reasonCodesQuery.isPending ? 'جارٍ تحميل رموز السبب…' : undefined}>
           <Select data-testid={TESTIDS.t7.deferReason} value={deferReasonEffective} onChange={(e) => setDeferReason(e.target.value)}>
-            {reasonCodes.map((r) => <option key={r.id} value={r.id}>{r.name_ar} — {r.code}</option>)}
+            {reasonCodes.map((r) => <option key={r.id} value={r.id}>{r.name_ar}</option>)}
           </Select>
         </Field>
         <Field label="ملاحظة (اختياري)">

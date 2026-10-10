@@ -452,7 +452,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </Select>
             </Field>
 
-            <Field label="رمز السبب" required refId="REASON_CODES">
+            <Field label="السبب" required refId="REASON_CODES">
               <Select data-testid={TESTIDS.t8.reason} className="min-h-[44px] text-sm" value={reasonCode} disabled={!contractId} onChange={(e) => setReasonCode(e.target.value)}>
                 <option value="">— اختر السبب —</option>
                 {reasonRows.map((r) => <option key={r.id} value={r.id}>{r.name_ar}{r.requires_note ? ' (يتطلب ملاحظة)' : ''}</option>)}

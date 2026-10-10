@@ -182,7 +182,7 @@ describe('T-6 manual punch repair', () => {
       pairing_method: 'manual_completion',
       in_event_id: inPunch.id,
       out_event_id: null,
-      reason_code: reasonCode,
+      reason_code: expect.stringMatching(/^سبب تجريبي لقائمة تصحيح الدوام رقم /u),
       created_by: userAccountId,
     })
     expect(result.pair.created_by_name_ar).toBeTruthy()
@@ -261,7 +261,7 @@ describe('T-6 manual punch repair', () => {
 
     const read = await agent.get(`/api/punches?person=${world.person.id}&date=${DAY}&include_cleaned=true`)
     expect(read.status, read.text).toBe(200)
-    expect(read.body.pairs[0]).toMatchObject({ reason_code: reasonCode, created_by_name_ar: expect.any(String) })
+    expect(read.body.pairs[0]).toMatchObject({ reason_code: expect.stringMatching(/^سبب تجريبي لقائمة تصحيح الدوام رقم /u), created_by_name_ar: expect.any(String) })
   })
 
   it('completes a missing IN from a typed time and resolves an orphan_out item', async () => {

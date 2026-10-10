@@ -501,7 +501,9 @@ describe('P-2 records the BR-9e decision as an override proposal', () => {
           ...['RC-P08', 'RC-P09', 'RC-P10'].map((code) => ({
             id: code,
             domain: 'payroll',
-            code,
+            system_key: code === 'RC-P08' ? 'payroll.negative_net.carry_forward'
+              : code === 'RC-P09' ? 'payroll.negative_net.employer_absorbs'
+                : 'payroll.negative_net.documented_suspension',
             name_ar: code === 'RC-P08' ? 'ترحيل' : code === 'RC-P09' ? 'تتحمله الشركة' : 'تعليق موثّق',
             name_en: null,
             requires_note: true,
@@ -523,6 +525,16 @@ describe('P-2 records the BR-9e decision as an override proposal', () => {
     expect(await screen.findByTestId(TESTIDS.p2.negativeNetDecisionDialog)).toBeTruthy()
     expect(screen.getByTestId(TESTIDS.p2.negativeNetNote)).toBeTruthy()
     expect(screen.getByTestId(TESTIDS.p2.negativeNetEffect)).toBeTruthy()
+    const decision = screen.getByTestId(TESTIDS.p2.negativeNetChoice) as HTMLSelectElement
+    const proposal = screen.getByTestId(TESTIDS.p2.negativeNetPropose) as HTMLButtonElement
+    expect(decision.value).toBe('')
+    expect(decision.options[0]?.textContent).toBe('اختر القرار…')
+    expect(proposal.disabled).toBe(true)
+
+    fireEvent.change(decision, { target: { value: 'carry_forward' } })
+    await waitFor(() => expect((screen.getByTestId(TESTIDS.p2.negativeNetReason) as HTMLSelectElement).options.length).toBe(2))
+    expect(screen.getByTestId(TESTIDS.p2.negativeNetReason).textContent).not.toContain('تتحمله الشركة')
+    expect(screen.getByTestId(TESTIDS.p2.negativeNetReason).textContent).not.toContain('تعليق موثّق')
   })
 
   it('shows the stale-decision notice with approved and current amounts', async () => {

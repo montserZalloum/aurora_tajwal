@@ -218,7 +218,7 @@ export default function MidnightPhChoice({
             </div>
 
             <Field
-              label="رمز السبب"
+              label="السبب"
               required
               hint={reasonCodesQuery.isPending ? 'جارٍ تحميل رموز السبب…' : undefined}
             >
@@ -230,7 +230,7 @@ export default function MidnightPhChoice({
               >
                 {reasonCodes.map((reason) => (
                   <option key={reason.id} value={reason.id}>
-                    {reason.name_ar} — {reason.code}
+                    {reason.name_ar}
                   </option>
                 ))}
               </Select>

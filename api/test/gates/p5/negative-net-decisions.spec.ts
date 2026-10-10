@@ -51,18 +51,19 @@ async function seedExactNegativeMonth() {
   return { month, period, sourceNet: rows[0]!.net }
 }
 
-async function appliedDecision(personId: string, periodRef: string, amount: string, code: string) {
+async function appliedDecision(personId: string, periodRef: string, amount: string, decision: 'carry_forward' | 'employer_absorbs' | 'documented_suspension') {
   const { rows } = await ownerPool().query<{ id: string }>(
-    `SELECT id FROM reason_code WHERE code = $1 AND domain = 'payroll'`,
-    [code],
+    `SELECT id FROM reason_code WHERE system_key = $1 AND domain = 'payroll'`,
+    [`payroll.negative_net.${decision}`],
   )
   const reason = rows[0]
-  if (!reason) throw new Error(`missing seeded reason ${code}`)
+  if (!reason) throw new Error(`missing seeded reason for ${decision}`)
   const overrides = createPayrollOverrideService()
   const proposal = await overrides.propose({
     subject: { person_id: personId, period_ref: periodRef },
     applied_value: amount,
     reason_code_id: reason.id,
+    decision,
     note: 'قرار مسبب للصافي السالب',
   }, CTX)
   await overrides.approve(proposal.id, { ...CTX, actorId: 'p5-negative-net-independent-approver' })
@@ -79,7 +80,7 @@ async function changeRegisteredWage(personId: string, delta: string): Promise<vo
 
 async function voidAppliedDecision(overrideId: string): Promise<void> {
   const { rows } = await ownerPool().query<{ id: string }>(
-    `SELECT id FROM reason_code WHERE code = 'RC-P11' AND domain = 'payroll'`,
+      `SELECT id FROM reason_code WHERE name_ar = 'تجاوز يدوي لسطر قسيمة' AND domain = 'payroll'`,
   )
   const reason = rows[0]
   if (!reason) throw new Error('missing seeded payroll void reason RC-P11')
@@ -105,7 +106,27 @@ function readContext(legalEntityId: string, asOf: string): ScopeContext {
 }
 
 describe('p5 gate · BR-9e negative-net decisions', () => {
-  it.each(DECISIONS)('$decision is an approved override that clears INV-12 on the next run', async ({ reasonCode, code, slipStatus, lineType }) => {
+  it('refuses a reserved reason whose decision key contradicts the chosen decision', async () => {
+    const { month } = await seedExactNegativeMonth()
+    const { rows } = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM reason_code WHERE legal_entity_id = $1 AND system_key = 'payroll.negative_net.carry_forward'`,
+      [month.org.legalEntityId],
+    )
+    expect(rows).toHaveLength(1)
+    await expect(createPayrollOverrideService().propose({
+      subject: { person_id: month.person.id, period_ref: P5_PERIOD_MAY },
+      applied_value: '59.6200',
+      reason_code_id: rows[0]!.id,
+      decision: 'employer_absorbs',
+      note: 'اختبار تطابق السبب والقرار',
+    }, CTX)).rejects.toMatchObject({
+      code: 'ValidationFailed',
+      status: 422,
+      messageAr: 'اختر سبباً يوافق قرار الصافي السالب',
+    })
+  })
+
+  it.each(DECISIONS)('$decision is an approved override that clears INV-12 on the next run', async ({ reasonCode: _reasonCode, code, slipStatus, lineType }) => {
     await seedPayrollRuleLayer()
     await loadPayrollReasonCodes()
     const month = await seedPayrollMonthFixture({
@@ -132,16 +153,17 @@ describe('p5 gate · BR-9e negative-net decisions', () => {
     expect(Number(sourceNet), 'the source run must reach INV-12 with a negative summed net').toBeLessThan(0)
 
     const { rows: reasonRows } = await ownerPool().query<{ id: string }>(
-      `SELECT id FROM reason_code WHERE code = $1 AND domain = 'payroll'`,
-      [reasonCode],
+      `SELECT id FROM reason_code WHERE system_key = $1 AND domain = 'payroll'`,
+      [`payroll.negative_net.${code}`],
     )
-    expect(reasonRows, `${reasonCode} is seeded as a required payroll reason`).toHaveLength(1)
+    expect(reasonRows, `${_reasonCode} is seeded as a required payroll reason`).toHaveLength(1)
     const overrides = createPayrollOverrideService()
     const proposal = await overrides.propose(
       {
         subject: { person_id: month.person.id, period_ref: P5_PERIOD_MAY },
         applied_value: sourceNet.slice(1),
         reason_code_id: reasonRows[0]!.id,
+        decision: code,
         note: 'قرار مسبب لحسم صافي الشهر',
       },
       CTX,
@@ -149,6 +171,11 @@ describe('p5 gate · BR-9e negative-net decisions', () => {
     await expect(overrides.approve(proposal.id, CTX), 'same-actor approval remains refused').rejects.toMatchObject({ code: 'SameActor' })
     await overrides.approve(proposal.id, { ...CTX, actorId: 'p5-negative-net-decision-approver' })
     await overrides.apply(proposal.id, CTX)
+    const { rows: storedDecisionRows } = await ownerPool().query<{ decision: string | null }>(
+      `SELECT subject_ref->>'negative_net_decision' AS decision FROM "override" WHERE id = $1`,
+      [proposal.id],
+    )
+    expect(storedDecisionRows[0]?.decision).toBe(code)
 
     const { rows: queueRows } = await ownerPool().query<{
       status: string
@@ -238,7 +265,7 @@ describe('p5 gate · BR-9e negative-net decisions', () => {
 
   it('carries exactly −59.6200 into June once even when both months are re-run', async () => {
     const { month, period, sourceNet } = await seedExactNegativeMonth()
-    const overrideId = await appliedDecision(month.person.id, P5_PERIOD_MAY, sourceNet.slice(1), 'RC-P08')
+    const overrideId = await appliedDecision(month.person.id, P5_PERIOD_MAY, sourceNet.slice(1), 'carry_forward')
     const runs = createPayrollRunService()
     await runs.start({ accounting_period_id: period.id, version_kind: 'payment' }, CTX)
     const mayRerun = await runs.start({ accounting_period_id: period.id, version_kind: 'payment' }, CTX)
@@ -299,13 +326,14 @@ describe('p5 gate · BR-9e negative-net decisions', () => {
     const { month, sourceNet } = await seedExactNegativeMonth()
     await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: '2026-06', status: 'closed' })
     const { rows: reasonRows } = await ownerPool().query<{ id: string }>(
-      `SELECT id FROM reason_code WHERE code = 'RC-P08' AND domain = 'payroll'`,
+      `SELECT id FROM reason_code WHERE system_key = 'payroll.negative_net.carry_forward' AND domain = 'payroll'`,
     )
     const overrides = createPayrollOverrideService()
     const proposal = await overrides.propose({
       subject: { person_id: month.person.id, period_ref: P5_PERIOD_MAY },
       applied_value: sourceNet.slice(1),
       reason_code_id: reasonRows[0]!.id,
+      decision: 'carry_forward',
       note: 'ترحيل مسبب للصافي السالب',
     }, CTX)
     await overrides.approve(proposal.id, { ...CTX, actorId: 'p5-negative-net-independent-approver' })
@@ -320,7 +348,7 @@ describe('p5 gate · BR-9e negative-net decisions', () => {
 
   it('records employer absorption as a company cost and creates no next-month deduction', async () => {
     const { month, period, sourceNet } = await seedExactNegativeMonth()
-    await appliedDecision(month.person.id, P5_PERIOD_MAY, sourceNet.slice(1), 'RC-P09')
+    await appliedDecision(month.person.id, P5_PERIOD_MAY, sourceNet.slice(1), 'employer_absorbs')
     const runs = createPayrollRunService()
     const may = await runs.start({ accounting_period_id: period.id, version_kind: 'payment' }, CTX)
     const { rows: costLines } = await ownerPool().query<{ line_type: string; amount: string; is_override: boolean }>(
@@ -359,7 +387,7 @@ describe('p5 gate · BR-9e negative-net decisions', () => {
 
   it('suspends without a money line, stays visible, closes, then carries to the next open month', async () => {
     const { month, period, sourceNet } = await seedExactNegativeMonth()
-    await appliedDecision(month.person.id, P5_PERIOD_MAY, sourceNet.slice(1), 'RC-P10')
+    await appliedDecision(month.person.id, P5_PERIOD_MAY, sourceNet.slice(1), 'documented_suspension')
     const runs = createPayrollRunService()
     const suspendedRun = await runs.start({ accounting_period_id: period.id, version_kind: 'payment' }, CTX)
     const { rows: suspended } = await ownerPool().query<{
@@ -396,7 +424,7 @@ describe('p5 gate · BR-9e negative-net decisions', () => {
       .resolves.toMatchObject({ status: 'closed' })
 
     await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: '2026-06', status: 'closed' })
-    const carryId = await appliedDecision(month.person.id, P5_PERIOD_MAY, sourceNet.slice(1), 'RC-P08')
+    const carryId = await appliedDecision(month.person.id, P5_PERIOD_MAY, sourceNet.slice(1), 'carry_forward')
     const { rows: carryDecision } = await ownerPool().query<{ target_period: string | null }>(
       `SELECT target_period::text FROM payroll_negative_net_decision WHERE override_id = $1`,
       [carryId],
@@ -426,7 +454,7 @@ describe('p5 gate · BR-9e negative-net decisions', () => {
 
   it('marks a carry decision stale when the rerun net is −40.0000 and opens a fresh halt', async () => {
     const { month, period, sourceNet } = await seedExactNegativeMonth()
-    const overrideId = await appliedDecision(month.person.id, P5_PERIOD_MAY, sourceNet.slice(1), 'RC-P08')
+    const overrideId = await appliedDecision(month.person.id, P5_PERIOD_MAY, sourceNet.slice(1), 'carry_forward')
     await changeRegisteredWage(month.person.id, '-261.6000')
 
     const runs = createPayrollRunService()
@@ -501,7 +529,7 @@ describe('p5 gate · BR-9e negative-net decisions', () => {
 
   it('pays the current +10.0000 normally and retires the stale carry decision', async () => {
     const { month, period, sourceNet } = await seedExactNegativeMonth()
-    const overrideId = await appliedDecision(month.person.id, P5_PERIOD_MAY, sourceNet.slice(1), 'RC-P08')
+    const overrideId = await appliedDecision(month.person.id, P5_PERIOD_MAY, sourceNet.slice(1), 'carry_forward')
     await changeRegisteredWage(month.person.id, '-928.2667')
 
     const rerun = await createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'payment' }, CTX)
@@ -529,7 +557,7 @@ describe('p5 gate · BR-9e negative-net decisions', () => {
 
   it('does not replay stale employer absorption against a changed −40.0000 net', async () => {
     const { month, period, sourceNet } = await seedExactNegativeMonth()
-    const overrideId = await appliedDecision(month.person.id, P5_PERIOD_MAY, sourceNet.slice(1), 'RC-P09')
+    const overrideId = await appliedDecision(month.person.id, P5_PERIOD_MAY, sourceNet.slice(1), 'employer_absorbs')
     await changeRegisteredWage(month.person.id, '-261.6000')
 
     const rerun = await createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'payment' }, CTX)
@@ -550,7 +578,7 @@ describe('p5 gate · BR-9e negative-net decisions', () => {
 
   it('cancels a stale suspension and re-halts the changed −40.0000 net', async () => {
     const { month, period, sourceNet } = await seedExactNegativeMonth()
-    const overrideId = await appliedDecision(month.person.id, P5_PERIOD_MAY, sourceNet.slice(1), 'RC-P10')
+    const overrideId = await appliedDecision(month.person.id, P5_PERIOD_MAY, sourceNet.slice(1), 'documented_suspension')
     await changeRegisteredWage(month.person.id, '-261.6000')
 
     const rerun = await createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'payment' }, CTX)
@@ -572,7 +600,7 @@ describe('p5 gate · BR-9e negative-net decisions', () => {
 
   it('voiding an applied carry cancels the obligation and lets the source rerun halt again', async () => {
     const { month, period, sourceNet } = await seedExactNegativeMonth()
-    const overrideId = await appliedDecision(month.person.id, P5_PERIOD_MAY, sourceNet.slice(1), 'RC-P08')
+    const overrideId = await appliedDecision(month.person.id, P5_PERIOD_MAY, sourceNet.slice(1), 'carry_forward')
     await voidAppliedDecision(overrideId)
 
     const rerun = await createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'payment' }, CTX)
@@ -602,7 +630,7 @@ describe('p5 gate · BR-9e negative-net decisions', () => {
 
   it('refuses to void an applied carry after its target month is closed', async () => {
     const { month, sourceNet } = await seedExactNegativeMonth()
-    const overrideId = await appliedDecision(month.person.id, P5_PERIOD_MAY, sourceNet.slice(1), 'RC-P08')
+    const overrideId = await appliedDecision(month.person.id, P5_PERIOD_MAY, sourceNet.slice(1), 'carry_forward')
     await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: '2026-06', status: 'closed' })
 
     await expect(voidAppliedDecision(overrideId), 'a closed target month preserves the carry decision')
@@ -618,7 +646,7 @@ describe('p5 gate · BR-9e negative-net decisions', () => {
 
   it('refuses to void an applied carry after a completed target payment run consumed it', async () => {
     const { month, sourceNet } = await seedExactNegativeMonth()
-    const overrideId = await appliedDecision(month.person.id, P5_PERIOD_MAY, sourceNet.slice(1), 'RC-P08')
+    const overrideId = await appliedDecision(month.person.id, P5_PERIOD_MAY, sourceNet.slice(1), 'carry_forward')
     await changeRegisteredWage(month.person.id, '-1925.7026')
     const june = await seedPayrollMonthFixture({
       period: '2026-06', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000',
@@ -719,7 +747,7 @@ describe('p5 gate · BR-9e negative-net decisions', () => {
     )
     expect(firstPosting[0]).toEqual({ payroll_run_id: first.run_id, amount: '250.0000' })
 
-    await appliedDecision(negative.person.id, P5_PERIOD_MAY, negativeSlip[0]!.net.slice(1), 'RC-P08')
+    await appliedDecision(negative.person.id, P5_PERIOD_MAY, negativeSlip[0]!.net.slice(1), 'carry_forward')
     const retry = await runs.start({ accounting_period_id: period.id, version_kind: 'payment' }, CTX)
     const { rows: retryLines } = await ownerPool().query<{ count: string; amount: string }>(
       `SELECT count(*)::text AS count, COALESCE(sum(l.amount), 0)::text AS amount

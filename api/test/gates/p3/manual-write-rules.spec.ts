@@ -287,7 +287,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     )
     expect(createAudits[0]).toMatchObject({
       actor_id: userAccountId,
-      reason: 'MAA_FULL_DAY',
+      reason: expect.stringMatching(/^سبب تجريبي لقائمة تصحيح الدوام رقم /u),
       reason_code_id: reasonCodeId,
       before: null,
     })
@@ -340,7 +340,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     )
     expect(adjustAudits[0]).toMatchObject({
       actor_id: userAccountId,
-      reason: 'MAA_FULL_DAY',
+      reason: expect.stringMatching(/^سبب تجريبي لقائمة تصحيح الدوام رقم /u),
       reason_code_id: reasonCodeId,
     })
     expect(adjustAudits[0]?.before).toBeTruthy()
@@ -971,7 +971,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
         WHERE entity_type = 'attendance_record' AND entity_id = $1 AND action = 'create'`,
       [createdId],
     )
-    expect(auditRows[0]).toMatchObject({ reason_code_id: reasonCodeId, reason: 'MAA_PASTE_BLOCK' })
+    expect(auditRows[0]).toMatchObject({ reason_code_id: reasonCodeId, reason: expect.stringMatching(/^سبب تجريبي لقائمة تصحيح الدوام رقم /u) })
     expect(auditRows[0]?.after.channel).toBe('paste')
 
     const closedContract = await seedContractFixture({ n: 2 })

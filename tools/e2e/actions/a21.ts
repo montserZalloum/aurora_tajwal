@@ -14,13 +14,12 @@ export async function listReasonCodes(page: ActionPage, input: { domain?: string
   })
 }
 
-export async function addReasonCode(page: ActionPage, input: { domain: string; code: string; nameAr: string; nameEn?: string; requiresNote?: boolean; requiresApproval?: boolean }, opts: ActionOptions = {}) {
+export async function addReasonCode(page: ActionPage, input: { domain: string; nameAr: string; nameEn?: string; requiresNote?: boolean; requiresApproval?: boolean }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-21', 'addReasonCode', opts, async () => {
     await page.getByTestId('a21-add-reason').click()
     const dialog = page.getByTestId('dialog-create-reason-code')
     await dialog.waitFor({ state: 'visible' })
     await dialog.getByTestId('a21-domain').selectOption(input.domain)
-    await dialog.getByTestId('a21-code').fill(input.code)
     await dialog.getByTestId('a21-name-ar').fill(input.nameAr)
     if (input.nameEn) await dialog.getByTestId('a21-name-en').fill(input.nameEn)
     if (input.requiresNote) await dialog.getByTestId('a21-requires-note').check()

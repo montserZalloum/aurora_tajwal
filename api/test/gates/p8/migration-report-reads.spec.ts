@@ -23,7 +23,7 @@ it('GET exceptions-ledger?unexplained=true reads the six MIG-UNEXPLAINED ledger 
   const actors = await seedMigrationActors()
   const unexplainedCode = world.reasonCodeIds['MIG-UNEXPLAINED']
   if (!unexplainedCode) throw new Error('synthetic unexplained reason code missing')
-  const rows = world.overrideRegister.filter((row) => row.reason_code === 'MIG-UNEXPLAINED')
+  const rows = world.overrideRegister.filter((row) => row.kind === 'unexplained')
   expect(rows).toHaveLength(6)
   const overrides = createOverrideService()
   const ids: string[] = []
@@ -51,7 +51,7 @@ it('GET exceptions-ledger?unexplained=true reads the six MIG-UNEXPLAINED ledger 
     const response = await staff.agent.get('/api/reports/exceptions-ledger?unexplained=true')
     expect(response.status).toBe(200)
     expect(response.body.rows).toHaveLength(6)
-    expect(response.body.rows.every((row: Record<string, unknown>) => row.reason_code === 'MIG-UNEXPLAINED')).toBe(true)
+    expect(response.body.rows.every((row: Record<string, unknown>) => row.reason_code === 'تجاوز قائم بلا تفسير موثق')).toBe(true)
     expect(response.body.rows.every((row: Record<string, unknown>) => row.actor_id && row.subject_ref && row.delta !== undefined)).toBe(true)
   } finally {
     await app.close()

@@ -105,7 +105,7 @@ describe('PD-571 · an OT authorisation takes only a live A-21 overtime reason',
       expect(refused.status, refused.text).toBe(422)
       expect((refused.body as ErrorEnvelope).details?.['lookup_kind']).toBe(domain === 'ss' ? 'ss-reasons' : 'advance-reasons')
     }
-    const { rows } = await ownerPool().query<{ n: string }>("SELECT count(*)::text AS n FROM reason_code WHERE code = 'PD571VIAA21'")
+    const { rows } = await ownerPool().query<{ n: string }>("SELECT count(*)::text AS n FROM reason_code WHERE name_ar = 'لا يُحفظ'")
     expect(rows[0]?.n).toBe('0')
   })
 

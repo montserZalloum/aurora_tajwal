@@ -20,7 +20,7 @@ import { createTestApp, seedSecondLegalEntity, type SecondLegalEntity, type Test
  * `requestScope(req).principal.legalEntityId` (`escalation.controller.ts:56`).
  *
  * RED FOR THE RIGHT REASON. Without the predicate, case 1's list returns the second
- * entity's row too, so `rows` and `total_row_count` are 2 where the spec pins 1 — never a
+ * entity's row too, so `rows` and `total_row_count` include that extra row — never a
  * fixture error or a 404 route gap (the route is already registered). Case 2 is the
  * POSITIVE CONTROL: the row IS there, visible to a session of its own entity — so case 1
  * is about scoping, not about a row that never landed.
@@ -32,7 +32,7 @@ import { createTestApp, seedSecondLegalEntity, type SecondLegalEntity, type Test
  */
 
 type ListResponse<T> = { rows: T[]; total_row_count: number; totals: Record<string, unknown> }
-type ReasonCodeRow = { id: string; domain: string; code: string; retired_at: string | null }
+type ReasonCodeRow = { id: string; domain: string; system_key: string | null; retired_at: string | null }
 
 function listOf(res: { status: number; text: string; body: unknown }): ListResponse<ReasonCodeRow> {
   expect(res.status, res.text).toBe(200)
@@ -51,11 +51,11 @@ afterAll(async () => {
 
 /** The second entity's code, written directly (a fixture may create the subject): the
  *  column default would otherwise put it in the FIRST entity. */
-async function seedForeignReasonCode(entityId: string, id: string, code: string): Promise<string> {
+async function seedForeignReasonCode(entityId: string, id: string, _code: string): Promise<string> {
   await ownerPool().query(
-    `INSERT INTO reason_code (id, legal_entity_id, domain, code, name_ar, requires_note)
-     VALUES ($1, $2, 'payroll', $3, 'سبب من الكيان الثاني', false)`,
-    [id, entityId, code],
+    `INSERT INTO reason_code (id, legal_entity_id, domain, name_ar, requires_note)
+     VALUES ($1, $2, 'payroll', $3, false)`,
+    [id, entityId, 'سبب من الكيان الثاني'],
   )
   return id
 }
@@ -101,7 +101,7 @@ describe('P6-FIX-07 — GET /api/reason-codes is scoped to the caller\'s legal e
       expect(
         res.total_row_count,
         'total_row_count must count the caller entity\'s rows only (INV-9)',
-      ).toBe(1)
+      ).toBe(5)
     } finally {
       await second.cleanup()
     }
@@ -119,7 +119,7 @@ describe('P6-FIX-07 — GET /api/reason-codes is scoped to the caller\'s legal e
 
       expect(res.rows.map((row) => row.id), JSON.stringify(res.rows)).toContain(foreignId)
       expect(res.rows.map((row) => row.id), 'the first entity\'s code must not leak the other way').not.toContain(ownId)
-      expect(res.total_row_count).toBe(1)
+      expect(res.total_row_count).toBe(5)
     } finally {
       await second.cleanup()
     }

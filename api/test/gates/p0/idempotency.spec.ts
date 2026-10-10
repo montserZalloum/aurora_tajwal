@@ -35,7 +35,6 @@ const KEY = '01JAHDEMPTNCYKEYGATE000001'
 
 const REASON_CODE = {
   domain: 'payroll',
-  code: 'MANUAL_ADJ',
   name_ar: 'تعديل يدوي',
   requires_note: true,
 }
@@ -62,10 +61,10 @@ async function postReasonCode(
   return await agent.post('/api/reason-codes').set('Idempotency-Key', key).send(body)
 }
 
-async function reasonCodeCount(code: string): Promise<number> {
+async function reasonCodeCount(nameAr: string): Promise<number> {
   const { rows } = await ownerPool().query<{ count: string }>(
-    'SELECT count(*)::text AS count FROM reason_code WHERE code = $1',
-    [code],
+    'SELECT count(*)::text AS count FROM reason_code WHERE name_ar = $1',
+    [nameAr],
   )
   return Number(rows[0]?.count ?? '0')
 }
@@ -110,7 +109,7 @@ describe('phase-0 gate · Idempotency-Key', () => {
     expect(replay.status).toBe(first.status)
     expect(replay.body).toEqual(first.body)
 
-    expect(await reasonCodeCount(REASON_CODE.code), 'one key, one row').toBe(1)
+    expect(await reasonCodeCount(REASON_CODE.name_ar), 'one key, one row').toBe(1)
   })
 
   it('claims the key against the actor and stores the response on it', async () => {
@@ -141,7 +140,8 @@ describe('phase-0 gate · Idempotency-Key', () => {
     const first = await postReasonCode(agent, KEY, REASON_CODE)
     expect(first.status, first.text).toBe(201)
 
-    const conflicting = await postReasonCode(agent, KEY, { ...REASON_CODE, code: 'OTHER_ADJ' })
+    const conflictingName = 'سبب مختلف'
+    const conflicting = await postReasonCode(agent, KEY, { ...REASON_CODE, name_ar: conflictingName })
     expect(conflicting.status).toBe(422)
     const envelope = conflicting.body as ErrorEnvelope
     expect(envelope.code).toBe(
@@ -154,8 +154,8 @@ describe('phase-0 gate · Idempotency-Key', () => {
     // The status matters less than the absence. One key meaning two different
     // requests is a client bug; serving the first request's response would hide it,
     // and serving the second would double the side effect the key exists to prevent.
-    expect(await reasonCodeCount('OTHER_ADJ')).toBe(0)
-    expect(await reasonCodeCount(REASON_CODE.code)).toBe(1)
+    expect(await reasonCodeCount(conflictingName)).toBe(0)
+    expect(await reasonCodeCount(REASON_CODE.name_ar)).toBe(1)
 
     const stored = await storedKeys(KEY)
     expect(stored, 'the conflict must not overwrite the claim').toHaveLength(1)
@@ -172,11 +172,12 @@ describe('phase-0 gate · Idempotency-Key', () => {
     const mine = await postReasonCode(agent, KEY, REASON_CODE)
     expect(mine.status, mine.text).toBe(201)
 
-    const theirs = await postReasonCode(other.agent, KEY, { ...REASON_CODE, code: 'THEIR_ADJ' })
+    const theirsName = 'سبب الجهاز الثاني'
+    const theirs = await postReasonCode(other.agent, KEY, { ...REASON_CODE, name_ar: theirsName })
     expect(theirs.status, theirs.text).toBe(201)
 
-    expect(await reasonCodeCount(REASON_CODE.code)).toBe(1)
-    expect(await reasonCodeCount('THEIR_ADJ')).toBe(1)
+    expect(await reasonCodeCount(REASON_CODE.name_ar)).toBe(1)
+    expect(await reasonCodeCount(theirsName)).toBe(1)
 
     const stored = await storedKeys(KEY)
     expect(stored).toHaveLength(2)
@@ -191,7 +192,7 @@ describe('phase-0 gate · Idempotency-Key', () => {
       Array.from({ length: 4 }, () => postReasonCode(agent, KEY, REASON_CODE)),
     )
 
-    expect(await reasonCodeCount(REASON_CODE.code), 'one key, one row, always').toBe(1)
+    expect(await reasonCodeCount(REASON_CODE.name_ar), 'one key, one row, always').toBe(1)
 
     const stored = await storedKeys(KEY)
     expect(stored).toHaveLength(1)
@@ -243,7 +244,7 @@ describe('phase-0 gate · Idempotency-Key, when the handler fails', () => {
 
   it("returns the handler's own error, not the release path's", async () => {
     const code = `REL-${Date.now().toString(36).toUpperCase()}`
-    const body = { domain: 'payroll', code, name_ar: 'سبب تجريبي' }
+    const body = { domain: 'payroll', name_ar: `سبب تجريبي ${code}` }
 
     const first = await postReasonCode(agent, `key-rel-1-${code}`, body)
     expect(first.status, first.text).toBe(201)
@@ -260,7 +261,7 @@ describe('phase-0 gate · Idempotency-Key, when the handler fails', () => {
     expect(
       envelope.message_en,
       'the caller is owed the handler\'s failure, not the interceptor\'s bookkeeping',
-    ).toContain('reason_code')
+    ).toContain('reason name')
     expect(
       envelope.message_en,
       'and never `permission denied for table idempotency_key` — release() must not speak',
@@ -273,14 +274,14 @@ describe('phase-0 gate · Idempotency-Key, when the handler fails', () => {
     const taken = `${code}-TAKEN`
 
     expect(
-      (await postReasonCode(agent, `${key}-seed`, { domain: 'payroll', code: taken, name_ar: 'سبب' }))
+      (await postReasonCode(agent, `${key}-seed`, { domain: 'payroll', name_ar: `سبب ${taken}` }))
         .status,
     ).toBe(201)
 
     // The body VALIDATES, so the handler runs and fails inside it — the only route to
     // `release()`. (That this particular controller answers an untranslated unique
     // violation with a 500 is a separate, pre-existing gap; it is not this case's subject.)
-    await postReasonCode(agent, key, { domain: 'payroll', code: taken, name_ar: 'سبب' })
+    await postReasonCode(agent, key, { domain: 'payroll', name_ar: `سبب ${taken}` })
 
     const afterFailure = await storedKeys(key)
     expect(
@@ -292,8 +293,9 @@ describe('phase-0 gate · Idempotency-Key, when the handler fails', () => {
 
     // The SAME key, now with a body that works: a released claim lets the genuine retry
     // through, and it is the retry that produces the row.
-    const retried = await postReasonCode(agent, key, { domain: 'payroll', code, name_ar: 'سبب تجريبي' })
+    const retryName = `سبب تجريبي ${code}`
+    const retried = await postReasonCode(agent, key, { domain: 'payroll', name_ar: retryName })
     expect(retried.status, retried.text).toBe(201)
-    expect(await reasonCodeCount(code), 'and the retry created exactly one').toBe(1)
+    expect(await reasonCodeCount(retryName), 'and the retry created exactly one').toBe(1)
   })
 })

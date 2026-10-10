@@ -4,7 +4,7 @@ import { id, moneyString } from '../common.js'
 const subjectRef = z.strictObject({
   person_id: id,
   employment_contract_id: id.optional(),
-  migration: z.strictObject({ kind: z.string().min(1) }),
+  migration: z.strictObject({ kind: z.enum(['personal_rate', 'ss_pot', 'hold', 'exempt', 'inflight', 'unexplained']) }),
 })
 
 export const standingOverrideMigrationRowSchema = z.strictObject({
@@ -12,8 +12,8 @@ export const standingOverrideMigrationRowSchema = z.strictObject({
   person_id: id.optional(),
   employment_contract_id: id.optional(),
   job_number: z.string().min(1),
-  reason_code: z.string().min(1),
-  reason_code_id: id.optional(),
+  kind: z.enum(['personal_rate', 'ss_pot', 'hold', 'exempt', 'inflight', 'unexplained']),
+  reason_code_id: id,
   computed_value: moneyString,
   applied_value: moneyString,
   money_effect: moneyString.nullable().optional(),

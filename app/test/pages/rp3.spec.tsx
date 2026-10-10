@@ -31,9 +31,9 @@ const CORPUS_REASON_NAME = 'خلية يدوية من ملف العميل'
 const ULID = /[0-9A-HJKMNP-TV-Z]{26}/
 
 const LEDGER_ROWS = [
-  { id: '01ARZ3NDEKTSV4RRFFQ69G5FBA', kind: 'applied', delta: '-142.7400', reason_code: 'RC-07', reason_code_id: REASON_ID, person_id: PERSON_ID, person_name_ar: 'عمر السكري', actor_id: ACTOR_ID, actor_name: 'محاسب الرواتب', site_id: SITE_ID, at: '2026-08-14T09:01:00.000Z', note: null },
-  { id: '01ARZ3NDEKTSV4RRFFQ69G5FBB', kind: 'reversal', delta: '142.7400', reason_code: 'RC-07', reason_code_id: REASON_ID, person_id: PERSON_ID, person_name_ar: 'عمر السكري', actor_id: ACTOR_ID, actor_name: 'محاسب الرواتب', site_id: SITE_ID, at: '2026-08-15T09:00:00.000Z', note: null },
-  { id: '01ARZ3NDEKTSV4RRFFQ69G5FBC', kind: 'applied', delta: '-100.0000', reason_code: 'MIG-UNEXPLAINED', reason_code_id: MIG_REASON_ID, person_id: PERSON_ID, person_name_ar: 'موظف التقارير 2', actor_id: ACTOR_ID, actor_name: 'محاسب الرواتب', site_id: SITE_ID, at: '2026-08-16T09:01:00.000Z', note: 'متابعة مطلوبة' },
+  { id: '01ARZ3NDEKTSV4RRFFQ69G5FBA', kind: 'applied', delta: '-142.7400', reason_code: 'استقطاع إداري', reason_code_id: REASON_ID, person_id: PERSON_ID, person_name_ar: 'عمر السكري', actor_id: ACTOR_ID, actor_name: 'محاسب الرواتب', site_id: SITE_ID, at: '2026-08-14T09:01:00.000Z', note: null },
+  { id: '01ARZ3NDEKTSV4RRFFQ69G5FBB', kind: 'reversal', delta: '142.7400', reason_code: 'استقطاع إداري', reason_code_id: REASON_ID, person_id: PERSON_ID, person_name_ar: 'عمر السكري', actor_id: ACTOR_ID, actor_name: 'محاسب الرواتب', site_id: SITE_ID, at: '2026-08-15T09:00:00.000Z', note: null },
+  { id: '01ARZ3NDEKTSV4RRFFQ69G5FBC', kind: 'applied', delta: '-100.0000', reason_code: 'تجاوز قائم بلا تفسير موثق', unexplained: true, reason_code_id: MIG_REASON_ID, person_id: PERSON_ID, person_name_ar: 'موظف التقارير 2', actor_id: ACTOR_ID, actor_name: 'محاسب الرواتب', site_id: SITE_ID, at: '2026-08-16T09:01:00.000Z', note: 'متابعة مطلوبة' },
 ]
 const ledgerResponse = fixedReportResultSchema.parse({
   rows: LEDGER_ROWS, totals: {}, total_row_count: 3, unfiltered_row_count: 3,
@@ -44,9 +44,9 @@ const chaseResponse = fixedReportResultSchema.parse({
   kpis: { total_row_count: '7', reasoned_count: '0', unreasoned_count: '7', reasoned_percent: '0.00' },
 })
 const reasonCodes = { rows: [
-  { id: REASON_ID, domain: 'payroll', code: 'RC-07', name_ar: 'استقطاع إداري' },
-  { id: MIG_REASON_ID, domain: 'migration', code: 'MIG-UNEXPLAINED', name_ar: 'تجاوز بلا تفسير' },
-  { id: CORPUS_REASON_ID, domain: 'payroll', code: 'corpus_manual_cell', name_ar: CORPUS_REASON_NAME },
+  { id: REASON_ID, domain: 'payroll', system_key: null, name_ar: 'استقطاع إداري' },
+  { id: MIG_REASON_ID, domain: 'migration', system_key: 'migration.unexplained', name_ar: 'تجاوز بلا تفسير' },
+  { id: CORPUS_REASON_ID, domain: 'payroll', system_key: null, name_ar: CORPUS_REASON_NAME },
 ], total_row_count: 3, totals: {} }
 const sites = { rows: [{ id: SITE_ID, name_ar: 'موقع الرياض' }], total_row_count: 1, totals: {} }
 const me = { user: { id: '01ARZ3NDEKTSV4RRFFQ69G5FBD', login: 'auditor', display_name: 'مدقق' }, realm: 'staff', roles: [], permissions: ['payroll.opening_balance.manage'], scopes: [], field_visibility: {} }

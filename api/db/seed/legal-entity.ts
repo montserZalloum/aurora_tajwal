@@ -1,4 +1,5 @@
 import { appPool } from '../../src/platform/db/pool.js'
+import { ensureReservedReasonsForExistingEntities } from '../../src/kernel/audit/reserved-reasons.js'
 
 /**
  * `legal_entity` (spec §6 item 1): the one «الشركة» row. Migration 0003 already
@@ -13,4 +14,5 @@ export async function seedLegalEntity(): Promise<void> {
      VALUES ('00000000000000000000000000', 'TAJWAL', 'تجوال', 'Tajwal', true)
      ON CONFLICT (code) DO NOTHING`,
   )
+  await ensureReservedReasonsForExistingEntities(appPool())
 }

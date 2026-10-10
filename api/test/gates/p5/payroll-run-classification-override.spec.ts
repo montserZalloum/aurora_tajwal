@@ -3,8 +3,10 @@ import {
   DomainError,
   type StartPayrollRunInput,
 } from '@tajwal/contracts'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createPayrollRunService } from '../../../src/money/payroll/run/service.js'
+import { loadPayrollReasonCodes } from '../../../db/seed/p5/reason-codes.js'
+import { payrollReasonCodeId } from '../../../db/seed/p5/keys.js'
 import { ownerPool } from '../../setup.js'
 import {
   P5_PERIOD_MAY,
@@ -25,6 +27,27 @@ describe('payroll run classification override', () => {
 
   beforeAll(async () => {
     app = await createTestApp()
+  })
+
+  beforeEach(async () => {
+    await loadPayrollReasonCodes()
+  })
+
+  it('reuses an owner reason whose Arabic name matches a phase-5 seed', async () => {
+    const seededId = payrollReasonCodeId('RC-P02')
+    await ownerPool().query('DELETE FROM reason_code WHERE id = $1', [seededId])
+    await ownerPool().query(
+      `INSERT INTO reason_code (id, legal_entity_id, domain, name_ar, requires_note, requires_approval)
+       VALUES ('OWNER-P5-P02', default_legal_entity_id(), 'payroll', 'إعادة فتح شهر مقفل', true, true)`,
+    )
+
+    await expect(loadPayrollReasonCodes()).resolves.toBeUndefined()
+    const { rows } = await ownerPool().query<{ id: string; created_by: string | null }>(
+      `SELECT id, created_by FROM reason_code
+        WHERE legal_entity_id = default_legal_entity_id() AND domain = 'payroll'
+          AND name_ar = 'إعادة فتح شهر مقفل' AND retired_at IS NULL`,
+    )
+    expect(rows).toEqual([{ id: 'OWNER-P5-P02', created_by: null }])
   })
 
   afterAll(async () => {
@@ -80,8 +103,8 @@ describe('payroll run classification override', () => {
       const reasonCodeId = 'P5COVFOREIGNREASON0001'
       await ownerPool().query(
         `INSERT INTO reason_code
-           (id, legal_entity_id, domain, code, name_ar, requires_note)
-         VALUES ($1, $2, 'payroll', 'COV-FOREIGN', 'سبب من كيان آخر', false)`,
+           (id, legal_entity_id, domain, name_ar, requires_note)
+         VALUES ($1, $2, 'payroll', 'سبب من كيان آخر', false)`,
         [reasonCodeId, second.id],
       )
       const permissions = ['payroll.run.compute', 'payroll.run.override_classification']
@@ -166,11 +189,11 @@ describe('payroll run classification override', () => {
     const { rows: reasonCodes } = await ownerPool().query<{
       legal_entity_id: string
       domain: string
-      code: string
+      system_key: string | null
       name_ar: string
       requires_note: boolean
     }>(
-      `SELECT rc.legal_entity_id, rc.domain, rc.code, rc.name_ar, rc.requires_note
+      `SELECT rc.legal_entity_id, rc.domain, rc.system_key, rc.name_ar, rc.requires_note
          FROM reason_code rc JOIN "override" o ON o.reason_code_id = rc.id
         WHERE o.id = $1`,
       [overrideId],
@@ -178,7 +201,7 @@ describe('payroll run classification override', () => {
     expect(reasonCodes[0]).toMatchObject({
       legal_entity_id: month.org.legalEntityId,
       domain: 'payroll',
-      code: 'RC-P12',
+      system_key: 'payroll.classification_override',
       name_ar: 'احتساب الرواتب رغم نقص تصنيف أيام الدوام',
       requires_note: true,
     })

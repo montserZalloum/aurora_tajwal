@@ -557,9 +557,9 @@ describe('J · rejection pops path groups and returns the sheet', () => {
     const foreignReasonId = `REASON-${ulid()}`
     try {
       await ownerPool().query(
-        `INSERT INTO reason_code (id, legal_entity_id, domain, code, name_ar, requires_note)
-         VALUES ($1, $2, 'workflow', $3, 'سبب من كيان آخر', false)`,
-        [foreignReasonId, foreign.id, `foreign-${ulid()}`],
+        `INSERT INTO reason_code (id, legal_entity_id, domain, name_ar, requires_note)
+         VALUES ($1, $2, 'workflow', 'سبب من كيان آخر', false)`,
+        [foreignReasonId, foreign.id],
       )
       const foreignReject = await world.approver.agent.post(`/api/approvals/daily_sheet/${sheet.id}/reject`).send({
         station_id: world.final.id, reason_code_id: foreignReasonId, note: null,

@@ -100,7 +100,7 @@ const PERSON_ROW: PersonListRow = {
 const REASON_CODE_ROW: ReasonCodeRow = {
   id: 'RC-01',
   domain: 'attendance_correction',
-  code: 'RC-01',
+  system_key: null,
   name_ar: 'سبب اختبار T-6 المعفى',
   name_en: null,
   requires_note: false,

@@ -87,7 +87,7 @@ export function createStandingOverrideMigrationService(): StandingOverrideMigrat
           const subjectRef = {
             person_id: row.personId,
             ...(row.employmentContractId ? { employment_contract_id: row.employmentContractId } : {}),
-            migration: { kind: row.input.reason_code },
+            migration: { kind: row.input.kind },
           }
           const override = await overrideService.propose({
             subjectRef,
@@ -148,7 +148,7 @@ export function createStandingOverrideMigrationService(): StandingOverrideMigrat
         return {
           migration_id: migrationId,
           created: proposals.length,
-          unexplained: resolved.filter(({ input }) => input.reason_code === 'MIG-UNEXPLAINED').length,
+          unexplained: resolved.filter(({ input }) => input.kind === 'unexplained').length,
           follow_ups: followUps,
         }
       })
@@ -222,13 +222,13 @@ function validateRegisterRow(input: StandingOverrideMigrationRow, rowNumber: num
       job_number: input.job_number,
     })
   }
-  if (input.subject_ref && input.subject_ref.migration.kind !== input.reason_code) {
-    throw validationError('subject_ref.migration.kind must match reason_code', {
+  if (input.subject_ref && input.subject_ref.migration.kind !== input.kind) {
+    throw validationError('subject_ref.migration.kind must match kind', {
       row: rowNumber,
       job_number: input.job_number,
     })
   }
-  if (input.reason_code === 'MIG-PERSONAL-RATE') {
+  if (input.kind === 'personal_rate') {
     if (hasRuleKind === (input.follow_up === 'identity.contract.amend')) {
       throw validationError('a personal-rate row is either a rule draft or a contract follow-up', {
         row: rowNumber,
@@ -236,7 +236,7 @@ function validateRegisterRow(input: StandingOverrideMigrationRow, rowNumber: num
       })
     }
   } else if (hasRuleKind || input.follow_up !== undefined) {
-    throw validationError('rule drafts and contract follow-ups require MIG-PERSONAL-RATE', {
+    throw validationError('rule drafts and contract follow-ups require the personal rate kind', {
       row: rowNumber,
       job_number: input.job_number,
     })
@@ -335,16 +335,16 @@ async function validateReasonCode(
   const query = scoped({
     text: `SELECT id
              FROM reason_code
-            WHERE legal_entity_id = $1 AND domain = 'migration' AND code = $2 AND retired_at IS NULL`,
-    values: [legalEntityId, input.reason_code],
+            WHERE legal_entity_id = $1 AND domain = 'migration' AND system_key = $2 AND retired_at IS NULL`,
+    values: [legalEntityId, `migration.${input.kind}`],
   }, scope, { legal_entity: 'legal_entity_id' })
   const { rows } = await tx.query<{ id: string }>(query.text, query.values)
   const reasonCode = rows[0]
-  if (!reasonCode || rows.length !== 1 || (input.reason_code_id && input.reason_code_id !== reasonCode.id)) {
-    throw validationError('reason_code must identify a live reason in the migration domain', {
+  if (!reasonCode || rows.length !== 1 || input.reason_code_id !== reasonCode.id) {
+    throw validationError('reason_code_id must identify the live reason for this migration kind', {
       row: rowNumber,
       job_number: input.job_number,
-      reason_code: input.reason_code,
+      kind: input.kind,
     })
   }
   return reasonCode.id

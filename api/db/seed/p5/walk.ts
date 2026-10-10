@@ -13,6 +13,7 @@ import {
   createSettlementService,
 } from '../../../src/money/disbursement/index.js'
 import { ownerPool } from '../owner-pool.js'
+import { ensureReservedReasons } from '../../../src/kernel/audit/reserved-reasons.js'
 import { payrollQueueSlaFor } from '../../../src/money/payroll/queue-sla.js'
 import { employmentContractId, personId, workPackageId } from '../p1/keys.js'
 import { loadChains } from '../p6/chains.js'
@@ -480,6 +481,7 @@ async function ensureSecondEntity(): Promise<void> {
      ON CONFLICT (id) DO NOTHING`,
     [WALK_SECOND_ENTITY_ID],
   )
+  await ensureReservedReasons(ownerPool(), WALK_SECOND_ENTITY_ID)
   // ONLY a person (no department, contract or run). The empty bracket set is the
   // reachable subject; a `tax_brackets_missing` run is NOT reachable because
   // `resolveRuleSnapshot` (run/service.ts:130) refuses a run for this entity with
@@ -553,7 +555,7 @@ async function reopenClosedPeriodForApprovalRebuild(
     toDate: `${period}-${String(daysInMonth(period)).padStart(2, '0')}`,
     departmentId,
   })
-  if (approvals.length === 0 || approvals.every((approval) => approval.approved)) return
+  if (approvals.every((approval) => approval.approved)) return
 
   // A P6 reset can remove the approval instances for this period. Workflow transitions
   // respect closed periods, so reopen only when the predicate proves the engine must rebuild

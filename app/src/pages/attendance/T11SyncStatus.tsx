@@ -78,7 +78,7 @@ const REF_COLLECTIONS = [
   { key: 'employees', label: 'الموظفون' },
   { key: 'contracts', label: 'العقود' },
   { key: 'roster_days', label: 'أيام الروستر' },
-  { key: 'reason_codes', label: 'رموز الأسباب' },
+  { key: 'reason_codes', label: 'الأسباب' },
   { key: 'leave_days', label: 'أيام الإجازات' },
 ] as const
 

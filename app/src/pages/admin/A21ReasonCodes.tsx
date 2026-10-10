@@ -18,7 +18,7 @@ import { usePage } from '../../api/query-plumbing'
 import { reasonDomainLabel } from '../../lib/reason-domains'
 
 /**
- * A-21 «رموز الأسباب» — R2-008 (rules-engine QA run 02, PD-570). `reason_code`
+ * A-21 «الأسباب» — R2-008 (rules-engine QA run 02, PD-570). `reason_code`
  * (migration 0004) has had `GET/POST /reason-codes` and the `audit.reason_code.read`/
  * `.create` permission pair since phase 0; no screen ever read or wrote them. A-17's
  * create dialog reads `useReasonCodes('overtime_authorization')`, a domain nothing
@@ -77,7 +77,6 @@ const CUSTOM_DOMAIN = '__custom__'
 type FormState = {
   domain: string
   customDomain: string
-  code: string
   name_ar: string
   name_en: string
   requires_note: boolean
@@ -87,7 +86,6 @@ type FormState = {
 const emptyForm = (defaultDomain?: string): FormState => ({
   domain: defaultDomain ?? KNOWN_DOMAINS[0]!.value,
   customDomain: '',
-  code: '',
   name_ar: '',
   name_en: '',
   requires_note: false,
@@ -120,11 +118,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   function submit() {
     const domain = form.domain === CUSTOM_DOMAIN ? form.customDomain.trim() : form.domain
-    if (!domain || !form.code.trim() || !form.name_ar.trim() || customIsLookupManaged) return
+    if (!domain || !form.name_ar.trim() || customIsLookupManaged) return
     create.mutate(
       {
         domain,
-        code: form.code.trim(),
         name_ar: form.name_ar.trim(),
         name_en: form.name_en.trim() || null,
         requires_note: form.requires_note,
@@ -141,7 +138,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const cols: Col<ReasonCodeRow>[] = [
     { key: 'domain', header: 'النطاق', width: '220px', render: (r) => <Badge tone="slate">{domainLabel(r.domain)}</Badge> },
-    { key: 'code', header: 'الرمز', width: '120px', render: (r) => <Code>{r.code}</Code> },
     { key: 'name_ar', header: 'التسمية بالعربية', render: (r) => <span className="font-bold text-slate-800">{r.name_ar}</span> },
     {
       key: 'name_en', header: 'التسمية بالإنجليزية',
@@ -197,11 +193,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Callout>
 
       <Callout tone="blue" title="أسباب الضمان الاجتماعي وأسباب السلف ليست هنا">
-        تُدار هاتان القائمتان من «القوائم المرجعية» (A-6) — إضافةً وتعديلاً وأرشفة. هذه الشاشة مخصّصة لأسباب اعتماد العمل الإضافي وبقية رموز الأسباب.
+        تُدار هاتان القائمتان من «القوائم المرجعية» (A-6) — إضافةً وتعديلاً وأرشفة. هذه الشاشة مخصّصة لأسباب اعتماد العمل الإضافي وبقية الأسباب.
       </Callout>
 
       <Card
-        title="رموز الأسباب"
+        title="الأسباب"
         icon={<MessageSquareText className="w-4 h-4" />}
         refId="0004 · PD-570"
         actions={
@@ -216,14 +212,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               {KNOWN_DOMAINS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
             </Select>
             {canCreate && (
-              <Button data-testid={TESTIDS.a21.addReason} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openCreate}>إضافة رمز</Button>
+              <Button data-testid={TESTIDS.a21.addReason} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openCreate}>إضافة سبب</Button>
             )}
           </div>
         }
         footer={
           listQuery.data && (
             <span className="flex items-center justify-between gap-3 flex-wrap">
-              <RowCount n={listQuery.data.total_row_count} label="رمز سبب" />
+              <RowCount n={listQuery.data.total_row_count} label="سبب" />
               <Pager data-testid={TESTIDS.a21.pager} page={page} limit={limit} totalRowCount={listQuery.data.total_row_count} onPage={setPage} />
             </span>
           )
@@ -232,7 +228,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <DataTable rowTestId={TESTIDS.a21.row}
           cols={cols}
           rows={rows}
-          rowKey={(r) => `${r.domain}:${r.code}`}
+          rowKey={(r) => r.id}
           totalRowCount={listQuery.data?.total_row_count}
           empty={listQuery.isPending ? 'جارٍ التحميل…' : 'لا توجد رموز أسباب في هذا النطاق بعد'}
         />
@@ -242,7 +238,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         data-testid={TESTIDS.a21.createDialog}
         open={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        title="إضافة رمز سبب"
+        title="إضافة سبب"
         icon={<Plus className="w-4 h-4" />}
         refId="0004 · PD-570"
         footer={
@@ -267,9 +263,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               )}
             </Field>
           )}
-          <Field label="الرمز" required hint="حروف وأرقام لاتينية، فريد داخل النطاق">
-            <Input data-testid={TESTIDS.a21.code} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} className="ltr text-left" />
-          </Field>
           <Field label="التسمية بالعربية" required>
             <Input data-testid={TESTIDS.a21.nameAr} value={form.name_ar} onChange={(e) => setForm({ ...form, name_ar: e.target.value })} />
           </Field>

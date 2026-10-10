@@ -81,16 +81,16 @@ it('E-6 reads the posted opening advance and held suspense from the financial-ac
 
     foreignEntity = await seedSecondLegalEntity()
     await ownerPool().query(
-      `INSERT INTO reason_code (id, legal_entity_id, domain, code, name_ar)
-       VALUES ($1, $2, 'migration', 'MIG-HOLD-FOREIGN', 'سبب من كيان آخر')`,
+      `INSERT INTO reason_code (id, legal_entity_id, domain, name_ar)
+       VALUES ($1, $2, 'migration', 'سبب من كيان آخر')`,
       [fixtureId('P8E6FOREIGNRC', 1), foreignEntity.id],
     )
     await ownerPool().query(
       `INSERT INTO suspense_balance
-         (id, legal_entity_id, person_id, amount, opened_at, reason, source, source_ref)
+         (id, legal_entity_id, person_id, amount, opened_at, reason, source, source_ref, reason_code_id)
        VALUES ($1, default_legal_entity_id(), $2, '1.00', TIMESTAMPTZ '2026-09-01 01:00:00+00',
-               'MIG-HOLD-FOREIGN', 'opening_held', 't18-d2-foreign-reason')`,
-      [fixtureId('P8E6FOREIGNSB', 1), subject.person.id],
+               'سبب من كيان آخر', 'opening_held', 't18-d2-foreign-reason', $3)`,
+      [fixtureId('P8E6FOREIGNSB', 1), subject.person.id, fixtureId('P8E6FOREIGNRC', 1)],
     )
     const scopedReasonResponse = await staff.agent.get(`/api/persons/${subject.person.id}/financial-account`)
     expect(scopedReasonResponse.status).toBe(200)

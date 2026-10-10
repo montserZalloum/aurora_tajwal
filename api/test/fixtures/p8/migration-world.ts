@@ -43,7 +43,7 @@ export type StandingOverrideRegisterRow = {
   person_id: string
   employment_contract_id: string
   job_number: string
-  reason_code: string
+  kind: 'personal_rate' | 'ss_pot' | 'hold' | 'exempt' | 'inflight' | 'unexplained'
   reason_code_id: string
   computed_value: string
   applied_value: string
@@ -53,7 +53,7 @@ export type StandingOverrideRegisterRow = {
   subject_ref: {
     person_id: string
     employment_contract_id: string
-    migration: { kind: string }
+    migration: { kind: StandingOverrideRegisterRow['kind'] }
   }
   rule_kind?: 'rest_day_multiplier' | 'ph_multiplier' | 'ot_rule' | 'holiday_allowance'
   parameters?: Record<string, string | boolean>
@@ -299,6 +299,10 @@ function makeOverrideRegister(
     'MIG-INFLIGHT': 'verification-scripts/05/in-flight',
     'MIG-UNEXPLAINED': 'verification-scripts/05/unexplained-anchors',
   }
+  const kindByCode: Record<string, StandingOverrideRegisterRow['kind']> = {
+    'MIG-PERSONAL-RATE': 'personal_rate', 'MIG-SS-POT': 'ss_pot', 'MIG-HOLD': 'hold',
+    'MIG-EXEMPT': 'exempt', 'MIG-INFLIGHT': 'inflight', 'MIG-UNEXPLAINED': 'unexplained',
+  }
   const pushRow = (
     subjectIndex: number,
     number: number,
@@ -317,7 +321,7 @@ function makeOverrideRegister(
       person_id: subject.person.id,
       employment_contract_id: subject.contract.id,
       job_number: subject.jobNumber,
-      reason_code: detail.unexplained ? 'MIG-UNEXPLAINED' : reasonCode,
+      kind: kindByCode[detail.unexplained ? 'MIG-UNEXPLAINED' : reasonCode]!,
       reason_code_id: reasonCodeIds[detail.unexplained ? 'MIG-UNEXPLAINED' : reasonCode] ?? '',
       computed_value: number % 2 === 0 ? '40.0000' : '1.2500',
       applied_value: number % 2 === 0 ? '45.0000' : '1.5000',
@@ -327,7 +331,7 @@ function makeOverrideRegister(
       subject_ref: {
         person_id: subject.person.id,
         employment_contract_id: subject.contract.id,
-        migration: { kind: detail.unexplained ? 'MIG-UNEXPLAINED' : reasonCode },
+        migration: { kind: kindByCode[detail.unexplained ? 'MIG-UNEXPLAINED' : reasonCode]! },
       },
       ...rule,
       ...(detail.follow_up === undefined ? {} : { follow_up: detail.follow_up }),
@@ -366,7 +370,7 @@ function makeOverrideRegister(
   for (let index = 0; index < 2; index += 1) pushRow(38 + index, rows.length, 'MIG-SS-POT', { unexplained: true, manualPot: true })
 
   if (rows.length !== 40) throw new Error(`synthetic standing-override register has ${rows.length} rows, expected 40`)
-  if (rows.filter((row) => row.reason_code === 'MIG-UNEXPLAINED').length !== 6) {
+  if (rows.filter((row) => row.kind === 'unexplained').length !== 6) {
     throw new Error('synthetic standing-override register must carry exactly 6 MIG-UNEXPLAINED rows')
   }
   return rows

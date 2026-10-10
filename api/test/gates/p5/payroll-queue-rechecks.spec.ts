@@ -243,7 +243,7 @@ describe('payroll queue re-checks — a measured payroll item closes when its co
     const { month, period } = await seedNegativeNetMonth()
     const item = await soleItem('negative_net', `person_id = $2`, [month.person.id])
     const { rows: reasons } = await ownerPool().query<{ id: string }>(
-      `SELECT id FROM reason_code WHERE code = 'RC-P09' AND domain = 'payroll'`,
+      `SELECT id FROM reason_code WHERE system_key = 'payroll.negative_net.employer_absorbs' AND domain = 'payroll'`,
     )
     const { rows: nets } = await ownerPool().query<{ net: string }>(
       `SELECT SUM(net)::text AS net FROM payslip WHERE person_id = $1 AND period_ref = $2`,
@@ -254,6 +254,7 @@ describe('payroll queue re-checks — a measured payroll item closes when its co
         subject: { person_id: month.person.id, period_ref: P5_PERIOD_MAY },
         applied_value: nets[0]!.net.replace('-', ''),
         reason_code_id: reasons[0]!.id,
+        decision: 'employer_absorbs',
         note: 'قرار قيد الاعتماد',
       },
       CTX,
@@ -287,7 +288,7 @@ describe('payroll queue re-checks — a measured payroll item closes when its co
     ])
 
     const { rows: reasons } = await ownerPool().query<{ id: string }>(
-      `SELECT id FROM reason_code WHERE code = 'RC-P09' AND domain = 'payroll'`,
+      `SELECT id FROM reason_code WHERE system_key = 'payroll.negative_net.employer_absorbs' AND domain = 'payroll'`,
     )
     await expect(
       createPayrollOverrideService().propose(

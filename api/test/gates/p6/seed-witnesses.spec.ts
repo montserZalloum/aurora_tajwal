@@ -129,8 +129,8 @@ describe('P6 · seed witnesses (gate.md §3)', () => {
     })
 
     it('item 3 · the workflow rejection vocabulary: ≥ 3 active reason_code rows with domain = workflow, one requiring a note', async () => {
-      const { rows } = await ownerPool().query<{ code: string; requires_note: boolean; retired_at: string | null }>(
-        `SELECT code, requires_note, retired_at FROM reason_code WHERE domain = 'workflow'`,
+      const { rows } = await ownerPool().query<{ requires_note: boolean; retired_at: string | null }>(
+        `SELECT requires_note, retired_at FROM reason_code WHERE domain = 'workflow'`,
       )
       const active = rows.filter((row) => row.retired_at === null)
       expect(

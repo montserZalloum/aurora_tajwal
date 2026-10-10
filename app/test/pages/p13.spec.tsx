@@ -206,10 +206,10 @@ function bodyOf(call: { init: RequestInit } | undefined): Record<string, unknown
   return JSON.parse(String(call?.init.body ?? '{}')) as Record<string, unknown>
 }
 
-function serveBase() {
+function serveBase(reason = 'تصحيح تصنيف قسم — ساعات مدير المشروع على القسم الآخر') {
   // PIN-NEEDED: spec §4 names no transfer LIST read; this serves the idiomatic
   // `{rows,total_row_count}` envelope (PD-94) so the screen can render a row.
-  serve('GET', /^\/api\/internal-transfers(\?.*)?$/, { body: { rows: [transferRow()], total_row_count: 1, totals: {} } })
+  serve('GET', /^\/api\/internal-transfers(\?.*)?$/, { body: { rows: [transferRow({ reason })], total_row_count: 1, totals: {} } })
   serve('GET', /^\/api\/sites(\?.*)?$/, {
     body: { rows: [{ id: 'CEM', legal_entity_id: 'TAJWAL', client_id: 'C-1', code: 'CEM', name_ar: 'سمنترا' }], total_row_count: 1, totals: {} },
   })
@@ -277,10 +277,11 @@ describe('P-13 previews the two slips before moving anything (spec §6.5 P-13; g
 
 describe('P-13 applies, shows the transferred source and the typed target, then voids (spec §6.5 P-13)', () => {
   it('POSTs /internal-transfers then /apply, and shows Arabic transfer labels with zero payable at the source', async () => {
-    serveBase()
+    const migrationReasonName = 'تحويل داخلي قائم عند تاريخ القطع'
+    serveBase(migrationReasonName)
     serve('POST', /^\/api\/internal-transfers\/preview$/, { body: PREVIEW })
-    serve('POST', /^\/api\/internal-transfers$/, { body: { transfer: transferRow({ status: 'draft' }) } })
-    serve('POST', /^\/api\/internal-transfers\/[^/]+\/apply$/, { body: { transfer: transferRow({ status: 'applied', applied_at: CLOSED_AT }) } })
+    serve('POST', /^\/api\/internal-transfers$/, { body: { transfer: transferRow({ status: 'draft', reason: migrationReasonName }) } })
+    serve('POST', /^\/api\/internal-transfers\/[^/]+\/apply$/, { body: { transfer: transferRow({ status: 'applied', applied_at: CLOSED_AT, reason: migrationReasonName }) } })
     serve('GET', new RegExp(`^/api/payslips/${SOURCE_SLIP}$`), { body: { payslip: payslip(SOURCE_SLIP), lines: [SOURCE_LINE] } })
     serve('GET', new RegExp(`^/api/payslips/${TARGET_SLIP}$`), { body: { payslip: payslip(TARGET_SLIP), lines: [TARGET_LINE] } })
     mount()
@@ -304,6 +305,8 @@ describe('P-13 applies, shows the transferred source and the typed target, then 
     expect(document.body.textContent ?? '', 'the target line label is absent').toContain('نقل وارد')
     expect(document.body.textContent).not.toContain('transferred')
     expect(document.body.textContent).not.toContain('transfer_in')
+    expect(document.body.textContent).toContain(migrationReasonName)
+    expect(document.body.textContent).not.toContain('migration.inflight')
   })
 
   it('voids with POST /internal-transfers/{id}/void and a reason', async () => {

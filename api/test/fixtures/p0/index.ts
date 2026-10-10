@@ -11,6 +11,7 @@ import {
 import argon2 from 'argon2'
 import { placeholderSha256, placeholderSizeBytes } from '../../../db/seed/p3/placeholders.js'
 import { ownerPool } from '../../setup.js'
+import { ensureReservedReasons, RESERVED_REASON_DEFINITIONS } from '../../../src/kernel/audit/reserved-reasons.js'
 import { SENSITIVE_PERMISSIONS } from '../../authz/matrix.js'
 
 /** The sensitive set, as the matrix declares it — the single source (see seedUser below). */
@@ -391,41 +392,61 @@ export async function seedUser(options: SeedUserOptions = {}): Promise<{
 // --------------------------------------------------------------- reason codes
 
 export async function seedReasonCode(
-  options: { domain?: string; code?: string; requiresNote?: boolean } = {},
+  options: { domain?: string; code?: string; requiresNote?: boolean; legalEntityId?: string } = {},
 ): Promise<string> {
-  // THE DOMAIN IS IN THE ID BECAUSE IT IS IN THE CONFLICT TARGET. `reason_code`'s natural key
-  // is `(domain, code)`, and this INSERT's `ON CONFLICT` says so — but the PRIMARY KEY used to
-  // be derived from the CODE alone. So `{domain:'attendance', code:'ADJ'}` and phase 0's own
-  // `{domain:'payroll', code:'ADJ'}` (gates/p0/override-ledger.spec.ts:132) were two different
-  // rows competing for one id: the second INSERT does not match the conflict target, proceeds,
-  // and raises 23505 on the primary key instead — a fixture error, which is the one failure
-  // mode P3-T03 is forbidden to produce. Phase 3 walks straight into it: every adjustment,
-  // deferral and overtime authorisation reaches for a reason code, and `attendance` is a new
-  // domain over codes phase 0 already used. Found by the P3-T03a fixture review.
-  // `requires_note` defaults to FALSE here as it does on the column (0004_audit.sql): the
-  // three specs that exercise the note rule say `requiresNote: true` themselves, and the
-  // ~50 attendance specs that adjust, defer or authorise without a note never meant to
-  // seed a code that demands one — which the T08 writer now enforces server-side.
-  const domain = options.domain ?? 'payroll'
+  // `code` remains a fixture-local id key so existing callers keep stable ids; it is not stored.
+  const code = options.code ?? 'ADJ'
+  const reserved = RESERVED_REASON_DEFINITIONS.find((reason) => reason.code === code)
+  const domain = options.domain ?? reserved?.domain ?? 'payroll'
+  const { rows: defaultEntities } = await ownerPool().query<{ id: string }>(
+    'SELECT id FROM legal_entity WHERE is_default',
+  )
+  const defaultEntityId = defaultEntities[0]?.id
+  const entityId = options.legalEntityId ?? defaultEntityId
+  if (!entityId) throw new Error('seedReasonCode: no legal entity is available')
+  if (reserved && domain === reserved.domain) {
+    if (options.requiresNote !== undefined && options.requiresNote !== reserved.requiresNote) {
+      throw new Error(`seedReasonCode: ${reserved.key} has a fixed requires_note value`)
+    }
+    await ensureReservedReasons(ownerPool(), entityId)
+    const { rows } = await ownerPool().query<{ id: string }>(
+      'SELECT id FROM reason_code WHERE legal_entity_id = $1 AND domain = $2 AND system_key = $3',
+      [entityId, domain, reserved.key],
+    )
+    if (!rows[0]) throw new Error(`seedReasonCode: reserved reason ${reserved.key} is unavailable for ${entityId}`)
+    return rows[0].id
+  }
   const natural = `RSN${domain.replaceAll('_', '')}${(options.code ?? 'ADJ').replaceAll('_', '')}`
   // PD-571: `fixtureId` keeps 22 characters of the prefix, so a long domain truncated the
   // CODE away — every `overtime_authorization` code became RSN0VERT0MEA0TH0R0ZAT00N…
   // and the second one raised 23505 on the primary key (grace-vs-discretion hit the same
   // with `attendance_discretion`). A prefix that would be cut is replaced by a digest of
   // (domain, code); one that fits keeps the id it always had.
-  const id = natural.length <= 22
+  const idMaterial = entityId === defaultEntityId ? `${domain}|${code}` : `${entityId}|${domain}|${code}`
+  const id = natural.length <= 22 && entityId === defaultEntityId
     ? fixtureId(natural, 1)
-    : fixtureId(`RSN${digest32(`${domain}|${options.code ?? 'ADJ'}`, 19)}`, 1)
+    : fixtureId(`RSN${digest32(idMaterial, 19)}`, 1)
+  const labels: Record<string, string> = {
+    payroll: 'الرواتب', attendance_correction: 'تصحيح الدوام', workflow: 'سير العمل',
+    close: 'الإقفال', migration: 'الترحيل', billing: 'الفوترة',
+    overtime_authorization: 'الإضافي', rules: 'القواعد', ss: 'الضمان الاجتماعي', advance: 'السلف',
+  }
+  const serial = Number.parseInt(createHash('sha256').update(`${domain}|${code}`).digest('hex').slice(0, 8), 16) % 100_000_000
+  const nameAr = `سبب تجريبي لقائمة ${labels[domain] ?? 'الأسباب'} رقم ${serial.toLocaleString('ar')}`
   await ownerPool().query(
-    `INSERT INTO reason_code (id, domain, code, name_ar, requires_note)
-     VALUES ($1, $2, $3, $3, $4) ON CONFLICT (legal_entity_id, domain, code) DO NOTHING`,
-    [id, domain, options.code ?? 'ADJ', options.requiresNote ?? false],
+    `INSERT INTO reason_code (id, legal_entity_id, domain, name_ar, requires_note)
+     VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`,
+    [id, entityId, domain, nameAr, options.requiresNote ?? false],
   )
   const { rows } = await ownerPool().query<{ id: string }>(
-    'SELECT id FROM reason_code WHERE domain = $1 AND code = $2',
-    [domain, options.code ?? 'ADJ'],
+    `SELECT id FROM reason_code WHERE id = $1 OR (
+       legal_entity_id = $2 AND domain = $3 AND retired_at IS NULL
+       AND lower(btrim(name_ar)) = lower(btrim($4))
+     ) ORDER BY (id = $1) DESC LIMIT 1`,
+    [id, entityId, domain, nameAr],
   )
-  return rows[0]?.id ?? id
+  if (!rows[0]) throw new Error(`seedReasonCode: could not find the inserted or same-name ${domain} reason`)
+  return rows[0].id
 }
 
 // ------------------------------------------------------- sessions and access

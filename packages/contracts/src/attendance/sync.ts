@@ -395,7 +395,6 @@ export type SliceRosterDay = Omit<SuggestedFillRow, 'segments' | 'reason'> & {
  */
 export type SliceReasonCode = {
   id: string
-  code: string
   name_ar: string
   applies_to: readonly string[]
   requires_note: boolean

@@ -39,11 +39,11 @@ describe('P8 exceptions ledger fixed report (RP-3 data)', () => {
         expect(row).toHaveProperty('delta')
       }
       const reasonIds = result.rows.map((row) => String(row.reason_code_id))
-      const { rows: reasonCodes } = await ownerPool().query<{ id: string; code: string }>(
-        'SELECT id, code FROM reason_code WHERE id = ANY($1::text[])', [reasonIds],
+      const { rows: reasonCodes } = await ownerPool().query<{ id: string; system_key: string | null }>(
+        'SELECT id, system_key FROM reason_code WHERE id = ANY($1::text[])', [reasonIds],
       )
-      const codeById = new Map(reasonCodes.map((row) => [row.id, row.code]))
-      const unexplained = result.rows.find((row) => codeById.get(String(row.reason_code_id)) === 'MIG-UNEXPLAINED')
+      const keyById = new Map(reasonCodes.map((row) => [row.id, row.system_key]))
+      const unexplained = result.rows.find((row) => keyById.get(String(row.reason_code_id)) === 'migration.unexplained')
       expect(unexplained?.note).toBe('متابعة مطلوبة')
       // W3-6: the runner resolves the subject and actor names; the id is never the payload.
       expect(unexplained).toMatchObject({
@@ -85,6 +85,9 @@ describe('P8 exceptions ledger fixed report (RP-3 data)', () => {
         const readable = await agent.get('/api/reports/exceptions-ledger/run?period=2026-08')
         expect(readable.status).toBe(200)
         fixedReportResultSchema.parse(readable.body)
+        const invalidReason = await agent.get('/api/reports/exceptions-ledger/run?period=2026-08&reason=RC-P08')
+        expect(invalidReason.status, invalidReason.text).toBe(422)
+        expect(invalidReason.body).toMatchObject({ message_ar: 'اختر سبباً متاحاً من قائمة الأسباب' })
         const attempts = await Promise.all([
           agent.post('/api/reports/exceptions-ledger'),
           agent.put('/api/reports/exceptions-ledger'),

@@ -415,7 +415,7 @@ export default function B06CreditNotes({ screen }: { screen: ScreenDef }) {
             )}
           </Field>
         )}
-        <Field label="رمز السبب" required>
+        <Field label="السبب" required>
           <Select value={reasonCodeId} onChange={(event) => setReasonCodeId(event.target.value)}>
             <option value="">اختر السبب</option>
             {reasonRows.map((reason) => <option key={reason.id} value={reason.id}>{reason.name_ar}</option>)}

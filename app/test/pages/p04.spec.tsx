@@ -347,7 +347,7 @@ function serveP4(assembled: AssembledPayslipResponse = ASSEMBLED) {
   // line with no override renders no strip. A case below serves a specific line's rows.
   serve('GET', /^\/api\/overrides(\?.*)?$/, { body: { rows: [], total_row_count: 0, totals: {} } })
   serve('GET', /^\/api\/reason-codes(\?.*)?$/, {
-    body: { rows: [{ id: 'RC-P04', domain: 'payroll', code: 'RC-P04', name_ar: 'سبب تجاوز', name_en: null, requires_note: false, requires_approval: false, created_at: '2026-01-01T00:00:00Z', retired_at: null }], total_row_count: 1, totals: {} },
+    body: { rows: [{ id: 'RC-P04', domain: 'payroll', system_key: null, name_ar: 'سبب تجاوز', name_en: null, requires_note: false, requires_approval: false, created_at: '2026-01-01T00:00:00Z', retired_at: null }], total_row_count: 1, totals: {} },
   })
 }
 
@@ -819,9 +819,9 @@ describe('P-4 reviews negative-net decision overrides', () => {
   it('shows a pending BR-9e proposal with its separate approval action on the person payslip', async () => {
     const decisionRow = {
       ...overrideRow({
-        subject_ref: { person_id: PERSON_ID, period_ref: PERIOD },
+        subject_ref: { person_id: PERSON_ID, period_ref: PERIOD, negative_net_decision: 'carry_forward' },
       }),
-      reason_code_code: 'RC-P08',
+      reason_code_name_ar: 'صافي سالب — ترحيل',
     } as PayrollOverrideRow
     serveP4({
       ...ASSEMBLED,
@@ -843,12 +843,12 @@ describe('P-4 reviews negative-net decision overrides', () => {
   it('lets payroll void a blocked carry proposal before choosing another decision', async () => {
     const decisionRow = {
       ...overrideRow({
-        subject_ref: { person_id: PERSON_ID, period_ref: PERIOD },
+        subject_ref: { person_id: PERSON_ID, period_ref: PERIOD, negative_net_decision: 'carry_forward' },
         status: 'approved',
         approved_by: APPROVER,
         approved_by_display_name: APPROVER_NAME,
       }),
-      reason_code_code: 'RC-P08',
+      reason_code_name_ar: 'صافي سالب — ترحيل',
     } as PayrollOverrideRow
     serveP4({
       ...ASSEMBLED,

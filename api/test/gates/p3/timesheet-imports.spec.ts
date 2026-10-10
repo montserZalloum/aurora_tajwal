@@ -319,6 +319,12 @@ describe('bulk manual timesheet import (MA-5)', () => {
     if (!contract.departmentId) throw new Error('timesheet fixture needs a department')
     await seedRosterCoverFixture({ contractIds: [contract.id], period: '2026-08', hours: 8 })
     const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MA5_MATRIX' })
+    await ownerPool().query('UPDATE reason_code SET name_ar = $2 WHERE id = $1', [reasonCodeId, 'سبب تصحيح معتمد'])
+    const normalizedDuplicateId = await seedReasonCode({ domain: 'attendance_correction', code: 'MA5_NORMALIZED_DUPLICATE' })
+    const normalizedBaseId = await seedReasonCode({ domain: 'attendance_correction', code: 'MA5_NORMALIZED_BASE' })
+    await ownerPool().query('UPDATE reason_code SET name_ar = $2 WHERE id = $1', [normalizedDuplicateId, 'سبب\u200b متشابه'])
+    await ownerPool().query('UPDATE reason_code SET name_ar = $2 WHERE id = $1', [normalizedBaseId, 'سبب متشابه'])
+    const defaultReasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MA5_DEFAULT' })
     const retiredReasonId = await seedReasonCode({ domain: 'attendance_correction', code: 'MA5_RETIRED' })
     await ownerPool().query('UPDATE reason_code SET retired_at = now() WHERE id = $1', [retiredReasonId])
 
@@ -436,7 +442,7 @@ describe('bulk manual timesheet import (MA-5)', () => {
 
     const lines = [
       'الرقم الوظيفي,التاريخ,دخول,خروج,السبب',
-      `${person.masterJobNumber},2026-08-20,08:00,16:00,,`,
+      `${person.masterJobNumber},2026-08-20,08:00,16:00,سبب تصحيح معتمد`,
       `${person.masterJobNumber},2026-08-21,09:00,16:30,,`,
       `UNKN-561,2026-08-20,08:00,16:00,,`,
       `${multiPerson.masterJobNumber},2026-08-20,08:00,16:00,,`,
@@ -460,9 +466,10 @@ describe('bulk manual timesheet import (MA-5)', () => {
       // than a quiet 24 h day nobody declared.
       `${person.masterJobNumber},2026-08-28,06:00,06:00,,`,
       `${person.masterJobNumber},2026-08-29,08:00,15:00,MA5_RETIRED`,
+      `${person.masterJobNumber},2026-08-31,08:00,15:00,سبب متشابه`,
     ]
     const uploaded = await agent.post('/api/attendance/timesheet-imports')
-      .field('default_reason_code_id', reasonCodeId)
+      .field('default_reason_code_id', defaultReasonCodeId)
       .attach('file', Buffer.from(lines.join('\n')), { filename: 'حالات.csv', contentType: 'text/csv' })
     expect(uploaded.status, uploaded.text).toBe(201)
     const importId = (uploaded.body as { id: string }).id
@@ -473,7 +480,7 @@ describe('bulk manual timesheet import (MA-5)', () => {
     )
     const preview = await agent.put(`/api/attendance/timesheet-imports/${importId}/preview`).send({ mapping })
     expect(preview.status, preview.text).toBe(200)
-    const rows = (preview.body as { rows: Array<{ row_no: number; verdict: string; error_codes: string[] }> }).rows
+    const rows = (preview.body as { rows: Array<{ row_no: number; verdict: string; error_codes: string[]; error_message_ar: string | null }> }).rows
     const decision = (rowNo: number) => rows.find((row) => row.row_no === rowNo)
     expect(decision(2)).toMatchObject({ verdict: 'create', error_codes: [] })
     expect(decision(3)).toMatchObject({ verdict: 'create', error_codes: [] })
@@ -493,6 +500,9 @@ describe('bulk manual timesheet import (MA-5)', () => {
     expect(decision(15)?.error_codes).toContain('invalid_time')
     expect(decision(15)?.error_codes).not.toContain('duplicate_row')
     expect(decision(16)?.error_codes).toContain('reason_invalid')
+    expect(decision(16)?.error_message_ar).toBe('اكتب اسم السبب كما يظهر في القائمة')
+    expect(decision(17)?.error_codes).toContain('reason_ambiguous')
+    expect(decision(17)?.error_message_ar).toBe('اسم السبب يطابق أكثر من سبب؛ اختر سبباً واحداً من القائمة')
     const countsAfterPreview = await ownerPool().query<{ count: number }>(
       'SELECT count(*)::int AS count FROM attendance_record',
     )
@@ -504,8 +514,8 @@ describe('bulk manual timesheet import (MA-5)', () => {
     const confirmed = await agent.post(`/api/attendance/timesheet-imports/${importId}/confirm`).send({})
     expect(confirmed.status, confirmed.text).toBe(200)
     // 4 created rows, but 3 RECORDS: rows 11 and 12 are one split-shift day written as one set.
-    expect(confirmed.body.counts).toEqual({ created: 4, updated: 1, unchanged: 1, rejected: 9, failed: 0 })
-    expect(confirmed.body.rows).toHaveLength(15)
+    expect(confirmed.body.counts).toEqual({ created: 4, updated: 1, unchanged: 1, rejected: 10, failed: 0 })
+    expect(confirmed.body.rows).toHaveLength(16)
 
     const writes = await ownerPool().query<{ row_no: number; result_outcome: string; result_record_id: string | null }>(
       'SELECT row_no, result_outcome, result_record_id FROM timesheet_import_row WHERE import_id = $1 ORDER BY row_no',
@@ -518,6 +528,11 @@ describe('bulk manual timesheet import (MA-5)', () => {
     // split rows are the 10th and 11th elements of a zero-indexed array.)
     expect(writes.rows[9]?.result_record_id).toBe(writes.rows[10]?.result_record_id)
     expect(writes.rows[9]?.result_record_id).toBeTruthy()
+    const namedReasonAudit = await ownerPool().query<{ reason_code_id: string }>(
+      `SELECT reason_code_id FROM audit_event WHERE entity_id = $1 AND reason_code_id IS NOT NULL`,
+      [writes.rows.find((row) => row.row_no === 2)?.result_record_id],
+    )
+    expect(namedReasonAudit.rows.some((row) => row.reason_code_id === reasonCodeId), 'the Arabic cell name selects its reason row').toBe(true)
 
     // THE SPLIT SHIFT LANDED AS TWO SEGMENTS ON ONE DAY.
     const splitDay = await ownerPool().query<{ in_at: string; out_at: string; origin: string; entry_date: string }>(

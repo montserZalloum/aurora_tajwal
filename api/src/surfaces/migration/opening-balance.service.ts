@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { ulid } from 'ulid'
 import {
   Dec,
@@ -34,6 +33,7 @@ import {
 } from '@tajwal/contracts'
 import { subjectRefKeysFor } from '@tajwal/contracts'
 import { createAuditWriter } from '../../kernel/audit/index.js'
+import { RESERVED_REASON_DEFINITIONS } from '../../kernel/audit/reserved-reasons.js'
 import { requireReason, scoped, type ScopeContext } from '../../kernel/iam/index.js'
 import { createPersonService, personInScopeClause, personScopeColumns } from '../../kernel/identity/index.js'
 import { createInternalTransferService, createLeaveBalanceService, payrollQueueSlaFor } from '../../money/payroll/index.js'
@@ -335,50 +335,19 @@ async function listControls(
 }
 
 /** The seed's deterministic reason-code id (`db/seed/ids.ts` seedId('reason_code', key)); src may not import db/seed. */
-function seededReasonCodeId(key: string): string {
-  return createHash('sha256').update(`tajwal-seed:reason_code:${key}`).digest('hex').slice(0, 26)
-}
-
 async function postedReasonCodeId(tx: Pick<Tx, 'query'>, entityId: string): Promise<string> {
-  const code = 'MIG-OPENING-POST'
-  const { rows: entityRows } = await tx.query<{ is_default: boolean }>(
-    'SELECT is_default FROM legal_entity WHERE id = $1',
-    [entityId],
-  )
-  const entity = entityRows[0]
-  if (!entity) {
-    throw new DomainError({
-      code: DOMAIN_ERROR_CODES.ValidationFailed,
-      status: 422,
-      messageAr: 'الكيان القانوني المرتبط بالدفعة غير موجود',
-      messageEn: 'opening balance batch legal entity does not exist',
-      details: { legal_entity_id: entityId },
-    })
-  }
-
-  // Match P6's entity-aware seed convention: preserve the existing default id, and
-  // qualify IDs for non-default entities with the entity id. This runs inside the
-  // post transaction, so a later posting failure rolls the system row back with it.
-  const id = seededReasonCodeId(entity.is_default ? code : `${entityId}:${code}`)
-  await tx.query(
-    `INSERT INTO reason_code
-       (id, legal_entity_id, domain, code, name_ar, requires_note, requires_approval)
-     VALUES ($1, $2, 'migration', $3, 'ترحيل الأرصدة الافتتاحية بعد المطابقة', true, false)
-     ON CONFLICT (legal_entity_id, domain, code) DO NOTHING`,
-    [id, entityId, code],
-  )
   const { rows: reasonRows } = await tx.query<{ id: string; retired_at: Date | string | null }>(
     `SELECT id, retired_at FROM reason_code
-      WHERE legal_entity_id = $1 AND domain = 'migration' AND code = $2`,
-    [entityId, code],
+      WHERE legal_entity_id = $1 AND system_key = 'migration.opening_post'`,
+    [entityId],
   )
   const reason = reasonRows[0]
   if (!reason) {
     throw new DomainError({
       code: DOMAIN_ERROR_CODES.ValidationFailed,
       status: 409,
-      messageAr: 'تعذر تجهيز رمز ترحيل الرصيد الافتتاحي لهذا الكيان',
-      messageEn: 'could not resolve the opening balance post reason for this legal entity',
+      messageAr: 'سبب ترحيل الرصيد الافتتاحي غير متاح لهذا الكيان',
+      messageEn: 'the opening balance post reason is unavailable for this legal entity',
       details: { legal_entity_id: entityId },
     })
   }
@@ -398,9 +367,9 @@ async function reasonCode(
   tx: Pick<Tx, 'query'>,
   id: string,
   entityId: string,
-): Promise<{ id: string; code: string; domain: string }> {
-  const { rows } = await tx.query<{ id: string; code: string; domain: string }>(
-    `SELECT id, code, domain FROM reason_code WHERE id = $1 AND legal_entity_id = $2 AND retired_at IS NULL`,
+): Promise<{ id: string; system_key: string | null; domain: string; name_ar: string }> {
+  const { rows } = await tx.query<{ id: string; system_key: string | null; domain: string; name_ar: string }>(
+    `SELECT id, system_key, domain, name_ar FROM reason_code WHERE id = $1 AND legal_entity_id = $2 AND retired_at IS NULL`,
     [id, entityId],
   )
   const row = rows[0]
@@ -412,10 +381,10 @@ async function migrationReasonCode(
   tx: Pick<Tx, 'query'>,
   id: string,
   entityId: string,
-): Promise<{ id: string; code: string }> {
+): Promise<{ id: string; system_key: string | null }> {
   const row = await reasonCode(tx, id, entityId)
-  if (row.domain !== 'migration' || !row.code.startsWith('MIG-')) {
-    throw validationError('void actions require a migration-domain reason code', { reason_code_id: id, code: row.code })
+  if (row.domain !== 'migration') {
+    throw validationError('void actions require a migration-domain reason', { reason_code_id: id })
   }
   return row
 }
@@ -1596,8 +1565,8 @@ export function createExplanationService(): OpeningBalanceExplanationService {
         const batch = await loadBatch(tx, batchId, entityId, ctx, true)
         await assertBatchWritable(batch)
         const reasonRow = await reasonCode(tx, input.reason_code_id, entityId)
-        if (reasonRow.code !== 'MIG-CONTROL-EXPLAINED') {
-          throw validationError('this action requires MIG-CONTROL-EXPLAINED', { reason_code_id: input.reason_code_id })
+        if (reasonRow.system_key !== 'migration.control_explained') {
+          throw validationError('this action requires the migration control explanation reason', { reason_code_id: input.reason_code_id })
         }
         const query = scopedEntityQuery(
           `SELECT ${CONTROL_COLUMNS} FROM migration_control_total c
@@ -1677,14 +1646,16 @@ async function postSuspense(
   reasonId: string,
   source: 'opening_withheld_unvouchered' | 'opening_held',
   reason: string,
+  reasonCodeId: string | null,
 ): Promise<string> {
   const id = ulid()
   const { rows } = await tx.query<{ id: string; person_id: string; amount: string; source: string; source_ref: string }>(
     `INSERT INTO suspense_balance
-       (id, legal_entity_id, person_id, amount, opened_at, reason, source, source_ref)
-     VALUES ($1,$2,$3,$4::numeric,($5::date::timestamp AT TIME ZONE 'UTC'),$6,$7,$8)
+       (id, legal_entity_id, person_id, amount, opened_at, reason, source, source_ref, reason_code_id)
+     VALUES ($1,$2,$3,$4::numeric,($5::date::timestamp AT TIME ZONE 'UTC'),$6,$7,$8,
+       $9)
      RETURNING id, legal_entity_id, person_id, amount::text AS amount, source, source_ref`,
-    [id, entityId, plan.person_id, plan.amount, asOf, reason, source, plan.id],
+    [id, entityId, plan.person_id, plan.amount, asOf, reason, source, plan.id, reasonCodeId],
   )
   const row = rows[0]
   if (!row) throw new Error(`suspense balance ${id} was not created`)
@@ -1839,7 +1810,7 @@ async function postOnePlan(
       break
     case 'withheld_unvouchered': {
       const suspenseId = await postSuspense(tx, plan, entityId, batch.as_of_date, actor, reasonId,
-        'opening_withheld_unvouchered', 'سلم لم توزع')
+        'opening_withheld_unvouchered', 'سلم لم توزع', null)
       const departmentId = await currentDepartmentForPerson(tx, plan, entityId, batch.as_of_date, scope)
       const period = asMonth(batch.as_of_date)
       const queueId = await postQueueItem(tx, plan, batch, entityId, actor, reasonId, {
@@ -1853,7 +1824,7 @@ async function postOnePlan(
       const reason = await reasonCode(tx, plan.hold_reason_code_id!, entityId)
       postedRef = {
         suspense_balance_id: await postSuspense(tx, plan, entityId, batch.as_of_date, actor, reasonId,
-          'opening_held', reason.code),
+          'opening_held', reason.name_ar, reason.id),
       }
       break
     }
@@ -1899,7 +1870,7 @@ async function postOnePlan(
         ...(plan.transfer_seconds === null ? {} : { hours_seconds: plan.transfer_seconds }),
         ...(plan.amount === null ? {} : { amount: plan.amount }),
         source_attendance_record_ids: [],
-        reason: 'MIG-INFLIGHT',
+        reason: RESERVED_REASON_DEFINITIONS.find((reason) => reason.key === 'migration.inflight')!.nameAr,
       }, plan.person_id, { ...actor, legalEntityId: entityId, reasonCodeId: reasonId })
       postedRef = { internal_transfer_id: response.transfer.id }
       break

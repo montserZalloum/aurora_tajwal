@@ -439,7 +439,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (repairMode === 'complete-out' && (!manualIn || !typedTime)) { setManualError('اختر بصمة الدخول وأدخل وقت الخروج'); return }
     if (repairMode === 'complete-in' && (!manualOut || !typedTime)) { setManualError('اختر بصمة الخروج وأدخل وقت الدخول'); return }
     const reason = manualReason
-    if (!reason) { setManualError('اختر رمز السبب'); return }
+    if (!reason) { setManualError('اختر السبب'); return }
     const selectedReason = reasonRows.find((row) => row.id === reason)
     if (selectedReason?.requires_note && !manualNote.trim()) { setManualError('أضف ملاحظة لهذا السبب'); return }
     setManualError(null)

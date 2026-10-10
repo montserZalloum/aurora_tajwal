@@ -157,7 +157,7 @@ export type MergeScanReport = {
 export type ReasonCodeRow = {
   id: string
   domain: string
-  code: string
+  system_key: string | null
   name_ar: string
   name_en: string | null
   requires_note: boolean
@@ -634,7 +634,6 @@ export function useReasonCodes(
  *  the same finding) — A-21's own domain field offers the known list plus «أخرى». */
 export type ReasonCodeCreateInput = {
   domain: string
-  code: string
   name_ar: string
   name_en?: string | null
   requires_note?: boolean

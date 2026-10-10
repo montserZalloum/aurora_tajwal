@@ -36,7 +36,7 @@ const RULE_KINDS = ['rest_day_multiplier', 'ph_multiplier', 'ot_rule', 'holiday_
  * (`MIG-CONTROL-EXPLAINED`) and the posting anchor (`MIG-OPENING-POST`) are not overrides,
  * so they are never offered here (item 10).
  */
-const MIGRATE_OVERRIDE_KINDS = ['MIG-PERSONAL-RATE', 'MIG-SS-POT', 'MIG-HOLD', 'MIG-EXEMPT', 'MIG-INFLIGHT', 'MIG-UNEXPLAINED'] as const
+const MIGRATE_OVERRIDE_KINDS = ['personal_rate', 'ss_pot', 'hold', 'exempt', 'inflight', 'unexplained'] as const
 
 function PersonCell({ personId }: { personId: string | null }) {
   const person = usePerson(personId ?? undefined)
@@ -89,7 +89,7 @@ export function MigratedOverridesPanel({
   const [approveReason, setApproveReason] = useState('')
   const [migrateOpen, setMigrateOpen] = useState(false)
   const [jobNumber, setJobNumber] = useState('')
-  const [migrateKind, setMigrateKind] = useState('MIG-UNEXPLAINED')
+  const [migrateKind, setMigrateKind] = useState('unexplained')
   const [computed, setComputed] = useState('')
   const [applied, setApplied] = useState('')
   const [sourceRef, setSourceRef] = useState('')
@@ -225,7 +225,7 @@ export function MigratedOverridesPanel({
           >
             <div className="space-y-2">
               <div>
-                <label htmlFor="e9-void-reason" className="lbl">رمز السبب</label>
+                <label htmlFor="e9-void-reason" className="lbl">السبب</label>
                 <Select id="e9-void-reason" value={voidReasonId} onChange={(event) => setVoidReasonId(event.target.value)}>
                   <option value="">— اختر سبباً —</option>
                   {reasonCodes.map((code) => <option key={code.id} value={code.id}>{code.name_ar}</option>)}
@@ -300,8 +300,8 @@ export function MigratedOverridesPanel({
                       appliedValue: applied.trim(),
                       sourceRef: sourceRef.trim(),
                       note: null,
-                      ...(migrateKind === 'MIG-PERSONAL-RATE' && ruleKind !== '' ? { ruleKind, parameters } : {}),
-                      followUp: migrateKind === 'MIG-PERSONAL-RATE' && followUp,
+                      ...(migrateKind === 'personal_rate' && ruleKind !== '' ? { ruleKind, parameters } : {}),
+                      followUp: migrateKind === 'personal_rate' && followUp,
                       reason: migrateReason.trim(),
                     })
                     setMigrateOpen(false)
@@ -326,13 +326,13 @@ export function MigratedOverridesPanel({
                   value={migrateKind}
                   onChange={setMigrateKind}
                   options={reasonCodes
-                    .filter((code) => (MIGRATE_OVERRIDE_KINDS as readonly string[]).includes(code.code))
-                    .map((code) => ({ value: code.code, label: code.name_ar }))}
+                    .filter((reason) => (MIGRATE_OVERRIDE_KINDS as readonly string[]).includes(reason.system_key?.replace('migration.', '') ?? ''))
+                    .map((reason) => ({ value: reason.system_key!.replace('migration.', ''), label: reason.name_ar }))}
                   aria-label="نوع التجاوز"
                   emptyLabel="اختر النوع"
                 />
               </div>
-              {migrateKind === 'MIG-PERSONAL-RATE' && (
+              {migrateKind === 'personal_rate' && (
                 <div>
                   <label htmlFor="e9-migrate-rule" className="lbl">نوع القاعدة (اختياري)</label>
                   <Select id="e9-migrate-rule" value={ruleKind} onChange={(event) => { setRuleKind(event.target.value); setParams({ enabled: 'true' }) }}>
@@ -341,7 +341,7 @@ export function MigratedOverridesPanel({
                   </Select>
                 </div>
               )}
-              {migrateKind === 'MIG-PERSONAL-RATE' && ruleKind !== '' && (
+              {migrateKind === 'personal_rate' && ruleKind !== '' && (
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label htmlFor="e9-migrate-enabled" className="lbl">مُفعَّلة</label>
@@ -375,7 +375,7 @@ export function MigratedOverridesPanel({
                   )}
                 </div>
               )}
-              {migrateKind === 'MIG-PERSONAL-RATE' && (
+              {migrateKind === 'personal_rate' && (
                 <label className="flex items-center gap-1.5 text-xs">
                   <input type="checkbox" checked={followUp} onChange={(event) => setFollowUp(event.target.checked)} />
                   يحتاج تعديل عقد (سعر أساس شخصي)

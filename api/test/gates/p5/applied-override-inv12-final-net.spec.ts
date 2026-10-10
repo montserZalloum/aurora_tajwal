@@ -40,7 +40,7 @@ async function seedNegativeProneMonth(registeredWage: string) {
 
 async function applyNegativeNetDecision(personId: string, appliedValue: string, suffix: string) {
   const { rows } = await ownerPool().query<{ id: string }>(
-    `SELECT id FROM reason_code WHERE code = 'RC-P09' AND domain = 'payroll'`,
+    `SELECT id FROM reason_code WHERE system_key = 'payroll.negative_net.employer_absorbs' AND domain = 'payroll'`,
   )
   const reasonCode = rows[0]
   if (!reasonCode) throw new Error('missing seeded payroll reason RC-P09')
@@ -50,6 +50,7 @@ async function applyNegativeNetDecision(personId: string, appliedValue: string, 
       subject: { person_id: personId, period_ref: P5_PERIOD_MAY },
       applied_value: appliedValue,
       reason_code_id: reasonCode.id,
+      decision: 'employer_absorbs',
       note: `قرار صافي سالب ${suffix}`,
     },
     CTX,

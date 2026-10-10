@@ -27,7 +27,7 @@ export function ExplainDrawer({
   onClose: () => void
   onSubmit: (key: string, body: ExplainControlTotalRequest) => void
 }) {
-  const explainCode = reasonCodes.find((code) => code.code === 'MIG-CONTROL-EXPLAINED')
+  const explainCode = reasonCodes.find((reason) => reason.system_key === 'migration.control_explained')
   const [reasonCodeId, setReasonCodeId] = useState(explainCode?.id ?? '')
   const [note, setNote] = useState('')
 
@@ -78,7 +78,7 @@ export function ExplainDrawer({
 
         <div className="space-y-2">
           <div>
-            <label htmlFor="e9-explain-reason" className="lbl">رمز السبب</label>
+            <label htmlFor="e9-explain-reason" className="lbl">السبب</label>
             <Select
               id="e9-explain-reason"
               data-testid="e9-explain-reason"

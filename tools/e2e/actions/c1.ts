@@ -76,13 +76,13 @@ export async function approveSheet(page: ActionPage, input: ClientSheetKey & { r
   }, view(input).params)
 }
 
-export async function rejectSheet(page: ActionPage, input: ClientSheetKey & { reason: { code: string; label: string }; note: string }, opts: ActionOptions = {}) {
+export async function rejectSheet(page: ActionPage, input: ClientSheetKey & { reason: { label: string }; note: string }, opts: ActionOptions = {}) {
   return onScreen(page, view(input).screen, 'rejectSheet', opts, async () => {
     const { card, token } = await sheetCard(page, input)
     await card.getByTestId(`${token}-reject-open`).click()
     const dialog = page.getByTestId(`dialog-${token}-reject`)
     await dialog.waitFor({ state: 'visible' })
-    await chooseWorkflowReason(dialog.getByTestId(`${token}-reject-reason`), input.reason, `${token}-reject-reason-option`)
+    await chooseWorkflowReason(dialog.getByTestId(`${token}-reject-reason`), input.reason)
     const noteField = dialog.getByTestId(`${token}-reject-note`)
     if (await noteField.count()) await noteField.fill(input.note)
     const returnsTo = (await dialog.locator('p.rounded').innerText().catch(() => '')).trim()

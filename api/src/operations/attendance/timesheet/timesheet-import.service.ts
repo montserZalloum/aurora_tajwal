@@ -15,6 +15,7 @@ import {
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
 import { contractScopeClause, createPersonService } from '../../../kernel/identity/index.js'
+import { normalizeName } from '../../../kernel/identity/onboarding/mobilization.preview.js'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
@@ -118,7 +119,7 @@ function suggestedMapping(headers: string[]): Record<string, string> {
     // `hours` is DELIBERATELY ABSENT — see TIMESHEET_IMPORT_FIELDS in the contracts.
     ['out_date', ['تاريخ الخروج', 'خروج تاريخ', 'out date', 'out_date']],
     ['ends_next_day', ['ينتهي في اليوم التالي', 'ينتهي غدا', 'ends next day', 'ends_next_day']],
-    ['reason_code', ['السبب', 'رمز السبب', 'reason', 'reason code']],
+    ['reason_code', ['السبب', 'reason']],
     ['note', ['ملاحظة', 'ملاحظات', 'note', 'notes']],
   ]
   const mapping: Record<string, string> = {}
@@ -244,7 +245,8 @@ function rowMessage(code: TimesheetRowCode): string {
     overlap: 'وقت الدوام يتداخل مع سجل آخر',
     person_day_over_24h: 'إجمالي دوام الموظف في هذا اليوم يتجاوز 24 ساعة',
     duplicate_row: 'يتكرر الموظف في التاريخ نفسه داخل الملف',
-    reason_invalid: 'رمز السبب غير متاح أو يحتاج إلى ملاحظة',
+    reason_invalid: 'اكتب اسم السبب كما يظهر في القائمة',
+    reason_ambiguous: 'اسم السبب يطابق أكثر من سبب؛ اختر سبباً واحداً من القائمة',
     device_attendance_exists: 'يوجد سجل مرتبط بالبصمة؛ صحّحه من شاشة مراجعة البصمة',
     daily_sheet_immutable: 'اعتمد العميل هذا الكشف نهائياً، ولا يمكن تعديل بيانات الحضور بعد الاعتماد.',
     adjust_permission: 'لا تملك صلاحية تعديل سجل دوام موجود',
@@ -347,14 +349,19 @@ async function resolveContract(personId: string, entryDate: string, scope: Scope
   return hidden.rowCount ? 'out_of_scope' : 'none'
 }
 
-async function reasonFor(code: string, legalEntityId: string, tx: Tx): Promise<string | null> {
-  const { rows } = await tx.query<{ id: string }>(
-    `SELECT id FROM reason_code
-      WHERE domain = 'attendance_correction' AND code = $1
-        AND legal_entity_id = $2 AND retired_at IS NULL`,
-    [code, legalEntityId],
+type ReasonResolution = { kind: 'matched'; id: string } | { kind: 'unknown' | 'ambiguous' }
+
+async function reasonFor(name: string, legalEntityId: string, tx: Tx): Promise<ReasonResolution> {
+  const { rows } = await tx.query<{ id: string; name_ar: string }>(
+    `SELECT id, name_ar FROM reason_code
+      WHERE domain = 'attendance_correction' AND legal_entity_id = $1 AND retired_at IS NULL`,
+    [legalEntityId],
   )
-  return rows[0]?.id ?? null
+  const normalized = normalizeName(name)
+  const matches = rows.filter((row) => normalizeName(row.name_ar) === normalized)
+  if (matches.length > 1) return { kind: 'ambiguous' }
+  if (matches.length === 1 && matches[0]) return { kind: 'matched', id: matches[0].id }
+  return { kind: 'unknown' }
 }
 
 async function existingAttendance(contractId: string, date: string, legalEntityId: string, tx: Tx): Promise<ExistingAttendance | null> {
@@ -507,9 +514,10 @@ async function evaluateRow(
   }
 
   const rowReasonCode = cellValue(row.raw, mapping, 'reason_code').display.trim()
-  const rowReasonId = rowReasonCode ? await reasonFor(rowReasonCode, scope.principal.legalEntityId, tx) : null
-  if (rowReasonCode && !rowReasonId) errorCodes.push('reason_invalid')
-  const reasonCodeId = rowReasonId ?? defaultReasonCodeId
+  const reasonResolution = rowReasonCode ? await reasonFor(rowReasonCode, scope.principal.legalEntityId, tx) : null
+  if (reasonResolution?.kind === 'unknown') errorCodes.push('reason_invalid')
+  if (reasonResolution?.kind === 'ambiguous') errorCodes.push('reason_ambiguous')
+  const reasonCodeId = reasonResolution?.kind === 'matched' ? reasonResolution.id : defaultReasonCodeId
   const rowNote = cellValue(row.raw, mapping, 'note').display.trim()
   const note = rowNote || defaultNote
 

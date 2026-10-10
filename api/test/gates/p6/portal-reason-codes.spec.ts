@@ -29,7 +29,7 @@ import { createTestApp, seedSecondLegalEntity, type TestApp } from '../../suppor
  */
 
 type ListResponse<T> = { rows: T[]; total_row_count: number; totals: Record<string, unknown> }
-type ReasonCodeRow = { id: string; domain: string; code: string; retired_at: string | null }
+type ReasonCodeRow = { id: string; domain: string; name_ar: string; system_key: string | null; retired_at: string | null }
 
 function listOf(res: { status: number; text: string; body: unknown }): ListResponse<ReasonCodeRow> {
   expect(res.status, res.text).toBe(200)
@@ -64,6 +64,30 @@ async function seedWorld(n: number): Promise<World> {
 }
 
 describe('P6-FIX-06 — GET /reason-codes opens on portals.client.act, narrowed to the reject vocabulary (PD-481)', () => {
+  it('reuses an owner workflow reason whose Arabic name matches the phase-6 seed', async () => {
+    const second = await seedSecondLegalEntity()
+    try {
+      await ownerPool().query(
+        `INSERT INTO reason_code (id, legal_entity_id, domain, name_ar, created_by)
+         VALUES ('OWNER-P6-W2', default_legal_entity_id(), 'workflow', 'العامل لم يحضر في هذا اليوم', 'owner')`,
+      )
+      await loadWorkflowReasonCodes()
+      const { rows } = await ownerPool().query<{ id: string; created_by: string | null }>(
+        `SELECT id, created_by FROM reason_code WHERE legal_entity_id = default_legal_entity_id()
+          AND domain = 'workflow' AND name_ar = 'العامل لم يحضر في هذا اليوم' AND retired_at IS NULL`,
+      )
+      expect(rows).toEqual([{ id: 'OWNER-P6-W2', created_by: 'owner' }])
+      const secondEntityReason = await ownerPool().query<{ count: string }>(
+        `SELECT count(*)::text AS count FROM reason_code WHERE legal_entity_id = $1
+          AND domain = 'workflow' AND name_ar = 'العامل لم يحضر في هذا اليوم' AND created_by = 'seed:p6'`,
+        [second.id],
+      )
+      expect(secondEntityReason.rows[0]?.count).toBe('1')
+    } finally {
+      await second.cleanup()
+    }
+  })
+
   it('B03 — phase-6 seed gives a second-entity rep workflow choices and that entity close reasons', async () => {
     const second = await seedSecondLegalEntity()
     let repId: string | undefined
@@ -73,24 +97,36 @@ describe('P6-FIX-06 — GET /reason-codes opens on portals.client.act, narrowed 
       repId = rep.userAccountId
       await ownerPool().query('UPDATE user_account SET legal_entity_id = $2 WHERE id = $1', [rep.userAccountId, second.id])
       await ownerPool().query(
-        `INSERT INTO reason_code (id, legal_entity_id, domain, code, name_ar)
-         VALUES ('BD-B03-CUSTOM', $1, 'workflow', 'RC-W1', 'صياغة العميل')`,
+        `INSERT INTO reason_code (id, legal_entity_id, domain, name_ar)
+         VALUES ('BD-B03-CUSTOM', $1, 'workflow', 'صياغة العميل')`,
         [second.id],
       )
       await loadWorkflowReasonCodes()
       await loadCloseReasonCodes()
 
       const response = listOf(await rep.agent.get('/api/reason-codes').query({ domain: 'workflow' }))
-      expect(response.rows.map((row) => row.code)).toContain('RC-W1')
-      expect(response.rows.map((row) => row.code)).toContain('RC-W2')
-      const { rows } = await ownerPool().query<{ domain: string; code: string; name_ar: string; created_by: string | null }>(
-        `SELECT domain, code, name_ar, created_by FROM reason_code WHERE legal_entity_id = $1 AND
-          ((domain = 'workflow' AND code IN ('RC-W1', 'RC-W2')) OR (domain = 'close' AND code = 'RC-CL1'))`,
+      expect(response.rows.map((row) => row.name_ar).toSorted()).toEqual([
+        'الساعات لا تطابق كشف الموقع',
+        'العامل لم يحضر في هذا اليوم',
+        'بيانات ناقصة',
+        'تصنيف الاستثناء أو الإضافي غير صحيح',
+        'سبب آخر — يلزم بيان',
+        'صياغة العميل',
+        'عمال غير صحيحين',
+        'موقع/قسم غير صحيح',
+      ])
+      expect(response.rows.map((row) => row.domain).toSorted()).toEqual(Array(8).fill('workflow'))
+      const { rows } = await ownerPool().query<{ domain: string; system_key: string | null; name_ar: string; created_by: string | null }>(
+        `SELECT domain, system_key, name_ar, created_by FROM reason_code WHERE legal_entity_id = $1 AND
+          ((domain = 'workflow' AND name_ar IN ('صياغة العميل', 'العامل لم يحضر في هذا اليوم')) OR
+           (domain = 'close' AND system_key = 'close.override_blocker'))`,
         [second.id],
       )
-      expect(rows.map((row) => `${row.domain}:${row.code}`).sort()).toEqual(['close:RC-CL1', 'workflow:RC-W1', 'workflow:RC-W2'])
-      expect(rows.find((row) => row.code === 'RC-W1')).toMatchObject({ name_ar: 'صياغة العميل', created_by: null })
-      expect(rows.find((row) => row.code === 'RC-W2')?.created_by).toBe('seed:p6')
+      expect(rows.find((row) => row.name_ar === 'صياغة العميل')).toMatchObject({ domain: 'workflow', system_key: null, created_by: null })
+      expect(rows.find((row) => row.name_ar === 'العامل لم يحضر في هذا اليوم')).toMatchObject({
+        domain: 'workflow', system_key: null, created_by: 'seed:p6',
+      })
+      expect(rows.find((row) => row.domain === 'close')).toMatchObject({ system_key: 'close.override_blocker' })
     } finally {
       if (repId) await ownerPool().query('DELETE FROM external_user_link WHERE user_account_id = $1', [repId])
       await second.cleanup()

@@ -72,22 +72,11 @@ export async function choose(control: Locator, value: string): Promise<void> {
   await option.click()
 }
 
-/** Choose a workflow rejection code through the reason select. The current API sends
- *  `id` and `name_ar`, so builds without a code-bearing option use the supplied visible
- *  label fallback while the input still records the stable business code. */
+/** Choose a workflow rejection reason by its visible Arabic name. */
 export async function chooseWorkflowReason(
   control: Locator,
-  reason: { code: string; label: string },
-  optionTestId: string,
+  reason: { label: string },
 ): Promise<void> {
-  const escapedCode = reason.code.replaceAll('\\', '\\\\').replaceAll('"', '\\"')
-  const codeOption = control.locator(`option[data-testid="${optionTestId}"][data-row-key="${escapedCode}"]`)
-  if (await codeOption.count()) {
-    const value = await codeOption.getAttribute('value')
-    if (!value) throw new HarnessError('SELECTOR_NOT_FOUND', `Workflow reason ${reason.code} has no selectable value.`)
-    await control.selectOption(value)
-    return
-  }
   await choose(control, reason.label)
 }
 
