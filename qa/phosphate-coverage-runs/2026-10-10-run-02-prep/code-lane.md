@@ -14,12 +14,14 @@
 | `63d6dfc0` | `fix: close Run-02 phosphate product gaps` |
 | `9d21120b` | `qa: save phosphate Run-02 prep evidence` |
 | reported in final response | `docs: record Run-02 decisions and verification` (this file is part of the commit) |
+| `35b12077` | `fix: carry P-7 lines past interrupted payment runs` |
+| reported in final response | `docs: record Delta 1 carry-forward review` (this file is part of the commit) |
 
-Both commits are local to `issues/phos-run02-prep`; none was pushed or merged.
+All commits are local to `issues/phos-run02-prep`; none was pushed or merged.
 
 ## Build and merge checklist
 
-The checklist passed before the docs-only commit and will be repeated after it; both runs should return the exit codes recorded below. `NO_COLOR=1` is set for the API typecheck and the direct build-config TypeScript check.
+The table records the original lane's successful checklist. Delta 1 reran its targeted spec and API typecheck; the same nine commands are repeated after the Delta 1 report commit, with exact final exit codes in the response. `NO_COLOR=1` is set for the API typecheck and the direct build-config TypeScript check.
 
 | Command | Exit code | Result |
 |---|---:|---|
@@ -144,6 +146,7 @@ Changed `a6.createLookup` to accept `sign: 1 | -1`; changed `a7.createType` / `f
 ## Decisions
 
 - **PD-721** records the supported C16 A-6/P-7/P-4/P-2 route, the conflict between PD-716’s EOS sentence and the PRD/FR-PAY-8, and the observed carry-over/frozen-run result. PD-716 itself is unchanged.
+- Delta 1 did not amend PD-721: its row does not say “immediately preceding”; the supported recompute route remains accurate with interrupted versions skipped.
 - **PD-722** records the fix rule: refresh changed classifier evidence on unresolved unauthorised-overtime items after the lock-only re-hit; keep resolved items as closed history and classifier seconds as pricing source of truth.
 - **PD-723** was not needed: E20’s roster confirms 6 h on 5 Jul.
 
@@ -157,8 +160,17 @@ Changed `a6.createLookup` to accept `sign: 1 | -1`; changed `a7.createType` / `f
 | `tajwal_qa_r02c_p7smoke` | Phosphate July computed-payroll snapshot | Created, migrated, used for `p7-add` action smoke, then dropped |
 | `tajwal_test_r02code` + `_w1…_w8` | shared test head template | Created for targeted API runs; root and workers dropped by `db:test-prune --apply` |
 | `tajwal_test_r02code_b6` + `_w1…_w8` | shared test head template | Created for isolated B5/B6 regression runs; root and workers dropped by `db:test-prune --apply` |
+| `tajwal_test_r02code_delta1` + `_w1…_w8` | shared test head template | Created for Delta 1 red/green carry-forward regression; root and workers dropped by targeted `db:test-prune --apply` |
 
 The API/app stack was stopped after the final smoke; ports 3560 and 4733 are clear. A catalog readback found no remaining `tajwal_test_r02code%` or `tajwal_qa_r02c_%` lane clones. Only these lane-owned databases were removed; source snapshots remain untouched. The per-clone drop helper is `scripts/code-drop-clone.sh`.
+
+## Delta 1 — review of the carry-forward change in `63d6dfc0`
+
+The regression was in `carryForwardUnfrozenSettlementComponents` in `api/src/money/payroll/run/compute.ts`: it selected the immediately prior payment version before checking its status, so a halted v2 made v3 and later recomputes lose an unfrozen P-7 line on v1. The selector now chooses the latest prior same-period/cycle payment run with status `completed` or `frozen`, skipping other statuses. A selected frozen run (`status = 'frozen'` or `frozen = true`) remains a no-carry boundary under PD-374.
+
+The new `settlement-components-rerun-carry.spec.ts` case was red on the old code: **1 failed / 1 passed**; v3 and v4 each had zero component lines and net `290.0000`. It is green on the fix: **2/2 passed**; v3 and v4 each carry exactly one `−102.0000` line and net `188.0000`, with fresh line IDs. Logs: `data/delta1-red-api-spec.txt` and `data/delta1-green-api-spec.txt`. `NO_COLOR=1 pnpm -C api typecheck` exited 0.
+
+GitNexus impact for the edited helper was **UNKNOWN** because the main index did not contain it; text search confirmed its sole call from `runComputeInline` at `compute.ts:1643`. The required `detect-changes --scope all --repo <worktree>` was attempted and rejected the unindexed sibling worktree, so the pre-commit fallback was staged `git diff --stat` plus the impact result: 5 files, 210 insertions and 5 deletions. The nine-command final checklist was repeated after the final report commit; exact exit codes are listed in the final response.
 
 ## Non-PASS classification and remaining work
 
