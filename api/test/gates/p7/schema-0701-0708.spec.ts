@@ -838,7 +838,7 @@ describe('0705 · billing_correction — client_choice and once-only (E2, E14)',
 
 // ═══════════════════════════════════════════════════ 0706 · non_labor
 
-describe('0706 · non_labor — void, period and code reuse (E12, E19c, E19d)', () => {
+describe('0706 · non_labor — void, period and series uniqueness (E12, E19c, E19d)', () => {
   let g: Graph
   beforeEach(async () => {
     g = await seedGraph()
@@ -849,10 +849,17 @@ describe('0706 · non_labor — void, period and code reuse (E12, E19c, E19d)', 
       await ownerPool().query<{ id: string }>('SELECT id FROM non_labor_kind LIMIT 1')
     ).rows[0]?.id
     const id = nextId('NLIT')
+    const seriesId = String(over['series_id'] ?? nextId('NLIS'))
+    await ownerPool().query(
+      `INSERT INTO non_labor_item_series (id, legal_entity_id, commercial_contract_id)
+       SELECT $1, legal_entity_id, id FROM commercial_contract WHERE id = $2
+       ON CONFLICT (id) DO NOTHING`,
+      [seriesId, g.org.commercialContractId],
+    )
     await insert('non_labor_item', {
       id,
       commercial_contract_id: g.org.commercialContractId,
-      code: 'CRANE',
+      series_id: seriesId,
       kind_id: kind,
       description_ar: 'كرين',
       uom: 'unit',
@@ -863,10 +870,11 @@ describe('0706 · non_labor — void, period and code reuse (E12, E19c, E19d)', 
     return id
   }
 
-  it('E19d: a retired code can be re-listed; two live codes collide', async () => {
-    await item({ retired_at: new Date() })
-    await expect(item()).resolves.toBeDefined()
-    await expect(item()).rejects.toMatchObject({ code: '23505' })
+  it('E19d: a retired version permits a new live version in its series; two live versions collide', async () => {
+    const seriesId = nextId('NLIS')
+    await item({ series_id: seriesId, retired_at: new Date() })
+    await expect(item({ series_id: seriesId })).resolves.toBeDefined()
+    await expect(item({ series_id: seriesId })).rejects.toMatchObject({ code: '23505' })
   })
 
   it('E19c: non_labor_usage.period must be the month of used_on', async () => {

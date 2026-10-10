@@ -782,10 +782,16 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
   it('does not duplicate a usage that T07b already linked to a billing line', async () => {
     const world = await seedDocumentsWorld()
     const itemId = 'NLIT-P7T09-ALREADY'
+    const seriesId = 'NLIS-P7T09-ALREADY'
+    await insertRow('non_labor_item_series', {
+      id: seriesId,
+      legal_entity_id: world.org.legalEntityId,
+      commercial_contract_id: world.org.commercialContractId,
+    })
     await insertRow('non_labor_item', {
       id: itemId,
       commercial_contract_id: world.org.commercialContractId,
-      code: 'ALREADY',
+      series_id: seriesId,
       kind_id: world.lookups.nonLaborKindIds[0],
       description_ar: 'استخدام سابق',
       uom: 'unit',
@@ -794,7 +800,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
     })
     const usage = await createNonLaborService().recordUsage(
       {
-        non_labor_item_id: itemId,
+        series_id: seriesId,
         work_package_id: world.org.workPackageId,
         used_on: `${PERIOD}-15`,
         quantity: '2.0000',
@@ -818,13 +824,19 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
     const subject = await seedEngineSubject({ n: 105 })
     const recorder = await seedUser({ id: 'P7T09-RECORDER' })
     const itemId = 'NLIT-P7T09-RETIRED'
+    const seriesId = 'NLIS-P7T09-RETIRED'
+    await ownerPool().query(
+      `INSERT INTO non_labor_item_series (id, legal_entity_id, commercial_contract_id)
+       SELECT $1, legal_entity_id, id FROM commercial_contract WHERE id = $2`,
+      [seriesId, subject.org.commercialContractId],
+    )
     await ownerPool().query(
       `INSERT INTO non_labor_item
-         (id, commercial_contract_id, code, kind_id, description_ar, uom, unit_rate,
+         (id, commercial_contract_id, series_id, kind_id, description_ar, uom, unit_rate,
           valid_from, retired_at, created_by)
-       VALUES ($1, $2, 'RETIRED', $3, 'بند مؤرشف لاحقاً', 'unit', 11.0000,
+       VALUES ($1, $2, $3, $4, 'بند مؤرشف لاحقاً', 'unit', 11.0000,
                '2026-01-01', '2026-07-20T00:00:00+00', 'p7-t09')`,
-      [itemId, subject.org.commercialContractId, subject.lookups.nonLaborKindIds[0]],
+      [itemId, subject.org.commercialContractId, seriesId, subject.lookups.nonLaborKindIds[0]],
     )
     await ownerPool().query(
       `INSERT INTO non_labor_usage
@@ -849,13 +861,19 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
     const subject = await seedEngineSubject({ n: 115 })
     const recorder = await seedUser({ id: 'P7T09-RECORDER-2' })
     const itemId = 'NLIT-P7T09-RERUN'
+    const seriesId = 'NLIS-P7T09-RERUN'
+    await ownerPool().query(
+      `INSERT INTO non_labor_item_series (id, legal_entity_id, commercial_contract_id)
+       SELECT $1, legal_entity_id, id FROM commercial_contract WHERE id = $2`,
+      [seriesId, subject.org.commercialContractId],
+    )
     await ownerPool().query(
       `INSERT INTO non_labor_item
-         (id, commercial_contract_id, code, kind_id, description_ar, uom, unit_rate,
+         (id, commercial_contract_id, series_id, kind_id, description_ar, uom, unit_rate,
           valid_from, created_by)
-       VALUES ($1, $2, 'RERUN', $3, 'إعادة تسعير', 'unit', 9.0000,
+       VALUES ($1, $2, $3, $4, 'إعادة تسعير', 'unit', 9.0000,
                '2026-01-01', 'p7-t09')`,
-      [itemId, subject.org.commercialContractId, subject.lookups.nonLaborKindIds[0]],
+      [itemId, subject.org.commercialContractId, seriesId, subject.lookups.nonLaborKindIds[0]],
     )
     await ownerPool().query(
       `INSERT INTO non_labor_usage

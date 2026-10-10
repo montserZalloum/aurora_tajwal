@@ -24,7 +24,6 @@ import { Button } from '../../ui/Button'
 import type { ScreenDef } from '../../nav/screens'
 
 type ItemForm = {
-  code: string
   kind_id: string
   description_ar: string
   description_en: string
@@ -36,7 +35,7 @@ type ItemForm = {
 }
 
 type UsageForm = {
-  non_labor_item_id: string
+  series_id: string
   work_package_id: string
   used_on: string
   quantity: string
@@ -48,7 +47,6 @@ const EMPTY_NON_LABOR_ITEMS: NonLaborItemRow[] = []
 
 function emptyItemForm(): ItemForm {
   return {
-    code: '',
     kind_id: '',
     description_ar: '',
     description_en: '',
@@ -63,7 +61,6 @@ function emptyItemForm(): ItemForm {
 function writeBody(contractId: string, form: ItemForm): NonLaborItemWrite {
   return {
     commercial_contract_id: contractId,
-    code: form.code.trim(),
     kind_id: form.kind_id,
     description_ar: form.description_ar.trim(),
     description_en: form.description_en.trim() || null,
@@ -84,7 +81,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [itemForm, setItemForm] = useState<ItemForm>(emptyItemForm)
   const [usageModalOpen, setUsageModalOpen] = useState(false)
   const [usageForm, setUsageForm] = useState<UsageForm>({
-    non_labor_item_id: '',
+    series_id: '',
     work_package_id: '',
     used_on: businessToday(),
     quantity: '',
@@ -99,6 +96,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const controlContractId = contractChoice === null ? contracts[0]?.id ?? '' : contractChoice
 
   const itemsQuery = useNonLaborItems(selectedContractId || undefined)
+  const usageItemsQuery = useNonLaborItems(selectedContractId || undefined, undefined, usageForm.used_on)
   const items = itemsQuery.data?.rows ?? EMPTY_NON_LABOR_ITEMS
   const selectedItemId = selectedItemChoice ?? items[0]?.id ?? ''
   const selectedItem = items.find((item) => item.id === selectedItemId)
@@ -132,7 +130,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     const today = businessToday()
     setEditingItemId(item.id)
     setItemForm({
-      code: item.code,
       kind_id: item.kind_id,
       description_ar: item.description_ar,
       description_en: item.description_en ?? '',
@@ -152,7 +149,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const saveItem = () => {
     if (!selectedContractId) return
-    const body = writeBody(selectedContractId, itemForm)
+    const body = {
+      ...writeBody(selectedContractId, itemForm),
+      ...(editingItemId ? { series_id: items.find((item) => item.id === editingItemId)?.series_id } : {}),
+    }
     const callbacks = { onSuccess: ({ item }: { item: NonLaborItemRow }) => {
       setSelectedItemChoice(item.id)
       closeItemModal()
@@ -163,7 +163,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const openRecordUsage = () => {
     setUsageForm({
-      non_labor_item_id: selectedItem?.id ?? '',
+      series_id: selectedItem?.series_id ?? '',
       work_package_id: '',
       used_on: businessToday(),
       quantity: '',
@@ -173,21 +173,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     setUsageModalOpen(true)
   }
 
-  const validUsageItems = items.filter((item) => (
-    item.valid_from <= usageForm.used_on &&
-    (item.valid_to === null || usageForm.used_on < item.valid_to)
-  ))
-  const selectedUsageItem = validUsageItems.find((item) => item.id === usageForm.non_labor_item_id)
+  const validUsageItems = usageItemsQuery.data?.rows ?? EMPTY_NON_LABOR_ITEMS
+  const selectedUsageSeriesId = validUsageItems.some((item) => item.series_id === usageForm.series_id)
+    ? usageForm.series_id
+    : ''
+  const usageItem = validUsageItems.find((item) => item.series_id === selectedUsageSeriesId)
 
   const saveUsage = () => {
-    if (!usageForm.non_labor_item_id || !usageForm.work_package_id || !usageForm.used_on || !usageForm.quantity) return
+    if (!usageItem || !usageForm.work_package_id || !usageForm.used_on || !usageForm.quantity) return
     recordUsageMutation.mutate(
       {
-        non_labor_item_id: usageForm.non_labor_item_id,
+        series_id: usageItem.series_id,
         work_package_id: usageForm.work_package_id,
         used_on: usageForm.used_on,
         quantity: usageForm.quantity,
-        ...(selectedUsageItem ? { unit_rate: selectedUsageItem.unit_rate } : {}),
         note: usageForm.note.trim() || null,
         evidence_key: usageForm.evidence_key.trim() || null,
       },
@@ -196,7 +195,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   const itemColumns: Col<NonLaborItemRow>[] = [
-    { key: 'code', header: 'الرمز', sticky: true, render: (item) => <span dir="ltr" className="num font-semibold">{item.code}</span> },
     { key: 'description', header: 'البند', render: (item) => item.description_ar },
     { key: 'kind', header: 'الفئة', render: (item) => <Badge tone="slate">{kindLabelById.get(item.kind_id) ?? 'غير محدد'}</Badge> },
     { key: 'uom', header: 'الوحدة', render: (item) => item.uom },
@@ -336,7 +334,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Button onClick={closeItemModal}>إلغاء</Button>
             <Button
               variant="primary"
-              disabled={!itemForm.kind_id || !itemForm.code.trim() || !itemForm.description_ar.trim() || !itemForm.unit_rate || !itemForm.valid_from || createItemMutation.isPending || updateItemMutation.isPending}
+              disabled={!itemForm.kind_id || !itemForm.description_ar.trim() || !itemForm.unit_rate || !itemForm.valid_from || createItemMutation.isPending || updateItemMutation.isPending}
               onClick={saveItem}
             >
               {createItemMutation.isPending || updateItemMutation.isPending ? 'جارٍ الحفظ…' : 'حفظ'}
@@ -345,7 +343,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         )}
       >
         <div className="grid grid-cols-2 gap-2.5">
-          <Field label="الرمز" required><Input value={itemForm.code} onChange={(event) => setItemForm({ ...itemForm, code: event.target.value })} required /></Field>
           <Field label="الفئة" required>
             <Select value={itemForm.kind_id} onChange={(event) => setItemForm({ ...itemForm, kind_id: event.target.value })} required>
               <option value="">اختر فئة</option>
@@ -377,7 +374,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Button onClick={() => setUsageModalOpen(false)}>إلغاء</Button>
             <Button
               variant="primary"
-              disabled={!usageForm.non_labor_item_id || !usageForm.work_package_id || !usageForm.used_on || !usageForm.quantity || recordUsageMutation.isPending}
+              disabled={!usageItem || !usageForm.work_package_id || !usageForm.used_on || !usageForm.quantity || recordUsageMutation.isPending}
               onClick={saveUsage}
             >
               {recordUsageMutation.isPending ? 'جارٍ الحفظ…' : 'تسجيل'}
@@ -388,12 +385,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <div className="grid grid-cols-2 gap-2.5">
           <Field label="البند" required className="col-span-2">
             <Select
-              value={usageForm.non_labor_item_id}
-              onChange={(event) => setUsageForm({ ...usageForm, non_labor_item_id: event.target.value })}
+              value={selectedUsageSeriesId}
+              onChange={(event) => setUsageForm({ ...usageForm, series_id: event.target.value })}
               required
             >
               <option value="">اختر بنداً</option>
-              {validUsageItems.map((item) => <option key={item.id} value={item.id}>{item.code} · {item.description_ar}</option>)}
+              {validUsageItems.map((item) => <option key={item.series_id} value={item.series_id}>{item.description_ar} · {kindLabelById.get(item.kind_id) ?? 'غير محدد'}</option>)}
             </Select>
           </Field>
           <Field label="حزمة العمل" required className="col-span-2">
@@ -410,7 +407,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Field>
           <Field label="تاريخ الاستخدام" required><Input type="date" value={usageForm.used_on} onChange={(event) => setUsageForm({ ...usageForm, used_on: event.target.value })} required /></Field>
           <Field label="الكمية" required><Input inputMode="decimal" numeric value={usageForm.quantity} onChange={(event) => setUsageForm({ ...usageForm, quantity: event.target.value })} required /></Field>
-          <Field label="سعر الوحدة المعتمد"><Num value={selectedUsageItem?.unit_rate ?? '—'} kind="money" /></Field>
+          <Field label="سعر الوحدة المعتمد">
+            {usageItem ? <Num value={usageItem.unit_rate} kind="money" /> : 'لا يوجد سعر ساري لهذا التاريخ'}
+          </Field>
           <Field label="مفتاح الإثبات (اختياري)"><Input value={usageForm.evidence_key} onChange={(event) => setUsageForm({ ...usageForm, evidence_key: event.target.value })} /></Field>
           <Field label="ملاحظة (اختياري)" className="col-span-2"><Textarea value={usageForm.note} onChange={(event) => setUsageForm({ ...usageForm, note: event.target.value })} /></Field>
         </div>

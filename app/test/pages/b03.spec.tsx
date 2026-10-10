@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NonLaborItemRow, NonLaborUsageRow } from '@tajwal/contracts'
@@ -43,7 +43,7 @@ const ITEM: NonLaborItemRow = {
   id: ITEM_ID,
   legal_entity_id: 'TAJWAL',
   commercial_contract_id: CONTRACT_ID,
-  code: 'NL-004',
+  series_id: '01NLISERIES000000000B03',
   kind_id: '01LOOKUP0000000000SCAF',
   description_ar: 'منصات معدنية — إيجار شهري',
   description_en: 'Scaffolding',
@@ -55,6 +55,17 @@ const ITEM: NonLaborItemRow = {
   retired_at: null,
   created_by: 'U-1',
   created_at: '2026-01-01T00:00:00Z',
+}
+
+const OUT_OF_DATE_ITEM: NonLaborItemRow = {
+  ...ITEM,
+  id: '01NLITEM0000000000000OLD',
+  series_id: '01NLISERIES000000000OLD',
+  description_ar: 'بند انتهى قبل تاريخ الاستخدام',
+  unit_rate: '99.0000',
+  valid_from: '2025-01-01',
+  valid_to: '2025-12-31',
+  retired_at: '2025-12-31T00:00:00Z',
 }
 
 const USAGE: NonLaborUsageRow = {
@@ -128,9 +139,9 @@ function callsTo(method: string, pattern: RegExp) {
   return calls.filter((call) => call.method === method && pattern.test(call.url))
 }
 
-function serveBase() {
+function serveBase(catalogueItems: NonLaborItemRow[] = [ITEM]) {
   serve('GET', /^\/api\/non-labor-items(\?.*)?$/, {
-    body: { rows: [ITEM], total_row_count: 1, totals: { active_count: 1 } },
+    body: { rows: catalogueItems, total_row_count: catalogueItems.length, totals: { active_count: catalogueItems.length } },
   })
   serve('GET', /^\/api\/non-labor-usage(\?.*)?$/, {
     body: { rows: [USAGE], total_row_count: 1, totals: { total_amount: '175.0000' } },
@@ -218,6 +229,7 @@ describe('B-3 reads the contract’s catalog with its lookup kinds (spec §5 B-3
       expect(document.body.textContent ?? '', 'the kind lookup label never renders').toContain('سقالات'),
     )
     expect(document.body.textContent ?? '', 'the kind code leaked to the screen').not.toContain('scaffolding')
+    expect(document.body.textContent ?? '', 'the removed item number remains visible').not.toContain('الرمز')
   })
 })
 
@@ -240,5 +252,42 @@ describe('B-3 reads this period’s usage from /non-labor-usage (spec §5 B-3)',
       // 14 × 12.50 = 175.0000 (INV-5: decimal strings through the wire).
       expect(text, 'the usage amount never renders').toMatch(/175[.,]0000|175\.00/)
     })
+  })
+})
+
+describe('B-3 resolves usage choices and rates for the selected usage date', () => {
+  it('requests the dated catalogue and shows only an in-force series with its rate', async () => {
+    serveBase([ITEM, OUT_OF_DATE_ITEM])
+    serve('GET', /^\/api\/non-labor-items\?.*as_of=/, {
+      body: { rows: [ITEM], total_row_count: 1, totals: { active_count: 1 } },
+    })
+    serve('GET', /^\/api\/auth\/me$/, {
+      body: {
+        user: { id: 'U-1', login: 'u-1', display_name: 'محاسب' },
+        realm: 'staff', roles: ['billing_accountant'], role_names_ar: ['محاسب فوترة'],
+        permissions: ['billing.non_labor_item.manage'], scopes: [], field_visibility: {},
+      },
+    })
+    mount()
+    await settle()
+
+    const openUsage = Array.from(document.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('تسجيل استخدام'))
+    expect(openUsage, 'B-3 did not offer usage entry for the selected item').toBeDefined()
+    fireEvent.click(openUsage!)
+    await waitFor(() => {
+      expect(callsTo('GET', /^\/api\/non-labor-items\?.*as_of=/).length).toBeGreaterThan(0)
+    })
+    const datedRequest = callsTo('GET', /^\/api\/non-labor-items\?.*as_of=/)[0]
+    expect(new URL(datedRequest!.url, 'http://b03.test').searchParams.get('as_of')).toBeTruthy()
+    const itemPicker = Array.from(document.querySelectorAll('select')).find((select) =>
+      Array.from(select.options).some((option) => option.textContent === 'اختر بنداً'))
+    expect(itemPicker, 'usage form did not render the dated series choices').toBeDefined()
+    expect(Array.from(itemPicker!.options).map((option) => option.textContent)).toEqual([
+      'اختر بنداً',
+      'منصات معدنية — إيجار شهري · سقالات',
+    ])
+    expect(document.body.textContent).toContain('12.5000')
+    expect(document.body.textContent).not.toContain('يُحدد حسب تاريخ الاستخدام')
   })
 })

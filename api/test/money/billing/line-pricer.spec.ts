@@ -493,30 +493,38 @@ describe('P7-T05 · billing line pricer delta', () => {
   it('prices a dated non-labor item even after it is retired', async () => {
     const subject = await seedEngineSubject({ n: 39 })
     const itemId = 'NLI-P7T05-39-V1'
+    const itemSeriesId = 'NLIS-P7T05-39'
+    await ownerPool().query(
+      `INSERT INTO non_labor_item_series (id, legal_entity_id, commercial_contract_id)
+       VALUES ($1, $2, $3)`,
+      [itemSeriesId, subject.org.legalEntityId, subject.org.commercialContractId],
+    )
     await ownerPool().query(
       `INSERT INTO non_labor_item
-         (id, legal_entity_id, commercial_contract_id, code, kind_id, description_ar, uom,
+         (id, legal_entity_id, commercial_contract_id, series_id, kind_id, description_ar, uom,
           unit_rate, valid_from, valid_to, retired_at, created_by)
-       VALUES ($1, $2, $3, 'NLI-P7T05-39', $4, 'عنصر اختبار', 'unit', 4.2500,
+       VALUES ($1, $2, $3, $4, $5, 'عنصر اختبار', 'unit', 4.2500,
                '2026-07-01'::date, '2026-08-01'::date, '2026-07-16T00:00:00Z'::timestamptz,
                'p7-t05-line-pricer')`,
       [
         itemId,
         subject.org.legalEntityId,
         subject.org.commercialContractId,
+        itemSeriesId,
         subject.lookups.nonLaborKindIds[0],
       ],
     )
     await ownerPool().query(
       `INSERT INTO non_labor_item
-         (id, legal_entity_id, commercial_contract_id, code, kind_id, description_ar, uom,
+         (id, legal_entity_id, commercial_contract_id, series_id, kind_id, description_ar, uom,
           unit_rate, valid_from, created_by)
-       VALUES ($1, $2, $3, 'NLI-P7T05-39', $4, 'عنصر اختبار أحدث', 'unit', 5.0000,
+       VALUES ($1, $2, $3, $4, $5, 'عنصر اختبار أحدث', 'unit', 5.0000,
                '2026-08-01'::date, 'p7-t05-line-pricer')`,
       [
         'NLI-P7T05-39-V2',
         subject.org.legalEntityId,
         subject.org.commercialContractId,
+        itemSeriesId,
         subject.lookups.nonLaborKindIds[0],
       ],
     )

@@ -468,13 +468,14 @@ export type BillingCorrectionResponse = z.infer<typeof billingCorrectionResponse
 
 export const nonLaborItemsListQuerySchema = z.strictObject({
   contract: id,
+  as_of: dateString.optional(),
   ...pageQuerySchema.shape,
 })
 export type NonLaborItemsListQuery = z.infer<typeof nonLaborItemsListQuerySchema>
 
 export const nonLaborItemWriteSchema = z.strictObject({
   commercial_contract_id: id,
-  code: z.string().min(1),
+  series_id: id.optional(),
   kind_id: id,
   description_ar: z.string().min(1),
   description_en: z.string().nullable().optional(),
@@ -506,7 +507,7 @@ export type NonLaborItemResponse = z.infer<typeof nonLaborItemResponseSchema>
 
 /** `POST /non-labor-usage` — one usage produces exactly one billing line (spec §1.1). */
 export const nonLaborUsageCreateRequestSchema = z.strictObject({
-  non_labor_item_id: id,
+  series_id: id,
   work_package_id: id,
   used_on: dateString,
   quantity: moneyString,
@@ -550,7 +551,7 @@ export const invoiceTemplatesListQuerySchema = z.strictObject({
 export type InvoiceTemplatesListQuery = z.infer<typeof invoiceTemplatesListQuerySchema>
 
 export const invoiceTemplateWriteSchema = z.strictObject({
-  code: z.string().min(1),
+  series_id: id.optional(),
   name_ar: z.string().min(1),
   commercial_contract_id: id.nullable().optional(),
   layout: invoiceTemplateLayoutSchema,

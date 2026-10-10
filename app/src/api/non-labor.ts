@@ -33,8 +33,8 @@ export type {
 export type NonLaborUsageQuery = Omit<NonLaborUsageListQuery, 'page' | 'limit'> & Partial<PageParams>
 
 const KEYS = {
-  items: (contractId: string | undefined, page: PageParams) =>
-    [...BILLING_QUERY_ROOT, 'non-labor-items', contractId ?? null, page.page, page.limit] as const,
+  items: (contractId: string | undefined, asOf: string | undefined, page: PageParams) =>
+    [...BILLING_QUERY_ROOT, 'non-labor-items', contractId ?? null, asOf ?? null, page.page, page.limit] as const,
   usage: (query: NonLaborUsageQuery, page: PageParams) =>
     [...BILLING_QUERY_ROOT, 'non-labor-usage', query.package ?? null, query.period ?? null, page.page, page.limit] as const,
 }
@@ -43,16 +43,17 @@ const KEYS = {
 export function useNonLaborItems(
   contractId: string | undefined,
   page?: Partial<PageParams>,
+  asOf?: string,
 ): UseQueryResult<NonLaborItemsListResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
   const requestPage = {
     page: page?.page ?? OPTION_PAGE.page,
     limit: page?.limit ?? OPTION_PAGE.limit,
   }
-  const query = qs({ contract: contractId }, requestPage)
+  const query = qs({ contract: contractId, as_of: asOf }, requestPage)
   const result = useQuery<NonLaborItemsListResponse, ApiError>(
     {
-      queryKey: KEYS.items(contractId, requestPage),
+      queryKey: KEYS.items(contractId, asOf, requestPage),
       queryFn: () => api.get<NonLaborItemsListResponse>(`/non-labor-items${query}`),
       enabled: hasProvider && !!contractId,
       placeholderData: keepPreviousData,

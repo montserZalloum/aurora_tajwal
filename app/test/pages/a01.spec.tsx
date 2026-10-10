@@ -1902,6 +1902,20 @@ describe('the price list is picked by code from the chain, and posted as its id'
     serve('GET', new RegExp(`^/api/clients/${POTASH_ID}/commercial-contracts$`), {
       body: listOf([{ ...POTASH_CONTRACT, price_list_id: PL_POTASH, invoice_template_id: TPL_CEM }]),
     })
+    serve('GET', /^\/api\/invoice-templates(\?.*)?$/, {
+      body: listOf([{
+        id: TPL_CEM,
+        legal_entity_id: 'TAJWAL',
+        series_id: '01ITSERIES000000000CEM1',
+        name_ar: 'قالب سمنترا',
+        commercial_contract_id: POTASH_C1,
+        layout: {},
+        valid_from: '2026-01-01',
+        valid_to: null,
+        created_by: null,
+        created_at: '2026-01-01T00:00:00Z',
+      }]),
+    })
     mount()
     await waitFor(() => clientRow(POTASH_NAME))
     await selectClient(POTASH)
@@ -1912,9 +1926,8 @@ describe('the price list is picked by code from the chain, and posted as its id'
     // its business code remains the option hint, not the primary input text.
     await waitFor(() => expect(priceListPicker(form).value).toBe('أسعار البوتاس'))
     expect(form.textContent ?? '', 'the raw price-list id is on screen').not.toContain(PL_POTASH)
-    // The template has no entity to resolve against; the saved id is shown as itself,
-    // read-only, and the face names the phase that will build it.
-    expect(templateFace(form).textContent ?? '').toContain(TPL_CEM)
+    await waitFor(() => expect(templateFace(form).textContent ?? '').toContain('قالب سمنترا'))
+    expect(templateFace(form).textContent ?? '').not.toContain(TPL_CEM)
     expect(templateFace(form).querySelector('input, select'), 'the template face is still editable').toBeNull()
 
     fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))

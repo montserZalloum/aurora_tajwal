@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Calculator, FileText, Lock, ReceiptText, Send, ShieldAlert, X } from 'lucide-react'
 import {
@@ -111,7 +111,6 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
   const [contractId, setContractId] = useState('')
   const [workPackageId, setWorkPackageId] = useState('')
   const [templateId, setTemplateId] = useState('')
-  const [templateSelectionTouched, setTemplateSelectionTouched] = useState(false)
   const [issueOpen, setIssueOpen] = useState(false)
   const [cancelTarget, setCancelTarget] = useState<InvoiceRow | null>(null)
   const [cancelReasonId, setCancelReasonId] = useState('')
@@ -158,7 +157,6 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
   useEffect(() => {
     setWorkPackageId('')
     setTemplateId('')
-    setTemplateSelectionTouched(false)
   }, [contractId])
 
   useEffect(() => {
@@ -173,15 +171,26 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contractId, workPackageId, period, templateId, selectedContract?.invoice_template_id, templateReadState])
 
-  useEffect(() => {
-    if (!templates.data || templates.error) return
-    const rows = templates.data.rows
-    if (templateId && rows.some((template) => template.id === templateId)) return
-    if (templateSelectionTouched && templateId === '') return
-    const preferred = selectedContract?.invoice_template_id
-    const chosen = rows.find((template) => template.id === preferred) ?? rows[0]
-    setTemplateId(chosen?.id ?? '')
-  }, [selectedContract?.invoice_template_id, templateId, templateSelectionTouched, templates.data, templates.error])
+  const templateChoices = useMemo(() => {
+    const periodStart = `${period}-01`
+    const groups = new Map<string, InvoiceTemplateRow[]>()
+    for (const template of templates.data?.rows ?? []) {
+      if (template.valid_from.slice(0, 7) > period || (template.valid_to !== null && template.valid_to <= periodStart)) continue
+      const versions = groups.get(template.series_id) ?? []
+      versions.push(template)
+      groups.set(template.series_id, versions)
+    }
+    return [...groups.values()].flatMap((unsortedVersions) => {
+      const versions = unsortedVersions.toSorted((left, right) =>
+        left.valid_from.localeCompare(right.valid_from) || left.id.localeCompare(right.id))
+      const coveringPeriodStart = versions.find((template) =>
+        template.valid_from <= periodStart && (template.valid_to === null || periodStart < template.valid_to))
+      const chosen = coveringPeriodStart ?? versions[0]
+      return chosen ? [chosen] : []
+    })
+  }, [period, templates.data?.rows])
+
+  const selectedTemplateId = templateChoices.some((template) => template.id === templateId) ? templateId : ''
 
   const scopedInvoices = invoices.data?.rows ?? []
   const issuedInvoice = scopedInvoices.find((invoice) => invoice.status === 'issued')
@@ -195,13 +204,17 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
   const canIssue = me.data?.permissions.includes('billing.invoice.issue') ?? false
   const canManageInvoice = me.data?.permissions.includes('billing.invoice.manage') ?? false
   const ownSupersedeRequest = !!pendingSupersede && pendingSupersede.prepared_by === me.data?.user.id
-  const selectedTemplate = templates.data?.rows.find((template) => template.id === templateId)
+  const linkedTemplate = templates.data?.rows.find((template) => template.id === selectedContract?.invoice_template_id)
+  const linkedTemplateForPeriod = templateChoices.find((template) => template.series_id === linkedTemplate?.series_id)
+  const selectedTemplate = selectedTemplateId
+    ? templateChoices.find((template) => template.id === selectedTemplateId)
+    : linkedTemplateForPeriod
   const reasonRows = reasonCodes.data?.rows ?? []
   const currentBody = requestBody()
   const currentRequestKey = currentBody ? JSON.stringify(currentBody) : ''
   const previewForCurrentScope = !!preview.data && !!currentRequestKey && previewedRequestKey === currentRequestKey
   const blockers = previewForCurrentScope ? preview.data?.blockers ?? [] : []
-  const expectedTemplateId = currentBody?.template_id ?? selectedContract?.invoice_template_id ?? null
+  const expectedTemplateId = currentBody?.template_id ?? linkedTemplateForPeriod?.id ?? null
   const reusableDraft = draftForIssueId
     ? { id: draftForIssueId, template_id: draftForIssueTemplateId }
     : draftInvoice ?? null
@@ -214,7 +227,7 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
       commercial_contract_id: contractId,
       period,
       ...(workPackageId ? { work_package_id: workPackageId } : {}),
-      ...(templates.data && !templates.error && templateId ? { template_id: templateId } : {}),
+      ...(templates.data && !templates.error && selectedTemplateId ? { template_id: selectedTemplateId } : {}),
     }
   }
 
@@ -319,13 +332,13 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
             </Select>
           </Field>
           <Field label="الفترة" required>
-            <MonthPicker data-testid="b2-period" value={period} onChange={setPeriod} />
+            <MonthPicker data-testid="b2-period" value={period} onChange={(nextPeriod) => { setPeriod(nextPeriod); setTemplateId('') }} />
           </Field>
           {templates.data && !templates.error && templates.data.rows.length > 0 && (
             <Field label="قالب الفاتورة">
-              <Select value={templateId} onChange={(event) => { setTemplateSelectionTouched(true); setTemplateId(event.target.value) }}>
+              <Select value={selectedTemplateId} onChange={(event) => setTemplateId(event.target.value)}>
                 <option value="">القالب المرتبط بالعقد</option>
-                {templates.data.rows.map((template) => <option key={template.id} value={template.id}>{template.name_ar}</option>)}
+                {templateChoices.map((template) => <option key={template.series_id} value={template.id}>{template.name_ar} · {template.valid_from}</option>)}
               </Select>
             </Field>
           )}

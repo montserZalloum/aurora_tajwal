@@ -2,8 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { InvoiceLineRow, InvoiceRow } from '@tajwal/contracts'
+import type { InvoiceLineRow, InvoiceRow, InvoiceTemplateRow } from '@tajwal/contracts'
 import B02InvoiceBuilder from '../../src/pages/billing/B02InvoiceBuilder'
+import { currentPeriod } from '../../src/lib/business-date'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
 /**
@@ -38,6 +39,33 @@ const CLIENT_ID = '01CLIENT00000000000B02'
 const CONTRACT_ID = '01CONTRACT0000000B02'
 const PERIOD = '2026-07'
 const INVOICE_ID = '01INVOICE00000000000B02'
+const LINKED_TEMPLATE_ID = '01TEMPLATE00000000000B02'
+const SUCCESSOR_TEMPLATE_ID = '01TEMPLATE00000000001B02'
+const TEMPLATE_SERIES_ID = '01TEMPLATESERIES0000B02'
+const TEMPLATE_PERIOD = currentPeriod()
+const TEMPLATE_PERIOD_START = `${TEMPLATE_PERIOD}-01`
+
+const TEMPLATE_V1: InvoiceTemplateRow = {
+  id: LINKED_TEMPLATE_ID,
+  legal_entity_id: 'TAJWAL',
+  series_id: TEMPLATE_SERIES_ID,
+  name_ar: 'قالب العقد',
+  commercial_contract_id: CONTRACT_ID,
+  layout: { sections: [], columns: [], grouping: 'by_title_and_class', header_fields: [], footer_text: 'قديم', language: 'ar', number_format: '#,##0.000' },
+  valid_from: '2026-01-01',
+  valid_to: TEMPLATE_PERIOD_START,
+  created_by: 'seed',
+  created_at: '2026-01-01T00:00:00Z',
+}
+
+const TEMPLATE_V2: InvoiceTemplateRow = {
+  ...TEMPLATE_V1,
+  id: SUCCESSOR_TEMPLATE_ID,
+  name_ar: 'قالب العقد المحدث',
+  valid_from: TEMPLATE_PERIOD_START,
+  valid_to: null,
+  layout: { ...TEMPLATE_V1.layout, footer_text: 'جديد' },
+}
 
 const PREVIEW = {
   lines: [
@@ -208,6 +236,7 @@ function serveBase() {
           client_id: CLIENT_ID,
           code: 'CC-B02',
           name_ar: 'عقد بنّاء الفواتير',
+          invoice_template_id: LINKED_TEMPLATE_ID,
           valid_from: '2026-01-01',
           valid_to: null,
         },
@@ -287,6 +316,30 @@ describe('B-2 previews with POST /invoices/preview and states each row’s sourc
     )
     // FR-BIL-1: no person name reaches the aggregated preview.
     expect(document.body.textContent ?? '').not.toContain('BILLINE')
+  })
+})
+
+describe('B-2 selects template series without converting the contract pointer to an explicit version', () => {
+  it('defaults to the linked series, shows one period version and sends no template_id', async () => {
+    serveBase()
+    serve('GET', /^\/api\/invoice-templates(\?.*)?$/, {
+      body: { rows: [TEMPLATE_V1, TEMPLATE_V2], total_row_count: 2, totals: {} },
+    })
+    serve('POST', /^\/api\/invoices\/preview$/, { body: PREVIEW })
+    mount()
+    await settle()
+
+    const picker = Array.from(document.querySelectorAll('select')).find((select) =>
+      Array.from(select.options).some((option) => option.textContent === 'القالب المرتبط بالعقد'))
+    expect(picker, 'B-2 did not render its template picker').not.toBeNull()
+    expect(Array.from((picker as HTMLSelectElement).options).map((option) => option.textContent)).toEqual([
+      'القالب المرتبط بالعقد',
+      `قالب العقد المحدث · ${TEMPLATE_PERIOD_START}`,
+    ])
+    expect(document.body.textContent).toContain('قالب العقد المحدث')
+    await clickWhenEnabled(/احتساب/, 'B-2 offers no enabled «احتساب» control')
+    await waitFor(() => expect(callsTo('POST', /^\/api\/invoices\/preview$/)).toHaveLength(1))
+    expect(bodyOf(callsTo('POST', /^\/api\/invoices\/preview$/)[0])).not.toHaveProperty('template_id')
   })
 })
 

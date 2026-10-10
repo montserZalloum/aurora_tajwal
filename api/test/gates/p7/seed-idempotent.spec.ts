@@ -110,6 +110,17 @@ describe('P7 · the phase-7 seed is idempotent', () => {
       await keyFingerprint(DERIVED_TABLES),
       'a derived phase-7 id moved on a same-database re-seed',
     ).toEqual(firstDerivedKeys)
+    const orphanSeries = await ownerPool().query<{ templates: string; items: string }>(`
+      SELECT
+        (SELECT count(*) FROM invoice_template_series s
+          WHERE NOT EXISTS (SELECT 1 FROM invoice_template t WHERE t.series_id = s.id))::text AS templates,
+        (SELECT count(*) FROM non_labor_item_series s
+          WHERE NOT EXISTS (SELECT 1 FROM non_labor_item nli WHERE nli.series_id = s.id))::text AS items
+    `)
+    expect(orphanSeries.rows[0], 're-seeding left unused template or non-labor series rows').toEqual({
+      templates: '0',
+      items: '0',
+    })
   }, 300_000)
 
   it('seeding an EMPTY database again produces the same derived ids', async () => {
