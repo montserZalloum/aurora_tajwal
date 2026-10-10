@@ -43,6 +43,8 @@ type Queryable = Pick<pg.Pool | pg.PoolClient, 'query'>
 
 // pg's `exclusion_violation` — `approval_chain_no_overlap` (0601, PD-461).
 const EXCLUSION_VIOLATION = '23P01'
+// pg's `foreign_key_violation` — a station or chain a delegation, a view receipt or an instance names.
+const FOREIGN_KEY_VIOLATION = '23503'
 
 function pgErrorCode(error: unknown): string | undefined {
   if (typeof error !== 'object' || error === null || !('code' in error)) return undefined
@@ -52,6 +54,12 @@ function pgErrorCode(error: unknown): string | undefined {
 
 function fieldError(path: string, code: string, messageEn: string, messageAr: string): FieldError {
   return { path, code, message_en: messageEn, message_ar: messageAr }
+}
+
+/** The refusal `remove` gives both for a known reference and for a reference a concurrent write
+ *  created after the check (PD-720 §3). */
+function chainInUseError(): DomainError {
+  return validationFailed([fieldError('chain_id', 'chain_in_use', 'a chain that an approval has used cannot be removed; end it instead', 'السلسلة استُخدمت في اعتماد سابق؛ يمكن إنهاؤها فقط')])
 }
 
 function validationFailed(fields: FieldError[]): DomainError {
@@ -941,7 +949,9 @@ export function createPgChainService(): ChainService {
     async end(id: string, input: EndApprovalChainInput, by: WriteContext): Promise<ApprovalChainWithStations> {
       const pool = appPool()
       const before = await loadChainDbRow(pool, id)
-      if (!before) throw new Error(`approval_chain ${id} does not exist`)
+      if (!before || (by.legalEntityId !== undefined && before.legal_entity_id !== by.legalEntityId)) {
+        throw new Error(`approval_chain ${id} does not exist`)
+      }
       if (before.scope_kind === 'client') {
         throw validationFailed([fieldError('scope_kind', 'client_chain_cannot_end', 'client chains cannot be ended', 'لا يمكن إنهاء سلسلة العميل الافتراضية')])
       }
@@ -956,7 +966,10 @@ export function createPgChainService(): ChainService {
       const beforeStations = await loadStations(pool, id)
 
       return inTransaction(async (tx) => {
-        await tx.query('UPDATE approval_chain SET valid_to = $2::date WHERE id = $1', [id, input.valid_to])
+        await tx.query(
+          'UPDATE approval_chain SET valid_to = $2::date WHERE id = $1 AND legal_entity_id = $3',
+          [id, input.valid_to, before.legal_entity_id],
+        )
         const after = await loadChainDbRow(tx, id)
         if (!after) throw new Error(`approval_chain ${id} UPDATE returned no row`)
 
@@ -981,33 +994,44 @@ export function createPgChainService(): ChainService {
     },
 
     // PD-720 §3. Only a scope's chain that no approval instance has ever pinned can go; a
-    // referenced chain can only be ended. Stations that a delegation or a view receipt names
-    // count as references too, because their foreign keys would refuse the delete.
+    // referenced chain can only be ended. The check, the lock that stops a sign from pinning the
+    // chain in between, and the delete share one transaction. Stations that a delegation or a
+    // view receipt names count as references too, and a foreign-key refusal on the delete is the
+    // same answer, not a server error.
     async remove(id: string, by: WriteContext): Promise<void> {
-      const pool = appPool()
-      const chain = await loadChainDbRow(pool, id)
-      if (!chain) throw new Error(`approval_chain ${id} does not exist`)
-      if (chain.scope_kind === 'client') {
-        throw validationFailed([fieldError('scope_kind', 'client_chain_cannot_end', 'client chains cannot be removed', 'لا يمكن حذف سلسلة العميل الافتراضية')])
-      }
-      const stations = await loadStations(pool, id)
-      const { rows } = await pool.query<{ in_use: boolean }>(
-        `SELECT EXISTS (SELECT 1 FROM approval_instance WHERE chain_id = $1)
-             OR EXISTS (
-               SELECT 1 FROM delegation WHERE station_id IN (SELECT id FROM approval_station WHERE chain_id = $1)
-             )
-             OR EXISTS (
-               SELECT 1 FROM station_view_receipt WHERE station_id IN (SELECT id FROM approval_station WHERE chain_id = $1)
-             ) AS in_use`,
-        [id],
-      )
-      if (rows[0]?.in_use) {
-        throw validationFailed([fieldError('chain_id', 'chain_in_use', 'a chain that an approval has used cannot be removed; end it instead', 'السلسلة استُخدمت في اعتماد سابق؛ يمكن إنهاؤها فقط')])
-      }
-
       await inTransaction(async (tx) => {
-        await tx.query('DELETE FROM approval_station WHERE chain_id = $1', [id])
-        await tx.query('DELETE FROM approval_chain WHERE id = $1 AND legal_entity_id = $2', [id, chain.legal_entity_id])
+        const { rows } = await tx.query<ChainDbRow>(
+          `SELECT ${CHAIN_COLUMNS} FROM approval_chain WHERE id = $1 FOR UPDATE`,
+          [id],
+        )
+        const chain = rows[0]
+        if (!chain || (by.legalEntityId !== undefined && chain.legal_entity_id !== by.legalEntityId)) {
+          throw new Error(`approval_chain ${id} does not exist`)
+        }
+        if (chain.scope_kind === 'client') {
+          throw validationFailed([fieldError('scope_kind', 'client_chain_cannot_end', 'client chains cannot be removed', 'لا يمكن حذف سلسلة العميل الافتراضية')])
+        }
+        const stations = await loadStations(tx, id)
+        const { rows: usage } = await tx.query<{ in_use: boolean }>(
+          `SELECT EXISTS (SELECT 1 FROM approval_instance WHERE chain_id = $1 AND legal_entity_id = $2)
+               OR EXISTS (
+                 SELECT 1 FROM delegation WHERE station_id IN (SELECT id FROM approval_station WHERE chain_id = $1 AND legal_entity_id = $2)
+               )
+               OR EXISTS (
+                 SELECT 1 FROM station_view_receipt WHERE station_id IN (SELECT id FROM approval_station WHERE chain_id = $1 AND legal_entity_id = $2)
+               ) AS in_use`,
+          [id, chain.legal_entity_id],
+        )
+        if (usage[0]?.in_use) throw chainInUseError()
+
+        try {
+          await tx.query('DELETE FROM approval_station WHERE chain_id = $1 AND legal_entity_id = $2', [id, chain.legal_entity_id])
+          await tx.query('DELETE FROM approval_chain WHERE id = $1 AND legal_entity_id = $2', [id, chain.legal_entity_id])
+        } catch (error) {
+          if (pgErrorCode(error) === FOREIGN_KEY_VIOLATION) throw chainInUseError()
+          throw error
+        }
+
         await createAuditWriter().write({
           actorId: by.actorId,
           legalEntityId: chain.legal_entity_id,
