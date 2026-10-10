@@ -4,7 +4,6 @@ import type { Condition, TargetingAttr, TargetingOp } from '@tajwal/contracts'
 import { Select, Input } from '../../../ui/Field'
 import { Button, IconButton } from '../../../ui/Button'
 import { cn } from '../../../lib/utils'
-import { GRADES } from '@tajwal/seed-data'
 import { defaultValueFor, isListOp, operatorsForAttr } from './targeting'
 import type { EditCondition, EditGroup, EditNode } from './targeting'
 import { ATTR_LABEL_AR, OP_LABEL_AR } from './vocab'
@@ -21,20 +20,16 @@ import { TESTIDS } from '../../../testids'
  * `@tajwal/seed-data` — `api/src/kernel/identity/rule-subject.ts`'s subject vector is
  * what actually gets compared against a saved condition at resolution time, and it
  * carries the real row id for every organisational attribute (`s.id`, `department_id`,
- * `client_id`, `job_title_id`, `nationality_id`) and the real CODE for `tag`
- * (`tagCodesLateralSql`'s `t.code`) — never a `@tajwal/seed-data` id or display name
+ * `client_id`, `job_title_id`, `nationality_id`, `grade_id`, and tag ids) — never a
+ * `@tajwal/seed-data` id or display name
  * that happens to read the same in Arabic. `person` gets its own picker («الأشخاص»)
  * over the live person register (`usePersons`, phase 1) for the same reason: the
  * compiler's `person` condition reads `subject.person_id`, which is `person.id`, not a
  * job number — a value a payroll accountant cannot check against the person they
  * meant to exclude on its own, which is why the picker still shows a name.
  *
- * `grade` is the one attribute still on the seed catalogue, and deliberately so:
- * grades are per JOB TITLE, never global (`useJobTitleGrades`, lookups.ts — "an LP
- * welder at 40/day and an HP welder at 80/day are one title at two grades"), and this
- * builder has no job_title condition to hang a scoped grade picker off. There is no
- * flat, title-independent grade list to fetch. Left as-is, noted here rather than
- * silently "fixed" into something that still does not match a real grade id.
+ * Grades are per title, so the catalogue combines each real grade id with its title
+ * and letter rather than offering a global list of ambiguous grade letters.
  */
 
 /** One option a mapped attribute's `<Select>` offers — the real database value, and
@@ -61,7 +56,7 @@ function optionsForAttr(attr: TargetingAttr, catalogues: Catalogues): AttrOption
     case 'department': return catalogues.options.department
     case 'attendance_type': return ATTENDANCE_TYPES.map((a) => ({ value: a, label: a }))
     case 'job_title': return catalogues.options.job_title
-    case 'grade': return GRADES.map((g) => ({ value: g, label: g }))
+    case 'grade': return catalogues.options.grade
     case 'nationality': return catalogues.options.nationality
     case 'client': return catalogues.options.client
     case 'tag': return catalogues.options.tag

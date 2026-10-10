@@ -166,7 +166,7 @@ const KEYS = {
   priceListsAll: () => ['org', 'price-lists'] as const,
   priceListItems: (listId: string | undefined, params?: PriceListItemListParams) =>
     ['org', 'price-lists', listId, 'items', params ?? {}] as const,
-  grades: (titleId: string | undefined) => ['org', 'job-titles', titleId, 'grades'] as const,
+  grades: (titleId: string | undefined, includeArchived = false) => ['org', 'job-titles', titleId, 'grades', includeArchived] as const,
 }
 
 /**
@@ -910,14 +910,14 @@ export function useClonePriceList(): UseMutationResult<
 
 /** Grades are per title, never global — the same letter means different things under
  *  different titles — so they are read one title at a time and merged by id here. */
-export function useGradesOfTitles(titleIds: string[]): {
+export function useGradesOfTitles(titleIds: string[], includeArchived = false): {
   byId: Map<string, GradeRow>
   isPending: boolean
   truncated: boolean
 } {
   return useFanOut(titleIds, {
-    key: (titleId) => KEYS.grades(titleId),
-    fetch: (titleId, page) => api.get<ListResponse<GradeRow>>(`/job-titles/${titleId}/grades${qs({}, page)}`),
+    key: (titleId) => KEYS.grades(titleId, includeArchived),
+    fetch: (titleId, page) => api.get<ListResponse<GradeRow>>(`/job-titles/${titleId}/grades${qs({ include_archived: includeArchived }, page)}`),
     combine: combineRowsById,
   })
 }

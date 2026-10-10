@@ -102,9 +102,8 @@ const CONTRACT_NAME_JOINS = `
 
 /**
  * The contract-tag join (PD-10, PD-33), dated like every other membership so that a rule
- * targeting a tag resolves as-of a date rather than as-of now (AD-2). `tag.code` is what
- * lands in `tags`: the gate asserts WHICH contract carries a membership and leaves the
- * currency to the implementer, and a code is what a rule's targeting names.
+ * targeting a tag resolves as-of a date rather than as-of now (AD-2). Tag ids land in
+ * `tags`, matching the subject vector used by rule resolution.
  */
 const TAG_JOIN = (asOfIndex: number): string => `
   LEFT JOIN tag_membership tm
@@ -115,7 +114,7 @@ const TAG_JOIN = (asOfIndex: number): string => `
 `
 
 const TAG_AGGREGATE = `
-  COALESCE(array_agg(DISTINCT t.code) FILTER (WHERE t.id IS NOT NULL), ARRAY[]::text[]) AS tags
+  COALESCE(array_agg(DISTINCT t.id) FILTER (WHERE t.id IS NOT NULL), ARRAY[]::text[]) AS tags
 `
 
 /** `[from, to)` — the ONLY liveness predicate in this module. See the header. */

@@ -117,7 +117,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const tags = useTags(OPTION_PAGE)
   const lookup = usePersonByJobNumber(lookupNumber)
   const tagNames = useMemo(
-    () => new Map((tags.data?.rows ?? []).map((tag) => [tag.code, tag.name_ar])),
+    () => new Map((tags.data?.rows ?? []).map((tag) => [tag.id, tag.name_ar])),
     [tags.data],
   )
 
@@ -219,7 +219,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {p.tags.length === 0 && <span className="text-slate-300">—</span>}
           {p.tags.slice(0, 2).map((t) => (
             <Badge key={t} tone="slate">
-              <span>{tagNames.get(t) ?? '—'}</span> <Code className="text-[9px] text-slate-400">{t}</Code>
+              <span>{tagNames.get(t) ?? '—'}</span>
             </Badge>
           ))}
           {p.tags.length > 2 && <span className="num text-[9px] text-slate-400">+{p.tags.length - 2}</span>}
@@ -279,7 +279,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Control label="التاغ">
             <ControlSelect data-testid={TESTIDS.e1.tagFilter} value={tagFilter} onChange={(e) => { setTagFilter(e.target.value); resetPage() }}>
               <option value="all">كل التاغات</option>
-              {(tags.data?.rows ?? []).map((t) => <option key={t.id} value={t.code}>{t.name_ar}</option>)}
+              {(tags.data?.rows ?? []).map((t) => <option key={t.id} value={t.id}>{t.name_ar}</option>)}
             </ControlSelect>
           </Control>
 
@@ -425,7 +425,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 {selected.tags.length === 0 && <span className="text-slate-300">—</span>}
                 {selected.tags.map((t) => (
                   <Badge key={t} tone="slate">
-                    <span>{tagNames.get(t) ?? '—'}</span> <Code className="text-[9px] text-slate-400">{t}</Code>
+                    <span>{tagNames.get(t) ?? '—'}</span>
                   </Badge>
                 ))}
               </div>

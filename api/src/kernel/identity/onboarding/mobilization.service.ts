@@ -410,7 +410,7 @@ export class PgMobilizationService implements MobilizationService {
       const ctx = await commitContext(tx, by, stored.as_of)
       const persons = createPersonService()
       const contracts = createContractService()
-      const readinessTags = await readReadinessTagIds(tx)
+      const readinessTags = await readReadinessTagIds(tx, ctx.principal.legalEntityId)
 
       const resultRows: MobilizationCommitRow[] = []
       const applied: Array<{

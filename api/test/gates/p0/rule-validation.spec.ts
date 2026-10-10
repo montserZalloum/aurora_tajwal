@@ -1,5 +1,6 @@
 import {
   DOMAIN_ERROR_CODES,
+  queueSlaParameters,
   NOT_IMPLEMENTED_TEMPLATE,
   P0_IMPLEMENTED_TEMPLATE,
   RULE_KINDS,
@@ -10,6 +11,7 @@ import {
   type Targeting,
 } from '@tajwal/contracts'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import {
   createRuleSetService,
   createTemplateRegistry,
@@ -68,6 +70,7 @@ import { ownerPool } from '../../setup.js'
 const SITE_JPMC = 'SITE-JPMC'
 const DEPT_MAINTENANCE = 'DEPT-MAINT-CENTRAL' // الصيانة المركزية
 const PERSON_SPECIAL = 'PERSON-0001'
+const TAG_NIGHT_ID = '01JTAGNIGHT000000000000000001'
 
 const DRAFT_SET = fixtureId('SETVALIDATION', 1)
 const ACTIVE_SET = fixtureId('SETFROZEN', 2)
@@ -94,7 +97,7 @@ function draftRule(overrides: Partial<Omit<RuleRow, 'ruleSetId'>> = {}): Omit<Ru
   }
 }
 
-type Failure = { code: string | undefined; text: string }
+type Failure = { code: string | undefined; status: number | undefined; text: string }
 
 /**
  * The failure a call produced, flattened to something assertable.
@@ -110,7 +113,7 @@ async function failureOf(call: () => Promise<unknown>): Promise<Failure> {
   try {
     await call()
   } catch (error) {
-    return { code: codeOf(error), text: textOf(error) }
+    return { code: codeOf(error), status: statusOf(error), text: textOf(error) }
   }
   throw new Error('expected the call to be rejected; it resolved instead')
 }
@@ -119,6 +122,12 @@ function codeOf(error: unknown): string | undefined {
   if (typeof error !== 'object' || error === null) return undefined
   const code = (error as { code?: unknown }).code
   return typeof code === 'string' ? code : undefined
+}
+
+function statusOf(error: unknown): number | undefined {
+  if (typeof error !== 'object' || error === null) return undefined
+  const status = (error as { status?: unknown }).status
+  return typeof status === 'number' ? status : undefined
 }
 
 function textOf(error: unknown): string {
@@ -291,7 +300,7 @@ describe('phase-0 gate · scope_level is validated against the targeting', () =>
     // workers" rule. If a tag could raise the level, any rule could be promoted above
     // the site it belongs to by adding a tag nobody has.
     const service = createRuleSetService()
-    const targeting = target('tag', 'has', 'NIGHT_SHIFT')
+    const targeting = target('tag', 'has', TAG_NIGHT_ID)
     expect(scopeLevelOf(targeting)).toBe(SCOPE_LEVELS.system)
 
     const failure = await failureOf(() =>
@@ -384,9 +393,9 @@ describe('the targeting grammar itself — already green, and the validator must
     expect(
       targetingSchema.safeParse(target('site', 'between', { from: '2026-01-01', to: null })).success,
     ).toBe(false)
-    expect(targetingSchema.safeParse(target('tag', 'has', 'NIGHT_SHIFT')).success).toBe(true)
-    expect(targetingSchema.safeParse(target('tag', 'lacks', 'NIGHT_SHIFT')).success).toBe(true)
-    expect(targetingSchema.safeParse(target('tag', 'eq', 'NIGHT_SHIFT')).success).toBe(false)
+    expect(targetingSchema.safeParse(target('tag', 'has', TAG_NIGHT_ID)).success).toBe(true)
+    expect(targetingSchema.safeParse(target('tag', 'lacks', TAG_NIGHT_ID)).success).toBe(true)
+    expect(targetingSchema.safeParse(target('tag', 'eq', TAG_NIGHT_ID)).success).toBe(false)
     expect(targetingSchema.safeParse(target('department', 'has', DEPT_MAINTENANCE)).success).toBe(
       false,
     )
@@ -412,7 +421,7 @@ describe('the targeting grammar itself — already green, and the validator must
         ],
       }),
     ).toBe(SCOPE_LEVELS.person)
-    expect(scopeLevelOf(target('tag', 'has', 'NIGHT_SHIFT'))).toBe(SCOPE_LEVELS.system)
+    expect(scopeLevelOf(target('tag', 'has', TAG_NIGHT_ID))).toBe(SCOPE_LEVELS.system)
     expect(scopeLevelOf(target('date_range', 'between', { from: '2026-01-01', to: null }))).toBe(
       SCOPE_LEVELS.period,
     )
@@ -506,5 +515,41 @@ describe('phase-0 gate · rules may only be saved on a draft set (INV-15)', () =
     const service = createRuleSetService()
     const saved = await service.saveRule(DRAFT_SET, draftRule({ parameters: { enabled: true } }))
     expect(saved.ruleSetId).toBe(DRAFT_SET)
+  })
+})
+
+describe('A-10 · queue_sla escalation role is a staff role code', () => {
+  it('refuses an unknown role and round-trips a valid staff role code', async () => {
+    const service = createRuleSetService()
+    const queueTemplateId = fixtureId('TEMPLATESLA', 99)
+    await ownerPool().query(
+      `INSERT INTO rule_template
+         (id, kind, code, name_ar, template_version, parameter_schema, implementation_key)
+       VALUES ($1, 'queue_sla', 'default', 'اتفاقية مستوى خدمة اختبارية', 99, $2::jsonb, 'NotImplementedTemplate')`,
+      [queueTemplateId, JSON.stringify(z.toJSONSchema(queueSlaParameters))],
+    )
+
+    const invalid = await failureOf(() => service.saveRule(DRAFT_SET, draftRule({
+      kind: 'queue_sla',
+      templateId: queueTemplateId,
+      parameters: queueSlaParameters.parse({ enabled: true, escalates_to_role: 'missing_staff_role' }),
+    })))
+    expect(invalid.code).toBe(DOMAIN_ERROR_CODES.ValidationFailed)
+    expect(invalid.status).toBe(400)
+    expect(invalid.text).toContain('الدور المحدد غير موجود')
+
+    const roleCode = 'l3_test_staff_role'
+    await ownerPool().query(
+      `INSERT INTO role (id, code, name_ar, realm, is_system)
+       VALUES ($1, $2, 'دور اختبار', 'staff', false)`,
+      [fixtureId('ROLEL3', 1), roleCode],
+    )
+    const valid = await service.saveRule(DRAFT_SET, draftRule({
+      id: fixtureId('RULESLAROLE', 1),
+      kind: 'queue_sla',
+      templateId: queueTemplateId,
+      parameters: queueSlaParameters.parse({ enabled: true, escalates_to_role: roleCode }),
+    }))
+    expect(valid.parameters.escalates_to_role).toBe(roleCode)
   })
 })

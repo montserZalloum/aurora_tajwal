@@ -200,6 +200,7 @@ export type TargetingSubject = {
   nationality?: string
   /** FR-EMP-11, the flag only — the pay behaviour is the fingerprint_exempt_policy rule. */
   fingerprint_exempt?: boolean
+  /** Tag ids from live tag memberships. */
   tags: readonly string[]
   person_id?: string
   /** The business date the resolution is as-of. */

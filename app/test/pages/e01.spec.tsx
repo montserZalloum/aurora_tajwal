@@ -118,7 +118,7 @@ const hussam: PersonListRow = {
   status: 'active',
   sites: [SITE_CEM],
   attendance_types: ['شهري'],
-  tags: ['TAG-02'],
+  tags: ['01JTAGEXEMPT0000000000000001'],
   merged: false,
 }
 
@@ -172,7 +172,7 @@ const survivor: PersonListRow = {
   status: 'active',
   sites: [SITE_SHD],
   attendance_types: ['مقطوع'],
-  tags: ['TAG-01'],
+  tags: ['01JTAGNIGHT000000000000000001'],
   merged: false,
 }
 

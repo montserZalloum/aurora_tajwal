@@ -1,9 +1,20 @@
-import { EMPLOYEES } from '@tajwal/seed-data'
+import { createHash } from 'node:crypto'
+import { EMPLOYEES, TAGS } from '@tajwal/seed-data'
 import type { TargetingSubject } from '@tajwal/contracts'
 import type { CohortSource } from '../index.js'
 
 /** Migration 0003 / spec §1.1: exactly one legal entity, code TAJWAL, in P0. */
 const LEGAL_ENTITY = 'TAJWAL'
+
+// Keep in step with api/db/seed/ids.ts without making the runtime rules package
+// depend on the database seeder. TAGS are keyed by their stable seed-local key.
+function seedTagId(key: string): string {
+  return createHash('sha256').update(`tajwal-seed:tag:${key}`).digest('hex').slice(0, 26)
+}
+
+const TAG_IDS_BY_NAME = new Map(
+  TAGS.map((tag, index) => [tag.name, seedTagId(`TAG-${String(index + 1).padStart(2, '0')}`)]),
+)
 
 /** `period` is "YYYY-MM"; the cohort's date is the period's first calendar day (spec §6). */
 function periodStart(period: string): string {
@@ -58,7 +69,7 @@ export function createSeedCohortSource(): CohortSource {
           job_title: employee.jobCode,
           grade: employee.grade,
           nationality: employee.nationality,
-          tags: employee.tags.toSorted(),
+          tags: employee.tags.map((name) => TAG_IDS_BY_NAME.get(name) ?? name).toSorted(),
           person_id: employee.jobNo,
           date,
         }

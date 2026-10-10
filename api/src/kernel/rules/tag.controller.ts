@@ -1,13 +1,17 @@
 import { Body, Controller, Get, NotFoundException, Param, Patch, Post, Query, Req } from '@nestjs/common'
 import {
+  DOMAIN_ERROR_CODES,
+  DomainError,
   closeTagMembershipSchema,
   createTagMembershipSchema,
   createTagSchema,
+  updateTagSystemKindSchema,
   tagListQuerySchema,
   tagMemberListQuerySchema,
   type CloseTagMembershipInput,
   type CreateTagInput,
   type CreateTagMembershipInput,
+  type UpdateTagSystemKindInput,
   type TagListTotals,
   type ResolutionTrace,
 } from '@tajwal/contracts'
@@ -41,12 +45,12 @@ import { createTraceStore } from './index.js'
  */
 type TagRow = {
   id: string
-  code: string
   name_ar: string
   description: string | null
   applies_to: string[]
   created_at: Date
   retired_at: Date | null
+  system_kind: string | null
 }
 
 /**
@@ -74,9 +78,9 @@ export class TagController {
   async list(@Query() query: Record<string, string>): Promise<ListResponse<TagRow>> {
     const parsed = zodBody(tagListQuerySchema).transform(query, { type: 'query' })
     return pagedList<TagRow, TagListTotals>(appPool(), {
-      select: `t.id, t.code, t.name_ar, t.description, t.applies_to, t.created_at, t.retired_at`,
+      select: `t.id, t.name_ar, t.description, t.applies_to, t.created_at, t.retired_at, t.system_kind`,
       from: 'tag t',
-      orderBy: ['code ASC', 'id ASC'],
+      orderBy: ['name_ar ASC', 'id ASC'],
       aggregates: {
         contract_tag_count: "count(*) FILTER (WHERE 'contract' = ANY(applies_to))::int",
         person_tag_count: "count(*) FILTER (WHERE 'person' = ANY(applies_to))::int",
@@ -133,12 +137,20 @@ export class TagController {
   ): Promise<TagRow> {
     const ctx = requestScope(request)
     const id = ulid()
-    const { rows } = await appPool().query<TagRow & { legal_entity_id: string }>(
-      `INSERT INTO tag (id, code, name_ar, description, applies_to)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING id, code, name_ar, description, applies_to, created_at, retired_at, legal_entity_id`,
-      [id, body.code, body.name_ar, body.description ?? null, body.applies_to],
-    )
+    let rows: Array<TagRow & { legal_entity_id: string }>
+    try {
+      ({ rows } = await appPool().query<TagRow & { legal_entity_id: string }>(
+        `INSERT INTO tag (id, name_ar, description, applies_to, system_kind)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING id, name_ar, description, applies_to, created_at, retired_at, system_kind, legal_entity_id`,
+        [id, body.name_ar, body.description ?? null, body.applies_to, body.system_kind ?? null],
+      ))
+    } catch (error) {
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === '23505') {
+        throw new DomainError({ code: DOMAIN_ERROR_CODES.ValidationFailed, status: 409, messageAr: 'يوجد تاغ بهذا الاسم أو بهذه الجاهزية', messageEn: 'A live tag already uses this name or readiness kind' })
+      }
+      throw error
+    }
     const row = rows[0]
     if (!row) throw new Error('tag insert returned nothing')
     const { legal_entity_id: legalEntityId, ...tag } = row
@@ -159,6 +171,48 @@ export class TagController {
       requestId: request.traceId,
     })
     return tag
+  }
+
+  @RequirePermission('tags.tag.create')
+  @Patch(':id/system-kind')
+  async setSystemKind(
+    @Param('id') tagId: string,
+    @Body(zodBody(updateTagSystemKindSchema)) body: UpdateTagSystemKindInput,
+    @Req() request: HttpRequest,
+  ): Promise<Pick<TagRow, 'id' | 'system_kind'>> {
+    const ctx = requestScope(request)
+    const legalEntityId = ctx.principal.legalEntityId
+    const before = await appPool().query<{ system_kind: string | null; legal_entity_id: string; applies_to: string[] }>(
+      'SELECT system_kind, legal_entity_id, applies_to FROM tag WHERE id = $1 AND legal_entity_id = $2 AND retired_at IS NULL', [tagId, legalEntityId],
+    )
+    if (!before.rows[0]) throw new NotFoundException('التاغ غير موجود')
+    if (body.system_kind !== null && !before.rows[0].applies_to.includes('contract')) {
+      throw new DomainError({ code: DOMAIN_ERROR_CODES.ValidationFailed, status: 400, messageAr: 'يجب أن ينطبق التاغ على العقود قبل تحديد جاهزيته', messageEn: 'Readiness tags must apply to contracts' })
+    }
+    try {
+      const { rows } = await appPool().query<Pick<TagRow, 'id' | 'system_kind'>>(
+        `UPDATE tag SET system_kind = $2
+          WHERE id = $1 AND legal_entity_id = $3 AND retired_at IS NULL
+          RETURNING id, system_kind`, [tagId, body.system_kind, legalEntityId],
+      )
+      const row = rows[0]
+      if (!row) throw new NotFoundException('التاغ غير موجود')
+      await createAuditWriter().write({
+        legalEntityId: before.rows[0].legal_entity_id,
+        actorId: ctx.principal.userAccountId,
+        actorRole: ctx.principal.roles[0] ?? null,
+        realm: ctx.principal.realm,
+        entityType: 'tag', entityId: tagId, action: 'update',
+        before: { system_kind: before.rows[0].system_kind }, after: { system_kind: row.system_kind },
+        reason: null, reasonCodeId: null, ip: null, station: null, requestId: request.traceId,
+      })
+      return row
+    } catch (error) {
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === '23505') {
+        throw new DomainError({ code: DOMAIN_ERROR_CODES.ValidationFailed, status: 409, messageAr: 'يوجد تاغ آخر يحمل هذه الجاهزية', messageEn: 'Another live tag already has this readiness kind' })
+      }
+      throw error
+    }
   }
 
   /**

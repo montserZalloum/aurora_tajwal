@@ -518,7 +518,7 @@ function serveSeededState() {
   }))
   serve('GET', /^\/api\/tags(\?|$)/, {
     body: listOf([{
-      id: 'TAG-OVERTIME', code: 'مؤهل للإضافي', name_ar: 'مؤهل للإضافي', description: null,
+      id: 'TAG-OVERTIME', name_ar: 'مؤهل للإضافي', description: null,
       applies_to: ['contract'], created_at: '2026-01-01T00:00:00.000Z', retired_at: null,
     }]),
   })

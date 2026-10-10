@@ -30,6 +30,7 @@ export const DIALOG_TESTIDS = { confirm: 'dialog-confirm', cancel: 'dialog-cance
 
 export const TESTIDS = {
   toast: 'toast',
+  tagSystemKind: 'a16-system-kind',
   dialog: {
     ...DIALOG_TESTIDS,
     helpHint: 'dialog-help-hint',

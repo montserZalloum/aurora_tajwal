@@ -366,11 +366,11 @@ export async function markRowsApplied(
 
 // ----------------------------------------------------------------- readiness tags
 
-/** The three readiness gates, and the tag code each looks for. */
-export const READINESS_TAG_CODES = {
-  medical: 'READY_MEDICAL',
-  safety: 'READY_SAFETY',
-  equipment: 'READY_EQUIPMENT',
+/** The three readiness gates and their corresponding tag system kinds. */
+export const READINESS_TAG_KINDS = {
+  medical: 'ready_medical',
+  safety: 'ready_safety',
+  equipment: 'ready_equipment',
 } as const
 
 /**
@@ -385,22 +385,24 @@ export const READINESS_TAG_CODES = {
  */
 export async function readReadinessTagIds(
   queryable: Queryable,
-): Promise<Map<keyof typeof READINESS_TAG_CODES, string>> {
-  const codes = Object.values(READINESS_TAG_CODES)
-  const { rows } = await queryable.query<{ code: string; id: string }>(
-    `SELECT code, id
+  legalEntityId: string,
+): Promise<Map<keyof typeof READINESS_TAG_KINDS, string>> {
+  const kinds = Object.values(READINESS_TAG_KINDS)
+  const { rows } = await queryable.query<{ system_kind: string; id: string }>(
+    `SELECT system_kind, id
        FROM tag
-      WHERE code = ANY($1::text[])
+      WHERE legal_entity_id = $1
+        AND system_kind = ANY($2::text[])
         AND retired_at IS NULL
         AND 'contract' = ANY(applies_to)`,
-    [codes],
+    [legalEntityId, kinds],
   )
-  const byCode = new Map(rows.map((row) => [row.code, row.id]))
-  const found = new Map<keyof typeof READINESS_TAG_CODES, string>()
-  for (const [gate, code] of Object.entries(READINESS_TAG_CODES) as Array<
-    [keyof typeof READINESS_TAG_CODES, string]
+  const byKind = new Map(rows.map((row) => [row.system_kind, row.id]))
+  const found = new Map<keyof typeof READINESS_TAG_KINDS, string>()
+  for (const [gate, kind] of Object.entries(READINESS_TAG_KINDS) as Array<
+    [keyof typeof READINESS_TAG_KINDS, string]
   >) {
-    const tagId = byCode.get(code)
+    const tagId = byKind.get(kind)
     if (tagId) found.set(gate, tagId)
   }
   return found

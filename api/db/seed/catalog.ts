@@ -25,10 +25,10 @@ export async function seedTags(): Promise<void> {
     const appliesTo = APPLIES_TO[tag.appliesTo]
     if (!appliesTo) throw new Error(`seed-data TAGS: unmapped appliesTo ${tag.appliesTo}`)
     await pool.query(
-      `INSERT INTO tag (id, legal_entity_id, code, name_ar, description, applies_to)
-       VALUES ($1, default_legal_entity_id(), $2, $3, $4, $5)
+      `INSERT INTO tag (id, legal_entity_id, name_ar, description, applies_to)
+       VALUES ($1, default_legal_entity_id(), $2, $3, $4)
        ON CONFLICT (id) DO NOTHING`,
-      [seedId('tag', code), code, tag.name, tag.note, [appliesTo]],
+      [seedId('tag', code), tag.name, tag.note, [appliesTo]],
     )
   }
 }

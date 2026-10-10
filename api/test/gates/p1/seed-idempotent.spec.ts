@@ -11,6 +11,7 @@ import {
   NATIONALITIES,
   PRICE_LISTS,
   SITES,
+  TAGS,
   UNRESOLVED_BADGES,
   USERS,
   WORK_PACKAGES,
@@ -18,6 +19,7 @@ import {
 import { beforeEach, describe, expect, it } from 'vitest'
 import { seedThrough } from '../../../db/seed/index.js'
 import { seedPhase1 } from '../../../db/seed/p1/index.js'
+import { tagId } from '../../../db/seed/p1/keys.js'
 import { A1_JOB_NUMBER } from '../../../db/seed/p1/witnesses.js'
 import { searchPersons } from '../../../src/kernel/identity/search.js'
 import { buildScopeContext, type ScopeContext } from '../../../src/kernel/iam/index.js'
@@ -391,6 +393,13 @@ describe('phase-1 gate · what the phase-1 seed loads (spec §6)', () => {
     )
     expect(await count('SELECT count(*)::text AS n FROM settlement_category')).toBeGreaterThan(0)
     expect(await count('SELECT count(*)::text AS n FROM non_labor_kind')).toBeGreaterThan(0)
+
+    const { rows: tags } = await ownerPool().query<{ id: string; name_ar: string }>(
+      'SELECT id, name_ar FROM tag ORDER BY id',
+    )
+    expect(tags).toEqual(
+      TAGS.map((tag, index) => ({ id: tagId(index), name_ar: tag.name })).toSorted((a, b) => a.id.localeCompare(b.id)),
+    )
 
     // §7-7 and FR-EMP-6: a bank is a LOOKUP WITH A SWIFT, never free text. A name typed
     // twice, two ways, is a payment file that bounces.

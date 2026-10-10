@@ -30,11 +30,11 @@ export function commercialContractSql(wp: string, s: string, from: string, to: s
 }
 
 /**
- * `LEFT JOIN LATERAL (…) <alias> ON true` yielding `<alias>.codes`: the tag codes live in
+ * `LEFT JOIN LATERAL (…) <alias> ON true` yielding `<alias>.ids`: the tag ids live in
  * the window, contract tags ∪ person tags, from `tag_membership` (PD-33, PD-10). There is
  * deliberately no `employment_contract.tags[]` column — a denormalised copy could only drift.
  */
-export function tagCodesLateralSql(
+export function tagIdsLateralSql(
   alias: string,
   contractId: string,
   personId: string,
@@ -42,7 +42,7 @@ export function tagCodesLateralSql(
   to: string,
 ): string {
   return `LEFT JOIN LATERAL (
-      SELECT COALESCE(array_agg(DISTINCT t.code ORDER BY t.code), ARRAY[]::text[]) AS codes
+      SELECT COALESCE(array_agg(DISTINCT t.id ORDER BY t.id), ARRAY[]::text[]) AS ids
         FROM tag_membership tm
         JOIN tag t ON t.id = tm.tag_id
        WHERE ((tm.subject_kind = 'contract' AND tm.subject_ref = ${contractId})

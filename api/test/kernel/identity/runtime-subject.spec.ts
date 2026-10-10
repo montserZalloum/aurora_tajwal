@@ -110,8 +110,8 @@ describe('runtime targeting subject — the builder vector', () => {
 
   it('tags are the contract’s and the person’s memberships live ON the date — never an expired or future one', async () => {
     const contract = await seedContractFixture()
-    await seedTagFixture({ n: 1, code: 'NIGHT', subjectKind: 'contract', subjectRef: contract.id, validFrom: '2026-07-01' })
-    await seedTagFixture({
+    const nightTag = await seedTagFixture({ n: 1, code: 'NIGHT', subjectKind: 'contract', subjectRef: contract.id, validFrom: '2026-07-01' })
+    const medicalTag = await seedTagFixture({
       n: 2,
       code: 'MEDICAL',
       appliesTo: ['person'],
@@ -130,7 +130,7 @@ describe('runtime targeting subject — the builder vector', () => {
     await seedTagFixture({ n: 4, code: 'FUTURE', subjectKind: 'contract', subjectRef: contract.id, validFrom: '2026-07-07' })
 
     const subject = await contractSubject(ownerPool(), { employmentContractId: contract.id, date: ENTRY_DATE })
-    expect(subject?.tags).toEqual(['MEDICAL', 'NIGHT'])
+    expect(subject?.tags).toEqual([medicalTag.tagId, nightTag.tagId].toSorted())
   })
 
   it('a record resolves at its OWN placement — another client’s site means that client and that client’s contract', async () => {
@@ -185,12 +185,55 @@ describe('runtime targeting subject — the builder vector', () => {
 })
 
 describe('runtime targeting subject — callers where the scope chain decides a number', () => {
+  it('a grade-id rule resolves against the contract grade_id', async () => {
+    await seedRuleTemplates()
+    const org = await seedOrgFixture()
+    const contract = await seedContractFixture()
+    const { rows: gradeRows } = await ownerPool().query<{ grade_id: string | null }>(
+      'SELECT grade_id FROM employment_contract WHERE id = $1',
+      [contract.id],
+    )
+    expect(gradeRows[0]?.grade_id).toBeTruthy()
+    const gradeId = gradeRows[0]!.grade_id!
+    const { id: ruleSetId, ruleIds } = await seedDraftRuleSet({
+      rules: [
+        {
+          kind: 'rounding',
+          targeting: target('legal_entity', 'eq', 'TAJWAL'),
+          scopeLevel: 0,
+          templateId: templateId('rounding'),
+          parameters: roundingParameters.parse({ granularity: 'exact_minutes' }),
+        },
+        {
+          kind: 'rounding',
+          targeting: target('grade', 'eq', gradeId),
+          priority: 1,
+          scopeLevel: 0,
+          templateId: templateId('rounding'),
+          parameters: roundingParameters.parse({ granularity: 'nearest_hour' }),
+        },
+      ],
+    })
+    await activateSeededRuleSet(ruleSetId)
+    await seedRosterCoverFixture({ contractIds: [contract.id], period: JULY })
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: contract.id,
+      departmentId: org.openDepartmentId,
+      entryDate: ENTRY_DATE,
+      deviceSeconds: DEVICE_SECONDS,
+    })
+
+    const trace = await createPayableService().payable(record.id)
+    expect(trace.rounding.rule_id).toBe(ruleIds[1])
+    expect(trace.payable_seconds).toEqual({ seconds: 8 * 3_600 })
+  })
+
   it('station D rounds by a commercial-contract rule over the system floor, and by a tag rule where one is carried', async () => {
     await seedRuleTemplates()
     const org = await seedOrgFixture()
     const contract = await seedContractFixture()
     const tagged = await seedContractFixture({ n: 2, orgN: 2 })
-    await seedTagFixture({ n: 1, code: 'HALF', subjectKind: 'contract', subjectRef: tagged.id, validFrom: '2026-01-01' })
+    const halfTag = await seedTagFixture({ n: 1, code: 'HALF', subjectKind: 'contract', subjectRef: tagged.id, validFrom: '2026-01-01' })
     const { id: ruleSetId, ruleIds } = await seedDraftRuleSet({
       rules: [
         {
@@ -209,7 +252,7 @@ describe('runtime targeting subject — callers where the scope chain decides a 
         },
         {
           kind: 'rounding',
-          targeting: { all: [condition('legal_entity', 'eq', 'TAJWAL'), condition('tag', 'has', 'HALF')] },
+          targeting: { all: [condition('legal_entity', 'eq', 'TAJWAL'), condition('tag', 'has', halfTag.tagId)] },
           priority: 1,
           scopeLevel: 0,
           templateId: templateId('rounding'),

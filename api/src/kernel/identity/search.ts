@@ -187,7 +187,7 @@ export async function searchPersons(
     SELECT p.id, p.master_job_number, p.name_ar, p.status, p.merged_into_person_id,
            COALESCE(array_agg(DISTINCT ec.site_id) FILTER (WHERE ec.id IS NOT NULL), ARRAY[]::text[]) AS sites,
            COALESCE(array_agg(DISTINCT ec.attendance_type) FILTER (WHERE ec.id IS NOT NULL), ARRAY[]::text[]) AS attendance_types,
-           COALESCE(array_agg(DISTINCT t.code) FILTER (WHERE t.id IS NOT NULL), ARRAY[]::text[]) AS tags
+           COALESCE(array_agg(DISTINCT t.id) FILTER (WHERE t.id IS NOT NULL), ARRAY[]::text[]) AS tags
       FROM person p
       LEFT JOIN employment_contract ec
         ON ec.person_id = p.id

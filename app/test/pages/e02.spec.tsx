@@ -99,6 +99,8 @@ const E3 = screenDef('E-3')
 const ATWIL = '01PERSON000000000000ATWIL'
 const CONTRACT_A = '01CONTRACT0000000ATWIL001'
 const CONTRACT_B = '01CONTRACT0000000ATWIL002'
+const TAG_NIGHT = '01TAG0000000000000000NGHT'
+const TAG_HOUSING = '01TAG0000000000000000HSGD'
 const IDENT_JOB_NUMBER = '01IDENT00000000000ATWIL01'
 const IDENT_BADGE = '01IDENT00000000000ATWIL02'
 const IDENT_BIOTIME = '01IDENT00000000000ATWIL03'
@@ -229,20 +231,21 @@ function contractOf(overrides: Partial<EmploymentContractRow> & { id: string }):
  * ليلية» is true of one posting and not of the other, and a rule that pays a night
  * premium targets the contract.
  */
-const CONTRACT_TAGS = ['وردية ليلية', 'سكن مؤمن']
+const CONTRACT_TAG_IDS = [TAG_NIGHT, TAG_HOUSING]
+const CONTRACT_TAG_NAMES = ['وردية ليلية', 'سكن مؤمن']
 
 const contractsForHr: EmploymentContractRow[] = [
   contractOf({
     id: CONTRACT_A,
     pay_rate: '1.2500',
     is_primary: true,
-    tags: ['وردية ليلية'],
+    tags: [CONTRACT_TAG_IDS[0]!],
   }),
   contractOf({
     id: CONTRACT_B,
     job_title_id: '01JOBTITLE00000000000JT02',
     pay_rate: '2.2500',
-    tags: ['سكن مؤمن'],
+    tags: [CONTRACT_TAG_IDS[1]!],
   }),
 ]
 
@@ -547,6 +550,10 @@ const BANKS = /^\/api\/lookups\/banks(\?|$)/
 const EXCHANGE_HOUSES = /^\/api\/lookups\/exchange-houses(\?|$)/
 const NATIONALITIES = /^\/api\/lookups\/nationalities(\?|$)/
 const ME = /^\/api\/auth\/me$/
+const EMPLOYEE_TAGS = [
+  { id: TAG_NIGHT, name_ar: 'وردية ليلية', applies_to: ['contract'], retired_at: null },
+  { id: TAG_HOUSING, name_ar: 'سكن مؤمن', applies_to: ['contract'], retired_at: null },
+]
 
 /** The file as HR sees it: everything visible, both contracts live, a bank channel. */
 function serveAsHr() {
@@ -558,6 +565,7 @@ function serveAsHr() {
   serve('GET', BANKS, { body: listOf(banksCatalogue) })
   serve('GET', EXCHANGE_HOUSES, { body: listOf(exchangeHousesCatalogue) })
   serve('GET', NATIONALITIES, { body: listOf(nationalitiesCatalogue) })
+  serve('GET', /^\/api\/tags(\?|$)/, { body: listOf(EMPLOYEE_TAGS) })
   serve('GET', ME, { body: ME_HR })
 }
 
@@ -1204,7 +1212,7 @@ describe('the contracts on the file', () => {
     // memberships — so «دائم» and «يوجد بصمة» on the person can only be the fixture
     // talking. (Person-level tags remain legal for person-only tag kinds, spec §1.2;
     // these two are not what the server sent about عتويل.)
-    for (const tag of FEATURED.tags.filter((name) => !CONTRACT_TAGS.includes(name))) {
+    for (const tag of FEATURED.tags.filter((name) => !CONTRACT_TAG_NAMES.includes(name))) {
       expect(
         screen.queryAllByText(tag),
         `«${tag}» is still being shown on the man rather than on a contract`,
@@ -1955,18 +1963,17 @@ describe('the link into E-3 («إدارة العقود»)', () => {
 // ── a contract's tags, granted and ended from its own row (A-16's modal and hooks) ──
 
 describe.each(['basic', 'documents'] as const)('tagging a contract from the file — %s tab', (tab) => {
-  const TAG_NIGHT = '01TAG0000000000000000NGHT'
   const TAG_HAZARD = '01TAG0000000000000000HZRD'
   const TAG_PERSON_ONLY = '01TAG0000000000000000PRSN'
   const MEMBERSHIP = '01TAGMEMBER00000000000001'
   const TAGS = /^\/api\/tags(\?|$)/
-  const tagRow = (id: string, code: string, name_ar: string, applies_to: string[]) =>
-    ({ id, code, name_ar, description: null, applies_to, created_at: '2026-05-01T06:00:00.000Z', retired_at: null })
-  // The contract fixtures carry «وردية ليلية» as the tag's CODE; the catalogue names it.
+  const tagRow = (id: string, name_ar: string, applies_to: string[]) =>
+    ({ id, name_ar, description: null, applies_to, created_at: '2026-05-01T06:00:00.000Z', retired_at: null })
+  // Contract fixtures carry tag ids; the catalogue supplies their Arabic names.
   const catalogue = [
-    tagRow(TAG_NIGHT, 'وردية ليلية', 'ليلي', ['contract']),
-    tagRow(TAG_HAZARD, 'HAZARD', 'مناوبة خطرة', ['contract']),
-    tagRow(TAG_PERSON_ONLY, 'PERM', 'دائم', ['person']),
+    tagRow(TAG_NIGHT, 'ليلي', ['contract']),
+    tagRow(TAG_HAZARD, 'مناوبة خطرة', ['contract']),
+    tagRow(TAG_PERSON_ONLY, 'دائم', ['person']),
   ]
   const ME_TAGGER = {
     ...ME_HR,
@@ -2084,9 +2091,9 @@ describe('employee-level tags in the documents tab', () => {
     serveAsHr()
     serve('GET', ME, { body: { ...ME_HR, permissions: [...ME_HR.permissions, ...permissions] } })
     serve('GET', /^\/api\/tags(\?|$)/, { body: { rows: [
-      { id: tagId, code: 'FIRSTAID', name_ar: 'مدرب إسعافات أولية', applies_to: ['person'], retired_at: null },
-      { id: 'contract-only', code: 'NIGHT', name_ar: 'للعقود فقط', applies_to: ['contract'], retired_at: null },
-      { id: 'retired', code: 'OLD', name_ar: 'تاغ مؤرشف', applies_to: ['person'], retired_at: '2026-01-01' },
+      { id: tagId, name_ar: 'مدرب إسعافات أولية', applies_to: ['person'], retired_at: null },
+      { id: 'contract-only', name_ar: 'للعقود فقط', applies_to: ['contract'], retired_at: null },
+      { id: 'retired', name_ar: 'تاغ مؤرشف', applies_to: ['person'], retired_at: '2026-01-01' },
     ], total_row_count: 3, totals: {} } })
     serve('GET', /^\/api\/tags\/retired\/members\?/, { body: { rows: [], total_row_count: 0, totals: {} } })
     serve('GET', membersPath, { body: { rows: [], total_row_count: 0, totals: {} } })

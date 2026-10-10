@@ -114,7 +114,7 @@ const RATE_CHANGED_ON = '2026-05-15'
 const STARTS_MID_PERIOD = '2026-05-20'
 
 /** A corpus contract tag (seed-data `TAGS`): «شفت يعبر منتصف الليل — BR-5». */
-const NIGHT_SHIFT_TAG = { code: 'NIGHT-SHIFT', nameAr: 'وردية ليلية' }
+const NIGHT_SHIFT_TAG = { key: 'NIGHT-SHIFT', nameAr: 'وردية ليلية' }
 
 /**
  * Which `TargetingSubject` field each targetable attribute is projected onto — the
@@ -154,6 +154,7 @@ type World = {
   twins: string
   /** `fingerprint_exempt = true`, and the only cohort carrying the night-shift tag. */
   exempt: string
+  nightTagId: string
   /** Closed exactly at the period start: `[…, 2026-05-01)` ∩ May = ∅. */
   endedBeforePeriod: string
   /** Hired on the 20th: in the period, invisible to a check that looks at day one only. */
@@ -239,9 +240,9 @@ async function buildWorld(): Promise<World> {
   // Tagged on the CONTRACT, not on the man (PD-10, third meeting §5.4): a person with two
   // concurrent contracts is tagged differently on each, so `tag_membership(subject_kind =
   // contract)` is what the vector's tag set has to read.
-  await seedTagFixture({
+  const nightTag = await seedTagFixture({
     n: 7,
-    code: NIGHT_SHIFT_TAG.code,
+    code: NIGHT_SHIFT_TAG.key,
     nameAr: NIGHT_SHIFT_TAG.nameAr,
     appliesTo: ['contract'],
     subjectKind: 'contract',
@@ -305,6 +306,7 @@ async function buildWorld(): Promise<World> {
     atwil: atwil.personId,
     twins: twins.id,
     exempt: exempt.id,
+    nightTagId: nightTag.tagId,
     endedBeforePeriod: endedBeforePeriod.id,
     startsMidPeriod: startsMidPeriod.id,
     archived: archived.id,
@@ -416,11 +418,9 @@ describe('phase-1 gate · ContractCohortSource · the vector', () => {
       'exactly the contract that holds the night-shift membership',
     ).toEqual([world.exempt])
     expect(
-      [NIGHT_SHIFT_TAG.code, NIGHT_SHIFT_TAG.nameAr].some((token) =>
-        tagged[0]?.tags.includes(token),
-      ),
-      'the tag reaches the vector by code or by name — either identifies the membership',
-    ).toBe(true)
+      tagged[0]?.tags,
+      'the tag reaches the vector as its id; codes and names are not targeting values',
+    ).toEqual([world.nightTagId])
   })
 
   it('makes fingerprint_exempt targetable, not merely present (FR-EMP-11)', async () => {

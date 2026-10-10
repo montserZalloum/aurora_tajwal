@@ -67,45 +67,44 @@ const SCREEN = SCREENS.find((s) => s.id === 'A-16')!
 const TAG_ROWS = [
   {
     id: 'TAG-01JSEED000000000000001',
-    code: 'TAG-01',
     name_ar: 'دائم',
     description: 'الكادر الثابت — يدخل في احتساب نهاية الخدمة',
     applies_to: ['person'],
     created_at: '2026-01-04T07:00:00.000Z',
     retired_at: null,
+    system_kind: null,
   },
   {
     id: 'TAG-01JSEED000000000000005',
-    code: 'TAG-05',
     name_ar: 'مؤهل للإضافي',
     description: 'شرط في الطبقة 1 لاستهداف قواعد الإضافي',
     applies_to: ['contract'],
     created_at: '2026-01-04T07:00:04.000Z',
     retired_at: null,
+    system_kind: null,
   },
   {
     id: 'TAG-01JSEED000000000000009',
-    code: 'TAG-09',
     name_ar: 'معتمد للسفر',
     description: 'مصرَّح له بالانتقال بين المواقع ضمن نفس الشهر — يخص العقد لا الشخص',
     applies_to: ['contract'],
     created_at: '2026-02-11T09:30:00.000Z',
     retired_at: null,
+    system_kind: null,
   },
 ]
 
 const OT_TAG = TAG_ROWS[1]!
 
-/** What `POST /tags` hands back — the row as the server stored it, `applies_to`
- *  still an array, `code` assigned server-side. */
+/** What `POST /tags` hands back — the row as the server stored it. */
 const CREATED_TAG = {
   id: 'TAG-01JNEW00000000000000001',
-  code: 'TAG-09B',
   name_ar: 'مناوب حرج',
   description: 'عقد يغطي وردية حرجة — يُستهدف بقاعدة إضافي خاصة',
   applies_to: ['contract'],
   created_at: '2026-09-02T09:40:00.000Z',
   retired_at: null,
+  system_kind: null,
 }
 
 /**
@@ -322,7 +321,7 @@ describe('A-16 loads its catalogue from the API', () => {
 
     // Rules target tags; tags get renamed. `code` is what survives a rename, and an
     // admin about to retire a tag needs to see which one the rules actually name.
-    expect(await screen.findByText('TAG-05')).toBeTruthy()
+  expect(await screen.findByText('مؤهل للإضافي')).toBeTruthy()
   })
 
   it('says what each tag applies to, contract included', async () => {

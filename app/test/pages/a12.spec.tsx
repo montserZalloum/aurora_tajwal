@@ -280,6 +280,7 @@ const RULE_SETS = {
 const A12 = SCREENS.find((s) => s.id === 'A-12')!
 
 let fetchMock: ReturnType<typeof vi.fn>
+let reportResponse: unknown = REPORT
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
@@ -301,6 +302,7 @@ let meResponse: unknown = {
 }
 
 beforeEach(() => {
+  reportResponse = REPORT
   meResponse = {
     user: { id: '01USERACTIVATOR', login: 'pm@tajwal.jo', display_name: 'مدير المشروع' },
     realm: 'staff',
@@ -315,9 +317,14 @@ beforeEach(() => {
 
     if (url.includes('/api/auth/me')) return Promise.resolve(json(meResponse))
     // The specific POSTs first: both paths contain "/rule-sets".
-    if (method === 'POST' && url.includes('/completeness-check')) return Promise.resolve(json(REPORT))
+    if (method === 'POST' && url.includes('/completeness-check')) return Promise.resolve(json(reportResponse))
     if (method === 'POST' && url.includes('acknowledge')) return Promise.resolve(json(ACKNOWLEDGED_REPORT))
     if (url.includes('/rule-sets')) return Promise.resolve(json(RULE_SETS))
+    if (url.includes('/lookups/contract-types')) return Promise.resolve(json({ rows: [{ id: '01CONTRACTTYPEID00000001', name_ar: 'شهري' }], total_row_count: 1 }))
+    if (url.includes('/lookups/nationalities')) return Promise.resolve(json({ rows: [{ id: '01NATIONALITYID00000001', name_ar: 'أردني' }], total_row_count: 1 }))
+    if (url.includes('/tags')) return Promise.resolve(json({ rows: [{ id: '01TAGIDENTIFIER00000000001', name_ar: 'مؤهل للإضافي' }], total_row_count: 1 }))
+    if (url.includes('/job-titles/') && url.includes('/grades')) return Promise.resolve(json({ rows: [{ id: '01GRADEIDENTIFIER000000001', job_title_id: '01JOBTITLEIDENTIFIER0000001', code: 'B', name_ar: 'خبير' }], total_row_count: 1 }))
+    if (url.includes('/job-titles')) return Promise.resolve(json({ rows: [{ id: '01JOBTITLEIDENTIFIER0000001', code: 'JT', name_ar: 'مشغّل رافعة' }], total_row_count: 1 }))
     return Promise.resolve(json({ rows: [], total_row_count: 0, totals: {} }))
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -472,6 +479,35 @@ describe('A-12 runs the completeness check against the server', () => {
     await runCheck()
     expect(findingRows()).toHaveLength(ROWS.length)
   })
+})
+
+it('resolves catalogue ids to names and keeps legacy non-id values readable', async () => {
+  reportResponse = {
+    ...REPORT,
+    rows: [{
+      ...GAP,
+      cohort: {
+        ...GAP.cohort,
+        contract_type: '01CONTRACTTYPEID00000001',
+        grade: '01GRADEIDENTIFIER000000001',
+        nationality: '01NATIONALITYID00000001',
+        tags: ['01TAGIDENTIFIER00000000001'],
+      },
+    }],
+  }
+  renderScreen()
+  fireEvent.click(await screen.findByRole('button', { name: /فحص/ }))
+  await waitFor(() => expect(findingRows()).toHaveLength(1))
+  await waitFor(() => expect(gapRow().textContent).toContain('مؤهل للإضافي'))
+  const row = gapRow().textContent ?? ''
+  expect(row).toContain('شهري')
+  expect(row).toContain('مشغّل رافعة · خبير')
+  expect(row).toContain('أردني')
+  expect(row).toContain('مؤهل للإضافي')
+  expect(row).not.toContain('01CONTRACTTYPEID00000001')
+  expect(row).not.toContain('01GRADEIDENTIFIER000000001')
+  expect(row).not.toContain('01NATIONALITYID00000001')
+  expect(row).not.toContain('01TAGIDENTIFIER00000000001')
 })
 
 // ── attribution: a finding you cannot trace back is noise ───────────────────

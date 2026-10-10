@@ -26,7 +26,8 @@ import {
 import { useMe } from '../../api/auth'
 import type { CompletenessCode, CompletenessReport, CompletenessRow, CompletenessSeverity } from '../../api/rules'
 import {
-  useClientNames, useDepartmentNames, useJobTitleNames, usePersonNames, useSiteNames,
+  useClientNames, useContractTypeNames, useDepartmentNames, useGradeNames, useJobTitleNames,
+  useNationalityNames, usePersonNames, useSiteNames, useTagNames,
 } from '../../api/name-resolvers'
 import { KIND_LABEL_AR } from './rule-editor/vocab'
 
@@ -79,6 +80,16 @@ type CohortNames = {
   jobTitles: ReturnType<typeof useJobTitleNames>
   persons: ReturnType<typeof usePersonNames>
   sites: ReturnType<typeof useSiteNames>
+  contractTypes: ReturnType<typeof useContractTypeNames>
+  grades: ReturnType<typeof useGradeNames>
+  nationalities: ReturnType<typeof useNationalityNames>
+  tags: ReturnType<typeof useTagNames>
+}
+
+const ULID_VALUE = /^[0-9A-HJKMNP-TV-Z]{26}$/i
+
+function cohortValue(value: string, names: ReadonlyMap<string, string>): string {
+  return names.get(value) ?? (ULID_VALUE.test(value) ? 'غير معروف' : value)
 }
 
 /** The cohort vector a finding is about (spec §2.4) — every populated attribute, so a row can be told apart from ~10³ others. */
@@ -95,10 +106,10 @@ function cohortLabel(cohort: CompletenessRow['cohort'], names: CohortNames): Rea
     parts.push(<span key="person">الموظف: <Name byId={names.persons.byId} id={cohort.person_id} isPending={names.persons.isPending} /></span>)
   }
   if (cohort.attendance_type) parts.push(<span key="attendance">نوع الدوام: {cohort.attendance_type}</span>)
-  if (cohort.contract_type) parts.push(<span key="contract-type">نوع العقد: {cohort.contract_type}</span>)
-  if (cohort.grade) parts.push(<span key="grade">الدرجة: {cohort.grade}</span>)
-  if (cohort.nationality) parts.push(<span key="nationality">الجنسية: {cohort.nationality}</span>)
-  if (cohort.tags && cohort.tags.length > 0) parts.push(<span key="tags">التاغات: {cohort.tags.join('،')}</span>)
+  if (cohort.contract_type) parts.push(<span key="contract-type">نوع العقد: {cohortValue(cohort.contract_type, names.contractTypes.byId)}</span>)
+  if (cohort.grade) parts.push(<span key="grade">الدرجة: {cohortValue(cohort.grade, names.grades.byId)}</span>)
+  if (cohort.nationality) parts.push(<span key="nationality">الجنسية: {cohortValue(cohort.nationality, names.nationalities.byId)}</span>)
+  if (cohort.tags && cohort.tags.length > 0) parts.push(<span key="tags">التاغات: {cohort.tags.map((tag) => cohortValue(tag, names.tags.byId)).join('،')}</span>)
   const rendered = parts.reduce<React.ReactNode[]>((all, part, index) => [...all, ...(index > 0 ? [' · '] : []), part], [])
   return rendered.length > 0 ? rendered : '—'
 }
@@ -187,6 +198,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const clientIds = useMemo(() => Array.from(new Set(cohortRows.map((cohort) => cohort.client).filter((id): id is string => Boolean(id)))), [cohortRows])
   const jobTitleIds = useMemo(() => Array.from(new Set(cohortRows.map((cohort) => cohort.job_title).filter((id): id is string => Boolean(id)))), [cohortRows])
   const personIds = useMemo(() => Array.from(new Set(cohortRows.map((cohort) => cohort.person_id).filter((id): id is string => Boolean(id)))), [cohortRows])
+  const contractTypeNames = useContractTypeNames()
+  const gradeNames = useGradeNames()
+  const nationalityNames = useNationalityNames()
+  const tagNames = useTagNames()
   const clientNames = useClientNames(clientIds)
   const departmentNames = useDepartmentNames(departmentIds)
   const jobTitleNames = useJobTitleNames(jobTitleIds)
@@ -198,6 +213,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     jobTitles: jobTitleNames,
     persons: personNames,
     sites: siteNames,
+    contractTypes: contractTypeNames,
+    grades: gradeNames,
+    nationalities: nationalityNames,
+    tags: tagNames,
   }
   const acked = new Set(report?.acknowledgedWarnings ?? [])
   const isBlocking = (r: CompletenessRow) => r.severity === 'error'
