@@ -348,7 +348,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         setNotice(
           result.error
             ? refusalOf(result.error)
-            : 'لا توجد رموز أسباب لاعتماد العمل الإضافي بعد — أضِفها من شاشة رموز الأسباب (A-21) قبل حفظ التفويض؛ إعادة المحاولة لا تغيّر شيئًا.',
+            : 'لا توجد أسباب لاعتماد العمل الإضافي بعد — أضِف سبباً إلى القائمة قبل حفظ التفويض؛ إعادة المحاولة لا تغيّر شيئاً.',
         )
         return
       }
@@ -697,7 +697,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Field label="سقف الساعات" hint="اتركه فارغًا لتفويض مفتوح السقف — الصفر حظر وليس سقفًا">
             <Input data-testid={TESTIDS.a17.hourCeiling} type="number" numeric min={0} value={draft.ceilingHours} onChange={(e) => setDraft((d) => ({ ...d, ceilingHours: e.target.value }))} />
           </Field>
-          <Field label="رمز السبب" required>
+          <Field label="السبب" required>
             <Select
               data-testid={TESTIDS.a17.reason}
               value={effectiveReasonCodeId}
@@ -738,10 +738,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             never leave it silently blank. */}
         {reasonCodesQuery.isSuccess && reasonCodes.length === 0 && (
           <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="لا يمكن حفظ تفويض جديد الآن">
-            لا توجد رموز أسباب لاعتماد العمل الإضافي بعد — أضِفها من شاشة رموز الأسباب، ولا يمكن حفظ تفويض جديد قبل ذلك.{' '}
+            لا توجد رموز أسباب لاعتماد العمل الإضافي بعد — أضِفها من شاشة الأسباب، ولا يمكن حفظ تفويض جديد قبل ذلك.{' '}
             {canManageReasonCodes ? (
               <Link data-testid={TESTIDS.a17.reasonCodesLink} to="/admin/reason-codes" className="inline-flex items-center gap-1 font-bold text-blue-700 hover:underline">
-                <ExternalLink className="w-3 h-3" />فتح شاشة رموز الأسباب (A-21)
+                <ExternalLink className="w-3 h-3" />فتح قائمة الأسباب
               </Link>
             ) : (
               'يلزم لذلك صلاحية «audit.reason_code.create» التي لا تحملها جلستك الحالية — اطلبها من مسؤول النظام.'
@@ -788,9 +788,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         }
       >
         <p className="text-xs text-slate-600 leading-relaxed">
-          الإلغاء تغيير حالة لا حذف (INV-10): يبقى التفويض في السجل بمستنده وفترته وفاعلَيه، ويُحفَظ رمز السبب معه.
+          الإلغاء تغيير حالة لا حذف (INV-10): يبقى التفويض في السجل بمستنده وفترته وفاعلَيه، ويُحفَظ السبب معه.
         </p>
-        <Field label="رمز سبب الإلغاء" required>
+        <Field label="سبب الإلغاء" required>
           <Select data-testid={TESTIDS.a17.revokeReason} value={revokeReasonCodeId} onChange={(e) => setRevokeReasonCodeId(e.target.value)}>
             <option value="">— اختر —</option>
             {reasonCodes.map((r) => <option key={r.id} value={r.id}>{r.name_ar}</option>)}

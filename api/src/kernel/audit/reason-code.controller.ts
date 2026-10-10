@@ -22,7 +22,6 @@ import { requestScope } from '../../platform/http/session.guard.js'
 
 const createReasonCodeSchema = z.object({
   domain: z.string().min(1).max(60),
-  code: z.string().min(1).max(60),
   name_ar: z.string().min(1),
   // A-21 sends `null` for a blank English name (its `ReasonCodeCreateInput` says so); `.optional()`
   // alone refused that with a bare 422, so no reason could be added without one (PD-571 walk).
@@ -35,7 +34,7 @@ type CreateReasonCodeInput = z.infer<typeof createReasonCodeSchema>
 type ReasonCodeRow = {
   id: string
   domain: string
-  code: string
+  system_key: string | null
   name_ar: string
   name_en: string | null
   requires_note: boolean
@@ -45,7 +44,7 @@ type ReasonCodeRow = {
 }
 
 const COLUMNS =
-  'id, domain, code, name_ar, name_en, requires_note, requires_approval, created_at, retired_at'
+  'id, domain, system_key, name_ar, name_en, requires_note, requires_approval, created_at, retired_at'
 
 @Controller('reason-codes')
 export class ReasonCodeController {
@@ -90,7 +89,7 @@ export class ReasonCodeController {
       from: 'reason_code',
       where: where || undefined,
       values,
-      orderBy: ['domain ASC', 'code ASC', 'id ASC'],
+      orderBy: ['domain ASC', 'name_ar ASC', 'id ASC'],
       page: pageOf(parsed),
     })
     return result
@@ -120,12 +119,26 @@ export class ReasonCodeController {
     }
     const id = ulid()
     const legalEntityId = requestScope(req).principal.legalEntityId
+    const duplicate = await appPool().query<{ id: string }>(
+      `SELECT id FROM reason_code WHERE legal_entity_id = $1 AND domain = $2
+        AND retired_at IS NULL AND lower(btrim(name_ar)) = lower(btrim($3)) LIMIT 1`,
+      [legalEntityId, body.domain, body.name_ar],
+    )
+    if (duplicate.rows[0]) {
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.ValidationFailed,
+        status: 409,
+        messageAr: `السبب «${body.name_ar}» موجود مسبقاً`,
+        messageEn: `reason name already exists: ${body.name_ar}`,
+        details: { name_ar: body.name_ar, domain: body.domain },
+      })
+    }
     const { rows } = await appPool().query<ReasonCodeRow>(
-      `INSERT INTO reason_code (id, legal_entity_id, domain, code, name_ar, name_en, requires_note, requires_approval)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      `INSERT INTO reason_code (id, legal_entity_id, domain, name_ar, name_en, requires_note, requires_approval)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING ${COLUMNS}`,
       [
-        id, legalEntityId, body.domain, body.code, body.name_ar,
+        id, legalEntityId, body.domain, body.name_ar,
         body.name_en ?? null, body.requires_note, body.requires_approval,
       ],
     )

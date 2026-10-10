@@ -313,7 +313,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <Stat label="الإجراء" value={<Badge tone={TONE_BY_ACTION[selectedEvent.action] ?? 'slate'}>{eventActionLabel(selectedEvent)}</Badge>} />
                 <Stat label="الفاعل" value={selectedEvent.actor_display_name ?? '—'} />
                 <Stat label="التاريخ والوقت" value={<span className="num">{fmtDateTime(selectedEvent.at)}</span>} />
-                <Stat label="رمز السبب" value={selectedEvent.reason_name_ar ? <Badge tone="emerald">{selectedEvent.reason_name_ar}</Badge> : <Badge tone="red">بدون سبب</Badge>} />
+                <Stat label="السبب" value={selectedEvent.reason_name_ar ? <Badge tone="emerald">{selectedEvent.reason_name_ar}</Badge> : <Badge tone="red">بدون سبب</Badge>} />
               </div>
               {selectedEvent.reason && (
                 <Callout tone="slate" title="السبب المسجَّل" icon={<ListFilter className="w-3.5 h-3.5" />}>{selectedEvent.reason}</Callout>

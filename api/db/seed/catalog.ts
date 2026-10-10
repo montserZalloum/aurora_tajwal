@@ -1,6 +1,7 @@
 import { REASON_CODES, TAGS, type ReasonCode, type Tag } from '@tajwal/seed-data'
 import { appPool } from '../../src/platform/db/pool.js'
 import { seedId } from './ids.js'
+import { ensureReservedReasonsForExistingEntities } from '../../src/kernel/audit/reserved-reasons.js'
 
 /**
  * `tag` and `reason_code` (spec §6 items 6–7): seed-data `TAGS` and `REASON_CODES`,
@@ -44,18 +45,18 @@ const DOMAIN: Record<ReasonCode['applies'], string> = {
 
 export async function seedReasonCodes(): Promise<void> {
   const pool = appPool()
+  await ensureReservedReasonsForExistingEntities(pool)
   for (const reason of REASON_CODES) {
     const domain = DOMAIN[reason.applies]
     if (!domain) throw new Error(`seed-data REASON_CODES: unmapped domain ${reason.applies}`)
     await pool.query(
       `INSERT INTO reason_code
-         (id, legal_entity_id, domain, code, name_ar, requires_note, requires_approval)
-       VALUES ($1, default_legal_entity_id(), $2, $3, $4, $5, $6)
+         (id, legal_entity_id, domain, name_ar, requires_note, requires_approval)
+       VALUES ($1, default_legal_entity_id(), $2, $3, $4, $5)
        ON CONFLICT (id) DO NOTHING`,
       [
         seedId('reason_code', reason.code),
         domain,
-        reason.code,
         reason.label,
         reason.requiresDoc,
         reason.requiresDoc && (reason.applies === 'استقطاع' || reason.applies === 'إقفال'),

@@ -437,7 +437,7 @@ const NAJEH_PERSON_ROW: PersonListRow = {
 const REASON_CODE_ROW: ReasonCodeRow = {
   id: 'RC-01',
   domain: 'attendance_correction',
-  code: 'RC-01',
+  system_key: null,
   name_ar: 'سبب اختبار T-6',
   name_en: null,
   requires_note: false,
@@ -1047,7 +1047,7 @@ describe('manual pairing of two existing punches writes manual_pair with a reaso
     fireEvent.change(await selectNear('بصمة الخروج'), { target: { value: UNPAIRED_OUT_ID } })
     fireEvent.click(screen.getByTestId('t6-submit'))
     expect(callsTo('POST', PAIR_PATH)).toHaveLength(0)
-    expect(document.body.textContent).toContain('اختر رمز السبب')
+    expect(document.body.textContent).toContain('اختر السبب')
   })
 
   it('renders device versus typed sides, repair method, actor, reason, and the pair row key', async () => {

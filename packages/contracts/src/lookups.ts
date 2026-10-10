@@ -260,13 +260,12 @@ export type ExchangeHouseRow = z.infer<typeof exchangeHouseRowSchema>
  * is `reason_code.retired_at`, surfaced as `archived_at` like every other row on this wire.
  */
 export const createReasonListItemSchema = z.object({
-  code,
   name_ar: nameAr,
   name_en: nameEn,
 })
 export type CreateReasonListItemInput = z.infer<typeof createReasonListItemSchema>
 
-export const updateReasonListItemSchema = createReasonListItemSchema.omit({ code: true })
+export const updateReasonListItemSchema = createReasonListItemSchema
 export type UpdateReasonListItemInput = z.infer<typeof updateReasonListItemSchema>
 
 export const reasonListItemRowSchema = createReasonListItemSchema.extend(lookupRowMetaSchema.shape)

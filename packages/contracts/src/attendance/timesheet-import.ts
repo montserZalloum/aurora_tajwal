@@ -44,6 +44,7 @@ export const TIMESHEET_ROW_CODES = [
   'person_day_over_24h',
   'duplicate_row',
   'reason_invalid',
+  'reason_ambiguous',
   'device_attendance_exists',
   'daily_sheet_immutable',
   'adjust_permission',

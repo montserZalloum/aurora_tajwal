@@ -450,7 +450,7 @@ export async function checkManualWrite(
   const acceptedFreshSuggestion = input.accepted_suggestion === true && input.stale_reference !== true
   if (!input.reason_code_id) {
     if (!acceptedFreshSuggestion) {
-      refusals.push(reasonRefusal('reason_code_id', 'اختر رمز سبب إدخال الدوام', 'a reason code is required for manual attendance'))
+      refusals.push(reasonRefusal('reason_code_id', 'اختر سبب إدخال الدوام', 'a reason is required for manual attendance'))
     }
     return refusals
   }
@@ -481,7 +481,7 @@ export async function checkManualReason(
   )
   const reason = reasonRows[0]
   if (!reason) {
-    return validationRefusal('reason_code_id', 'رمز السبب غير متاح لتصحيح الدوام', 'reason code is not a live attendance correction reason')
+    return validationRefusal('reason_code_id', 'سبب تصحيح الدوام غير متاح', 'reason is not a live attendance correction reason')
   }
   if (reason.requires_note && !note?.trim()) {
     return reasonRefusal('note', 'هذا السبب يتطلب كتابة توضيح', 'this reason code requires a non-blank note')

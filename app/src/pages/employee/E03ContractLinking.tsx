@@ -1532,7 +1532,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <Select data-testid={TESTIDS.e3.closeReason} value={closeForm.reason_code_id} onChange={(e) => setCloseForm({ ...closeForm, reason_code_id: e.target.value })}>
                   <option value="">— اختر سبباً —</option>
                   {(reasonCodes.data?.rows ?? []).map((r) => (
-                    <option key={r.id} value={r.id}>{r.name_ar} — {r.code}</option>
+                    <option key={r.id} value={r.id}>{r.name_ar}</option>
                   ))}
                 </Select>
               </Field>

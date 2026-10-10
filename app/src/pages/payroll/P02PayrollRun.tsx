@@ -701,15 +701,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تجاوز استثنائي ومُسجَّل">
           سيُعاد إرسال تشغيل الرواتب مع تسجيل سبب التجاوز في سجل الرواتب.
         </Callout>
-        <Field label="رمز السبب" hint="اختر رمزاً من قاموس الرواتب أو اكتب ملاحظة؛ يلزم واحد منهما على الأقل.">
+        <Field label="السبب" hint="اختر سبباً من القائمة قبل المتابعة.">
           <Select
             data-testid={TESTIDS.p2.overrideReason}
-            aria-label="رمز سبب تجاوز نقص التصنيف"
+            aria-label="السبب"
             value={classificationOverrideReasonCode}
             onChange={(event) => setClassificationOverrideReasonCode(event.target.value)}
           >
             <option value="">— بلا رمز —</option>
-            {reasonCodes.map((reason) => <option key={reason.id} value={reason.id}>{reason.name_ar} — {reason.code}</option>)}
+            {reasonCodes.map((reason) => <option key={reason.id} value={reason.id}>{reason.name_ar}</option>)}
           </Select>
         </Field>
         <Field
@@ -725,7 +725,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           />
         </Field>
         {reasonCodesQuery.error && (
-          <Callout tone="red" title="تعذّر تحميل رموز الأسباب">{reasonCodesQuery.error.messageAr || reasonCodesQuery.error.messageEn}</Callout>
+          <Callout tone="red" title="تعذّر تحميل الأسباب">{reasonCodesQuery.error.messageAr || reasonCodesQuery.error.messageEn}</Callout>
         )}
         {start.isError && !classificationRefusal && !overlapDetails && (
           <Callout tone="red" title="تعذّر الاحتساب رغم النقص">{start.error.messageAr || start.error.messageEn}</Callout>

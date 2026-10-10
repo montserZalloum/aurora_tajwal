@@ -462,7 +462,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   <Select value={reasonCodeId} onChange={(e) => setReasonCodeId(e.target.value)}>
                     <option value="">— اختر رمزاً —</option>
                     {(reasonCodes.data?.rows ?? []).map((r) => (
-                      <option key={r.id} value={r.id}>{r.name_ar} — {r.code}</option>
+                      <option key={r.id} value={r.id}>{r.name_ar}</option>
                     ))}
                   </Select>
                 </Field>

@@ -105,7 +105,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     { key: 'computed', header: 'المحتسَبة', numeric: true, render: (row) => maskedValue(row, 'computed_value') ? <Masked /> : <Num value={text(row, 'computed_value') ?? '—'} /> },
     { key: 'applied', header: 'المطبَّقة', numeric: true, render: (row) => maskedValue(row, 'applied_value') ? <Masked /> : <Num value={text(row, 'applied_value') ?? '—'} /> },
     { key: 'delta', header: 'الفرق', numeric: true, render: (row) => maskedValue(row, 'delta') ? <Masked /> : <Num value={text(row, 'delta') ?? '—'} bold /> },
-    { key: 'reason', header: 'السبب', align: 'center', render: (row) => { const label = reasonLabel(row); return label ? <Badge tone={text(row, 'reason_code') === 'MIG-UNEXPLAINED' ? 'red' : 'emerald'} dot>{label}</Badge> : <Badge tone="red" dot>بدون سبب</Badge> } },
+    { key: 'reason', header: 'السبب', align: 'center', render: (row) => { const label = reasonLabel(row); return label ? <Badge tone={row['unexplained'] === true ? 'red' : 'emerald'} dot>{label}</Badge> : <Badge tone="red" dot>بدون سبب</Badge> } },
     { key: 'actor', header: 'الفاعل', render: (row) => text(row, 'actor_name') ?? '—' },
     { key: 'at', header: 'التاريخ والوقت', numeric: true, render: (row) => { const at = text(row, 'at'); return at ? <span className="num">{fmtDateTime(at)}</span> : '—' } },
     { key: 'note', header: 'التفسير', render: (row) => text(row, 'note') ?? '—' },

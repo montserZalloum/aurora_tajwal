@@ -1573,7 +1573,7 @@ async function loadSliceRecords(
 async function loadSliceReasonCodes(ctx: ScopeContext): Promise<SliceReasonCode[]> {
   const scopedReasons = scopedByLegalEntity(
     {
-      text: 'SELECT id, code, name_ar, domain, requires_note FROM reason_code WHERE retired_at IS NULL',
+      text: 'SELECT id, name_ar, domain, requires_note FROM reason_code WHERE retired_at IS NULL',
       values: [],
     },
     ctx,
@@ -1581,11 +1581,11 @@ async function loadSliceReasonCodes(ctx: ScopeContext): Promise<SliceReasonCode[
   )
   // ORDER BY appended AFTER the scoping — the same `scoped()` end-of-text rule as the
   // contracts query above.
-  const { rows } = await appPool().query<{ id: string; code: string; name_ar: string; domain: string; requires_note: boolean }>(
-    `${scopedReasons.text} ORDER BY domain, code`,
+  const { rows } = await appPool().query<{ id: string; name_ar: string; domain: string; requires_note: boolean }>(
+    `${scopedReasons.text} ORDER BY domain, name_ar`,
     scopedReasons.values,
   )
-  return rows.map((row) => ({ id: row.id, code: row.code, name_ar: row.name_ar, applies_to: [row.domain], requires_note: row.requires_note }))
+  return rows.map((row) => ({ id: row.id, name_ar: row.name_ar, applies_to: [row.domain], requires_note: row.requires_note }))
 }
 
 /* ---------------------------------------------------------------------- the status read */

@@ -316,7 +316,7 @@ function mount() {
   // PD-286 (see the header note) — the wired toolbar's + grid's catalogue, served BEFORE
   // render: the site/department pickers read GET /api/sites and /api/sites/{id}/departments,
   // the "الموظف" picker and the record/version a save needs read GET /api/attendance/grid,
-  // and "رمز السبب" reads GET /api/reason-codes. `serve` unshifts, so these land AHEAD of
+  // and "السبب" reads GET /api/reason-codes. `serve` unshifts, so these land AHEAD of
   // `beforeEach`'s PUT stub — no overlap, different methods.
   serve('GET', /^\/api\/sites(?:\?.*)?$/, { body: { rows: [SITE_ROW], total_row_count: 1, totals: {} } })
   serve('GET', /^\/api\/sites\/[^/]+\/departments(?:\?.*)?$/, {
@@ -520,7 +520,7 @@ const DEPARTMENT_ROW: DepartmentRow = {
 const REASON_CODE_UI_ROW: ReasonCodeRow = {
   id: 'RC-01',
   domain: 'attendance_correction',
-  code: 'RC-01',
+  system_key: null,
   name_ar: 'خطأ إدخال — تصحيح',
   name_en: null,
   requires_note: false,
@@ -657,7 +657,7 @@ async function fillAndSubmit(options: { act?: Act; note?: string | null } = {}):
   fireEvent.change(employeeSelect, { target: { value: contractId } })
 
   fireEvent.change(screen.getByTestId(TESTIDS.t8.kind), { target: { value: act } })
-  fireEvent.change(selectNear('رمز السبب'), { target: { value: 'RC-01' } })
+  fireEvent.change(selectNear('السبب'), { target: { value: 'RC-01' } })
   fireEvent.change(screen.getByTestId(TESTIDS.t8.to), { target: { value: RAISE_HOURS } })
   if (note !== null) {
     fireEvent.change(screen.getByTestId(TESTIDS.t8.note), { target: { value: note } })
@@ -801,7 +801,7 @@ describe('T-8 saves through POST /api/attendance/{id}/adjustments — never only
       return select
     })
     fireEvent.change(employeeSelect, { target: { value: CONTRACT_ID } })
-    fireEvent.change(selectNear('رمز السبب'), { target: { value: 'RC-01' } })
+    fireEvent.change(selectNear('السبب'), { target: { value: 'RC-01' } })
     fireEvent.change(screen.getByTestId(TESTIDS.t8.to), { target: { value: RAISE_HOURS } })
 
     expect(saveButton().disabled, 'a discretion with no note can still be saved — BR-16 is the schema\'s rule, not an optional one').toBe(true)

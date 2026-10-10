@@ -147,7 +147,7 @@ const REASON_CODES: ReasonCodeRow[] = [
   {
     id: REASON_CODE_ID,
     domain: 'overtime_authorization',
-    code: 'peak_maintenance',
+    system_key: null,
     name_ar: 'ذروة صيانة دورية',
     name_en: 'peak maintenance window',
     requires_note: false,
@@ -1042,17 +1042,17 @@ describe('R2-008 · an empty reason-code catalogue for `overtime_authorization` 
     )
     await waitFor(() =>
       expect(
-        within(dialog).getByText(/أضِفها من شاشة رموز الأسباب/),
+        within(dialog).getByText(/أضِفها من شاشة الأسباب/),
         'the empty-catalogue message dropped the pointer to where a code gets added',
       ).toBeTruthy(),
     )
 
     // super_admin holds `audit.reason_code.create` — a real link to A-21, not just text.
-    const link = within(dialog).getByRole('link', { name: /رموز الأسباب/ }) as HTMLAnchorElement
+    const link = within(dialog).getByRole('link', { name: /الأسباب/ }) as HTMLAnchorElement
     expect(link.getAttribute('href'), 'the link does not point at A-21\'s route').toBe('/admin/reason-codes')
 
     // The reason-code select itself never sits on a silently blank/loading state forever.
-    const reasonSelect = selectFor(dialog, 'رمز السبب')
+    const reasonSelect = selectFor(dialog, 'السبب')
     expect(reasonSelect.disabled, 'the reason-code select stayed enabled with nothing pickable in it').toBe(true)
   })
 
@@ -1067,7 +1067,7 @@ describe('R2-008 · an empty reason-code catalogue for `overtime_authorization` 
       expect(within(dialog).queryAllByText(/لا توجد رموز أسباب لاعتماد العمل الإضافي بعد/).length).toBeGreaterThan(0),
     )
     expect(
-      within(dialog).queryByRole('link', { name: /رموز الأسباب/ }),
+      within(dialog).queryByRole('link', { name: /الأسباب/ }),
       'a session with no audit.reason_code.create was given a link it cannot use',
     ).toBeNull()
     await waitFor(() =>
@@ -1110,11 +1110,11 @@ describe('R2-008 · an empty reason-code catalogue for `overtime_authorization` 
   it('a non-empty catalogue (the default fixture) never shows the empty-state message', async () => {
     mount()
     const dialog = openCreateDialog()
-    await waitFor(() => expect(selectFor(dialog, 'رمز السبب').options.length).toBeGreaterThan(0))
+    await waitFor(() => expect(selectFor(dialog, 'السبب').options.length).toBeGreaterThan(0))
     expect(
       within(dialog).queryByText(/لا توجد رموز أسباب لاعتماد العمل الإضافي بعد/),
       'the empty-state message showed even though the catalogue has a row',
     ).toBeNull()
-    expect(selectFor(dialog, 'رمز السبب').disabled).toBe(false)
+    expect(selectFor(dialog, 'السبب').disabled).toBe(false)
   })
 })

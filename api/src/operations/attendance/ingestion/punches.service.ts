@@ -207,7 +207,7 @@ export async function listPunches(query: ListPunchesQuery, ctx: ScopeContext): P
                     pp.duration_seconds, pp.superseded_by_pair_id, pp.crosses_midnight, pp.pairing_method, pp.confidence, pp.person_id,
                     pp.version,
                     pp.employment_contract_id, pp.import_batch_id, pp.review_item_id, pp.reason_code_id,
-                    rc.code AS reason_code, rc.name_ar AS reason_name_ar,
+                    rc.name_ar AS reason_code, rc.name_ar AS reason_name_ar,
                     pp.note, pp.created_by, ua.display_name AS created_by_name_ar, pp.created_at
                FROM punch_pair pp
                LEFT JOIN reason_code rc ON rc.id = pp.reason_code_id
@@ -789,7 +789,7 @@ export async function manualPair(
               pp.duration_seconds, pp.crosses_midnight, pp.pairing_method, pp.confidence, pp.person_id,
               pp.version,
               pp.employment_contract_id, pp.import_batch_id, pp.review_item_id, pp.reason_code_id,
-              rc.code AS reason_code, rc.name_ar AS reason_name_ar, pp.note, pp.created_by,
+              rc.name_ar AS reason_code, rc.name_ar AS reason_name_ar, pp.note, pp.created_by,
               ua.display_name AS created_by_name_ar, pp.created_at::text AS created_at
          FROM punch_pair pp
          LEFT JOIN reason_code rc ON rc.id = pp.reason_code_id

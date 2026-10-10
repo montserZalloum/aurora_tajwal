@@ -24,13 +24,13 @@ it('migrates the standing register by two hands, preserves ledger entries, and b
   const activeRuleSetId = before.rows[0]?.active_id
   const initialDraftCount = Number(before.rows[0]?.draft_count ?? '0')
   const migration = createStandingOverrideMigrationService()
-  const unexplainedRows = world.overrideRegister.filter((row) => row.reason_code === 'MIG-UNEXPLAINED')
+  const unexplainedRows = world.overrideRegister.filter((row) => row.kind === 'unexplained')
   expect(unexplainedRows).toHaveLength(6)
   expect(unexplainedRows.filter((row) => row.source_ref.includes('/unexplained-anchors/'))).toHaveLength(4)
   expect(unexplainedRows.filter((row) => row.source_ref.includes('/manual-pots/'))).toHaveLength(2)
   const contradictoryAnchors = unexplainedRows.filter((row) => row.source_ref.includes('/unexplained-anchors/'))
   expect(contradictoryAnchors.every((row) => row.note === null && row.money_effect === null && row.computed_value !== row.applied_value)).toBe(true)
-  expect(unexplainedRows.filter((row) => row.source_ref.includes('/manual-pots/')).every((row) => row.reason_code === 'MIG-UNEXPLAINED' && row.subject_ref.migration.kind === 'MIG-UNEXPLAINED')).toBe(true)
+  expect(unexplainedRows.filter((row) => row.source_ref.includes('/manual-pots/')).every((row) => row.kind === 'unexplained' && row.subject_ref.migration.kind === 'unexplained')).toBe(true)
   for (const row of world.overrideRegister.filter((entry) => entry.rule_kind !== undefined)) {
     if (!row.parameters || !row.rule_kind) throw new Error('synthetic personal-rate row has no strict rule payload')
     const parsed = row.rule_kind === 'rest_day_multiplier'
@@ -86,10 +86,10 @@ it('migrates the standing register by two hands, preserves ledger entries, and b
   )
   expect(proposalRows.rows).toHaveLength(40)
   expect(proposalRows.rows.every((row) => row.status === 'proposed' && Boolean(row.source_ref))).toBe(true)
-  const unexplained = proposalRows.rows.filter((row) => row.subject_ref.migration && (row.subject_ref.migration as { kind?: string }).kind === 'MIG-UNEXPLAINED')
+  const unexplained = proposalRows.rows.filter((row) => row.subject_ref.migration && (row.subject_ref.migration as { kind?: string }).kind === 'unexplained')
   expect(unexplained).toHaveLength(6)
 
-  const unexplainedSource = world.overrideRegister.find((row) => row.reason_code === 'MIG-UNEXPLAINED')
+        const unexplainedSource = world.overrideRegister.find((row) => row.kind === 'unexplained')
   const first = proposalRows.rows.find((row) => row.source_ref === unexplainedSource?.source_ref)?.id
   if (!first || !unexplainedSource) throw new Error('synthetic unexplained override proposal missing')
   await expectServiceError(
@@ -152,7 +152,7 @@ it('migrates the standing register by two hands, preserves ledger entries, and b
     const chase = await proposer.agent.get('/api/reports/exceptions-ledger?unexplained=true')
     expect(chase.status).toBe(200)
     expect(chase.body.rows).toHaveLength(6)
-    expect(chase.body.rows.every((row: Record<string, unknown>) => row.reason_code === 'MIG-UNEXPLAINED')).toBe(true)
+    expect(chase.body.rows.every((row: Record<string, unknown>) => row.reason_code === 'تجاوز قائم بلا تفسير موثق')).toBe(true)
     const voidReasonCodeId = world.reasonCodeIds['MIG-CONTROL-EXPLAINED']
     const replacementReasonCodeId = world.reasonCodeIds['MIG-EXEMPT']
     if (!voidReasonCodeId || !replacementReasonCodeId) throw new Error('synthetic void or replacement reason code missing')
@@ -162,11 +162,11 @@ it('migrates the standing register by two hands, preserves ledger entries, and b
     const replacementRow = {
       ...unexplainedSource,
       source_ref: correctedSourceRef,
-      reason_code: 'MIG-EXEMPT',
+      kind: 'exempt',
       reason_code_id: replacementReasonCodeId,
       money_effect: '5.0000',
       note: 'Synthetic corrected source found.',
-      subject_ref: { ...unexplainedSource.subject_ref, migration: { kind: 'MIG-EXEMPT' } },
+      subject_ref: { ...unexplainedSource.subject_ref, migration: { kind: 'exempt' } },
     }
     const replacement = await proposer.agent.post('/api/overrides/migrate').send({ rows: [replacementRow], reason: 'Replace the void synthetic exception with its corrected source.' })
     expect(replacement.status).toBe(201)
@@ -179,7 +179,7 @@ it('migrates the standing register by two hands, preserves ledger entries, and b
     expect(chaseAfterReapply.status).toBe(200)
     expect(chaseAfterReapply.body.rows).toHaveLength(5)
     expect(chaseAfterReapply.body.kpis).toMatchObject({ unreasoned_count: '5' })
-    expect(chaseAfterReapply.body.rows.every((row: Record<string, unknown>) => row.reason_code === 'MIG-UNEXPLAINED')).toBe(true)
+    expect(chaseAfterReapply.body.rows.every((row: Record<string, unknown>) => row.reason_code === 'تجاوز قائم بلا تفسير موثق')).toBe(true)
 
     const fullLedger = await proposer.agent.get('/api/reports/exceptions-ledger?limit=100')
     expect(fullLedger.status).toBe(200)
@@ -193,7 +193,7 @@ it('migrates the standing register by two hands, preserves ledger entries, and b
        FROM exception_ledger_entry WHERE override_id = $1`, [first],
   )
   expect(originalLedger.rows[0]).toMatchObject({ count: '2', applied_count: '1', reversal_count: '1' })
-  const correctedSourceRef = `${world.overrideRegister.find((row) => row.reason_code === 'MIG-UNEXPLAINED')?.source_ref}/corrected-after-void`
+  const correctedSourceRef = `${world.overrideRegister.find((row) => row.kind === 'unexplained')?.source_ref}/corrected-after-void`
   const replacementLedger = await ownerPool().query<{ count: string; applied_count: string }>(
     `SELECT count(*)::text, count(*) FILTER (WHERE kind = 'applied')::text AS applied_count
        FROM exception_ledger_entry WHERE override_id IN (SELECT id FROM "override" WHERE source_ref = $1)`,

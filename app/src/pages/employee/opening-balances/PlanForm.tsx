@@ -123,11 +123,10 @@ export function PlanForm({
     () => (leaveTypes.data?.rows ?? []).map((type) => ({ value: type.id, label: type.name_ar, keywords: type.code })),
     [leaveTypes.data],
   )
-  // The suspense validator only checks the reason exists in the entity, so the migration
-  // domain's own codes are offered (R-16 MIG-HOLD among them). Their code stays searchable
-  // through `keywords` but is never rendered — an end user reads Arabic, not `MIG-HOLD`.
+  // The suspense validator checks that the reason exists in the entity, so migration
+  // reasons are offered by their Arabic names.
   const holdReasonOptions = useMemo<SearchSelectOption[]>(
-    () => (reasonCodes.data?.rows ?? []).map((code) => ({ value: code.id, label: code.name_ar, keywords: code.code })),
+    () => (reasonCodes.data?.rows ?? []).map((reason) => ({ value: reason.id, label: reason.name_ar, keywords: reason.name_ar })),
     [reasonCodes.data],
   )
   const siteOptions = useMemo<SearchSelectOption[]>(

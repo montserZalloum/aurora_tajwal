@@ -110,6 +110,7 @@ async function seedClosePolicy(options: {
 describe('M8 (authored) — the two-step close segregation, PHASE 6 additions ONLY (PD-450, spec §2.7)', () => {
   it('B08 — note-only blocker override uses the period entity reason, even when A already has RC-CL1', async () => {
     const secondEntity = second
+    await seedSecondLegalEntity()
     let periodId: string | undefined
     let firstEntityId: string | undefined
     try {
@@ -118,11 +119,6 @@ describe('M8 (authored) — the two-step close segregation, PHASE 6 additions ON
       periodId = period.id
       firstEntityId = org.legalEntityId
       await ownerPool().query('UPDATE accounting_period SET legal_entity_id = $2 WHERE id = $1', [period.id, secondEntity.id])
-      await ownerPool().query(
-        `INSERT INTO reason_code (id, legal_entity_id, domain, code, name_ar)
-         VALUES ('BD-B08-A-REASON', $1, 'close', 'RC-CL1', 'سبب الكيان الأول')`,
-        [org.legalEntityId],
-      )
       const { agent } = await app.asStaffOf(secondEntity.id)
       const response = await agent.post(`/api/payroll/periods/${period.id}/override-blocker`)
         .send({ queue_item_id: 'BD-B08-BLOCKER', reason_code_id: null, note: 'تجاوز مبرر' })
@@ -299,6 +295,8 @@ describe('M8 (authored) — the two-step close segregation, PHASE 6 additions ON
   })
 
   it('case 3 — an open unauthorised_overtime item blocks the close (ALREADY PROVEN, cited); override-blocker is NEW and 404 (RED: P6-T11/route unregistered)', async () => {
+    const { loadCloseReasonCodes } = await import('../../../db/seed/p6/reason-codes.js')
+    await loadCloseReasonCodes()
     await seedPayrollRuleLayer()
     const org = await seedOrgFixture()
     const person = await seedPersonFixture({ n: 801 })
@@ -455,8 +453,8 @@ describe('M8 (authored) — the two-step close segregation, PHASE 6 additions ON
 
     const reasonCodeId = 'P6T02CREASONREOPEN0000001'
     await ownerPool().query(
-      `INSERT INTO reason_code (id, domain, code, name_ar) VALUES ($1, 'payroll', 'p6t02c-reopen', 'إعادة فتح اختبار')
-       ON CONFLICT (legal_entity_id, domain, code) DO NOTHING`,
+      `INSERT INTO reason_code (id, domain, name_ar) VALUES ($1, 'payroll', 'إعادة فتح اختبار')
+       ON CONFLICT (id) DO NOTHING`,
       [reasonCodeId],
     )
     const reopened = await admin.agent

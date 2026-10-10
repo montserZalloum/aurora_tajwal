@@ -1,5 +1,6 @@
 import { appPool } from '../../../src/platform/db/pool.js'
 import { payrollReasonCodeId } from './keys.js'
+import { ensureReservedReasonsForExistingEntities } from '../../../src/kernel/audit/reserved-reasons.js'
 
 /**
  * The `payroll` reason codes phase 5's own refusals require (phase-5 spec §6.1, §7.3).
@@ -63,15 +64,23 @@ const PAYROLL_REASON_CODES: readonly SeedReasonCode[] = [
 
 export async function loadPayrollReasonCodes(): Promise<void> {
   const pool = appPool()
+  await ensureReservedReasonsForExistingEntities(pool)
   for (const reason of PAYROLL_REASON_CODES) {
+    if (['RC-P08', 'RC-P09', 'RC-P10', 'RC-P12'].includes(reason.code)) continue
+    const existingByName = await pool.query<{ id: string }>(
+      `SELECT id FROM reason_code WHERE legal_entity_id = default_legal_entity_id()
+        AND domain = 'payroll' AND retired_at IS NULL
+        AND lower(btrim(name_ar)) = lower(btrim($1)) LIMIT 1`,
+      [reason.nameAr],
+    )
+    if (existingByName.rows[0]) continue
     await pool.query(
       `INSERT INTO reason_code
-         (id, legal_entity_id, domain, code, name_ar, requires_note, requires_approval)
-       VALUES ($1, default_legal_entity_id(), 'payroll', $2, $3, $4, $5)
-       ON CONFLICT (legal_entity_id, domain, code) DO NOTHING`,
+         (id, legal_entity_id, domain, name_ar, requires_note, requires_approval)
+       VALUES ($1, default_legal_entity_id(), 'payroll', $2, $3, $4)
+       ON CONFLICT DO NOTHING`,
       [
         payrollReasonCodeId(reason.code),
-        reason.code,
         reason.nameAr,
         reason.requiresNote,
         reason.requiresApproval,

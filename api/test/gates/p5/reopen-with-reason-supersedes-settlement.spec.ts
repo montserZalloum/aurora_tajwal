@@ -165,7 +165,7 @@ describe('p5 gate · reopen needs a reason and supersedes the settlement', () =>
     const control = await app.asStaff()
     const controlResponse = await control.agent
       .post(`/api/payroll/periods/${period.id}/reopen`)
-      .send({ reason_code_id: 'RC-X' })
+      .send({ reason_code_id: (await seedReasonCode({ domain: 'payroll', code: 'P5REOPENCONTROL' })) })
     expect(
       controlResponse.status,
       'route not registered yet — red for the right reason until P5-T15 lands',
@@ -174,7 +174,7 @@ describe('p5 gate · reopen needs a reason and supersedes the settlement', () =>
     const { agent } = await app.asStaffOf(second.id)
     const response = await agent
       .post(`/api/payroll/periods/${period.id}/reopen`)
-      .send({ reason_code_id: 'RC-X' })
+      .send({ reason_code_id: (await seedReasonCode({ domain: 'payroll', code: 'P5REOPENSECOND' })) })
     expect(response.status, 'never 403 — a foreign row is a row that does not exist').not.toBe(403)
     expect(response.status, 'a foreign-entity period is a period that does not exist').toBe(404)
     const envelope = response.body as ErrorEnvelope

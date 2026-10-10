@@ -15,30 +15,14 @@ import { VoidOverrideModal } from './Overrides'
 type Decision = 'carry_forward' | 'employer_absorbs' | 'documented_suspension'
 type ScreenKind = 'p2' | 'p4'
 
-const DECISION_CODES: Readonly<Record<Decision, string>> = {
-  carry_forward: 'RC-P08',
-  employer_absorbs: 'RC-P09',
-  documented_suspension: 'RC-P10',
-}
-
 const DECISION_LABELS: Readonly<Record<Decision, string>> = {
   carry_forward: 'ترحيل إلى الشهر التالي',
   employer_absorbs: 'تتحمله الشركة',
   documented_suspension: 'تعليق موثّق',
 }
 
-const DECISION_LABEL_BY_CODE: Readonly<Record<string, string>> = {
-  'RC-P08': DECISION_LABELS.carry_forward,
-  'RC-P09': DECISION_LABELS.employer_absorbs,
-  'RC-P10': DECISION_LABELS.documented_suspension,
-}
-
 function absAmount(value: string): string {
   return value.startsWith('-') ? value.slice(1) : value
-}
-
-function isDecisionCode(code: string): code is typeof DECISION_CODES[Decision] {
-  return Object.values(DECISION_CODES).includes(code as typeof DECISION_CODES[Decision])
 }
 
 export function NegativeNetDecisionDialog({
@@ -59,15 +43,19 @@ export function NegativeNetDecisionDialog({
   suspendedAmount?: string | null
 }) {
   const [reasonCodeId, setReasonCodeId] = useState('')
+  const [decision, setDecision] = useState<Decision | ''>('')
   const [note, setNote] = useState('')
   const [schemaError, setSchemaError] = useState<string | null>(null)
   const reasonCodesQuery = useReasonCodes('payroll')
   const reasonCodes = reasonCodesQuery.data?.rows ?? []
   const isSuspended = suspendedAmount !== null
   const amount = isSuspended ? suspendedAmount : absAmount(summedNet)
-  const choices = useMemo(() => reasonCodes.filter((row) =>
-    row.retired_at === null && Object.values(DECISION_CODES).includes(row.code) && (!isSuspended || row.code !== DECISION_CODES.documented_suspension),
-  ), [isSuspended, reasonCodes])
+  const choices = useMemo(() => reasonCodes.filter((row) => {
+    if (row.retired_at !== null) return false
+    if (!row.system_key?.startsWith('payroll.negative_net.')) return true
+    const expected = decision === '' ? null : `payroll.negative_net.${decision}`
+    return row.system_key === expected
+  }), [decision, reasonCodes])
   const selectedReason = choices.find((row) => row.id === reasonCodeId)
   const subject = JSON.stringify({ person_id: personId, period_ref: periodRef })
   const preview = useOverridePreview(subject, amount, open)
@@ -76,6 +64,7 @@ export function NegativeNetDecisionDialog({
     ? {
         dialog: TESTIDS.p2.negativeNetDecisionDialog,
         choice: TESTIDS.p2.negativeNetChoice,
+        reason: TESTIDS.p2.negativeNetReason,
         note: TESTIDS.p2.negativeNetNote,
         effect: TESTIDS.p2.negativeNetEffect,
         submit: TESTIDS.p2.negativeNetPropose,
@@ -83,6 +72,7 @@ export function NegativeNetDecisionDialog({
     : {
         dialog: TESTIDS.p4.negativeNetDecisionDialog,
         choice: TESTIDS.p4.negativeNetChoice,
+        reason: TESTIDS.p4.negativeNetReason,
         note: TESTIDS.p4.negativeNetNote,
         effect: TESTIDS.p4.negativeNetEffect,
         submit: TESTIDS.p4.negativeNetPropose,
@@ -93,7 +83,7 @@ export function NegativeNetDecisionDialog({
   }, [choices, reasonCodeId])
 
   const noteReady = note.trim().length >= 3
-  const ready = !!selectedReason && noteReady && !!preview.data && !propose.isPending
+  const ready = decision !== '' && !!selectedReason && noteReady && !!preview.data && !propose.isPending
 
   function submit() {
     setSchemaError(null)
@@ -101,6 +91,7 @@ export function NegativeNetDecisionDialog({
       subject: { person_id: personId, period_ref: periodRef },
       applied_value: amount,
       reason_code_id: reasonCodeId,
+      decision,
       note: note.trim(),
     })
     if (!parsed.success) {
@@ -134,9 +125,16 @@ export function NegativeNetDecisionDialog({
       </div>
 
       <Field label="القرار" required>
-        <Select data-testid={ids.choice} value={reasonCodeId} onChange={(event) => setReasonCodeId(event.target.value)}>
+        <Select data-testid={ids.choice} value={decision} onChange={(event) => setDecision(event.target.value as Decision | '')}>
           <option value="">اختر القرار…</option>
-          {choices.map((row) => <option key={row.id} value={row.id}>{DECISION_LABEL_BY_CODE[row.code]}</option>)}
+          {(Object.keys(DECISION_LABELS) as Decision[]).filter((value) => !isSuspended || value !== 'documented_suspension')
+            .map((value) => <option key={value} value={value}>{DECISION_LABELS[value]}</option>)}
+        </Select>
+      </Field>
+      <Field label="السبب" required>
+        <Select data-testid={ids.reason} value={reasonCodeId} onChange={(event) => setReasonCodeId(event.target.value)}>
+          <option value="">اختر السبب…</option>
+          {choices.map((row) => <option key={row.id} value={row.id}>{row.name_ar}</option>)}
         </Select>
       </Field>
 
@@ -185,9 +183,10 @@ export function NegativeNetDecisionPanel({
   const overrides = useOverrideList(subject, {}, isNegative || suspendedSlip || staleDecision !== null)
   const rows = overrides.data?.rows ?? []
   const latestApplied = rows.find((row) => row.status === 'applied')
-  const isSuspended = !staleDecision && latestApplied?.reason_code_code === DECISION_CODES.documented_suspension
+  const decisionOf = (row: PayrollOverrideRow) => row.subject_ref['negative_net_decision']
+  const isSuspended = !staleDecision && latestApplied && decisionOf(latestApplied) === 'documented_suspension'
   const amount = isSuspended ? latestApplied.applied_value : isNegative ? absAmount(summedNet) : null
-  const relevantRows = rows.filter((row) => isDecisionCode(row.reason_code_code ?? ''))
+  const relevantRows = rows.filter((row) => ['carry_forward', 'employer_absorbs', 'documented_suspension'].includes(String(decisionOf(row))))
   const hasPendingDecision = relevantRows.some((row) => row.status === 'proposed' || row.status === 'approved')
   const [dialogOpen, setDialogOpen] = useState(false)
   const approve = useApproveOverride()
@@ -284,7 +283,8 @@ function DecisionOverrideRow({
   actionPending: boolean
   locked: boolean
 }) {
-  const label = DECISION_LABEL_BY_CODE[row.reason_code_code ?? ''] ?? 'قرار صافي سالب'
+  const decision = row.subject_ref['negative_net_decision'] as Decision | undefined
+  const label = decision ? DECISION_LABELS[decision] : 'قرار صافي سالب'
   return (
     <div className="border-t border-slate-100 py-2 space-y-1" data-testid={TESTIDS.p4.negativeNetOverrideRow} data-row-key={row.id}>
       <div className="flex items-center justify-between gap-2 flex-wrap text-[11px]">

@@ -45,14 +45,16 @@ type LookupConfig = {
   archivedColumn?: string
   /** The `reason_code.domain` a reason kind is pinned to. */
   scope?: { column: string; value: string }
+  reason?: boolean
 }
 
 function reasonKind(domain: string): LookupConfig {
   return {
     table: 'reason_code',
-    createColumns: ['code', 'name_ar', 'name_en'],
+    createColumns: ['name_ar', 'name_en'],
     archivedColumn: 'retired_at',
     scope: { column: 'domain', value: domain },
+    reason: true,
   }
 }
 
@@ -102,8 +104,7 @@ function pushScope(kind: LookupKind, conditions: string[], values: unknown[], pr
 }
 
 function updateColumnsFor(kind: LookupKind): readonly string[] {
-  // `code` is never editable (index.ts's own note): the stable handle every export
-  // joins on, absent from every UPDATE schema on purpose.
+  // Ordinary reasons are selected by name and carry no user-entered code.
   return LOOKUP_CONFIG[kind].createColumns.filter((column) => column !== 'code')
 }
 
@@ -229,11 +230,13 @@ export class PgLookupService implements LookupService {
     if (!query.includeArchived) conditions.push(`${archivedColumnOf(kind)} IS NULL`)
     if (query.q) {
       values.push(`%${query.q}%`)
-      conditions.push(`(code ILIKE $${values.length} OR name_ar ILIKE $${values.length})`)
+      conditions.push(LOOKUP_CONFIG[kind].reason
+        ? `name_ar ILIKE $${values.length}`
+        : `(code ILIKE $${values.length} OR name_ar ILIKE $${values.length})`)
     }
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
     const { rows } = await appPool().query<Record<string, unknown>>(
-      `SELECT * FROM ${table} ${where} ORDER BY code`,
+      `SELECT * FROM ${table} ${where} ORDER BY ${LOOKUP_CONFIG[kind].reason ? 'name_ar' : 'code'}`,
       values,
     )
     const ids = rows.map((row) => row['id'] as string)
@@ -258,7 +261,9 @@ export class PgLookupService implements LookupService {
     if (!query.includeArchived) conditions.push(`l.${archivedColumn} IS NULL`)
     if (query.q) {
       values.push(`%${query.q}%`)
-      conditions.push(`(l.code ILIKE $${values.length} OR l.name_ar ILIKE $${values.length})`)
+      conditions.push(LOOKUP_CONFIG[kind].reason
+        ? `l.name_ar ILIKE $${values.length}`
+        : `(l.code ILIKE $${values.length} OR l.name_ar ILIKE $${values.length})`)
     }
     const references = new PgLookupReferenceRegistry().forKind(kind)
     const usageExpressions = references.map((reference, index) => {
@@ -274,7 +279,7 @@ export class PgLookupService implements LookupService {
       from: `${table} l`,
       where: conditions.join(' AND '),
       values,
-      orderBy: ['code ASC', 'id ASC'],
+      orderBy: [LOOKUP_CONFIG[kind].reason ? 'name_ar ASC' : 'code ASC', 'id ASC'],
       aggregates: {
         archived_count: 'count(*) FILTER (WHERE archived_at IS NOT NULL)::int',
         unreferenced_count: 'count(*) FILTER (WHERE usage_count = 0)::int',
@@ -330,10 +335,20 @@ export class PgLookupService implements LookupService {
         return toRow(kind, raw, 0)
       })
     } catch (error) {
-      // `code` is each list's only natural key: `<table>_code_key` on the A-6 tables (0102,
-      // 0611), `reason_code_domain_code_key` for the reason kinds (0004; per legal entity since 0910).
-      const constraint = scope ? `${table}_${scope.column}_code_key` : `${table}_code_key`
+      const constraint = LOOKUP_CONFIG[kind].reason
+        ? 'reason_code_entity_domain_name_key'
+        : scope ? `${table}_${scope.column}_code_key` : `${table}_code_key`
       if (isUniqueViolation(error, constraint)) {
+        if (LOOKUP_CONFIG[kind].reason) {
+          const name = String((input as Record<string, unknown>)['name_ar'])
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.LookupCodeExists,
+            status: 409,
+            messageAr: `السبب «${name}» موجود مسبقاً`,
+            messageEn: `reason name already exists: ${name}`,
+            details: { kind, name_ar: name },
+          })
+        }
         const code = String((input as Record<string, unknown>)['code'])
         throw new DomainError({
           code: DOMAIN_ERROR_CODES.LookupCodeExists,
@@ -368,6 +383,22 @@ export class PgLookupService implements LookupService {
     ctx: WriteContext,
   ): Promise<LookupRowByKind[K]> {
     return inTransaction(async () => {
+      if (LOOKUP_CONFIG[kind].reason) {
+        const { rows } = await appPool().query<{ system_key: string }>(
+          `SELECT system_key FROM reason_code
+            WHERE id = $1 AND legal_entity_id = $2 AND system_key IS NOT NULL`,
+          [id, ctx.legalEntityId ?? null],
+        )
+        if (rows[0]) {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.ValidationFailed,
+            status: 409,
+            messageAr: 'سبب يستخدمه النظام ولا يمكن إيقافه',
+            messageEn: 'a system reason cannot be retired',
+            details: { system_key: rows[0].system_key },
+          })
+        }
+      }
       const repo = repositoryFor(kind)
       const raw = await repo.archive(id, input.reason, ctx)
       const counts = await usageCountsFor(kind, [id])

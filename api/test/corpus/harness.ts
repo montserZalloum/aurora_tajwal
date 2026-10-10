@@ -1722,7 +1722,7 @@ async function applyCorpusNegativeNetCarryForwards(
   await loadPayrollReasonCodes()
   const { rows: reasonRows } = await ownerPool().query<{ id: string }>(
     `SELECT id FROM reason_code
-      WHERE legal_entity_id = $1 AND domain = 'payroll' AND code = 'RC-P08'`,
+      WHERE legal_entity_id = $1 AND system_key = 'payroll.negative_net.carry_forward'`,
     [context.entity.id],
   )
   const reason = reasonRows[0]

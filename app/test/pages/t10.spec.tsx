@@ -351,7 +351,6 @@ function buildSlice(
     roster_days: rosterDays,
     reason_codes: [{
       id: MANUAL_REASON_ID,
-      code: 'T10-MANUAL',
       name_ar: 'تصحيح إداري',
       applies_to: ['attendance_correction'],
       requires_note: false,

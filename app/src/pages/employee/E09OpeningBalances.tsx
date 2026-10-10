@@ -627,8 +627,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             rows: [{
               // identity is resolved from the job number, never from a raw person id (R-16).
               job_number: input.jobNumber,
-              reason_code: input.kind,
-              reason_code_id: reasonCodes.find((code) => code.code === input.kind)?.id,
+              kind: input.kind.replace('MIG-', '').toLowerCase().replaceAll('-', '_') as 'personal_rate' | 'ss_pot' | 'hold' | 'exempt' | 'inflight' | 'unexplained',
+              reason_code_id: reasonCodes.find((reason) => reason.system_key === `migration.${input.kind.replace('MIG-', '').toLowerCase().replaceAll('-', '_')}`)?.id ?? '',
               computed_value: input.computedValue,
               applied_value: input.appliedValue,
               // The register row's own reference as the operator entered it — never an id

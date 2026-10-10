@@ -209,6 +209,7 @@ export type SeedOrgOptions = {
    * need a SECOND client, and `n` is what keeps their ids apart and predictable.
    */
   n?: number
+  legalEntityId?: string
   clientCode?: string
   clientNameAr?: string
   siteCode?: string
@@ -232,7 +233,7 @@ export type SeedOrgOptions = {
 export async function seedOrgFixture(options: SeedOrgOptions = {}): Promise<OrgFixture> {
   const n = options.n ?? 1
   const suffix = suffixOf(n)
-  const legalEntityId = await defaultLegalEntityId()
+  const legalEntityId = options.legalEntityId ?? await defaultLegalEntityId()
   const clientId = fixtureId('CST', n)
   const commercialContractId = fixtureId('CMC', n)
   const siteId = fixtureId('STE', n)

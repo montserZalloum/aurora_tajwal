@@ -71,14 +71,14 @@ export const CHANNEL_AR: Record<NonNullable<OpeningBalancePlanRow['disbursed_cha
 }
 
 export const MIGRATION_KIND_AR: Record<string, string> = {
-  'MIG-PERSONAL-RATE': 'سعر شخصي',
-  'MIG-SS-POT': 'وعاء ضمان بقرار',
-  'MIG-HOLD': 'إيقاف صرف',
-  'MIG-EXEMPT': 'قائمة إعفاء',
-  'MIG-INFLIGHT': 'نقل قيد الحركة',
-  'MIG-UNEXPLAINED': 'بلا سبب موثّق',
-  'MIG-CONTROL-EXPLAINED': 'فسر فرق مطابقة',
-  'MIG-OPENING-POST': 'ترحيل رصيد افتتاحي',
+  personal_rate: 'سعر شخصي',
+  ss_pot: 'وعاء ضمان بقرار',
+  hold: 'إيقاف صرف',
+  exempt: 'قائمة إعفاء',
+  inflight: 'نقل قيد الحركة',
+  unexplained: 'بلا سبب موثّق',
+  control_explained: 'فسر فرق مطابقة',
+  opening_post: 'ترحيل رصيد افتتاحي',
 }
 
 export const OVERRIDE_STATUS_AR: Record<string, string> = {

@@ -46,7 +46,7 @@ export function PlanVoidDialog({
       >
         <div className="text-xs text-slate-700">{KIND_AR[plan.kind]}</div>
         <div>
-          <label htmlFor="e9-plan-void-reason" className="lbl">رمز السبب</label>
+          <label htmlFor="e9-plan-void-reason" className="lbl">السبب</label>
           <Select id="e9-plan-void-reason" value={reasonCodeId} onChange={(event) => setReasonCodeId(event.target.value)}>
             <option value="">— اختر سبباً —</option>
             {reasonCodes.map((code) => <option key={code.id} value={code.id}>{code.name_ar}</option>)}

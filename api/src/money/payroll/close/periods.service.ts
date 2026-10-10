@@ -421,34 +421,23 @@ export type OverrideBlockerResponse = {
 
 /**
  * PD-460 — the reserved reason for a blocker override when the caller names no
- * `reason_code_id` (only a `note`): the close domain's `RC-CL1` («إقفال الشهر رغم
- * وجود بنود معلّقة»), seeded by `db/seed/p6/reason-codes.ts` (P6-FIX-08), self-healed
- * here rather than imported — `api/src` never depends on `api/db/seed` (that tree is
- * test/dev tooling), and a fresh environment where nobody ran the seed still needs this
- * row to exist the first time somebody overrides a blocker without picking a code.
+ * `reason_code_id` (only a `note`): the close domain's blocker reason («إقفال الشهر رغم
+ * وجود بنود معلّقة»), provisioned under its system key; missing or retired rows are refused.
  */
 async function ensureOverrideBlockerReasonCode(legalEntityId: string): Promise<string> {
-  const pool = appPool()
-  const existing = await pool.query<{ id: string }>(
-    `SELECT id FROM reason_code WHERE legal_entity_id = $1 AND domain = 'close' AND code = 'RC-CL1'`,
+  const { rows } = await appPool().query<{ id: string }>(
+    `SELECT id FROM reason_code
+      WHERE legal_entity_id = $1 AND system_key = 'close.override_blocker' AND retired_at IS NULL`,
     [legalEntityId],
   )
-  const found = existing.rows[0]
-  if (found) return found.id
-  const id = ulid()
-  await pool.query(
-    `INSERT INTO reason_code (id, legal_entity_id, domain, code, name_ar, requires_note, requires_approval)
-     VALUES ($1, $2, 'close', 'RC-CL1', 'إقفال الشهر رغم وجود بنود معلّقة', true, true)
-     ON CONFLICT (legal_entity_id, domain, code) DO NOTHING`,
-    [id, legalEntityId],
-  )
-  const after = await pool.query<{ id: string }>(
-    `SELECT id FROM reason_code WHERE legal_entity_id = $1 AND domain = 'close' AND code = 'RC-CL1'`,
-    [legalEntityId],
-  )
-  const row = after.rows[0]
-  if (!row) throw new Error('override-blocker: could not resolve or create the default reason code RC-CL1')
-  return row.id
+  if (rows[0]) return rows[0].id
+  throw new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 409,
+    messageAr: 'سبب تجاوز بند الإقفال غير متاح لهذا الكيان',
+    messageEn: 'the close blocker reason is unavailable for this legal entity',
+    details: { legal_entity_id: legalEntityId },
+  })
 }
 
 /**
@@ -464,8 +453,8 @@ async function ensureOverrideBlockerReasonCode(legalEntityId: string): Promise<s
  *
  * The reason is mandatory (`reason_code_id` OR `note`, else 422 `ReasonRequired`) —
  * NOT `reason_code_id` alone: M8 case 3/6 pass `reason_code_id: null` with a `note`
- * and expect success, so a note-only override resolves to the reserved RC-CL1 code
- * with the note as the free-text reason.
+ * and expect success, so a note-only override resolves to the reserved blocker reason
+ * by its system key with the note as the free-text reason.
  *
  * Tenancy: `loadPeriodScoped` makes a foreign-entity period the same does-not-exist a
  * missing one is (404, never 403 — PD-191); the controller's `notFound()` wrapper

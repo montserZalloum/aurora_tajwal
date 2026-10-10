@@ -72,7 +72,7 @@ function serveBase(options: { permissions?: string[]; start?: Reply } = {}) {
       rows: [{
         id: '01REASONCODE000000000000P12',
         domain: 'payroll',
-        code: 'RC-P12',
+        system_key: 'payroll.classification_override',
         name_ar: 'احتساب الرواتب رغم نقص تصنيف أيام الدوام',
         name_en: null,
         requires_note: true,
@@ -260,7 +260,7 @@ describe('P-2 classification refusal and override (PD-542 · plan §E)', () => {
 
     const confirm = screen.getByRole('button', { name: 'تأكيد الاحتساب رغم النقص' }) as HTMLButtonElement
     expect(confirm.disabled).toBe(true)
-    fireEvent.change(screen.getByLabelText('رمز سبب تجاوز نقص التصنيف'), { target: { value: '01REASONCODE000000000000P12' } })
+    fireEvent.change(screen.getByLabelText('السبب'), { target: { value: '01REASONCODE000000000000P12' } })
     expect(confirm.disabled, 'RC-P12 requires a note').toBe(true)
     fireEvent.change(screen.getByLabelText('ملاحظة تجاوز نقص التصنيف'), { target: { value: 'موافقة مدير المشروع' } })
     expect(confirm.disabled).toBe(false)

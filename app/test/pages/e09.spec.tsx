@@ -93,10 +93,10 @@ const when = '2026-09-01T00:00:00.000Z'
 
 /** `/reason-codes?domain=migration` — the ids the UI sends, never the codes. */
 const REASON_CODE_ROWS = [
-  { id: 'seedId-mig-control-explained', domain: 'migration', code: 'MIG-CONTROL-EXPLAINED', name_ar: 'تفسير فرق مطابقة', name_en: null, requires_note: true, requires_approval: false, created_at: when, retired_at: null },
-  { id: 'seedId-mig-exempt', domain: 'migration', code: 'MIG-EXEMPT', name_ar: 'قائمة إعفاء', name_en: null, requires_note: true, requires_approval: false, created_at: when, retired_at: null },
-  { id: 'seedId-mig-hold', domain: 'migration', code: 'MIG-HOLD', name_ar: 'إيقاف صرف', name_en: null, requires_note: true, requires_approval: false, created_at: when, retired_at: null },
-  { id: 'seedId-mig-unexplained', domain: 'migration', code: 'MIG-UNEXPLAINED', name_ar: 'بلا سبب موثّق', name_en: null, requires_note: true, requires_approval: false, created_at: when, retired_at: null },
+  { id: 'seedId-mig-control-explained', domain: 'migration', system_key: 'migration.control_explained', name_ar: 'تفسير فرق مطابقة', name_en: null, requires_note: true, requires_approval: false, created_at: when, retired_at: null },
+  { id: 'seedId-mig-exempt', domain: 'migration', system_key: 'migration.exempt', name_ar: 'قائمة إعفاء', name_en: null, requires_note: true, requires_approval: false, created_at: when, retired_at: null },
+  { id: 'seedId-mig-hold', domain: 'migration', system_key: 'migration.hold', name_ar: 'إيقاف صرف', name_en: null, requires_note: true, requires_approval: false, created_at: when, retired_at: null },
+  { id: 'seedId-mig-unexplained', domain: 'migration', system_key: 'migration.unexplained', name_ar: 'بلا سبب موثّق', name_en: null, requires_note: true, requires_approval: false, created_at: when, retired_at: null },
 ] as const
 
 /** The 422 a strict body parse produces, in the envelope the app reads. */
@@ -233,7 +233,7 @@ function contractPayloads() {
     rows: [
       {
         id: 'SYNTHETIC-P8-E09-OVERRIDE',
-        subject_ref: { person_id: PERSON_ID, employment_contract_id: 'SYNTHETIC-P8-E09-CONTRACT', migration: { kind: 'MIG-UNEXPLAINED' } },
+        subject_ref: { person_id: PERSON_ID, employment_contract_id: 'SYNTHETIC-P8-E09-CONTRACT', migration: { kind: 'unexplained' } },
         status: 'applied',
         proposed_by: ENTERER_ID,
         approved_by: 'SYNTHETIC-P8-E09-VERIFIER',
@@ -244,7 +244,7 @@ function contractPayloads() {
       },
       {
         id: 'SYNTHETIC-P8-E09-EXPLAINED-OVERRIDE',
-        subject_ref: { person_id: PERSON_ID, employment_contract_id: 'SYNTHETIC-P8-E09-CONTRACT', migration: { kind: 'MIG-CONTROL-EXPLAINED' } },
+        subject_ref: { person_id: PERSON_ID, employment_contract_id: 'SYNTHETIC-P8-E09-CONTRACT', migration: { kind: 'control_explained' } },
         status: 'applied',
         proposed_by: ENTERER_ID,
         approved_by: 'SYNTHETIC-P8-E09-VERIFIER',
@@ -255,7 +255,7 @@ function contractPayloads() {
       },
       {
         id: 'SYNTHETIC-P8-E09-PROPOSED-OVERRIDE',
-        subject_ref: { person_id: PERSON_ID, employment_contract_id: 'SYNTHETIC-P8-E09-CONTRACT', migration: { kind: 'MIG-PERSONAL-RATE' } },
+        subject_ref: { person_id: PERSON_ID, employment_contract_id: 'SYNTHETIC-P8-E09-CONTRACT', migration: { kind: 'personal_rate' } },
         status: 'proposed',
         proposed_by: ENTERER_ID,
         approved_by: null,
@@ -266,7 +266,7 @@ function contractPayloads() {
       {
         // A migrated row another hand proposed; the panel's approve names its migration id (W2-1).
         id: 'SYNTHETIC-P8-E09-APPROVABLE-OVERRIDE',
-        subject_ref: { person_id: PERSON_ID, employment_contract_id: 'SYNTHETIC-P8-E09-CONTRACT', migration: { kind: 'MIG-HOLD' } },
+        subject_ref: { person_id: PERSON_ID, employment_contract_id: 'SYNTHETIC-P8-E09-CONTRACT', migration: { kind: 'hold' } },
         status: 'proposed',
         proposed_by: 'SYNTHETIC-P8-E09-OTHER-PROPOSER',
         approved_by: null,
@@ -614,17 +614,17 @@ describe('E-9 opening balances (P8-T16)', () => {
     expect(overrideListQuerySchema.safeParse(Object.fromEntries(overridesUrl.searchParams)).success).toBe(true)
     expect(overridesUrl.searchParams.get('migrated')).toBe('true')
     // The panel shows the migration kind's ARABIC label; the code is only on the test id.
-    const unexplainedKind = await screen.findByTestId('e9-override-kind-MIG-UNEXPLAINED')
+    const unexplainedKind = await screen.findByTestId('e9-override-kind-unexplained')
     const unexplainedRow = unexplainedKind.closest('tr')
     expect(unexplainedRow).not.toBeNull()
     expect(screen.queryByText('MIG-UNEXPLAINED')).toBeNull()
-    const proposedRow = screen.getByTestId('e9-override-kind-MIG-PERSONAL-RATE').closest('tr')
+    const proposedRow = screen.getByTestId('e9-override-kind-personal_rate').closest('tr')
     if (!proposedRow) throw new Error('synthetic proposed override row is missing')
     expect(within(proposedRow).getByRole('button', { name: /اعتماد|approve/i })).toBeDisabled()
-    expect(screen.getByTestId('e9-override-kind-MIG-CONTROL-EXPLAINED')).toBeInTheDocument()
+    expect(screen.getByTestId('e9-override-kind-control_explained')).toBeInTheDocument()
     fireEvent.click(within(unexplainedRow as HTMLElement).getByRole('button', { name: /إبطال|void/i }))
     const voidDialog = await screen.findByRole('dialog', { name: /إبطال|void/i })
-    fireEvent.change(within(voidDialog).getByLabelText(/رمز السبب|reason code/i), { target: { value: 'seedId-mig-exempt' } })
+    fireEvent.change(within(voidDialog).getByLabelText(/السبب|reason code/i), { target: { value: 'seedId-mig-exempt' } })
     fireEvent.change(within(voidDialog).getByLabelText(/ملاحظة|note/i), { target: { value: 'Synthetic replacement reason differs from the new standing reason.' } })
     fireEvent.click(within(voidDialog).getByRole('button', { name: /حفظ|إبطال|void/i }))
     await waitFor(() => expect(requests.some((request) => request.method === 'POST' && request.path.endsWith('/void'))).toBe(true))
@@ -795,7 +795,7 @@ describe('E-9 opening balances (P8-T16)', () => {
     if (!suspenseRow) throw new Error('synthetic suspense plan row is missing')
     fireEvent.click(within(suspenseRow).getByRole('button', { name: /إلغاء/ }))
     const voidDialog = await screen.findByRole('dialog', { name: /إبطال الخطة/ })
-    fireEvent.change(within(voidDialog).getByLabelText('رمز السبب'), { target: { value: 'seedId-mig-hold' } })
+    fireEvent.change(within(voidDialog).getByLabelText('السبب'), { target: { value: 'seedId-mig-hold' } })
     fireEvent.change(within(voidDialog).getByLabelText('ملاحظة'), { target: { value: 'Synthetic void reason.' } })
     fireEvent.click(within(voidDialog).getByRole('button', { name: /^إبطال$/ }))
     await waitFor(() => expect(requests.some((request) => request.method === 'POST' && request.path.includes('/plans/') && request.path.endsWith('/void'))).toBe(true))
@@ -854,7 +854,7 @@ describe('E-9 opening balances (P8-T16)', () => {
     // item 7 — the source_ref is the register row the user typed, not an invented MIG/ROW/….
     expect(migrateBody.rows?.[0]?.source_ref).toBe('SYNTHETIC/REGISTER/ROW!B7')
 
-    const approvable = (await screen.findAllByRole('row')).find((row) => row.querySelector('[data-testid="e9-override-kind-MIG-HOLD"]'))
+    const approvable = (await screen.findAllByRole('row')).find((row) => row.querySelector('[data-testid="e9-override-kind-hold"]'))
     if (!approvable) throw new Error('synthetic approvable migrated override row is missing')
     fireEvent.click(within(approvable).getByRole('button', { name: /اعتماد|approve/i }))
     const approveDialog = await screen.findByRole('dialog', { name: /اعتماد ترحيل التجاوز/ })

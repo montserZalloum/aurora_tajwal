@@ -9,7 +9,7 @@ export async function readAttendanceCorrectionReasons(
     `SELECT id, name_ar, requires_note
        FROM reason_code
       WHERE legal_entity_id = $1 AND domain = 'attendance_correction' AND retired_at IS NULL
-      ORDER BY code, id`,
+      ORDER BY name_ar, id`,
     [legalEntityId],
   )
   return { rows }

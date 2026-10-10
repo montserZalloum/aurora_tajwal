@@ -516,7 +516,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       flash('تم تثبيت التعديل وربطه بسجل التدقيق.')
     }
     // §5.8's reason discipline binds the ADJUSTMENT: no reason, no write.
-    if (!reason) { setEditError('اختر رمز السبب'); return }
+    if (!reason) { setEditError('اختر السبب'); return }
     if (reasonRows.find((row) => row.id === reason)?.requires_note && !note) {
       setEditError('أضف ملاحظة لهذا السبب قبل الحفظ')
       return

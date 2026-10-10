@@ -489,16 +489,15 @@ const cases: Record<string, () => Promise<void>> = {
     try {
       const adminPage = await loginAs(admin, 'U-152', config)
       await a21.listReasonCodes(adminPage, { domain: 'overtime_authorization' }, { config })
-      const code = 'QA-R03-SMOKE-OT'
-      const existing = Number(readonlyQuery(`SELECT count(*) FROM reason_code WHERE domain='overtime_authorization' AND code='${code}' AND retired_at IS NULL`, { name: 'smoke-a21-existing-code', config }).result.trim())
+      const existing = Number(readonlyQuery("SELECT count(*) FROM reason_code WHERE domain='overtime_authorization' AND name_ar='اختبار QA R03 للعمل الإضافي' AND retired_at IS NULL", { name: 'smoke-a21-existing-reason', config }).result.trim())
       if (!existing) {
         const result = await a21.addReasonCode(adminPage, {
-          domain: 'overtime_authorization', code, nameAr: 'اختبار QA R03 للعمل الإضافي', nameEn: 'QA R03 overtime action smoke', requiresNote: true, requiresApproval: true,
+          domain: 'overtime_authorization', nameAr: 'اختبار QA R03 للعمل الإضافي', nameEn: 'QA R03 overtime action smoke', requiresNote: true, requiresApproval: true,
         }, { config })
         if (result.status < 200 || result.status >= 300) throw new Error('A-21 create reason-code smoke failed')
       } else process.stdout.write('SKIP a21.addReasonCode reason=smoke reason already exists\n')
       const rows = await a21.listReasonCodes(adminPage, { domain: 'overtime_authorization' }, { config })
-      if (!rows.some(row => Object.values(row).includes(code))) throw new Error('A-21 reason-code UI read-back failed')
+      if (!rows.some(row => Object.values(row).includes('اختبار QA R03 للعمل الإضافي'))) throw new Error('A-21 reason-code UI read-back failed')
     } finally { await closeContext(admin) }
   },
   p1: async () => {
@@ -606,7 +605,7 @@ const cases: Record<string, () => Promise<void>> = {
 
     const cashierId = readonlyQuery("SELECT id FROM user_account WHERE login='QA-R03-PAYMENT-HOLD' AND status='active' LIMIT 1", { name: 'smoke-r03-synthetic-cashier', config }).result.trim()
     if (!cashierId) throw new HarnessError('CONFIGURATION', 'The synthetic QA cashier account is missing.')
-    const reason = readonlyQuery("SELECT name_ar FROM reason_code WHERE domain='payroll' ORDER BY code LIMIT 1", { name: 'smoke-r03-p10-void-reason', config }).result.trim()
+    const reason = readonlyQuery("SELECT name_ar FROM reason_code WHERE domain='payroll' ORDER BY name_ar LIMIT 1", { name: 'smoke-r03-p10-void-reason', config }).result.trim()
     const synthetic = {
       voucher_no: 'SYNTHETIC-R03-2026-07-QA-E01',
       cashier_id: cashierId,

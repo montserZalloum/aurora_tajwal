@@ -5,6 +5,7 @@ import { loadEnv } from '../src/platform/env.js'
 import { dbConfig } from '../src/platform/db/config.js'
 import { migrate } from '../src/platform/db/migrate.js'
 import { closePool } from '../src/platform/db/pool.js'
+import { ensureReservedReasonsForExistingEntities } from '../src/kernel/audit/reserved-reasons.js'
 import { perWorkerDatabaseUrl } from './global-setup.js'
 
 /**
@@ -354,6 +355,14 @@ export async function ensureReferenceData(): Promise<void> {
        (SELECT id FROM legal_entity WHERE NOT is_default)`,
   )
   await ownerPool().query(
+    `DELETE FROM suspense_balance
+      WHERE legal_entity_id IN (SELECT id FROM legal_entity WHERE NOT is_default)
+         OR reason_code_id IN (
+           SELECT id FROM reason_code
+            WHERE legal_entity_id IN (SELECT id FROM legal_entity WHERE NOT is_default)
+         )`,
+  )
+  await ownerPool().query(
     `DELETE FROM reason_code WHERE legal_entity_id IN
        (SELECT id FROM legal_entity WHERE NOT is_default)`,
   )
@@ -373,6 +382,7 @@ export async function truncateAll(): Promise<void> {
      VALUES ('system', default_legal_entity_id(), 'staff', 'system', 'النظام', 'active', true)
      ON CONFLICT DO NOTHING`,
   )
+  await ensureReservedReasonsForExistingEntities(ownerPool())
 }
 
 /**

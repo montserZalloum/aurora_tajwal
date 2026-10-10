@@ -104,11 +104,9 @@ function openDates(count: number): string[] {
   return values
 }
 
-function workflowReason(code: string): { code: string; label: string } {
-  const label = oneValue(`SELECT name_ar FROM reason_code
-    WHERE domain='workflow' AND code='${code}' AND retired_at IS NULL
-    ORDER BY id LIMIT 1`, `${code} workflow reason label`)
-  return { code, label }
+function workflowReason(): { label: string } {
+  const label = oneValue("SELECT name_ar FROM reason_code WHERE domain='workflow' AND name_ar='الساعات لا تطابق كشف الموقع' AND retired_at IS NULL LIMIT 1", 'workflow rejection reason')
+  return { label }
 }
 
 function ensureDerivedOpenPeriod(clientCode: string, departmentCode: string, month: string): void {
@@ -325,7 +323,7 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
         WHERE d.code='QP8-C2-NC-DEPT' AND ec.effective_from<=DATE '2026-08-03'
           AND (ec.effective_to IS NULL OR ec.effective_to>=DATE '2026-08-03')
         ORDER BY p.name_ar LIMIT 1`, 'C2 U4 employee with an active department contract')
-      const reason = oneValue("SELECT name_ar FROM reason_code WHERE domain='attendance_correction' AND retired_at IS NULL AND requires_note=false ORDER BY code LIMIT 1", 'C2 U4 manual-entry reason')
+      const reason = oneValue("SELECT name_ar FROM reason_code WHERE domain='attendance_correction' AND retired_at IS NULL AND requires_note=false ORDER BY name_ar LIMIT 1", 'C2 U4 manual-entry reason')
       const preparer = await pageFor('U-121')
       const sheetRowsBeforeManual = guardedQuery(`SELECT count(*) FROM daily_sheet ds JOIN department d ON d.id=ds.department_id
         WHERE d.code='QP8-C2-NC-DEPT' AND ds.sheet_date=DATE '2026-08-03'`)
@@ -416,7 +414,7 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
       await t16.readPath(internal, key, { config })
       await t16.readHistory(internal, key, { config })
       await t16.readChanges(internal, key, { config })
-      const rejected = await t16.reject(internal, { ...key, reason: workflowReason('RC-W1'), note: 'فحص مكتبة الإجراءات' }, { config })
+      const rejected = await t16.reject(internal, { ...key, reason: workflowReason(), note: 'فحص مكتبة الإجراءات' }, { config })
       if (rejected.response.status < 200 || !rejected.returnsTo.includes('سيعود إلى')) throw new Error('T-16 rejection did not return its destination')
       const returned = await t16.openSheet(prep, key, { config })
       const worker = returned.workers[0]
@@ -435,7 +433,7 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
       const [hour, minute] = segments[targetIndex]!.in_at.split(':').map(Number)
       const next = hour! * 60 + minute! + 1
       segments[targetIndex]!.in_at = `${String(Math.floor(next / 60)).padStart(2, '0')}:${String(next % 60).padStart(2, '0')}`
-      const correctionReason = oneValue("SELECT name_ar FROM reason_code WHERE domain='attendance_correction' AND retired_at IS NULL AND requires_note=false ORDER BY code LIMIT 1", 'attendance correction reason label')
+      const correctionReason = oneValue("SELECT name_ar FROM reason_code WHERE domain='attendance_correction' AND retired_at IS NULL AND requires_note=false ORDER BY name_ar LIMIT 1", 'attendance correction reason label')
       await t16.editReturnedSegments(prep, {
         ...key,
         worker: workerName,
@@ -472,7 +470,7 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
       await c1.readHistory(clientRep, { date: rejectDate, department: c01Department }, { config })
       const reasonRefusal = await c1.probeRejectWithoutReason(clientRep, { date: rejectDate, department: c01Department }, { config, evidence: 'shot', evidenceKey: 'c1-reject-without-reason' })
       if (!reasonRefusal.refused) throw new Error('C-1 rejection was not refused without a reason')
-      const rejection = await c1.rejectSheet(clientRep, { date: rejectDate, department: c01Department, reason: workflowReason('RC-W1'), note: 'فحص مكتبة الإجراءات' }, { config })
+      const rejection = await c1.rejectSheet(clientRep, { date: rejectDate, department: c01Department, reason: workflowReason(), note: 'فحص مكتبة الإجراءات' }, { config })
       if (!rejection.returnsTo.includes('سيعود إلى')) throw new Error('C-1 rejection did not return its destination')
       const month = await c1.readClientSheets(clientRep, { month: rejectDate.slice(0, 7), department: c01Department }, { config })
       if (!month.rows.length) throw new Error('C-2 monthly client sheet list is empty')
@@ -482,7 +480,7 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
       // (no `to_seconds`, no `correction` kind). The 403 comes from the permission guard,
       // which runs before the body is validated — so these clocks are never evaluated and
       // the fixture no longer has to hand the action an hours figure.
-      const [recordId, versionText, reasonCodeId] = safePipeValues(`SELECT ar.id || E'\\t' || ar.version || E'\\t' || (SELECT id FROM reason_code WHERE domain='attendance_correction' AND retired_at IS NULL ORDER BY code LIMIT 1)
+      const [recordId, versionText, reasonCodeId] = safePipeValues(`SELECT ar.id || E'\\t' || ar.version || E'\\t' || (SELECT id FROM reason_code WHERE domain='attendance_correction' AND retired_at IS NULL ORDER BY name_ar LIMIT 1)
         FROM attendance_record ar
         WHERE ar.department_id=(SELECT id FROM department WHERE code='CEM-D03') AND ar.entry_date=DATE '${approveDate}'
         ORDER BY ar.id LIMIT 1`, 'C-1 external edit permission probe fixture')
@@ -545,7 +543,7 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
         WHERE ar.department_id=(SELECT id FROM department WHERE code='CEM-D03') AND ar.entry_date=DATE '${date}'
           AND NOT EXISTS (SELECT 1 FROM attendance_adjustment aa WHERE aa.attendance_record_id=ar.id)
         ORDER BY p.name_ar LIMIT 1`, 'T8 worker and reduction target hours')
-      const adjustmentReason = oneValue(`SELECT name_ar FROM reason_code WHERE domain='attendance_correction' AND retired_at IS NULL AND requires_note=false ORDER BY code LIMIT 1`, 'T8 correction reason')
+      const adjustmentReason = oneValue(`SELECT name_ar FROM reason_code WHERE domain='attendance_correction' AND retired_at IS NULL AND requires_note=false ORDER BY name_ar LIMIT 1`, 'T8 correction reason')
       const adjusted = await t8.createAdjustment(await pageFor('U-140'), {
         alias: alias!, date, siteName: c01Site, departmentName: c01Department,
         toHours: targetHours!, reasonText: adjustmentReason,

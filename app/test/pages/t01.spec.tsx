@@ -216,7 +216,7 @@ const DEPARTMENT_ROW: DepartmentRow = {
 const REASON_CODE_ROW: ReasonCodeRow = {
   id: REASON_CODE_ID,
   domain: 'attendance_correction',
-  code: 'RC-T01',
+  system_key: null,
   name_ar: 'تصحيح قيد دوام',
   name_en: null,
   requires_note: false,

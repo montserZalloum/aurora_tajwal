@@ -217,7 +217,7 @@ export function PasteConfirmModal({
         <Field label="سبب إدخال الدوام" required>
           <Select data-testid={TESTIDS.t1.pasteReason} value={pasteReason} onChange={(e) => setPasteReason(e.target.value)}>
             <option value="">اختر السبب</option>
-            {reasonRows.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar} — {rc.code}</option>)}
+            {reasonRows.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar}</option>)}
           </Select>
         </Field>
       )}

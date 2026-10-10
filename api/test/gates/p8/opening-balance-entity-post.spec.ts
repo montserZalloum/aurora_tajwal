@@ -5,7 +5,6 @@ import {
   type SupplyControlTotalsRequest,
 } from '@tajwal/contracts'
 import type { ScopeContext } from '../../../src/kernel/iam/index.js'
-import { reasonCodeId } from '../../../db/seed/p1/keys.js'
 import {
   createMigrationControlTotalService,
   createOpeningBalanceBatchService,
@@ -189,29 +188,54 @@ async function makeReconciledScenario() {
   }
 }
 
-it('posts for a non-default entity with no pre-seeded MIG-OPENING-POST row', async () => {
+it('does not auto-create a missing reserved posting reason for a post-migration entity', async () => {
   const scenario = await makeReconciledScenario()
   try {
+    await ownerPool().query(
+      `DELETE FROM reason_code WHERE legal_entity_id = $1 AND system_key = 'migration.opening_post'`,
+      [scenario.entity.id],
+    )
     const before = await ownerPool().query(
       `SELECT 1 FROM reason_code
-        WHERE legal_entity_id = $1 AND domain = 'migration' AND code = 'MIG-OPENING-POST'`,
+        WHERE legal_entity_id = $1 AND system_key = 'migration.opening_post'`,
       [scenario.entity.id],
     )
     expect(before.rows).toHaveLength(0)
 
-    expect(await createOpeningBalancePostingService().post(
+    await expect(createOpeningBalancePostingService().post(
       scenario.batchId,
-      scenario.write(scenario.actors.posterId, 'Post synthetic non-default opening balance'),
-    )).toEqual({ batch_id: scenario.batchId, posted_plan_count: 1 })
-
-    const after = await ownerPool().query<{ id: string; retired_at: Date | null }>(
-      `SELECT id, retired_at FROM reason_code
-        WHERE legal_entity_id = $1 AND domain = 'migration' AND code = 'MIG-OPENING-POST'`,
+      scenario.write(scenario.actors.posterId, 'Post without reserved reason'),
+    )).rejects.toMatchObject({ code: DOMAIN_ERROR_CODES.ValidationFailed, status: 409 })
+    const after = await ownerPool().query(
+      `SELECT 1 FROM reason_code WHERE legal_entity_id = $1 AND system_key = 'migration.opening_post'`,
       [scenario.entity.id],
     )
-    expect(after.rows).toHaveLength(1)
-    expect(after.rows[0]?.id).toBe(reasonCodeId(`${scenario.entity.id}:MIG-OPENING-POST`))
-    expect(after.rows[0]?.retired_at).toBeNull()
+    expect(after.rows).toHaveLength(0)
+  } finally {
+    await scenario.cleanup()
+  }
+})
+
+it('posts a reconciled opening balance for a non-default entity with its ensured reserved reason', async () => {
+  const scenario = await makeReconciledScenario()
+  try {
+    const reserved = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM reason_code WHERE legal_entity_id = $1 AND system_key = 'migration.opening_post' AND retired_at IS NULL`,
+      [scenario.entity.id],
+    )
+    expect(reserved.rows).toHaveLength(1)
+    const posted = await createOpeningBalancePostingService().post(
+      scenario.batchId,
+      scenario.write(scenario.actors.posterId, 'Post synthetic non-default opening balance'),
+    )
+    expect(posted).toMatchObject({ batch_id: scenario.batchId, posted_plan_count: 1 })
+    const outcomes = await ownerPool().query<{ batch_status: string; plan_status: string }>(
+      `SELECT b.status AS batch_status, p.status AS plan_status
+         FROM opening_balance_batch b JOIN opening_balance_plan p ON p.batch_id = b.id
+        WHERE b.id = $1`,
+      [scenario.batchId],
+    )
+    expect(outcomes.rows).toEqual([{ batch_status: 'posted', plan_status: 'posted' }])
   } finally {
     await scenario.cleanup()
   }
@@ -221,10 +245,9 @@ it('refuses a retired entity-specific post reason with an Arabic DomainError and
   const scenario = await makeReconciledScenario()
   try {
     await ownerPool().query(
-      `INSERT INTO reason_code
-         (id, legal_entity_id, domain, code, name_ar, requires_note, requires_approval, retired_at)
-       VALUES ($1, $2, 'migration', 'MIG-OPENING-POST', 'ترحيل الأرصدة الافتتاحية بعد المطابقة', true, false, now())`,
-      [reasonCodeId(`${scenario.entity.id}:MIG-OPENING-POST`), scenario.entity.id],
+      `UPDATE reason_code SET retired_at = now()
+        WHERE legal_entity_id = $1 AND system_key = 'migration.opening_post'`,
+      [scenario.entity.id],
     )
     let refusal: unknown
     try {

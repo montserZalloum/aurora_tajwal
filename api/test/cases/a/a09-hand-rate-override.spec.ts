@@ -193,12 +193,12 @@ describe('A9 · the hand-written 20 against a contract that says 40', () => {
     expect(row?.approved_by, 'somebody said yes, by name').not.toBeNull()
     expect(row?.note).not.toBeNull()
 
-    const { rows: codes } = await ownerPool().query<{ domain: string; code: string }>(
-      'SELECT domain, code FROM reason_code WHERE id = $1',
+    const { rows: codes } = await ownerPool().query<{ domain: string; name_ar: string }>(
+      'SELECT domain, name_ar FROM reason_code WHERE id = $1',
       [witness.reasonCodeId],
     )
     expect(codes[0]?.domain).toBe('payroll')
-    expect(codes[0]?.code).toBe('RATE_DEVIATION')
+    expect(codes[0]?.name_ar).toMatch(/^سبب تجريبي لقائمة الرواتب رقم [\d,]+$/u)
   })
 
   it('leaves the −313.33 to phase 5 and carries no money effect of its own', async () => {

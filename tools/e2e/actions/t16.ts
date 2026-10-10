@@ -117,13 +117,13 @@ export async function resubmit(page: ActionPage, input: ApprovalSheetKey & { rou
   return actOnSheet(page, input, input.route, 'resubmit', opts)
 }
 
-export async function reject(page: ActionPage, input: ApprovalSheetKey & { reason: { code: string; label: string }; note: string }, opts: ActionOptions = {}) {
+export async function reject(page: ActionPage, input: ApprovalSheetKey & { reason: { label: string }; note: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'T-16', 'reject', opts, async () => {
     const { dialog } = await openSheetInView(page, input)
     await dialog.getByTestId('t16-reject-open').click()
     const rejection = page.getByTestId('dialog-t16-reject')
     await rejection.waitFor({ state: 'visible' })
-    await chooseWorkflowReason(rejection.getByTestId('t16-reject-reason'), input.reason, 't16-reject-reason-option')
+    await chooseWorkflowReason(rejection.getByTestId('t16-reject-reason'), input.reason)
     const noteField = rejection.getByTestId('t16-reject-note')
     if (await noteField.count()) await noteField.fill(input.note)
     const returnsTo = (await rejection.locator('p.rounded').innerText().catch(() => '')).trim()

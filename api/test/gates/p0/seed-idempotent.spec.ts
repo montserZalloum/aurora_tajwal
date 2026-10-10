@@ -286,12 +286,11 @@ describe('phase-0 gate · what the seed loads (spec §6)', () => {
     // reason_code_id` is NOT NULL and no domain in their five is a merge, so phase 1 seeds
     // its own (`db/seed/p1/reason-codes.ts`). Asserting equality here would mean a phase
     // that added a reason code broke phase 0's gate, which is not a property anybody wants.
-    // What is still falsifiable is what this row is about: every one of the customer's
-    // codes is there, and none of them was dropped or renamed on the way in.
-    const { rows } = await ownerPool().query<{ code: string }>('SELECT code FROM reason_code')
-    const loaded = new Set(rows.map((row) => row.code))
-    const missing = REASON_CODES.map((reason) => reason.code).filter((code) => !loaded.has(code))
-    expect(missing, 'the seed dropped a reason code the customer gave us').toEqual([])
+    // The source strings remain seed-local id keys; end users now see names only.
+    const { rows } = await ownerPool().query<{ name_ar: string }>('SELECT name_ar FROM reason_code')
+    const loaded = new Set(rows.map((row) => row.name_ar))
+    const missing = REASON_CODES.map((reason) => reason.label).filter((name) => !loaded.has(name))
+    expect(missing, 'the seed dropped a reason name the customer gave us').toEqual([])
   })
 
   it('registers a rule template for every one of the twenty-four kinds', async () => {

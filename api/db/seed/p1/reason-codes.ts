@@ -1,5 +1,6 @@
 import { appPool } from '../../../src/platform/db/pool.js'
 import { reasonCodeId } from './keys.js'
+import { ensureReservedReasonsForExistingEntities } from '../../../src/kernel/audit/reserved-reasons.js'
 
 /**
  * The reason codes phase 1's own sensitive actions need, and which phase 0's catalogue
@@ -41,13 +42,14 @@ const PHASE_1_REASON_CODES: ReadonlyArray<{
 
 export async function loadPhase1ReasonCodes(): Promise<void> {
   const pool = appPool()
+  await ensureReservedReasonsForExistingEntities(pool)
   for (const reason of PHASE_1_REASON_CODES) {
     await pool.query(
       `INSERT INTO reason_code
-         (id, legal_entity_id, domain, code, name_ar, requires_note, requires_approval)
-       VALUES ($1, (SELECT id FROM legal_entity WHERE is_default), $2, $3, $4, $5, false)
+         (id, legal_entity_id, domain, name_ar, requires_note, requires_approval)
+       VALUES ($1, (SELECT id FROM legal_entity WHERE is_default), $2, $3, $4, false)
        ON CONFLICT (id) DO NOTHING`,
-      [reasonCodeId(reason.code), reason.domain, reason.code, reason.nameAr, reason.requiresNote],
+      [reasonCodeId(reason.code), reason.domain, reason.nameAr, reason.requiresNote],
     )
   }
 }

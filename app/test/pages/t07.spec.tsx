@@ -263,7 +263,7 @@ const SITE_ROW: SiteRow = {
 const REASON_CODE_ROW: ReasonCodeRow = {
   id: 'RC-01',
   domain: 'attendance_correction',
-  code: 'RC-01',
+  system_key: null,
   name_ar: 'سبب اختبار T-7',
   name_en: null,
   requires_note: false,

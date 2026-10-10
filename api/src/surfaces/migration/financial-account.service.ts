@@ -109,9 +109,7 @@ export function createFinancialAccountService(): FinancialAccountMigrationServic
         `SELECT sb.id, sb.amount::text AS amount, sb.opened_at,
                        reason_code.name_ar AS reason_name_ar, sb.source
                    FROM suspense_balance sb JOIN person p ON p.id = sb.person_id AND p.legal_entity_id = sb.legal_entity_id
-              LEFT JOIN reason_code
-                     ON reason_code.domain = 'migration'
-                    AND reason_code.code = sb.reason
+              LEFT JOIN reason_code ON reason_code.id = sb.reason_code_id
                     AND reason_code.legal_entity_id = sb.legal_entity_id
                   WHERE sb.person_id = $1 AND sb.legal_entity_id = $2 AND sb.cleared_at IS NULL`,
         [personId, entityId],

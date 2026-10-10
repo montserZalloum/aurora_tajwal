@@ -32,19 +32,19 @@ if (!A21) throw new Error('A-21 is not registered in screens.ts — R2-008 (PD-5
 
 const ROWS: ReasonCodeRow[] = [
   {
-    id: 'RC-ATT-01', domain: 'attendance_correction', code: 'RC-01', name_ar: 'خطأ إدخال — تصحيح',
+    id: 'RC-ATT-01', domain: 'attendance_correction', system_key: null, name_ar: 'خطأ إدخال — تصحيح',
     name_en: null, requires_note: false, requires_approval: false,
     created_at: '2026-01-01T00:00:00.000Z', retired_at: null,
   },
   {
-    id: 'RC-PAY-12', domain: 'payroll', code: 'RC-P12', name_ar: 'احتساب الرواتب رغم نقص تصنيف أيام الدوام',
+    id: 'RC-PAY-12', domain: 'payroll', system_key: 'payroll.classification_override', name_ar: 'احتساب الرواتب رغم نقص تصنيف أيام الدوام',
     name_en: null, requires_note: true, requires_approval: true,
     created_at: '2026-01-01T00:00:00.000Z', retired_at: null,
   },
 ]
 
 const CREATED_OT_ROW: ReasonCodeRow = {
-  id: 'RC-OT-NEW-01', domain: 'overtime_authorization', code: 'ot_peak_maintenance',
+  id: 'RC-OT-NEW-01', domain: 'overtime_authorization', system_key: null,
   name_ar: 'ذروة صيانة دورية', name_en: null, requires_note: false, requires_approval: false,
   created_at: '2026-09-27T00:00:00.000Z', retired_at: null,
 }
@@ -187,9 +187,9 @@ describe('A-21 lists the reason-code catalogue the server actually holds', () =>
 // ── permission gating (matrix.ts:808,814) ───────────────────────────────────
 
 describe('the create action is gated on audit.reason_code.create, not merely audit.reason_code.read', () => {
-  it('super_admin (holds .create) sees «إضافة رمز»', async () => {
+  it('super_admin (holds .create) sees «إضافة سبب»', async () => {
     mount()
-    await waitFor(() => expect(screen.getByRole('button', { name: /إضافة رمز/ })).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('button', { name: /إضافة سبب/ })).toBeTruthy())
   })
 
   it('a session with only audit.reason_code.read never sees the create button', async () => {
@@ -197,7 +197,7 @@ describe('the create action is gated on audit.reason_code.create, not merely aud
     mount()
     await waitFor(() => expect(screen.getByText('خطأ إدخال — تصحيح')).toBeTruthy())
     expect(
-      screen.queryByRole('button', { name: /إضافة رمز/ }),
+      screen.queryByRole('button', { name: /إضافة سبب/ }),
       'a read-only session (matrix.ts: audit.reason_code.create is super_admin-only) was offered the create control anyway',
     ).toBeNull()
   })
@@ -208,7 +208,7 @@ describe('the create action is gated on audit.reason_code.create, not merely aud
 describe('creating a reason code posts createReasonCodeSchema\'s exact shape', () => {
   it('the domain <select> in the create dialog offers `overtime_authorization` — the whole point of R2-008', async () => {
     mount()
-    fireEvent.click(await screen.findByRole('button', { name: /إضافة رمز/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /إضافة سبب/ }))
     const domainSelect = selectFor('النطاق')
     expect(
       Array.from(domainSelect.options).some((o) => o.value === 'overtime_authorization'),
@@ -216,7 +216,7 @@ describe('creating a reason code posts createReasonCodeSchema\'s exact shape', (
     ).toBe(true)
   })
 
-  it('posts {domain, code, name_ar, name_en, requires_note, requires_approval} for a known domain', async () => {
+  it('posts {domain, name_ar, name_en, requires_note, requires_approval} for a known domain', async () => {
     let created = false
     serve('POST', /^\/api\/reason-codes$/, () => {
       created = true
@@ -227,9 +227,8 @@ describe('creating a reason code posts createReasonCodeSchema\'s exact shape', (
     }))
 
     mount()
-    fireEvent.click(await screen.findByRole('button', { name: /إضافة رمز/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /إضافة سبب/ }))
     fireEvent.change(selectFor('النطاق'), { target: { value: 'overtime_authorization' } })
-    fireEvent.change(inputFor('الرمز'), { target: { value: 'ot_peak_maintenance' } })
     fireEvent.change(inputFor('التسمية بالعربية'), { target: { value: 'ذروة صيانة دورية' } })
     fireEvent.click(screen.getByRole('button', { name: /^حفظ/ }))
 
@@ -240,7 +239,7 @@ describe('creating a reason code posts createReasonCodeSchema\'s exact shape', (
     })
     const body = bodyOf(post!.init)
     expect(body['domain']).toBe('overtime_authorization')
-    expect(body['code']).toBe('ot_peak_maintenance')
+    expect(body).not.toHaveProperty('code')
     expect(body['name_ar']).toBe('ذروة صيانة دورية')
     expect(typeof body['requires_note']).toBe('boolean')
     expect(typeof body['requires_approval']).toBe('boolean')
@@ -254,11 +253,10 @@ describe('creating a reason code posts createReasonCodeSchema\'s exact shape', (
     serve('POST', /^\/api\/reason-codes$/, () => ({ status: 201, body: { ...CREATED_OT_ROW, domain: 'site_visit', id: 'RC-SV-NEW' } }))
 
     mount()
-    fireEvent.click(await screen.findByRole('button', { name: /إضافة رمز/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /إضافة سبب/ }))
     fireEvent.change(selectFor('النطاق'), { target: { value: '__custom__' } })
     const customInput = inputFor('نطاق آخر')
     fireEvent.change(customInput, { target: { value: 'site_visit' } })
-    fireEvent.change(inputFor('الرمز'), { target: { value: 'RC-SV-99' } })
     fireEvent.change(inputFor('التسمية بالعربية'), { target: { value: 'إقرار جديد' } })
     fireEvent.click(screen.getByRole('button', { name: /^حفظ/ }))
 
@@ -272,7 +270,7 @@ describe('creating a reason code posts createReasonCodeSchema\'s exact shape', (
 
   it('PD-571: ss and advance are not offered, and typing either as «أخرى» blocks the save', async () => {
     mount()
-    fireEvent.click(await screen.findByRole('button', { name: /إضافة رمز/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /إضافة سبب/ }))
     const values = Array.from(selectFor('النطاق').options).map((o) => o.value)
     expect(values).not.toContain('ss')
     expect(values).not.toContain('advance')
@@ -280,7 +278,6 @@ describe('creating a reason code posts createReasonCodeSchema\'s exact shape', (
 
     fireEvent.change(selectFor('النطاق'), { target: { value: '__custom__' } })
     fireEvent.change(inputFor('نطاق آخر'), { target: { value: 'advance' } })
-    fireEvent.change(inputFor('الرمز'), { target: { value: 'ADV-1' } })
     fireEvent.change(inputFor('التسمية بالعربية'), { target: { value: 'سبب' } })
     expect(screen.getByText(/يُدار من «القوائم المرجعية» \(A-6\)/)).toBeTruthy()
     const save = screen.getByRole('button', { name: /^حفظ/ }) as HTMLButtonElement
