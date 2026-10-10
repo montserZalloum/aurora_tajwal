@@ -253,7 +253,7 @@ async function seedDepartment(
 ): Promise<string> {
   const id = fixtureId('DEPTV', n)
   await ownerPool().query(
-    `INSERT INTO department (id, site_id, code, name_ar, opened_on, created_by)
+    `INSERT INTO department (id, site_id, series_id, name_ar, opened_on, created_by)
      VALUES ($1, $2, $3, $4, $5::date, 'fixture')
      ON CONFLICT DO NOTHING`,
     [id, siteId, code, nameAr, HIRED_BEFORE_MAY],

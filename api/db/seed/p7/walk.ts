@@ -22,7 +22,7 @@ import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { ROLE_ID } from '../access-control.js'
 import { seedId } from '../ids.js'
 import { ownerPool } from '../owner-pool.js'
-import { clientId, reasonCodeId, siteId as siteIdFromSeedCode, userAccountId } from '../p1/keys.js'
+import { clientId, departmentId as departmentIdFromSeedKey, reasonCodeId, siteId as siteIdFromSeedCode, userAccountId } from '../p1/keys.js'
 import { today } from '../../../src/platform/time.js'
 import type { SignSheetInput } from '@tajwal/contracts'
 import { ulid } from 'ulid'
@@ -1138,10 +1138,11 @@ export async function restoreLegacyP5OvertimeWitnessApproval(): Promise<void> {
        FROM daily_sheet ds
        JOIN department d ON d.id = ds.department_id AND d.legal_entity_id = ds.legal_entity_id
        JOIN site s ON s.id = ds.site_id AND s.legal_entity_id = ds.legal_entity_id
-      WHERE d.code = 'GAS-D02' AND s.code = 'GAS'
+      WHERE d.id = $1 AND s.code = $2
         AND ds.sheet_date = '2026-08-18'::date
         AND ds.legal_entity_id = default_legal_entity_id()
       ORDER BY ds.id LIMIT 1`,
+    [departmentIdFromSeedKey('GAS', 'GAS-D02'), 'GAS'],
   )
   const sheet = rows[0]
   if (!sheet) throw new Error('p7 walk: P5 legacy overtime witness has no August 18 attendance sheet')

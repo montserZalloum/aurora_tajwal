@@ -484,7 +484,7 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
     })
     const recordDepartmentId = ulid()
     await ownerPool().query(
-      `INSERT INTO department (id, legal_entity_id, site_id, code, name_ar, opened_on, created_by)
+      `INSERT INTO department (id, legal_entity_id, site_id, series_id, name_ar, opened_on, created_by)
        SELECT $1, legal_entity_id, site_id, $2, 'قسم سجل الحضور', '2026-01-01', 'p2-test'
          FROM department WHERE id = $3`,
       [recordDepartmentId, `P2-${recordDepartmentId.slice(-8)}`, org.openDepartmentId],
@@ -544,7 +544,7 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
     })
     const otherDepartmentId = ulid()
     await ownerPool().query(
-      `INSERT INTO department (id, legal_entity_id, site_id, code, name_ar, opened_on, created_by)
+      `INSERT INTO department (id, legal_entity_id, site_id, series_id, name_ar, opened_on, created_by)
        SELECT $1, legal_entity_id, site_id, $2, 'قسم سجل خارج قسم العقد', '2026-01-01', 'p2-test'
          FROM department WHERE id = $3`,
       [otherDepartmentId, `P2-${otherDepartmentId.slice(-8)}`, month.department.id],

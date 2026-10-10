@@ -32,7 +32,7 @@ const ruleSetId = selectSql("SELECT id FROM rule_set ORDER BY (status='draft') D
 const pattern = selectSql("SELECT id || '|' || to_char(period_start, 'YYYY-MM') FROM roster_pattern WHERE retired_at IS NULL ORDER BY period_start DESC LIMIT 1", 'smoke-admin-pattern')
 const [patternId, patternPeriod] = pattern.split('|')
 const site = selectSql("SELECT name_ar FROM site WHERE archived_at IS NULL ORDER BY code LIMIT 1", 'smoke-admin-site')
-const department = selectSql("SELECT name_ar FROM department ORDER BY code LIMIT 1", 'smoke-admin-department')
+const department = selectSql("SELECT name_ar FROM department ORDER BY name_ar LIMIT 1", 'smoke-admin-department')
 
 const browser = await launchBrowser(config)
 const contexts = new Map<string, Awaited<ReturnType<typeof createContext>>>()

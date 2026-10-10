@@ -268,7 +268,7 @@ const DEPARTMENT_ROWS: DepartmentRow[] = JPMC.departments.map((name, i) => ({
   id: `DEPT-${i}`,
   legal_entity_id: LEGAL_ENTITY_ID,
   site_id: 'JPMC',
-  code: `JPMC-${i}`,
+  series_id: `SERIES-JPMC-${i}`,
   name_ar: name,
   name_en: null,
   opened_on: '2026-01-01',

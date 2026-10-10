@@ -95,9 +95,9 @@ if (only && approvalRoutingTokens.has(only)) {
 
 const needsLegacyFixture = !only || !['a1', 'a1-successor', 'a2', 'a3-work-package', 'a4', 'a4-grade-picker', 'a5', 'a6', 'a8', 'a9', 'a11', 'a12', 'a13', 'a15', 'a18-invite', 'a21', 'e3-primary', 'e3-work-package', 'e7', 'p2-freeze', 'p3', 'p10', 'p11-reopen', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't1-out-of-roster', 't2-suggestion', 't3-segments', 't6-conflict-resolution'].includes(only)
 const aliasSql = `WITH alias_src AS (
- SELECT DISTINCT CASE d.code WHEN 'CEM-D04' THEN 'A' WHEN 'CEM-D03' THEN 'B' WHEN 'CEM-D02' THEN 'C' END prefix, s.person_id
+ SELECT DISTINCT CASE d.name_ar WHEN 'المختبر' THEN 'A' WHEN 'الصيانة الكهربائية' THEN 'B' WHEN 'الصيانة الميكانيكية' THEN 'C' END prefix, s.person_id
  FROM payslip s JOIN payroll_run r ON r.id=s.payroll_run_id JOIN accounting_period ap ON ap.id=r.accounting_period_id
- JOIN department d ON d.id=ap.department_id WHERE ap.year_month='2026-08' AND r.version_kind='payment' AND d.code IN ('CEM-D02','CEM-D03','CEM-D04')
+ JOIN department d ON d.id=ap.department_id WHERE ap.year_month='2026-08' AND r.version_kind='payment' AND d.name_ar IN ('الصيانة الميكانيكية','الصيانة الكهربائية','المختبر')
 ), numbered AS (SELECT prefix||row_number() OVER (PARTITION BY prefix ORDER BY person_id) alias, person_id FROM alias_src)
 SELECT json_object_agg(alias, json_build_object('job',p.master_job_number,'id',p.id)) FROM numbered n JOIN person p ON p.id=n.person_id WHERE alias IN ('A2','B2','B4','C1','C4','C7')`
 type Person = { job: string; id: string }
@@ -108,8 +108,8 @@ const C1: Person = (() => {
   if (!person) throw new HarnessError('CONFIGURATION', 'C1 alias was not found in the QA clone.')
   return person
 })()
-const department = needsLegacyFixture ? readonlyQuery("SELECT name_ar FROM department WHERE code='CEM-D02'", { name: 'smoke-department', config }).result.trim() : ''
-const site = needsLegacyFixture ? readonlyQuery("SELECT s.name_ar FROM site s JOIN department d ON d.site_id=s.id WHERE d.code='CEM-D02'", { name: 'smoke-site', config }).result.trim() : ''
+const department = needsLegacyFixture ? readonlyQuery("SELECT d.name_ar FROM department d JOIN site s ON s.id=d.site_id WHERE s.code='CEM' AND d.name_ar='الصيانة الميكانيكية' AND daterange(d.opened_on,d.closed_on,'[)') @> DATE '2026-08-01' ORDER BY d.opened_on DESC,d.id LIMIT 1", { name: 'smoke-department', config }).result.trim() : ''
+const site = needsLegacyFixture ? readonlyQuery("SELECT s.name_ar FROM site s JOIN department d ON d.site_id=s.id WHERE s.code='CEM' AND d.name_ar='الصيانة الميكانيكية' AND daterange(d.opened_on,d.closed_on,'[)') @> DATE '2026-08-01' ORDER BY d.opened_on DESC,d.id LIMIT 1", { name: 'smoke-site', config }).result.trim() : ''
 const browser = await launchBrowser(config)
 const context = await createContext(browser, { config, userId: 'U-104', context: { acceptDownloads: true } })
 const page = await loginAs(context, 'U-104', config)
@@ -179,12 +179,22 @@ const cases: Record<string, () => Promise<void>> = {
         const created = await a2.createSite(adminPage, { client: clientCode, code: siteCode, nameAr: 'QA موقع اختبار A2', nameEn: 'QA A2 Smoke Site' }, { config })
         if (created.status < 200 || created.status >= 300) throw new Error('A-2 site smoke create failed')
       } else process.stdout.write('SKIP a2.createSite reason=smoke site already exists\n')
-      const departmentCode = 'QA-R03-SMOKE-A2-D1'
-      const priorDepartment = Number(readonlyQuery(`SELECT count(*) FROM department WHERE code='${departmentCode}'`, { name: 'smoke-a2-existing-department', config }).result.trim())
+      const departmentName = 'QA قسم اختبار A2'
+      const priorDepartment = Number(readonlyQuery(`SELECT count(*) FROM department WHERE site_id=(SELECT id FROM site WHERE code='${siteCode}') AND name_ar='${departmentName}'`, { name: 'smoke-a2-existing-department', config }).result.trim())
       if (!priorDepartment) {
-        const created = await a2.createDepartment(adminPage, { site: siteCode, code: departmentCode, nameAr: 'QA قسم اختبار A2', nameEn: 'QA A2 Smoke Department', openedOn: '2026-01-01' }, { config })
+        const created = await a2.createDepartment(adminPage, { site: siteCode, nameAr: departmentName, nameEn: 'QA A2 Smoke Department', openedOn: '2026-01-01' }, { config })
         if (created.status < 200 || created.status >= 300) throw new Error('A-2 department smoke create failed')
       } else process.stdout.write('SKIP a2.createDepartment reason=smoke department already exists\n')
+      const reopenedExists = Number(readonlyQuery(
+        "SELECT count(*) FROM department d JOIN site s ON s.id=d.site_id WHERE s.code='CEM' AND d.name_ar='الغسيل' AND d.opened_on=DATE '2026-05-01'",
+        { name: 'smoke-a2-existing-reopen', config },
+      ).result.trim())
+      if (!reopenedExists) {
+        const reopened = await a2.reopenDepartment(adminPage, {
+          site: 'سمنترا', department: 'الغسيل', closedOn: '2026-04-30', openedOn: '2026-05-01',
+        }, { config })
+        if (reopened.status < 200 || reopened.status >= 300) throw new Error('A-2 explicit department reopen smoke failed')
+      } else process.stdout.write('SKIP a2.reopenDepartment reason=reopened row already exists\n')
     }
     finally { await closeContext(admin) }
   },
@@ -512,7 +522,7 @@ const cases: Record<string, () => Promise<void>> = {
     const runs = await p2.readRuns(page, {}, { config })
     if (!runs.length) throw new Error('P-2 has no payroll runs')
     await p2.readBlockers(page)
-    const priorAuditRun = Number(readonlyQuery("SELECT count(*) FROM payroll_run r JOIN accounting_period ap ON ap.id=r.accounting_period_id JOIN department d ON d.id=ap.department_id WHERE ap.year_month='2026-08' AND d.code='CEM-D02' AND r.version_kind='audit'", { name: 'smoke-existing-audit-run', config }).result.trim())
+    const priorAuditRun = Number(readonlyQuery("SELECT count(*) FROM payroll_run r JOIN accounting_period ap ON ap.id=r.accounting_period_id JOIN department d ON d.id=ap.department_id WHERE ap.year_month='2026-08' AND d.name_ar='الصيانة الميكانيكية' AND r.version_kind='audit'", { name: 'smoke-existing-audit-run', config }).result.trim())
     if (priorAuditRun) {
       process.stdout.write('SKIP p2.runPayroll reason=August audit run already exists\n')
       return
@@ -663,8 +673,8 @@ const cases: Record<string, () => Promise<void>> = {
   'p11-reopen': async () => {
     const target = readonlyQuery(
       `SELECT json_build_object('status', ap.status, 'reopenedCount', ap.reopened_count, 'periodId', ap.id)
-       FROM accounting_period ap JOIN department d ON d.id=ap.department_id
-       WHERE d.code='TAD-D03' AND ap.year_month='2026-09'`,
+       FROM accounting_period ap JOIN department d ON d.id=ap.department_id JOIN site s ON s.id=d.site_id
+       WHERE s.code='TAD' AND d.name_ar='الجودة' AND daterange(d.opened_on,d.closed_on,'[)') @> DATE '2026-09-01' AND ap.year_month='2026-09'`,
       { name: 'b-env-reopen-target-before', config },
     ).result.trim()
     if (!target) throw new Error('P-11 seed fixture target TAD-D03 2026-09 is missing')
@@ -674,7 +684,7 @@ const cases: Record<string, () => Promise<void>> = {
       return
     }
     if (before.status !== 'closed') throw new Error(`P-11 seed fixture period is ${before.status}, expected closed`)
-    const seedDepartment = readonlyQuery("SELECT name_ar FROM department WHERE code='TAD-D03'", { name: 'b-env-reopen-department', config }).result.trim()
+    const seedDepartment = readonlyQuery("SELECT d.name_ar FROM department d JOIN site s ON s.id=d.site_id WHERE s.code='TAD' AND d.name_ar='الجودة' AND daterange(d.opened_on,d.closed_on,'[)') @> DATE '2026-09-01' ORDER BY d.opened_on DESC,d.id LIMIT 1", { name: 'b-env-reopen-department', config }).result.trim()
     if (!seedDepartment) throw new Error('TAD-D03 department label was not found')
     const projectManager = await createContext(browser, { config, userId: 'U-140' })
     try {
@@ -688,8 +698,8 @@ const cases: Record<string, () => Promise<void>> = {
     } finally { await closeContext(projectManager) }
     const after = JSON.parse(readonlyQuery(
       `SELECT json_build_object('status', ap.status, 'reopenedCount', ap.reopened_count, 'reopenedBy', ap.reopened_by, 'periodId', ap.id)
-       FROM accounting_period ap JOIN department d ON d.id=ap.department_id
-       WHERE d.code='TAD-D03' AND ap.year_month='2026-09'`,
+       FROM accounting_period ap JOIN department d ON d.id=ap.department_id JOIN site s ON s.id=d.site_id
+       WHERE s.code='TAD' AND d.name_ar='الجودة' AND daterange(d.opened_on,d.closed_on,'[)') @> DATE '2026-09-01' AND ap.year_month='2026-09'`,
       { name: 'b-env-reopen-target-after', config },
     ).result.trim()) as { status: string; reopenedCount: number; reopenedBy: string | null; periodId: string }
     if (after.periodId !== before.periodId || after.status !== 'reopened' || after.reopenedCount <= before.reopenedCount || !after.reopenedBy) {

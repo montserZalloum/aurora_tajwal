@@ -120,7 +120,7 @@ export function useSiteNames(ids?: readonly string[]): NameLookup {
 export function useDepartmentNames(ids?: readonly string[]): NameLookup {
   const query = useAllDepartments({ includeClosed: true })
   return {
-    byId: mapRowsByName<DepartmentRow>(query.data?.rows, ids, (row) => [row.id, row.code], (row) => row.name_ar),
+    byId: mapRowsByName<DepartmentRow>(query.data?.rows, ids, (row) => [row.id], (row) => row.name_ar),
     isPending: query.isPending,
   }
 }

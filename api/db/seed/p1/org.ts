@@ -17,8 +17,8 @@ import {
  *
  * This is the skeleton everything else hangs off, and the only part of the seed that
  * has to invent anything: `packages/seed-data` gives sites a `departments: string[]`
- * and no codes, so the codes are DERIVED here (`CEM-D01`) rather than typed, which is
- * what keeps them stable across a re-seed.
+ * and no codes, so stable seed-local keys are DERIVED here (`CEM-D01`) rather than
+ * stored as business data. They keep row ids stable across a re-seed.
  *
  * Two Cementra departments are seeded CLOSED. That is spec §6's own requirement and
  * the reason is worth restating: `department` is a DATED entity, not a lookup, and a
@@ -186,13 +186,12 @@ async function seedDepartments(): Promise<void> {
     for (const [index, name] of site.departments.entries()) {
       await pool.query(
         `INSERT INTO department
-           (id, legal_entity_id, site_id, code, name_ar, opened_on, created_by)
-         VALUES ($1, default_legal_entity_id(), $2, $3, $4, $5::date, $6)
+           (id, legal_entity_id, site_id, series_id, name_ar, opened_on, created_by)
+         VALUES ($1, default_legal_entity_id(), $2, $1, $3, $4::date, $5)
          ON CONFLICT DO NOTHING`,
         [
           departmentId(site.id, departmentCode(site.id, index)),
           siteId(site.id),
-          departmentCode(site.id, index),
           name,
           openedOn,
           SEED_ACTOR,
@@ -205,13 +204,12 @@ async function seedDepartments(): Promise<void> {
   for (const extra of CEM_EXTRA_DEPARTMENTS) {
     await pool.query(
       `INSERT INTO department
-         (id, legal_entity_id, site_id, code, name_ar, opened_on, closed_on, created_by)
-       VALUES ($1, default_legal_entity_id(), $2, $3, $4, $5::date, $6::date, $7)
+         (id, legal_entity_id, site_id, series_id, name_ar, opened_on, closed_on, created_by)
+       VALUES ($1, default_legal_entity_id(), $2, $1, $3, $4::date, $5::date, $6)
        ON CONFLICT DO NOTHING`,
       [
         departmentId('CEM', extra.code),
         siteId('CEM'),
-        extra.code,
         extra.nameAr,
         cementraOpenedOn,
         extra.closedOn,

@@ -259,11 +259,11 @@ const SITE_ROWS: SiteRow[] = [
   },
 ]
 
-const departmentRow = (id: string, siteId: string, code: string, nameAr: string): DepartmentRow => ({
+const departmentRow = (id: string, siteId: string, nameAr: string): DepartmentRow => ({
   id,
   legal_entity_id: 'TAJWAL',
   site_id: siteId,
-  code,
+  series_id: `series-${id}`,
   name_ar: nameAr,
   name_en: null,
   opened_on: '2026-01-01',
@@ -277,11 +277,11 @@ const departmentRow = (id: string, siteId: string, code: string, nameAr: string)
 })
 
 const DEPARTMENT_ROWS: DepartmentRow[] = [
-  departmentRow(DEPT_MINING_A, SITE_JPMC, 'MINE-A', 'التعدين — شفت A'),
-  departmentRow(DEPT_JPMC_MAINT, SITE_JPMC, 'MAINT', 'الصيانة المركزية'),
-  departmentRow(DEPT_CEM_MAINT, SITE_CEM, 'MAINT', 'الصيانة الميكانيكية'),
-  departmentRow(DEPT_CEM_OTHER, SITE_CEM, 'OTHER', 'أخرى'),
-  departmentRow(DEPT_GAS_OPS, SITE_GAS, 'OPS', 'التشغيل'),
+  departmentRow(DEPT_MINING_A, SITE_JPMC, 'التعدين — شفت A'),
+  departmentRow(DEPT_JPMC_MAINT, SITE_JPMC, 'الصيانة المركزية'),
+  departmentRow(DEPT_CEM_MAINT, SITE_CEM, 'الصيانة الميكانيكية'),
+  departmentRow(DEPT_CEM_OTHER, SITE_CEM, 'أخرى'),
+  departmentRow(DEPT_GAS_OPS, SITE_GAS, 'التشغيل'),
 ]
 
 /**

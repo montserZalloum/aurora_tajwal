@@ -423,7 +423,7 @@ const DEPARTMENT: DepartmentRow = {
   id: DEPT_ID,
   legal_entity_id: LEGAL_ENTITY_ID,
   site_id: SITE_ID,
-  code: 'MINE-A',
+  series_id: 'SERIES-MINE-A',
   name_ar: 'التعدين — شفت A',
   name_en: 'Mining shift A',
   opened_on: '2026-01-01',

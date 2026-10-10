@@ -663,7 +663,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       {d.rest
                         ? '·'
                         : d.name
-                          ? <>{d.name}{d.code && <Code className="mr-1 text-[8px]">{d.code}</Code>}</>
+                          ? <>{d.name}</>
                           : '—'}
                     </div>
                     <div className="num text-[10px] font-semibold">{d.rest ? '—' : <Num value={d.hours} kind="hours" dp={0} />}</div>

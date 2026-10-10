@@ -87,7 +87,7 @@ const DEPARTMENT_ROW: DepartmentRow = {
   id: DEPT_ID,
   legal_entity_id: '01LEGALENTITY0000T14STUB1',
   site_id: SITE_ID,
-  code: 'T14-D',
+  series_id: 'SERIES-T14-D',
   name_ar: 'قسم الاختبار T14',
   name_en: null,
   opened_on: '2026-01-01',

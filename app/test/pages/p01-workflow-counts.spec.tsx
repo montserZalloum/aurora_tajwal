@@ -57,9 +57,9 @@ const SITE_ROW: SiteRow = {
   archived_at: null, created_by: 'seed', created_at: LEDGER,
 }
 
-function department(id: string, code: string, name: string): DepartmentRow {
+function department(id: string, name: string): DepartmentRow {
   return {
-    id, legal_entity_id: 'TAJWAL', site_id: SITE_ID, code, name_ar: name, name_en: null,
+    id, legal_entity_id: 'TAJWAL', site_id: SITE_ID, series_id: `series-${id}`, name_ar: name, name_en: null,
     opened_on: '2026-01-01', closed_on: null, outside_base_contract: false, price_list_override_id: null,
     cost_centre: null, headcount: 1, created_by: 'seed', created_at: LEDGER,
   }
@@ -149,7 +149,7 @@ function serveLanded() {
   serve('GET', /^\/api\/payroll\/periods(\?.*)?$/, { body: PERIODS })
   serve('GET', /^\/api\/sites(\?.*)?$/, { body: { rows: [SITE_ROW], total_row_count: 1, totals: {} } })
   serve('GET', /^\/api\/sites\/[^/]+\/departments(\?.*)?$/, {
-    body: { rows: [department(DEP_A_ID, 'P1WFA', DEP_A_NAME), department(DEP_B_ID, 'P1WFB', DEP_B_NAME)], total_row_count: 2, totals: {} },
+    body: { rows: [department(DEP_A_ID, DEP_A_NAME), department(DEP_B_ID, DEP_B_NAME)], total_row_count: 2, totals: {} },
   })
 }
 

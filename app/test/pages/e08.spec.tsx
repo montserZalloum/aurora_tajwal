@@ -468,7 +468,7 @@ function serveCatalogue() {
   })
   serve('GET', /^\/api\/sites\/[^/]+\/departments(\?.*)?$/, {
     body: {
-      rows: [{ id: DEPARTMENT, site_id: SITE, code: 'SCAFF', name_ar: 'السقالات' }],
+      rows: [{ id: DEPARTMENT, site_id: SITE, series_id: DEPARTMENT, name_ar: 'السقالات' }],
       total_row_count: 1,
       totals: {},
     },

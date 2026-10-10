@@ -287,7 +287,7 @@ const DEPARTMENT: DepartmentRow = {
   id: DEPT_ID,
   legal_entity_id: 'TAJWAL',
   site_id: SITE_ID,
-  code: 'MAINT',
+  series_id: 'SERIES-MAINT',
   name_ar: 'قسم الصيانة',
   name_en: null,
   opened_on: '2026-01-01',
@@ -1600,7 +1600,7 @@ describe('the scope pickers cascade: client → contract and site → department
   const GAS_CONTRACT_ID = '01JCONTRACT0000000GAS0001'
   const GAS_CLIENT: ClientRow = { ...CLIENT, id: GAS_CLIENT_ID, code: 'GAS', name_ar: 'شركة الغاز' }
   const GAS_SITE: SiteRow = { ...SITE, id: GAS_SITE_ID, client_id: GAS_CLIENT_ID, code: 'GAS', name_ar: 'موقع الغاز' }
-  const GAS_DEPARTMENT: DepartmentRow = { ...DEPARTMENT, id: GAS_DEPT_ID, site_id: GAS_SITE_ID, code: 'GASOPS', name_ar: 'قسم التشغيل' }
+  const GAS_DEPARTMENT: DepartmentRow = { ...DEPARTMENT, id: GAS_DEPT_ID, site_id: GAS_SITE_ID, series_id: 'SERIES-GASOPS', name_ar: 'قسم التشغيل' }
   const GAS_CONTRACT: CommercialContractRow = { ...COMMERCIAL_CONTRACT, id: GAS_CONTRACT_ID, client_id: GAS_CLIENT_ID, code: 'GAS-OPS' }
   const GAS_DECLARATION = declaration({
     id: '01JDECL0000000000GAS05G01',
@@ -1671,7 +1671,7 @@ describe('the scope pickers cascade: client → contract and site → department
 
   it('offers a department’s own patterns and the site-wide ones — to every department of the site (Q-28)', async () => {
     const OPS_DEPT_ID = '01JDEPT000000000CEMOPS001'
-    const OPS_DEPARTMENT: DepartmentRow = { ...DEPARTMENT, id: OPS_DEPT_ID, code: 'OPS', name_ar: 'قسم التشغيل' }
+    const OPS_DEPARTMENT: DepartmentRow = { ...DEPARTMENT, id: OPS_DEPT_ID, series_id: 'SERIES-OPS', name_ar: 'قسم التشغيل' }
     serveSeededState()
     stored.push(declaration({
       id: '01JDECL00000000000OPS05O1',

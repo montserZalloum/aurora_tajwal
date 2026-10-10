@@ -65,7 +65,7 @@ async function seedPaidNotBilled() {
   const rules = await seedDraftRuleSet({})
   const benefitingDepartmentId = 'DEPT-P7T04A-BENEFIT'
   await ownerPool().query(
-    `INSERT INTO department (id, legal_entity_id, site_id, code, name_ar, opened_on, created_by)
+    `INSERT INTO department (id, legal_entity_id, site_id, series_id, name_ar, opened_on, created_by)
      VALUES ($1, $2, $3, 'DEP-BEN', 'القسم المستفيد', '2026-01-01'::date, 'p7-t04a')`,
     [benefitingDepartmentId, subject.org.legalEntityId, subject.org.siteId],
   )

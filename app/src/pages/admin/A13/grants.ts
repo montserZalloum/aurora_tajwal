@@ -158,7 +158,7 @@ export function scopeRefOptionsFor(
         const site = siteById.get(d.site_id)
         return {
           value: d.id, label: d.name_ar,
-          hint: site ? `${d.code} · ${site.name_ar}` : d.code,
+          hint: site ? `${site.name_ar} · ${d.opened_on}${d.closed_on ? `–${d.closed_on}` : ''}` : `${d.opened_on}${d.closed_on ? `–${d.closed_on}` : ''}`,
           keywords: d.name_en ?? undefined,
         }
       })

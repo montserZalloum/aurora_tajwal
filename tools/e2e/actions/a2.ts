@@ -50,7 +50,7 @@ export async function readDepartments(page: ActionPage, input: { site: string },
 }
 
 export async function createDepartment(page: ActionPage, input: {
-  site: string; code: string; nameAr: string; nameEn?: string; costCentre?: string; openedOn: string
+  site: string; nameAr: string; nameEn?: string; costCentre?: string; openedOn: string
 }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-2', 'createDepartment', opts, async () => {
     await page.getByTestId('a2-site-search').fill(input.site)
@@ -61,11 +61,36 @@ export async function createDepartment(page: ActionPage, input: {
     await page.getByTestId('a2-departments').click()
     const dialog = page.getByTestId('dialog-new-department')
     await dialog.waitFor({ state: 'visible' })
-    await dialog.getByTestId('a2-department-code').fill(input.code)
     await dialog.getByTestId('a2-department-name').fill(input.nameAr)
     if (input.nameEn) await dialog.getByTestId('a2-department-name-en').fill(input.nameEn)
     if (input.costCentre) await dialog.getByTestId('a2-cost-centre').fill(input.costCentre)
     await dialog.getByTestId('a2-department-open-date').fill(input.openedOn)
     return clickAndWaitForApi(dialog.getByTestId('a2-save'), { page, method: 'POST', urlPattern: '/api/departments' })
+  })
+}
+
+export async function reopenDepartment(page: ActionPage, input: {
+  site: string; department: string; closedOn: string; openedOn: string
+}, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-2', 'reopenDepartment', opts, async () => {
+    await page.getByTestId('a2-site-search').fill(input.site)
+    const siteRow = await businessRow(page, 'a2-row', input.site)
+    await siteRow.click()
+    await page.getByTestId('a2-departments').click()
+    await page.getByTestId('a2-status-all').click()
+    const displayedClosedOn = input.closedOn.split('-').toReversed().join('/')
+    const rows = page.locator('main table').nth(1).getByTestId('a2-row')
+    let row = rows.filter({ hasText: input.department }).filter({ hasText: displayedClosedOn })
+    if (await row.count() !== 1) {
+      row = rows.filter({ hasText: input.department }).filter({ hasText: input.closedOn })
+    }
+    const rowKey = await row.getAttribute('data-row-key')
+    if (!rowKey) throw new HarnessError('SELECTOR_NOT_FOUND', `Could not identify the closed A-2 row for ${input.department} ending ${displayedClosedOn}.`)
+    await row.click()
+    await page.getByTestId('a2-department-reopen').click()
+    const dialog = page.getByTestId('dialog-department-reopen')
+    await dialog.waitFor({ state: 'visible' })
+    await dialog.getByTestId('a2-department-reopen-date').fill(input.openedOn)
+    return clickAndWaitForApi(dialog.getByTestId('a2-department-reopen-save'), { page, method: 'POST', urlPattern: '/api/departments' })
   })
 }

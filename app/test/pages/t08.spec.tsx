@@ -502,7 +502,7 @@ const DEPARTMENT_ROW: DepartmentRow = {
   id: T8_DEPARTMENT_ID,
   legal_entity_id: T8_LEGAL_ENTITY_ID,
   site_id: 'JPMC',
-  code: 'JPMC-T8',
+  series_id: 'SERIES-JPMC-T8',
   name_ar: 'قسم اختبار T-8',
   name_en: null,
   opened_on: '2026-01-01',

@@ -53,7 +53,7 @@ async function seedSubject(legalEntityId: string): Promise<MigrationSubject> {
     [siteId, legalEntityId, clientId],
   )
   await ownerPool().query(
-    `INSERT INTO department (id, legal_entity_id, site_id, code, name_ar, opened_on, created_by)
+    `INSERT INTO department (id, legal_entity_id, site_id, series_id, name_ar, opened_on, created_by)
      VALUES ($1, $2, $3, 'OB-F01-DEPT', 'قسم اختبار الرصيد الافتتاحي', DATE '2010-01-01', 'fixture')`,
     [departmentId, legalEntityId, siteId],
   )

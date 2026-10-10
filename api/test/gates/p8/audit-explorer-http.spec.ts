@@ -409,7 +409,7 @@ describe('P8 audit explorer HTTP', () => {
         [foreignSiteId, world.secondLegalEntityId, foreignClientId],
       )
       await ownerPool().query(
-        `INSERT INTO department (id, legal_entity_id, site_id, code, name_ar, opened_on, created_by)
+        `INSERT INTO department (id, legal_entity_id, site_id, series_id, name_ar, opened_on, created_by)
          VALUES ($1, $2, $3, 'P8-FOREIGN-DEPT', 'قسم الكيان الثاني', DATE '2026-01-01', 'p8-fixture')`,
         [foreignDepartmentId, world.secondLegalEntityId, foreignSiteId],
       )

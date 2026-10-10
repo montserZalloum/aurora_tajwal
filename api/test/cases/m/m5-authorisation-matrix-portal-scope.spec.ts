@@ -129,7 +129,7 @@ describe('M5 §2–§6 (authored) — realm-first, audited denial, hidden fields
     // A second and third department for the JPMC rep's "three departments" scope
     // (spec §2.9's own JPMC rep — three mining/maintenance departments).
     await ownerPool().query(
-      `INSERT INTO department (id, legal_entity_id, site_id, code, name_ar, opened_on, created_by)
+      `INSERT INTO department (id, legal_entity_id, site_id, series_id, name_ar, opened_on, created_by)
        VALUES ($1, $3, $4, 'DEP-JPMC-M5-B', 'التعدين', '2026-01-01', 'fixture'),
               ($2, $3, $4, 'DEP-JPMC-M5-C', 'الصيانة', '2026-01-01', 'fixture')
        ON CONFLICT DO NOTHING`,

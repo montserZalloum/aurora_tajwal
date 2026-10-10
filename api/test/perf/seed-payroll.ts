@@ -168,9 +168,9 @@ async function ensureDepartments(org: OrgFixture, count: number, prefix: string)
     names.push(`قسم قياس الأداء ${d}`)
   }
   await ownerPool().query(
-    `INSERT INTO department (id, legal_entity_id, site_id, code, name_ar, opened_on, created_by)
-     SELECT d.id, $4, $3, d.code, d.name_ar, '2025-01-01'::date, 'p5-perf'
-       FROM unnest($1::text[], $2::text[], $5::text[]) AS d(id, code, name_ar)
+    `INSERT INTO department (id, legal_entity_id, site_id, series_id, name_ar, opened_on, created_by)
+     SELECT d.id, $4, $3, d.series_id, d.name_ar, '2025-01-01'::date, 'p5-perf'
+       FROM unnest($1::text[], $2::text[], $5::text[]) AS d(id, series_id, name_ar)
      ON CONFLICT (id) DO NOTHING`,
     [extraIds, codes, org.siteId, org.legalEntityId, names],
   )

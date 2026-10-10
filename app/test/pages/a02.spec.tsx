@@ -21,11 +21,9 @@ import { TESTIDS } from '../../src/testids'
  *
  * The whole screen turns on one fact: **a department is a DATED entity.** It is
  * never deleted (INV-10) — closing sets `closed_on` and KEEPS the row — and a
- * department that closes and comes back is a NEW row under the SAME `code`, which
- * is exactly what the `department_no_overlap` EXCLUDE is shaped to allow. So the
+ * department that closes and comes back is a NEW row in the same explicit series. So the
  * as-of view must show one of that pair or the other and never both, and the two
- * rows must be told apart by their windows rather than folded together by their
- * code. Half the cases below are about that one sentence.
+ * rows must be told apart by their windows. Half the cases below are about that one sentence.
  *
  * The screen is approved UI (PD-6): it is wired in place, never rewritten. Today
  * it reads `SITES` from `src/data` and the module-level `DEPARTMENTS` constant it
@@ -323,7 +321,7 @@ type ApiDepartmentRow = {
   id: string
   legal_entity_id: string
   site_id: string
-  code: string
+  series_id: string
   name_ar: string
   name_en: string | null
   opened_on: string
@@ -336,7 +334,7 @@ type ApiDepartmentRow = {
   created_at: string
 }
 
-const dept = (over: Partial<ApiDepartmentRow> & { id: string; code: string; name_ar: string; opened_on: string }): ApiDepartmentRow => ({
+const dept = (over: Partial<ApiDepartmentRow> & { id: string; series_id: string; name_ar: string; opened_on: string }): ApiDepartmentRow => ({
   legal_entity_id: 'TAJWAL',
   site_id: CEM,
   name_en: null,
@@ -352,7 +350,7 @@ const dept = (over: Partial<ApiDepartmentRow> & { id: string; code: string; name
 
 const production = dept({
   id: PROD,
-  code: 'PROD',
+  series_id: 'SERIES-PROD',
   name_ar: 'الإنتاج',
   opened_on: '2021-03-01',
   cost_centre: 'CC-CEM-PROD',
@@ -360,14 +358,12 @@ const production = dept({
 })
 
 /**
- * The reopen pair, and the reason this screen exists. `MECH` ran from 2021 until
- * the contract lapsed in June 2024, and came back in March 2025 under the same
- * code with a new cost centre. Two rows, one code, non-overlapping windows —
- * `department_no_overlap` permits exactly this and refuses anything that touches.
+ * The reopen pair, and the reason this screen exists. This department ran from
+ * 2021 until June 2024, then returned in March 2025 in the same series.
  */
 const mechanicalClosed = dept({
   id: MECH_OLD,
-  code: 'MECH',
+  series_id: 'SERIES-MECH',
   name_ar: 'الصيانة الميكانيكية',
   opened_on: '2021-03-01',
   closed_on: '2024-06-30',
@@ -377,7 +373,7 @@ const mechanicalClosed = dept({
 
 const mechanicalLive = dept({
   id: MECH_NEW,
-  code: 'MECH',
+  series_id: 'SERIES-MECH',
   name_ar: 'الصيانة الميكانيكية',
   opened_on: '2025-03-01',
   cost_centre: 'CC-CEM-MECH-B',
@@ -386,7 +382,7 @@ const mechanicalLive = dept({
 
 const washing = dept({
   id: WASH,
-  code: 'WASH',
+  series_id: 'SERIES-WASH',
   name_ar: 'الغسيل',
   opened_on: '2023-09-01',
   outside_base_contract: true,
@@ -400,7 +396,7 @@ const washing = dept({
 /** Open, staffed by nobody today. Zero and "not computed" are different answers. */
 const laboratory = dept({
   id: LAB,
-  code: 'LAB',
+  series_id: 'SERIES-LAB',
   name_ar: 'المختبر',
   opened_on: '2022-01-01',
   cost_centre: 'CC-CEM-LAB',
@@ -816,14 +812,14 @@ describe('the department pane follows the selected site', () => {
     )
   })
 
-  it('renders the codes, names and dates on the rows the server sent', async () => {
+  it('renders department names and periods on the rows the server sent', async () => {
     serveSeededState()
     mount()
     await waitFor(() => rowWith('سمنترا'))
     await selectSite('سمنترا', CEM)
 
     const row = await waitFor(() => rowWith('الغسيل'))
-    expect(within(row).getByText('WASH')).toBeTruthy()
+    expect(row.textContent).not.toContain('WASH')
     // `fmtDate` — dd/MM/yyyy, the footer and report convention.
     expect(row.textContent, 'the opening date is not the server\'s `opened_on`').toContain('01/09/2023')
 
@@ -888,7 +884,7 @@ describe('the department pane follows the selected site', () => {
     // numeric cell around it.
     expect(count.closest('.num'), 'the headcount is not rendering through .num').toBeTruthy()
 
-    expect(within(rowWith('WASH')).getByText('9')).toBeTruthy()
+    expect(within(rowWith('الغسيل')).getByText('9')).toBeTruthy()
     // By cost centre, not by code: `MECH` names two dated rows and the headcount
     // that belongs to the live one is not the headcount of its closed predecessor.
     // On this screen a code is not an identity — that is the whole point of it.
@@ -930,13 +926,13 @@ describe('a department that closed and came back', () => {
     // merges them, tells a roster clerk that the same department is both open and
     // closed on the same day.
     await waitFor(() => {
-      const mech = rowsWith('MECH')
+      const mech = rowsWith('الصيانة الميكانيكية')
       expect(
         mech.length,
         `the open view shows ${mech.length} rows for code MECH; the server sent one`,
       ).toBe(1)
     })
-    expect(rowsWith('MECH')[0]?.textContent).toContain('01/03/2025')
+    expect(rowsWith('الصيانة الميكانيكية')[0]?.textContent).toContain('01/03/2025')
     expect(
       pageText(),
       'the closed predecessor\'s window is on screen in the open view',
@@ -956,13 +952,13 @@ describe('a department that closed and came back', () => {
     // Arabic name, different windows and different cost centres. Rows are keyed by
     // `id`, which is the only thing that tells this pair apart.
     await waitFor(() => {
-      const mech = rowsWith('MECH')
+      const mech = rowsWith('الصيانة الميكانيكية')
       expect(
         mech.length,
         'the full history shows one MECH row; the two dated rows have been folded together by their code',
       ).toBe(2)
     })
-    const [first, second] = rowsWith('MECH')
+    const [first, second] = rowsWith('الصيانة الميكانيكية')
     const both = `${first?.textContent ?? ''}|${second?.textContent ?? ''}`
     expect(both).toContain('01/03/2021')
     expect(both).toContain('30/06/2024')
@@ -982,8 +978,8 @@ describe('a department that closed and came back', () => {
     // «مغلقة» — the segment's own label — is a different string, so an exact match
     // here is not the same thing as the filter being on screen.
     const closed = await waitFor(() => {
-      const found = rowsWith('MECH').find((row) => (row.textContent ?? '').includes('30/06/2024'))
-      if (!found) throw new Error('the closed MECH row is not on screen')
+      const found = rowsWith('الصيانة الميكانيكية').find((row) => (row.textContent ?? '').includes('30/06/2024'))
+      if (!found) throw new Error('the closed department row is not on screen')
       return found
     })
     expect(
@@ -991,7 +987,7 @@ describe('a department that closed and came back', () => {
       'the closed department carries no «مغلق» badge',
     ).toBeTruthy()
 
-    const live = rowsWith('MECH').find((row) => (row.textContent ?? '').includes('01/03/2025'))
+    const live = rowsWith('الصيانة الميكانيكية').find((row) => (row.textContent ?? '').includes('01/03/2025'))
     expect(
       within(live as HTMLElement).queryAllByText('مغلق', { exact: true }),
       'the live successor is badged closed as well — the badge is keyed on the code, not on `closed_on`',
@@ -1206,8 +1202,8 @@ describe('a closed department', () => {
     chooseDeptFilter('الكل')
 
     const closed = await waitFor(() => {
-      const found = rowsWith('MECH').find((row) => (row.textContent ?? '').includes('30/06/2024'))
-      if (!found) throw new Error('the closed MECH row is not on screen')
+      const found = rowsWith('الصيانة الميكانيكية').find((row) => (row.textContent ?? '').includes('30/06/2024'))
+      if (!found) throw new Error('the closed department row is not on screen')
       return found
     })
     fireEvent.click(closed)
@@ -1267,13 +1263,13 @@ describe('opening a department', () => {
   function serveCreate() {
     serveSeededState()
     serve('POST', /^\/api\/departments$/, (_match, init) => ({
-      body: { ...dept({ id: '01DEPT00000000000000NEW1', code: 'NEW', name_ar: 'قسم جديد', opened_on: '2026-07-01' }), ...bodyOf(init) },
+      body: { ...dept({ id: '01DEPT00000000000NEW1', series_id: 'SERIES-NEW1', name_ar: 'قسم جديد', opened_on: '2026-07-01' }), ...bodyOf(init) },
     }))
   }
 
   /**
    * Fill the new-department form. Every text field gets the same ASCII value,
-   * which satisfies `code`'s regex, `nameAr`'s min(1) and `cost_centre`'s max(60)
+   * which satisfies `nameAr`'s min(1) and `cost_centre`'s max(60)
    * at once — the point of the exercise is what the request carries, not which box
    * holds which word.
    */
@@ -1382,11 +1378,10 @@ describe('opening a department', () => {
     await waitFor(() => rowWith('الإنتاج'))
     fillNewDepartment()
 
-    // A department that comes back is `create()` again under the same
-    // `(site_id, code)` — and `department_no_overlap` refuses it when the window
-    // touches one already on file, which is what stops the same department being
-    // live twice on the same day. The refusal is a 409 the user has to be able to
-    // act on: it names the row in `details.overlapping_id`, and the form has to
+    // A department that comes back is an explicit create in the previous row's
+    // series. The database refuses a window that overlaps one already on file,
+    // which stops the same department being live twice on the same day. The refusal is
+    // a 409 the user has to be able to act on: it names the row in `details.overlapping_id`, and the form has to
     // stay open with what they typed still in it.
     await waitFor(() =>
       expect(
@@ -1447,7 +1442,7 @@ describe('editing a department', () => {
     // alone hands `opened_on` to a schema default and moves the day a department
     // opened, which is the one date every roster and every invoice line before it
     // is anchored to.
-    expect(body['code'], 'the PUT dropped the code').toBe('PROD')
+    expect(body).not.toHaveProperty('code')
     expect(body['name_ar'], 'the PUT dropped the name').toBe('الإنتاج')
     expect(body['opened_on'], 'the PUT dropped the opening date — a default would move it').toBe('2021-03-01')
     expect(body['cost_centre']).toBe('CC-CEM-PROD')
@@ -1478,7 +1473,7 @@ describe('editing a department', () => {
     // The table names the list WASH bills against by its code, not the ULID.
     await waitFor(() => expect(within(rowWith('الغسيل')).getByText('أسعار قسم الغسيل')).toBeTruthy())
 
-    openDept('WASH')
+    openDept('الغسيل')
     // `price_list_override_id` is a REFERENCE to a price list. A free-text box for a
     // ULID is a way to point a department at a list of another client, or at nothing;
     // the picker offers the client's own lists (GET /price-lists?contract= per version
@@ -1846,7 +1841,7 @@ describe('creating a site', () => {
   it('8. leaves «قسم جديد» working, and opening it on a freshly created site posts the right site_id', async () => {
     serveSiteCreateStateful()
     serve('POST', /^\/api\/departments$/, (_match, init) => ({
-      body: { ...dept({ id: '01DEPT00000000000000NEW2', code: 'NEW', name_ar: 'قسم جديد', opened_on: '2026-07-01' }), ...bodyOf(init) },
+      body: { ...dept({ id: '01DEPT00000000000NEW2', series_id: 'SERIES-NEW2', name_ar: 'قسم جديد', opened_on: '2026-07-01' }), ...bodyOf(init) },
     }))
     mount()
     await waitFor(() => rowWith('سمنترا'))
@@ -1869,6 +1864,63 @@ describe('creating a site', () => {
       bodyOf(create?.init ?? {})['site_id'],
       'the department was posted against some other site, not the one just created',
     ).toBe(NEW_SITE)
+  })
+
+  it('reopens a closed department by id and asks for its new opening date', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => rowWith('سمنترا'))
+    await selectSite('سمنترا', CEM)
+    chooseDeptFilter('الكل')
+    const closedRow = await waitFor(() => {
+      const row = rowsWith('الصيانة الميكانيكية').find((item) => (item.textContent ?? '').includes('30/06/2024'))
+      if (!row) throw new Error('closed department row did not render')
+      return row
+    })
+    fireEvent.click(closedRow)
+    fireEvent.click(screen.getByTestId(TESTIDS.a2.departmentReopen))
+    const date = screen.getByTestId(TESTIDS.a2.departmentReopenDate)
+    fireEvent.change(date, { target: { value: '2026-07-01' } })
+    fireEvent.click(screen.getByTestId(TESTIDS.a2.departmentReopenSave))
+
+    const [create] = await waitFor(() => {
+      const posts = callsTo('POST', /^\/api\/departments$/)
+      if (!posts.length) throw new Error('explicit reopen did not post a new department row')
+      return posts
+    })
+    expect(bodyOf(create?.init ?? {})).toMatchObject({
+      site_id: CEM,
+      reopens_department_id: MECH_OLD,
+      opened_on: '2026-07-01',
+    })
+    expect(bodyOf(create?.init ?? {})).not.toHaveProperty('code')
+  })
+
+  it('clears a failed create error when opening the reopen dialog', async () => {
+    serveSeededState()
+    serve('POST', /^\/api\/departments$/, {
+      status: 409,
+      body: { code: 'DatedRowStarted', message_ar: 'رسالة خطأ قديمة', message_en: 'stale create error' },
+    })
+    mount()
+    await waitFor(() => rowWith('سمنترا'))
+    await selectSite('سمنترا', CEM)
+    fireEvent.click(screen.getByRole('button', { name: /قسم جديد/ }))
+    fireEvent.change(screen.getByTestId(TESTIDS.a2.departmentName), { target: { value: 'قسم مؤقت' } })
+    fireEvent.change(screen.getByTestId(TESTIDS.a2.departmentOpenDate), { target: { value: '2026-07-01' } })
+    fireEvent.click(screen.getByRole('button', { name: /حفظ القسم/ }))
+    await waitFor(() => expect(pageText()).toContain('رسالة خطأ قديمة'))
+    fireEvent.click(screen.getByTestId(TESTIDS.a2.cancel))
+
+    chooseDeptFilter('الكل')
+    const closedRow = await waitFor(() => {
+      const row = rowsWith('الصيانة الميكانيكية').find((item) => (item.textContent ?? '').includes('30/06/2024'))
+      if (!row) throw new Error('closed department row did not render')
+      return row
+    })
+    fireEvent.click(closedRow)
+    fireEvent.click(screen.getByTestId(TESTIDS.a2.departmentReopen))
+    expect(pageText()).not.toContain('رسالة خطأ قديمة')
   })
 })
 

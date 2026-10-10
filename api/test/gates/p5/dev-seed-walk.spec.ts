@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { seedAll } from '../../../db/seed/index.js'
 import { ownerPool, seedOnceForFile } from '../../setup.js'
+import { departmentId as seedDepartmentId } from '../../../db/seed/p1/keys.js'
 import {
   WALK_SECOND_ENTITY_ID,
+  WALK_SHUTDOWN_DEPARTMENT_ID,
   WALK_SHUTDOWN_HEADCOUNT,
   WALK_TWO_CONTRACT_JOB_NO,
   WALK_VOUCHER,
@@ -30,24 +32,25 @@ const JOB = {
   eos: '960000',
 } as const
 
-const SHUTDOWN_DEPT = `d.code = 'SHD-WALK'`
+const SHUTDOWN_DEPT = `d.id = '${WALK_SHUTDOWN_DEPARTMENT_ID}'`
 
 describe('P5 · the dev seed carries gate.md §3 twelve-item walk', () => {
   seedOnceForFile(seedAll, 600_000)
 
   it('item 1 — accounting periods show open / proposed / closed and a late target day', async () => {
-    const { rows } = await ownerPool().query<{ status: string; code: string; target: number | null }>(
-      `SELECT ap.status, d.code, ap.target_day_of_month AS target
+    const { rows } = await ownerPool().query<{ status: string; name_ar: string; target: number | null }>(
+      `SELECT ap.status, d.name_ar, ap.target_day_of_month AS target
          FROM accounting_period ap JOIN department d ON d.id = ap.department_id
         WHERE ap.year_month = '2026-08'
-          AND d.code IN ('CEM-D01', 'CEM-D02', 'CEM-D03', 'GAS-D02', 'TAD-D03')
-        ORDER BY d.code`,
+          AND d.id = ANY ($1::text[])
+        ORDER BY d.name_ar`,
+      [[seedDepartmentId('CEM', 'CEM-D01'), seedDepartmentId('CEM', 'CEM-D02'), seedDepartmentId('CEM', 'CEM-D03'), seedDepartmentId('GAS', 'GAS-D02'), seedDepartmentId('TAD', 'TAD-D03')]],
     )
     const states = new Set(rows.map((row) => row.status))
     expect(states.has('open'), 'no open period').toBe(true)
     expect(states.has('proposed'), 'no proposed period').toBe(true)
     expect(states.has('closed'), 'no closed period').toBe(true)
-    const late = rows.find((row) => row.code === 'CEM-D01')
+    const late = rows.find((row) => row.name_ar === 'الإنتاج')
     expect(late?.target, 'the late department names a past target day').toBe(1)
     expect(late?.status, 'the late department is not closed (the alert locks nothing)').toBe('open')
   })

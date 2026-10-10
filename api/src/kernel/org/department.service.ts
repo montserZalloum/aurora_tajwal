@@ -19,9 +19,8 @@ import { appendOrgEntityScope, findOverlappingDepartment, onlyRow, withOverlapMa
 /**
  * `department` (PRD §3.2.1, migration 0101). Dated IN PLACE — `opened_on`/`closed_on`
  * — never deleted (INV-10) and never reopened by editing the same row: `close()` sets
- * `closed_on` and keeps it, and a department that comes back is `create()` again under
- * the same `(site_id, code)`, which is exactly what the `department_no_overlap` EXCLUDE
- * is shaped to allow (non-overlapping periods) and refuse (overlapping ones).
+ * `closed_on` and keeps it. A return is an explicit `create()` linked to the closed
+ * row's series.
  *
  * `headcount` is computed here, never stored (index.ts): live `employment_contract`
  * rows as of the same date the list or the single row was asked about.
@@ -38,7 +37,7 @@ const HEADCOUNT_SUBQUERY = `(SELECT count(*)::int FROM employment_contract ec
       AND (ec.effective_to IS NULL OR $%d::date < ec.effective_to)) AS headcount`
 
 function columnsWithHeadcount(placeholder: number): string {
-  return `id, legal_entity_id, site_id, code, name_ar, name_en,
+  return `id, legal_entity_id, site_id, series_id, name_ar, name_en,
     opened_on::text AS opened_on, closed_on::text AS closed_on,
     outside_base_contract, price_list_override_id, cost_centre,
     created_by, created_at::text AS created_at,
@@ -49,11 +48,46 @@ class DepartmentRepository extends Repository<DepartmentRow> {
   protected readonly table = 'department'
 
   async create(input: CreateDepartmentInput, ctx: WriteContext): Promise<DepartmentRow> {
+    let seriesId = ''
+    let siteId = input.site_id
     return this.writeAudited({ ...ctx, action: 'create' }, async (tx) =>
       withOverlapMapped(
         'department',
         async () => {
           const id = ulid()
+          seriesId = id
+          if (input.reopens_department_id) {
+            const { rows: previousRows } = await tx.query<{
+              site_id: string
+              series_id: string
+              closed_on: string | null
+            }>(
+              `SELECT site_id, series_id, closed_on::text AS closed_on
+                 FROM department
+                WHERE id = $1 AND legal_entity_id = COALESCE($2::text, default_legal_entity_id())`,
+              [input.reopens_department_id, ctx.legalEntityId ?? null],
+            )
+            const previous = previousRows[0]
+            if (!previous) throw new Error(`department ${input.reopens_department_id} does not exist`)
+            if (!previous.closed_on || previous.closed_on > input.opened_on) {
+              throw new DomainError({
+                code: DOMAIN_ERROR_CODES.DatedRowStarted,
+                status: 409,
+                messageAr: 'لا يمكن إعادة فتح القسم قبل إغلاقه',
+                messageEn: 'a department can only reopen after its previous period has closed',
+              })
+            }
+            if (input.site_id !== previous.site_id) {
+              throw new DomainError({
+                code: DOMAIN_ERROR_CODES.DatedRowStarted,
+                status: 409,
+                messageAr: 'لا يمكن إعادة فتح القسم في موقع مختلف عن موقعه السابق',
+                messageEn: 'a department can only reopen at its previous site',
+              })
+            }
+            siteId = previous.site_id
+            seriesId = previous.series_id
+          }
           // A brand-new row has no employment_contract pointing at it yet — any date
           // reads back headcount 0 — so today() (headcountAsOf()'s default) is as good
           // a reference as `opened_on`, and does not read as a future-dated headcount
@@ -61,15 +95,15 @@ class DepartmentRepository extends Repository<DepartmentRow> {
           const asOf = headcountAsOf()
           const { rows } = await tx.query<DepartmentRow>(
             `INSERT INTO department
-               (id, legal_entity_id, site_id, code, name_ar, name_en, opened_on, outside_base_contract,
+               (id, legal_entity_id, site_id, series_id, name_ar, name_en, opened_on, outside_base_contract,
                 price_list_override_id, cost_centre, created_by)
              SELECT $1, s.legal_entity_id, $2, $3, $4, $5, $6::date, $7, $8, $9, $10
                FROM site s WHERE s.id = $2 AND s.legal_entity_id = COALESCE($12::text, default_legal_entity_id())
              RETURNING ${columnsWithHeadcount(11)}`,
             [
               id,
-              input.site_id,
-              input.code,
+              siteId,
+              seriesId,
               input.name_ar,
               input.name_en,
               input.opened_on,
@@ -85,8 +119,9 @@ class DepartmentRepository extends Repository<DepartmentRow> {
         },
         () =>
           findOverlappingDepartment({
-            siteId: input.site_id,
-            code: input.code,
+            seriesId,
+            siteId,
+            nameAr: input.name_ar,
             openedOn: input.opened_on,
             closedOn: null,
           }),
@@ -100,6 +135,14 @@ class DepartmentRepository extends Repository<DepartmentRow> {
     ctx: WriteContext,
     before: DepartmentRow,
   ): Promise<DepartmentRow> {
+    if (input.site_id !== before.site_id) {
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.DatedRowStarted,
+        status: 409,
+        messageAr: 'لا يمكن نقل القسم إلى موقع آخر',
+        messageEn: 'a department cannot be moved to another site',
+      })
+    }
     return this.writeAudited({ ...ctx, action: 'update', before }, async (tx) =>
       withOverlapMapped(
         'department',
@@ -107,15 +150,13 @@ class DepartmentRepository extends Repository<DepartmentRow> {
           const asOf = headcountAsOf()
           const { rows } = await tx.query<DepartmentRow>(
             `UPDATE department
-                SET site_id = $2, code = $3, name_ar = $4, name_en = $5, opened_on = $6::date,
-                    outside_base_contract = $7, price_list_override_id = $8, cost_centre = $9
-              WHERE id = $1 AND legal_entity_id = COALESCE($11::text, default_legal_entity_id())
-                AND EXISTS (SELECT 1 FROM site s WHERE s.id = $2 AND s.legal_entity_id = department.legal_entity_id)
-              RETURNING ${columnsWithHeadcount(10)}`,
+                SET name_ar = $3, name_en = $4, opened_on = $5::date,
+                    outside_base_contract = $6, price_list_override_id = $7, cost_centre = $8
+              WHERE id = $1 AND site_id = $2 AND legal_entity_id = COALESCE($10::text, default_legal_entity_id())
+              RETURNING ${columnsWithHeadcount(9)}`,
             [
               id,
               input.site_id,
-              input.code,
               input.name_ar,
               input.name_en,
               input.opened_on,
@@ -130,8 +171,9 @@ class DepartmentRepository extends Repository<DepartmentRow> {
         },
         () =>
           findOverlappingDepartment({
-            siteId: input.site_id,
-            code: input.code,
+            seriesId: before.series_id,
+            siteId: before.site_id,
+            nameAr: input.name_ar,
             openedOn: input.opened_on,
             closedOn: before.closed_on,
             excludeId: id,
@@ -184,7 +226,7 @@ export class PgDepartmentService implements DepartmentService {
       from: 'department',
       where: conditions.join(' AND '),
       values,
-      orderBy: ['code ASC', 'opened_on ASC', 'id ASC'],
+      orderBy: ['name_ar ASC', 'opened_on ASC', 'id ASC'],
       aggregates: {
         outside_base_contract_count:
           'count(*) FILTER (WHERE outside_base_contract IS TRUE)::int',

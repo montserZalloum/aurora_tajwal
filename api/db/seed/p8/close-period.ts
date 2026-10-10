@@ -1,5 +1,5 @@
 import { ownerPool } from '../owner-pool.js'
-import { userAccountId } from '../p1/keys.js'
+import { departmentId, userAccountId } from '../p1/keys.js'
 import { seedId } from '../ids.js'
 
 export async function closeP8SeedPeriod(): Promise<void> {
@@ -7,9 +7,9 @@ export async function closeP8SeedPeriod(): Promise<void> {
   const { rows } = await ownerPool().query<{ id: string }>(
     `SELECT d.id
        FROM department d
-      WHERE d.legal_entity_id = default_legal_entity_id()
-        AND d.code = 'TAD-D03'
+      WHERE d.id = $1
       LIMIT 1`,
+    [departmentId('TAD', 'TAD-D03')],
   )
   const department = rows[0]
   if (!department) throw new Error('phase 8 closed-period seed requires the named TAD-D03 department')

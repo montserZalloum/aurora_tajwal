@@ -122,7 +122,7 @@ describe('F · daily-sheet readiness gate', () => {
     const world = await seedRoutingWorld(app, ['2026-09-01'])
     const recordDepartmentId = ulid()
     await ownerPool().query(
-      `INSERT INTO department (id, legal_entity_id, site_id, code, name_ar, opened_on, created_by)
+      `INSERT INTO department (id, legal_entity_id, site_id, series_id, name_ar, opened_on, created_by)
        SELECT $1, legal_entity_id, site_id, $2, 'قسم سجل حضور', '2026-01-01', 'readiness-spec'
          FROM department WHERE id = $3`,
       [recordDepartmentId, `GATE-${recordDepartmentId.slice(-8)}`, world.org.openDepartmentId],
