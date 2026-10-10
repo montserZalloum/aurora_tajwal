@@ -1293,13 +1293,13 @@ export function createPgChainService(): ChainService {
         )
         if (usage[0]?.in_use) throw chainInUseError()
 
-        const { rows: archivedRows } = await tx.query<{ archived_at: string }>(
+        const { rows: archivedRows } = await tx.query<{ archived_at: Date }>(
           `UPDATE approval_chain SET archived_at = now(), archived_by = $3
             WHERE id = $1 AND legal_entity_id = $2
-            RETURNING archived_at::text AS archived_at`,
+            RETURNING archived_at`,
           [id, chain.legal_entity_id, by.actorId],
         )
-        const archivedAt = archivedRows[0]?.archived_at
+        const archivedAt = archivedRows[0]?.archived_at.toISOString()
         if (!archivedAt) throw new Error(`approval_chain ${id} UPDATE returned no row`)
 
         await createAuditWriter().write({
