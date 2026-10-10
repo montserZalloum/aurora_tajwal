@@ -71,6 +71,12 @@ const NOT_PERMISSIONS = new Set<string>([
   // itself is guarded by `iam.users.deactivate` — the authority that may archive an
   // account may restore it — which the matrix decides.
   'iam.users.reactivate',
+  // Code-field refactor L2 (10 Oct 2026). Reserved-reason `system_key`s for the three
+  // negative-net decisions (`kernel/audit/reserved-reasons.ts`); they name reason rows,
+  // not authorities — the override routes are gated by the payroll override permissions.
+  'payroll.negative_net.carry_forward',
+  'payroll.negative_net.employer_absorbs',
+  'payroll.negative_net.documented_suspension',
 ])
 
 /**
