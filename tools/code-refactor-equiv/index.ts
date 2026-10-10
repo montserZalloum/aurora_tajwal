@@ -343,7 +343,7 @@ async function capture(args: string[]): Promise<void> {
     opened_on: department.opened_on,
     closed_on: department.closed_on,
   })).sort((a: any, b: any) => `${a.site}:${a.name}:${a.opened_on}`.localeCompare(`${b.site}:${b.name}:${b.opened_on}`))
-  data.leaveTypes = (leaveTypes.rows ?? []).map((type: any) => ({ name: type.name_ar, annual_entitlement_days: type.annual_entitlement_days, accrual_rule: type.accrual_rule, counts_toward_rest_week: type.counts_toward_rest_week, tiers: type.tiers }))
+  data.leaveTypes = [...(leaveTypes.rows ?? [])].sort((a: any, b: any) => String(a.name_ar).localeCompare(String(b.name_ar))).map((type: any) => ({ name: type.name_ar, annual_entitlement_days: type.annual_entitlement_days, accrual_rule: type.accrual_rule, counts_toward_rest_week: type.counts_toward_rest_week, tiers: type.tiers }))
   const balances: unknown[] = []
   for (const asOf of ['2026-06-30', '2026-07-31', '2026-08-31']) {
     const rows: unknown[] = []
