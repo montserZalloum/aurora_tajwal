@@ -1,0 +1,6 @@
+DB guard OK: database=tajwal_qa_r02c_e20pay mode=api
+DB guard OK: database=tajwal_qa_r02c_e20pay mode=app
+$ tsx actions/smoke.ts -- --only a7-create
+PASS a7.createType {"action":"a7.createType","actor":"U-133","status":201,"tierCount":1,"percentage":"0.00"}
+PASS a7-create 2923ms
+SUMMARY 1/1 PASS

@@ -1,0 +1,139 @@
+
+ RUN  v2.1.9 /Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/app
+
+ ❯ test/pages/p04-group-slip-lines.spec.ts (10 tests | 3 failed) 20ms
+   × groupSlipLines > positive settlement_component → earn 4ms
+     → expected [] to deeply equal [ { …(26) } ]
+   × groupSlipLines > renders a negative settlement component with the other deductions 1ms
+     → expected [] to deeply equal [ { id: 'L9', …(25) } ]
+   × groupSlipLines > keeps the slip order inside every group and splits a mixed slip 1ms
+     → expected [ 'L1', 'L4' ] to deeply equal [ 'L1', 'L4', 'L8' ]
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/pages/p04-group-slip-lines.spec.ts > groupSlipLines > positive settlement_component → earn
+AssertionError: expected [] to deeply equal [ { …(26) } ]
+
+- Expected
++ Received
+
+- Array [
+-   Object {
+-     "amount": "100.0000",
+-     "attendance_record_id": null,
+-     "exact_amount": "100.00000000000000000000",
+-     "hour_class": null,
+-     "id": "01PAYLINE00000000P04GRP0",
+-     "is_override": false,
+-     "leave_type_id": null,
+-     "legal_entity_id": "TAJWAL",
+-     "line_type": "settlement_component",
+-     "override_actor_id": null,
+-     "override_id": null,
+-     "override_reason_code_id": null,
+-     "payable": true,
+-     "payslip_id": "01PAYSLIP0000000P04GRP1",
+-     "quantity": null,
+-     "quantity_seconds": null,
+-     "quantity_twin": Object {
+-       "quantity": "100.0000",
+-     },
+-     "rule_id": null,
+-     "rule_set_id": null,
+-     "rule_set_version": null,
+-     "sequence": 1,
+-     "settlement_category_id": null,
+-     "source_status": null,
+-     "trace_id": "01TRACE000000000P04GRP0",
+-     "transfer_id": null,
+-     "unit_rate": null,
+-   },
+- ]
++ Array []
+
+ ❯ test/pages/p04-group-slip-lines.spec.ts:61:51
+     59|     const groups = groupSlipLines([line])
+     60|     for (const name of Object.keys(groups) as GroupName[]) {
+     61|       if (name === expected) expect(groups[name]).toEqual([line])
+       |                                                   ^
+     62|       else expect(groups[name]).toEqual([])
+     63|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  test/pages/p04-group-slip-lines.spec.ts > groupSlipLines > renders a negative settlement component with the other deductions
+AssertionError: expected [] to deeply equal [ { id: 'L9', …(25) } ]
+
+- Expected
++ Received
+
+- Array [
+-   Object {
+-     "amount": "-102.0000",
+-     "attendance_record_id": null,
+-     "exact_amount": "-102.00000000000000000000",
+-     "hour_class": null,
+-     "id": "L9",
+-     "is_override": false,
+-     "leave_type_id": null,
+-     "legal_entity_id": "TAJWAL",
+-     "line_type": "settlement_component",
+-     "override_actor_id": null,
+-     "override_id": null,
+-     "override_reason_code_id": null,
+-     "payable": true,
+-     "payslip_id": "01PAYSLIP0000000P04GRP1",
+-     "quantity": null,
+-     "quantity_seconds": null,
+-     "quantity_twin": Object {
+-       "quantity": "100.0000",
+-     },
+-     "rule_id": null,
+-     "rule_set_id": null,
+-     "rule_set_version": null,
+-     "sequence": 1,
+-     "settlement_category_id": null,
+-     "source_status": null,
+-     "trace_id": "01TRACE000000000P04GRP0",
+-     "transfer_id": null,
+-     "unit_rate": null,
+-   },
+- ]
++ Array []
+
+ ❯ test/pages/p04-group-slip-lines.spec.ts:76:36
+     74|     const groups = groupSlipLines([line])
+     75|     expect(groups.earn).toEqual([])
+     76|     expect(groups.otherDeductions).toEqual([line])
+       |                                    ^
+     77|   })
+     78|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  test/pages/p04-group-slip-lines.spec.ts > groupSlipLines > keeps the slip order inside every group and splits a mixed slip
+AssertionError: expected [ 'L1', 'L4' ] to deeply equal [ 'L1', 'L4', 'L8' ]
+
+- Expected
++ Received
+
+  Array [
+    "L1",
+    "L4",
+-   "L8",
+  ]
+
+ ❯ test/pages/p04-group-slip-lines.spec.ts:91:42
+     89|     ]
+     90|     const groups = groupSlipLines(lines)
+     91|     expect(groups.earn.map((l) => l.id)).toEqual(['L1', 'L4', 'L8'])
+       |                                          ^
+     92|     expect(groups.ssEmployee.map((l) => l.id)).toEqual(['L2'])
+     93|     expect(groups.ssEmployer.map((l) => l.id)).toEqual(['L7'])
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 7 passed (10)
+   Start at  20:53:37
+   Duration  1.08s (transform 35ms, setup 40ms, collect 12ms, tests 20ms, environment 590ms, prepare 85ms)

@@ -1,0 +1,1 @@
+{"sequence" : 5, "runStatus" : "completed", "frozen" : false, "matchingComponentCount" : 1, "matchingAmount" : "-102.0000", "payslipNet" : "497.7018"}

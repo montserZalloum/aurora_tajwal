@@ -1,0 +1,43 @@
+
+ RUN  v4.1.11 /Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/api
+
+[test-db] 8 worker databases tajwal_test_r02code_b6_w1…w8 (from template) in 940 ms
+ ❯ test/gates/p4/unauthorised-overtime-reconciliation.spec.ts (4 tests | 1 failed) 9603ms
+     × refreshes unresolved quantity evidence after a partial authorisation and preserves resolved history 2334ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/gates/p4/unauthorised-overtime-reconciliation.spec.ts > unauthorised-overtime-reconciliation · retroactive cover closes the open item > refreshes unresolved quantity evidence after a partial authorisation and preserves resolved history
+AssertionError: the reviewer sees the current 3 h unauthorised quantity: expected { policy: 'required', …(5) } to match object { …(4) }
+(2 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "attendance_record_id": "ATRFe5795b34c73d8fb68c94e0",
+-   "authorised_seconds": 7200,
+-   "authorization_id": "OTAF93d96a5fdf6092fb7b2024",
+-   "unauthorised_seconds": 10800,
++   "authorised_seconds": 0,
++   "authorization_id": null,
++   "unauthorised_seconds": 18000,
+  }
+
+ ❯ test/gates/p4/unauthorised-overtime-reconciliation.spec.ts:515:94
+    513|       const closedHistory = after.find((item) => item.id === historica…
+    514|       expect(stillOpen?.id, 'the current review remains on the same qu…
+    515|       expect(stillOpen?.evidence, 'the reviewer sees the current 3 h u…
+       |                                                                                              ^
+    516|         attendance_record_id: world.targetRecordId,
+    517|         unauthorised_seconds: 3 * HOUR,
+ ❯ withAttendanceSettings test/fixtures/p3/sync.ts:193:34
+ ❯ test/gates/p4/unauthorised-overtime-reconciliation.spec.ts:461:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
+   Start at  20:49:37
+   Duration  15.30s (transform 3.43s, setup 306ms, import 4.27s, tests 9.60s, environment 0ms)

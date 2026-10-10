@@ -1,0 +1,1 @@
+{"scope" : "الفوسفات", "sequence" : 5, "status" : "frozen", "frozen" : true, "period" : "2026-07"}

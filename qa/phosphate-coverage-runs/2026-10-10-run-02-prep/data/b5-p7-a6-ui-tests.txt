@@ -1,0 +1,10 @@
+
+ RUN  v2.1.9 /Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/app
+
+ ✓ test/pages/p07.spec.tsx (5 tests) 585ms
+ ✓ test/pages/a06.spec.tsx (23 tests) 1714ms
+
+ Test Files  2 passed (2)
+      Tests  28 passed (28)
+   Start at  20:05:07
+   Duration  3.28s (transform 610ms, setup 67ms, collect 1.90s, tests 2.30s, environment 645ms, prepare 195ms)

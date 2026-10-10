@@ -1,0 +1,15 @@
+$ tsx actions/smoke.ts -- --only p7-add
+/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/tools/e2e/actions/smoke.ts:50
+  if (!value) throw new HarnessError('CONFIGURATION', `Set ${name} for this segment-action smoke.`)
+                    ^
+
+HarnessError: Set TAJWAL_E2E_P7_TARGET_PERIOD for this segment-action smoke.
+    at requiredSmokeEnv (/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/tools/e2e/actions/smoke.ts:50:21)
+    at p7-add (/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/tools/e2e/actions/smoke.ts:517:26)
+    at <anonymous> (/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/tools/e2e/actions/smoke.ts:1629:11) {
+  kind: 'CONFIGURATION',
+  retryable: false
+}
+
+Node.js v26.8.1
+[ELIFECYCLE] Command failed with exit code 1.

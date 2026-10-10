@@ -1,0 +1,26 @@
+$ tsx actions/smoke.ts -- --only b5-c16-p7
+/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/tools/e2e/act.ts:116
+    throw new ProductError('API_NON_2XX', `The ${method} request returned HTTP ${response.status()}.`, {
+          ^
+
+ProductError: The POST request returned HTTP 409.
+    at clickAndWaitForApi (/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/tools/e2e/act.ts:116:11)
+    at runNextTicks (node:internal/process/task_queues:65:5)
+    at process.processImmediate (node:internal/timers:541:9)
+    at async <anonymous> (/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/tools/e2e/actions/p7.ts:54:22)
+    at async withEvidence (/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/tools/e2e/actions/_ui.ts:12:18)
+    at async b5-c16-p7 (/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/tools/e2e/actions/smoke.ts:616:23)
+    at async <anonymous> (/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/tools/e2e/actions/smoke.ts:1629:5) {
+  kind: 'API_NON_2XX',
+  status: 409,
+  payload: {
+    code: 'ValidationFailed',
+    message_ar: 'تشغيل الرواتب المجمّد غير قابل للتعديل — التصحيح عبر فروقات في فترة لاحقة',
+    message_en: 'payslip 01M4KEFVW82ZRNX244VCNDQ3MA belongs to a frozen payroll_run; a settled line is corrected through a settlement component in a later period, never edited (PD-374)',
+    details: { payslip_id: '01M4KEFVW82ZRNX244VCNDQ3MA' },
+    trace_id: '01M4KFFVBJ4WZ8T547MH78X7XR'
+  }
+}
+
+Node.js v26.8.1
+[ELIFECYCLE] Command failed with exit code 1.

@@ -1,0 +1,319 @@
+{
+  "numTotalTestSuites": 172,
+  "numPassedTestSuites": 172,
+  "numFailedTestSuites": 0,
+  "numPendingTestSuites": 0,
+  "numTotalTests": 429,
+  "numPassedTests": 429,
+  "numFailedTests": 0,
+  "numPendingTests": 0,
+  "success": true,
+  "testResults": [
+    {
+      "spec": "invariants/inv-04-cross-record-detector.spec.ts",
+      "status": "passed",
+      "passed": 4,
+      "failed": 0
+    },
+    {
+      "spec": "operations/roster-coverage-exception.spec.ts",
+      "status": "passed",
+      "passed": 29,
+      "failed": 0
+    },
+    {
+      "spec": "cases/c/c1-cleaning-parameters.spec.ts",
+      "status": "passed",
+      "passed": 6,
+      "failed": 0
+    },
+    {
+      "spec": "cases/c/c5-24h-loops.spec.ts",
+      "status": "passed",
+      "passed": 6,
+      "failed": 0
+    },
+    {
+      "spec": "cases/c/c6-same-state-same-outcome.spec.ts",
+      "status": "passed",
+      "passed": 6,
+      "failed": 0
+    },
+    {
+      "spec": "cases/l/l5-off-by-one-dates.spec.ts",
+      "status": "passed",
+      "passed": 5,
+      "failed": 0
+    },
+    {
+      "spec": "gates/inout/conflict-money.spec.ts",
+      "status": "passed",
+      "passed": 2,
+      "failed": 0
+    },
+    {
+      "spec": "gates/inout/double-count.spec.ts",
+      "status": "passed",
+      "passed": 3,
+      "failed": 0
+    },
+    {
+      "spec": "gates/inout/effective-readers.spec.ts",
+      "status": "passed",
+      "passed": 3,
+      "failed": 0
+    },
+    {
+      "spec": "gates/inout/fingerprint-version.spec.ts",
+      "status": "passed",
+      "passed": 8,
+      "failed": 0
+    },
+    {
+      "spec": "gates/inout/legacy-arms-removed.spec.ts",
+      "status": "passed",
+      "passed": 7,
+      "failed": 0
+    },
+    {
+      "spec": "gates/inout/migration-1157-preflight.spec.ts",
+      "status": "passed",
+      "passed": 2,
+      "failed": 0
+    },
+    {
+      "spec": "gates/inout/record-segments.spec.ts",
+      "status": "passed",
+      "passed": 5,
+      "failed": 0
+    },
+    {
+      "spec": "gates/inout/roster-suggestion-accepted.spec.ts",
+      "status": "passed",
+      "passed": 4,
+      "failed": 0
+    },
+    {
+      "spec": "gates/inout/segment-constraint.spec.ts",
+      "status": "passed",
+      "passed": 4,
+      "failed": 0
+    },
+    {
+      "spec": "gates/inout/segment-cutover-wsf.spec.ts",
+      "status": "passed",
+      "passed": 4,
+      "failed": 0
+    },
+    {
+      "spec": "gates/inout/segment-exceeds-evidence.spec.ts",
+      "status": "passed",
+      "passed": 2,
+      "failed": 0
+    },
+    {
+      "spec": "gates/inout/segment-resolution.spec.ts",
+      "status": "passed",
+      "passed": 28,
+      "failed": 0
+    },
+    {
+      "spec": "gates/inout/segment-schema-wsb.spec.ts",
+      "status": "passed",
+      "passed": 21,
+      "failed": 0
+    },
+    {
+      "spec": "gates/inout/twenty-four-hour-review-queue.spec.ts",
+      "status": "passed",
+      "passed": 3,
+      "failed": 0
+    },
+    {
+      "spec": "gates/inout/write-admissibility.spec.ts",
+      "status": "passed",
+      "passed": 5,
+      "failed": 0
+    },
+    {
+      "spec": "gates/p0/queue-sla-template-v4.spec.ts",
+      "status": "passed",
+      "passed": 1,
+      "failed": 0
+    },
+    {
+      "spec": "gates/p3/attendance-queue-rechecks.spec.ts",
+      "status": "passed",
+      "passed": 10,
+      "failed": 0
+    },
+    {
+      "spec": "gates/p3/attribution-chain.spec.ts",
+      "status": "passed",
+      "passed": 14,
+      "failed": 0
+    },
+    {
+      "spec": "gates/p3/badge-map-reprocess.spec.ts",
+      "status": "passed",
+      "passed": 11,
+      "failed": 0
+    },
+    {
+      "spec": "gates/p3/daily-sheet-sign.spec.ts",
+      "status": "passed",
+      "passed": 19,
+      "failed": 0
+    },
+    {
+      "spec": "gates/p3/fal-c3-manual-writes.spec.ts",
+      "status": "passed",
+      "passed": 10,
+      "failed": 0
+    },
+    {
+      "spec": "gates/p3/fal-c3b-paste-money.spec.ts",
+      "status": "passed",
+      "passed": 16,
+      "failed": 0
+    },
+    {
+      "spec": "gates/p3/geographic-implausibility.spec.ts",
+      "status": "passed",
+      "passed": 7,
+      "failed": 0
+    },
+    {
+      "spec": "gates/p3/manual-write-rules.spec.ts",
+      "status": "passed",
+      "passed": 17,
+      "failed": 0
+    },
+    {
+      "spec": "gates/p3/offline-week.spec.ts",
+      "status": "passed",
+      "passed": 1,
+      "failed": 0
+    },
+    {
+      "spec": "gates/p3/outbox-adjustment-permission.spec.ts",
+      "status": "passed",
+      "passed": 8,
+      "failed": 0
+    },
+    {
+      "spec": "gates/p3/over-20h-review-item-migration.spec.ts",
+      "status": "passed",
+      "passed": 1,
+      "failed": 0
+    },
+    {
+      "spec": "gates/p3/pairing-rate.spec.ts",
+      "status": "passed",
+      "passed": 5,
+      "failed": 0
+    },
+    {
+      "spec": "gates/p3/paste-segment-cells.spec.ts",
+      "status": "passed",
+      "passed": 9,
+      "failed": 0
+    },
+    {
+      "spec": "gates/p3/person-day-alerts.spec.ts",
+      "status": "passed",
+      "passed": 2,
+      "failed": 0
+    },
+    {
+      "spec": "gates/p3/punch-day-reads.spec.ts",
+      "status": "passed",
+      "passed": 12,
+      "failed": 0
+    },
+    {
+      "spec": "gates/p3/queue-repair-facts.spec.ts",
+      "status": "passed",
+      "passed": 11,
+      "failed": 0
+    },
+    {
+      "spec": "gates/p3/review-queue-reads.spec.ts",
+      "status": "passed",
+      "passed": 13,
+      "failed": 0
+    },
+    {
+      "spec": "gates/p3/seed-idempotent.spec.ts",
+      "status": "passed",
+      "passed": 13,
+      "failed": 0
+    },
+    {
+      "spec": "gates/p3/suggested-fill-12h.spec.ts",
+      "status": "passed",
+      "passed": 2,
+      "failed": 0
+    },
+    {
+      "spec": "gates/p3/sync-conflict-never-lww.spec.ts",
+      "status": "passed",
+      "passed": 4,
+      "failed": 0
+    },
+    {
+      "spec": "gates/p3/timesheet-imports.spec.ts",
+      "status": "passed",
+      "passed": 10,
+      "failed": 0
+    },
+    {
+      "spec": "gates/p4/attendance-write-triggers-classification.spec.ts",
+      "status": "passed",
+      "passed": 10,
+      "failed": 0
+    },
+    {
+      "spec": "gates/p4/classification-movers.spec.ts",
+      "status": "passed",
+      "passed": 10,
+      "failed": 0
+    },
+    {
+      "spec": "operations/attendance/segment-readers.spec.ts",
+      "status": "passed",
+      "passed": 6,
+      "failed": 0
+    },
+    {
+      "spec": "operations/classification-coverage/targeted-drain-abandoned-running.spec.ts",
+      "status": "passed",
+      "passed": 2,
+      "failed": 0
+    },
+    {
+      "spec": "workflow/approval-routing/f-gate-readiness.spec.ts",
+      "status": "passed",
+      "passed": 8,
+      "failed": 0
+    },
+    {
+      "spec": "workflow/approval-routing/g-client-final-system-preservation.spec.ts",
+      "status": "passed",
+      "passed": 6,
+      "failed": 0
+    },
+    {
+      "spec": "workflow/approval-routing/p-payroll-gate.spec.ts",
+      "status": "passed",
+      "passed": 13,
+      "failed": 0
+    },
+    {
+      "spec": "workflow/approval-routing/x-changes.spec.ts",
+      "status": "passed",
+      "passed": 21,
+      "failed": 0
+    }
+  ]
+}
