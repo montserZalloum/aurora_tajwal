@@ -40,7 +40,7 @@ export type SupplyControlTotalsRequest = z.infer<typeof supplyControlTotalsReque
 
 /**
  * One key the batch MUST reconcile on, with the SERVER's own unit and Arabic label (W3-13).
- * The client cannot derive the `leave_liability_days:<leave_type_code>` keys (they depend on
+ * The client cannot derive the `leave_liability_days:<leave_type_id>` keys (they depend on
  * the leave types the batch's plans use), so the reconciliation read carries them ready to
  * render — the supply form never invents a key, a unit or a label.
  */

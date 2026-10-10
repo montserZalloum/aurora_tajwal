@@ -23,7 +23,7 @@ type DraftRow = {
 
 /**
  * The batch's REQUIRED keys are the SERVER's (`required_keys`, W3-13) — the client cannot
- * know the `leave_liability_days:<leave_type_code>` keys — and each carries the server's own
+ * know the `leave_liability_days:<leave_type_id>` keys — and each carries the server's own
  * unit and Arabic label. Only the value, the supplier and the source document are typed; the
  * key, its label and its unit are not editable, and a value-less or document-less row cannot
  * be saved. The parent re-mounts this per open, so a later open starts from the fresh read.

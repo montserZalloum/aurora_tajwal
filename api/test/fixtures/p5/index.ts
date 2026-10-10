@@ -317,7 +317,7 @@ export async function seedAccountingPeriodFixture(
 
 // ------------------------------------------------------------------- §C · leave
 
-/** Runs the p5 leave-types loader and returns `code → id` (the loader owns the rows). */
+/** Runs the p5 leave-types loader and returns stable seed keys → ids (the loader owns the rows). */
 export async function seedLeaveTypesFixture(): Promise<Record<string, string>> {
   await loadLeaveTypes()
   return {

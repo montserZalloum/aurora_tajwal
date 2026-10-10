@@ -13,7 +13,7 @@ export type LeaveTierDraft = {
 }
 
 export type LeaveTypeDraft = {
-  code: string
+  kind: 'annual' | 'sick' | 'bereavement' | 'unpaid' | 'other'
   name: string
   annualEntitlement?: string
   accrualRule?: 'monthly_pro_rata' | 'annual_grant' | 'none'
@@ -27,7 +27,7 @@ export type LeaveTypeDraft = {
   tiers?: LeaveTierDraft[]
 }
 
-type LeaveTypeResponse = { leave_type?: { id?: string; code?: string }; id?: string }
+type LeaveTypeResponse = { leave_type?: { id?: string }; id?: string }
 
 function setBoolean(container: Locator, id: string, value: boolean | undefined) {
   const labels: Record<string, string> = {
@@ -49,11 +49,18 @@ function typeRows(page: ActionPage): Locator {
   return page.locator('main table').first().locator('tbody tr')
 }
 
-async function typeRow(page: ActionPage, code: string): Promise<Locator> {
-  const rows = typeRows(page).filter({ hasText: code })
+async function typeRow(page: ActionPage, name: string): Promise<Locator> {
+  const rows = typeRows(page).filter({ hasText: name })
   const count = await rows.count()
-  if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `A-7 has no unique leave type row for ${code}.`)
+  if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `A-7 has no unique leave type row for ${name}.`)
   return rows.first()
+}
+
+async function selectedTypeId(page: ActionPage): Promise<string | null> {
+  const detail = page.getByTestId('a7-detail-type')
+  const count = await detail.count()
+  if (count > 1) throw new HarnessError('SELECTOR_AMBIGUOUS', 'A-7 has more than one selected leave type detail panel.')
+  return count === 1 ? await detail.getAttribute('data-row-key') : null
 }
 
 function tierTable(page: ActionPage): Locator {
@@ -169,8 +176,8 @@ export async function createType(page: ActionPage, input: LeaveTypeDraft, opts: 
       .or(page.locator('.fixed.inset-0.z-50 > div').filter({ hasText: 'نوع إجازة جديد' }))
       .first()
     await dialog.waitFor({ state: 'visible' })
-    await field(dialog, 'a7-code', 'الكود').fill(input.code)
-    await field(dialog, 'a7-name', 'اسم النوع').fill(input.name)
+    await field(dialog, 'a7-create-kind', 'النوع').selectOption(input.kind)
+    await field(dialog, 'a7-name', 'اسم الإجازة').fill(input.name)
     if (input.annualEntitlement !== undefined) await field(dialog, 'a7-annual-entitlement', 'الاستحقاق السنوي (يوم)').fill(input.annualEntitlement)
     if (input.accrualRule) await field(dialog, 'a7-accrual-rule', 'طريقة التراكم').selectOption(input.accrualRule)
     if (input.windowKind) await field(dialog, 'a7-create-window-kind', 'نافذة الاستحقاق').selectOption(input.windowKind)
@@ -190,17 +197,17 @@ export async function createType(page: ActionPage, input: LeaveTypeDraft, opts: 
     })
     const json = created.json as LeaveTypeResponse
     const id = json.leave_type?.id ?? json.id
-    return { status: created.status, typeCode: input.code.toUpperCase(), typeId: id ?? null, tierCount: tiers.length }
+    return { status: created.status, typeName: input.name, typeId: id ?? null, tierCount: tiers.length }
   })
 }
 
-export async function saveTypeTiers(page: ActionPage, input: { typeCode: string; typeId?: string; tiers: LeaveTierDraft[]; replaceExisting?: boolean }, opts: ActionOptions = {}) {
+export async function saveTypeTiers(page: ActionPage, input: { typeName: string; typeId?: string; tiers: LeaveTierDraft[]; replaceExisting?: boolean }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-7', 'saveTypeTiers', opts, async () => {
-    const row = await typeRow(page, input.typeCode)
+    const row = await typeRow(page, input.typeName)
     const id = input.typeId ?? await row.getAttribute('data-row-key')
-    if (!id) throw new HarnessError('SELECTOR_NOT_FOUND', `A-7 has no stable row key for type ${input.typeCode}.`)
-    const exactCodeMatches = await page.getByText(input.typeCode, { exact: true }).count()
-    if (exactCodeMatches < 2) {
+    if (!id) throw new HarnessError('SELECTOR_NOT_FOUND', `A-7 has no stable row key for ${input.typeName}.`)
+    const selectedId = await selectedTypeId(page)
+    if (selectedId !== id) {
       const detailResponse = page.waitForResponse((response) => response.request().method() === 'GET' && new URL(response.url()).pathname === `/api/leave-types/${id}`, {
         timeout: opts.config?.timeoutMs ?? 30_000,
       })
@@ -210,17 +217,17 @@ export async function saveTypeTiers(page: ActionPage, input: { typeCode: string;
       await page.waitForLoadState('networkidle', { timeout: opts.config?.timeoutMs ?? 30_000 })
     }
     const response = await saveTiers(page, id, input.tiers, input.replaceExisting, opts.config?.timeoutMs)
-    return { status: response.status, typeCode: input.typeCode, tierCount: input.tiers.length }
+    return { status: response.status, typeName: input.typeName, tierCount: input.tiers.length }
   })
 }
 
-export async function readTypeTiers(page: ActionPage, input: { typeCode: string }, opts: ActionOptions = {}) {
+export async function readTypeTiers(page: ActionPage, input: { typeName: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-7', 'readTypeTiers', opts, async () => {
-    const row = await typeRow(page, input.typeCode)
-    const exactCodeMatches = await page.getByText(input.typeCode, { exact: true }).count()
-    if (exactCodeMatches < 2) {
-      const id = await row.getAttribute('data-row-key')
-      if (!id) throw new HarnessError('SELECTOR_NOT_FOUND', `A-7 has no stable row key for type ${input.typeCode}.`)
+    const row = await typeRow(page, input.typeName)
+    const id = await row.getAttribute('data-row-key')
+    if (!id) throw new HarnessError('SELECTOR_NOT_FOUND', `A-7 has no stable row key for ${input.typeName}.`)
+    const selectedId = await selectedTypeId(page)
+    if (selectedId !== id) {
       const detailResponse = page.waitForResponse((response) => response.request().method() === 'GET' && new URL(response.url()).pathname === `/api/leave-types/${id}`, {
         timeout: opts.config?.timeoutMs ?? 30_000,
       })
@@ -245,6 +252,6 @@ export async function readTypeTiers(page: ActionPage, input: { typeCode: string 
       return result
     }) : []
     const emptyScheduleVisible = await page.getByText('بلا جدول شرائح', { exact: true }).isVisible().catch(() => false)
-    return { typeCode: input.typeCode, tiers, emptyScheduleVisible }
+    return { typeName: input.typeName, tiers, emptyScheduleVisible }
   })
 }

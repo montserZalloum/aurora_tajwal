@@ -31,6 +31,27 @@ import {
 import type { LeaveTypeService } from '../index.js'
 import { missingLeaveTierScheduleError } from './errors.js'
 
+function leaveTypeConflict(error: unknown, value: string): DomainError | null {
+  if (
+    typeof error !== 'object' || error === null || !('code' in error) || error.code !== '23505' ||
+    !('constraint' in error) ||
+    (error.constraint !== 'leave_type_entity_kind' && error.constraint !== 'leave_type_entity_name')
+  ) return null
+  return new DomainError({
+    code: error.constraint === 'leave_type_entity_kind'
+      ? DOMAIN_ERROR_CODES.LeaveTypeKindExists
+      : DOMAIN_ERROR_CODES.LeaveTypeNameExists,
+    status: 409,
+    messageAr: error.constraint === 'leave_type_entity_kind'
+      ? 'يوجد نوع إجازة آخر من التصنيف نفسه لهذه الجهة'
+      : `يوجد نوع إجازة آخر باسم «${value}» لهذه الجهة`,
+    messageEn: error.constraint === 'leave_type_entity_kind'
+      ? 'another leave type already uses this kind for the legal entity'
+      : `another leave type already uses the name ${value} for the legal entity`,
+    details: { kind: 'leave_type', value },
+  })
+}
+
 /**
  * A-7's leave catalogue (spec §1.4, §4; FR-PAY-15; PD-372).
  *
@@ -46,7 +67,7 @@ import { missingLeaveTierScheduleError } from './errors.js'
  */
 
 const TYPE_COLUMNS = `
-  lt.id, lt.legal_entity_id, lt.code, lt.name_ar,
+  lt.id, lt.legal_entity_id, lt.kind, lt.name_ar,
   lt.annual_entitlement_days::text AS annual_entitlement_days,
   lt.accrual_rule, lt.carries_over, lt.expires_with_contract_year,
   lt.balance_cap_days::text AS balance_cap_days, lt.requires_document, lt.direct_grant,
@@ -205,7 +226,7 @@ async function insertType(
 ): Promise<void> {
   await tx.query(
     `INSERT INTO leave_type
-       (id, legal_entity_id, code, name_ar, annual_entitlement_days, accrual_rule, carries_over,
+       (id, legal_entity_id, kind, name_ar, annual_entitlement_days, accrual_rule, carries_over,
         expires_with_contract_year, balance_cap_days, requires_document, direct_grant,
         counts_toward_rest_week)
      VALUES ($1, COALESCE($2, default_legal_entity_id()), $3, $4, $5::numeric, $6, $7, $8,
@@ -213,7 +234,7 @@ async function insertType(
     [
       id,
       entityId ?? null,
-      input.code,
+      input.kind,
       input.name_ar,
       input.annual_entitlement_days,
       input.accrual_rule,
@@ -290,7 +311,7 @@ export function createLeaveTypeService(): LeaveTypeService {
         select: 'leave_types.*',
         from: '(' + scopedQuery.text + ') AS leave_types',
         values: scopedQuery.values,
-        orderBy: ['code ASC', 'id ASC'],
+        orderBy: ['name_ar ASC', 'id ASC'],
         mapRow: (raw) => mapLeaveTypeRow(raw as LeaveTypeDbRow),
         mapTotals: () => ({}),
         page: pageOf(query),
@@ -301,35 +322,47 @@ export function createLeaveTypeService(): LeaveTypeService {
     async create(input: CreateLeaveTypeInput, ctx: WriteContext): Promise<LeaveTypeResponse> {
       assertContiguous(input.tiers, input.name_ar)
       const entityId = (ctx as { legalEntityId?: string }).legalEntityId
-      return await inTransaction(async (tx) => {
-        const id = ulid()
-        await repo.audited({ ...ctx, action: 'create', entityId: id }, async (inner) => {
-          await insertType(inner, id, entityId, input)
-          return { id } as Record<string, unknown>
+      try {
+        return await inTransaction(async (tx) => {
+          const id = ulid()
+          await repo.audited({ ...ctx, action: 'create', entityId: id }, async (inner) => {
+            await insertType(inner, id, entityId, input)
+            return { id } as Record<string, unknown>
+          })
+          await repo.replaceTiers(tx, id, entityId ?? (await defaultEntityId(tx)), input.tiers)
+          await repo.upsertWindow(tx, id, entityId ?? (await defaultEntityId(tx)), input.window_kind)
+          return await responseOf(tx, await readTypeTx(tx, id, entityId))
         })
-        await repo.replaceTiers(tx, id, entityId ?? (await defaultEntityId(tx)), input.tiers)
-        await repo.upsertWindow(tx, id, entityId ?? (await defaultEntityId(tx)), input.window_kind)
-        return await responseOf(tx, await readTypeTx(tx, id, entityId))
-      })
+      } catch (error) {
+        const conflict = leaveTypeConflict(error, input.name_ar)
+        if (conflict) throw conflict
+        throw error
+      }
     },
 
     async update(id: string, input: UpdateLeaveTypeInput, ctx: WriteContext): Promise<LeaveTypeResponse> {
       assertContiguous(input.tiers, input.name_ar)
       const entityId = (ctx as { legalEntityId?: string }).legalEntityId
-      return await inTransaction(async (tx) => {
-        const before = await readTypeTx(tx, id, entityId)
-        await repo.audited(
-          { ...ctx, action: 'update', entityId: id, before: before as unknown as Record<string, unknown> },
-          async (inner) => {
-            await updateType(inner, id, input)
-            return { id } as Record<string, unknown>
-          },
-        )
-        const ownedBy = before.legal_entity_id
-        await repo.replaceTiers(tx, id, ownedBy, input.tiers)
-        await repo.upsertWindow(tx, id, ownedBy, input.window_kind)
-        return await responseOf(tx, await readTypeTx(tx, id, entityId))
-      })
+      try {
+        return await inTransaction(async (tx) => {
+          const before = await readTypeTx(tx, id, entityId)
+          await repo.audited(
+            { ...ctx, action: 'update', entityId: id, before: before as unknown as Record<string, unknown> },
+            async (inner) => {
+              await updateType(inner, id, input)
+              return { id } as Record<string, unknown>
+            },
+          )
+          const ownedBy = before.legal_entity_id
+          await repo.replaceTiers(tx, id, ownedBy, input.tiers)
+          await repo.upsertWindow(tx, id, ownedBy, input.window_kind)
+          return await responseOf(tx, await readTypeTx(tx, id, entityId))
+        })
+      } catch (error) {
+        const conflict = leaveTypeConflict(error, input.name_ar)
+        if (conflict) throw conflict
+        throw error
+      }
     },
   }
 }

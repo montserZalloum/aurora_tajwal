@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { OpeningBalancePlanCreate } from '@tajwal/contracts'
+import { leaveTypeId } from '../../../db/seed/p5/keys.js'
 import {
   createMigrationControlTotalService,
   createOpeningBalanceExplanationService,
@@ -33,7 +34,7 @@ const EXPECTED_R9_KEYS = [
   'advances_withheld_total',
   'withheld_unvouchered_total',
   'suspense_held_total',
-  'leave_liability_days:ANNUAL',
+  `leave_liability_days:${leaveTypeId('ANNUAL')}`,
   'ss_registered_wage_total',
   'hire_date_verified_count',
   'persons_in_batch_count',
@@ -46,7 +47,7 @@ const EXPECTED_R9_VALUES: Record<string, string> = {
   advances_withheld_total: '533.3333',
   withheld_unvouchered_total: '6970.0000',
   suspense_held_total: '818.3300',
-  'leave_liability_days:ANNUAL': '21.0000',
+  [`leave_liability_days:${leaveTypeId('ANNUAL')}`]: '21.0000',
   ss_registered_wage_total: '650.0000',
   hire_date_verified_count: '24.0000',
   persons_in_batch_count: '24.0000',
@@ -116,7 +117,7 @@ describe('gate p8 · reconciliation-control-totals (A-15 / R-9)', () => {
     for (const key of EXPECTED_R9_KEYS) {
       expect(afterSupplyRead.required_keys.some((entry) => entry.key === key)).toBe(true)
     }
-    const annualLeaveKey = afterSupplyRead.required_keys.find((entry) => entry.key === 'leave_liability_days:ANNUAL')
+    const annualLeaveKey = afterSupplyRead.required_keys.find((entry) => entry.key === `leave_liability_days:${leaveTypeId('ANNUAL')}`)
     expect(annualLeaveKey).toMatchObject({ unit: 'days' })
     expect(annualLeaveKey?.label_ar).toContain('أيام الإجازة')
 
@@ -149,7 +150,7 @@ describe('gate p8 · reconciliation-control-totals (A-15 / R-9)', () => {
     expect(afterEditRead.pending_verification_count).toBe(1)
     expect(afterEditRead.mismatch_count).toBe(0)
     expect(afterEditRead.kind_counts.advance_plan).toBe(12)
-    expect(afterEditRead.required_keys.some((entry) => entry.key === 'leave_liability_days:ANNUAL')).toBe(true)
+    expect(afterEditRead.required_keys.some((entry) => entry.key === `leave_liability_days:${leaveTypeId('ANNUAL')}`)).toBe(true)
     await createOpeningBalanceVerificationService().verify(
       edited.id,
       { note: 'Second actor verified the deliberately mistyped installment schedule.' },

@@ -120,7 +120,7 @@ export function PlanForm({
     [contracts.data],
   )
   const leaveTypeOptions = useMemo<SearchSelectOption[]>(
-    () => (leaveTypes.data?.rows ?? []).map((type) => ({ value: type.id, label: type.name_ar, keywords: type.code })),
+    () => (leaveTypes.data?.rows ?? []).map((type) => ({ value: type.id, label: type.name_ar, keywords: type.kind })),
     [leaveTypes.data],
   )
   // The suspense validator only checks the reason exists in the entity, so the migration

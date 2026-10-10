@@ -7,8 +7,8 @@ import { leaveTypeId } from './keys.js'
  *
  * The four types the phase ships: annual, sick (the three conditional statutory tiers),
  * bereavement (a direct grant) and unpaid. The Arabic names are the customer's own
- * (`packages/seed-data/src/core.ts` `LEAVE_TYPES`); the CODES (`ANNUAL`, `SICK`,
- * `BEREAVEMENT`, `UNPAID`) are this seed's, because the corpus carries no code for them.
+ * (`packages/seed-data/src/core.ts` `LEAVE_TYPES`); the old code strings remain only as
+ * seed-local ID keys, because the corpus carries no code for them.
  *
  * `counts_toward_rest_week` is per type (FR-FRI-12): annual/sick/bereavement ✓, unpaid ✗.
  * Sick's tiers 2 and 3 are CONDITIONAL, not day ranges — `condition_kind` is `hospitalised`
@@ -24,7 +24,9 @@ import { leaveTypeId } from './keys.js'
  */
 
 type SeedLeaveType = {
+  /** Seed-local ID key; never written to or read from the leave_type table. */
   code: string
+  kind: 'annual' | 'sick' | 'bereavement' | 'unpaid'
   nameAr: string
   annualEntitlementDays: string
   accrualRule: 'monthly_pro_rata' | 'annual_grant' | 'none'
@@ -47,6 +49,7 @@ type SeedLeaveType = {
 const LEAVE_TYPES: readonly SeedLeaveType[] = [
   {
     code: 'ANNUAL',
+    kind: 'annual',
     nameAr: 'إجازة سنوية',
     annualEntitlementDays: '14.00',
     accrualRule: 'monthly_pro_rata',
@@ -69,6 +72,7 @@ const LEAVE_TYPES: readonly SeedLeaveType[] = [
   },
   {
     code: 'SICK',
+    kind: 'sick',
     nameAr: 'إجازة مرضية',
     annualEntitlementDays: '14.00',
     accrualRule: 'annual_grant',
@@ -109,6 +113,7 @@ const LEAVE_TYPES: readonly SeedLeaveType[] = [
   },
   {
     code: 'BEREAVEMENT',
+    kind: 'bereavement',
     nameAr: 'إجازة وفاة (عزاء)',
     annualEntitlementDays: '3.00',
     accrualRule: 'none',
@@ -131,6 +136,7 @@ const LEAVE_TYPES: readonly SeedLeaveType[] = [
   },
   {
     code: 'UNPAID',
+    kind: 'unpaid',
     nameAr: 'إجازة بدون راتب',
     annualEntitlementDays: '0.00',
     accrualRule: 'none',
@@ -159,7 +165,7 @@ export async function loadLeaveTypes(): Promise<void> {
     const id = leaveTypeId(type.code)
     await pool.query(
       `INSERT INTO leave_type
-         (id, legal_entity_id, code, name_ar, annual_entitlement_days, accrual_rule,
+         (id, legal_entity_id, kind, name_ar, annual_entitlement_days, accrual_rule,
           carries_over, expires_with_contract_year, balance_cap_days, requires_document,
           direct_grant, counts_toward_rest_week)
        VALUES ($1, default_legal_entity_id(), $2, $3, $4::numeric, $5, $6, $7, $8::numeric,
@@ -167,7 +173,7 @@ export async function loadLeaveTypes(): Promise<void> {
        ON CONFLICT (id) DO NOTHING`,
       [
         id,
-        type.code,
+        type.kind,
         type.nameAr,
         type.annualEntitlementDays,
         type.accrualRule,

@@ -1797,7 +1797,6 @@ async function readBillingProjection(
   inputsHash: string
   breakdown: Array<{ date: string; day_kind: string | null; required_seconds: number; roster_seconds: number }>
   leaveOn(date: string): boolean
-  leaveTypeCodeOn(date: string): string
 } | null> {
   const { rows: contractRows } = await tx.query<{
     legal_entity_id: string
@@ -1833,9 +1832,9 @@ async function readBillingProjection(
   const projection = rows[0];
   if (projection === undefined) return null;
 
-  const { rows: leaveRows } = await tx.query<{ from_date: string; to_date: string; code: string }>(
+  const { rows: leaveRows } = await tx.query<{ from_date: string; to_date: string }>(
     `SELECT to_char(lr.from_date, 'YYYY-MM-DD') AS from_date,
-            to_char(lr.to_date, 'YYYY-MM-DD') AS to_date, lt.code
+            to_char(lr.to_date, 'YYYY-MM-DD') AS to_date
        FROM leave_request lr
        JOIN leave_type lt ON lt.id = lr.leave_type_id
       WHERE lr.employment_contract_id = $1
@@ -1856,7 +1855,6 @@ async function readBillingProjection(
     inputsHash: projection.inputs_hash,
     breakdown: projection.breakdown,
     leaveOn: (date) => covering(date) !== undefined,
-    leaveTypeCodeOn: (date) => covering(date)?.code ?? '',
   };
 }
 
@@ -1983,7 +1981,7 @@ async function exemptRestEntitlementSeconds(
     actualSeconds: 0,
     qualifiesAsWorkedDay: false,
     approvedLeave: projection.leaveOn(entry.date)
-      ? { leaveTypeCode: projection.leaveTypeCodeOn(entry.date), countsTowardRestWeek: true }
+      ? { countsTowardRestWeek: true }
       : null,
     employed: entry.date >= projection.effectiveFrom && entry.date < (projection.effectiveTo ?? '9999-12-31'),
     // No classification row exists for an exempt contract, so there is no per-date rule set

@@ -40,7 +40,7 @@ import { ownerPool } from '../../setup.js'
  * - **Negative control is reachable.** The same sick-covered week is ran twice, so the only
  *   difference is the parameter — a run that ignores it produces one number twice.
  * - **Pins sourced.** `counts_toward_rest_week_by_type`, leave_policy.ts:87-89; the
- *   leave-type codes come from `seedLeaveTypesFixture` (fixtures/p5/index.ts:251-259).
+ *   leave-type kinds come from `seedLeaveTypesFixture` (fixtures/p5/index.ts:251-259).
  * - **Tenancy probe: N/A.** In-process service, no route.
  */
 
@@ -75,7 +75,7 @@ async function seedSickWeekAndRun(countsTowardRestWeek: boolean): Promise<number
   })
   const types = await seedLeaveTypesFixture()
   const sickTypeId = types.SICK
-  if (!sickTypeId) throw new Error('E8: the leave-type seed has no SICK code')
+  if (!sickTypeId) throw new Error('E8: the leave-type seed has no sick type')
   await seedLeaveRequestFixture({
     personId: month.person.id,
     contractId: month.contract.id,

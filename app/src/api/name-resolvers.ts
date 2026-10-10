@@ -153,7 +153,7 @@ export function useWorkPackageNames(ids?: readonly string[]): NameLookup {
 export function useLeaveTypeNames(ids?: readonly string[]): NameLookup {
   const query = useLeaveTypes()
   return {
-    byId: mapRowsByName<LeaveTypeRow>(query.data?.rows, ids, (row) => [row.id, row.code], (row) => row.name_ar),
+    byId: mapRowsByName<LeaveTypeRow>(query.data?.rows, ids, (row) => [row.id], (row) => row.name_ar),
     isPending: query.isPending,
   }
 }

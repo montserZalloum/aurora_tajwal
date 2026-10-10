@@ -13,6 +13,7 @@ import type { OpeningBalancePlanCreate, SupplyControlTotalsRequest } from '@tajw
 import { seedRuleTemplates } from '../../../db/seed/templates.js'
 import { seedSystemRuleSet } from '../../../db/seed/system-rule-set.js'
 import { reasonCodeId } from '../../../db/seed/p1/keys.js'
+import { leaveTypeId } from '../../../db/seed/p5/keys.js'
 import {
   seedContractFixture,
   seedLookupsFixture,
@@ -252,7 +253,7 @@ function handCheckedControlValues(): Record<string, string> {
     advances_withheld_total: '533.3333',
     withheld_unvouchered_total: '6970.0000',
     suspense_held_total: '818.3300',
-    'leave_liability_days:ANNUAL': '21.0000',
+    [`leave_liability_days:${leaveTypeId('ANNUAL')}`]: '21.0000',
     ss_registered_wage_total: '650.0000',
     hire_date_verified_count: '24.0000',
     persons_in_batch_count: '24.0000',
@@ -268,7 +269,7 @@ function makeControlTotals(values: Record<string, string>): SupplyControlTotalsR
     advances_withheld_total: 'الأقساط المرحّلة قبل القطع (اصطناعي)',
     withheld_unvouchered_total: 'سلم لم توزع (اصطناعي)',
     suspense_held_total: 'الأمانات الموقوفة (اصطناعي)',
-    'leave_liability_days:ANNUAL': 'أيام الإجازة السنوية (اصطناعي)',
+    [`leave_liability_days:${leaveTypeId('ANNUAL')}`]: 'أيام الإجازة السنوية (اصطناعي)',
     ss_registered_wage_total: 'أجر الضمان المسجّل (اصطناعي)',
     hire_date_verified_count: 'تواريخ التعيين المثبتة (اصطناعي)',
     persons_in_batch_count: 'الأشخاص في الدفعة (اصطناعي)',

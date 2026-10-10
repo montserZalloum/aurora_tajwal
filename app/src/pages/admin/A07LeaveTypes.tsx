@@ -6,11 +6,12 @@ import { Card, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
-import { Badge, RefTag } from '../../ui/Badge'
+import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Field, Input, Select, Checkbox, Stat } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { useCreateLeaveType, useLeaveType, useLeaveTypes, useUpdateLeaveType } from '../../api/leave'
+import { LEAVE_TYPE_KINDS, LEAVE_TYPE_KIND_LABEL_AR } from '@tajwal/contracts'
 import type {
   LeaveAccrualRule,
   LeaveAccrualWindow,
@@ -108,7 +109,7 @@ function expiryText(t: LeaveTypeRow): React.ReactNode {
 }
 
 type CreateDraft = {
-  code: string
+  kind: (typeof LEAVE_TYPE_KINDS)[number]
   name: string
   annualEntitlement: string
   accrualRule: LeaveAccrualRule
@@ -122,7 +123,7 @@ type CreateDraft = {
 }
 
 const EMPTY_DRAFT: CreateDraft = {
-  code: '',
+  kind: 'other',
   name: '',
   annualEntitlement: '14.00',
   accrualRule: 'monthly_pro_rata',
@@ -144,6 +145,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
   const rows = typesQuery.data?.rows ?? []
+  const liveKinds = new Set(rows.filter((type) => type.archived_at === null).map((type) => type.kind))
   const total = typesQuery.data?.total_row_count ?? 0
   const current = rows.find((t) => t.id === selectedId) ?? rows[0] ?? null
   const currentId = current?.id ?? null
@@ -171,7 +173,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const findings = inlineFindings(error, update.data)
   const saved = update.isSuccess && update.data?.leave_type.id === currentId
 
-  /** PUT carries the full ladder and the accrual window (`updateLeaveTypeSchema`). */
+  /** PUT carries the full ladder and the accrual window; leave kind is immutable. */
   function saveTiers() {
     if (!current) return
     update.mutate({
@@ -200,10 +202,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   function submitNewType() {
-    if (!draft.name.trim() || !draft.code.trim() || createTiers.length === 0) return
+    if (!draft.name.trim() || createTiers.length === 0) return
     create.mutate(
       {
-        code: draft.code.trim().toUpperCase(),
+        kind: draft.kind,
         name_ar: draft.name.trim(),
         annual_entitlement_days: draft.annualEntitlement.trim() || '0',
         accrual_rule: draft.accrualRule,
@@ -242,8 +244,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   const cols: Col<LeaveTypeRow>[] = [
-    { key: 'code', header: 'الكود', width: '72px', render: (t) => <Code>{t.code}</Code> },
-    { key: 'name', header: 'النوع', render: (t) => <span className="font-bold text-slate-800">{t.name_ar}</span> },
+    { key: 'name', header: 'اسم الإجازة', render: (t) => <span className="font-bold text-slate-800">{t.name_ar}</span> },
+    {
+      key: 'kind',
+      header: 'النوع',
+      render: (t) => LEAVE_TYPE_KIND_LABEL_AR[t.kind] === t.name_ar
+        ? null
+        : <span className="text-[10px] font-medium text-slate-500">{LEAVE_TYPE_KIND_LABEL_AR[t.kind]}</span>,
+    },
     {
       key: 'accrual',
       header: 'التراكم',
@@ -271,7 +279,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <>
           {saved && (
             <span className="text-emerald-600 text-xs font-bold flex items-center gap-1">
-              <CheckCircle2 className="w-4 h-4" />تم حفظ الجدول — اكتمل التحقق من leave_policy
+              <CheckCircle2 className="w-4 h-4" />تم حفظ الجدول والتحقق من إعدادات الإجازة
             </span>
           )}
           <Button data-testid={TESTIDS.a7.create} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openCreateModal}>
@@ -294,7 +302,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 return next
               })
             }}
-            placeholder="ابحث بالاسم أو الكود…"
+            placeholder="ابحث باسم الإجازة…"
             className="bg-transparent text-xs focus:outline-none w-48 text-slate-800"
           />
         </Control>
@@ -343,14 +351,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           ) : (
             <>
               <Card
+                data-testid={TESTIDS.a7.detailType}
+                data-row-key={current.id}
                 title={
                   <span className="flex items-center gap-2">
                     {current.name_ar}
-                    <RefTag>{current.code}</RefTag>
                   </span>
                 }
                 refId="FR-PAY-15"
               >
+                <div className="mb-3 max-w-sm">
+                  <Field label="النوع">
+                    <span data-testid={TESTIDS.a7.kind} className="text-xs font-medium text-slate-600">
+                      {LEAVE_TYPE_KIND_LABEL_AR[current.kind]}
+                    </span>
+                  </Field>
+                </div>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                   <Stat label="الاستحقاق السنوي" value={<Num value={current.annual_entitlement_days} suffix=" يوم" bold />} />
                   <Stat label="طريقة التراكم" value={<Badge tone={ACCRUAL_TONE[current.accrual_rule]}>{ACCRUAL_LABEL[current.accrual_rule]}</Badge>} />
@@ -480,7 +496,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               variant="primary"
               icon={<Save className="w-3.5 h-3.5" />}
               data-testid={TESTIDS.a7.saveType}
-              disabled={!draft.name.trim() || !draft.code.trim() || createTiers.length === 0 || create.isPending}
+              disabled={!draft.name.trim() || createTiers.length === 0 || create.isPending}
               onClick={submitNewType}
             >
               حفظ
@@ -489,16 +505,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         }
       >
         <div className="grid grid-cols-2 gap-3">
-          <Field label="الكود" required>
-            <Input
-              data-testid={TESTIDS.a7.code}
-              value={draft.code}
-              onChange={(e) => setDraft((d) => ({ ...d, code: e.target.value }))}
-              placeholder="SPORT"
-              className="num"
-            />
+          <Field label="النوع" required>
+            <Select
+              data-testid={TESTIDS.a7.createKind}
+              value={draft.kind}
+              onChange={(e) => setDraft((d) => ({ ...d, kind: e.target.value as CreateDraft['kind'] }))}
+            >
+              {LEAVE_TYPE_KINDS.filter((kind) => kind === 'other' || !liveKinds.has(kind)).map((kind) => (
+                <option key={kind} value={kind}>{LEAVE_TYPE_KIND_LABEL_AR[kind]}</option>
+              ))}
+            </Select>
           </Field>
-          <Field label="اسم النوع" required>
+          <Field label="اسم الإجازة" required>
             <Input
               data-testid={TESTIDS.a7.name}
               value={draft.name}

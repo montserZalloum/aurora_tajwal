@@ -233,13 +233,13 @@ async function loadLeaveDays(
     from_date: string
     day_index: number
     leave_type_id: string
-    type_code: string
+    type_kind: string
     tier_applied: Array<Record<string, unknown>> | null
   }>(
     `SELECT lr.employment_contract_id, to_char(d::date, 'YYYY-MM-DD') AS date,
             to_char(lr.from_date, 'YYYY-MM-DD') AS from_date,
             (d::date - lr.from_date)::int AS day_index,
-            lr.leave_type_id, lt.code AS type_code, lr.tier_applied
+            lr.leave_type_id, lt.kind AS type_kind, lr.tier_applied
        FROM leave_request lr
        JOIN leave_type lt ON lt.id = lr.leave_type_id
        CROSS JOIN LATERAL generate_series(GREATEST(lr.from_date, $2::date), LEAST(lr.to_date, $3::date),
@@ -271,7 +271,7 @@ async function loadLeaveDays(
     const paid = await leaveDayIsPaid(queryable(), {
       tierApplied: row.tier_applied,
       leaveTypeId: row.leave_type_id,
-      typeCode: row.type_code,
+      typeKind: row.type_kind,
       policyParameters: parametersByContract.get(row.employment_contract_id) ?? {},
       dayIndex: row.day_index + 1,
     })

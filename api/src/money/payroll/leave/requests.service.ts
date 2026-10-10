@@ -202,7 +202,7 @@ async function readRequestScoped(tx: Tx, id: string, entityId: string | undefine
 
 async function readTypeScoped(tx: Tx, id: string, entityId: string | undefined): Promise<LeaveTypeDbRow> {
   const { rows } = await tx.query<LeaveTypeDbRow>(
-    `SELECT lt.id, lt.legal_entity_id, lt.code, lt.name_ar,
+    `SELECT lt.id, lt.legal_entity_id, lt.kind, lt.name_ar,
             lt.annual_entitlement_days::text AS annual_entitlement_days, lt.accrual_rule,
             lt.carries_over, lt.expires_with_contract_year,
             lt.balance_cap_days::text AS balance_cap_days, lt.requires_document, lt.direct_grant,
@@ -323,7 +323,7 @@ async function currentAvailable(
  * FR-FRI-12: the (scope × leave type) axis. Resolves the `leave_policy` rule that wins
  * for the CONTRACT's own targeting subject on the request's first day (the kernel
  * resolver over the active set — a site profile's rule beats the system floor) and reads
- * `counts_toward_rest_week_by_type[code]`, falling back to the type's own column when no
+ * `counts_toward_rest_week_by_type[kind]`, falling back to the type's own column when no
  * rule resolves (a fresh entity). The verdict is stored on the request at approval, and
  * the run reads the stored verdict (spec §2.7: «migrates as-is, tagged, never
  * retro-corrected»).
@@ -347,12 +347,21 @@ async function resolveCountsTowardRestWeek(
       if (!(error instanceof NoRuleResolves)) throw error
     }
   }
+  return countsTowardRestWeekForKind(type.kind, parameters, type.counts_toward_rest_week)
+}
+
+/** Existing kinds retain the immutable rule defaults; `other` uses its own type column. */
+export function countsTowardRestWeekForKind(
+  kind: LeaveTypeDbRow['kind'],
+  parameters: Record<string, unknown> | null,
+  typeValue: boolean,
+): boolean {
   const byType = parameters?.['counts_toward_rest_week_by_type']
-  if (byType && typeof byType === 'object') {
-    const value = (byType as Record<string, unknown>)[type.code.toLowerCase()]
+  if (kind !== 'other' && byType && typeof byType === 'object') {
+    const value = (byType as Record<string, unknown>)[kind]
     if (typeof value === 'boolean') return value
   }
-  return type.counts_toward_rest_week
+  return typeValue
 }
 
 export function createLeaveRequestService(): LeaveRequestService {

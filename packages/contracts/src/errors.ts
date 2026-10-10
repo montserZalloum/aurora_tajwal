@@ -169,6 +169,10 @@ export const DOMAIN_ERROR_CODES = {
    * shape. Before PD-571 the raw `23505` reached A-6 as the generic server error.
    */
   LookupCodeExists: 'LookupCodeExists',
+  /** A leave type kind already belongs to another live type in the legal entity. 409. */
+  LeaveTypeKindExists: 'LeaveTypeKindExists',
+  /** A normalized Arabic leave type name already belongs to another live type. 409. */
+  LeaveTypeNameExists: 'LeaveTypeNameExists',
   /** A new reference to an archived lookup row. 409 — the row stays, the reference does not. */
   ArchivedReference: 'ArchivedReference',
   /**

@@ -646,8 +646,8 @@ describe('PD-673 R13 · the roster_required charge is المطلوب, not attend
     // on a day the projection actually counts as work. The `leave_type` is created here
     // because the world fixture seeds a person and a contract but no leave types.
     await ownerPool().query(
-      `INSERT INTO leave_type (id, code, name_ar, counts_toward_rest_week, annual_entitlement_days, carries_over, expires_with_contract_year)
-       VALUES ('r13-leave-type', 'r13', 'إجازة Witness', true, 14, false, false)
+      `INSERT INTO leave_type (id, kind, name_ar, counts_toward_rest_week, annual_entitlement_days, carries_over, expires_with_contract_year)
+       VALUES ('r13-leave-type', 'other', 'إجازة Witness', true, 14, false, false)
        ON CONFLICT (id) DO NOTHING`,
     )
     await ownerPool().query(

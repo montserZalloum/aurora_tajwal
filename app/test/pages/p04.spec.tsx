@@ -896,7 +896,7 @@ describe('P-4 shows the leave type on a leave_pay line (PD-433)', () => {
   const LEAVE_TYPE_ANNUAL: LeaveTypeRow = {
     id: LEAVE_TYPE_ID,
     legal_entity_id: 'TAJWAL',
-    code: 'annual',
+    kind: 'annual',
     name_ar: LEAVE_TYPE_NAME,
     annual_entitlement_days: '14.00',
     accrual_rule: 'monthly_pro_rata',

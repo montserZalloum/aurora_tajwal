@@ -58,7 +58,7 @@ type RequestRow = {
 
 type TypeRow = {
   id: string
-  code: string
+  kind: string
   annual_entitlement_days: string
   direct_grant: boolean
 }
@@ -161,7 +161,7 @@ async function tierPctFor(
   return await leaveDayPayPercentage(appPool(), {
     tierApplied: request.tier_applied,
     leaveTypeId: type.id,
-    typeCode: type.code,
+    typeKind: type.kind,
     policyParameters: policy.parameters,
     dayIndex: index,
   })
@@ -191,7 +191,7 @@ export function createLeavePayCalculator(): LeavePayCalculator {
       }
 
       const { rows: typeRows } = await appPool().query<TypeRow>(
-        `SELECT id, code, annual_entitlement_days::text AS annual_entitlement_days, direct_grant
+        `SELECT id, kind, annual_entitlement_days::text AS annual_entitlement_days, direct_grant
            FROM leave_type WHERE id = $1`,
         [request.leave_type_id],
       )

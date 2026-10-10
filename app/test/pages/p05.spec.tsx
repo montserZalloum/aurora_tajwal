@@ -89,7 +89,7 @@ const PERSON_ROW: PersonListRow = {
 const SICK_TYPE: LeaveTypeRow = {
   id: SICK_TYPE_ID,
   legal_entity_id: 'TAJWAL',
-  code: 'SICK-T',
+  kind: 'sick',
   name_ar: 'إجازة مرضية اختبارية',
   annual_entitlement_days: '14.00',
   accrual_rule: 'monthly_pro_rata',

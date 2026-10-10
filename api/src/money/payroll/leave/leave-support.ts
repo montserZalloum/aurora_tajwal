@@ -59,7 +59,7 @@ export function isoDate(value: unknown): string | null {
 export type LeaveTypeDbRow = {
   id: string
   legal_entity_id: string
-  code: string
+  kind: 'annual' | 'sick' | 'bereavement' | 'unpaid' | 'other'
   name_ar: string
   annual_entitlement_days: string
   accrual_rule: LeaveAccrualRule
@@ -77,7 +77,7 @@ export function mapLeaveTypeRow(row: LeaveTypeDbRow): LeaveTypeRow {
   return {
     id: row.id,
     legal_entity_id: row.legal_entity_id,
-    code: row.code,
+    kind: row.kind,
     name_ar: row.name_ar,
     annual_entitlement_days: row.annual_entitlement_days,
     accrual_rule: row.accrual_rule,

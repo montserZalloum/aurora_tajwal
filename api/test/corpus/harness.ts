@@ -1287,7 +1287,7 @@ export type CorpusRun = {
   failure?: string
 }
 
-/** `leaveColumnKindOf`'s kind to `seedLeaveTypesFixture`'s `leave_type.code` (PD-433). */
+/** Corpus column keys use the uppercased semantic leave kind (PD-433). */
 const LEAVE_KIND_TO_CODE: Record<'sick' | 'annual', string> = { sick: 'SICK', annual: 'ANNUAL' }
 
 /**
@@ -1306,17 +1306,17 @@ export async function collectRunLines(
 ): Promise<{ lines: CorpusRunLine[]; notes: string[] }> {
   const [{ rows: sums }, { rows: slips }, { rows: nets }, { rows: slipTotals }, { rows: lineCounts }] = await Promise.all([
     ownerPool().query<{ person_id: string; line_type: string; leave_code: string | null; total: string; seconds: string }>(
-      // PD-433: a `leave_pay` row's leave_type_id joins to its leave_type.code (SICK /
+      // PD-433: a `leave_pay` row's leave_type_id joins to its leave_type.kind (SICK /
       // ANNUAL / …), grouped in ADDITION to (person, line_type) so a person carrying BOTH
       // types in one month keeps two Σ, not one folded row (0519).
-      `SELECT p.person_id, l.line_type, lt.code AS leave_code,
+      `SELECT p.person_id, l.line_type, upper(lt.kind) AS leave_code,
               COALESCE(SUM(l.exact_amount), 0)::text AS total,
               COALESCE(SUM(l.quantity_seconds), 0)::text AS seconds
          FROM payslip_line l
          JOIN payslip p ON p.id = l.payslip_id
          LEFT JOIN leave_type lt ON lt.id = l.leave_type_id
         WHERE p.payroll_run_id = $1
-        GROUP BY p.person_id, l.line_type, lt.code`,
+        GROUP BY p.person_id, l.line_type, lt.kind`,
       [runId],
     ),
     ownerPool().query<{ person_id: string; halt_reason: string | null }>(
@@ -1357,16 +1357,16 @@ export async function collectRunLines(
   ])
   const sumByKey = new Map<string, string>()
   const secondsByKey = new Map<string, string>()
-  // PD-433: a `leave_pay` row's Σ is split further by leave_type code — kept in its own
+  // PD-433: a `leave_pay` row's Σ is split further by leave kind — kept in its own
   // maps, keyed `person|CODE`, so it never collides with `sumByKey`/`secondsByKey`'s
   // `person|line_type` key (a person with two leave types would otherwise overwrite one
   // Σ with the other under the single `leave_pay` key).
-  const leaveSumByCode = new Map<string, string>()
-  const leaveSecondsByCode = new Map<string, string>()
+  const leaveSumByKind = new Map<string, string>()
+  const leaveSecondsByKind = new Map<string, string>()
   for (const row of sums) {
     if (row.line_type === 'leave_pay' && row.leave_code) {
-      leaveSumByCode.set(`${row.person_id}|${row.leave_code}`, row.total)
-      leaveSecondsByCode.set(`${row.person_id}|${row.leave_code}`, row.seconds)
+      leaveSumByKind.set(`${row.person_id}|${row.leave_code}`, row.total)
+      leaveSecondsByKind.set(`${row.person_id}|${row.leave_code}`, row.seconds)
       continue
     }
     sumByKey.set(`${row.person_id}|${row.line_type}`, row.total)
@@ -1396,8 +1396,8 @@ export async function collectRunLines(
   const notedNoSlip = new Set<string>()
   // PD-433 supersedes PD-408 ruling 2 / PD-416 ruling 2: the file's four leave columns
   // split SICK from ANNUAL, per unit window, and the engine's `leave_pay` lines now carry
-  // `leave_type_id` (0519) — so the Σ per column is read straight off `leaveSumByCode` /
-  // `leaveSecondsByCode` below, keyed by the request's own leave_type code, instead of
+  // `leave_type_id` (0519) — so the Σ per column is read straight off `leaveSumByKind` /
+  // `leaveSecondsByKind` below, keyed by the request's own leave kind, instead of
   // inferring «which type this person seeded a ledger for» from the corpus fixture input.
   // A person with BOTH types in one month (golden يوسف زعل حسين أبو نوير) is no longer an
   // unsplittable case (PD-412's limitation, closed by PD-433 / P5-FIX-21).
@@ -1465,8 +1465,8 @@ export async function collectRunLines(
       const leaveKey = `${month.person.id}|${LEAVE_KIND_TO_CODE[leaveKind]}`
       amount =
         measure === 'hours'
-          ? new Dec(leaveSecondsByCode.get(leaveKey) ?? '0').div(3600).toString()
-          : leaveSumByCode.get(leaveKey) ?? '0'
+          ? new Dec(leaveSecondsByKind.get(leaveKey) ?? '0').div(3600).toString()
+          : leaveSumByKind.get(leaveKey) ?? '0'
     } else if (lineType === 'gross' || lineType === 'net') {
       const totals = slipTotalsByPerson.get(month.person.id)
       amount = (lineType === 'gross' ? totals?.gross : totals?.net) ?? '0'
