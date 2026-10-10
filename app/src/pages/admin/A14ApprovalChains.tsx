@@ -5,7 +5,7 @@ import {
   useApprovalChainEditorOptions,
   useApprovalChainPreview,
   useApprovalChains,
-  useClientChainCoverage,
+  useChainCoverage,
   useCreateApprovalChain,
   useForkApprovalChain,
 } from '../../api/approval-routing'
@@ -73,7 +73,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const canReadStats = me.data?.permissions.includes('workflow.approval.read') === true
   const optionsQuery = useApprovalChainEditorOptions(canRead)
   const options = optionsQuery.data
-  const coverageQuery = useClientChainCoverage(canRead)
+  const coverageQuery = useChainCoverage(canRead)
   const [clientId, setClientId] = useState('')
   const [selectedVersionId, setSelectedVersionId] = useState('')
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -102,7 +102,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const statsQuery = useApprovalStats(undefined, { enabled: canReadStats && selectedVersion !== null })
   const previewInput = useMemo<ApprovalChainPreviewInput | null>(() => {
     if (!dialogOpen || !clientId || stations.length < 2 || stations.some((station) => !station.role_id)) return null
-    return { client_id: clientId, stations: stations.map(({ role_id, station_kind, required }) => ({ role_id, station_kind, required })) }
+    return { scope_kind: 'client', scope_ref: clientId, stations: stations.map(({ role_id, station_kind, required }) => ({ role_id, station_kind, required })) }
   }, [clientId, dialogOpen, stations])
   useEffect(() => {
     setPreviewReady(false)
@@ -328,10 +328,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Card title="عملاء بلا سلسلة سارية" bodyClass="space-y-2">
           {(coverageQuery.data?.rows ?? []).length === 0 && !coverageQuery.isPending && <p className="text-sm text-slate-500">كل العملاء لديهم سلسلة سارية.</p>}
           {(coverageQuery.data?.rows ?? []).map((row) => (
-            <div key={row.client_id} data-testid={TESTIDS.a14.coverageRow} data-row-key={row.client_id} className="flex items-center justify-between gap-2 rounded border border-slate-200 p-2">
+            <div key={row.department_id} data-testid={TESTIDS.a14.coverageRow} data-row-key={row.department_id} className="flex items-center justify-between gap-2 rounded border border-slate-200 p-2">
               <div>
                 <div className="text-sm font-semibold">{row.client_name_ar}</div>
-                <div className="text-xs text-amber-700">{row.reason === 'missing' ? 'لا توجد سلسلة سارية' : `تنتهي في ${row.valid_to ? fmtDate(row.valid_to) : '—'}`}</div>
+                <div className="text-xs text-amber-700">{row.reason === 'missing' ? 'لا توجد سلسلة سارية' : row.reason === 'invalid' ? 'السلسلة المطبّقة غير صالحة' : `تنتهي في ${row.valid_to ? fmtDate(row.valid_to) : '—'}`}</div>
               </div>
               {canUpdate && <Button data-testid={TESTIDS.a14.createForClient} className="px-2 py-1 text-[11px]" variant="secondary" onClick={() => openCreate(row.client_id)}>إنشاء سلسلة</Button>}
             </div>

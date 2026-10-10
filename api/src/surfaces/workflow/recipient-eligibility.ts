@@ -11,14 +11,17 @@ export type SheetRecipientScope = {
   legalEntityId: string
 }
 
-export type ClientRecipientScope = {
+/** The departments a chain governs today (PD-720 §5). A holder counts when a data scope covers any
+ *  one of them, and the client is the chain's own client (its external links are per client). */
+export type DepartmentsRecipientScope = {
   clientId: string
   legalEntityId: string
+  departmentIds: readonly string[]
 }
 
 export type RecipientScope =
   | { kind: 'sheet'; value: SheetRecipientScope }
-  | { kind: 'client'; value: ClientRecipientScope }
+  | { kind: 'departments'; value: DepartmentsRecipientScope }
 
 const SHEET_SCOPE_PREDICATE = `(
   (ds.scope_kind = 'department' AND ds.scope_ref = $3)
@@ -27,21 +30,20 @@ const SHEET_SCOPE_PREDICATE = `(
   OR (ds.scope_kind = 'legal_entity' AND ds.scope_ref = $6)
 )`
 
-const CLIENT_SCOPE_PREDICATE = `(
-  ($3::text IS NULL AND $4::text IS NULL)
-  AND ((ds.scope_kind = 'client' AND ds.scope_ref = $5)
-  OR (ds.scope_kind = 'legal_entity' AND ds.scope_ref = $6)
-  OR (ds.scope_kind = 'site' AND EXISTS (
-    SELECT 1 FROM site scoped_site
-     WHERE scoped_site.id = ds.scope_ref AND scoped_site.client_id = $5
-  ))
-  OR (ds.scope_kind = 'department' AND EXISTS (
+const DEPARTMENTS_SCOPE_PREDICATE = `(
+  EXISTS (
     SELECT 1
-      FROM department scoped_department
-      JOIN site scoped_site ON scoped_site.id = scoped_department.site_id
-     WHERE scoped_department.id = ds.scope_ref AND scoped_site.client_id = $5
-  ))
+      FROM department governed_department
+      JOIN site governed_site ON governed_site.id = governed_department.site_id
+     WHERE governed_department.id = ANY($3::text[])
+       AND governed_site.client_id = $4
+       AND (
+         (ds.scope_kind = 'department' AND ds.scope_ref = governed_department.id)
+         OR (ds.scope_kind = 'site' AND ds.scope_ref = governed_site.id)
+         OR (ds.scope_kind = 'client' AND ds.scope_ref = governed_site.client_id)
+       )
   )
+  OR (ds.scope_kind = 'legal_entity' AND ds.scope_ref = $6)
 )`
 
 async function eligibleRecipients(
@@ -52,7 +54,11 @@ async function eligibleRecipients(
 ): Promise<string[]> {
   const day = today()
   const value = scope.value
-  const sheetScope = scope.kind === 'sheet' ? scope.value : null
+  // Both kinds bind the same nine parameters, and every one is named by the predicate: pg rejects an
+  // unnamed bind and an unbound name alike. $3 is the sheet's department or the governed department ids.
+  const params = scope.kind === 'sheet'
+    ? [roleId, day, scope.value.departmentId, scope.value.siteId, value.clientId, value.legalEntityId, businessDateStart(day), realm ?? null, value.legalEntityId]
+    : [roleId, day, [...scope.value.departmentIds], value.clientId, value.clientId, value.legalEntityId, businessDateStart(day), realm ?? null, value.legalEntityId]
   const { rows } = await runner.query<{ user_account_id: string }>(
     `SELECT DISTINCT ur.user_account_id
        FROM user_role ur
@@ -69,18 +75,8 @@ async function eligibleRecipients(
         -- Amman due date has passed is already ineligible to act or receive a notice.
         AND (ua.realm <> 'external' OR (l.client_id = $5 AND l.offboarded_at IS NULL
           AND (l.reverify_due_at IS NULL OR l.reverify_due_at >= $7::timestamptz)))
-        AND ${scope.kind === 'sheet' ? SHEET_SCOPE_PREDICATE : CLIENT_SCOPE_PREDICATE}`,
-    [
-      roleId,
-      day,
-      sheetScope?.departmentId ?? null,
-      sheetScope?.siteId ?? null,
-      value.clientId,
-      value.legalEntityId,
-      businessDateStart(day),
-      realm ?? null,
-      value.legalEntityId,
-    ],
+        AND ${scope.kind === 'sheet' ? SHEET_SCOPE_PREDICATE : DEPARTMENTS_SCOPE_PREDICATE}`,
+    params,
   )
   return rows.map((row) => row.user_account_id)
 }
@@ -97,16 +93,8 @@ export function recipientsForRoleWithinScope(
   return eligibleRecipients(runner, roleId, { kind: 'sheet', value: scope }, realm)
 }
 
-/** Active, linked holders with any live data scope inside this client's boundary. */
-export function recipientsForRoleForClient(
-  runner: Queryable,
-  roleId: string,
-  scope: ClientRecipientScope,
-): Promise<string[]> {
-  return eligibleRecipients(runner, roleId, { kind: 'client', value: scope }, 'external')
-}
-
-/** Return the configured client-rep station IDs with no eligible external holder. */
+/** Return the configured client-rep station IDs with no eligible external holder. A departments
+ *  scope with no departments governed today has nothing to staff, so it returns none. */
 export async function unstaffedClientRepStationIds(
   runner: Queryable,
   stations: ReadonlyArray<{ stationId: string; role_id: string; station_kind: StationKind }>,
@@ -114,12 +102,11 @@ export async function unstaffedClientRepStationIds(
 ): Promise<string[]> {
   const clientStations = stations.filter((station) => station.station_kind === 'client_rep')
   if (clientStations.length === 0) return []
+  if (scope.kind === 'departments' && scope.value.departmentIds.length === 0) return []
 
   const roleIds = [...new Set(clientStations.map((station) => station.role_id))]
   const eligibleRoles = await Promise.all(roleIds.map(async (roleId) => {
-    const recipients = scope.kind === 'sheet'
-      ? await recipientsForRoleWithinScope(runner, roleId, scope.value, 'external')
-      : await recipientsForRoleForClient(runner, roleId, scope.value)
+    const recipients = await eligibleRecipients(runner, roleId, scope, 'external')
     return recipients.length > 0 ? roleId : null
   }))
   const eligibleRoleIds = new Set(eligibleRoles.filter((roleId): roleId is string => roleId !== null))

@@ -8,8 +8,8 @@ import {
   approvalChainPreviewResponseSchema,
   approvalChainsResponseSchema,
   approvalStatsResponseSchema,
-  clientChainCoverageQuerySchema,
-  clientChainCoverageResponseSchema,
+  chainCoverageQuerySchema,
+  chainCoverageResponseSchema,
   chainsQuerySchema,
   createApprovalChainSchema,
   updateApprovalChainSchema,
@@ -73,6 +73,12 @@ function chain(id: string, validFrom: string, roles: string[], warnings: Approva
     valid_to: null,
     created_by: '01USER00000000000000P5A14',
     created_at: `${validFrom}T08:00:00.000Z`,
+    scope_name_ar: 'عميل الاختبار',
+    client_id: CLIENT_ID,
+    client_name_ar: 'عميل الاختبار',
+    site_id: null,
+    site_name_ar: null,
+    governed_department_count: 1,
     warnings,
     stations: roles.map((roleId, index) => stationRow(
       `01STATION0000000000P5${String(index + 1)}A14`, id, index + 1, roleId, kinds[index]!,
@@ -88,6 +94,8 @@ function withStations(input: CreateApprovalChainInput, id: string): ApprovalChai
     id, legal_entity_id: ENTITY_ID, scope_kind: 'client', scope_ref: input.scope_ref,
     name_ar: input.name_ar, valid_from: input.valid_from, valid_to: null,
     created_by: '01USER00000000000000P5A14', created_at: `${input.valid_from}T08:00:00.000Z`, warnings: [],
+    scope_name_ar: 'عميل الاختبار', client_id: CLIENT_ID, client_name_ar: 'عميل الاختبار', site_id: null, site_name_ar: null,
+    governed_department_count: 1,
     stations: input.stations.map((station, index) => ({
       ...stationRow(`01STATION0000000000P5${String(index + 1)}A16`, id, station.sequence, station.role_id, station.station_kind),
       required: station.required,
@@ -128,7 +136,7 @@ function installMock(permissions = me.permissions, fieldErrors = false, unstaffe
     const query = Object.fromEntries(parsedUrl.searchParams.entries())
     let valid = true
     if (method === 'GET' && parsedUrl.pathname === '/api/approval-chains') valid = chainsQuerySchema.safeParse(query).success
-    if (method === 'GET' && parsedUrl.pathname === '/api/approval-chains/coverage') valid = clientChainCoverageQuerySchema.safeParse(query).success
+    if (method === 'GET' && parsedUrl.pathname === '/api/approval-chains/coverage') valid = chainCoverageQuerySchema.safeParse(query).success
     if (method === 'POST' && parsedUrl.pathname === '/api/approval-chains') valid = createApprovalChainSchema.safeParse(body).success
     if (method === 'POST' && parsedUrl.pathname === '/api/approval-chains/preview') valid = approvalChainPreviewSchema.safeParse(body).success
     if (method === 'PUT' && /^\/api\/approval-chains\/[^/]+$/.test(parsedUrl.pathname)) valid = updateApprovalChainSchema.safeParse(body).success
@@ -144,7 +152,7 @@ function installMock(permissions = me.permissions, fieldErrors = false, unstaffe
     else if (method === 'GET' && parsedUrl.pathname === '/api/approval-chains/editor-options') response = approvalChainEditorOptionsSchema.parse({
       clients: [{ id: CLIENT_ID, name_ar: 'عميل لديه إصدارات' }, { id: MISSING_CLIENT_ID, name_ar: 'عميل بلا سلسلة' }], roles: roleRows,
     })
-    else if (method === 'GET' && parsedUrl.pathname === '/api/approval-chains/coverage') response = clientChainCoverageResponseSchema.parse({ rows: [{ client_id: MISSING_CLIENT_ID, client_name_ar: 'عميل بلا سلسلة', reason: 'missing', chain_id: null, valid_to: null }] })
+    else if (method === 'GET' && parsedUrl.pathname === '/api/approval-chains/coverage') response = chainCoverageResponseSchema.parse({ rows: [{ department_id: '01DEPT0000000000000P5A15', department_name_ar: 'قسم بلا سلسلة', site_id: '01SITE00000000000000P5A15', site_name_ar: 'موقع', client_id: MISSING_CLIENT_ID, client_name_ar: 'عميل بلا سلسلة', reason: 'missing', chain_id: null, chain_scope_kind: null, valid_to: null }] })
     else if (method === 'GET' && parsedUrl.pathname === '/api/approvals/stats') response = approvalStatsResponseSchema.parse({ stations: [], departments: [] })
     else if (method === 'POST' && parsedUrl.pathname === '/api/approval-chains/preview') response = approvalChainPreviewResponseSchema.parse({ warnings: ['single_person_chain'] })
     else if (method === 'GET' && parsedUrl.pathname === '/api/approval-chains') {

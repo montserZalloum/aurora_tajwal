@@ -39,7 +39,7 @@ import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { withTransaction, type Tx } from '../../platform/db/tx.js'
 import { businessDateStart, humanDate, today } from '../../platform/time.js'
-import { loadStationById, loadStationsForChain } from './chain.service.js'
+import { loadChainRef, loadStationById, loadStationsForChain } from './chain.service.js'
 import type { ActorContext, ApprovalService } from './index.js'
 import { allowedNext } from './state-machine.js'
 import { createNotificationRouter } from './notifications.factories.js'
@@ -1830,6 +1830,10 @@ export function createPgApprovalService(): ApprovalService {
         let submittedByName: string | null = null
         let stations: ApprovalStationRow[] = []
         let chainUnavailable = false
+        // The effective chain of an open sheet with no live instance (PD-720 §5): resolved, or named
+        // by its invalid refusal. Null when no level has a chain.
+        let effectiveChainId: string | null = null
+        let invalidChainId: string | null = null
         if (instance) {
           let currentPathActionId: string | null = null
           path = await loadApprovalPath(tx, instance.id)
@@ -2004,6 +2008,7 @@ export function createPgApprovalService(): ApprovalService {
               departmentId: sheet.department_id,
               entryDate: sheet.sheet_date,
             }, tx)
+            effectiveChainId = resolved.chain.id
             stations = resolved.stations
             chainStations = await loadApprovalPathStations(tx, resolved.chain.id)
             const origin = stations.find((station) => station.station_kind === 'preparer')
@@ -2014,6 +2019,8 @@ export function createPgApprovalService(): ApprovalService {
           } catch (error) {
             if (!(error instanceof DomainError) || error.code !== DOMAIN_ERROR_CODES.ChainNotResolved) throw error
             chainUnavailable = true
+            const refusedChainId = error.details?.['chain_id']
+            if (error.details?.['reason'] === 'invalid' && typeof refusedChainId === 'string') invalidChainId = refusedChainId
           }
         }
         const state: DailySheetApprovalResponse['state'] = instance
@@ -2079,6 +2086,14 @@ export function createPgApprovalService(): ApprovalService {
             },
           },
         )
+        // PD-720 §2: a live instance is described by its pinned chain, and only an open sheet with no
+        // live instance by today's effective chain for its date. A superseded instance is not live, so
+        // it keeps reporting `missing` as it always has.
+        const chainId = instance ? instance.chain_id : effectiveChainId ?? invalidChainId
+        const chainStatus: DailySheetApprovalResponse['chain_status'] = instance
+          ? instance.state === 'superseded' ? 'missing' : 'available'
+          : effectiveChainId !== null ? 'available' : invalidChainId !== null ? 'invalid' : 'missing'
+        const chainRef = chainId === null ? undefined : await loadChainRef(tx, sheet.legal_entity_id, chainId)
         return {
           daily_sheet_id: sheet.id,
           legal_entity_id: sheet.legal_entity_id,
@@ -2093,8 +2108,11 @@ export function createPgApprovalService(): ApprovalService {
           instance_id: instance?.id ?? null,
           cycle: instance?.cycle ?? null,
           state,
-          chain_status: instance?.state === 'superseded' ? 'missing' : instance || chainStations.length > 0 ? 'available' : 'missing',
-          chain_id: instance?.chain_id ?? (chainStations.length > 0 ? stations[0]?.chain_id ?? null : null),
+          chain_status: chainStatus,
+          chain_id: chainId,
+          chain_scope_kind: chainRef?.scope_kind ?? null,
+          chain_name_ar: chainRef?.name_ar ?? null,
+          chain_scope_name_ar: chainRef?.scope_name_ar ?? null,
           chain_stations: chainStations,
           unstaffed_client_station_ids: unstaffedClientStations,
           current_station_id: instance?.current_station_id ?? null,

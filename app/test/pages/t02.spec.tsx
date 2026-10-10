@@ -354,6 +354,9 @@ const DAILY_SHEET_APPROVAL: DailySheetApprovalResponse = {
   state: 'unsigned',
   chain_status: 'available',
   chain_id: '01CHAIN00000000000000T2TEST',
+  chain_scope_kind: 'client',
+  chain_name_ar: 'سلسلة اعتماد العميل',
+  chain_scope_name_ar: 'العميل',
   unstaffed_client_station_ids: [],
   chain_stations: [
     { station_id: PREPARER_STATION_ID, role_id: PREPARER_ROLE_ID, role_name_ar: 'المُعِدّ', station_kind: 'preparer', required: true, allows_dual: false, sequence: 1, turnaround_sla_hours: null },

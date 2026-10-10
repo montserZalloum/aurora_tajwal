@@ -15,8 +15,10 @@ import {
   approvalInboxResponseSchema,
   batchResponseSchema,
   batchSchema,
-  clientChainCoverageQuerySchema,
-  clientChainCoverageResponseSchema,
+  approvalChainTreeQuerySchema,
+  approvalChainTreeResponseSchema,
+  chainCoverageQuerySchema,
+  chainCoverageResponseSchema,
   clientDepartmentsQuerySchema,
   clientDepartmentsResponseSchema,
   clientSheetDailyQuerySchema,
@@ -53,7 +55,8 @@ import {
   type ApprovalInboxResponse,
   type BatchInput,
   type BatchResponse,
-  type ClientChainCoverageResponse,
+  type ApprovalChainTreeResponse,
+  type ChainCoverageResponse,
   type CreateApprovalChainInput,
   type DailySheetApprovalResponse,
   type DailySheetReadinessResponse,
@@ -79,6 +82,7 @@ const keys = {
   chains: (clientId: string | undefined, page: number, limit: number) => ['approval-routing', 'chains', clientId ?? null, page, limit] as const,
   editorOptions: ['approval-routing', 'editor-options'] as const,
   coverage: ['approval-routing', 'coverage'] as const,
+  tree: (clientId: string | undefined, date: string | undefined) => ['approval-routing', 'chain-tree', clientId ?? null, date ?? null] as const,
   reasons: ['approval-routing', 'reasons'] as const,
   unsignedDays: (departmentId: string | undefined, throughDate: string | undefined) => ['approval-routing', 'unsigned-days', departmentId ?? null, throughDate ?? null] as const,
   readiness: (departmentId: string | undefined, date: string) => ['approval-routing', 'daily-sheet-readiness', departmentId ?? null, date] as const,
@@ -209,13 +213,24 @@ export function useApprovalChainPreview(
   }, client)
 }
 
-export function useClientChainCoverage(enabled: boolean): UseQueryResult<ClientChainCoverageResponse, ApiError> {
+export function useChainCoverage(enabled: boolean): UseQueryResult<ChainCoverageResponse, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = clientChainCoverageQuerySchema.parse({ ending_within_days: 365 })
+  const query = chainCoverageQuerySchema.parse({ ending_within_days: 365 })
   return useQuery({
     queryKey: keys.coverage,
-    queryFn: async () => clientChainCoverageResponseSchema.parse(await api.get<unknown>(`/approval-chains/coverage?${searchParams(query)}`)),
+    queryFn: async () => chainCoverageResponseSchema.parse(await api.get<unknown>(`/approval-chains/coverage?${searchParams(query)}`)),
     enabled: hasProvider && enabled,
+  }, client)
+}
+
+/** One client's inheritance tree on a day (PD-720 §5). The day defaults to today on the server. */
+export function useApprovalChainTree(clientId: string | undefined, date: string | undefined): UseQueryResult<ApprovalChainTreeResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = clientId === undefined ? null : approvalChainTreeQuerySchema.parse({ client_id: clientId, date })
+  return useQuery({
+    queryKey: keys.tree(clientId, date),
+    queryFn: async () => approvalChainTreeResponseSchema.parse(await api.get<unknown>(`/approval-chains/tree?${searchParams(query ?? {})}`)),
+    enabled: hasProvider && query !== null,
   }, client)
 }
 

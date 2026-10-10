@@ -1,8 +1,10 @@
 import type {
   ActInput,
   ApprovalChainsResponse,
-  ClientChainCoverageQuery,
-  ClientChainCoverageResponse,
+  ChainCoverageQuery,
+  ChainCoverageResponse,
+  ApprovalChainTreeQuery,
+  ApprovalChainTreeResponse,
   ClosePoliciesResponse,
   ActResponse,
   ApprovalChainWithStations,
@@ -89,10 +91,15 @@ export interface ChainService {
   /** `GET /approval-chains?scope_kind=&scope_ref=` (spec §4), scoped by the trusted caller entity. */
   list(query: ChainsQuery, legalEntityId: string): Promise<ApprovalChainsResponse>
 
-  /** A-14 configuration blocker panel: clients with a missing or near-expiry chain. */
-  clientCoverage(query: ClientChainCoverageQuery, legalEntityId: string): Promise<ClientChainCoverageResponse>
+  /** A-14 configuration blocker panel (PD-720 §5): departments whose effective chain today is
+   *  missing or invalid, or ends soon with nothing valid to fall back to. */
+  chainCoverage(query: ChainCoverageQuery, legalEntityId: string): Promise<ChainCoverageResponse>
 
-  /** A-14's read-only, draft-based single-person warning preview. */
+  /** The client's inheritance tree on a day (PD-720 §5); null when the client is not in the entity. */
+  tree(query: ApprovalChainTreeQuery, legalEntityId: string): Promise<ApprovalChainTreeResponse | null>
+
+  /** A-14's read-only, draft-based single-person warning preview over the departments a draft at
+   *  one scope would govern (PD-720 §5). Null when the scope is not a live one in the entity. */
   preview(input: ApprovalChainPreviewInput, legalEntityId: string): Promise<ApprovalChainPreviewResponse | null>
 
   /** One chain with its stations, ordered by `sequence` — the order §2.1's engine walks. */

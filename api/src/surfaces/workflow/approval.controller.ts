@@ -4,7 +4,8 @@ import {
   actSchema,
   batchSchema,
   chainsQuerySchema,
-  clientChainCoverageQuerySchema,
+  chainCoverageQuerySchema,
+  approvalChainTreeQuerySchema,
   historyQuerySchema,
   createApprovalChainSchema,
   endApprovalChainSchema,
@@ -33,8 +34,10 @@ import {
   type BatchInput,
   type BatchResponse,
   type ChainsQuery,
-  type ClientChainCoverageQuery,
-  type ClientChainCoverageResponse,
+  type ChainCoverageQuery,
+  type ChainCoverageResponse,
+  type ApprovalChainTreeQuery,
+  type ApprovalChainTreeResponse,
   type CreateApprovalChainInput,
   type EndApprovalChainInput,
   type HistoryResponse,
@@ -161,7 +164,7 @@ export class ApprovalController {
     @Req() req: HttpRequest,
   ): Promise<ApprovalChainPreviewResponse> {
     const preview = await createChainService().preview(body, requestScope(req).principal.legalEntityId)
-    if (!preview) throw new NotFoundException(`client ${body.client_id} does not exist`)
+    if (!preview) throw new NotFoundException(`${body.scope_kind} ${body.scope_ref} does not exist`)
     return preview
   }
 
@@ -173,11 +176,22 @@ export class ApprovalController {
 
   @RequirePermission('workflow.approval_chain.read')
   @Get('approval-chains/coverage')
-  async clientCoverage(
-    @Query(zodBody(clientChainCoverageQuerySchema)) query: ClientChainCoverageQuery,
+  async chainCoverage(
+    @Query(zodBody(chainCoverageQuerySchema)) query: ChainCoverageQuery,
     @Req() req: HttpRequest,
-  ): Promise<ClientChainCoverageResponse> {
-    return createChainService().clientCoverage(query, requestScope(req).principal.legalEntityId)
+  ): Promise<ChainCoverageResponse> {
+    return createChainService().chainCoverage(query, requestScope(req).principal.legalEntityId)
+  }
+
+  @RequirePermission('workflow.approval_chain.read')
+  @Get('approval-chains/tree')
+  async tree(
+    @Query(zodBody(approvalChainTreeQuerySchema)) query: ApprovalChainTreeQuery,
+    @Req() req: HttpRequest,
+  ): Promise<ApprovalChainTreeResponse> {
+    const tree = await createChainService().tree(query, requestScope(req).principal.legalEntityId)
+    if (!tree) throw new NotFoundException(`client ${query.client_id} does not exist`)
+    return tree
   }
 
   @RequirePermission('workflow.approval.read', 'portals.client.view')
