@@ -71,6 +71,7 @@ export type AuditAction =
   | 'acknowledge'
   | 'retire'
   | 'rebase'
+  | 'delete'
 
 export type AuditEvent = {
   id: string

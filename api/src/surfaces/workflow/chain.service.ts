@@ -13,6 +13,7 @@ import {
   type ClientChainCoverageQuery,
   type ClientChainCoverageResponse,
   type CreateApprovalChainInput,
+  type EndApprovalChainInput,
   type FieldError,
   type StationGate,
   type StationKind,
@@ -269,13 +270,13 @@ function chainOverlapError(standingChainId: string | undefined): DomainError {
     code: DOMAIN_ERROR_CODES.ValidationFailed,
     status: 422,
     messageAr: 'فشل التحقق من صحة الطلب',
-    messageEn: 'the client already has an approval chain for part of this validity period',
+    messageEn: 'the scope already has an approval chain for part of this validity period',
     details: {
       fields: [fieldError(
         'valid_from',
         'overlap',
-        'the requested validity period overlaps an existing chain for this client',
-        'تتداخل فترة السريان مع سلسلة اعتماد قائمة لهذا العميل',
+        'the requested validity period overlaps an existing chain for this scope',
+        'تتداخل فترة السريان مع سلسلة اعتماد قائمة لنفس النطاق',
       )],
       standing_chain_id: standingChainId ?? null,
     },
@@ -377,8 +378,10 @@ async function chainWarnings(
   return rows[0]?.warning ? ['single_person_chain'] : []
 }
 
+const ATTENDANCE_SCOPE_KINDS: readonly string[] = ['client', 'site', 'department']
+
+/** Station rules, the same at every level (PD-720 §1). */
 function validityErrors(
-  scopeKind: string,
   scopeRef: string,
   stations: ReadonlyArray<{
     sequence: number
@@ -388,10 +391,7 @@ function validityErrors(
   }>,
 ): FieldError[] {
   const errors: FieldError[] = []
-  if (scopeKind !== 'client') {
-    errors.push(fieldError('scope_kind', 'client_scope_required', 'attendance chains must be client-scoped', 'يجب أن تكون سلسلة الحضور خاصة بعميل'))
-  }
-  if (!scopeRef) errors.push(fieldError('scope_ref', 'required', 'client id is required', 'العميل مطلوب'))
+  if (!scopeRef) errors.push(fieldError('scope_ref', 'required', 'scope id is required', 'النطاق مطلوب'))
   if (stations.length < 2) {
     errors.push(fieldError('stations', 'min', 'a chain needs at least two stations', 'يجب أن تتضمن السلسلة محطتين على الأقل'))
     return errors
@@ -419,7 +419,52 @@ function validityErrors(
   return errors
 }
 
-async function validateClientChain(
+/**
+ * The scope a chain names must exist in the caller's legal entity and be live: a client or
+ * site not archived, a department not closed on `validFrom` (the chain's first day). The
+ * reference is not a foreign key (`scope_ref` is polymorphic), so it is checked here at save
+ * and at resolve. PD-720 §4.
+ */
+async function scopeRefErrors(
+  runner: Queryable,
+  legalEntityId: string,
+  scopeKind: string,
+  scopeRef: string,
+  validFrom: string | undefined,
+): Promise<FieldError[]> {
+  if (!ATTENDANCE_SCOPE_KINDS.includes(scopeKind)) {
+    return [fieldError('scope_kind', 'unsupported_scope_kind', `scope_kind ${scopeKind} is not an attendance scope`, 'نوع النطاق غير مدعوم')]
+  }
+  if (!scopeRef) return []
+  if (scopeKind === 'client' || scopeKind === 'site') {
+    const table = scopeKind
+    const { rows } = await runner.query<{ id: string }>(
+      `SELECT id FROM ${table} WHERE id = $1 AND legal_entity_id = $2 AND archived_at IS NULL`,
+      [scopeRef, legalEntityId],
+    )
+    if (rows[0]) return []
+    return scopeKind === 'client'
+      ? [fieldError('scope_ref', 'client_not_found', `client ${scopeRef} does not exist`, 'العميل غير موجود')]
+      : [fieldError('scope_ref', 'site_not_found', `site ${scopeRef} does not exist`, 'الموقع غير موجود')]
+  }
+  const { rows } = await runner.query<{ closed_on: string | null }>(
+    'SELECT closed_on::text AS closed_on FROM department WHERE id = $1 AND legal_entity_id = $2',
+    [scopeRef, legalEntityId],
+  )
+  const department = rows[0]
+  const closedOnStart = department?.closed_on != null && validFrom !== undefined && validFrom >= department.closed_on
+  if (!department || closedOnStart) {
+    return [fieldError('scope_ref', 'department_not_found', `department ${scopeRef} does not exist or is closed`, 'القسم غير موجود أو مغلق')]
+  }
+  return []
+}
+
+/**
+ * The §6.3 rules for one attendance chain: scope, stations and the preparer's permission.
+ * Shared by save (create, fork, station edit) and by resolve, so a chain that was valid when
+ * saved is still judged the same way when a sheet reaches it.
+ */
+export async function validateAttendanceChain(
   runner: Queryable,
   legalEntityId: string,
   scopeKind: string,
@@ -430,15 +475,10 @@ async function validateClientChain(
     station_kind: StationKind
     required: boolean
   }>,
+  validFrom?: string,
 ): Promise<FieldError[]> {
-  const errors = validityErrors(scopeKind, scopeRef, stations)
-  const { rows: clientRows } = await runner.query<{ id: string }>(
-    'SELECT id FROM client WHERE id = $1 AND legal_entity_id = $2 AND archived_at IS NULL',
-    [scopeRef, legalEntityId],
-  )
-  if (!clientRows[0]) {
-    errors.push(fieldError('scope_ref', 'client_not_found', `client ${scopeRef} does not exist`, 'العميل غير موجود'))
-  }
+  const errors = validityErrors(scopeRef, stations)
+  errors.push(...(await scopeRefErrors(runner, legalEntityId, scopeKind, scopeRef, validFrom)))
   errors.push(...(await realmMismatchErrors(runner, stations)))
   const preparer = stations.find((station) => station.sequence === 1)
   if (preparer?.role_id) {
@@ -464,12 +504,13 @@ export async function isAttendanceChainValid(runner: Queryable, chainId: string)
   const chain = await loadChainDbRow(runner, chainId)
   if (!chain) return false
   const stations = await loadStations(runner, chainId)
-  return (await validateClientChain(
+  return (await validateAttendanceChain(
     runner,
     chain.legal_entity_id,
     chain.scope_kind,
     chain.scope_ref,
     stations,
+    chain.valid_from,
   )).length === 0
 }
 
@@ -525,78 +566,51 @@ export function createPgChainService(): ChainService {
       return { warnings: rows[0]?.warning ? ['single_person_chain'] : [] }
     },
 
-    async resolve(subject, tx, attendanceOnly = false) {
+    async resolve(subject, tx) {
       const runner: Queryable = tx ?? appPool()
-      // PD-651 (F-9): the daily-sheet engine opts into client-only resolution.
-      // Existing non-attendance callers keep the legacy specificity ladder.
-      const { rows } = attendanceOnly
-        ? await runner.query(
-            `SELECT ${CHAIN_COLUMNS}
-               FROM approval_chain
-              WHERE legal_entity_id = $1 AND scope_kind = 'client' AND scope_ref = $3
-                AND valid_from <= $2::date
-                AND (valid_to IS NULL OR $2::date < valid_to)
-              LIMIT 1`,
-            [subject.legalEntityId, subject.entryDate, subject.clientId],
-          )
-        : await runner.query(
-            `SELECT ${CHAIN_COLUMNS}
-               FROM approval_chain
-              WHERE legal_entity_id = $1
-                AND valid_from <= $2::date
-                AND (valid_to IS NULL OR $2::date < valid_to)
-                AND (
-                  (scope_kind = 'department' AND scope_ref = $3)
-                  OR (scope_kind = 'work_package' AND scope_ref = $4)
-                  OR (scope_kind = 'site' AND scope_ref = $5)
-                  OR (scope_kind = 'client' AND scope_ref = $6)
-                  OR (scope_kind = 'legal_entity' AND scope_ref = $1)
-                )
-              ORDER BY CASE scope_kind
-                         WHEN 'department' THEN 1 WHEN 'work_package' THEN 2
-                         WHEN 'site' THEN 3 WHEN 'client' THEN 4 WHEN 'legal_entity' THEN 5
-                       END
-              LIMIT 1`,
-            [
-              subject.legalEntityId,
-              subject.entryDate,
-              subject.departmentId,
-              subject.workPackageId ?? null,
-              subject.siteId,
-              subject.clientId,
-            ],
-          )
+      // The level walk (department, site, client) lives in attendance_effective_chain_id
+      // (1191, PD-720). An invalid chain is refused here and never falls back.
+      const { rows } = await runner.query(
+        `SELECT ${CHAIN_COLUMNS}
+           FROM approval_chain
+          WHERE legal_entity_id = $1
+            AND id = attendance_effective_chain_id($1, $2, $3::date)`,
+        [subject.legalEntityId, subject.departmentId, subject.entryDate],
+      )
       const chainRow = (rows as ChainDbRow[])[0]
       if (!chainRow) {
         throw new DomainError({
           code: DOMAIN_ERROR_CODES.ChainNotResolved,
           status: 409,
-          messageAr: 'لا توجد سلسلة موافقات تغطي هذا الموظف بهذا التاريخ',
-          messageEn:
-            `no approval_chain covers legal_entity ${subject.legalEntityId} ` +
-            `(department ${subject.departmentId ?? '—'}, site ${subject.siteId}, client ${subject.clientId}) ` +
-            `on ${subject.entryDate}`,
-          details: { subject },
+          messageAr: 'لا توجد سلسلة اعتماد سارية لهذا القسم بهذا التاريخ',
+          messageEn: `no approval chain applies to department ${subject.departmentId} on ${subject.entryDate}`,
+          details: { reason: 'missing', department_id: subject.departmentId, entry_date: subject.entryDate },
         })
       }
       const stations = await loadStations(runner, chainRow.id)
-      if (attendanceOnly) {
-        const errors = await validateClientChain(
-          runner,
-          chainRow.legal_entity_id,
-          chainRow.scope_kind,
-          chainRow.scope_ref,
-          stations,
-        )
-        if (errors.length > 0) {
-          throw new DomainError({
-            code: DOMAIN_ERROR_CODES.ChainNotResolved,
-            status: 409,
-            messageAr: 'لا توجد سلسلة اعتماد صالحة لهذا العميل بهذا التاريخ',
-            messageEn: `client chain ${chainRow.id} is invalid for ${subject.entryDate}`,
-            details: { fields: errors },
-          })
-        }
+      const errors = await validateAttendanceChain(
+        runner,
+        chainRow.legal_entity_id,
+        chainRow.scope_kind,
+        chainRow.scope_ref,
+        stations,
+        chainRow.valid_from,
+      )
+      if (errors.length > 0) {
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.ChainNotResolved,
+          status: 409,
+          messageAr: 'سلسلة الاعتماد المطبّقة على هذا القسم غير صالحة بهذا التاريخ',
+          messageEn: `effective chain ${chainRow.id} is invalid for department ${subject.departmentId} on ${subject.entryDate}`,
+          details: {
+            reason: 'invalid',
+            department_id: subject.departmentId,
+            entry_date: subject.entryDate,
+            chain_id: chainRow.id,
+            scope_kind: chainRow.scope_kind,
+            fields: errors,
+          },
+        })
       }
       return { chain: mapChainRow(chainRow), stations }
     },
@@ -722,12 +736,13 @@ export function createPgChainService(): ChainService {
         : (await pool.query('SELECT default_legal_entity_id() AS id')).rows as Array<{ id: string }>
       const legalEntityId = _by.legalEntityId ?? entityRows[0]?.id
       if (!legalEntityId) throw new Error('create: default_legal_entity_id() returned no row')
-      const mismatches = await validateClientChain(
+      const mismatches = await validateAttendanceChain(
         pool,
         legalEntityId,
         input.scope_kind,
         input.scope_ref,
         input.stations,
+        input.valid_from,
       )
       if (mismatches.length > 0) throw validationFailed(mismatches)
 
@@ -785,12 +800,13 @@ export function createPgChainService(): ChainService {
           fieldError('valid_from', 'fork_date', 'fork date must be inside the old chain range and after its start', 'تاريخ النسخة الجديدة يجب أن يأتي بعد بداية السلسلة وداخل فترة سريانها'),
         ])
       }
-      const stationErrors = await validateClientChain(
+      const stationErrors = await validateAttendanceChain(
         pool,
         oldChain.legal_entity_id,
         oldChain.scope_kind,
         oldChain.scope_ref,
         input.stations,
+        input.valid_from,
       )
       if (stationErrors.length > 0) throw validationFailed(stationErrors)
 
@@ -870,12 +886,13 @@ export function createPgChainService(): ChainService {
         station_kind: current.station_kind,
         required: current.required,
       }))
-      const validityErrorsForCandidate = await validateClientChain(
+      const validityErrorsForCandidate = await validateAttendanceChain(
         pool,
         chain.legal_entity_id,
         chain.scope_kind,
         chain.scope_ref,
         candidateStations,
+        chain.valid_from,
       )
       if (validityErrorsForCandidate.length > 0) throw validationFailed(validityErrorsForCandidate)
 
@@ -918,6 +935,97 @@ export function createPgChainService(): ChainService {
         return mapStationRow(after)
       })
     },
+
+    // PD-720 §3. Ending keeps the chain's history: the scope falls back to the next level from
+    // `validTo`, and an in-flight instance keeps the chain it started on.
+    async end(id: string, input: EndApprovalChainInput, by: WriteContext): Promise<ApprovalChainWithStations> {
+      const pool = appPool()
+      const before = await loadChainDbRow(pool, id)
+      if (!before) throw new Error(`approval_chain ${id} does not exist`)
+      if (before.scope_kind === 'client') {
+        throw validationFailed([fieldError('scope_kind', 'client_chain_cannot_end', 'client chains cannot be ended', 'لا يمكن إنهاء سلسلة العميل الافتراضية')])
+      }
+      if (input.valid_to <= before.valid_from || (before.valid_to !== null && input.valid_to >= before.valid_to)) {
+        throw validationFailed([fieldError(
+          'valid_to',
+          'end_date',
+          'end date must be after the chain starts and before its current end',
+          'تاريخ الإنهاء يجب أن يكون بعد بداية السلسلة وقبل نهايتها الحالية',
+        )])
+      }
+      const beforeStations = await loadStations(pool, id)
+
+      return inTransaction(async (tx) => {
+        await tx.query('UPDATE approval_chain SET valid_to = $2::date WHERE id = $1', [id, input.valid_to])
+        const after = await loadChainDbRow(tx, id)
+        if (!after) throw new Error(`approval_chain ${id} UPDATE returned no row`)
+
+        await createAuditWriter().write({
+          actorId: by.actorId,
+          legalEntityId: after.legal_entity_id,
+          actorRole: by.actorRole,
+          realm: by.realm,
+          entityType: 'approval_chain',
+          entityId: id,
+          action: 'update',
+          before: { ...mapChainRow(before), stations: beforeStations } as unknown as Record<string, unknown>,
+          after: mapChainRow(after) as unknown as Record<string, unknown>,
+          reason: by.reason ?? null,
+          reasonCodeId: null,
+          ip: by.ip ?? null,
+          station: by.station ?? null,
+          requestId: by.requestId,
+        })
+        return loadChainWithStations(tx, id)
+      })
+    },
+
+    // PD-720 §3. Only a scope's chain that no approval instance has ever pinned can go; a
+    // referenced chain can only be ended. Stations that a delegation or a view receipt names
+    // count as references too, because their foreign keys would refuse the delete.
+    async remove(id: string, by: WriteContext): Promise<void> {
+      const pool = appPool()
+      const chain = await loadChainDbRow(pool, id)
+      if (!chain) throw new Error(`approval_chain ${id} does not exist`)
+      if (chain.scope_kind === 'client') {
+        throw validationFailed([fieldError('scope_kind', 'client_chain_cannot_end', 'client chains cannot be removed', 'لا يمكن حذف سلسلة العميل الافتراضية')])
+      }
+      const stations = await loadStations(pool, id)
+      const { rows } = await pool.query<{ in_use: boolean }>(
+        `SELECT EXISTS (SELECT 1 FROM approval_instance WHERE chain_id = $1)
+             OR EXISTS (
+               SELECT 1 FROM delegation WHERE station_id IN (SELECT id FROM approval_station WHERE chain_id = $1)
+             )
+             OR EXISTS (
+               SELECT 1 FROM station_view_receipt WHERE station_id IN (SELECT id FROM approval_station WHERE chain_id = $1)
+             ) AS in_use`,
+        [id],
+      )
+      if (rows[0]?.in_use) {
+        throw validationFailed([fieldError('chain_id', 'chain_in_use', 'a chain that an approval has used cannot be removed; end it instead', 'السلسلة استُخدمت في اعتماد سابق؛ يمكن إنهاؤها فقط')])
+      }
+
+      await inTransaction(async (tx) => {
+        await tx.query('DELETE FROM approval_station WHERE chain_id = $1', [id])
+        await tx.query('DELETE FROM approval_chain WHERE id = $1 AND legal_entity_id = $2', [id, chain.legal_entity_id])
+        await createAuditWriter().write({
+          actorId: by.actorId,
+          legalEntityId: chain.legal_entity_id,
+          actorRole: by.actorRole,
+          realm: by.realm,
+          entityType: 'approval_chain',
+          entityId: id,
+          action: 'delete',
+          before: { ...mapChainRow(chain), stations } as unknown as Record<string, unknown>,
+          after: null,
+          reason: by.reason ?? null,
+          reasonCodeId: null,
+          ip: by.ip ?? null,
+          station: by.station ?? null,
+          requestId: by.requestId,
+        })
+      })
+    },
   }
 }
 
@@ -927,7 +1035,7 @@ export function createPgChainService(): ChainService {
  * `GET /approval-chains/resolve?department_id=&date=` (spec §4), which names
  * only a department: `department -> site -> client` (0101) is the join this
  * route needs and `ChainService.resolve`'s own signature does not describe how
- * to obtain.
+ * to obtain. The batch path also reads the site and client for its data-scope check.
  */
 export async function loadDepartmentSubjectContext(
   departmentId: string,

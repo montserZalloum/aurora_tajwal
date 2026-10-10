@@ -19,6 +19,7 @@ import type {
   ClosePolicyRow,
   CloseBlockersResponse,
   CreateApprovalChainInput,
+  EndApprovalChainInput,
   HistoryResponse,
   HistoryQuery,
   NotificationKind,
@@ -72,22 +73,17 @@ export type ActorContext = {
 /* ──────────────────────────────────────── T03 · chain resolution and stations */
 
 /**
- * Chain CRUD and resolution. Attendance calls resolve with `attendanceOnly=true`:
- * only the client's chain valid on the sheet date is considered (PD-651). Existing
- * non-attendance callers keep the original specificity resolution behavior.
+ * Chain CRUD and resolution (PD-720). Every chain is an attendance chain, scoped to a client,
+ * a site or a department. A department's sheet follows the most specific chain valid on its
+ * date: department, else site, else client.
  */
 export interface ChainService {
+  /** The effective chain of a department on a date, validated. Throws `ChainNotResolved`:
+   *  `reason: 'missing'` when no level has a chain, `reason: 'invalid'` when the effective
+   *  chain fails the §6.3 rules. An invalid chain never falls back to a less specific one. */
   resolve(
-    subject: {
-      legalEntityId: string
-      departmentId: string | null
-      siteId: string
-      clientId: string
-      workPackageId?: string | null
-      entryDate: string
-    },
+    subject: { legalEntityId: string; departmentId: string; entryDate: string },
     tx?: Tx,
-    attendanceOnly?: boolean,
   ): Promise<{ chain: ApprovalChainRow; stations: ApprovalStationRow[] }>
 
   /** `GET /approval-chains?scope_kind=&scope_ref=` (spec §4), scoped by the trusted caller entity. */
@@ -115,6 +111,18 @@ export interface ChainService {
    * an in-flight instance remains pinned to the chain id it started on (PD-652/658).
    */
   fork(id: string, input: UpdateApprovalChainInput, by: WriteContext): Promise<ApprovalChainWithStations>
+
+  /**
+   * `POST /approval-chains/{id}/end` (PD-720 §3). Ends a site or department chain from
+   * `valid_to`, so its scope falls back to the next level. Client chains cannot be ended.
+   */
+  end(id: string, input: EndApprovalChainInput, by: WriteContext): Promise<ApprovalChainWithStations>
+
+  /**
+   * `DELETE /approval-chains/{id}` (PD-720 §3). Removes a site or department chain and its
+   * stations, but only while no approval instance (or delegation or view receipt) names it.
+   */
+  remove(id: string, by: WriteContext): Promise<void>
 
   /**
    * `PUT /approval-chains/{id}/stations/{sid}` (spec §4). An IN-PLACE station

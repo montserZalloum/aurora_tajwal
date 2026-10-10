@@ -73,6 +73,8 @@ export const AUDIT_ACTIONS = [
   'acknowledge',
   'retire',
   'rebase',
+  /** Migration 1192 (PD-720 §3): a chain no approval used was removed with its stations. */
+  'delete',
 ] as const
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
 
@@ -115,6 +117,7 @@ export const AUDIT_ACTION_LABEL_AR = {
   acknowledge: 'إقرار',
   retire: 'سحب',
   rebase: 'إعادة بناء',
+  delete: 'حذف',
 } as const satisfies Record<AuditAction, string>
 
 /** The report explorer's searchable entity kinds (A-22; `review_queue_item` added 1 Oct

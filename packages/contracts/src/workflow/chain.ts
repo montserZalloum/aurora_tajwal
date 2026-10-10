@@ -92,9 +92,6 @@ export const createApprovalChainSchema = z
     stations: z.array(newStationInputSchema).min(2),
   })
   .superRefine((chain, ctx) => {
-    if (chain.scope_kind !== 'client') {
-      ctx.addIssue({ code: 'custom', message: 'attendance approval chains must be client-scoped', path: ['scope_kind'] })
-    }
     chain.stations.forEach((station, index) => {
       if (station.allows_dual && station.rotating) {
         ctx.addIssue({
@@ -129,6 +126,15 @@ export const createApprovalChainSchema = z
     })
   })
 export type CreateApprovalChainInput = z.infer<typeof createApprovalChainSchema>
+
+/**
+ * `POST /approval-chains/{id}/end` (PD-720 §3). Ends a site or department chain from a date:
+ * the scope falls back to the next level from `valid_to`. Client chains cannot be ended.
+ */
+export const endApprovalChainSchema = z.strictObject({
+  valid_to: dateString,
+})
+export type EndApprovalChainInput = z.infer<typeof endApprovalChainSchema>
 
 /**
  * `PUT /approval-chains/{id}` (spec §4). Never an in-place edit — it FORKS a new dated
@@ -174,9 +180,8 @@ export const chainsQuerySchema = z.strictObject({
 export type ChainsQuery = z.infer<typeof chainsQuerySchema>
 
 /** `GET /approval-chains/resolve?department_id=&date=` (spec §2.1, §4). Always resolved
- *  by DEPARTMENT — the most specific scope §2.1 ever needs to answer "which chain covers
- *  this subject", the client/site/legal_entity scopes only ever WIN when no more specific
- *  chain is configured. */
+ *  by DEPARTMENT: the department chain wins over its site's, which wins over its client's
+ *  (PD-720). */
 export const resolveChainQuerySchema = z.strictObject({
   department_id: id,
   date: dateString,
