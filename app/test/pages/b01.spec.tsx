@@ -41,6 +41,8 @@ const B1 = screenDef('B-1')
 
 const CLIENT_ID = '01CLIENT00000000000B01'
 const CONTRACT_ID = '01CONTRACT0000000B01'
+const NO_CHAIN_DEPARTMENT_ID = '01DEPARTMENT00000B01NC'
+const NO_CHAIN_CLIENT_ID = '01CLIENT000000000B01NC'
 const PERIOD = '2026-07'
 
 function line(over: Partial<BillingLineRow>): BillingLineRow {
@@ -452,7 +454,7 @@ describe('B-1 reports approval exclusions from the parsed billing-run contract (
         realm: 'staff',
         roles: ['project_manager'],
         role_names_ar: ['مدير المشروع'],
-        permissions: ['billing.billing_line.read', 'billing.run.start'],
+        permissions: ['billing.billing_line.read', 'billing.run.start', 'workflow.approval_chain.read'],
         scopes: [],
         field_visibility: {},
       },
@@ -473,6 +475,13 @@ describe('B-1 reports approval exclusions from the parsed billing-run contract (
           no_rate: 0,
           approval_incomplete: 2,
           approval_incomplete_by_reason: { unsigned: 1, no_chain: 1 },
+          approval_no_chain_departments: [{
+            department_id: NO_CHAIN_DEPARTMENT_ID,
+            department_name_ar: 'قسم التعبئة',
+            site_name_ar: 'موقع الشمال',
+            client_id: NO_CHAIN_CLIENT_ID,
+            day_count: 1,
+          }],
         },
         job_id: null,
         trace_id: null,
@@ -488,5 +497,10 @@ describe('B-1 reports approval exclusions from the parsed billing-run contract (
     expect(text).toContain('كشف غير موقّع: 1')
     expect(text).toContain('بلا سلسلة اعتماد سارية: 1')
     expect(incomplete.parentElement?.parentElement?.className).toContain('border-red-300')
+    // PD-720 §6: the department behind the no_chain count is named, with a link that opens its chain setup.
+    const departments = await screen.findByTestId(TESTIDS.b1.approvalNoChainDepartments)
+    expect(departments.textContent).toContain('قسم التعبئة (موقع الشمال): 1')
+    const setup = screen.getByRole('link', { name: 'إعداد سلسلة الاعتماد' })
+    expect(setup.getAttribute('href')).toBe(`/admin/approval-chains?client=${NO_CHAIN_CLIENT_ID}&department=${NO_CHAIN_DEPARTMENT_ID}`)
   })
 })

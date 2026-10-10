@@ -97,6 +97,17 @@ export const billingRunCreateResponseSchema = z.strictObject({
 })
 export type BillingRunCreateResponse = z.infer<typeof billingRunCreateResponseSchema>
 
+/** A department behind the `no_chain` count (PD-720 §6): its blocked days have no effective chain. */
+export const approvalNoChainDepartmentSchema = z.strictObject({
+  department_id: id,
+  department_name_ar: nameAr,
+  site_name_ar: nameAr,
+  client_id: id,
+  /** The blocked attendance day rows of this department, the same rows the reason count counts. */
+  day_count: count,
+})
+export type ApprovalNoChainDepartment = z.infer<typeof approvalNoChainDepartmentSchema>
+
 /** `GET /billing/runs/{id}` — counts server-side: records, lines by class, held, no-rate. */
 export const billingRunCountsSchema = z.strictObject({
   records: count,
@@ -105,6 +116,8 @@ export const billingRunCountsSchema = z.strictObject({
   no_rate: count,
   approval_incomplete: count,
   approval_incomplete_by_reason: attendanceApprovalReasonCountsSchema,
+  /** The departments behind `approval_incomplete_by_reason.no_chain`, ordered by name; empty when none. */
+  approval_no_chain_departments: z.array(approvalNoChainDepartmentSchema),
 })
 export type BillingRunCounts = z.infer<typeof billingRunCountsSchema>
 

@@ -635,6 +635,8 @@ export const TESTIDS = {
   b1: {
     billingClassificationRefusal: 'b1-billing-classification-refusal',
     billingApprovalIncomplete: 'b1-billing-approval-incomplete',
+    approvalNoChainDepartments: 'b1-approval-no-chain-departments',
+    approvalNoChainDepartment: 'b1-approval-no-chain-department',
     overlapRefusal: 'b1-overlap-refusal',
     acceptedUnauthorisedTraceStep: 'b1-accepted-unauthorised-trace-step',
   },

@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { TESTIDS } from '../../testids'
+import { approvalChainsLinkFor } from '../../lib/approval-chain-scope'
 import { ListOrdered, Play } from 'lucide-react'
 import {
   BILLING_CLASSIFICATION_SOURCE_LABEL_AR,
@@ -158,6 +160,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const permissions = meQuery.data?.permissions ?? []
   const canSetBillable = permissions.includes('billing.billing_line.set_billable')
   const canStartRun = permissions.includes('billing.run.start')
+  const canReadApprovalChains = permissions.includes('workflow.approval_chain.read')
 
   const traceQuery = useBillingLine(traceLineId)
   const setBillableMutation = useSetBillingLineBillable()
@@ -403,6 +406,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 .map(([reason, count]) => `${APPROVAL_REASON_LABEL_AR[reason as Exclude<AttendanceApprovalReason, 'approved'>]}: ${count}`)
                 .join(' · ')}
             </div>
+          )}
+          {run.counts.approval_no_chain_departments.length > 0 && (
+            <ul data-testid={TESTIDS.b1.approvalNoChainDepartments} className="mt-1 space-y-0.5 text-[11px]">
+              {run.counts.approval_no_chain_departments.map((department) => (
+                <li key={department.department_id} data-testid={TESTIDS.b1.approvalNoChainDepartment} className="flex flex-wrap items-center gap-2">
+                  <span>{department.department_name_ar} ({department.site_name_ar}): <Num value={department.day_count} kind="int" /></span>
+                  {canReadApprovalChains && (
+                    <Link className="font-semibold text-blue-700 underline" to={approvalChainsLinkFor({ departmentId: department.department_id, clientId: department.client_id })}>
+                      إعداد سلسلة الاعتماد
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ul>
           )}
         </Callout>
       )}

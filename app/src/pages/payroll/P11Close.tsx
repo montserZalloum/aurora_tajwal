@@ -223,7 +223,7 @@ function UnapprovedDaysList({
               <div className="mt-1 flex flex-wrap items-center gap-2 rounded border border-amber-200 bg-amber-50 px-2 py-1 text-[10px]">
                 <span>على مسؤول سلاسل الاعتماد إعداد المسار قبل اعتماد الكشف أو بدء الرواتب.</span>
                 {canReadApprovalChains && (
-                  <Link className="font-semibold text-blue-700 underline" to={approvalChainsLinkFor({ departmentId: day.department_id })}>
+                  <Link className="font-semibold text-blue-700 underline" to={approvalChainsLinkFor({ departmentId: day.department_id, clientId: day.client_id })}>
                     إعداد سلسلة الاعتماد
                   </Link>
                 )}

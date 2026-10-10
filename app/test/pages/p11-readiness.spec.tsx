@@ -17,6 +17,7 @@ function screenDef(id: string): ScreenDef {
 
 const P11 = screenDef('P-11')
 const DEPARTMENT_ID = '01DEPARTMENT000000000001'
+const CLIENT_ID = '01CLIENT000000000000000001'
 const OTHER_DEPARTMENT_ID = '01DEPARTMENT000000000002'
 const PERIOD_ID = '01ACCOUNTINGPERIOD000000001'
 const PERIOD = '2026-09'
@@ -248,7 +249,7 @@ describe('P-11 classification readiness (PD-542 · plan §E)', () => {
           days: [{
             attendance_record_id: '01ATTENDANCERECORD00000001', person_name_ar: 'عامل تجريبي', job_no: '9001',
             entry_date: '2026-09-03', status: 'no_chain', department_id: DEPARTMENT_ID,
-            department_name_ar: 'قسم التعبئة', client_name_ar: 'عميل تجريبي',
+            department_name_ar: 'قسم التعبئة', client_id: CLIENT_ID, client_name_ar: 'عميل تجريبي',
             daily_sheet_id: '01DAILYSHEET000000000001', reason: 'no_chain',
             worker_count: 1, current_station_id: null, current_station_since: null,
             current_station_name_ar: null, station_name_ar: null, reason_owner_role: 'super_admin',
@@ -256,7 +257,7 @@ describe('P-11 classification readiness (PD-542 · plan §E)', () => {
           }, {
             attendance_record_id: '01ATTENDANCERECORD00000002', person_name_ar: 'عامل تجريبي', job_no: '9001',
             entry_date: '2026-09-04', status: 'no_chain', department_id: DEPARTMENT_ID,
-            department_name_ar: 'قسم التعبئة', client_name_ar: 'عميل تجريبي',
+            department_name_ar: 'قسم التعبئة', client_id: CLIENT_ID, client_name_ar: 'عميل تجريبي',
             daily_sheet_id: '01DAILYSHEET000000000002', reason: 'no_chain',
             worker_count: 1, current_station_id: null, current_station_since: null,
             current_station_name_ar: null, station_name_ar: null, reason_owner_role: 'super_admin',
@@ -264,7 +265,7 @@ describe('P-11 classification readiness (PD-542 · plan §E)', () => {
           }, {
             attendance_record_id: '01ATTENDANCERECORD00000003', person_name_ar: 'عامل تجريبي', job_no: '9001',
             entry_date: '2026-09-05', status: 'no_chain', department_id: DEPARTMENT_ID,
-            department_name_ar: 'قسم التعبئة', client_name_ar: 'عميل تجريبي',
+            department_name_ar: 'قسم التعبئة', client_id: CLIENT_ID, client_name_ar: 'عميل تجريبي',
             daily_sheet_id: '01DAILYSHEET000000000003', reason: 'no_chain',
             worker_count: 1, current_station_id: null, current_station_since: null,
             current_station_name_ar: null, station_name_ar: null, reason_owner_role: 'super_admin',
@@ -328,7 +329,7 @@ describe('P-11 classification readiness (PD-542 · plan §E)', () => {
           days: [{
             attendance_record_id: '01ATTENDANCERECORD00000001', person_name_ar: 'عامل تجريبي', job_no: '9001',
             entry_date: '2026-09-03', status: 'no_chain', department_id: DEPARTMENT_ID,
-            department_name_ar: 'قسم التعبئة', client_name_ar: 'عميل تجريبي',
+            department_name_ar: 'قسم التعبئة', client_id: CLIENT_ID, client_name_ar: 'عميل تجريبي',
             daily_sheet_id: '01DAILYSHEET000000000001', reason: 'no_chain', worker_count: 1,
             current_station_id: null, current_station_since: null, current_station_name_ar: null, station_name_ar: null,
             reason_owner_role: 'super_admin', reason_owner_permission: 'workflow.approval_chain.update',
@@ -345,7 +346,7 @@ describe('P-11 classification readiness (PD-542 · plan §E)', () => {
     expect(link?.getAttribute('href')).toBe('/admin/approval-chains')
     // The per-day link names the day's department, so A-14 opens that department's row (PD-720 §6).
     const dayLinks = screen.getAllByRole('link', { name: 'إعداد سلسلة الاعتماد' })
-    expect(dayLinks.map((dayLink) => dayLink.getAttribute('href'))).toContain(`/admin/approval-chains?department=${DEPARTMENT_ID}`)
+    expect(dayLinks.map((dayLink) => dayLink.getAttribute('href'))).toContain(`/admin/approval-chains?client=${CLIENT_ID}&department=${DEPARTMENT_ID}`)
   })
 
   it('does not show the no-chain summary when the selected period has no no-chain days', async () => {
