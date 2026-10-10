@@ -1829,7 +1829,6 @@ export function createPgApprovalService(): ApprovalService {
         let submittedBy: string | null = null
         let submittedByName: string | null = null
         let stations: ApprovalStationRow[] = []
-        let chainUnavailable = false
         // The effective chain of an open sheet with no live instance (PD-720 §5): resolved, or named
         // by its invalid refusal. Null when no level has a chain.
         let effectiveChainId: string | null = null
@@ -2001,7 +2000,17 @@ export function createPgApprovalService(): ApprovalService {
                 after: changeSnapshot(row.after),
               })),
             }))
-        } else if (sheet.status === 'open' && actor.realm === 'staff') {
+        }
+        // A superseded latest instance is not live (its sheet was reopened with no valid chain, and
+        // the cycle's path and events are history only). The route then answers for today's effective
+        // chain, exactly as for an open sheet with no instance (PD-720 §2, F-11).
+        if (instance?.state === 'superseded') {
+          stations = []
+          chainStations = []
+          routeOptions = []
+          allowed = []
+        }
+        if ((!instance || instance.state === 'superseded') && sheet.status === 'open' && actor.realm === 'staff') {
           try {
             const resolved = await createChainService().resolve({
               legalEntityId: sheet.legal_entity_id,
@@ -2018,14 +2027,16 @@ export function createPgApprovalService(): ApprovalService {
             }
           } catch (error) {
             if (!(error instanceof DomainError) || error.code !== DOMAIN_ERROR_CODES.ChainNotResolved) throw error
-            chainUnavailable = true
             const refusedChainId = error.details?.['chain_id']
             if (error.details?.['reason'] === 'invalid' && typeof refusedChainId === 'string') invalidChainId = refusedChainId
           }
         }
-        const state: DailySheetApprovalResponse['state'] = instance
-          ? instance.state === 'superseded' ? 'no_chain' : instance.state
-          : chainUnavailable || sheet.status !== 'open' ? 'no_chain' : 'unsigned'
+        const liveInstance = instance?.state === 'superseded' ? undefined : instance
+        // With no live instance the sheet is `unsigned` only when a valid effective chain resolves; a
+        // refused or absent chain keeps `no_chain`, so the sign action is not offered.
+        const state: DailySheetApprovalResponse['state'] = liveInstance && liveInstance.state !== 'superseded'
+          ? liveInstance.state
+          : effectiveChainId !== null && sheet.status === 'open' ? 'unsigned' : 'no_chain'
         // PD-673 R1: the sheet's per-worker segments, ONE batched read for the whole sheet.
         // They are read HERE, beside the snapshot, and never inside `loadDailySheetSnapshots`
         // — those rows feed `buildSheetFingerprint`, so a new field on them would change the
@@ -2086,12 +2097,11 @@ export function createPgApprovalService(): ApprovalService {
             },
           },
         )
-        // PD-720 §2: a live instance is described by its pinned chain, and only an open sheet with no
-        // live instance by today's effective chain for its date. A superseded instance is not live, so
-        // it keeps reporting `missing` as it always has.
-        const chainId = instance ? instance.chain_id : effectiveChainId ?? invalidChainId
-        const chainStatus: DailySheetApprovalResponse['chain_status'] = instance
-          ? instance.state === 'superseded' ? 'missing' : 'available'
+        // PD-720 §2: a live instance is described by its pinned chain, and an open sheet with no live
+        // instance by today's effective chain for its date (a superseded instance counts as no instance).
+        const chainId = liveInstance ? liveInstance.chain_id : effectiveChainId ?? invalidChainId
+        const chainStatus: DailySheetApprovalResponse['chain_status'] = liveInstance
+          ? 'available'
           : effectiveChainId !== null ? 'available' : invalidChainId !== null ? 'invalid' : 'missing'
         const chainRef = chainId === null ? undefined : await loadChainRef(tx, sheet.legal_entity_id, chainId)
         return {

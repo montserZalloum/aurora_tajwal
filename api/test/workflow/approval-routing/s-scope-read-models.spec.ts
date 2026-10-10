@@ -6,7 +6,7 @@ import {
   chainCoverageResponseSchema,
   dailySheetApprovalResponseSchema,
 } from '@tajwal/contracts'
-import { seedUser } from '../../fixtures/p0/index.js'
+import { seedReasonCode, seedUser } from '../../fixtures/p0/index.js'
 import { seedOrgFixture, type OrgFixture } from '../../fixtures/p1/index.js'
 import { seedChainFixture, type SeedChainStationOption } from '../../fixtures/p6/chains.js'
 import { seedStationActor } from '../../fixtures/p6/index.js'
@@ -57,6 +57,46 @@ async function readerOf(app: TestApp, legalEntityId: string) {
     permissions: ['workflow.approval_chain.read'],
   })
 }
+
+/** One more open department under an existing site of the org; its chain, if any, is seeded by the test. */
+async function addDepartment(org: OrgFixture, siteId: string, n: number): Promise<string> {
+  const departmentId = `DEPT-X-${n}`
+  await ownerPool().query(
+    `INSERT INTO department (id, legal_entity_id, site_id, code, name_ar, opened_on, closed_on, created_by)
+     VALUES ($1, $2, $3, $4, $5, '2026-01-01', NULL, 'fixture')`,
+    [departmentId, org.legalEntityId, siteId, `DEP-X-${n}`, `قسم ${n}`],
+  )
+  return departmentId
+}
+
+async function roleOf(code: string): Promise<string> {
+  return column('SELECT id FROM role WHERE code = $1', [code])
+}
+
+/** The X-series helpers: a signature, the final station's approval, and a correction that retires a chain. */
+async function sign(world: World, route: string[]) {
+  return world.preparer.agent.post(`/api/daily-sheets/${world.sheets[0]!.id}/sign`).send({ signed_by: null, note: null, route })
+}
+
+async function approveFinal(world: World) {
+  return world.approver.agent.post(`/api/approvals/${world.final.id}/act`).send({
+    subject_kind: 'daily_sheet', subject_ref: world.sheets[0]!.id, decision: 'approve', route: [],
+  })
+}
+
+async function correct(world: World) {
+  const { rows } = await ownerPool().query<{ version: number }>('SELECT version FROM attendance_record WHERE id = $1', [world.records[0]!.id])
+  return world.approver.agent.post(`/api/attendance/${world.records[0]!.id}/adjustments`).send({
+    kind: 'approved_reduction',
+    to_seconds: { seconds: 25_200 },
+    reason_code_id: await seedReasonCode({ domain: 'attendance_correction', code: 'P4_APPROVAL_CHANGE' }),
+    note: 'خصم متفق عليه',
+    override_id: null,
+    expected_version: rows[0]!.version,
+  })
+}
+
+type World = Awaited<ReturnType<typeof seedRoutingWorld>>
 
 /** A second site under the same client, with one open department (its own chain, if any, is seeded by the test). */
 async function addSecondSite(org: OrgFixture, n: number): Promise<{ siteId: string; departmentId: string }> {
@@ -138,6 +178,12 @@ describe('S · scope read models (PD-720 §5)', () => {
       n: 9014, scopeKind: 'department', scopeRef: second.departmentId,
       clientApprovalEnabled: false, validFrom: '2026-01-01', stations: INVALID_STATIONS,
     })
+    // A department under the first site with its own chain: it replaces the site's chain.
+    const ownDepartmentId = await addDepartment(world.org, world.org.siteId, 9016)
+    const ownChain = await seedChainFixture({
+      n: 9017, scopeKind: 'department', scopeRef: ownDepartmentId,
+      clientApprovalEnabled: false, validFrom: '2026-01-01', stations: VALID_STATIONS,
+    })
 
     const response = await reader.agent.get(`/api/approval-chains/tree?client_id=${world.org.clientId}`)
     expect(response.status, response.text).toBe(200)
@@ -146,16 +192,26 @@ describe('S · scope read models (PD-720 §5)', () => {
 
     const firstSite = tree.sites.find((site) => site.id === world.org.siteId)!
     expect(firstSite.own_chain).toMatchObject({ id: siteChain.chainId, scope_kind: 'site' })
+    // The site has its own chain and the client has one: the site replaces the client's.
+    expect(firstSite.overrides).toBe('client')
     expect(firstSite.departments.map((department) => department.id)).not.toContain(world.org.closedDepartmentId)
-    expect(firstSite.departments).toEqual([expect.objectContaining({
-      id: world.org.openDepartmentId,
-      own_chain: null,
-      effective: expect.objectContaining({ source: 'site', valid: true, chain: expect.objectContaining({ id: siteChain.chainId }) }),
-      overrides: 'client',
-    })])
+    // An inheriting department replaces nothing, whatever its site's chain is.
+    expect(firstSite.departments.find((department) => department.id === world.org.openDepartmentId)).toEqual(
+      expect.objectContaining({
+        own_chain: null,
+        effective: expect.objectContaining({ source: 'site', valid: true, chain: expect.objectContaining({ id: siteChain.chainId }) }),
+        overrides: null,
+      }),
+    )
+    expect(firstSite.departments.find((department) => department.id === ownDepartmentId)).toEqual(expect.objectContaining({
+      own_chain: expect.objectContaining({ id: ownChain.chainId }),
+      effective: expect.objectContaining({ source: 'department', valid: true }),
+      overrides: 'site',
+    }))
 
     const secondSite = tree.sites.find((site) => site.id === second.siteId)!
     expect(secondSite.own_chain).toBeNull()
+    expect(secondSite.overrides).toBeNull()
     expect(secondSite.departments).toEqual([expect.objectContaining({
       id: second.departmentId,
       own_chain: expect.objectContaining({ id: invalid.chainId, scope_kind: 'department' }),
@@ -169,6 +225,7 @@ describe('S · scope read models (PD-720 §5)', () => {
       (await reader.agent.get(`/api/approval-chains/tree?client_id=${bare.clientId}`)).body,
     )
     expect(bareTree.client.chain).toBeNull()
+    expect(bareTree.sites[0]?.overrides).toBeNull()
     expect(bareTree.sites[0]?.departments).toEqual([expect.objectContaining({
       id: bare.openDepartmentId,
       effective: { chain: null, source: 'none', valid: false },
@@ -256,6 +313,25 @@ describe('S · scope read models (PD-720 §5)', () => {
     expect(after.body).toEqual({ warnings: [] })
   })
 
+  it('a preview over a site draft counts a department that has no chain at all', async () => {
+    const bare = await seedOrgFixture({ n: 9091 })
+    const reader = await readerOf(app, bare.legalEntityId)
+    await seedUser({
+      roles: [{ code: 'site_supervisor', permissions: [] }, { code: 'department_head', permissions: [] }],
+      scopes: [{ kind: 'department', ref: bare.openDepartmentId }],
+    })
+    const response = await reader.agent.post('/api/approval-chains/preview').send({
+      scope_kind: 'site',
+      scope_ref: bare.siteId,
+      stations: [
+        { role_id: await roleOf('site_supervisor'), station_kind: 'preparer', required: true },
+        { role_id: await roleOf('department_head'), station_kind: 'custom', required: true },
+      ],
+    })
+    expect(response.status, response.text).toBe(201)
+    expect(response.body).toEqual({ warnings: ['single_person_chain'] })
+  })
+
   it('the list filter by client returns the chains at all three levels with scope names, and each level\'s governed count', async () => {
     const world = await seedRoutingWorld(app, [SHEET_DATE], { n: 9051 })
     const reader = await readerOf(app, world.org.legalEntityId)
@@ -338,5 +414,49 @@ describe('S · scope read models (PD-720 §5)', () => {
       chain_scope_kind: 'client',
     })
     expect(afterOverride.instance_id).not.toBeNull()
+  })
+
+  it('a completed sheet reopened with no chain reads as no_chain, then as unsigned under a valid department chain', async () => {
+    const world = await seedRoutingWorld(app, [SHEET_DATE], { n: 9101 })
+    const sheetId = world.sheets[0]!.id
+    expect((await sign(world, [world.final.id])).status).toBe(200)
+    expect((await approveFinal(world)).status).toBe(200)
+    // Retire the only chain, then correct a worker: the F-11 path supersedes the completed instance.
+    await ownerPool().query("UPDATE approval_chain SET valid_to = '2026-08-31'::date WHERE id = $1", [world.chain.chainId])
+    const corrected = await correct(world)
+    expect(corrected.status, corrected.text).toBe(200)
+    const { rows: instances } = await ownerPool().query<{ state: string }>(
+      'SELECT state FROM approval_instance WHERE daily_sheet_id = $1 ORDER BY cycle',
+      [sheetId],
+    )
+    expect(instances).toEqual([{ state: 'superseded' }])
+
+    const read = async () => dailySheetApprovalResponseSchema.parse(
+      (await world.preparer.agent.get(`/api/daily-sheets/${sheetId}/approval`)).body,
+    )
+    const reopened = await read()
+    expect(reopened).toMatchObject({
+      state: 'no_chain',
+      chain_status: 'missing',
+      chain_id: null,
+      chain_scope_kind: null,
+      chain_name_ar: null,
+      chain_scope_name_ar: null,
+      chain_stations: [],
+    })
+
+    const department = await seedChainFixture({
+      n: 9102, scopeKind: 'department', scopeRef: world.org.openDepartmentId,
+      clientApprovalEnabled: false, validFrom: '2026-01-01', stations: VALID_STATIONS,
+    })
+    const restored = await read()
+    expect(restored).toMatchObject({
+      state: 'unsigned',
+      chain_status: 'available',
+      chain_id: department.chainId,
+      chain_scope_kind: 'department',
+      chain_name_ar: await column('SELECT name_ar FROM approval_chain WHERE id = $1', [department.chainId]),
+      chain_scope_name_ar: await column('SELECT name_ar FROM department WHERE id = $1', [world.org.openDepartmentId]),
+    })
   })
 })

@@ -564,8 +564,8 @@ async function singlePersonWarning(
 
 /**
  * The active departments a draft at one scope would govern from `asOf` (PD-720 §5): those under the
- * scope whose effective chain that day is at the scope's level or less specific. A department whose
- * chain is more specific keeps it, so it is not counted.
+ * scope whose effective chain that day is missing, at the scope's level, or less specific. Only a
+ * department with a MORE specific chain keeps it, so it is the one left out.
  */
 async function departmentsDraftWouldGovern(
   runner: Queryable,
@@ -579,12 +579,13 @@ async function departmentsDraftWouldGovern(
        FROM department d
        ${ACTIVE_DEPARTMENT_JOINS}
        JOIN LATERAL (SELECT attendance_effective_chain_id(d.legal_entity_id, d.id, $3::date) AS id) effective ON true
-       JOIN approval_chain eff ON eff.id = effective.id
+       LEFT JOIN approval_chain eff ON eff.id = effective.id
       WHERE d.legal_entity_id = $1
         AND d.opened_on <= $3::date AND (d.closed_on IS NULL OR $3::date < d.closed_on)
         AND (($2::text = 'client' AND c.id = $4) OR ($2::text = 'site' AND s.id = $4) OR ($2::text = 'department' AND d.id = $4))
-        AND (CASE eff.scope_kind WHEN 'client' THEN 1 WHEN 'site' THEN 2 ELSE 3 END)
-            <= (CASE $2::text WHEN 'client' THEN 1 WHEN 'site' THEN 2 ELSE 3 END)
+        AND (eff.id IS NULL
+          OR (CASE eff.scope_kind WHEN 'client' THEN 1 WHEN 'site' THEN 2 ELSE 3 END)
+             <= (CASE $2::text WHEN 'client' THEN 1 WHEN 'site' THEN 2 ELSE 3 END))
       ORDER BY d.name_ar, d.id`,
     [legalEntityId, scopeKind, asOf, scopeRef],
   )
@@ -954,14 +955,14 @@ export function createPgChainService(): ChainService {
         for (const department of departments.filter((candidate) => candidate.site_id === site.id)) {
           const effective = department.effective_id === null ? undefined : chainById.get(department.effective_id)
           const source = effective?.scope_kind ?? 'none'
-          // The next less specific level that has a chain on the day, which this one replaces.
-          const overrides = source === 'department'
-            ? (siteChain(site.id) ? 'site' : clientChain ? 'client' : null)
-            : source === 'site' && clientChain ? 'client' : null
+          // Only a department with its own chain overrides anything: it replaces the next less specific
+          // level that has a chain on the day. A department that inherits replaces nothing.
+          const ownChain = departmentChain(department.id)
+          const overrides = ownChain ? (siteChain(site.id) ? 'site' : clientChain ? 'client' : null) : null
           departmentNodes.push({
             id: department.id,
             name_ar: department.name_ar,
-            own_chain: chainRefOf(departmentChain(department.id)),
+            own_chain: chainRefOf(ownChain),
             effective: {
               chain: chainRefOf(effective),
               source,
@@ -970,10 +971,12 @@ export function createPgChainService(): ChainService {
             overrides,
           })
         }
+        const ownSiteChain = siteChain(site.id)
         siteNodes.push({
           id: site.id,
           name_ar: site.name_ar,
-          own_chain: chainRefOf(siteChain(site.id)),
+          own_chain: chainRefOf(ownSiteChain),
+          overrides: ownSiteChain && clientChain ? 'client' : null,
           departments: departmentNodes,
         })
       }

@@ -250,8 +250,8 @@ export const approvalChainTreeDepartmentSchema = z.strictObject({
     source: z.enum(['department', 'site', 'client', 'none']),
     valid: z.boolean(),
   }),
-  /** The less specific level this department's effective chain replaces; null when it replaces
-   *  nothing (it inherits, or nothing resolves). */
+  /** Set only when the department has its own chain: the less specific level it replaces ('site' when
+   *  the site has a chain, else 'client' when the client has one). An inheriting department is null. */
   overrides: z.enum(['site', 'client']).nullable(),
 })
 
@@ -259,6 +259,8 @@ export const approvalChainTreeSiteSchema = z.strictObject({
   id,
   name_ar: nameAr,
   own_chain: approvalChainRefSchema.nullable(),
+  /** 'client' when the site has its own chain and the client has one on the date: the site replaces it. */
+  overrides: z.enum(['client']).nullable(),
   departments: z.array(approvalChainTreeDepartmentSchema),
 })
 
