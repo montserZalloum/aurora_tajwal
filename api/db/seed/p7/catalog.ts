@@ -35,19 +35,34 @@ export async function seedNonLaborCatalogue(): Promise<void> {
     const kindCode = NON_LABOR_KIND_CODE[item.kind]
     if (!client) throw new Error(`seed-data NON_LABOR: unknown client ${item.clientId}`)
     if (!kindCode) throw new Error(`seed-data NON_LABOR: unmapped kind ${item.kind}`)
+    const itemId = seedId('non_labor_item', `${item.clientId}:${item.code}`)
+    const existingItem = await pool.query<{ series_id: string }>(
+      'SELECT series_id FROM non_labor_item WHERE id = $1',
+      [itemId],
+    )
+    // Migrations may have assigned a series id from the old catalogue key. Reuse the
+    // existing version's series rather than creating a second, unreferenced seed series.
+    const seriesId = existingItem.rows[0]?.series_id ?? `nlis_${itemId}`
+
+    await pool.query(
+      `INSERT INTO non_labor_item_series (id, legal_entity_id, commercial_contract_id)
+       VALUES ($1, default_legal_entity_id(), $2)
+       ON CONFLICT (id) DO NOTHING`,
+      [seriesId, commercialContractId(client.contractNo)],
+    )
 
     await pool.query(
       `INSERT INTO non_labor_item
-         (id, legal_entity_id, commercial_contract_id, code, kind_id,
+         (id, legal_entity_id, commercial_contract_id, series_id, kind_id,
           description_ar, description_en, uom, unit_rate, cost_rate,
           valid_from, valid_to, created_by)
        VALUES ($1, default_legal_entity_id(), $2, $3, $4, $5, NULL, $6,
                $7::numeric, NULL, $8::date, $9::date, 'seed')
        ON CONFLICT (id) DO NOTHING`,
       [
-        seedId('non_labor_item', `${item.clientId}:${item.code}`),
+        itemId,
         commercialContractId(client.contractNo),
-        item.code,
+        seriesId,
         nonLaborKindId(kindCode),
         item.name,
         item.unit,
@@ -76,15 +91,27 @@ export async function seedInvoiceTemplates(): Promise<void> {
 
   for (const client of CLIENTS) {
     const id = seedId('invoice_template', client.id)
+    const existingTemplate = await pool.query<{ series_id: string }>(
+      'SELECT series_id FROM invoice_template WHERE id = $1',
+      [id],
+    )
+    // Reuse the backfilled identity on a database that already contains this seeded row.
+    const seriesId = existingTemplate.rows[0]?.series_id ?? `its_${id}`
     const contractId = commercialContractId(client.contractNo)
     await pool.query(
+      `INSERT INTO invoice_template_series (id, legal_entity_id, commercial_contract_id)
+       VALUES ($1, default_legal_entity_id(), $2)
+       ON CONFLICT (id) DO NOTHING`,
+      [seriesId, contractId],
+    )
+    await pool.query(
       `INSERT INTO invoice_template
-         (id, legal_entity_id, code, name_ar, commercial_contract_id,
+         (id, legal_entity_id, series_id, name_ar, commercial_contract_id,
           layout, valid_from, valid_to, created_by)
        VALUES ($1, default_legal_entity_id(), $2, $3, $4, $5::jsonb,
                $6::date, $7::date, 'seed')
        ON CONFLICT (id) DO NOTHING`,
-      [id, `INVOICE-${client.id}`, client.invoiceTemplate, contractId, JSON.stringify(layout), client.from, client.to],
+      [id, seriesId, client.invoiceTemplate, contractId, JSON.stringify(layout), client.from, client.to],
     )
     await pool.query(
       `UPDATE commercial_contract SET invoice_template_id = $2

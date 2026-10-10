@@ -609,7 +609,7 @@ async function loadSnapshotInputs(
       ? Promise.resolve([])
       : tx
           .query(
-            `SELECT nli.id, nli.commercial_contract_id, nli.code, nli.kind_id, nli.uom,
+            `SELECT nli.id, nli.commercial_contract_id, nli.series_id, nli.kind_id, nli.uom,
                     nli.unit_rate::text AS unit_rate, nli.cost_rate::text AS cost_rate,
                     nli.valid_from::text AS valid_from, nli.valid_to::text AS valid_to,
                     to_char(nli.retired_at AT TIME ZONE 'UTC',

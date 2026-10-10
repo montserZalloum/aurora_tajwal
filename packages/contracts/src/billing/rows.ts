@@ -153,7 +153,7 @@ export type InvoiceTemplateLayout = z.infer<typeof invoiceTemplateLayoutSchema>
 export const invoiceTemplateRowSchema = z.strictObject({
   id,
   legal_entity_id: id,
-  code: z.string().min(1),
+  series_id: id,
   name_ar: nameAr,
   commercial_contract_id: id.nullable(),
   layout: invoiceTemplateLayoutSchema,
@@ -296,7 +296,7 @@ export const nonLaborItemRowSchema = z.strictObject({
   id,
   legal_entity_id: id,
   commercial_contract_id: id,
-  code: z.string().min(1),
+  series_id: id,
   kind_id: id,
   description_ar: z.string().min(1),
   description_en: z.string().nullable(),

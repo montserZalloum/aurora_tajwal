@@ -199,7 +199,7 @@ const NON_LABOR_ITEM = {
   id: 'NL-1',
   legal_entity_id: 'LE-1',
   commercial_contract_id: 'CC-1',
-  code: 'NL-1',
+  series_id: 'NLS-1',
   kind_id: 'NLK-1',
   description_ar: 'سقالات',
   description_en: null,
@@ -403,7 +403,7 @@ describe('phase 7 · the invoice template layout (spec §1.2)', () => {
     const row = {
       id: 'TPL-1',
       legal_entity_id: 'LE-1',
-      code: 'TPL-1',
+      series_id: 'TPLS-1',
       name_ar: 'قالب فاتورة',
       commercial_contract_id: null,
       layout,

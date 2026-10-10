@@ -1217,25 +1217,43 @@ async function resolveTemplateId(
     in_force: boolean
     applies_to_contract: boolean
   }>(
-    `SELECT t.id,
-        (t.valid_from < ($4::date + INTERVAL '1 month')
-         AND (t.valid_to IS NULL OR t.valid_to > $4::date)) AS in_force,
+    `WITH anchor AS (
+       SELECT id, series_id, commercial_contract_id
+         FROM invoice_template
+        WHERE id = $1 AND legal_entity_id = $2
+     )
+     SELECT t.id,
+        (CASE WHEN $5::boolean
+              THEN t.valid_from < ($4::date + INTERVAL '1 month')
+                   AND (t.valid_to IS NULL OR t.valid_to > $4::date)
+              ELSE t.valid_from <= $4::date
+                   AND (t.valid_to IS NULL OR $4::date < t.valid_to)
+         END) AS in_force,
         (t.commercial_contract_id IS NULL OR ${priceListOwnerInContractChainSql(
           '$3::text',
           '$2::text',
           't.commercial_contract_id',
         )}) AS applies_to_contract
-       FROM invoice_template t
-      WHERE t.id = $1
-        AND t.legal_entity_id = $2`,
-    [templateId, legalEntityId, contractId, period + '-01'],
+       FROM anchor a
+       JOIN invoice_template t ON t.series_id = a.series_id
+      WHERE t.legal_entity_id = $2
+        AND (($5::boolean AND t.id = a.id) OR (NOT $5::boolean AND
+             t.valid_from < ($4::date + INTERVAL '1 month')
+             AND (t.valid_to IS NULL OR t.valid_to > $4::date)))
+      ORDER BY CASE WHEN t.valid_from <= $4::date AND (t.valid_to IS NULL OR $4::date < t.valid_to)
+                    THEN 0 ELSE 1 END,
+               CASE WHEN t.valid_from <= $4::date THEN t.valid_from END DESC,
+               CASE WHEN t.valid_from > $4::date THEN t.valid_from END ASC,
+               t.id ASC
+      LIMIT 1`,
+    [templateId, legalEntityId, contractId, period + '-01', explicit],
   )
   const row = rows[0]
   if (!row) {
     if (explicit) throw resourceNotFound('invoice template', templateId)
     return null
   }
-  if (row.in_force && row.applies_to_contract) return row.id
+  if (row.applies_to_contract && (!explicit || row.in_force)) return row.id
   if (explicit) throw resourceNotInForce('invoice template', templateId, period)
   return null
 }

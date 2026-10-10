@@ -37,30 +37,36 @@ import {
 
 const HOUR = 3600
 
-async function seedItem(world: DocumentsWorld, kindId: string, code: string): Promise<string> {
+async function seedItem(world: DocumentsWorld, kindId: string): Promise<{ itemId: string; seriesId: string }> {
   const itemId = nextDocId('NLIT')
+  const seriesId = nextDocId('NLIS')
+  await insertRow('non_labor_item_series', {
+    id: seriesId,
+    legal_entity_id: world.org.legalEntityId,
+    commercial_contract_id: world.org.commercialContractId,
+  })
   await insertRow('non_labor_item', {
     id: itemId,
     commercial_contract_id: world.org.commercialContractId,
-    code,
+    series_id: seriesId,
     kind_id: kindId,
     description_ar: 'كرين 50 طن',
     uom: 'unit',
     unit_rate: '100.0000',
     valid_from: `${DOC_PERIOD}-01`,
   })
-  return itemId
+  return { itemId, seriesId }
 }
 
 describe('non-labor-lines — one usage, one line, its own invoice row (gate.md:34)', () => {
   it('records a usage, which produces exactly one non_labor billing line', async () => {
     const world = await seedDocumentsWorld()
     const kind = world.lookups.nonLaborKindIds[0]
-    const itemId = await seedItem(world, kind, 'CRANE')
+    const item = await seedItem(world, kind)
 
     const recorded = await createNonLaborService().recordUsage(
       {
-        non_labor_item_id: itemId,
+        series_id: item.seriesId,
         work_package_id: world.org.workPackageId,
         used_on: `${DOC_PERIOD}-15`,
         quantity: '2.0000',
@@ -99,10 +105,10 @@ describe('non-labor-lines — one usage, one line, its own invoice row (gate.md:
     await addAttendanceDay(world, person.id, `${DOC_PERIOD}-01`, [
       { hour_class: 'regular', seconds: 8 * HOUR },
     ])
-    const itemId = await seedItem(world, world.lookups.nonLaborKindIds[0], 'CRANE')
+    const item = await seedItem(world, world.lookups.nonLaborKindIds[0])
     await createNonLaborService().recordUsage(
       {
-        non_labor_item_id: itemId,
+        series_id: item.seriesId,
         work_package_id: world.org.workPackageId,
         used_on: `${DOC_PERIOD}-15`,
         quantity: '2.0000',
@@ -122,7 +128,7 @@ describe('non-labor-lines — one usage, one line, its own invoice row (gate.md:
     const nonLabor = preview.lines.filter((line) => line.hour_class === 'non_labor')
     const labor = preview.lines.filter((line) => line.hour_class !== 'non_labor')
     expect(nonLabor.length, 'the usage is its own invoice row').toBe(1)
-    expect(nonLabor[0]?.non_labor_item_id).toBe(itemId)
+    expect(nonLabor[0]?.non_labor_item_id).toBe(item.itemId)
     expect(labor.length, 'labour is aggregated separately').toBeGreaterThan(0)
     expect(preview.subtotals.non_labor).toBe('200.0000')
   })
@@ -137,17 +143,17 @@ describe('non-labor-lines — one usage, one line, its own invoice row (gate.md:
       code: 'SCAFFOLD',
       name_ar: 'سقالات',
     })
-    const itemId = await seedItem(world, newKindId, 'SCAFF')
+    const item = await seedItem(world, newKindId)
 
     const recorded = await createNonLaborService().recordUsage(
       {
-        non_labor_item_id: itemId,
+        series_id: item.seriesId,
         work_package_id: world.org.workPackageId,
         used_on: `${DOC_PERIOD}-16`,
         quantity: '1.0000',
       },
       writeContext(world.readerUserId, 'record a new-kind usage'),
     )
-    expect(recorded.usage.non_labor_item_id).toBe(itemId)
+    expect(recorded.usage.non_labor_item_id).toBe(item.itemId)
   })
 })

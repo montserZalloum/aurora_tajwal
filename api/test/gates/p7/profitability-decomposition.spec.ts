@@ -113,12 +113,18 @@ async function seedProfitabilityWorld() {
 
   // Non-labor cost: a usage row whose item carries a cost_rate (spec §1.1, §2.12).
   const itemId = nextId('NLITM')
+  const itemSeriesId = nextId('NLIS')
+  await ownerPool().query(
+    `INSERT INTO non_labor_item_series (id, legal_entity_id, commercial_contract_id)
+     SELECT $1, legal_entity_id, id FROM commercial_contract WHERE id = $2`,
+    [itemSeriesId, org.commercialContractId],
+  )
   await ownerPool().query(
     `INSERT INTO non_labor_item
-       (id, commercial_contract_id, code, kind_id, description_ar, uom, unit_rate, cost_rate,
+       (id, commercial_contract_id, series_id, kind_id, description_ar, uom, unit_rate, cost_rate,
         valid_from)
-     VALUES ($1, $2, 'SCAFF', $3, 'سقالات', 'unit', '12.0000', '10.0000', $4::date)`,
-    [itemId, org.commercialContractId, lookups.nonLaborKindIds[0], FROM],
+     VALUES ($1, $2, $3, $4, 'سقالات', 'unit', '12.0000', '10.0000', $5::date)`,
+    [itemId, org.commercialContractId, itemSeriesId, lookups.nonLaborKindIds[0], FROM],
   )
   await ownerPool().query(
     `INSERT INTO non_labor_usage

@@ -31,8 +31,6 @@ type BillingWriteContext = WriteContext & { legalEntityId?: string }
 
 type ItemVersion = {
   id: string
-  commercial_contract_id: string
-  code: string
   valid_from: string
   valid_to: string | null
   retired_at: Date | string | null
@@ -44,7 +42,7 @@ type UsageWithLine = Record<string, unknown> & {
 
 function itemColumns(alias = ''): string {
   const q = alias ? `${alias}.` : ''
-  return `${q}id, ${q}legal_entity_id, ${q}commercial_contract_id, ${q}code, ${q}kind_id,
+  return `${q}id, ${q}legal_entity_id, ${q}commercial_contract_id, ${q}series_id, ${q}kind_id,
     ${q}description_ar, ${q}description_en, ${q}uom, ${q}unit_rate, ${q}cost_rate,
     ${q}valid_from::text AS valid_from, ${q}valid_to::text AS valid_to,
     ${q}retired_at, ${q}created_by, ${q}created_at`
@@ -70,6 +68,40 @@ function validation(messageEn: string, details: Record<string, unknown> = {}): D
     messageEn,
     details,
   })
+}
+
+function duplicateItemName(name: string): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 409,
+    messageAr: `يوجد بند نشط بالوصف «${name}» لهذا العقد`,
+    messageEn: `a live non-labor item named "${name}" already exists for this contract`,
+    details: { description_ar: name },
+  })
+}
+
+async function assertItemNameAvailable(
+  tx: Tx,
+  contractId: string,
+  name: string,
+  seriesId: string,
+  excludeId?: string,
+): Promise<void> {
+  await tx.query(
+    `SELECT pg_advisory_xact_lock(hashtextextended($1 || ':' || lower(btrim($2)), 0))`,
+    [`non-labor-item:${contractId}`, name],
+  )
+  const { rows } = await tx.query<{ id: string }>(
+    `SELECT id FROM non_labor_item
+      WHERE commercial_contract_id = $1
+        AND lower(btrim(description_ar)) = lower(btrim($2))
+        AND retired_at IS NULL
+        AND series_id <> $3
+        AND ($4::text IS NULL OR id <> $4)
+      LIMIT 1`,
+    [contractId, name, seriesId, excludeId ?? null],
+  )
+  if (rows[0]) throw duplicateItemName(name)
 }
 
 function notFound(resource: string, id: string): NotFoundException {
@@ -117,7 +149,7 @@ function mapItem(row: Record<string, unknown>): NonLaborItemRow {
     id: String(row.id),
     legal_entity_id: String(row.legal_entity_id),
     commercial_contract_id: String(row.commercial_contract_id),
-    code: String(row.code),
+    series_id: String(row.series_id),
     kind_id: String(row.kind_id),
     description_ar: String(row.description_ar),
     description_en: row.description_en === null || row.description_en === undefined ? null : String(row.description_en),
@@ -272,27 +304,25 @@ async function audit(
 
 async function prepareItemVersion(
   tx: Tx,
+  seriesId: string,
   input: NonLaborItemWrite,
-  entityId: string | null,
   excludeId?: string,
 ): Promise<void> {
   const { rows } = await tx.query<ItemVersion>(
-    `SELECT id, commercial_contract_id, code, valid_from::text AS valid_from,
+    `SELECT id, valid_from::text AS valid_from,
             valid_to::text AS valid_to, retired_at
        FROM non_labor_item
-      WHERE legal_entity_id = COALESCE($1::text, default_legal_entity_id())
-        AND commercial_contract_id = $2
-        AND code = $3
-        AND ($4::text IS NULL OR id <> $4)
+      WHERE series_id = $1
+        AND ($2::text IS NULL OR id <> $2)
         AND retired_at IS NULL
       ORDER BY valid_from
       FOR UPDATE`,
-    [entityId, input.commercial_contract_id, input.code, excludeId ?? null],
+    [seriesId, excludeId ?? null],
   )
 
   for (const row of rows) {
     if (row.valid_from === input.valid_from) {
-      throw validation(`non-labor item code ${input.code} already has a live version at ${input.valid_from}`, {
+      throw validation(`non-labor item series ${seriesId} already has a live version at ${input.valid_from}`, {
         fields: [{ path: 'valid_from', code: 'duplicate', message_en: 'a live version already starts on this date' }],
       })
     }
@@ -310,7 +340,7 @@ async function prepareItemVersion(
       row.valid_from > input.valid_from &&
       (input.valid_to === null || input.valid_to === undefined || row.valid_from < input.valid_to)
     if (successorOverlaps) {
-      throw validation(`non-labor item version ${input.code} overlaps version ${row.id}`, {
+      throw validation(`non-labor item series ${seriesId} overlaps version ${row.id}`, {
         fields: [{ path: 'valid_from', code: 'overlap', message_en: 'the dated versions overlap' }],
       })
     }
@@ -323,8 +353,11 @@ export class PgNonLaborService implements NonLaborService {
       text: `SELECT ${itemColumns('nli')}
                FROM non_labor_item nli
               WHERE nli.commercial_contract_id = $1
-                AND nli.retired_at IS NULL`,
-      values: [query.contract] as unknown[],
+                AND (($2::date IS NULL AND nli.retired_at IS NULL)
+                     OR ($2::date IS NOT NULL
+                         AND nli.valid_from <= $2::date
+                         AND (nli.valid_to IS NULL OR $2::date < nli.valid_to)))`,
+      values: [query.contract, query.as_of ?? null] as unknown[],
     }
     const queryWithScope = scoped(base, ctx, { legal_entity: 'nli.legal_entity_id' })
 
@@ -332,7 +365,7 @@ export class PgNonLaborService implements NonLaborService {
       select: '*',
       from: `(${queryWithScope.text}) AS scoped_item`,
       values: queryWithScope.values,
-      orderBy: ['code ASC', 'valid_from DESC', 'id ASC'],
+      orderBy: ['description_ar ASC', 'valid_from DESC', 'id ASC'],
       aggregates: { active_count: 'count(*)::int' },
       mapRow: mapItem,
       mapTotals: (raw) => ({ active_count: Number(raw.active_count ?? 0) }),
@@ -347,14 +380,33 @@ export class PgNonLaborService implements NonLaborService {
     if (input.cost_rate !== null && input.cost_rate !== undefined) assertNonNegativeMoney(input.cost_rate, 'cost_rate')
     const entityId = entityParam(ctx)
     const id = ulid()
+    const seriesId = input.series_id ?? ulid()
 
     const row = await inTransaction(async (tx) => {
       await assertContract(tx, input.commercial_contract_id, entityId)
       await assertKind(tx, input.kind_id)
-      await prepareItemVersion(tx, input, entityId)
+      if (input.series_id) {
+        const { rows: seriesRows } = await tx.query<{ id: string }>(
+          `SELECT id FROM non_labor_item_series
+            WHERE id = $1 AND legal_entity_id = COALESCE($2::text, default_legal_entity_id())
+              AND commercial_contract_id = $3 FOR UPDATE`,
+          [seriesId, entityId, input.commercial_contract_id],
+        )
+        if (!seriesRows[0]) throw validation('non-labor item series belongs to another contract', {
+          fields: [{ path: 'series_id', code: 'invalid', message_en: 'series does not belong to this contract' }],
+        })
+      } else {
+        await tx.query(
+          `INSERT INTO non_labor_item_series (id, legal_entity_id, commercial_contract_id)
+           VALUES ($1, COALESCE($2::text, default_legal_entity_id()), $3)`,
+          [seriesId, entityId, input.commercial_contract_id],
+        )
+      }
+      await prepareItemVersion(tx, seriesId, input)
+      await assertItemNameAvailable(tx, input.commercial_contract_id, input.description_ar, seriesId)
       const { rows } = await tx.query<Record<string, unknown>>(
         `INSERT INTO non_labor_item
-           (id, legal_entity_id, commercial_contract_id, code, kind_id, description_ar,
+           (id, legal_entity_id, commercial_contract_id, series_id, kind_id, description_ar,
             description_en, uom, unit_rate, cost_rate, valid_from, valid_to, created_by)
          VALUES ($1, COALESCE($2::text, default_legal_entity_id()), $3, $4, $5, $6, $7,
                  $8, $9::numeric, $10::numeric, $11::date, $12::date, $13)
@@ -363,7 +415,7 @@ export class PgNonLaborService implements NonLaborService {
           id,
           entityId,
           input.commercial_contract_id,
-          input.code,
+          seriesId,
           input.kind_id,
           input.description_ar,
           input.description_en ?? null,
@@ -406,6 +458,11 @@ export class PgNonLaborService implements NonLaborService {
       )
       const before = rows[0]
       if (!before) throw notFound('non-labor item', itemId)
+      if (input.series_id !== undefined && input.series_id !== String(before.series_id)) {
+        throw validation('a non-labor item version cannot move to another series', {
+          fields: [{ path: 'series_id', code: 'immutable', message_en: 'series_id cannot change' }],
+        })
+      }
       if (String(before.commercial_contract_id) !== input.commercial_contract_id) {
         throw validation('a non-labor item cannot move to another commercial contract', {
           fields: [{ path: 'commercial_contract_id', code: 'immutable', message_en: 'commercial_contract_id cannot change' }],
@@ -413,6 +470,13 @@ export class PgNonLaborService implements NonLaborService {
       }
       await assertContract(tx, input.commercial_contract_id, entityId)
       await assertKind(tx, input.kind_id)
+      await assertItemNameAvailable(
+        tx,
+        input.commercial_contract_id,
+        input.description_ar,
+        String(before.series_id),
+        itemId,
+      )
       const beforeValidFrom = String(before.valid_from)
       if (input.valid_from < beforeValidFrom) {
         throw validation('a non-labor item update cannot move backwards in time', {
@@ -422,17 +486,16 @@ export class PgNonLaborService implements NonLaborService {
 
       if (input.valid_from === beforeValidFrom) {
         if (beforeValidFrom <= today()) throw datedRowStarted(itemId, beforeValidFrom)
-        await prepareItemVersion(tx, input, entityId, itemId)
+        await prepareItemVersion(tx, String(before.series_id), input, itemId)
         const { rows: updatedRows } = await tx.query<Record<string, unknown>>(
           `UPDATE non_labor_item
-              SET code = $2, kind_id = $3, description_ar = $4, description_en = $5,
-                  uom = $6, unit_rate = $7::numeric, cost_rate = $8::numeric,
-                  valid_from = $9::date, valid_to = $10::date
+              SET kind_id = $2, description_ar = $3, description_en = $4,
+                  uom = $5, unit_rate = $6::numeric, cost_rate = $7::numeric,
+                  valid_from = $8::date, valid_to = $9::date
             WHERE id = $1 AND retired_at IS NULL
             RETURNING ${itemColumns()}`,
           [
             itemId,
-            input.code,
             input.kind_id,
             input.description_ar,
             input.description_en ?? null,
@@ -449,7 +512,7 @@ export class PgNonLaborService implements NonLaborService {
         return updated
       }
 
-      await prepareItemVersion(tx, input, entityId, itemId)
+      await prepareItemVersion(tx, String(before.series_id), input, itemId)
       const { rows: retiredRows } = await tx.query<Record<string, unknown>>(
         `UPDATE non_labor_item
             SET valid_to = CASE
@@ -468,7 +531,7 @@ export class PgNonLaborService implements NonLaborService {
       const successorId = ulid()
       const { rows: successorRows } = await tx.query<Record<string, unknown>>(
         `INSERT INTO non_labor_item
-           (id, legal_entity_id, commercial_contract_id, code, kind_id, description_ar,
+           (id, legal_entity_id, commercial_contract_id, series_id, kind_id, description_ar,
             description_en, uom, unit_rate, cost_rate, valid_from, valid_to, created_by)
          VALUES ($1, COALESCE($2::text, default_legal_entity_id()), $3, $4, $5, $6, $7,
                  $8, $9::numeric, $10::numeric, $11::date, $12::date, $13)
@@ -477,7 +540,7 @@ export class PgNonLaborService implements NonLaborService {
           successorId,
           entityId,
           input.commercial_contract_id,
-          input.code,
+          String(before.series_id),
           input.kind_id,
           input.description_ar,
           input.description_en ?? null,
@@ -557,36 +620,35 @@ export class PgNonLaborService implements NonLaborService {
     const lineId = ulid()
 
     const row = await inTransaction(async (tx) => {
-      const { rows: itemRows } = await tx.query<Record<string, unknown>>(
-        `SELECT ${itemColumns()}
-           FROM non_labor_item
-          WHERE id = $1
-            AND legal_entity_id = COALESCE($2::text, default_legal_entity_id())`,
-        [input.non_labor_item_id, entityId],
+      const { rows: seriesRows } = await tx.query<{ id: string }>(
+        `SELECT id FROM non_labor_item_series
+          WHERE id = $1 AND legal_entity_id = COALESCE($2::text, default_legal_entity_id())`,
+        [input.series_id, entityId],
       )
-      const item = itemRows[0]
-      if (!item) throw notFound('non-labor item', input.non_labor_item_id)
+      if (!seriesRows[0]) throw notFound('non-labor item series', input.series_id)
 
       // 0706 keeps a retired predecessor as history; dated validity, not retired_at,
       // chooses the rate for a late-entered usage (spec §2.2 step 4b).
       const { rows: inForceRows } = await tx.query<Record<string, unknown>>(
         `SELECT ${itemColumns()}
            FROM non_labor_item
-          WHERE id = $1
+          WHERE series_id = $1
             AND legal_entity_id = COALESCE($2::text, default_legal_entity_id())
             AND valid_from <= $3::date
-            AND (valid_to IS NULL OR $3::date < valid_to)`,
-        [input.non_labor_item_id, entityId, input.used_on],
+            AND (valid_to IS NULL OR $3::date < valid_to)
+          ORDER BY valid_from DESC, id ASC
+          LIMIT 1`,
+        [input.series_id, entityId, input.used_on],
       )
       const inForce = inForceRows[0]
       if (!inForce) {
         throw validation(`no non-labor item is in force on ${input.used_on}`, {
-          fields: [{ path: 'non_labor_item_id', code: 'not_in_force', message_en: 'no item is in force on used_on' }],
+          fields: [{ path: 'series_id', code: 'not_in_force', message_en: 'no item is in force on used_on' }],
         })
       }
       const uom = String(inForce.uom)
       if (uom !== 'unit' && uom !== 'month') {
-        throw validation(`non-labor item ${input.non_labor_item_id} has unsupported usage uom ${uom}`, {
+        throw validation(`non-labor item series ${input.series_id} has unsupported usage uom ${uom}`, {
           fields: [{ path: 'uom', code: 'unsupported', message_en: 'non-labor usage must use unit or month' }],
         })
       }
@@ -610,7 +672,7 @@ export class PgNonLaborService implements NonLaborService {
         [
           usageId,
           entityId,
-          input.non_labor_item_id,
+          String(inForce.id),
           input.work_package_id,
           contractId,
           period,

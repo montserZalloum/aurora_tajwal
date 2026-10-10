@@ -167,11 +167,11 @@ export const SOURCE_ROWS: Record<SensitiveEntity, { row: Record<string, unknown>
   non_labor_item: {
     row: {
       id: 'NLITEM-0001',
-      code: 'NL-004',
       unit_rate: NON_LABOR_UNIT_RATE,
       cost_rate: NON_LABOR_COST_RATE,
+      description_ar: 'اختبار بند غير عمالي',
     },
-    neighbour: 'code',
+    neighbour: 'description_ar',
   },
 }
 

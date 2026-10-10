@@ -29,7 +29,7 @@ type TemplateVersion = {
 }
 
 const TEMPLATE_COLUMNS = `
-  id, legal_entity_id, code, name_ar, commercial_contract_id, layout,
+  id, legal_entity_id, series_id, name_ar, commercial_contract_id, layout,
   valid_from::text AS valid_from, valid_to::text AS valid_to, created_by, created_at`
 
 function instant(value: unknown): string {
@@ -44,6 +44,42 @@ function validation(messageEn: string, details: Record<string, unknown> = {}): D
     messageEn,
     details,
   })
+}
+
+function duplicateTemplateName(name: string): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 409,
+    messageAr: `يوجد قالب نشط بالاسم «${name}» لهذا العقد`,
+    messageEn: `a live invoice template named "${name}" already exists in this contract scope`,
+    details: { name_ar: name },
+  })
+}
+
+async function assertTemplateNameAvailable(
+  tx: Tx,
+  legalEntityId: string | null,
+  contractId: string | null,
+  name: string,
+  seriesId: string,
+): Promise<void> {
+  await tx.query(
+    `SELECT pg_advisory_xact_lock(hashtextextended(
+       'invoice-template:' || COALESCE($1::text, default_legal_entity_id()) || ':' ||
+       COALESCE($2::text, '<shared>') || ':' || lower(btrim($3)), 0))`,
+    [legalEntityId, contractId, name],
+  )
+  const { rows } = await tx.query<{ id: string }>(
+    `SELECT id FROM invoice_template
+      WHERE legal_entity_id = COALESCE($1::text, default_legal_entity_id())
+        AND commercial_contract_id IS NOT DISTINCT FROM $2::text
+        AND lower(btrim(name_ar)) = lower(btrim($3))
+        AND valid_to IS NULL
+        AND series_id <> $4
+      LIMIT 1`,
+    [legalEntityId, contractId, name, seriesId],
+  )
+  if (rows[0]) throw duplicateTemplateName(name)
 }
 
 function notFound(resource: string, id: string): NotFoundException {
@@ -80,7 +116,7 @@ function mapTemplate(row: Record<string, unknown>): InvoiceTemplateRow {
   return {
     id: String(row.id),
     legal_entity_id: String(row.legal_entity_id),
-    code: String(row.code),
+    series_id: String(row.series_id),
     name_ar: String(row.name_ar),
     commercial_contract_id:
       row.commercial_contract_id === null || row.commercial_contract_id === undefined
@@ -126,26 +162,24 @@ function assertRange(validFrom: string, validTo: string | null | undefined): voi
  */
 async function prepareVersionRange(
   tx: Tx,
-  code: string,
+  seriesId: string,
   validFrom: string,
   validTo: string | null | undefined,
-  entityId: string | null,
   excludeId?: string,
 ): Promise<void> {
   const { rows } = await tx.query<TemplateVersion>(
     `SELECT id, valid_from::text AS valid_from, valid_to::text AS valid_to
-       FROM invoice_template
-      WHERE legal_entity_id = COALESCE($1::text, default_legal_entity_id())
-        AND code = $2
-        AND ($3::text IS NULL OR id <> $3)
+      FROM invoice_template
+      WHERE series_id = $1
+        AND ($2::text IS NULL OR id <> $2)
       ORDER BY valid_from
       FOR UPDATE`,
-    [entityId, code, excludeId ?? null],
+    [seriesId, excludeId ?? null],
   )
 
   for (const row of rows) {
     if (row.valid_from === validFrom) {
-      throw validation(`invoice template code ${code} already has a version at ${validFrom}`, {
+      throw validation(`invoice template series ${seriesId} already has a version at ${validFrom}`, {
         fields: [{ path: 'valid_from', code: 'duplicate', message_en: 'a version already starts on this date' }],
       })
     }
@@ -165,7 +199,7 @@ async function prepareVersionRange(
     const successorOverlaps =
       row.valid_from > validFrom && (validTo === null || validTo === undefined || row.valid_from < validTo)
     if (successorOverlaps) {
-      throw validation(`invoice template version ${code} overlaps version ${row.id}`, {
+      throw validation(`invoice template version in series ${seriesId} overlaps version ${row.id}`, {
         fields: [{ path: 'valid_from', code: 'overlap', message_en: 'the dated versions overlap' }],
       })
     }
@@ -261,14 +295,41 @@ export class PgInvoiceTemplateService implements InvoiceTemplateService {
     const layout = parseLayout(input.layout)
     assertRange(input.valid_from, input.valid_to)
     const id = ulid()
+    const seriesId = input.series_id ?? ulid()
     const entityId = entityParam(ctx)
 
     const row = await inTransaction(async (tx) => {
-      await assertContract(tx, input.commercial_contract_id, entityId)
-      await prepareVersionRange(tx, input.code, input.valid_from, input.valid_to, entityId)
+      let contractId = input.commercial_contract_id ?? null
+      if (input.series_id) {
+        const { rows: seriesRows } = await tx.query<{ id: string; commercial_contract_id: string | null }>(
+          `SELECT id, commercial_contract_id FROM invoice_template_series
+            WHERE id = $1
+              AND legal_entity_id = COALESCE($2::text, default_legal_entity_id())
+            FOR UPDATE`,
+          [seriesId, entityId],
+        )
+        const series = seriesRows[0]
+        if (!series || (input.commercial_contract_id !== undefined &&
+            input.commercial_contract_id !== series.commercial_contract_id)) {
+          throw validation('invoice template series and contract cannot be changed', {
+          fields: [{ path: 'series_id', code: 'invalid', message_en: 'series does not belong to this contract' }],
+          })
+        }
+        contractId = series.commercial_contract_id
+      } else {
+        await assertContract(tx, contractId, entityId)
+        await tx.query(
+          `INSERT INTO invoice_template_series (id, legal_entity_id, commercial_contract_id)
+           VALUES ($1, COALESCE($2::text, default_legal_entity_id()), $3)`,
+          [seriesId, entityId, contractId],
+        )
+      }
+      await assertContract(tx, contractId, entityId)
+      await assertTemplateNameAvailable(tx, entityId, contractId, input.name_ar, seriesId)
+      await prepareVersionRange(tx, seriesId, input.valid_from, input.valid_to)
       const { rows } = await tx.query<Record<string, unknown>>(
         `INSERT INTO invoice_template
-           (id, legal_entity_id, code, name_ar, commercial_contract_id, layout,
+           (id, legal_entity_id, series_id, name_ar, commercial_contract_id, layout,
             valid_from, valid_to, created_by)
          VALUES ($1, COALESCE($2::text, default_legal_entity_id()), $3, $4, $5,
                  $6::jsonb, $7::date, $8::date, $9)
@@ -276,9 +337,9 @@ export class PgInvoiceTemplateService implements InvoiceTemplateService {
         [
           id,
           entityId,
-          input.code,
+          seriesId,
           input.name_ar,
-          input.commercial_contract_id ?? null,
+          contractId,
           JSON.stringify(layout),
           input.valid_from,
           input.valid_to ?? null,
@@ -307,32 +368,37 @@ export class PgInvoiceTemplateService implements InvoiceTemplateService {
     const row = await inTransaction(async (tx) => {
       const before = await readTemplateForUpdate(tx, templateId, entityId)
       const beforeValidFrom = String(before.valid_from)
-      const beforeCode = String(before.code)
+      const beforeSeriesId = String(before.series_id)
+      const beforeContractId = typeof before.commercial_contract_id === 'string'
+        ? before.commercial_contract_id
+        : null
+      const effectiveContractId = input.commercial_contract_id === undefined
+        ? beforeContractId
+        : input.commercial_contract_id
+      if ((input.series_id !== undefined && input.series_id !== beforeSeriesId) ||
+          effectiveContractId !== beforeContractId) {
+        throw validation('an invoice template version cannot change its series or commercial contract', {
+          fields: [{ path: 'series_id', code: 'immutable', message_en: 'series_id and commercial_contract_id cannot change' }],
+        })
+      }
       if (input.valid_from < beforeValidFrom) {
         throw validation('an invoice template update cannot move backwards in time', {
           fields: [{ path: 'valid_from', code: 'before', message_en: 'valid_from cannot move backwards' }],
         })
       }
-      if (input.commercial_contract_id !== null && input.commercial_contract_id !== undefined) {
-        await assertContract(tx, input.commercial_contract_id, entityId)
-      }
+      await assertContract(tx, effectiveContractId, entityId)
+      await assertTemplateNameAvailable(tx, entityId, effectiveContractId, input.name_ar, beforeSeriesId)
 
       if (input.valid_from === beforeValidFrom) {
         if (beforeValidFrom <= today()) throw datedRowStarted(templateId, beforeValidFrom)
-        if (input.code !== beforeCode) {
-          await prepareVersionRange(tx, input.code, input.valid_from, input.valid_to, entityId, templateId)
-        }
         const { rows } = await tx.query<Record<string, unknown>>(
           `UPDATE invoice_template
-              SET code = $2, name_ar = $3, commercial_contract_id = $4,
-                  layout = $5::jsonb, valid_from = $6::date, valid_to = $7::date
+              SET name_ar = $2, layout = $3::jsonb, valid_from = $4::date, valid_to = $5::date
             WHERE id = $1
             RETURNING ${TEMPLATE_COLUMNS}`,
           [
             templateId,
-            input.code,
             input.name_ar,
-            input.commercial_contract_id ?? null,
             JSON.stringify(layout),
             input.valid_from,
             input.valid_to ?? null,
@@ -344,8 +410,8 @@ export class PgInvoiceTemplateService implements InvoiceTemplateService {
         return updated
       }
 
-      await prepareVersionRange(tx, input.code, input.valid_from, input.valid_to, entityId, templateId)
-      if (input.code === beforeCode && (String(before.valid_to) === 'null' || input.valid_from < String(before.valid_to))) {
+      await prepareVersionRange(tx, beforeSeriesId, input.valid_from, input.valid_to, templateId)
+      if (String(before.valid_to) === 'null' || input.valid_from < String(before.valid_to)) {
         const { rows: closedRows } = await tx.query<Record<string, unknown>>(
           `UPDATE invoice_template
               SET valid_to = $2::date
@@ -361,7 +427,7 @@ export class PgInvoiceTemplateService implements InvoiceTemplateService {
       const successorId = ulid()
       const { rows } = await tx.query<Record<string, unknown>>(
         `INSERT INTO invoice_template
-           (id, legal_entity_id, code, name_ar, commercial_contract_id, layout,
+           (id, legal_entity_id, series_id, name_ar, commercial_contract_id, layout,
             valid_from, valid_to, created_by)
          VALUES ($1, COALESCE($2::text, default_legal_entity_id()), $3, $4, $5,
                  $6::jsonb, $7::date, $8::date, $9)
@@ -369,9 +435,9 @@ export class PgInvoiceTemplateService implements InvoiceTemplateService {
         [
           successorId,
           entityId,
-          input.code,
+          beforeSeriesId,
           input.name_ar,
-          input.commercial_contract_id ?? null,
+          effectiveContractId,
           JSON.stringify(layout),
           input.valid_from,
           input.valid_to ?? null,

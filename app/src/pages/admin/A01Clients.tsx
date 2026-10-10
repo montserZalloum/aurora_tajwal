@@ -37,6 +37,7 @@ import {
   useCreateCommercialContract, useCreateContractSuccessor, usePriceListsOfContracts, useSites,
   useUnarchiveClient, useUpdateCommercialContract,
 } from '../../api/org'
+import { useInvoiceTemplates } from '../../api/invoices'
 import { usePage } from '../../api/query-plumbing'
 import type { ApiError } from '../../api/client'
 import type { ClientRow, CommercialContractRow } from '../../api/org'
@@ -199,18 +200,16 @@ function priceListOptionsOf(rows: readonly PriceListRow[], codeOfContract: Map<s
  * lists (`priceLists`), `''` meaning «غير مسندة» exactly as the `<select>` convention has
  * it, and a saved id the picker cannot find is kept on screen as itself rather than
  * shown as nothing — an edit that silently dropped a pointer would be a change nobody
- * made. The invoice template has NO entity behind it yet (no table, no endpoint, no
- * seed — B-2's «template preview» is a later phase), so it is rendered `ReadOnly` with
- * the phase said out loud, the way the holiday face is: the saved value passes through
- * untouched, and a free-text box that accepted any string would have been a pointer to
- * nothing.
+ * made. Invoice templates are configuration and remain read-only here; the screen shows
+ * the saved template name from the billing catalogue.
  */
 function ContractTermsFields({
-  form, setForm, priceLists,
+  form, setForm, priceLists, invoiceTemplateName,
 }: {
   form: ContractForm
   setForm: (next: ContractForm) => void
   priceLists: PriceListChoices
+  invoiceTemplateName?: string
 }) {
   const priceListOptions = useMemo(() => {
     if (form.priceListId === '' || priceLists.options.some((option) => option.value === form.priceListId)) {
@@ -254,7 +253,7 @@ function ContractTermsFields({
         label="قالب الفاتورة"
         refId="B-2"
         value={form.invoiceTemplateId
-          ? <span>قالب فاتورة محفوظ <Code>معرّف القالب: {form.invoiceTemplateId}</Code></span>
+          ? <span>{invoiceTemplateName ?? 'قالب فاتورة محفوظ'}</span>
           : <span className="text-slate-400">— غير مسند · قوالب الفواتير تُبنى في مرحلة الفوترة</span>}
       />
       <Field label="وجه الفوترة للأشهر الخاصة" refId="FR-ROS-5a(c)">
@@ -302,6 +301,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const chain = chainOf(contractsQuery.data?.rows ?? [])
   const live = chain.find((c) => c.valid_from <= today && (c.valid_to === null || today < c.valid_to))
   const current = live ?? chain[chain.length - 1]
+  const invoiceTemplates = useInvoiceTemplates(current?.id)
+  const invoiceTemplateName = invoiceTemplates.data?.rows.find(
+    (template) => template.id === current?.invoice_template_id,
+  )?.name_ar
   const multiplierEntries = current?.billing_class_multipliers
     ? Object.entries(current.billing_class_multipliers)
     : undefined
@@ -763,7 +766,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   <Stat
                     label="قالب الفاتورة"
                     value={current.invoice_template_id
-                      ? <span>قالب فاتورة محفوظ <Code>معرّف القالب: {current.invoice_template_id}</Code></span>
+                      ? <span>{invoiceTemplateName ?? 'قالب فاتورة محفوظ'}</span>
                       : <span className="text-slate-400">— غير مسند</span>}
                   />
                   <Stat label="عدد المواقع" value={<Num value={sitesQuery.data?.total_row_count ?? 0} kind="int" />} />
@@ -1038,7 +1041,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {createError && createError.path !== 'code' && createError.path !== 'valid_from' && (
             <div className="col-span-2 text-[11px] text-red-600">{createError.message}</div>
           )}
-          <ContractTermsFields form={createForm} setForm={setCreateForm} priceLists={firstContractPriceLists} />
+          <ContractTermsFields form={createForm} setForm={setCreateForm} priceLists={firstContractPriceLists} invoiceTemplateName={invoiceTemplateName} />
         </div>
       </Modal>
 
@@ -1063,7 +1066,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             >
               <Input type="date" numeric value={editForm.validFrom} onChange={(e) => setEditForm({ ...editForm, validFrom: e.target.value })} />
             </Field>
-            <ContractTermsFields form={editForm} setForm={setEditForm} priceLists={priceLists} />
+            <ContractTermsFields form={editForm} setForm={setEditForm} priceLists={priceLists} invoiceTemplateName={invoiceTemplateName} />
           </div>
         )}
       </Modal>
@@ -1094,7 +1097,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               >
                 <Input data-testid={TESTIDS.a1.successorEffectiveFrom} type="date" numeric value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} />
               </Field>
-              <ContractTermsFields form={successorForm} setForm={setSuccessorForm} priceLists={priceLists} />
+              <ContractTermsFields form={successorForm} setForm={setSuccessorForm} priceLists={priceLists} invoiceTemplateName={invoiceTemplateName} />
             </div>
           </>
         )}
