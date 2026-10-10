@@ -2,15 +2,15 @@
 
 ## Result
 
-The Run-02 world, immutable setup snapshot, and from-scratch proof passed. The final dry P-2 check failed its July oracle: the snapshot exposes no accounting periods and no attendance, so P-2 offered August–October 2026 and would not let U-104 select July. No payment run was attempted. The script preserves this as a product/oracle mismatch and exits non-zero.
+The Run-02 world, immutable setup snapshot, and from-scratch proof passed. The corrected dry P-2 check also passed under R02-008: with no attendance and no accounting periods, the `/payroll/periods` envelope returned the current-minus-two fallback (`2026-08` on 2026-10-10), so the picker correctly offered August–October and omitted July. The missing-month result is typed and retained; no payment run was attempted. `BlockingItems` / `unapproved_days` assessment is deferred to Run-02 stage 1 after the July import.
 
 No July attendance was imported and no C01–C26 cases were run. Final snapshot readback has `attendance_record=0`, `payroll_run=0`, `unresolved_badge_sighting=0`.
 
 ## Entry point
 
-Run `bash qa/phosphate-coverage-runs/2026-10-10-run-02-prep/scripts/setup-run02.sh tajwal_qa_phos_run02` for the working database, or pass `tajwal_qa_phos_run02_proof` for the from-scratch proof target. Both targets are created from `template0`; the runner allowlists only the working, snapshot, proof, proof-snapshot, and disposable dry names. Every migration, seed, and UI phase guards the exact database and the 3550/4723 stack. It stops the stack and clears the ports on exit.
+Run `bash qa/phosphate-coverage-runs/2026-10-10-run-02-prep/scripts/setup-run02.sh tajwal_qa_phos_run02` for the working database, or pass `tajwal_qa_phos_run02_proof` for the from-scratch proof target. Both targets are created from `template0`; the runner allowlists only the working, snapshot, proof, proof-snapshot, and disposable dry names. Every migration, seed, and UI phase guards the exact database and the 3550/4723 stack. It stops the stack and clears the ports on exit. When the R02-008 empty-data dry-P-2 readback passes, `dry-p2.sh` returns 0 and the entrypoint propagates exit 0.
 
-The runner's requested final exit status is **FAIL** because of the P-2 month mismatch below. Steps 1–10 and the fresh proof completed successfully before that check.
+**Delta status:** dry P-2 passed with exit code 0 on a fresh disposable clone. Per instruction, this delta reran only `dry-p2.sh`; it did not rebuild the working setup, snapshot, or proof databases. The full entrypoint's propagation is established by its existing fail-fast call to `dry-p2.sh`, but the full entrypoint was not rerun in this delta.
 
 ## Setup steps and evidence
 
@@ -59,18 +59,18 @@ Validation retries and classifications:
 | Observation | Class | Correction / final status |
 |---|---|---|
 | E2 hire-date smoke initially filtered for `active`; seeded E18 is `probation`. | harness | Removed the unrelated status filter; the proof smoke passed. |
-| Initial P-2 selection timed out when July was absent from the month picker. | harness | Updated shared `p2.selectPeriod` to report a typed missing-month result and available options; the final dry read records the product/oracle mismatch. |
+| Initial P-2 selection timed out when July was absent from the month picker. | harness | Updated shared `p2.selectPeriod` to report the typed `payroll_month_unavailable` result and available options. The final dry read now passes under R02-008; the absent month is expected with zero attendance and zero accounting periods. |
 | Initial P-2 config readback queried `leave_tier.id`, but the table key is `sequence`. | harness | Corrected the readback query; all configuration counts passed. |
 | One standalone smoke command was first invoked without the required expected-database guard environment. | environment | It stopped before DB/UI access. The three setup action smokes were then run successfully by the guarded proof runner. |
 | The first double-command reference-loader attempt rejected a completed 7/2 reference set on its second command. | harness | The loader now accepts only empty or complete reference state; the fresh proof passed with first command 7/2 and second command 0/0. |
 
 ## Dry P-2 on the snapshot
 
-`dry-p2.sh` cloned `tajwal_qa_phos_run02_setup` to `tajwal_qa_phos_run02_dry`, logged in as U-104, checked P-2, then dropped the disposable clone. Readiness configuration passed: PHOSPHATE profile 1, overtime rules 2, SS bounds 2, ANNUAL tiers 1, SICK tiers 3, workflow reasons 7, income-tax brackets 0 (the workbook has no tax amount; R-INCOME-TAX leaves this out of scope), July attendance 0, and accounting periods 0. Tax behavior at the payroll-run stage was not assessed because July was unavailable.
+`dry-p2.sh` freshly cloned `tajwal_qa_phos_run02_setup` to `tajwal_qa_phos_run02_dry`, logged in as U-104, checked P-2, then dropped the disposable clone. Configuration preflight passed: PHOSPHATE profile 1, overtime rules 2, SS bounds 2, ANNUAL tiers 1, SICK tiers 3, workflow reasons 7, and income-tax brackets 0 (accepted per R-INCOME-TAX; the workbook has no tax amount). The readback found `attendance_record=0` and `accounting_period=0`.
 
-The UI offered `2026-08`, `2026-09`, and `2026-10`; it did not offer `2026-07`. Observed result: `payroll_month_unavailable`, `MONTH_NOT_AVAILABLE`; blocker kinds `[]`; readiness read `false`; payment attempted `false`; configuration blocker `false`; HTTP 500 `false`. Expected `BlockingItems` with `unapproved_days` therefore could not be assessed. Classification: **product/oracle mismatch**, not a setup configuration failure or harness failure. `api/src/money/payroll/close/matrix.query.ts` resolves its month floor from accounting periods and attendance, then falls back to current month minus two; `app/src/pages/payroll/P02PayrollRun.tsx` builds the visible month options from that floor. With both source tables empty, the fallback excludes July on 2026-10-10. No accounting period or attendance was fabricated to force the requested month.
+The `GET /api/payroll/periods` envelope returned HTTP 200 with `earliest_year_month=2026-08`, matching the current-minus-two fallback on 2026-10-10. The picker offered exactly `2026-08`, `2026-09`, and `2026-10`; July was absent because no payroll-data month exists before the fallback floor. `p2.selectPeriod` retained the typed `payroll_month_unavailable` result with those available months. No configuration blocker or HTTP 500 occurred. Readiness and payment were not attempted because July is not a payroll month in the empty snapshot. `BlockingItems` / `unapproved_days` is **deferred to the first stage after the July import (Run-02 stage 1)**; it is not a failed check in this setup snapshot. Classification: **PASS under R02-008**. The dry script exited 0; the disposable database was dropped and ports 3550/4723 were clear.
 
-Structured result: `data/dry-p2-readiness.json`. The reusable `p2.selectPeriod` action now checks visible month options and returns a typed product error with the requested and available month values when the requested period is missing.
+Structured result: `data/dry-p2-readiness.json`. The reusable `p2.selectPeriod` action continues to return a typed result with the requested and available month values when a month is missing.
 
 ## Open client inputs
 

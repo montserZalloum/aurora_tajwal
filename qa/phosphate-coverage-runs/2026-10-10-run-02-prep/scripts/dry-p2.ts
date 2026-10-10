@@ -20,8 +20,9 @@ function read(sql: string, name: string) {
   return readonlyQuery(sql, { name, config }).result.trim()
 }
 
-const attendanceCount = Number(read("SELECT count(*) FROM attendance_record WHERE entry_date >= DATE '2026-07-01' AND entry_date < DATE '2026-08-01'", 'dry-p2-no-july-attendance'))
-if (attendanceCount !== 0) throw new Error('Dry P-2 precondition failed: July attendance must remain unimported.')
+const attendanceRecordCount = Number(read('SELECT count(*) FROM attendance_record', 'dry-p2-no-attendance-records'))
+const julyAttendanceCount = Number(read("SELECT count(*) FROM attendance_record WHERE entry_date >= DATE '2026-07-01' AND entry_date < DATE '2026-08-01'", 'dry-p2-no-july-attendance'))
+if (attendanceRecordCount !== 0 || julyAttendanceCount !== 0) throw new Error('Dry P-2 precondition failed: attendance must remain unimported.')
 const configReadback = JSON.parse(read(`SELECT json_build_object(
   'phosphateProfile',(SELECT count(*) FROM site s JOIN site_profile sp ON sp.id=s.profile_id WHERE s.code='PH-001' AND sp.code='PHOSPHATE'),
   'profileOvertimeRules',(SELECT count(*) FROM site s JOIN site_profile sp ON sp.id=s.profile_id JOIN rule r ON r.rule_set_id=sp.rule_set_id WHERE s.code='PH-001' AND sp.code='PHOSPHATE' AND r.kind IN ('ot_rule','ot_authorization')),
@@ -31,28 +32,89 @@ const configReadback = JSON.parse(read(`SELECT json_build_object(
   'workflowReasons',(SELECT count(*) FROM reason_code WHERE domain='workflow' AND code LIKE 'RC-W%'),
   'incomeTaxBrackets',(SELECT count(*) FROM income_tax_bracket)
 )::text`, 'dry-p2-config-readiness')) as { phosphateProfile: number; profileOvertimeRules: number; ssBounds: number; accountingPeriods: number; leaveTiers: Record<string, number>; workflowReasons: number; incomeTaxBrackets: number }
-if (configReadback.phosphateProfile !== 1 || configReadback.profileOvertimeRules !== 2 || configReadback.ssBounds !== 2 || configReadback.leaveTiers?.ANNUAL !== 1 || configReadback.leaveTiers?.SICK !== 3 || configReadback.workflowReasons !== 7 || configReadback.incomeTaxBrackets !== 0) {
+if (configReadback.phosphateProfile !== 1 || configReadback.profileOvertimeRules !== 2 || configReadback.ssBounds !== 2 || configReadback.accountingPeriods !== 0 || configReadback.leaveTiers?.ANNUAL !== 1 || configReadback.leaveTiers?.SICK !== 3 || configReadback.workflowReasons !== 7 || configReadback.incomeTaxBrackets !== 0) {
   throw new Error('Dry P-2 setup configuration readback is incomplete before the payroll attempt.')
 }
 const departmentId = read("SELECT id FROM department WHERE code='PHOSPHATE'", 'dry-p2-phosphate-department')
 if (!departmentId) throw new Error('Dry P-2 could not resolve the PHOSPHATE department.')
 
+const ammanParts = new Map(new Intl.DateTimeFormat('en', {
+  timeZone: 'Asia/Amman', year: 'numeric', month: '2-digit',
+}).formatToParts(new Date()).map((part) => [part.type, part.value]))
+const currentYearMonth = `${ammanParts.get('year')}-${ammanParts.get('month')}`
+function shiftYearMonth(month: string, delta: number): string {
+  const [year, value] = month.split('-').map(Number)
+  const index = year! * 12 + value! - 1 + delta
+  return `${Math.floor(index / 12)}-${String(((index % 12) + 12) % 12 + 1).padStart(2, '0')}`
+}
+function monthsBetween(from: string, to: string): string[] {
+  const result: string[] = []
+  let cursor = from
+  while (cursor <= to) {
+    result.push(cursor)
+    cursor = shiftYearMonth(cursor, 1)
+  }
+  return result
+}
+const fallbackFloor = shiftYearMonth(currentYearMonth, -2)
+
 const browser = await launchBrowser(config)
 const context = await createContext(browser, { config, userId: 'U-104' })
+const http500Responses: string[] = []
 let evidence: Record<string, unknown> = {
   database: config.expectedDb,
   month: '2026-07',
   scopeCode: 'PHOSPHATE',
-  julyAttendanceRows: attendanceCount,
+  currentYearMonth,
+  fallbackFloor,
+  attendanceRecordRows: attendanceRecordCount,
+  julyAttendanceRows: julyAttendanceCount,
   configReadback,
+  configPreflight: 'pass',
   selected: false,
+  periodsEnvelope: null,
   observed: null,
-  expected: { refusal: 'BlockingItems', kinds: ['unapproved_days'], configurationBlockers: [], http500: false },
+  expected: {
+    rule: 'R02-008',
+    earliestYearMonth: fallbackFloor,
+    attendanceRecordRows: 0,
+    accountingPeriods: 0,
+    julyInPicker: false,
+    blockingItemsCheck: 'deferred to Run-02 stage 1 after July import',
+    configurationBlockers: [],
+    http500: false,
+  },
 }
 try {
   guardUi()
   const payroll = await loginAs(context, 'U-104', config)
   guardUi()
+  payroll.on('response', (response) => {
+    if (response.status() === 500) http500Responses.push(new URL(response.url()).pathname)
+  })
+  let periodsEnvelope: { status: number; earliestYearMonth: string | null; error?: string } = {
+    status: 0,
+    earliestYearMonth: null,
+  }
+  try {
+    periodsEnvelope = await payroll.evaluate(async (url) => {
+      const response = await fetch(url, { credentials: 'include' })
+      let payload: unknown = null
+      try { payload = await response.json() } catch { /* preserve status when a server error is not JSON */ }
+      const body = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {}
+      return {
+        status: response.status,
+        earliestYearMonth: typeof body.earliest_year_month === 'string' ? body.earliest_year_month : null,
+      }
+    }, `${config.appUrl.replace(/\/$/, '')}/api/payroll/periods?from=${currentYearMonth}&to=${currentYearMonth}&page=1&limit=50`)
+  } catch (error) {
+    periodsEnvelope = {
+      status: 0,
+      earliestYearMonth: null,
+      error: error instanceof Error ? error.name : 'UnknownError',
+    }
+  }
+  evidence = { ...evidence, periodsEnvelope }
   let julyAvailable = false
   try {
     const selected = await p2.selectPeriod(payroll, { month: '2026-07', scope: departmentId }, {
@@ -74,15 +136,16 @@ try {
         ...evidence,
         availableMonths,
         observed: {
-          outcome: 'product-or-oracle-mismatch',
+          outcome: 'expected-no-payroll-month',
           errorKind: 'MONTH_NOT_AVAILABLE',
           status: null,
           code,
-          blockerKinds: [],
+          blockerKinds: null,
           itemSummaries: [],
           unassessedGapCounts: {},
           readinessRead: false,
           paymentAttempted: false,
+          blockerCheck: 'deferred to Run-02 stage 1 after July import',
         },
       }
     } else {
@@ -155,32 +218,48 @@ try {
   await browser.close()
 }
 
-const observed = evidence.observed as { outcome?: string; errorKind?: string; status?: number | null; code?: string | null; blockerKinds?: string[]; unassessedGapCounts?: Record<string, number>; haltKinds?: Array<{ kind: string; count: number }>; availableMonths?: string[]; readinessRead?: boolean; paymentAttempted?: boolean } | null
-const isExpectedBlockingItems = observed?.code === 'BlockingItems'
-  && JSON.stringify(observed.blockerKinds ?? []) === JSON.stringify(['unapproved_days'])
+const observed = evidence.observed as { outcome?: string; errorKind?: string; status?: number | null; code?: string | null; blockerKinds?: string[] | null; unassessedGapCounts?: Record<string, number>; haltKinds?: Array<{ kind: string; count: number }>; availableMonths?: string[]; readinessRead?: boolean; paymentAttempted?: boolean } | null
 const configBlockerKinds = new Set(['ss_pot_missing', 'no_rule', 'ambiguous_rule', 'required_seconds_zero', 'pay_model_error'])
 const haltKinds = (observed?.haltKinds ?? []).map((row) => row.kind)
 const observedKinds = [...(observed?.blockerKinds ?? []), ...haltKinds]
 const hasConfigurationBlocker = observedKinds.some((kind) => configBlockerKinds.has(kind))
 const incomeTaxAccepted = configReadback.incomeTaxBrackets === 0
 const incomeTaxHaltObserved = haltKinds.includes('tax_brackets_empty')
-const http500 = observed?.status === 500
-const expectationMatch = isExpectedBlockingItems && !hasConfigurationBlocker && !http500 && attendanceCount === 0
+const periodsEnvelope = evidence.periodsEnvelope as { status?: number; earliestYearMonth?: string | null } | null
+const expectedMonths = monthsBetween(fallbackFloor, currentYearMonth)
+const availableMonths = (evidence.availableMonths as string[] | undefined) ?? []
+const julyAbsent = !availableMonths.includes('2026-07')
+const pickerMatchesFallbackWindow = JSON.stringify(availableMonths) === JSON.stringify(expectedMonths)
+const noPayrollData = attendanceRecordCount === 0 && configReadback.accountingPeriods === 0
+const periodsEnvelopePass = periodsEnvelope?.status === 200 && periodsEnvelope.earliestYearMonth === fallbackFloor
+const expectedMissingMonth = observed?.outcome === 'expected-no-payroll-month' && observed.code === 'payroll_month_unavailable'
+const http500 = observed?.status === 500 || periodsEnvelope?.status === 500 || http500Responses.length > 0
+const configPreflightPass = configReadback.phosphateProfile === 1 && configReadback.profileOvertimeRules === 2 && configReadback.ssBounds === 2 && configReadback.leaveTiers?.ANNUAL === 1 && configReadback.leaveTiers?.SICK === 3 && configReadback.workflowReasons === 7 && incomeTaxAccepted && !hasConfigurationBlocker
+const expectationMatch = configPreflightPass && noPayrollData && periodsEnvelopePass && julyAbsent && pickerMatchesFallbackWindow && expectedMissingMonth && !http500
 const nonProductFailure = observed?.outcome === 'harness-error' || observed?.outcome === 'environment-error'
 
 evidence = {
   ...evidence,
   comparison: {
     expectationMatch,
+    configPreflightPass,
+    noPayrollData,
+    periodsEnvelopePass,
+    expectedEarliestYearMonth: fallbackFloor,
+    observedEarliestYearMonth: periodsEnvelope?.earliestYearMonth ?? null,
+    julyAbsent,
+    pickerMatchesFallbackWindow,
+    blockingItemsCheck: 'deferred to Run-02 stage 1 after July import',
     hasConfigurationBlocker,
     http500,
+    http500Responses,
     incomeTaxAccepted,
     incomeTaxHaltObserved,
-    resultClass: http500 || hasConfigurationBlocker ? 'setup-failure' : nonProductFailure ? observed?.outcome : expectationMatch ? 'pass' : 'product-or-oracle-mismatch',
+    resultClass: http500 || hasConfigurationBlocker ? 'setup-failure' : nonProductFailure ? observed?.outcome : expectationMatch ? 'pass' : 'setup-or-harness-failure',
   },
 }
 const out = path.join(runDir, 'data/dry-p2-readiness.json')
 mkdirSync(path.dirname(out), { recursive: true, mode: 0o700 })
 writeFileSync(out, `${JSON.stringify(evidence, null, 2)}\n`, { mode: 0o600 })
-process.stdout.write(`DRY P-2 database=${config.expectedDb} selected=${evidence.selected} attendance=${attendanceCount} outcome=${observed?.outcome ?? 'unknown'} code=${observed?.code ?? 'none'} availableMonths=${(evidence.availableMonths as string[] | undefined)?.join(',') || 'unread'} blockerKinds=${(observed?.blockerKinds ?? []).join(',') || 'none'} configBlocker=${hasConfigurationBlocker} http500=${http500} expectationMatch=${expectationMatch}\n`)
+process.stdout.write(`DRY P-2 database=${config.expectedDb} selected=${evidence.selected} attendance=${attendanceRecordCount} accountingPeriods=${configReadback.accountingPeriods} earliest=${periodsEnvelope?.earliestYearMonth ?? 'unread'} expectedEarliest=${fallbackFloor} outcome=${observed?.outcome ?? 'unknown'} code=${observed?.code ?? 'none'} availableMonths=${availableMonths.join(',') || 'unread'} blockerKinds=${(observed?.blockerKinds ?? []).join(',') || 'deferred'} configBlocker=${hasConfigurationBlocker} http500=${http500} expectationMatch=${expectationMatch}\n`)
 if (!expectationMatch || http500 || hasConfigurationBlocker || nonProductFailure) process.exitCode = 1

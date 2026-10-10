@@ -2,6 +2,9 @@
   "database": "tajwal_qa_phos_run02_dry",
   "month": "2026-07",
   "scopeCode": "PHOSPHATE",
+  "currentYearMonth": "2026-10",
+  "fallbackFloor": "2026-08",
+  "attendanceRecordRows": 0,
   "julyAttendanceRows": 0,
   "configReadback": {
     "phosphateProfile": 1,
@@ -15,23 +18,31 @@
     "workflowReasons": 7,
     "incomeTaxBrackets": 0
   },
+  "configPreflight": "pass",
   "selected": false,
+  "periodsEnvelope": {
+    "status": 200,
+    "earliestYearMonth": "2026-08"
+  },
   "observed": {
-    "outcome": "product-or-oracle-mismatch",
+    "outcome": "expected-no-payroll-month",
     "errorKind": "MONTH_NOT_AVAILABLE",
     "status": null,
     "code": "payroll_month_unavailable",
-    "blockerKinds": [],
+    "blockerKinds": null,
     "itemSummaries": [],
     "unassessedGapCounts": {},
     "readinessRead": false,
-    "paymentAttempted": false
+    "paymentAttempted": false,
+    "blockerCheck": "deferred to Run-02 stage 1 after July import"
   },
   "expected": {
-    "refusal": "BlockingItems",
-    "kinds": [
-      "unapproved_days"
-    ],
+    "rule": "R02-008",
+    "earliestYearMonth": "2026-08",
+    "attendanceRecordRows": 0,
+    "accountingPeriods": 0,
+    "julyInPicker": false,
+    "blockingItemsCheck": "deferred to Run-02 stage 1 after July import",
     "configurationBlockers": [],
     "http500": false
   },
@@ -41,11 +52,20 @@
     "2026-10"
   ],
   "comparison": {
-    "expectationMatch": false,
+    "expectationMatch": true,
+    "configPreflightPass": true,
+    "noPayrollData": true,
+    "periodsEnvelopePass": true,
+    "expectedEarliestYearMonth": "2026-08",
+    "observedEarliestYearMonth": "2026-08",
+    "julyAbsent": true,
+    "pickerMatchesFallbackWindow": true,
+    "blockingItemsCheck": "deferred to Run-02 stage 1 after July import",
     "hasConfigurationBlocker": false,
     "http500": false,
+    "http500Responses": [],
     "incomeTaxAccepted": true,
     "incomeTaxHaltObserved": false,
-    "resultClass": "product-or-oracle-mismatch"
+    "resultClass": "pass"
   }
 }
