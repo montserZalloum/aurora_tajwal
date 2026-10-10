@@ -35,6 +35,7 @@ export function PostConfirmDialog({
         title="تأكيد ترحيل الدفعة"
         icon={<ShieldAlert className="w-4 h-4" />}
         width="max-w-lg"
+        data-testid="e9-post-modal"
         footer={
           <>
             <Button variant="ghost" onClick={onClose}>إلغاء</Button>

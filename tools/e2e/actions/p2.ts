@@ -7,7 +7,20 @@ import type { Locator } from 'playwright-core'
 export interface PayrollScope { month: string; scope: string }
 export async function selectPeriod(page: ActionPage, input: PayrollScope, opts: ActionOptions = {}) {
   return onScreen(page, 'P-2', 'selectPeriod', opts, async () => {
-    await page.getByTestId('p2-month').selectOption(input.month)
+    const monthPicker = page.getByTestId('p2-month')
+    await monthPicker.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    await page.waitForLoadState('networkidle', { timeout: opts.config?.timeoutMs ?? 30_000 })
+    const availableMonths = await monthPicker.locator('option').evaluateAll((options) =>
+      options.map((option) => (option as HTMLOptionElement).value).filter(Boolean),
+    )
+    if (!availableMonths.includes(input.month)) {
+      throw new ProductError(
+        'VISIBLE_ERROR',
+        `P-2 does not offer payroll month ${input.month}; available months: ${availableMonths.join(', ')}.`,
+        { payload: { code: 'payroll_month_unavailable', requestedMonth: input.month, availableMonths } },
+      )
+    }
+    await monthPicker.selectOption(input.month)
     const period = page.getByTestId('p2-period')
     await page.waitForFunction(({ month, scope }) => {
       const element = document.querySelector('[data-testid="p2-period"]') as HTMLSelectElement | null

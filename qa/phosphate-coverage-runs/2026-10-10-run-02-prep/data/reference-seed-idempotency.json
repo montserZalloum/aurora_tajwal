@@ -1,0 +1,24 @@
+{
+  "database": "tajwal_qa_phos_run02_proof",
+  "invocations": [
+    {
+      "commandRun": 1,
+      "workflowFirstInsert": 7,
+      "workflowSecondInsert": 0,
+      "workflowFinalCount": 7,
+      "ssBoundsFirstInsert": 2,
+      "ssBoundsSecondInsert": 0,
+      "ssBoundsFinalCount": 2
+    },
+    {
+      "commandRun": 2,
+      "workflowFirstInsert": 0,
+      "workflowSecondInsert": 0,
+      "workflowFinalCount": 7,
+      "ssBoundsFirstInsert": 0,
+      "ssBoundsSecondInsert": 0,
+      "ssBoundsFinalCount": 2
+    }
+  ],
+  "pass": true
+}

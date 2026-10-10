@@ -216,6 +216,7 @@ export function PlanForm({
         title={plan ? 'تعديل خطة افتتاحية' : 'إدخال خطة افتتاحية'}
         icon={<Wallet className="w-4 h-4" />}
         width="max-w-2xl"
+        data-testid="e9-plan-modal"
         footer={
           <>
             <Button variant="ghost" onClick={onClose}>إلغاء</Button>

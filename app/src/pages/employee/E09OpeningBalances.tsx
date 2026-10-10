@@ -208,7 +208,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const planCols: Col<OpeningBalancePlanRow>[] = [
     {
       key: 'kind', header: 'النوع', sticky: true,
-      render: (plan) => <span className="font-bold text-slate-800">{KIND_AR[plan.kind]}</span>,
+      render: (plan) => (
+          <span className="font-bold text-slate-800">
+            {KIND_AR[plan.kind]}
+          <span data-testid="e9-plan-source-ref" data-source-ref={plan.source_ref} className="sr-only" />
+          </span>
+      ),
     },
     {
       key: 'person', header: 'الموظف',
