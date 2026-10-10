@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { CreateLeaveTypeInput, DecideLeaveRequestInput } from '@tajwal/contracts'
+import { DOMAIN_ERROR_CODES, type CreateLeaveTypeInput, type DecideLeaveRequestInput } from '@tajwal/contracts'
+import type pg from 'pg'
 import { createLeaveRequestService, createLeaveTypeService } from '../../../src/money/payroll/index.js'
+import { leaveDayPayPercentage } from '../../../src/kernel/leave/tier-pct.js'
 import { leaveTypeFindings } from '../../../src/kernel/rules/completeness/additional-checks.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import {
@@ -66,7 +68,7 @@ function day(tierApplied: readonly unknown[], index: number): { pct?: string } {
 describe('gate p5 · leave-tiers-conditional: sick day 20 is conditional, never unconditional 100 %', () => {
   it('A-7 refuses an empty schedule and completeness points legacy empty schedules to A-7', async () => {
     const emptyType: CreateLeaveTypeInput = {
-      code: 'NO-TIERS',
+      kind: 'other',
       name_ar: 'إجازة غير مكتملة',
       annual_entitlement_days: '0.00',
       accrual_rule: 'none',
@@ -86,7 +88,7 @@ describe('gate p5 · leave-tiers-conditional: sick day 20 is conditional, never 
     })
 
     const findings = leaveTypeFindings('test-rule-set', [{
-      code: emptyType.code,
+      id: 'empty-leave-type',
       name_ar: emptyType.name_ar,
       legal_entity_id: 'TAJWAL',
       tiers: [],
@@ -100,9 +102,8 @@ describe('gate p5 · leave-tiers-conditional: sick day 20 is conditional, never 
   })
 
   it('creates an intentionally unpaid leave type with a single 0.00% tier and returns that saved tier', async () => {
-    const code = `UNPAID-${Date.now().toString().slice(-8)}`
     const created = await createLeaveTypeService().create({
-      code,
+      kind: 'other',
       name_ar: 'إجازة بلا أجر اختبارية',
       annual_entitlement_days: '0.00',
       accrual_rule: 'none',
@@ -123,10 +124,102 @@ describe('gate p5 · leave-tiers-conditional: sick day 20 is conditional, never 
       }],
     }, CTX)
 
-    expect(created.leave_type.code).toBe(code)
+    expect(created.leave_type.kind).toBe('other')
     expect(created.tiers).toEqual([
       expect.objectContaining({ sequence: 1, from_day: 1, to_day: null, pay_percentage: '0.00', condition_kind: 'none' }),
     ])
+  })
+
+  it('returns a handled Arabic 409 when an entity already has the requested legal kind', async () => {
+    await seedLeaveTypesFixture()
+    await expect(createLeaveTypeService().create({
+      kind: 'sick',
+      name_ar: 'نوع مرضي إضافي',
+      annual_entitlement_days: '1.00',
+      accrual_rule: 'none',
+      carries_over: false,
+      expires_with_contract_year: false,
+      balance_cap_days: null,
+      requires_document: false,
+      direct_grant: false,
+      counts_toward_rest_week: true,
+      window_kind: 'per_contract_year',
+      tiers: [{ sequence: 1, from_day: 1, to_day: null, pay_percentage: '100.00', condition_kind: 'none', condition_evidence_required: false }],
+    }, CTX)).rejects.toMatchObject({
+      status: 409,
+      code: DOMAIN_ERROR_CODES.LeaveTypeKindExists,
+      messageAr: 'يوجد نوع إجازة آخر من التصنيف نفسه لهذه الجهة',
+    })
+  })
+
+  it('allows a replacement sick type after archival and gives it the statutory sick tier', async () => {
+    const leaveTypes = await seedLeaveTypesFixture()
+    const oldSickId = leaveTypes.SICK
+    if (oldSickId === undefined) throw new Error('seedLeaveTypesFixture returned no SICK type')
+    const { rows: oldRows } = await ownerPool().query<{ kind: string; archived_at: string | null }>(
+      'UPDATE leave_type SET archived_at = now() WHERE id = $1 RETURNING kind, archived_at::text',
+      [oldSickId],
+    )
+    expect(oldRows, 'the seeded sick type exists before archival').toHaveLength(1)
+    expect(oldRows[0]).toMatchObject({ kind: 'sick' })
+    expect(oldRows[0]?.archived_at).toBeTruthy()
+
+    const replacement = await createLeaveTypeService().create({
+      kind: 'sick',
+      name_ar: 'إجازة مرضية بديلة اختبارية',
+      annual_entitlement_days: '14.00',
+      accrual_rule: 'annual_grant',
+      carries_over: false,
+      expires_with_contract_year: true,
+      balance_cap_days: null,
+      requires_document: true,
+      direct_grant: false,
+      counts_toward_rest_week: true,
+      window_kind: 'per_contract_year',
+      tiers: [{
+        sequence: 1,
+        from_day: 1,
+        to_day: null,
+        pay_percentage: '100.00',
+        condition_kind: 'none',
+        condition_evidence_required: false,
+      }],
+    }, CTX)
+    expect(replacement.leave_type.id).not.toBe(oldSickId)
+    expect(replacement.leave_type.kind).toBe('sick')
+
+    const percentage = await leaveDayPayPercentage({
+      async query() { return { rows: [{ pay_percentage: '100.00' }] } },
+    } as unknown as Pick<pg.Pool, 'query'>, {
+      tierApplied: null,
+      leaveTypeId: replacement.leave_type.id,
+      typeKind: replacement.leave_type.kind,
+      policyParameters: { sick_tiers: [{ from_day: 15, to_day: 28, pay_percentage: '50.00' }] },
+      dayIndex: 20,
+    })
+    expect(percentage).toBe('50.00')
+  })
+
+  it('returns a handled Arabic 409 for a duplicate live Arabic name', async () => {
+    await seedLeaveTypesFixture()
+    await expect(createLeaveTypeService().create({
+      kind: 'other',
+      name_ar: 'إجازة سنوية',
+      annual_entitlement_days: '1.00',
+      accrual_rule: 'none',
+      carries_over: false,
+      expires_with_contract_year: false,
+      balance_cap_days: null,
+      requires_document: false,
+      direct_grant: false,
+      counts_toward_rest_week: true,
+      window_kind: 'per_contract_year',
+      tiers: [{ sequence: 1, from_day: 1, to_day: null, pay_percentage: '100.00', condition_kind: 'none', condition_evidence_required: false }],
+    }, CTX)).rejects.toMatchObject({
+      status: 409,
+      code: DOMAIN_ERROR_CODES.LeaveTypeNameExists,
+      messageAr: 'يوجد نوع إجازة آخر باسم «إجازة سنوية» لهذه الجهة',
+    })
   })
 
   it('P-5 refuses an old leave type with no live tiers before it writes an approval', async () => {

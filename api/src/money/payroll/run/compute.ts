@@ -224,7 +224,7 @@ async function unpaidLeaveDates(input: PayrollInputs): Promise<string[]> {
       const paid = await leaveDayIsPaid(currentTx() ?? appPool(), {
         tierApplied: (request.tierApplied as Array<Record<string, unknown>> | null) ?? null,
         leaveTypeId: request.leaveTypeId,
-        typeCode: request.leaveTypeCode,
+        typeKind: request.leaveTypeKind,
         policyParameters,
         dayIndex,
       })
@@ -311,7 +311,6 @@ function contractDays(input: PayrollInputs): ContractDayInput[] {
       qualifiesAsWorkedDay: day.qualifiesAsWorkedDay,
       approvedLeave: leave
         ? {
-            leaveTypeCode: leave.leaveTypeCode,
             countsTowardRestWeek: leave.countsTowardRestWeek ?? true,
           }
         : null,

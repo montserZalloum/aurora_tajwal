@@ -470,7 +470,7 @@ export interface PayModelPricer {
  * INV-2/INV-22); `rosterDayKind` is phase 4's cover kind; `basicSeconds` is the day's
  * classified basic bucket (0 with `hasRecord = false` is «no record»; INV-7 — a typed zero is
  * a record and `hasRecord = true`); `qualifiesAsWorkedDay` is phase 4's `qualifying_day`
- * verdict (DD-3); `approvedLeave` names the leave type covering the day, when one does.
+ * verdict (DD-3); `approvedLeave` carries the stored rest-week decision for that day.
  */
 export type ContractDayInput = {
   /** `yyyy-MM-dd`, Asia/Amman. */
@@ -483,7 +483,7 @@ export type ContractDayInput = {
   basicSeconds: number
   actualSeconds: number
   qualifiesAsWorkedDay: boolean
-  approvedLeave: { leaveTypeCode: string; countsTowardRestWeek: boolean } | null
+  approvedLeave: { countsTowardRestWeek: boolean } | null
   /** Whether the contract was live on this date (employment scoping — v1.1 correction 1). */
   employed: boolean
   /**

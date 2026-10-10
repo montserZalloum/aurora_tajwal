@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { code, dateString, id, reasonText } from '../common.js'
+import { dateString, id, reasonText } from '../common.js'
 import { leaveRequestListTotalsSchema } from '../list-totals.js'
 import { pageQuerySchema } from '../pagination.js'
 import { leaveAccrualRule, leaveAccrualWindow } from './enums.js'
@@ -13,6 +13,15 @@ import {
 
 /** Conditions that can select a leave-tier ladder; the set is closed by the payroll rules. */
 export const LEAVE_CONDITION_KINDS = ['none', 'hospitalised', 'medical_committee'] as const
+export const LEAVE_TYPE_KINDS = ['annual', 'sick', 'bereavement', 'unpaid', 'other'] as const
+export type LeaveTypeKind = (typeof LEAVE_TYPE_KINDS)[number]
+export const LEAVE_TYPE_KIND_LABEL_AR = {
+  annual: 'إجازة سنوية',
+  sick: 'إجازة مرضية',
+  bereavement: 'إجازة وفاة',
+  unpaid: 'إجازة بدون راتب',
+  other: 'أخرى',
+} as const satisfies Record<LeaveTypeKind, string>
 export type LeaveConditionKind = (typeof LEAVE_CONDITION_KINDS)[number]
 export const LEAVE_CONDITION_KIND_LABEL_AR = {
   none: 'بدون شرط',
@@ -62,7 +71,7 @@ export type LeaveContiguityError = z.infer<typeof leaveContiguityErrorSchema>
 
 /** `POST /leave-types` — the type, its tiers and its accrual window (A-7). */
 export const createLeaveTypeSchema = z.strictObject({
-  code,
+  kind: z.enum(LEAVE_TYPE_KINDS),
   name_ar: z.string().min(1),
   annual_entitlement_days: daysString,
   accrual_rule: leaveAccrualRule.default('monthly_pro_rata'),
@@ -77,8 +86,8 @@ export const createLeaveTypeSchema = z.strictObject({
 })
 export type CreateLeaveTypeInput = z.infer<typeof createLeaveTypeSchema>
 
-/** `PUT /leave-types/{id}` — same payload without the immutable code. */
-export const updateLeaveTypeSchema = createLeaveTypeSchema.omit({ code: true })
+/** `PUT /leave-types/{id}` — kind is immutable after creation. */
+export const updateLeaveTypeSchema = createLeaveTypeSchema.omit({ kind: true })
 export type UpdateLeaveTypeInput = z.infer<typeof updateLeaveTypeSchema>
 
 export const leaveTypeResponseSchema = z.strictObject({

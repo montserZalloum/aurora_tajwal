@@ -236,7 +236,7 @@ export function leavePolicyFindings(setId: string, resolutions: readonly Resolut
 
 /** One `leave_type` of the site as the completeness check reads it, tiers included. */
 export type LeaveTypeCompletenessInput = {
-  code: string
+  id: string
   name_ar: string
   legal_entity_id: string
   tiers: readonly LeaveTierLike[]

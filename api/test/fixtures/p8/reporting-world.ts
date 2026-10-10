@@ -1,6 +1,7 @@
 import { fixtureId, seedReasonCode, seedUser } from '../p0/index.js'
 import { seedLookupsFixture, seedOrgFixture } from '../p1/index.js'
 import { userAccountId } from '../../../db/seed/p1/keys.js'
+import { leaveTypeId } from '../../../db/seed/p5/keys.js'
 import { seedFieldVisibility as seedReportingVisibility, seedRoles } from '../../../db/seed/access-control.js'
 import { seedSemanticFields } from '../../../db/seed/p8/semantic-fields.js'
 import { seedReportTemplates } from '../../../db/seed/p8/templates.js'
@@ -370,7 +371,7 @@ export async function seedReportingWorld(options: { payslipCount?: number } = {}
     [
       openingBatchId,
       [fixtureId('P8OBTOTAL', 2), fixtureId('P8OBTOTAL', 3)],
-      ['withheld_unvouchered_total', 'leave_liability_days:ANNUAL'],
+      ['withheld_unvouchered_total', `leave_liability_days:${leaveTypeId('ANNUAL')}`],
       ['المحتجز غير المسند', 'أيام الإجازات المستحقة — سنوية'],
       ['money', 'days'],
       ['6470.0000', '12.5000'],

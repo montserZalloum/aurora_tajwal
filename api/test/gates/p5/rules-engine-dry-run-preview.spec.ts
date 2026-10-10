@@ -642,8 +642,8 @@ describe('RE-008 / PD-568 · the dry run really previews every kind, for real', 
       leaveTypeId = fixtureId('RF568LVTP', 1)
       await ownerPool().query(
         `INSERT INTO leave_type
-           (id, legal_entity_id, code, name_ar, annual_entitlement_days, carries_over, expires_with_contract_year)
-         VALUES ($1, $2, 'ANNUAL', 'إجازة سنوية', 14, true, false)`,
+           (id, legal_entity_id, kind, name_ar, annual_entitlement_days, carries_over, expires_with_contract_year)
+         VALUES ($1, $2, 'annual', 'إجازة سنوية', 14, true, false)`,
         [leaveTypeId, legalEntityId],
       )
     }

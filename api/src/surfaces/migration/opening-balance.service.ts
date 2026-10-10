@@ -1279,19 +1279,19 @@ async function validControlKeys(
   asOf: string,
 ): Promise<Set<string>> {
   const query = scopedEntityQuery(
-    `SELECT lt.code FROM leave_type lt WHERE lt.legal_entity_id = $1`,
+    `SELECT lt.id FROM leave_type lt WHERE lt.legal_entity_id = $1`,
     [entityId], context, entityId, 'lt.legal_entity_id', asOf,
   )
-  const { rows } = await tx.query<{ code: string }>(query.text, query.values)
+  const { rows } = await tx.query<{ id: string }>(query.text, query.values)
   return new Set([
     ...STANDARD_CONTROL_KEYS,
-    ...rows.map((row) => `leave_liability_days:${row.code}`),
+    ...rows.map((row) => `leave_liability_days:${row.id}`),
   ])
 }
 
 /**
  * The keys the batch MUST reconcile on, each with the SERVER's unit and Arabic label (W3-13).
- * The standard keys are fixed; a `leave_liability_days:<code>` key exists only for a leave type
+ * The standard keys are fixed; a `leave_liability_days:<leave_type_id>` key exists only for a leave type
  * the batch's own non-void leave_balance plans use, which is why the client cannot derive them.
  */
 async function requiredControlKeys(
@@ -1308,16 +1308,16 @@ async function requiredControlKeys(
   )
   const { rows } = await tx.query<{ leave_type_id: string }>(plans.text, plans.values)
   const typesQuery = scopedEntityQuery(
-    `SELECT lt.code, lt.name_ar FROM leave_type lt WHERE lt.legal_entity_id = $1
+    `SELECT lt.id, lt.name_ar FROM leave_type lt WHERE lt.legal_entity_id = $1
        AND lt.id = ANY($2::text[])`,
     [entityId, rows.map((row) => row.leave_type_id)], context, entityId, 'lt.legal_entity_id', asOf,
   )
-  const { rows: types } = await tx.query<{ code: string; name_ar: string }>(typesQuery.text, typesQuery.values)
+  const { rows: types } = await tx.query<{ id: string; name_ar: string }>(typesQuery.text, typesQuery.values)
   const standard: OpeningBalanceRequiredControlKey[] = STANDARD_CONTROL_KEYS.map((key) => ({
     key, label_ar: CONTROL_KEY_LABELS[key] ?? key, unit: unitForControlKey(key) ?? 'money',
   }))
   const leave: OpeningBalanceRequiredControlKey[] = types.map((type) => ({
-    key: `leave_liability_days:${type.code}`, label_ar: `أيام الإجازة — ${type.name_ar}`, unit: 'days',
+    key: `leave_liability_days:${type.id}`, label_ar: `أيام الإجازة — ${type.name_ar}`, unit: 'days',
   }))
   return [...standard, ...leave]
 }
@@ -1371,17 +1371,16 @@ async function computePlanTotals(
     [batchId, entityId], context, entityId, 'p.legal_entity_id', asOf,
   )
   const typeQuery = scopedEntityQuery(
-    `SELECT lt.id, lt.code FROM leave_type lt WHERE lt.legal_entity_id = $1`,
+    `SELECT lt.id FROM leave_type lt WHERE lt.legal_entity_id = $1`,
     [entityId], context, entityId, 'lt.legal_entity_id', asOf,
   )
   const leaveRows = await tx.query<{ leave_type_id: string; days: string }>(leavePlans.text, leavePlans.values)
-  const typeRows = await tx.query<{ id: string; code: string }>(typeQuery.text, typeQuery.values)
-  const codeById = new Map(typeRows.rows.map((type) => [type.id, type.code]))
+  const typeRows = await tx.query<{ id: string }>(typeQuery.text, typeQuery.values)
+  const typeIds = new Set(typeRows.rows.map((type) => type.id))
   const grouped = new Map<string, DecimalValue>()
   for (const leave of leaveRows.rows) {
-    const code = codeById.get(leave.leave_type_id)
-    if (!code) continue
-    const key = `leave_liability_days:${code}`
+    if (!typeIds.has(leave.leave_type_id)) continue
+    const key = `leave_liability_days:${leave.leave_type_id}`
     grouped.set(key, (grouped.get(key) ?? new Dec('0')).plus(new Dec(leave.days)))
   }
   for (const [key, amount] of grouped) {
@@ -1975,7 +1974,7 @@ async function computeLiveTotals(
   const totals = new Map<string, string>()
   for (const key of STANDARD_CONTROL_KEYS) totals.set(key, row[key] ?? '0.0000')
   const leavePlans = scopedEntityQuery(
-    `SELECT lt.code, lb.opening_days::text AS opening_days
+    `SELECT lt.id, lb.opening_days::text AS opening_days
        FROM opening_balance_plan p
        JOIN leave_balance lb ON lb.id = p.posted_ref->>'leave_balance_id'
        JOIN leave_type lt ON lt.id = lb.leave_type_id
@@ -1983,10 +1982,10 @@ async function computeLiveTotals(
         AND p.kind = 'leave_balance' AND lb.legal_entity_id = $2 AND lt.legal_entity_id = $2`,
     [batchId, entityId], context, entityId, 'p.legal_entity_id', asOf,
   )
-  const { rows: leaveRows } = await tx.query<{ code: string; opening_days: string }>(leavePlans.text, leavePlans.values)
+  const { rows: leaveRows } = await tx.query<{ id: string; opening_days: string }>(leavePlans.text, leavePlans.values)
   const grouped = new Map<string, DecimalValue>()
   for (const leave of leaveRows) {
-    const key = `leave_liability_days:${leave.code}`
+    const key = `leave_liability_days:${leave.id}`
     grouped.set(key, (grouped.get(key) ?? new Dec('0')).plus(new Dec(leave.opening_days)))
   }
   for (const [key, amount] of grouped) {

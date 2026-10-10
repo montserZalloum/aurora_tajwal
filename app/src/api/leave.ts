@@ -210,7 +210,7 @@ export function useCreateLeaveType(): UseMutationResult<
 
 /**
  * `PUT /leave-types/{id}` (`updateLeaveTypeSchema`: the full type minus the
- * immutable code, its ladder and its window) → the saved type. A save is one
+ * immutable kind, its ladder and its window) → the saved type. A save is one
  * transaction; the server replaces the ladder as a set and answers 422 with
  * `details.errors[]` when a condition's days are not contiguous.
  */

@@ -34,8 +34,8 @@ export type LeaveDayPercentageInput = {
   tierApplied: Array<Record<string, unknown>> | null
   /** `leave_type.id` — read for the type's own ladder. */
   leaveTypeId: string
-  /** `leave_type.code`, lowercased comparison against `sick`. */
-  typeCode: string
+  /** Semantic `leave_type.kind`; only `sick` uses the policy's statutory sick schedule. */
+  typeKind: string
   /** The resolved `leave_policy` parameters (may be `{}` when no rule is in effect). */
   policyParameters: Record<string, unknown>
   /** 1-based index of the day WITHIN the request. */
@@ -79,7 +79,7 @@ export async function leaveDayPayPercentage(
     if (entry && typeof entry['pct'] === 'string') return entry['pct']
     if (entry && typeof entry['pay_percentage'] === 'string') return entry['pay_percentage']
   }
-  if (input.typeCode.toLowerCase() === 'sick') {
+  if (input.typeKind === 'sick') {
     const fromRule = sickTierPct(input.policyParameters, input.dayIndex)
     if (fromRule !== null) return fromRule
   }

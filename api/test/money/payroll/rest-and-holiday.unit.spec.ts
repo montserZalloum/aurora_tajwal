@@ -51,7 +51,7 @@ function dateOf(day: number): string {
   return `${MAY}-${String(day).padStart(2, '0')}`
 }
 
-type LeaveFlag = { leaveTypeCode: string; countsTowardRestWeek: boolean }
+type LeaveFlag = { countsTowardRestWeek: boolean }
 
 type MonthOptions = {
   /** Pattern hours per work day (default 8). */
@@ -499,7 +499,7 @@ describe('rest_proration · leave, a worked Friday, and the attendance-type gate
     const days = buildMonth({
       restDays: FRIDAYS,
       workedDays: MAY_WORK_DAYS.filter((day) => day !== 3),
-      leave: { 3: { leaveTypeCode: 'ANNUAL', countsTowardRestWeek: true } },
+      leave: { 3: { countsTowardRestWeek: true } },
     })
     const result = rest().compute(restInput(days))
     expect(result.weeks[0]).toEqual({ worked: 6, available: 6 })
@@ -510,7 +510,7 @@ describe('rest_proration · leave, a worked Friday, and the attendance-type gate
     const days = buildMonth({
       restDays: FRIDAYS,
       workedDays: MAY_WORK_DAYS.filter((day) => day !== 3),
-      leave: { 3: { leaveTypeCode: 'UNPAID', countsTowardRestWeek: false } },
+      leave: { 3: { countsTowardRestWeek: false } },
     })
     const result = rest().compute(restInput(days))
     expect(result.weeks[0]).toEqual({ worked: 5, available: 6 })

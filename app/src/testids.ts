@@ -75,7 +75,7 @@ export const TESTIDS = {
     confirmActivation: 'a4-confirm-activation', grade: 'a4-grade',
   },
   a7: {
-    create: 'a7-create', createDialog: 'dialog-a7-create', code: 'a7-code', name: 'a7-name',
+    create: 'a7-create', createDialog: 'dialog-a7-create', detailType: 'a7-detail-type', kind: 'a7-kind', createKind: 'a7-create-kind', name: 'a7-name',
     annualEntitlement: 'a7-annual-entitlement', accrualRule: 'a7-accrual-rule', createWindowKind: 'a7-create-window-kind',
     balanceCap: 'a7-balance-cap', carriesOver: 'a7-carries-over', expiresWithContractYear: 'a7-expires-with-contract-year',
     requiresDocument: 'a7-requires-document', countsTowardRest: 'a7-counts-toward-rest', directGrant: 'a7-direct-grant',

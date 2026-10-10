@@ -57,12 +57,51 @@ describe('gate p5 · leave-type-read: GET /leave-types/{id} returns the type wit
     expect(response.status, response.text).toBe(200)
     const parsed = leaveTypeResponseSchema.parse(response.body)
     expect(parsed.leave_type.id).toBe(sick)
-    expect(parsed.leave_type.code).toBe('SICK')
+    expect(parsed.leave_type.kind).toBe('sick')
     expect(parsed.tiers).toHaveLength(3)
     expect(parsed.tiers.some((tier) => tier.condition_kind === 'hospitalised')).toBe(true)
     expect(parsed.tiers.some((tier) => tier.condition_kind === 'medical_committee')).toBe(true)
     expect(parsed.window_kind).toBe('per_contract_year')
     expect(parsed.contiguity_errors).toEqual([])
+  })
+
+  it('rejects kind on PUT and leaves the stored type kind unchanged', async () => {
+    const types = await seedLeaveTypesFixture()
+    const sick = types['SICK']
+    if (sick === undefined) throw new Error('seedLeaveTypesFixture returned no SICK type')
+
+    const { agent } = await app.asStaff()
+    const before = await agent.get(`/api/leave-types/${sick}`)
+    expect(before.status, before.text).toBe(200)
+    const type = leaveTypeResponseSchema.parse(before.body)
+    expect(type.leave_type.kind).toBe('sick')
+
+    const refused = await agent.put(`/api/leave-types/${sick}`).send({
+      kind: 'other',
+      name_ar: type.leave_type.name_ar,
+      annual_entitlement_days: type.leave_type.annual_entitlement_days,
+      accrual_rule: type.leave_type.accrual_rule,
+      carries_over: type.leave_type.carries_over,
+      expires_with_contract_year: type.leave_type.expires_with_contract_year,
+      balance_cap_days: type.leave_type.balance_cap_days,
+      requires_document: type.leave_type.requires_document,
+      direct_grant: type.leave_type.direct_grant,
+      counts_toward_rest_week: type.leave_type.counts_toward_rest_week,
+      window_kind: type.window_kind,
+      tiers: type.tiers.map((tier) => ({
+        sequence: tier.sequence,
+        from_day: tier.from_day,
+        to_day: tier.to_day,
+        pay_percentage: tier.pay_percentage,
+        condition_kind: tier.condition_kind,
+        condition_evidence_required: tier.condition_evidence_required,
+      })),
+    })
+    expect(refused.status, refused.text).toBe(422)
+
+    const after = await agent.get(`/api/leave-types/${sick}`)
+    expect(after.status, after.text).toBe(200)
+    expect(leaveTypeResponseSchema.parse(after.body).leave_type.kind).toBe('sick')
   })
 
   it('TENANCY — a first-entity type is 404 to a second-entity caller, never 403', async () => {

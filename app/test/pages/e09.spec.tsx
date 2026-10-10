@@ -54,7 +54,7 @@ const PLAN_KINDS = [
 ] as const
 const CONTROL_KEYS = [
   'advances_total', 'advances_outstanding_total', 'advances_withheld_total',
-  'withheld_unvouchered_total', 'suspense_held_total', 'leave_liability_days:ANNUAL',
+  'withheld_unvouchered_total', 'suspense_held_total', 'leave_liability_days:leave-type-annual-id',
   'ss_registered_wage_total', 'hire_date_verified_count', 'persons_in_batch_count',
   'in_flight_transfer_count', 'open_review_item_count',
 ] as const
@@ -74,7 +74,7 @@ const CONTROL_LABELS: Record<(typeof CONTROL_KEYS)[number], string> = {
   advances_withheld_total: 'الأقساط المرحّلة قبل القطع',
   withheld_unvouchered_total: 'سلم لم توزع',
   suspense_held_total: 'الأمانات الموقوفة',
-  'leave_liability_days:ANNUAL': 'أيام الإجازة السنوية',
+  'leave_liability_days:leave-type-annual-id': 'أيام الإجازة السنوية',
   ss_registered_wage_total: 'أجر الضمان المسجّل',
   hire_date_verified_count: 'تواريخ التعيين المثبتة',
   persons_in_batch_count: 'الأشخاص في الدفعة',
@@ -651,7 +651,7 @@ describe('E-9 opening balances (P8-T16)', () => {
   it('refuses a post with ReconciliationIncomplete and names the Arabic control label', async () => {
     // The refused key has NO stored control row: its label can only come from the
     // reconciliation read's `required_keys`, never from a stored row (item 2).
-    const { fetchStub } = installFetchStub({ postReconciliationKey: 'leave_liability_days:SICK', postReconciliationLabel: 'أيام الإجازة المرضية' })
+    const { fetchStub } = installFetchStub({ postReconciliationKey: 'leave_liability_days:leave-type-sick-id', postReconciliationLabel: 'أيام الإجازة المرضية' })
     renderPage()
     await waitFor(() => expect(fetchStub.mock.calls.some(([url]) => String(url).includes('/opening-balances/batches'))).toBe(true))
     fireEvent.click(await screen.findByRole('button', { name: /ترحيل الدفعة|post/i }))
@@ -659,7 +659,7 @@ describe('E-9 opening balances (P8-T16)', () => {
     fireEvent.change(within(confirm).getByLabelText(/سبب|reason/i), { target: { value: 'Synthetic posting reason.' } })
     fireEvent.click(within(confirm).getByRole('button', { name: /تأكيد|post/i }))
     expect(await screen.findByText(/لا يمكن الترحيل قبل مطابقة: أيام الإجازة المرضية/)).toBeInTheDocument()
-    expect(document.body.textContent).not.toContain('leave_liability_days:SICK')
+    expect(document.body.textContent).not.toContain('leave_liability_days:leave-type-sick-id')
   })
 
   it('shows the reconcile action refusal (opening batch posted) in Arabic', async () => {

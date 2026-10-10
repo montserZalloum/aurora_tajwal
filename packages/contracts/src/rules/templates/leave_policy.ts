@@ -15,7 +15,7 @@ import { templateEnabled, templateMoney } from './common.js'
  *    `cap_at_balance` (true — cap at balance for ALL types, F2's asymmetry is not
  *    reproduced).
  *  - `counts_toward_rest_week_by_type` (FR-FRI-12): annual ✓ sick ✓ bereavement ✓
- *    unpaid ✗, keyed by leave-type code.
+ *    unpaid ✗, keyed by leave kind.
  *
  * v1 keys keep their name, type and default — a v1 rule's stored annual tiers parse
  * under this schema.
@@ -83,7 +83,7 @@ export const leavePolicyParameters = z.strictObject({
   sick_carries_over: z.boolean().default(false),
   /** §2.7: cap at balance for all types symmetrically (F2's asymmetry not reproduced). */
   cap_at_balance: z.boolean().default(true),
-  /** FR-FRI-12 defaults per leave-type code; consumed by rest_proration §2.5. */
+  /** FR-FRI-12 defaults per leave kind; consumed by rest_proration §2.5. */
   counts_toward_rest_week_by_type: z
     .record(z.string(), z.boolean())
     .default({ annual: true, sick: true, bereavement: true, unpaid: false }),

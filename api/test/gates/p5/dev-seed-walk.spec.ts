@@ -153,7 +153,7 @@ describe('P5 · the dev seed carries gate.md §3 twelve-item walk', () => {
          FROM leave_request lr
          JOIN person p ON p.id = lr.person_id
          JOIN leave_type lt ON lt.id = lr.leave_type_id
-        WHERE p.master_job_number = $1 AND lt.code = 'SICK'`,
+        WHERE p.master_job_number = $1 AND lt.kind = 'sick'`,
       [JOB.leave],
     )
     const request = rows[0]

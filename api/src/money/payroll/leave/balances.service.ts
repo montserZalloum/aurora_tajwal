@@ -122,14 +122,14 @@ async function assertPersonVisible(
 
 async function loadTypes(tx: Tx, legalEntityId: string | undefined): Promise<LeaveTypeDbRow[]> {
   const { rows } = await tx.query<LeaveTypeDbRow>(
-    `SELECT lt.id, lt.legal_entity_id, lt.code, lt.name_ar,
+    `SELECT lt.id, lt.legal_entity_id, lt.kind, lt.name_ar,
             lt.annual_entitlement_days::text AS annual_entitlement_days, lt.accrual_rule,
             lt.carries_over, lt.expires_with_contract_year,
             lt.balance_cap_days::text AS balance_cap_days, lt.requires_document, lt.direct_grant,
             lt.counts_toward_rest_week, lt.archived_at, lt.created_at
        FROM leave_type lt
       WHERE lt.archived_at IS NULL AND ($1::text IS NULL OR lt.legal_entity_id = $1)
-      ORDER BY lt.code`,
+      ORDER BY lt.name_ar`,
     [legalEntityId ?? null],
   )
   return rows
@@ -237,7 +237,7 @@ export function createLeaveBalanceService(): LeaveBalanceService {
       return await inTransaction(async (tx) => {
         await assertPersonVisible(tx, input.person_id, entityId)
         const { rows: typeRows } = await tx.query<LeaveTypeDbRow>(
-          `SELECT lt.id, lt.legal_entity_id, lt.code, lt.name_ar,
+          `SELECT lt.id, lt.legal_entity_id, lt.kind, lt.name_ar,
                   lt.annual_entitlement_days::text AS annual_entitlement_days, lt.accrual_rule,
                   lt.carries_over, lt.expires_with_contract_year,
                   lt.balance_cap_days::text AS balance_cap_days, lt.requires_document,

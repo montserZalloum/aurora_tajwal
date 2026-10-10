@@ -344,7 +344,7 @@ export type ContractAllowanceRow = z.infer<typeof contractAllowanceRowSchema>
 export const leaveTypeRowSchema = z.strictObject({
   id,
   legal_entity_id: id,
-  code: z.string().min(1),
+  kind: z.enum(['annual', 'sick', 'bereavement', 'unpaid', 'other']),
   name_ar: nameAr,
   annual_entitlement_days: daysString,
   accrual_rule: leaveAccrualRule,

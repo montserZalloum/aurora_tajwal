@@ -35,7 +35,7 @@ import { ownerPool } from '../../setup.js'
  *   not absent ones.
  * - **Pins sourced.** DECISIONS.md PD-433 (the last table), PD-412; 0519's CHECK name
  *   `payslip_line_leave_pay_has_type`; `api/test/fixtures/p5/index.ts`'s
- *   `seedLeaveTypesFixture` for the SICK/ANNUAL codes.
+ *   `seedLeaveTypesFixture` for the stable SICK/ANNUAL seed keys.
  * - **Tenancy probe: N/A — no new route.** `GET /payslips/{id}` (the read that now
  *   returns `leave_type_id`, `run/reads.ts`'s `mapLine`) is scoped by the same
  *   `scoped()` call `loadSlipScoped`/`loadLines` already use. The sibling

@@ -8,7 +8,7 @@ import { seedId } from '../ids.js'
  * `pnpm db:seed` twice leaves identical ids and a spec's bookmark survives a re-seed.
  */
 
-/** `leave_type.id` by its `code` (`ANNUAL`, `SICK`, `BEREAVEMENT`, `UNPAID`). */
+/** Stable seed id; the old code string remains only as this seed-local key. */
 export const leaveTypeId = (code: string): string => seedId('leave_type', code)
 
 /** `ss_wage_bound.id` by a human label for the row's window (`2025`, `2026`). */

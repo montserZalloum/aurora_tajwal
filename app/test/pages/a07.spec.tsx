@@ -76,7 +76,7 @@ const LEDGER = '2026-01-04T07:00:00.000Z'
 const ANNUAL: LeaveTypeRow = {
   id: ANNUAL_ID,
   legal_entity_id: 'TAJWAL',
-  code: 'ANNUAL-T',
+  kind: 'annual',
   name_ar: ANNUAL_NAME,
   annual_entitlement_days: '14.00',
   accrual_rule: 'monthly_pro_rata',
@@ -93,7 +93,7 @@ const ANNUAL: LeaveTypeRow = {
 const SICK: LeaveTypeRow = {
   id: SICK_ID,
   legal_entity_id: 'TAJWAL',
-  code: 'SICK-T',
+  kind: 'sick',
   name_ar: SICK_NAME,
   annual_entitlement_days: '14.00',
   accrual_rule: 'monthly_pro_rata',
@@ -233,11 +233,11 @@ afterEach(() => {
 })
 
 function serveA7(put: Reply = { body: typeResponse() }, post: Reply = {
-  body: { leave_type: { ...ANNUAL, id: '01LEAVETYPE0000000NEW0001', code: 'UNPAID-T' }, tiers: [], window_kind: 'per_contract_year', contiguity_errors: [] },
-}) {
+  body: { leave_type: { ...ANNUAL, id: '01LEAVETYPE0000000NEW0001', kind: 'other' }, tiers: [], window_kind: 'per_contract_year', contiguity_errors: [] },
+}, types: LeaveTypesResponse = TYPES_RESPONSE) {
   // The fetch harness routes on pathname; the assertions below check the complete URL so
   // a screen that forgets the shared page contract cannot pass by matching the path only.
-  serve('GET', /^\/api\/leave-types(?:\?.*)?$/, { body: TYPES_RESPONSE })
+  serve('GET', /^\/api\/leave-types(?:\?.*)?$/, { body: types })
   serve('GET', new RegExp(`^/api/leave-types/${SICK_ID}$`), { body: typeResponse() })
   serve('GET', new RegExp(`^/api/leave-types/${ANNUAL_ID}$`), {
     body: { leave_type: ANNUAL, tiers: [], window_kind: 'per_contract_year', contiguity_errors: [] },
@@ -321,7 +321,7 @@ async function selectSick() {
 
 /**
  * The tier editor's own `<table>`: the only table whose header names «تسلسل» (the left
- * list is a `DataTable` whose columns are الكود/النوع/التراكم/الاستحقاق/مستند).
+ * list is a `DataTable` whose columns include name and semantic kind.
  */
 function tierRows(): HTMLElement[] {
   const table = [...document.querySelectorAll('table')].find((t) =>
@@ -351,25 +351,41 @@ describe('A-7 renders the served leave types, not the prototype catalogue', () =
     )
     expect(screen.getAllByText(SICK_NAME).length).toBeGreaterThan(0)
 
-    // The prototype catalogue must be GONE, not hidden (CONVENTIONS §6): the exact seed
-    // names are not on screen.
+    const nameCells = [...document.querySelectorAll('[data-col-key="name"]')]
     for (const prototypeOnly of ['إجازة سنوية', 'إجازة مرضية', 'إجازة بدون راتب']) {
       expect(
-        screen.queryAllByText(prototypeOnly),
-        `«${prototypeOnly}» is still on screen — the seed fallback was not deleted`,
-      ).toHaveLength(0)
+        nameCells.some((cell) => cell.textContent?.includes(prototypeOnly)),
+        `«${prototypeOnly}» is still in A-7's NAME column — the seed fallback was not removed`,
+      ).toBe(false)
     }
+    const kindCells = [...document.querySelectorAll('[data-col-key="kind"]')]
+    expect(kindCells.some((cell) => cell.textContent?.trim() === 'إجازة سنوية'), 'the annual kind is shown in its own column').toBe(true)
+    expect(kindCells.some((cell) => cell.textContent?.trim() === 'إجازة مرضية'), 'the sick kind is shown in its own column').toBe(true)
   })
 })
 
 describe('A-7 creates a complete leave type with its tier schedule', () => {
+  it('offers a kind used only by an archived type', async () => {
+    serveA7(undefined, undefined, {
+      rows: [ANNUAL, { ...SICK, id: '01LEAVETYPE0000000ARCHIVED', archived_at: LEDGER }],
+      total_row_count: 2,
+      totals: {},
+    })
+    mount()
+    await awaitTypes()
+    openCreateModal()
+    expect([...((screen.getByTestId('a7-create-kind') as HTMLSelectElement).options)].map((option) => option.value)).toEqual([
+      'sick', 'bereavement', 'unpaid', 'other',
+    ])
+  })
+
   it('POSTs a single explicit 0% tier as part of the create request', async () => {
     serveA7()
     mount()
     await awaitTypes()
     openCreateModal()
+    expect([...((screen.getByTestId('a7-create-kind') as HTMLSelectElement).options)].map((option) => option.value)).toEqual(['bereavement', 'unpaid', 'other'])
 
-    fireEvent.change(screen.getByPlaceholderText('SPORT'), { target: { value: 'UNPAID-T' } })
     fireEvent.change(screen.getByPlaceholderText('مثال: إجازة تفرغ رياضي'), { target: { value: 'إجازة بلا أجر' } })
     fireEvent.change(screen.getByTestId('a7-create-tier-percentage'), { target: { value: '0' } })
     const save = screen.getAllByRole('button', { name: 'حفظ' }).at(-1)!
@@ -377,6 +393,7 @@ describe('A-7 creates a complete leave type with its tier schedule', () => {
 
     await waitFor(() => expect(callsTo('POST', /^\/api\/leave-types(?:\?.*)?$/)).toHaveLength(1))
     const body = bodyOf(callsTo('POST', /^\/api\/leave-types(?:\?.*)?$/)[0])
+    expect(body.kind).toBe('other')
     expect(body.tiers).toEqual([
       expect.objectContaining({ sequence: 1, from_day: 1, to_day: null, pay_percentage: '0.00', condition_kind: 'none' }),
     ])
@@ -387,7 +404,6 @@ describe('A-7 creates a complete leave type with its tier schedule', () => {
     mount()
     await awaitTypes()
     const dialog = openCreateModal()
-    fireEvent.change(screen.getByPlaceholderText('SPORT'), { target: { value: 'EMPTY-T' } })
     fireEvent.change(screen.getByPlaceholderText('مثال: إجازة تفرغ رياضي'), { target: { value: 'إجازة بدون شرائح' } })
     const save = within(dialog).getByRole('button', { name: 'حفظ' })
 
@@ -404,7 +420,6 @@ describe('A-7 creates a complete leave type with its tier schedule', () => {
     mount()
     await awaitTypes()
     const dialog = openCreateModal()
-    fireEvent.change(screen.getByPlaceholderText('SPORT'), { target: { value: 'GAPPED-T' } })
     fireEvent.change(screen.getByPlaceholderText('مثال: إجازة تفرغ رياضي'), { target: { value: 'إجازة بشرائح متقطعة' } })
     fireEvent.change(screen.getByTestId('a7-create-tier-to'), { target: { value: '2' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' }))
@@ -507,6 +522,9 @@ describe('A-7 edits the served tiers per condition_kind with their evidence flag
       typeof body.window_kind,
       'the save body carries no `window_kind`',
     ).toBe('string')
+    expect(Object.hasOwn(body, 'kind'), 'the immutable kind is omitted from PUT').toBe(false)
+    expect(screen.getByTestId('a7-kind').textContent?.trim()).toBe('إجازة مرضية')
+    expect(screen.getByTestId('a7-kind').tagName).toBe('SPAN')
 
     const tiers = body.tiers as Array<Record<string, unknown>>
     const added = tiers.find((t) => t.from_day === 29)
