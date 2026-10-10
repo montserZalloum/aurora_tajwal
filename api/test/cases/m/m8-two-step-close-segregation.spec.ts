@@ -144,7 +144,7 @@ describe('M8 (authored) — the two-step close segregation, PHASE 6 additions ON
     }
   })
 
-  it('case 1 — propose then approve by different actors writes accounting_period actions and client-chain close notifications (§10 P7)', async () => {
+  it('case 1 — propose then approve by different actors writes accounting_period actions; close notices go to the effective chain, a department override\'s roles (PD-720)', async () => {
     await seedPayrollRuleLayer()
     const org = await seedOrgFixture()
     const period = await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: P5_PERIOD_MAY })
@@ -170,9 +170,18 @@ describe('M8 (authored) — the two-step close segregation, PHASE 6 additions ON
       proposerRoleId: proposer.roleId,
       approverRoleId: approver.roleId,
     })
-    // Both chains are present before the close events. §10 P7 sends to the client chain
-    // roles; the department supervisor is the negative control.
-    await seedChainFixture({ n: 660_801, scopeKind: 'department', scopeRef: org.openDepartmentId, clientApprovalEnabled: false })
+    // Both chains are present before the close events. PD-720: the department override governs
+    // this department, so its roles are notified and the client chain's client rep is not.
+    await seedChainFixture({
+      n: 660_801,
+      scopeKind: 'department',
+      scopeRef: org.openDepartmentId,
+      clientApprovalEnabled: false,
+      stations: [
+        { sequence: 1, stationKind: 'preparer', roleCode: 'site_supervisor' },
+        { sequence: 2, stationKind: 'custom', roleCode: 'department_head' },
+      ],
+    })
     await seedChainFixture({
       n: 660_802,
       scopeKind: 'client',
@@ -191,6 +200,10 @@ describe('M8 (authored) — the two-step close segregation, PHASE 6 additions ON
       n: 660_803,
       clientId: org.clientId,
       login: 'm8-client-chain-recipient',
+    })
+    const departmentHead = await seedStationActor(app, {
+      roleCode: 'department_head',
+      scopes: [{ kind: 'department', ref: org.openDepartmentId }],
     })
 
     // Already proven (PD-450, phase 5): the propose/approve ROUTES themselves succeed.
@@ -222,28 +235,20 @@ describe('M8 (authored) — the two-step close segregation, PHASE 6 additions ON
     expect(actionRows[0]?.station_id, 'a payroll object has no station (spec §2.3)').toBeNull()
     expect(actionRows[1]?.decision).toBe('approve')
 
-    // §10 P7: close_state_change goes to the CLIENT chain's station roles.
-    const { rows: clientNotificationRows } = await ownerPool().query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM notification
-        WHERE kind = 'close_state_change' AND recipient_user_id = $1`,
-      [clientRep.userAccountId],
-    )
-    expect(
-      Number(clientNotificationRows[0]?.n),
-      'a close_state_change notification to the client chain\'s roles (§10 P7)',
-    ).toBeGreaterThanOrEqual(1)
-    const { rows: clientSupervisorNotifications } = await ownerPool().query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM notification
-        WHERE kind = 'close_state_change' AND recipient_user_id = $1`,
-      [clientSupervisor.userAccountId],
-    )
-    expect(Number(clientSupervisorNotifications[0]?.n), 'the client preparer role is part of the client chain').toBeGreaterThanOrEqual(1)
-    const { rows: departmentNotificationRows } = await ownerPool().query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM notification
-        WHERE kind = 'close_state_change' AND recipient_user_id IN ($1, $2)`,
-      [proposer.userAccountId, approver.userAccountId],
-    )
-    expect(Number(departmentNotificationRows[0]?.n), 'department-chain HR/payroll roles are excluded by §10 P7').toBe(0)
+    // PD-720: close_state_change goes to the effective chain's station roles, within department scope.
+    const notificationsTo = async (userAccountId: string): Promise<number> => {
+      const { rows } = await ownerPool().query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM notification
+          WHERE kind = 'close_state_change' AND recipient_user_id = $1`,
+        [userAccountId],
+      )
+      return Number(rows[0]?.n)
+    }
+    expect(await notificationsTo(departmentHead.userAccountId), 'the override\'s own station role is notified within department scope').toBeGreaterThanOrEqual(1)
+    expect(await notificationsTo(clientSupervisor.userAccountId), 'the override\'s preparer role (site supervisor) is notified').toBeGreaterThanOrEqual(1)
+    expect(await notificationsTo(clientRep.userAccountId), 'a role only on the replaced client chain (the client rep) is not notified').toBe(0)
+    expect(await notificationsTo(proposer.userAccountId), 'close-policy roles are not notified while a chain governs the department').toBe(0)
+    expect(await notificationsTo(approver.userAccountId), 'close-policy roles are not notified while a chain governs the department').toBe(0)
   })
 
   it('case 2 — propose by HR (not the policy\'s proposer role) is refused, ALREADY 403 by the matrix; details.required_role is THIS FILE\'S OWN pin (RED on that detail)', async () => {
