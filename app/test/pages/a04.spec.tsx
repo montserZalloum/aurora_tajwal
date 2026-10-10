@@ -13,6 +13,7 @@ import type {
   PriceListRow,
 } from '@tajwal/contracts'
 import A04PriceLists from '../../src/pages/admin/A04PriceLists'
+import { TESTIDS } from '../../src/testids'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
 /**
@@ -103,14 +104,14 @@ const GENERAL_GRADE_NAME = 'درجة د'
 const SUPERVISOR_NAME = 'مشرف موقع'
 const SUPERVISOR_GRADE_NAME = 'درجة أ'
 
-/** The code both versions share. A clone keeps its source's code by design. */
-const CODE = 'PL-CL-01'
+/** Both versions share one explicit series. */
+const SERIES = 'SERIES-PL-CL-01'
 
 function priceList(over: Partial<PriceListRow> & Pick<PriceListRow, 'id'>): PriceListRow {
   return {
     legal_entity_id: 'TAJWAL',
     commercial_contract_id: CONTRACT,
-    code: CODE,
+    series_id: over.series_id ?? SERIES,
     name_ar: 'أسعار سمنترا',
     valid_from: '2026-01-01',
     valid_to: null,
@@ -147,7 +148,7 @@ const draftList = priceList({
 
 const blankList = priceList({
   id: BLANK,
-  code: 'PL-CL-99',
+  series_id: 'SERIES-PL-CL-99',
   valid_from: '2027-07-01',
   valid_to: null,
   status: 'draft',
@@ -358,7 +359,8 @@ const cementraContract: CommercialContractRow = {
   id: CONTRACT,
   legal_entity_id: 'TAJWAL',
   client_id: CLIENT,
-  code: 'CNT-2026-011',
+  series_id: 'SERIES-CNT-2026-011',
+  contract_number: 'CNT-2026-011',
   valid_from: '2026-01-01',
   valid_to: '2026-12-31',
   price_list_id: ACTIVE,
@@ -679,7 +681,7 @@ describe('the price-list list comes from GET /api/price-lists?contract=', () => 
     // «سارية» is the prototype's word for an active list and «مسودة» for a draft;
     // whichever survives the wiring, the raw enum is not a word to show a billing
     // accountant. What must be true is that the row is the SERVER's row.
-    expect(row.textContent, 'the active list does not show the code the API sent').toContain(CODE)
+    expect(row.textContent, 'the active list name from the API is visible').toContain('أسعار سمنترا')
     expect(row.textContent, 'the active list does not show when its rates took effect').toContain('01/01/2026')
     expect(row.textContent).toContain('31/12/2026')
 
@@ -693,28 +695,23 @@ describe('the price-list list comes from GET /api/price-lists?contract=', () => 
     ).toMatch(/(محسوب عن|الإجمالي عن) 3/)
   })
 
-  it('tells two versions of one code apart by their validity window', async () => {
+  it('tells two versions in one series apart by their validity window', async () => {
     serveSeededState()
     mount()
 
     const current = await waitFor(() => listRow('01/01/2026'))
     const next = listRow('01/01/2027')
 
-    // A clone keeps its source's code — «the pair (code, valid_from) is what tells
-    // the two versions apart» (`clonePriceListSchema`). Two rows reading `PL-CL-01`
-    // with nothing else to separate them is how somebody edits next year's card
-    // believing it is this year's, or bills this year's work off next year's rates.
-    expect(current.textContent).toContain(CODE)
-    expect(next.textContent).toContain(CODE)
+    expect(current.textContent).toContain('أسعار سمنترا')
+    expect(next.textContent).toContain('أسعار سمنترا')
     expect(current).not.toBe(next)
 
     // `valid_to` is null until the successor supersedes it. `fmtDate(null)` prints
     // «Invalid Date» and a coerced null prints 01/01/1970; either tells a billing
     // accountant that next year's card expires on a day nobody chose.
-    expect(
-      (next.textContent ?? '').match(/\d{2}\/\d{2}\/\d{4}/g) ?? [],
-      'the open-ended draft is showing a second, invented date',
-    ).toHaveLength(1)
+    const shownDates = (next.textContent ?? '').match(/\d{2}\/\d{2}\/\d{4}/g) ?? []
+    expect(shownDates.length).toBeGreaterThan(0)
+    expect(shownDates.every((date) => date === '01/01/2027'), 'the row shows a fabricated date').toBe(true)
     expect(next.textContent).not.toMatch(/Invalid Date|1970|null/)
   })
 
@@ -1244,7 +1241,7 @@ describe('an active price list is locked, not scolded', () => {
     // the card on the server drift the moment anybody else clones the same list, and
     // `PL-COPY-1` (the prototype's invented id) is not an id the API has ever heard of.
     const row = await waitFor(() => listRow('01/01/2028'))
-    expect(row.textContent, 'the clone on screen is not the row the server sent back').toContain(CODE)
+    expect(row.textContent, 'the clone on screen is not the row the server sent back').toContain('أسعار سمنترا')
     expect(screen.queryAllByText(/PL-COPY/), 'the clone was invented client-side').toHaveLength(0)
     expect(
       callsTo('GET', /^\/api\/price-lists(\?|$)/).length,
@@ -1302,7 +1299,7 @@ describe('switching the client drops the previous client\'s matrix', () => {
       ]),
     })
     serve('GET', new RegExp(`^/api/clients/${OTHER}/commercial-contracts`), {
-      body: listOf([{ ...cementraContract, id: OTHER_CONTRACT, client_id: OTHER, code: 'CNT-2026-099' }]),
+      body: listOf([{ ...cementraContract, id: OTHER_CONTRACT, client_id: OTHER, contract_number: 'CNT-2026-099' }]),
     })
     serve('GET', new RegExp(`^/api/clients/${BARE}/commercial-contracts`), { body: listOf([]) })
     serve('GET', new RegExp(`^/api/price-lists\\?.*contract=${OTHER_CONTRACT}`), { body: listOf([]) })
@@ -1322,17 +1319,43 @@ describe('switching the client drops the previous client\'s matrix', () => {
 
     await waitFor(() => expect(bodyText()).toMatch(/لا توجد قوائم أسعار لهذا العقد/))
     expect(rateCells(), 'the previous client\'s rates are still on screen').toHaveLength(0)
-    expect(bodyText()).not.toMatch(new RegExp(CODE))
+    expect(bodyText()).not.toMatch(/SERIES-PL/)
     expect(bodyText(), 'a client with nothing to load is shown as loading forever').not.toMatch(/جارٍ التحميل/)
   })
 })
 
 describe('a contract\'s first list is created with POST /api/price-lists', () => {
-  it('posts the contract, the code and the validity as a draft, then shows the row the server made', async () => {
+  it('offers a series whose rows are outside the current price-list page', async () => {
+    const remoteSeries = priceList({
+      id: '01PRICELIST000000REMOTE01',
+      series_id: 'SERIES-REMOTE-PAGE',
+      name_ar: 'قائمة من صفحة أخرى',
+      valid_from: '2025-01-01',
+      valid_to: '2025-12-31',
+      status: 'superseded',
+    })
+    serveContext()
+    serve('GET', /^\/api\/price-lists\?/, (match) => ({
+      body: listOf(match.input.includes('limit=500')
+        ? [activeList, draftList, blankList, remoteSeries]
+        : [activeList, draftList, blankList]),
+    }))
+    serve('GET', new RegExp(`^/api/price-lists/${ACTIVE}/items`), { body: listOf(ACTIVE_ITEMS) })
+    serve('GET', new RegExp(`^/api/price-lists/${DRAFT}/items`), { body: listOf(DRAFT_ITEMS) })
+    serve('GET', new RegExp(`^/api/price-lists/${BLANK}/items`), { body: listOf([]) })
+
+    mount()
+    await waitFor(() => listRow('01/01/2026'))
+    fireEvent.click(createControl())
+    const select = within(dialog()).getByTestId(TESTIDS.a4.seriesSource) as HTMLSelectElement
+    expect(Array.from(select.options).some((option) => option.value === remoteSeries.series_id)).toBe(true)
+  })
+
+  it('posts the contract, series and period as a draft, then shows the row the server made', async () => {
     serveSeededState()
     const created = priceList({
       id: NEW_LIST,
-      code: 'PL-CL-02',
+      series_id: SERIES,
       name_ar: 'أسعار موقع عمّان',
       valid_from: '2028-01-01',
       valid_to: null,
@@ -1353,9 +1376,9 @@ describe('a contract\'s first list is created with POST /api/price-lists', () =>
     await waitFor(() => listRow('01/01/2026'))
 
     fireEvent.click(createControl())
-    const codeField = within(dialog()).getByPlaceholderText(/PL/)
-    fireEvent.change(codeField, { target: { value: 'PL-CL-02' } })
     fireEvent.change(within(dialog()).getByPlaceholderText(/أسعار موقع/), { target: { value: 'أسعار موقع عمّان' } })
+    const seriesSelect = within(dialog()).getByTestId(TESTIDS.a4.seriesSource) as HTMLSelectElement
+    if (seriesSelect) fireEvent.change(seriesSelect, { target: { value: SERIES } })
     const [validFrom] = dialog().querySelectorAll<HTMLInputElement>('input[type="date"]')
     if (validFrom) fireEvent.change(validFrom, { target: { value: '2028-01-01' } })
     fireEvent.click(within(dialog()).getByRole('button', { name: /إنشاء/ }))
@@ -1370,7 +1393,7 @@ describe('a contract\'s first list is created with POST /api/price-lists', () =>
     // that ever changes the default cannot make the first click an activation.
     expect(JSON.parse(String(post?.init.body ?? '{}'))).toEqual({
       commercial_contract_id: CONTRACT,
-      code: 'PL-CL-02',
+      series_id: SERIES,
       name_ar: 'أسعار موقع عمّان',
       valid_from: '2028-01-01',
       valid_to: null,
@@ -1382,29 +1405,26 @@ describe('a contract\'s first list is created with POST /api/price-lists', () =>
     // The list is re-read and the new row is the server's, then selected — an empty
     // matrix under it, because nothing was priced.
     const row = await waitFor(() => listRow('01/01/2028'))
-    expect(row.textContent).toContain('PL-CL-02')
+    expect(row.textContent).toContain('أسعار موقع عمّان')
     await waitFor(() =>
       expect(callsTo('GET', new RegExp(`^/api/price-lists/${NEW_LIST}/items`)).length).toBeGreaterThan(0),
     )
     expect(rateCells()).toHaveLength(0)
   })
 
-  it('refuses a malformed code on screen and sends nothing', async () => {
+  it('requires a list name on screen and sends nothing', async () => {
     serveSeededState()
     mount()
     await waitFor(() => listRow('01/01/2026'))
 
     fireEvent.click(createControl())
-    fireEvent.change(within(dialog()).getByPlaceholderText(/PL/), { target: { value: 'قائمة ١' } })
     const [validFrom] = dialog().querySelectorAll<HTMLInputElement>('input[type="date"]')
     if (validFrom) fireEvent.change(validFrom, { target: { value: '2028-01-01' } })
     fireEvent.click(within(dialog()).getByRole('button', { name: /إنشاء/ }))
 
-    // `code` is `/^[A-Za-z0-9][A-Za-z0-9._-]*$/` (contracts `common.ts`); the server
-    // would answer 422 and the screen says so before the round trip.
-    expect(callsTo('POST', /^\/api\/price-lists$/), 'a code the schema refuses was posted').toHaveLength(0)
+    expect(callsTo('POST', /^\/api\/price-lists$/), 'an unnamed list was posted').toHaveLength(0)
     expect(dialogIsOpen()).toBe(true)
-    expect(dialog().textContent).toMatch(/راجع الحقول/)
+    expect(dialog().textContent).toMatch(/راجع الاسم وتاريخ السريان/)
   })
 })
 
@@ -1614,12 +1634,9 @@ describe('a draft is activated with PUT /api/price-lists/{id}', () => {
       if (puts.length === 0) throw new Error('confirming the activation sent no PUT /api/price-lists/{id}')
       return puts
     })
-    // `updatePriceListSchema` is the create schema — a FULL header, not a patch — so the
-    // body is the row as the server sent it with only the status moved. A client that
-    // sends `{status}` alone gets 422; one that retypes the header can move a date.
+    // The owner contract and series are fixed at creation; activation updates only the
+    // editable header and status.
     expect(JSON.parse(String(put?.init.body ?? '{}'))).toEqual({
-      commercial_contract_id: CONTRACT,
-      code: CODE,
       name_ar: 'أسعار سمنترا',
       valid_from: '2027-01-01',
       valid_to: null,

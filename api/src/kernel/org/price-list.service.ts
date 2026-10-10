@@ -39,7 +39,7 @@ import type {
  * **Immutability has no database backstop.** 0102 puts no trigger on `price_list`,
  * deliberately (its own comment): every clause below is this service's to keep. An
  * ACTIVE (or superseded) list refuses `update()` and BOTH modes of `replaceItems()`
- * with 409 `DatedRowStarted` — the same code a started `commercial_contract` uses,
+ * with 409 `DatedRowStarted` — the same refusal family a started `commercial_contract` uses,
  * because it is the same rule: a dated row whose validity has begun is superseded,
  * never edited. The only route past it is `clone()`.
  *
@@ -66,7 +66,7 @@ import type {
  * exactly the forbidden thing went on happening). Do not reopen it here.
  */
 
-const PRICE_LIST_COLUMNS = `id, legal_entity_id, commercial_contract_id, code, name_ar,
+const PRICE_LIST_COLUMNS = `id, legal_entity_id, commercial_contract_id, series_id, name_ar,
   valid_from::text AS valid_from, valid_to::text AS valid_to, status, cloned_from_id,
   created_by, created_at::text AS created_at`
 
@@ -182,6 +182,79 @@ async function supersedePriceListSource(
       messageAr: 'لم تعد قائمة الأسعار المصدر متاحة للتبديل',
       messageEn: `price list ${sourceId} changed before its active successor was committed`,
       details: { source_price_list_id: sourceId, new_valid_from: newValidFrom },
+    })
+  }
+}
+
+/** Validate and activate a single non-overlapping version in a price-list series. */
+async function supersedeSeriesPredecessor(
+  tx: Tx,
+  seriesId: string,
+  legalEntityId: string,
+  priceListId: string,
+  newValidFrom: string,
+  newValidTo: string | null,
+  requiredSourceId: string | null = null,
+): Promise<void> {
+  // All service paths that create an active version serialize by series so a concurrent
+  // create cannot pass the overlap check against the same pre-insert snapshot.
+  await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`price-list-series:${seriesId}`])
+
+  const { rows: predecessors } = await tx.query<{ id: string; valid_from: string }>(
+    `SELECT id, valid_from::text AS valid_from FROM price_list
+      WHERE series_id = $1 AND legal_entity_id = $2 AND status <> 'draft'
+        AND id <> $3
+        AND valid_from <= $4::date AND (valid_to IS NULL OR $4::date < valid_to)
+      ORDER BY valid_from DESC, id DESC FOR UPDATE`,
+    [seriesId, legalEntityId, priceListId, newValidFrom],
+  )
+  if (predecessors.length > 1) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.DatedRowStarted,
+      status: 409,
+      messageAr: 'توجد أكثر من قائمة سارية في هذه المجموعة؛ راجع تواريخ السريان قبل اعتماد الإصدار الجديد',
+      messageEn: `price-list series ${seriesId} has more than one live predecessor at ${newValidFrom}`,
+      details: { series_id: seriesId, valid_from: newValidFrom },
+    })
+  }
+
+  const predecessor = predecessors[0]
+  if (predecessor && newValidFrom <= predecessor.valid_from) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.DatedRowStarted,
+      status: 409,
+      messageAr: 'يجب أن تبدأ نسخة قائمة الأسعار الجديدة بعد النسخة المصدر وهي سارية',
+      messageEn: `a new price-list version must start after its in-force predecessor`,
+      details: {
+        source_price_list_id: predecessor.id,
+        source_valid_from: predecessor.valid_from,
+        new_valid_from: newValidFrom,
+      },
+    })
+  }
+
+  // Clones and quotation acceptance keep the old source-in-force check: their source
+  // must be non-draft and cover the requested start date before it can be superseded.
+  const predecessorToClose = requiredSourceId ?? predecessor?.id
+  if (predecessorToClose) {
+    await supersedePriceListSource(tx, predecessorToClose, legalEntityId, newValidFrom)
+  }
+
+  const { rows: remainingOverlaps } = await tx.query<{ id: string }>(
+    `SELECT id FROM price_list
+      WHERE series_id = $1 AND legal_entity_id = $2 AND status <> 'draft'
+        AND id <> $3
+        AND daterange(valid_from, valid_to, '[)') && daterange($4::date, $5::date, '[)')
+      ORDER BY valid_from, id FOR UPDATE`,
+    [seriesId, legalEntityId, priceListId, newValidFrom, newValidTo],
+  )
+  if (remainingOverlaps.length > 0) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.DatedRowStarted,
+      status: 409,
+      messageAr: 'تتداخل مدة الإصدار الجديد مع إصدار آخر في مجموعة قائمة الأسعار',
+      messageEn: `price-list version overlaps another non-draft version in series ${seriesId}`,
+      details: { series_id: seriesId, valid_from: newValidFrom, overlapping_price_list_ids: remainingOverlaps.map((row) => row.id) },
     })
   }
 }
@@ -378,15 +451,27 @@ export class PgPriceListService implements PriceListService {
       const writer = new PriceListWriter()
       const raw = await writer.write({ ...ctx, action: 'create', entityId: id }, async () => {
         const { rows } = await tx.query(
-          `INSERT INTO price_list (id, legal_entity_id, commercial_contract_id, code, name_ar, valid_from, valid_to, status, created_by)
-           SELECT $1, cc.legal_entity_id, $2, $3, $4, $5::date, $6::date, $7, $8
+          `INSERT INTO price_list (id, series_id, legal_entity_id, commercial_contract_id, name_ar, valid_from, valid_to, status, created_by)
+           SELECT $1, $3, cc.legal_entity_id, $2, $4, $5::date, $6::date, $7, $8
              FROM commercial_contract cc WHERE cc.id = $2
                AND cc.legal_entity_id = COALESCE($9::text, default_legal_entity_id())
+               AND ($3 = $1 OR EXISTS (SELECT 1 FROM price_list existing
+                 WHERE existing.series_id = $3 AND existing.commercial_contract_id = cc.id))
            RETURNING ${PRICE_LIST_COLUMNS}`,
-          [id, input.commercial_contract_id, input.code, input.name_ar ?? input.code, input.valid_from, input.valid_to, input.status, ctx.actorId, ctx.legalEntityId ?? null],
+          [id, input.commercial_contract_id, input.series_id ?? id, input.name_ar ?? 'قائمة أسعار', input.valid_from, input.valid_to, input.status, ctx.actorId, ctx.legalEntityId ?? null],
         )
         const row = rows[0]
         if (!row) throw new Error(`commercial contract ${input.commercial_contract_id} does not exist`)
+        if (row.status === 'active') {
+          await supersedeSeriesPredecessor(
+            tx,
+            row.series_id,
+            row.legal_entity_id,
+            row.id,
+            row.valid_from,
+            row.valid_to,
+          )
+        }
         return row
       })
       return raw as unknown as PriceListRow
@@ -408,14 +493,12 @@ export class PgPriceListService implements PriceListService {
           // may flip a list to active and slip an update through between the two.
           const { rows } = await tx.query(
             `UPDATE price_list
-                SET commercial_contract_id = $2, code = $3, name_ar = $4, valid_from = $5::date,
-                    valid_to = $6::date, status = $7
+                SET name_ar = $2, valid_from = $3::date,
+                    valid_to = $4::date, status = $5
               WHERE id = $1 AND status = 'draft'
-                AND legal_entity_id = COALESCE($8::text, default_legal_entity_id())
-                AND EXISTS (SELECT 1 FROM commercial_contract cc WHERE cc.id = $2
-                  AND cc.legal_entity_id = price_list.legal_entity_id)
+                AND legal_entity_id = COALESCE($6::text, default_legal_entity_id())
               RETURNING ${PRICE_LIST_COLUMNS}`,
-            [id, input.commercial_contract_id, input.code, input.name_ar ?? current.name_ar, input.valid_from, input.valid_to, input.status, ctx.legalEntityId ?? null],
+            [id, input.name_ar, input.valid_from, input.valid_to, input.status, ctx.legalEntityId ?? null],
           )
           const row = rows[0]
           if (!row) {
@@ -427,12 +510,15 @@ export class PgPriceListService implements PriceListService {
               details: { price_list_id: id },
             })
           }
-          if (input.status === 'active' && current.cloned_from_id !== null) {
-            await supersedePriceListSource(
+          if (input.status === 'active') {
+            await supersedeSeriesPredecessor(
               tx,
-              current.cloned_from_id,
+              current.series_id,
               current.legal_entity_id,
+              id,
               input.valid_from,
+              input.valid_to,
+              current.cloned_from_id,
             )
           }
           return row
@@ -453,10 +539,10 @@ export class PgPriceListService implements PriceListService {
       const created = await writer.write({ ...ctx, action: 'create', entityId: newId }, async () => {
         const { rows } = await tx.query(
           `INSERT INTO price_list
-             (id, legal_entity_id, commercial_contract_id, code, name_ar, valid_from, valid_to, status, cloned_from_id, created_by)
-           VALUES ($1, $8, $2, $3, $4, $5::date, NULL, 'draft', $6, $7)
+             (id, series_id, legal_entity_id, commercial_contract_id, name_ar, valid_from, valid_to, status, cloned_from_id, created_by)
+           VALUES ($1, $8, $7, $2, $3, $4::date, NULL, 'draft', $5, $6)
            RETURNING ${PRICE_LIST_COLUMNS}`,
-          [newId, source.commercial_contract_id, input.code ?? source.code, input.name_ar ?? source.name_ar, input.valid_from, id, ctx.actorId, source.legal_entity_id],
+          [newId, source.commercial_contract_id, input.name_ar ?? source.name_ar, input.valid_from, id, ctx.actorId, source.legal_entity_id, source.series_id],
         )
         const row = rows[0]
         if (!row) throw new Error('price_list clone insert returned no row')
@@ -502,7 +588,7 @@ export class PgPriceListService implements PriceListService {
       let source: PriceListRow | null = null
       let legalEntityId: string
       let commercialContractId: string
-      let code: string
+      let seriesId: string
       let nameAr: string
 
       if (id !== null) {
@@ -518,15 +604,15 @@ export class PgPriceListService implements PriceListService {
         if (!source) throw priceListNotFound(id)
         legalEntityId = source.legal_entity_id
         commercialContractId = source.commercial_contract_id
-        code = source.code
+        seriesId = source.series_id
         nameAr = source.name_ar
       } else {
-        if (!input.commercial_contract_id || !input.code) {
+        if (!input.commercial_contract_id) {
           throw new DomainError({
             code: DOMAIN_ERROR_CODES.ValidationFailed,
             status: 422,
             messageAr: 'بيانات قائمة الأسعار الأولى غير مكتملة',
-            messageEn: 'a first price-list version needs a commercial contract and code',
+            messageEn: 'a first price-list version needs a commercial contract',
             details: { commercial_contract_id: input.commercial_contract_id ?? null },
           })
         }
@@ -536,14 +622,16 @@ export class PgPriceListService implements PriceListService {
              JOIN client c ON c.id = cc.client_id
             WHERE cc.id = $1
               AND cc.legal_entity_id = COALESCE($2::text, default_legal_entity_id())
+              AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM price_list existing
+                WHERE existing.series_id = $3 AND existing.commercial_contract_id = cc.id))
             FOR SHARE`,
-          [input.commercial_contract_id, entityId],
+          [input.commercial_contract_id, entityId, input.series_id ?? null],
         )
         const contract = contractRows[0]
         if (!contract) throw commercialContractNotFound(input.commercial_contract_id)
         legalEntityId = contract.legal_entity_id
         commercialContractId = contract.id
-        code = input.code
+        seriesId = input.series_id ?? newId
         nameAr = `قائمة أسعار ${contract.client_name_ar}`
       }
 
@@ -551,15 +639,15 @@ export class PgPriceListService implements PriceListService {
       const created = await writer.write({ ...ctx, action: 'create', entityId: newId }, async () => {
         const { rows } = await tx.query(
           `INSERT INTO price_list
-             (id, legal_entity_id, commercial_contract_id, code, name_ar, valid_from, valid_to,
+             (id, series_id, legal_entity_id, commercial_contract_id, name_ar, valid_from, valid_to,
               status, cloned_from_id, created_by)
            VALUES ($1, $2, $3, $4, $5, $6::date, $7::date, 'active', $8, $9)
            RETURNING ${PRICE_LIST_COLUMNS}`,
           [
             newId,
+            seriesId,
             legalEntityId,
             commercialContractId,
-            code,
             nameAr,
             input.valid_from,
             input.valid_to,
@@ -612,9 +700,15 @@ export class PgPriceListService implements PriceListService {
         )
       }
 
-      if (source !== null) {
-        await supersedePriceListSource(tx, source.id, legalEntityId, input.valid_from)
-      }
+      await supersedeSeriesPredecessor(
+        tx,
+        seriesId,
+        legalEntityId,
+        newId,
+        input.valid_from,
+        input.valid_to,
+        source?.id ?? null,
+      )
 
       return created as unknown as PriceListRow
     })

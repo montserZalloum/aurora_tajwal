@@ -12,6 +12,7 @@ import {
 import { useMe } from '../../api/auth'
 import { useBillingSheet, useBillingSheetSource } from '../../api/billing-sheet'
 import { useAllCommercialContracts, useClients, type CommercialContractRow } from '../../api/org'
+import { commercialContractLabel } from '../../lib/commercial-contract-label'
 import { useDailySheets } from '../../api/sheets'
 import { businessToday, currentPeriod, periodParts } from '../../lib/business-date'
 import { Badge } from '../../ui/Badge'
@@ -235,7 +236,7 @@ function BillingSheetData({ contract, clientName, period }: {
         </Callout>
       )}
       <Card
-        title={`كشف الفوترة — ${contract.code}`}
+        title={`كشف الفوترة — ${commercialContractLabel(contract, clientName)}`}
         icon={<Rows3 className="w-4 h-4" />}
         footer={(
           <div className="flex items-center justify-between gap-3">
@@ -319,7 +320,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             >
               {contracts.map((contract) => (
                 <option key={contract.id} value={contract.id}>
-                  {contract.code} — {clientNameById.get(contract.client_id) ?? 'عميل غير متاح'}
+                  {commercialContractLabel(contract, clientNameById.get(contract.client_id) ?? 'عميل غير متاح', contracts)}
                 </option>
               ))}
             </ControlSelect>

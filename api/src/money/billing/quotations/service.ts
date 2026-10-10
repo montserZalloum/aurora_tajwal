@@ -79,7 +79,7 @@ type QuotationLineDbRow = {
 type PriceListSource = {
   id: string
   commercial_contract_id: string
-  code: string
+  series_id: string
   valid_from: string
   valid_to: string | null
 }
@@ -88,7 +88,7 @@ type AcceptancePlan = {
   preview: QuotationAcceptPreviewResponse
   contractId: string
   sourcePriceListId: string | null
-  priceListCode: string | null
+  priceListSeriesId: string | null
   priceListValidTo: string | null
   items: PriceListAcceptanceItem[]
 }
@@ -478,19 +478,19 @@ async function loadPriceListSource(
     id: string
     price_list_id: string | null
     price_list_owner_id: string | null
-    price_list_code: string | null
+    price_list_series_id: string | null
   },
   validFrom: string,
   legalEntityId: string,
 ): Promise<PriceListSource | null> {
-  // A contract pointer names a price-list lineage, not one forever-current row
-  // (R-25). A draft pointer still supplies the lineage code, but cannot itself be
+  // A contract pointer names a price-list series, not one forever-current row
+  // (R-25). A draft pointer still supplies the series, but cannot itself be
   // the source selected for acceptance (R-24).
   if (contract.price_list_id !== null && contract.price_list_owner_id === null) return null
   const ownerContractId = contract.price_list_owner_id ?? contract.id
-  const lineageCode = contract.price_list_id === null ? null : contract.price_list_code
+  const lineageId = contract.price_list_id === null ? null : contract.price_list_series_id
   const { rows } = await tx.query<PriceListSource>(
-    `SELECT p.id, p.commercial_contract_id, p.code,
+    `SELECT p.id, p.commercial_contract_id, p.series_id,
             p.valid_from::text AS valid_from, p.valid_to::text AS valid_to
        FROM price_list p
       WHERE p.commercial_contract_id = $1
@@ -498,7 +498,7 @@ async function loadPriceListSource(
         AND p.status <> 'draft'
         AND p.valid_from <= $3::date
         AND (p.valid_to IS NULL OR $3::date < p.valid_to)
-        AND ($4::text IS NULL OR p.code = $4)
+        AND ($4::text IS NULL OR p.series_id = $4)
         AND (
           $4::text IS NOT NULL
           OR NOT EXISTS (
@@ -508,11 +508,11 @@ async function loadPriceListSource(
                 ON department_list.id = d.price_list_override_id
              WHERE d.legal_entity_id = $2
                AND ${priceListOwnerInContractChainSql('$5::text', '$2::text', 'department_list.commercial_contract_id')}
-               AND department_list.code = p.code
+               AND department_list.series_id = p.series_id
           )
         )
-      ORDER BY p.code, p.valid_from, p.id`,
-    [ownerContractId, legalEntityId, validFrom, lineageCode, contract.id],
+      ORDER BY p.series_id, p.valid_from, p.id`,
+    [ownerContractId, legalEntityId, validFrom, lineageId, contract.id],
   )
   if (rows.length > 1) {
     throw ambiguousPriceLists(
@@ -535,17 +535,17 @@ async function buildAcceptancePlan(
   const { rows: contracts } = await tx.query<{
     id: string
     client_id: string
-    code: string
+    contract_number: string | null
     valid_from: string
     valid_to: string | null
     price_list_id: string | null
     price_list_owner_id: string | null
-    price_list_code: string | null
+    price_list_series_id: string | null
   }>(
-    `SELECT c.id, c.client_id, c.code, c.valid_from::text AS valid_from,
+    `SELECT c.id, c.client_id, c.contract_number, c.valid_from::text AS valid_from,
             c.valid_to::text AS valid_to, c.price_list_id,
             pointed_price_list.commercial_contract_id AS price_list_owner_id,
-            pointed_price_list.code AS price_list_code
+            pointed_price_list.series_id AS price_list_series_id
        FROM commercial_contract c
        LEFT JOIN price_list pointed_price_list
         ON pointed_price_list.id = c.price_list_id
@@ -658,7 +658,8 @@ async function buildAcceptancePlan(
     },
     contractId: contract.id,
     sourcePriceListId: source?.id ?? null,
-    priceListCode: source?.code ?? contract.price_list_code ?? contract.code,
+    priceListSeriesId: source?.series_id ??
+      (contract.price_list_owner_id === contract.id ? contract.price_list_series_id : null),
     priceListValidTo: source === null ? contract.valid_to : source.valid_to,
     items,
   }
@@ -996,7 +997,7 @@ export class PgQuotationService implements QuotationService {
           valid_to: plan.priceListValidTo,
           items: plan.items,
           commercial_contract_id: plan.contractId,
-          code: plan.priceListCode ?? undefined,
+          series_id: plan.priceListSeriesId ?? undefined,
         },
         priceListContext,
       )

@@ -66,13 +66,14 @@ export const TESTIDS = {
     clientCode: 'a1-client-code', clientNameAr: 'a1-client-name-ar', clientNameEn: 'a1-client-name-en',
     saveClient: 'a1-save-client', createContract: 'a1-create-contract', contractDialog: 'dialog-a1-contract',
     contractCode: 'a1-contract-code', contractValidFrom: 'a1-contract-valid-from',
+    contractSeries: 'a1-contract-series',
     contractValidTo: 'a1-contract-valid-to', contractPriceList: 'a1-contract-price-list', saveContract: 'a1-save-contract',
     createSuccessor: 'a1-create-successor', successorDialog: 'dialog-a1-successor',
     successorEffectiveFrom: 'a1-successor-effective-from', saveSuccessor: 'a1-save-successor',
   },
   a4: {
     row: 'a4-row', activate: 'a4-activate', activationDialog: 'dialog-a4-activation',
-    confirmActivation: 'a4-confirm-activation', grade: 'a4-grade',
+    confirmActivation: 'a4-confirm-activation', grade: 'a4-grade', seriesSource: 'a4-series-source',
   },
   a7: {
     create: 'a7-create', createDialog: 'dialog-a7-create', code: 'a7-code', name: 'a7-name',

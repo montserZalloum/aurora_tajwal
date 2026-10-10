@@ -259,10 +259,10 @@ export async function seedOrgFixture(options: SeedOrgOptions = {}): Promise<OrgF
 
   await ownerPool().query(
     `INSERT INTO commercial_contract
-       (id, legal_entity_id, client_id, code, valid_from, valid_to,
+       (id, legal_entity_id, client_id, series_id, contract_number, valid_from, valid_to,
         special_month_billing_face, billable_default,
         external_reverify_days, status, created_by)
-     VALUES ($1, $2, $3, $4, $5::date, $6::date, 'value', true, $7, 'active', $8)
+     VALUES ($1, $2, $3, $1, $4, $5::date, $6::date, 'value', true, $7, 'active', $8)
      ON CONFLICT DO NOTHING`,
     [
       commercialContractId,
@@ -629,14 +629,13 @@ export async function seedLookupsFixture(
 
   await ownerPool().query(
     `INSERT INTO price_list
-       (id, legal_entity_id, commercial_contract_id, code, valid_from, status, created_by)
-     VALUES ($1, $2, $3, $4, $5::date, $6, $7)
+       (id, series_id, legal_entity_id, commercial_contract_id, valid_from, status, created_by)
+     VALUES ($1, $1, $2, $3, $4::date, $5, $6)
      ON CONFLICT DO NOTHING`,
     [
       priceListId,
       legalEntityId,
       commercialContractId,
-      `PL-${suffixOf(n)}`,
       ORG_VALID_FROM,
       options.priceListStatus ?? 'draft',
       FIXTURE_ACTOR,

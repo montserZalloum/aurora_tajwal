@@ -25,11 +25,11 @@ import { findOverlappingContract, onlyRow, withOverlapMapped } from './support.j
  * see the header comments on migration 0101 and on `kernel/org/index.ts`, which this
  * file is the body of. Two refusals live here and nowhere else in the module:
  *
- *   - `update()` on a row whose `valid_from` has passed is `DatedRowStarted` (409):
- *     the July invoice must still be explicable by the contract version that was live
- *     in July, so a started row is amended by `createSuccessor`, never edited.
+ *   - `update()` on a row whose `valid_from` has passed may change only its optional
+ *     `contract_number` label; dated terms use `createSuccessor` so the July invoice
+ *     remains explicable by the version that was live in July.
  *   - a successor (or an edit, while it is still legal) whose period would overlap
- *     another version of the same `(client_id, code)` is the `commercial_contract_no_overlap`
+ *     another version in the same series is the `commercial_contract_no_overlap`
  *     EXCLUDE (23P01), translated by `withOverlapMapped` into the one envelope.
  *
  * CROSS-LANE CONTRACT WITH P1-T09 (brief): whenever a write here sets or back-dates
@@ -40,7 +40,7 @@ import { findOverlappingContract, onlyRow, withOverlapMapped } from './support.j
  * on the brief's own instruction, so the day P1-T09 lands this module needs no change.
  */
 
-const COLUMNS = `id, legal_entity_id, client_id, code,
+const COLUMNS = `id, legal_entity_id, client_id, series_id, contract_number,
   valid_from::text AS valid_from, valid_to::text AS valid_to,
   price_list_id, invoice_template_id, holiday_recognition_policy_id,
   special_month_billing_face, billable_default,
@@ -66,6 +66,23 @@ async function cascadeIfNoLongerLive(tx: Tx, contractId: string, newValidTo: str
 class CommercialContractRepository extends Repository<CommercialContractRow> {
   protected readonly table = 'commercial_contract'
 
+  async updateContractNumber(
+    id: string,
+    contractNumber: string | null,
+    ctx: WriteContext,
+    before: CommercialContractRow,
+  ): Promise<CommercialContractRow> {
+    return this.writeAudited({ ...ctx, action: 'update', before }, async (tx) => {
+      const { rows } = await tx.query<CommercialContractRow>(
+        `UPDATE commercial_contract SET contract_number = $2
+          WHERE id = $1 AND legal_entity_id = COALESCE($3::text, default_legal_entity_id())
+          RETURNING ${COLUMNS}`,
+        [id, contractNumber, ctx.legalEntityId ?? null],
+      )
+      return onlyRow(rows, 'commercial contract', id)
+    })
+  }
+
   async create(input: CreateCommercialContractInput, ctx: WriteContext): Promise<CommercialContractRow> {
     return this.writeAudited({ ...ctx, action: 'create' }, async (tx) =>
       withOverlapMapped(
@@ -74,16 +91,16 @@ class CommercialContractRepository extends Repository<CommercialContractRow> {
           const id = ulid()
           const { rows } = await tx.query<CommercialContractRow>(
             `INSERT INTO commercial_contract
-               (id, legal_entity_id, client_id, code, valid_from, valid_to, price_list_id, invoice_template_id,
+               (id, legal_entity_id, client_id, series_id, contract_number, valid_from, valid_to, price_list_id, invoice_template_id,
                 special_month_billing_face, billable_default,
                 external_reverify_days, correction_policy, status, created_by)
-             SELECT $1, c.legal_entity_id, $2, $3, $4::date, $5::date, $6, $7, $8, $9, $10, $11, $12, $13
+             SELECT $1, c.legal_entity_id, $2, $1, $3, $4::date, $5::date, $6, $7, $8, $9, $10, $11, $12, $13
                FROM client c WHERE c.id = $2 AND c.legal_entity_id = COALESCE($14::text, default_legal_entity_id())
              RETURNING ${COLUMNS}`,
             [
               id,
               input.client_id,
-              input.code,
+              input.contract_number ?? null,
               input.valid_from,
               input.valid_to,
               input.price_list_id,
@@ -101,8 +118,7 @@ class CommercialContractRepository extends Repository<CommercialContractRow> {
         },
         () =>
           findOverlappingContract({
-            clientId: input.client_id,
-            code: input.code,
+            seriesId: ulid(),
             validFrom: input.valid_from,
             validTo: input.valid_to,
           }),
@@ -122,14 +138,14 @@ class CommercialContractRepository extends Repository<CommercialContractRow> {
         async () => {
           const { rows } = await tx.query<CommercialContractRow>(
             `UPDATE commercial_contract
-                SET code = $2, valid_from = $3::date, valid_to = $4::date, price_list_id = $5,
+                SET contract_number = $2, valid_from = $3::date, valid_to = $4::date, price_list_id = $5,
                     invoice_template_id = $6, special_month_billing_face = $7, billable_default = $8,
                     external_reverify_days = $9, correction_policy = $10, status = $11
               WHERE id = $1 AND legal_entity_id = COALESCE($12::text, default_legal_entity_id())
               RETURNING ${COLUMNS}`,
             [
               id,
-              input.code,
+              input.contract_number !== undefined ? input.contract_number : before.contract_number,
               input.valid_from,
               input.valid_to,
               input.price_list_id,
@@ -146,8 +162,7 @@ class CommercialContractRepository extends Repository<CommercialContractRow> {
         },
         () =>
           findOverlappingContract({
-            clientId: before.client_id,
-            code: input.code,
+            seriesId: before.series_id,
             validFrom: input.valid_from,
             validTo: input.valid_to,
             excludeId: id,
@@ -201,19 +216,20 @@ class CommercialContractRepository extends Repository<CommercialContractRow> {
           const id = ulid()
           const { rows } = await tx.query<CommercialContractRow>(
             `INSERT INTO commercial_contract
-               (id, legal_entity_id, client_id, code, valid_from, valid_to, price_list_id, invoice_template_id,
+               (id, legal_entity_id, client_id, series_id, contract_number, valid_from, valid_to, price_list_id, invoice_template_id,
                 special_month_billing_face, billable_default,
                 external_reverify_days, correction_policy, status,
                 supersedes_commercial_contract_id, created_by,
                 bills_rest_pay, billing_class_multipliers, cost_basis, tax_rate, currency,
                 billing_invoice_basis, billing_terms_unconfirmed)
-             VALUES ($1, COALESCE($22::text, default_legal_entity_id()), $2, $3, $4::date, $5::date, $6, $7, $8, $9, $10, $11, $12, $13,
-                     $14, $15, $16::jsonb, $17, $18::numeric, $19, $20, $21)
+             VALUES ($1, COALESCE($23::text, default_legal_entity_id()), $2, $3, $4, $5::date, $6::date, $7, $8, $9, $10, $11, $12, $13,
+                     $14, $15, $16, $17::jsonb, $18, $19::numeric, $20, $21, $22)
              RETURNING ${COLUMNS}`,
             [
               id,
               predecessor.client_id,
-              predecessor.code,
+              predecessor.series_id,
+              input.contract_number !== undefined ? input.contract_number : predecessor.contract_number,
               input.effective_from,
               validTo,
               priceListId,
@@ -239,8 +255,7 @@ class CommercialContractRepository extends Repository<CommercialContractRow> {
         },
         () =>
           findOverlappingContract({
-            clientId: predecessor.client_id,
-            code: predecessor.code,
+            seriesId: predecessor.series_id,
             validFrom: input.effective_from,
             validTo,
           }),
@@ -285,7 +300,7 @@ export class PgCommercialContractService implements CommercialContractService {
       from: 'commercial_contract c',
       where: conditions.length > 0 ? conditions.join(' AND ') : undefined,
       values,
-      orderBy: ['code ASC', 'valid_from ASC', 'id ASC'],
+      orderBy: ['contract_number ASC', 'valid_from ASC', 'id ASC'],
       page,
     })
     return { rows: response.rows, total_row_count: response.total_row_count, totals: {} }
@@ -299,14 +314,14 @@ export class PgCommercialContractService implements CommercialContractService {
     return onlyRow(rows, 'commercial contract', id)
   }
 
-  /** Every row sharing this row's `(client_id, code)`, oldest first (A-1's timeline). */
+  /** Every row sharing this row's series, oldest first (A-1's timeline). */
   async versions(id: string, legalEntityId?: string): Promise<CommercialContractRow[]> {
     const anchor = await this.get(id, legalEntityId)
     const { rows } = await appPool().query<CommercialContractRow>(
       `SELECT ${COLUMNS} FROM commercial_contract
-        WHERE client_id = $1 AND code = $2 AND ($3::text IS NULL OR legal_entity_id = $3)
+        WHERE series_id = $1 AND ($2::text IS NULL OR legal_entity_id = $2)
         ORDER BY valid_from`,
-      [anchor.client_id, anchor.code, legalEntityId ?? null],
+      [anchor.series_id, legalEntityId ?? null],
     )
     return rows
   }
@@ -324,8 +339,8 @@ export class PgCommercialContractService implements CommercialContractService {
     const response = await pagedList<CommercialContractRow>(appPool(), {
       select: COLUMNS,
       from: 'commercial_contract c',
-      where: 'c.client_id = $1 AND c.code = $2 AND ($3::text IS NULL OR c.legal_entity_id = $3)',
-      values: [anchor.client_id, anchor.code, legalEntityId ?? null],
+      where: 'c.series_id = $1 AND ($2::text IS NULL OR c.legal_entity_id = $2)',
+      values: [anchor.series_id, legalEntityId ?? null],
       orderBy: ['valid_from ASC', 'id ASC'],
       page,
     })
@@ -342,19 +357,6 @@ export class PgCommercialContractService implements CommercialContractService {
     ctx: WriteContext,
   ): Promise<CommercialContractRow> {
     const before = await this.get(id, ctx.legalEntityId)
-    if (before.valid_from <= today()) {
-      throw new DomainError({
-        code: DOMAIN_ERROR_CODES.DatedRowStarted,
-        status: 409,
-        messageAr:
-          `العقد التجاري «${before.code}» بدأ سريانه بالفعل — ` +
-          'أنشئ إصداراً جديداً للعقد بدلاً من التعديل المباشر',
-        messageEn: `commercial contract "${before.code}" (reference ${id}) has already started ` +
-          `(valid_from ${before.valid_from}); ` +
-          'amend it with a successor rather than an in-place edit',
-        details: { commercial_contract_id: id, valid_from: before.valid_from },
-      })
-    }
     if (input.client_id !== before.client_id) {
       throw new DomainError({
         code: DOMAIN_ERROR_CODES.ValidationFailed,
@@ -362,6 +364,35 @@ export class PgCommercialContractService implements CommercialContractService {
         messageAr: 'لا يمكن نقل العقد التجاري إلى عميل آخر',
         messageEn: `commercial contract ${id} may not move from client ${before.client_id} to ${input.client_id}`,
         details: { fields: [{ path: 'client_id', code: 'immutable', message_ar: 'حقل ثابت', message_en: 'client_id cannot change' }] },
+      })
+    }
+    if (before.valid_from <= today()) {
+      const onlyLabelChanged =
+        input.valid_from === before.valid_from &&
+        input.valid_to === before.valid_to &&
+        input.price_list_id === before.price_list_id &&
+        input.invoice_template_id === before.invoice_template_id &&
+        input.special_month_billing_face === before.special_month_billing_face &&
+        input.billable_default === before.billable_default &&
+        input.external_reverify_days === before.external_reverify_days &&
+        input.correction_policy === before.correction_policy &&
+        input.status === before.status
+      if (onlyLabelChanged) {
+        const contractNumber = input.contract_number !== undefined ? input.contract_number : before.contract_number
+        return contractNumber === before.contract_number
+          ? before
+          : inTransaction(() => this.repo.updateContractNumber(id, contractNumber, ctx, before))
+      }
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.DatedRowStarted,
+        status: 409,
+        messageAr:
+          `العقد التجاري «${before.contract_number ?? before.valid_from}» بدأ سريانه بالفعل — ` +
+          'أنشئ إصداراً جديداً للعقد بدلاً من التعديل المباشر',
+        messageEn: `commercial contract "${before.contract_number ?? before.valid_from}" (reference ${id}) has already started ` +
+          `(valid_from ${before.valid_from}); ` +
+          'amend it with a successor rather than an in-place edit',
+        details: { commercial_contract_id: id, valid_from: before.valid_from },
       })
     }
     return inTransaction(() => this.repo.update(id, input, ctx, before))

@@ -302,7 +302,8 @@ const MAINT_CONTRACT: CommercialContractRow = {
   id: MAINT_CONTRACT_ID,
   legal_entity_id: 'TAJWAL',
   client_id: MAINT_ID,
-  code: MAINT_CODE,
+  series_id: MAINT_CONTRACT_ID,
+  contract_number: MAINT_CODE,
   valid_from: '2026-01-01',
   valid_to: null,
   price_list_id: null,
@@ -326,14 +327,16 @@ const GOLDEN_CONTRACT: CommercialContractRow = {
   ...MAINT_CONTRACT,
   id: GOLDEN_CONTRACT_ID,
   client_id: GOLDEN_ID,
-  code: GOLDEN_CODE,
+  series_id: GOLDEN_CONTRACT_ID,
+  contract_number: GOLDEN_CODE,
 }
 
 const SILENT_CONTRACT: CommercialContractRow = {
   ...MAINT_CONTRACT,
   id: SILENT_CONTRACT_ID,
   client_id: SILENT_ID,
-  code: SILENT_CODE,
+  series_id: SILENT_CONTRACT_ID,
+  contract_number: SILENT_CODE,
 }
 
 const CONTRACT_ROWS = [MAINT_CONTRACT, GOLDEN_CONTRACT, SILENT_CONTRACT]
@@ -726,7 +729,7 @@ afterEach(() => {
 const yearOfCalendar = (calendarId: string) =>
   calendars.find((calendar) => calendar.id === calendarId)?.year
 
-function serveSeededState() {
+function serveSeededState(contractsByClient: Record<string, CommercialContractRow[]> = CONTRACTS_BY_CLIENT) {
   // `HolidayCalendarController.list` filters on `year` and nothing else; without one it
   // returns every calendar the entity has, newest year first. That list is the only source
   // for which years A-8 can offer.
@@ -937,7 +940,7 @@ function serveSeededState() {
   serve('GET', /^\/api\/clients$/, { body: listOf(CLIENT_ROWS) })
 
   serve('GET', /^\/api\/clients\/([^/]+)\/commercial-contracts$/, (_req, match) => ({
-    body: listOf(CONTRACTS_BY_CLIENT[match[1] ?? ''] ?? []),
+    body: listOf(contractsByClient[match[1] ?? ''] ?? []),
   }))
 }
 
@@ -1490,12 +1493,12 @@ describe('one calendar, two conventions — the matrix is contracts × holidays'
     const card = matrixCard()
     for (const contract of CONTRACT_ROWS) {
       const header = Array.from(card.querySelectorAll<HTMLElement>('th'))[
-        columnIndex(card, contract.code)
+        columnIndex(card, contract.contract_number ?? contract.valid_from)
       ]
       const client = CLIENT_ROWS.find((candidate) => candidate.id === contract.client_id)
       expect(
         squash(header?.textContent),
-        `the ${contract.code} column does not say whose contract it is`,
+        `the ${contract.contract_number} column does not say whose contract it is`,
       ).toContain(client?.name_ar ?? '')
     }
 
@@ -1645,7 +1648,7 @@ describe('one calendar, two conventions — the matrix is contracts × holidays'
     const NOOR_V1 = '01JCONTRACT00000000NOOR001'
     const NOOR_V2 = '01JCONTRACT00000000NOOR002'
     const noor: ClientRow = { ...MAINT, id: NOOR_ID, code: 'CL-52', name_ar: 'شركة النور للصناعات الكيماوية', name_en: 'Al Noor Chemicals' }
-    const v1: CommercialContractRow = { ...MAINT_CONTRACT, id: NOOR_V1, client_id: NOOR_ID, code: NOOR_CODE, valid_from: '2026-02-01', valid_to: '2026-05-28' }
+    const v1: CommercialContractRow = { ...MAINT_CONTRACT, id: NOOR_V1, client_id: NOOR_ID, series_id: 'SERIES-NOOR', contract_number: NOOR_CODE, valid_from: '2026-02-01', valid_to: '2026-05-28' }
     const v2: CommercialContractRow = { ...v1, id: NOOR_V2, valid_from: '2026-05-28', valid_to: null, supersedes_commercial_contract_id: NOOR_V1 }
     serveSeededState()
     serve('GET', /^\/api\/clients$/, { body: listOf([...CLIENT_ROWS, noor]) })
@@ -1683,6 +1686,30 @@ describe('one calendar, two conventions — the matrix is contracts × holidays'
       return requests
     })
     expect((puts[1]?.body?.['recognitions'] as HolidayRow['recognitions'])[0]?.commercial_contract_id).toBe(NOOR_V2)
+  })
+
+  it('distinguishes overlapping parallel series with the same contract number in the headers', async () => {
+    const parallel: CommercialContractRow = {
+      ...MAINT_CONTRACT,
+      id: '01JCONTRACT000000MAINTPAR',
+      series_id: 'SERIES-MAINT-PARALLEL',
+      supersedes_commercial_contract_id: null,
+    }
+    serveSeededState({
+      ...CONTRACTS_BY_CLIENT,
+      [MAINT_ID]: [MAINT_CONTRACT, parallel],
+    })
+    mount()
+    await waitFor(() => rowFor(matrixCard(), EID_BLOCK[0]))
+
+    const matchingHeaders = Array.from(matrixCard().querySelectorAll('th')).filter((header) =>
+      (header.textContent ?? '').includes(MAINT_CODE),
+    )
+    expect(matchingHeaders, 'parallel series remain separate columns').toHaveLength(2)
+    expect(
+      matchingHeaders.every((header) => (header.textContent ?? '').includes(displayed('2026-01-01'))),
+      'both duplicate labels include their periods so the operator can tell the contracts apart',
+    ).toBe(true)
   })
 
   it('records a FIRST answer on a cell that has no row yet — ticking writes recognised, billed as a holiday', async () => {

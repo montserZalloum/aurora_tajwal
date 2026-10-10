@@ -311,7 +311,8 @@ const COMMERCIAL_CONTRACT: CommercialContractRow = {
   id: CONTRACT_ID,
   legal_entity_id: 'TAJWAL',
   client_id: CLIENT_ID,
-  code: 'CEMENTRA-MAINT',
+  series_id: 'SERIES-CEMENTRA-MAINT',
+  contract_number: 'CEMENTRA-MAINT',
   valid_from: '2026-01-01',
   valid_to: null,
   price_list_id: null,
@@ -1601,7 +1602,7 @@ describe('the scope pickers cascade: client → contract and site → department
   const GAS_CLIENT: ClientRow = { ...CLIENT, id: GAS_CLIENT_ID, code: 'GAS', name_ar: 'شركة الغاز' }
   const GAS_SITE: SiteRow = { ...SITE, id: GAS_SITE_ID, client_id: GAS_CLIENT_ID, code: 'GAS', name_ar: 'موقع الغاز' }
   const GAS_DEPARTMENT: DepartmentRow = { ...DEPARTMENT, id: GAS_DEPT_ID, site_id: GAS_SITE_ID, code: 'GASOPS', name_ar: 'قسم التشغيل' }
-  const GAS_CONTRACT: CommercialContractRow = { ...COMMERCIAL_CONTRACT, id: GAS_CONTRACT_ID, client_id: GAS_CLIENT_ID, code: 'GAS-OPS' }
+  const GAS_CONTRACT: CommercialContractRow = { ...COMMERCIAL_CONTRACT, id: GAS_CONTRACT_ID, series_id: GAS_CONTRACT_ID, client_id: GAS_CLIENT_ID, contract_number: 'GAS-OPS' }
   const GAS_DECLARATION = declaration({
     id: '01JDECL0000000000GAS05G01',
     commercial_contract_id: GAS_CONTRACT_ID,
@@ -1646,7 +1647,7 @@ describe('the scope pickers cascade: client → contract and site → department
     await waitFor(() => expect(screen.getAllByText(/12\*2/).length).toBeGreaterThan(0))
 
     expect(optionLabels(toolbarSelect('الموقع'))).toEqual([SITE.name_ar])
-    expect(optionLabels(toolbarSelect('العقد'))).toEqual([COMMERCIAL_CONTRACT.code])
+    expect(optionLabels(toolbarSelect('العقد'))).toEqual([COMMERCIAL_CONTRACT.contract_number])
     expect(optionLabels(toolbarSelect('القسم'))).toEqual([DEPARTMENT.name_ar])
     expect(screen.queryAllByText('4*4'), 'another client’s declaration is on screen').toHaveLength(0)
   })
@@ -1660,7 +1661,7 @@ describe('the scope pickers cascade: client → contract and site → department
 
     await waitFor(() => expect(optionLabels(toolbarSelect('الموقع'))).toEqual([GAS_SITE.name_ar]))
     await waitFor(() => expect(optionLabels(toolbarSelect('القسم'))).toEqual([GAS_DEPARTMENT.name_ar]))
-    expect(optionLabels(toolbarSelect('العقد'))).toEqual([GAS_CONTRACT.code])
+    expect(optionLabels(toolbarSelect('العقد'))).toEqual([GAS_CONTRACT.contract_number])
 
     await waitFor(() => expect(screen.getAllByText('4*4').length).toBeGreaterThan(0))
     expect(screen.queryAllByText(/12\*2/), 'the first client’s declaration survived the switch').toHaveLength(0)

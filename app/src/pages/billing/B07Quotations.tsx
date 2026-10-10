@@ -30,6 +30,7 @@ import {
   useUpdateQuotation,
 } from '../../api/quotations'
 import { useAllCommercialContracts, useClients, type ClientRow } from '../../api/org'
+import { commercialContractLabel } from '../../lib/commercial-contract-label'
 import { useJobTitle, useJobTitleGrades, useJobTitles } from '../../api/lookups'
 import { usePersonFiles } from '../../api/identity'
 import type { QuotationAcceptPreviewResponse, QuotationResponse } from '../../api/quotations'
@@ -269,7 +270,7 @@ function QuotationEditorForm({ quotationId, clients, canManage, onClose, onSaved
         <Field label="العقد التجاري">
           <Select value={effectiveContractId} disabled={locked || !selectedClientId} onChange={(event) => setContractId(event.target.value)}>
             <option value="">بدون عقد مرتبط</option>
-            {contractRows.map((contract) => <option key={contract.id} value={contract.id}>{contract.code}</option>)}
+            {contractRows.map((contract) => <option key={contract.id} value={contract.id}>{commercialContractLabel(contract, clients.find((client) => client.id === contract.client_id)?.name_ar ?? 'عقد تجاري', contractRows)}</option>)}
           </Select>
         </Field>
         <Field label="عنوان العرض" required>

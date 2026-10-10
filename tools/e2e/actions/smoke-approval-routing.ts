@@ -227,8 +227,8 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
         const created = await a1.createClient(admin, { code, nameAr: 'عميل فحص QP8 C2', nameEn: 'QP8 C2 Action Smoke' }, { config })
         if (created.status < 200 || created.status >= 300) throw new Error('A-1 create client action failed')
       }
-      if (guardedQuery(`SELECT count(*) FROM commercial_contract WHERE code='C2-SMOKE-CONTRACT'`) === '0') {
-        const contract = await a1.createCommercialContract(admin, { clientCode: code, code: 'C2-SMOKE-CONTRACT', validFrom: '2026-01-01' }, { config })
+      if (guardedQuery(`SELECT count(*) FROM commercial_contract WHERE contract_number='C2-SMOKE-CONTRACT'`) === '0') {
+        const contract = await a1.createCommercialContract(admin, { clientCode: code, contractNumber: 'C2-SMOKE-CONTRACT', validFrom: '2026-01-01' }, { config })
         if (contract.status < 200 || contract.status >= 300) throw new Error('A-1 create commercial contract action failed')
       }
       const clients = await a1.readClients(admin, { config })
@@ -512,16 +512,16 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
       const details = refusal.details as { items?: unknown }
       if (!Array.isArray(details.items)) throw new Error('P-2 BlockingItems refusal has no details.items array')
     } else if (token === 'b1') {
-      const contract = oneValue(`SELECT cc.code FROM commercial_contract cc JOIN client c ON c.id=cc.client_id
-        WHERE c.code='CL-01' AND cc.valid_from <= DATE '2026-08-01'
+      const contract = oneValue(`SELECT COALESCE(cc.contract_number, cl.name_ar || ' — من ' || cc.valid_from::text) FROM commercial_contract cc JOIN client cl ON cl.id=cc.client_id
+        WHERE cl.code='CL-01' AND cc.valid_from <= DATE '2026-08-01'
           AND (cc.valid_to IS NULL OR cc.valid_to >= DATE '2026-08-01')
         ORDER BY cc.valid_from DESC LIMIT 1`, 'C01 billing contract code')
       const billing = await pageFor('U-104')
       const run = await b1.runBilling(billing, { contract, period: '2026-08' }, { config })
       if (!Number.isFinite(run.approval_incomplete) || !run.summary) throw new Error('B-1 run lacks its approval-incomplete summary')
     } else if (token === 'b2') {
-      const contract = oneValue(`SELECT cc.code FROM commercial_contract cc JOIN client c ON c.id=cc.client_id
-        WHERE c.code='CL-01' AND cc.valid_from <= DATE '2026-08-01'
+      const contract = oneValue(`SELECT COALESCE(cc.contract_number, cl.name_ar || ' — من ' || cc.valid_from::text) FROM commercial_contract cc JOIN client cl ON cl.id=cc.client_id
+        WHERE cl.code='CL-01' AND cc.valid_from <= DATE '2026-08-01'
           AND (cc.valid_to IS NULL OR cc.valid_to >= DATE '2026-08-01')
         ORDER BY cc.valid_from DESC LIMIT 1`, 'C01 invoice contract code')
       const billing = await pageFor('U-104')

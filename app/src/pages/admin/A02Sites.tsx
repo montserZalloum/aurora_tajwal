@@ -947,13 +947,13 @@ function DeptDetail({
                 {overrideId !== '' && !offered.some((list) => list.id === overrideId) && (
                   <option value={overrideId}>
                     {currentNotOffered
-                      ? `${currentNotOffered.name_ar} — ${currentNotOffered.code} — ${PRICE_LIST_STATUS_LABEL_AR[currentNotOffered.status]} (الحالية)`
+                    ? `${currentNotOffered.name_ar} — ${PRICE_LIST_STATUS_LABEL_AR[currentNotOffered.status]} (الحالية)`
                       : overrideId}
                   </option>
                 )}
                 {offered.map((list) => (
                   <option key={list.id} value={list.id}>
-                    {list.name_ar} — {list.code} · {PRICE_LIST_STATUS_LABEL_AR[list.status]} · {fmtDate(list.valid_from)} → {list.valid_to ? fmtDate(list.valid_to) : 'مفتوحة'}
+                    {list.name_ar} · {PRICE_LIST_STATUS_LABEL_AR[list.status]} · {fmtDate(list.valid_from)} → {list.valid_to ? fmtDate(list.valid_to) : 'مفتوحة'}
                   </option>
                 ))}
               </Select>

@@ -28,7 +28,7 @@ type CommercialContractRow = {
 type PriceListLineage = {
   legal_entity_id: string
   commercial_contract_id: string
-  code: string
+  series_id: string
 }
 
 type PriceListRow = PriceListLineage & {
@@ -162,7 +162,7 @@ async function lineageFromPointer(
   const key = JSON.stringify([pointerId, legalEntityId, commercialContractId])
   return memoizedRead(caches?.lineages, key, async () => {
     const { rows } = await queryable().query<PriceListLineage>(
-      `SELECT pl.legal_entity_id, pl.commercial_contract_id, pl.code
+      `SELECT pl.legal_entity_id, pl.commercial_contract_id, pl.series_id
          FROM price_list pl
         WHERE pl.id = $1
           AND pl.legal_entity_id = $2
@@ -183,28 +183,28 @@ async function lineageVersionInForce(
   const key = JSON.stringify([
     lineage.legal_entity_id,
     lineage.commercial_contract_id,
-    lineage.code,
+    lineage.series_id,
     input.workDate,
   ])
   return memoizedRead(caches?.lineageVersions, key, async () => {
     const { rows } = await queryable().query<PriceListRow>(
-      `SELECT pl.id, pl.legal_entity_id, pl.commercial_contract_id, pl.code
+      `SELECT pl.id, pl.legal_entity_id, pl.commercial_contract_id, pl.series_id
          FROM price_list pl
         WHERE pl.legal_entity_id = $1
           AND pl.commercial_contract_id = $2
-          AND pl.code = $3
+          AND pl.series_id = $3
           AND pl.status <> 'draft'
           AND pl.valid_from <= $4::date
           AND (pl.valid_to IS NULL OR $4::date < pl.valid_to)
         ORDER BY pl.id`,
-      [lineage.legal_entity_id, lineage.commercial_contract_id, lineage.code, input.workDate],
+      [lineage.legal_entity_id, lineage.commercial_contract_id, lineage.series_id, input.workDate],
     )
     if (rows.length > 1) {
       throw new AmbiguousRuleResolution({
         kind: 'price_list',
         subject: {
           commercial_contract: lineage.commercial_contract_id,
-          code: lineage.code,
+          series_id: lineage.series_id,
           work_date: input.workDate,
         },
         rules: [rows[0]!.id, rows[1]!.id],
@@ -259,8 +259,8 @@ async function contractPriceList(
       return lineage === undefined ? undefined : lineageVersionInForce(input, lineage, caches)
     }
 
-    const { rows } = await queryable().query<{ code: string }>(
-      `SELECT DISTINCT pl.code
+    const { rows } = await queryable().query<{ series_id: string }>(
+      `SELECT DISTINCT pl.series_id
          FROM commercial_contract cc
          JOIN price_list pl
            ON pl.legal_entity_id = cc.legal_entity_id
@@ -277,9 +277,9 @@ async function contractPriceList(
                AND department_pl.legal_entity_id = cc.legal_entity_id
                AND ${priceListOwnerInContractChainSql('cc.id', 'cc.legal_entity_id', 'department_pl.commercial_contract_id')}
              WHERE d.legal_entity_id = cc.legal_entity_id
-               AND department_pl.code = pl.code
+               AND department_pl.series_id = pl.series_id
           )
-        ORDER BY pl.code`,
+        ORDER BY pl.series_id`,
       [input.commercialContractId, input.workDate],
     )
     const versions: PriceListRow[] = []
@@ -289,7 +289,7 @@ async function contractPriceList(
         {
           legal_entity_id: contract.legal_entity_id,
           commercial_contract_id: input.commercialContractId,
-          code: row.code,
+          series_id: row.series_id,
         },
         caches,
       )

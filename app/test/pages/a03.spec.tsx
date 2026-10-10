@@ -157,9 +157,10 @@ const CLIENT_ROWS: ClientRow[] = [
  * so. The clients on this screen are counted in single digits, which is why §4 never
  * gave the list a `page`.
  */
-function contractRow(over: Partial<CommercialContractRow> & { id: string; client_id: string; code: string }): CommercialContractRow {
+function contractRow(over: Partial<CommercialContractRow> & { id: string; client_id: string; contract_number: string | null }): CommercialContractRow {
   return {
     legal_entity_id: 'TAJWAL',
+    series_id: over.id,
     valid_from: '2026-01-01',
     valid_to: null,
     price_list_id: null,
@@ -179,10 +180,10 @@ function contractRow(over: Partial<CommercialContractRow> & { id: string; client
 }
 
 const CONTRACTS_BY_CLIENT: Record<string, CommercialContractRow[]> = {
-  [CEM]: [contractRow({ id: CNT_CEM, client_id: CEM, code: 'CNT-2026-011', valid_to: '2026-12-31' })],
-  [JPMC]: [contractRow({ id: CNT_JPMC, client_id: JPMC, code: 'CNT-2025-204', valid_from: '2025-07-01', valid_to: '2027-06-30' })],
+  [CEM]: [contractRow({ id: CNT_CEM, client_id: CEM, contract_number: 'CNT-2026-011', valid_to: '2026-12-31' })],
+  [JPMC]: [contractRow({ id: CNT_JPMC, client_id: JPMC, contract_number: 'CNT-2025-204', valid_from: '2025-07-01', valid_to: '2027-06-30' })],
   [AMCO]: [],
-  [NOUR]: [contractRow({ id: CNT_NOUR, client_id: NOUR, code: 'CNT-2026-052', valid_from: '2026-09-01', valid_to: null })],
+  [NOUR]: [contractRow({ id: CNT_NOUR, client_id: NOUR, contract_number: 'CNT-2026-052', valid_from: '2026-09-01', valid_to: null })],
 }
 
 // ── the session («حزمة عمل جديدة») ───────────────────────────────────────────
@@ -691,7 +692,7 @@ describe('the billing keys', () => {
     // and `CommercialContractController`'s header explains why). «CNT-2026-011» is
     // what the client's paperwork says; the ULID is what the database says, and only
     // one of those two is on the invoice.
-    expect(within(row).getByText('CNT-2026-011')).toBeTruthy()
+    expect(within(row).getByText(/CNT-2026-011/)).toBeTruthy()
     expect(row.textContent, 'the raw contract id is on screen').not.toContain(CNT_CEM)
   })
 
@@ -707,7 +708,7 @@ describe('the billing keys', () => {
     // commercial contract"*. The screen must not invent a contract for it, must not
     // borrow the client's other one, and must not leave the cell silent.
     expect(
-      screen.queryAllByText('CNT-2026-011').length,
+      screen.queryAllByText(/CNT-2026-011/).length,
       'a package with no contract has been given the client\'s other contract',
     ).toBeLessThan(2)
     expect(
@@ -1555,7 +1556,7 @@ describe('creating a package', () => {
     const row = await waitFor(() => packageRow('أعمال تشغيل وصيانة'))
     expect(within(row).getByText(NOUR_NAME)).toBeTruthy()
     expect(within(row).getByText('PO-2026-2201')).toBeTruthy()
-    await waitFor(() => expect(within(packageRow('أعمال تشغيل وصيانة')).getByText('CNT-2026-052')).toBeTruthy())
+    await waitFor(() => expect(within(packageRow('أعمال تشغيل وصيانة')).getByText(/CNT-2026-052/)).toBeTruthy())
     expect(within(row).getByText('نشطة')).toBeTruthy()
     // And it is the one selected — `DataTable` rings the selected row (`ring-blue-300`)
     // and the drawer opens on it.

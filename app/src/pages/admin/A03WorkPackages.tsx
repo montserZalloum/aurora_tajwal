@@ -15,6 +15,7 @@ import { Field, Input, Select, Stat, ReadOnly } from '../../ui/Field'
 import { Drawer, Modal } from '../../ui/Modal'
 import { Pager } from '../../ui/Pager'
 import { fmtDate } from '../../lib/format'
+import { commercialContractLabel } from '../../lib/commercial-contract-label'
 import { useFlash } from '../../lib/use-flash'
 import { useMe } from '../../api/auth'
 import {
@@ -32,7 +33,7 @@ import type { ScreenDef } from '../../nav/screens'
  * commercial contract. The shutdown ran nine packages against numbers the CLIENT issued
  * and one settlement spanned two client entities at once (OMCO 866 / AMCO 66), so the set
  * of keys a billing clerk matches against the client's paperwork is the PO number, the
- * contract code and the period. All three are nullable on `work_package`, and an absent
+ * contract label and the period. All three are nullable on `work_package`, and an absent
  * billing key is STATED rather than left as a blank cell a reader mistakes for a
  * rendering failure.
  *
@@ -280,7 +281,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         if (!pkg.commercial_contract_id) return <span className="text-[11px] text-slate-500">بدون عقد</span>
         const contract = contracts.byId.get(pkg.commercial_contract_id)
         return contract
-          ? <span className="text-[11px]">{clientName(pkg.client_id)} · عقد <Code>{contract.code}</Code></span>
+          ? <span className="text-[11px]">{clientName(pkg.client_id)} · عقد {commercialContractLabel(contract, clientName(pkg.client_id))}</span>
           : <span className="text-[11px] text-slate-400">—</span>
       },
     },
@@ -506,7 +507,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 label="العقد التجاري"
                 value={drawerPkg.commercial_contract_id
                   ? contracts.byId.get(drawerPkg.commercial_contract_id)
-                    ? <span>{clientName(drawerPkg.client_id)} · عقد <Code>{contracts.byId.get(drawerPkg.commercial_contract_id)?.code}</Code></span>
+                    ? <span>{clientName(drawerPkg.client_id)} · عقد {commercialContractLabel(contracts.byId.get(drawerPkg.commercial_contract_id)!, clientName(drawerPkg.client_id))}</span>
                     : <span>—</span>
                   : <span className="text-slate-500">بدون عقد — تسوية تتجاوز كياناً واحداً</span>}
               />
@@ -603,10 +604,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             >
               <option value="">بدون عقد</option>
               {newContracts.map((c) => (
-                // A renewed contract is a SECOND row under the same code (A-1's version
-                // chain), so the code alone does not name one: the dates do.
                 <option key={c.id} value={c.id}>
-                  {c.code} — من {fmtDate(c.valid_from)}{c.valid_to ? ` إلى ${fmtDate(c.valid_to)}` : ' (مستمر)'}
+                  {commercialContractLabel(c, clientName(c.client_id), newContracts)}
                 </option>
               ))}
             </Select>

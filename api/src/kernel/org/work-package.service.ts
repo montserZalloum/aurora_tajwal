@@ -12,6 +12,7 @@ import { pagedList, type ListResponse, type PageWindow } from '../../platform/ht
 import type { ScopeContext } from '../iam/index.js'
 import type { WorkPackageListQuery, WorkPackageService } from './index.js'
 import { appendOrgEntityScope, onlyRow } from './support.js'
+import { commercialContractLabelSql } from './contract-label.js'
 
 /**
  * `work_package` (FR-BIL-9, migration 0101). No `gist EXCLUDE` on this table — a
@@ -27,7 +28,7 @@ const COLUMNS = `id, legal_entity_id, client_id, commercial_contract_id, po_numb
   created_by, created_at::text AS created_at`
 
 const LIST_COLUMNS = `wp.id, wp.legal_entity_id, wp.client_id, wp.commercial_contract_id, wp.po_number, wp.name,
-  wp.name AS name_ar, cl.name_ar AS client_name_ar, cc.code AS commercial_contract_code,
+  wp.name AS name_ar, cl.name_ar AS client_name_ar, ${commercialContractLabelSql('cc', 'cl')} AS commercial_contract_code,
   cc.valid_from::text AS commercial_contract_valid_from, cc.valid_to::text AS commercial_contract_valid_to,
   wp.valid_from::text AS valid_from, wp.valid_to::text AS valid_to, wp.status, wp.budget,
   wp.created_by, wp.created_at::text AS created_at`
@@ -125,7 +126,7 @@ export class PgWorkPackageService implements WorkPackageService {
     if (query.q) {
       values.push(`%${query.q}%`)
       conditions.push(
-        `(wp.name ILIKE $${values.length} OR wp.po_number ILIKE $${values.length} OR cc.code ILIKE $${values.length})`,
+        `(wp.name ILIKE $${values.length} OR wp.po_number ILIKE $${values.length} OR cc.contract_number ILIKE $${values.length} OR cl.name_ar ILIKE $${values.length})`,
       )
     }
     appendOrgEntityScope(conditions, values, scope, 'wp.legal_entity_id')

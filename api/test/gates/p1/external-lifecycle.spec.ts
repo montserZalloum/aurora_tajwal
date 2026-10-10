@@ -665,12 +665,12 @@ describe('A-18 · commercial-contract expiry suspends its reps in ONE transactio
     const secondContractId = fixtureId('CMCB', 1)
     await ownerPool().query(
       `INSERT INTO commercial_contract
-         (id, legal_entity_id, client_id, code, valid_from, valid_to,
+         (id, legal_entity_id, client_id, series_id, contract_number, valid_from, valid_to,
           special_month_billing_face, billable_default,
           external_reverify_days, status, created_by)
-       VALUES ($1, $2, $3, $4, DATE '2026-01-01', NULL, 'value', true, 90,
+       VALUES ($1, $2, $3, $1, 'CMC-01-SECOND', DATE '2026-01-01', NULL, 'value', true, 90,
                'active', 'gate')`,
-      [secondContractId, org.legalEntityId, org.clientId, 'CMC-01-SECOND'],
+      [secondContractId, org.legalEntityId, org.clientId],
     )
     const { external } = servicesAt()
 

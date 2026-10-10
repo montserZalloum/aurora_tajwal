@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { commercialContractLabel } from '../../lib/commercial-contract-label'
 import { Building2, CalendarRange, RefreshCw, TrendingUp } from 'lucide-react'
 import {
   Bar,
@@ -159,9 +160,15 @@ function ContractScopePicker({
   asOf: string
 }) {
   const contracts = useAllCommercialContracts({ as_of: asOf, page: 1, limit: 500 })
+  const clients = useClients({ page: 1, limit: 500 })
+  const clientNames = new Map((clients.data?.rows ?? []).map((row) => [row.id, row.name_ar]))
   const firstId = contracts.data?.rows[0]?.id
   useSelectFirst(value, onChange, firstId)
-  const options = (contracts.data?.rows ?? []).map((row) => ({ id: row.id, label: row.code }))
+  const contractRows = contracts.data?.rows ?? []
+  const options = contractRows.map((row) => ({
+    id: row.id,
+    label: commercialContractLabel(row, clientNames.get(row.client_id) ?? 'عقد تجاري', contractRows),
+  }))
   return (
     <ScopeOptionSelect
       label="العقد"

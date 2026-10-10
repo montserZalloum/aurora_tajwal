@@ -12,6 +12,7 @@ import { Button } from '../../ui/Button'
 import { Field, Input } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { fmtDate, dayOfWeekAr, DAYS_AR, MONTHS_AR, daysInMonth, isoDay } from '../../lib/format'
+import { commercialContractLabel } from '../../lib/commercial-contract-label'
 import { parseIntegerInput } from '../../lib/integer-input'
 import { cn } from '../../lib/utils'
 import {
@@ -312,15 +313,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const { byId: contractsById } = useCommercialContractsOfClients(clientIds)
   const contracts = useMemo(() => [...contractsById.values()], [contractsById])
   const clientOfContract = (clientId: string) => clients.find((c) => c.id === clientId)
-  // ONE column per contract, not per contract ROW. A-1 never edits a started contract — a
-  // change is a new version row with the same `(client_id, code)`, linked by `supersedes`
-  // (0101) — so a client with a renewal has two rows and would otherwise get two columns.
+  // ONE column per contract series, not per version ROW. Parallel contracts for a client
+  // remain separate columns, while each series keeps its own renewal history.
   // Recognition is keyed on the ROW (`client_holiday_recognition.commercial_contract_id`),
   // so each cell resolves to the version live on the HOLIDAY'S date and reads/writes that.
   const contractChains = useMemo(() => {
     const byKey = new Map<string, CommercialContractRow[]>()
     for (const contract of contracts) {
-      const key = `${contract.client_id}|${contract.code}`
+      const key = contract.series_id
       const held = byKey.get(key)
       if (held) held.push(contract)
       else byKey.set(key, [contract])
@@ -694,7 +694,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         header: (
           <div className="flex flex-col items-center gap-0.5">
             <span className="font-bold text-slate-700">{client?.name_ar ?? 'عقد تجاري'}</span>
-            <Code>{latest.code}</Code>
+            <span className="text-[10px] text-slate-500">{commercialContractLabel(latest, client?.name_ar ?? 'عقد تجاري', contracts.filter((candidate) => candidate.client_id === latest.client_id))}</span>
             {versions.length > 1 && (
               <span className="text-[9px] text-slate-400"><Num value={versions.length} kind="int" /> إصدارات</span>
             )}
@@ -1006,7 +1006,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               {contractRates.map(({ contract, client, answered, pct }) => (
                 <div key={contract.id} className="border border-slate-200 rounded p-2 text-center bg-white">
                   <div className="text-[10px] font-bold text-slate-700 truncate">{client?.name_ar ?? 'عقد تجاري'}</div>
-                  <div className="text-[9px] text-slate-400 truncate mb-1"><Code>{contract.code}</Code></div>
+                  <div className="text-[9px] text-slate-400 truncate mb-1">{commercialContractLabel(contract, client?.name_ar ?? 'عقد تجاري', contracts.filter((candidate) => candidate.client_id === contract.client_id))}</div>
                   <Num value={pct} kind="int" suffix="%" bold className={cn('text-sm', pct === 100 ? 'text-emerald-600' : pct === 0 ? 'text-red-500' : 'text-slate-700')} />
                   <div className="text-[9px] text-slate-400 mt-0.5"><Num value={answered} kind="int" />/<Num value={liveRows.length} kind="int" tone="muted" /> عطلة</div>
                 </div>

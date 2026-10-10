@@ -9,6 +9,7 @@ import type {
 import type { Tx } from '../../platform/db/tx.js'
 import { contractDaysMovedHooks } from './contract-days-moved-hooks.js'
 import { scoped, type ScopeContext } from '../iam/index.js'
+import { commercialContractLabelSql } from '../org/contract-label.js'
 
 /**
  * `employment_contract` reads and writes — the row shape and the SQL, kept apart from
@@ -81,7 +82,7 @@ export type ContractDbRow = {
 const CONTRACT_COLUMNS = `
   c.id, c.legal_entity_id, c.person_id, c.site_id, c.department_id, c.work_package_id,
   wp.name AS work_package_name_ar, cl.name_ar AS work_package_client_name_ar,
-  cc.code AS work_package_commercial_contract_name,
+  ${commercialContractLabelSql('cc', 'cl')} AS work_package_commercial_contract_name,
   p.name_ar AS person_name_ar, s.name_ar AS site_name_ar,
   d.name_ar AS department_name_ar, jt.name_ar AS job_title_ar,
   c.job_title_id, c.grade_id, c.contract_type_id, c.attendance_type,
@@ -187,7 +188,7 @@ export async function readContractRow(
        ${CONTRACT_NAME_JOINS}
        ${TAG_JOIN(2)}
       WHERE c.id = $1
-      GROUP BY c.id, p.name_ar, s.name_ar, d.name_ar, jt.name_ar, wp.name, cl.name_ar, cc.code`,
+      GROUP BY c.id, p.name_ar, s.name_ar, d.name_ar, jt.name_ar, wp.name, cl.name_ar, cc.id`,
     [id, asOf],
   )
   return rows[0]
@@ -244,7 +245,7 @@ export async function readScopedContractRowOrThrow(
     SCOPE_COLUMNS,
   )
   const { rows } = await queryable.query<ContractDbRow>(
-    `${query.text} GROUP BY c.id, p.name_ar, s.name_ar, d.name_ar, jt.name_ar, wp.name, cl.name_ar, cc.code`,
+    `${query.text} GROUP BY c.id, p.name_ar, s.name_ar, d.name_ar, jt.name_ar, wp.name, cl.name_ar, cc.id`,
     query.values,
   )
   const row = rows[0]
@@ -273,7 +274,7 @@ export async function listContractsForPerson(
   }
   const query = scoped(base, ctx, SCOPE_COLUMNS)
   const { rows } = await queryable.query<ContractDbRow>(
-    `${query.text} GROUP BY c.id, p.name_ar, s.name_ar, d.name_ar, jt.name_ar, wp.name, cl.name_ar, cc.code ORDER BY c.effective_from, c.id`,
+    `${query.text} GROUP BY c.id, p.name_ar, s.name_ar, d.name_ar, jt.name_ar, wp.name, cl.name_ar, cc.id ORDER BY c.effective_from, c.id`,
     query.values,
   )
   return rows
@@ -319,7 +320,7 @@ function pageContractRows(
   return `
     WITH filtered AS MATERIALIZED (
       ${query.text}
-      GROUP BY c.id, p.name_ar, s.name_ar, d.name_ar, jt.name_ar, wp.name, cl.name_ar, cc.code
+      GROUP BY c.id, p.name_ar, s.name_ar, d.name_ar, jt.name_ar, wp.name, cl.name_ar, cc.id
     ),
     aggregate AS (
       SELECT count(*)::int AS total_row_count${active}

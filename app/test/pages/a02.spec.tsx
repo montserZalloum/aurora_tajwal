@@ -99,22 +99,22 @@ const OUTSIDE_TOGGLE_LABEL = 'يُفوتر بقائمة أسعار خاصة بد
  * picker reads. Four lists: the one WASH already points at, one it could move to, and a
  * draft and a superseded one it must NOT be offered — neither can price work today.
  */
-const CEM_CONTRACTS_ON_FILE = [{ id: CEM_CONTRACT, client_id: 'CL-01', code: 'CNT-CEM-01', valid_from: '2021-01-01', valid_to: null }]
+const CEM_CONTRACTS_ON_FILE = [{ id: CEM_CONTRACT, client_id: 'CL-01', series_id: 'SERIES-CEM', contract_number: 'CNT-CEM-01', valid_from: '2021-01-01', valid_to: null }]
 const CEM_PRICE_LISTS_ON_FILE = [
   {
-    id: WASH_PRICE_LIST, legal_entity_id: 'TAJWAL', commercial_contract_id: CEM_CONTRACT, code: 'PL-CEM-WASH', name_ar: 'أسعار قسم الغسيل',
+    id: WASH_PRICE_LIST, legal_entity_id: 'TAJWAL', commercial_contract_id: CEM_CONTRACT, series_id: 'SERIES-CEM-WASH', name_ar: 'أسعار قسم الغسيل',
     valid_from: '2023-09-01', valid_to: null, status: 'active', cloned_from_id: null, created_by: 'seed', created_at: '2023-09-01T00:00:00.000Z',
   },
   {
-    id: CEM_PRICE_LIST, legal_entity_id: 'TAJWAL', commercial_contract_id: CEM_CONTRACT, code: 'PL-CEM-26', name_ar: 'أسعار سمنترا',
+    id: CEM_PRICE_LIST, legal_entity_id: 'TAJWAL', commercial_contract_id: CEM_CONTRACT, series_id: 'SERIES-CEM-26', name_ar: 'أسعار سمنترا',
     valid_from: '2026-01-01', valid_to: null, status: 'active', cloned_from_id: null, created_by: 'seed', created_at: '2026-01-01T00:00:00.000Z',
   },
   {
-    id: CEM_DRAFT_LIST, legal_entity_id: 'TAJWAL', commercial_contract_id: CEM_CONTRACT, code: 'PL-CEM-27-DRAFT', name_ar: 'أسعار سمنترا الجديدة',
+    id: CEM_DRAFT_LIST, legal_entity_id: 'TAJWAL', commercial_contract_id: CEM_CONTRACT, series_id: 'SERIES-CEM-27', name_ar: 'أسعار سمنترا الجديدة',
     valid_from: '2027-01-01', valid_to: null, status: 'draft', cloned_from_id: null, created_by: 'seed', created_at: '2026-09-01T00:00:00.000Z',
   },
   {
-    id: CEM_OLD_LIST, legal_entity_id: 'TAJWAL', commercial_contract_id: CEM_CONTRACT, code: 'PL-CEM-25', name_ar: 'أسعار سمنترا القديمة',
+    id: CEM_OLD_LIST, legal_entity_id: 'TAJWAL', commercial_contract_id: CEM_CONTRACT, series_id: 'SERIES-CEM-25', name_ar: 'أسعار سمنترا القديمة',
     valid_from: '2025-01-01', valid_to: '2026-01-01', status: 'superseded', cloned_from_id: null, created_by: 'seed', created_at: '2025-01-01T00:00:00.000Z',
   },
 ]
@@ -1486,7 +1486,7 @@ describe('editing a department', () => {
     const picker = await waitFor(() => screen.getByRole('combobox', { name: 'قائمة الأسعار الخاصة' }) as HTMLSelectElement)
     expect(picker.value, 'the drawer opened on a blank pointer — WASH already bills against a list').toBe(WASH_PRICE_LIST)
     await waitFor(() => expect(Array.from(picker.options).map((o) => o.value)).toContain(CEM_PRICE_LIST))
-    expect(Array.from(picker.options).map((o) => o.textContent ?? '').join(' ')).toContain('PL-CEM-26')
+    expect(Array.from(picker.options).map((o) => o.textContent ?? '').join(' ')).toContain('أسعار سمنترا')
     // Only a list that can price work today: a draft has no agreed rates yet and a
     // superseded list belongs to a period that ended.
     const offered = Array.from(picker.options).map((o) => o.value)

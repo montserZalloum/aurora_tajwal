@@ -41,10 +41,10 @@ describe('GET /api/commercial-contracts · root billing picker list (R-31)', () 
       )
       await ownerPool().query(
         `INSERT INTO commercial_contract
-           (id, legal_entity_id, client_id, code, valid_from, valid_to,
+           (id, legal_entity_id, client_id, series_id, contract_number, valid_from, valid_to,
             special_month_billing_face, billable_default,
             external_reverify_days, status, created_by)
-         VALUES ($1, $2, $3, 'SEC-C-1', '2025-01-01', NULL,
+         VALUES ($1, $2, $3, $1, 'SEC-C-1', '2025-01-01', NULL,
                  'value', true, 90, 'active', $4)`,
         [foreignContractId, secondEntity.id, foreignClientId, fixtureId('USER', 1)],
       )

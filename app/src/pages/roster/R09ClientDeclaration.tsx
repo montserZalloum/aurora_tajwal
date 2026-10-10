@@ -14,6 +14,7 @@ import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Select, Stat } from '../../ui/Field'
 import { fmtDate } from '../../lib/format'
+import { commercialContractLabel } from '../../lib/commercial-contract-label'
 import { messageOf } from '../../lib/api-errors'
 import {
   useDeclarations, useImportDeclaration, useSetDeclarationMapping, usePatterns,
@@ -335,7 +336,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Control label="العقد">
             <Select value={effectiveContractId} disabled={contractsOfClient.length === 0} onChange={(e) => pickContract(e.target.value)} className="text-xs bg-transparent border-0 p-0">
               {contractsOfClient.length === 0 && <option value="">—</option>}
-              {contractsOfClient.map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}
+              {contractsOfClient.map((c) => <option key={c.id} value={c.id}>{commercialContractLabel(c, client?.name_ar ?? 'عقد تجاري', contractsOfClient)}</option>)}
             </Select>
           </Control>
           <Control label="الموقع">
@@ -493,7 +494,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           scope={{ contractId: effectiveContractId, deptId: effectiveDeptId, period: effectivePeriod }}
           labels={{
             client: client?.name_ar ?? '—',
-            contract: contractsOfClient.find((c) => c.id === effectiveContractId)?.code ?? '—',
+            contract: contractsOfClient.find((c) => c.id === effectiveContractId)
+              ? commercialContractLabel(contractsOfClient.find((c) => c.id === effectiveContractId)!, client?.name_ar ?? 'عقد تجاري', contractsOfClient)
+              : '—',
             site: site?.name_ar ?? '—',
             department: department?.name_ar ?? '—',
           }}

@@ -2,6 +2,7 @@ import {
   DOMAIN_ERROR_CODES,
   DomainError,
   clonePriceListSchema,
+  createPriceListSchema,
   priceListItemsSchema,
   updatePriceListSchema,
 } from '@tajwal/contracts'
@@ -36,7 +37,7 @@ import { ownerPool } from '../../setup.js'
  * agreed to (0102's own comment): editing an ACTIVE list in place silently reprices
  * invoices already issued, so an active list refuses BOTH modes — «the preview of a
  * change that cannot be saved is a worse answer than the refusal» — and the only route
- * through is `clone()`, which opens a draft at a new `valid_from` carrying every item.
+ * through is `clone()`, which opens a draft at a new `valid_from` in the same series carrying every item.
  *
  * Red until P1-T04, which replaces `createPriceListService()` in
  * `api/src/kernel/org/index.ts`. There is no database backstop to lean on here: 0102 puts
@@ -509,9 +510,9 @@ describe('A-4 · an ACTIVE price list refuses writes in either mode', () => {
       service.update(
         active.priceListId,
         updatePriceListSchema.parse({
-          commercial_contract_id: active.commercialContractId,
-          code: 'PL-01',
+          name_ar: 'قائمة تجريبية',
           valid_from: '2026-07-01',
+          valid_to: null,
           status: 'active',
         }),
         CTX,
@@ -553,14 +554,14 @@ describe('A-4 · an ACTIVE price list refuses writes in either mode', () => {
 
 describe('A-4 · clone is the only way to change an active list, and it carries valid_from', () => {
   let active: LookupsFixture
-  /** The day the new prices start. The pair (code, valid_from) is what tells versions apart. */
+  /** The day the new prices start. The series groups versions; valid_from orders them. */
   const clonedFrom = '2027-01-01'
 
   beforeEach(async () => {
     active = await seedLookupsFixture({ priceListStatus: 'active' })
   })
 
-  it('opens a draft at the requested valid_from, under the same code, with every item', async () => {
+  it('opens a draft at the requested valid_from, in the same series, with every item', async () => {
     const service = createPriceListService()
     const source = await service.get(active.priceListId)
     const clone = await service.clone(
@@ -577,7 +578,7 @@ describe('A-4 · clone is the only way to change an active list, and it carries 
     expect(clone.cloned_from_id, 'the chain says which list this one came from').toBe(
       active.priceListId,
     )
-    expect(clone.code, 'a clone keeps the code it came from when none is given').toBe(source.code)
+    expect(clone.series_id, 'a clone stays in its source series').toBe(source.series_id)
     expect(clone.name_ar, 'a clone keeps the name operators use to select the list').toBe(source.name_ar)
     expect(clone.commercial_contract_id).toBe(active.commercialContractId)
 
@@ -588,6 +589,29 @@ describe('A-4 · clone is the only way to change an active list, and it carries 
       overtime: SEEDED.overtime,
       rest_pay: SEEDED.rest_pay,
     })
+  })
+
+  it('keeps the series stable when a draft list gets a new display name', async () => {
+    const service = createPriceListService()
+    const source = await service.get(active.priceListId)
+    const clone = await service.clone(
+      active.priceListId,
+      clonePriceListSchema.parse({ valid_from: clonedFrom }),
+      CTX,
+    )
+    const renamed = await service.update(
+      clone.id,
+      updatePriceListSchema.parse({
+        name_ar: 'قائمة سنوية بمرجع داخلي جديد',
+        valid_from: clone.valid_from,
+        valid_to: clone.valid_to,
+        status: clone.status,
+      }),
+      CTX,
+    )
+
+    expect(renamed.name_ar).not.toBe(source.name_ar)
+    expect(renamed.series_id, 'a display-name change cannot split the source lineage').toBe(source.series_id)
   })
 
   it('leaves the source list untouched and still active', async () => {
@@ -612,6 +636,156 @@ describe('A-4 · clone is the only way to change an active list, and it carries 
       overtime: SEEDED.overtime,
       rest_pay: SEEDED.rest_pay,
     })
+  })
+
+  it('closes an open predecessor when a blank same-series version is activated', async () => {
+    const service = createPriceListService()
+    const source = await service.get(active.priceListId)
+    const successor = await service.create(
+      createPriceListSchema.parse({
+        commercial_contract_id: active.commercialContractId,
+        series_id: source.series_id,
+        name_ar: 'إصدار 2027',
+        valid_from: clonedFrom,
+        valid_to: null,
+        status: 'draft',
+      }),
+      CTX,
+    )
+
+    await service.update(
+      successor.id,
+      updatePriceListSchema.parse({
+        name_ar: successor.name_ar,
+        valid_from: successor.valid_from,
+        valid_to: successor.valid_to,
+        status: 'active',
+      }),
+      CTX,
+    )
+
+    const { rows } = await ownerPool().query<{ id: string; valid_to: string | null; status: string }>(
+      'SELECT id, valid_to::text AS valid_to, status FROM price_list WHERE id = ANY($1::text[]) ORDER BY id',
+      [[active.priceListId, successor.id]],
+    )
+    expect(rows).toHaveLength(2)
+    expect(rows.find((row) => row.id === active.priceListId)).toMatchObject({
+      valid_to: clonedFrom,
+      status: 'superseded',
+    })
+    expect(rows.find((row) => row.id === successor.id)?.status).toBe('active')
+  })
+
+  it('refuses a clone activated before its source starts', async () => {
+    const service = createPriceListService()
+    const source = await service.get(active.priceListId)
+    const clone = await service.clone(
+      source.id,
+      clonePriceListSchema.parse({ valid_from: '2025-12-31' }),
+      CTX,
+    )
+
+    const error = await refused(() => service.update(
+      clone.id,
+      updatePriceListSchema.parse({
+        name_ar: clone.name_ar,
+        valid_from: clone.valid_from,
+        valid_to: null,
+        status: 'active',
+      }),
+      CTX,
+    ))
+
+    expect(error.status).toBe(409)
+    expect(error.messageAr).toContain('بعد النسخة المصدر')
+    await expect(service.get(source.id)).resolves.toMatchObject({ status: 'active', valid_to: null })
+  })
+
+  it('refuses a forward version whose open range overlaps a later live version', async () => {
+    const service = createPriceListService()
+    const source = await service.get(active.priceListId)
+    const laterId = fixtureId('PLSERIESLATER', 1)
+    await ownerPool().query(
+      `INSERT INTO price_list
+         (id, series_id, legal_entity_id, commercial_contract_id, name_ar, valid_from, status, created_by)
+       SELECT $1, series_id, legal_entity_id, commercial_contract_id, 'إصدار لاحق', '2027-01-01', 'active', $3
+         FROM price_list WHERE id = $2`,
+      [laterId, source.id, CTX.actorId],
+    )
+    const clone = await service.clone(
+      source.id,
+      clonePriceListSchema.parse({ valid_from: '2026-06-01' }),
+      CTX,
+    )
+
+    const error = await refused(() => service.update(
+      clone.id,
+      updatePriceListSchema.parse({
+        name_ar: clone.name_ar,
+        valid_from: clone.valid_from,
+        valid_to: null,
+        status: 'active',
+      }),
+      CTX,
+    ))
+
+    expect(error.status).toBe(409)
+    expect(error.messageAr).toContain('تتداخل')
+    await expect(service.get(source.id)).resolves.toMatchObject({ status: 'active', valid_to: null })
+    await expect(service.get(laterId)).resolves.toMatchObject({ status: 'active', valid_from: '2027-01-01' })
+  })
+
+  it('routes a direct active create in an existing series through activation checks', async () => {
+    const service = createPriceListService()
+    const source = await service.get(active.priceListId)
+    const successor = await service.create(createPriceListSchema.parse({
+      commercial_contract_id: source.commercial_contract_id,
+      series_id: source.series_id,
+      name_ar: 'إصدار مباشر',
+      valid_from: clonedFrom,
+      valid_to: null,
+      status: 'active',
+    }), CTX)
+
+    expect(successor.status).toBe('active')
+    await expect(service.get(source.id)).resolves.toMatchObject({
+      status: 'superseded',
+      valid_to: clonedFrom,
+    })
+  })
+
+  it('refuses activation when two non-draft predecessors cover the new start', async () => {
+    const service = createPriceListService()
+    const source = await service.get(active.priceListId)
+    const secondId = fixtureId('PLSERIESSECOND', 1)
+    await ownerPool().query(
+      `INSERT INTO price_list
+         (id, series_id, legal_entity_id, commercial_contract_id, name_ar, valid_from, status, created_by)
+       SELECT $1, series_id, legal_entity_id, commercial_contract_id, 'إصدار حي آخر', $3::date, 'active', $4
+         FROM price_list WHERE id = $2`,
+      [secondId, source.id, ORG_VALID_FROM, CTX.actorId],
+    )
+    const draft = await service.create(createPriceListSchema.parse({
+      commercial_contract_id: source.commercial_contract_id,
+      series_id: source.series_id,
+      name_ar: 'مسودة اختبار',
+      valid_from: clonedFrom,
+      valid_to: null,
+      status: 'draft',
+    }), CTX)
+
+    const error = await refused(() => service.update(
+      draft.id,
+      updatePriceListSchema.parse({
+        name_ar: draft.name_ar,
+        valid_from: draft.valid_from,
+        valid_to: null,
+        status: 'active',
+      }),
+      CTX,
+    ))
+    expect(error.status).toBe(409)
+    expect(error.messageAr).toContain('أكثر من قائمة')
   })
 
   it('hands back a list the operator can actually edit', async () => {

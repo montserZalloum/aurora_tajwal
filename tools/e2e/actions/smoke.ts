@@ -126,9 +126,9 @@ const cases: Record<string, () => Promise<void>> = {
       } else process.stdout.write('SKIP a1.createClient reason=smoke client already exists\n')
 
       const contractCode = 'QA-R03-SMOKE-A1-CC'
-      const priorContract = Number(readonlyQuery(`SELECT count(*) FROM commercial_contract WHERE code='${contractCode}'`, { name: 'smoke-a1-existing-contract', config }).result.trim())
+      const priorContract = Number(readonlyQuery(`SELECT count(*) FROM commercial_contract WHERE contract_number='${contractCode}'`, { name: 'smoke-a1-existing-contract', config }).result.trim())
       if (!priorContract) {
-        const created = await a1.createCommercialContract(adminPage, { clientCode, code: contractCode, validFrom: '2026-01-01', validTo: '2026-12-31' }, { config })
+        const created = await a1.createCommercialContract(adminPage, { clientCode, contractNumber: contractCode, validFrom: '2026-01-01', validTo: '2026-12-31' }, { config })
         if (created.status < 200 || created.status >= 300) throw new Error('A-1 commercial contract smoke create failed')
       } else process.stdout.write('SKIP a1.createCommercialContract reason=smoke contract already exists\n')
     }
@@ -145,21 +145,21 @@ const cases: Record<string, () => Promise<void>> = {
       }
 
       const contractCode = 'QA-R04-SMOKE-A1S-CC'
-      const contractCount = Number(readonlyQuery(`SELECT count(*) FROM commercial_contract WHERE code='${contractCode}'`, { name: 'smoke-a1-successor-contract', config }).result.trim())
+      const contractCount = Number(readonlyQuery(`SELECT count(*) FROM commercial_contract WHERE contract_number='${contractCode}'`, { name: 'smoke-a1-successor-contract', config }).result.trim())
       if (!contractCount) {
-        const created = await a1.createCommercialContract(adminPage, { clientCode, code: contractCode, validFrom: '2026-01-01', validTo: '2026-12-31' }, { config })
+        const created = await a1.createCommercialContract(adminPage, { clientCode, contractNumber: contractCode, validFrom: '2026-01-01', validTo: '2026-12-31' }, { config })
         if (created.status < 200 || created.status >= 300) throw new Error('A-1 successor smoke contract create failed')
       }
 
-      const successorCount = Number(readonlyQuery(`SELECT count(*) FROM commercial_contract WHERE code='${contractCode}' AND supersedes_commercial_contract_id IS NOT NULL`, { name: 'smoke-a1-successor-existing', config }).result.trim())
+      const successorCount = Number(readonlyQuery(`SELECT count(*) FROM commercial_contract WHERE contract_number='${contractCode}' AND supersedes_commercial_contract_id IS NOT NULL`, { name: 'smoke-a1-successor-existing', config }).result.trim())
       if (!successorCount) {
         const created = await a1.createCommercialContractSuccessor(adminPage, {
-          clientCode, contractCode, effectiveFrom: '2026-10-03', validTo: '2027-12-31',
+          clientCode, contractNumber: contractCode, effectiveFrom: '2026-10-03', validTo: '2027-12-31',
         }, { config })
         if (created.status < 200 || created.status >= 300) throw new Error('A-1 successor smoke action failed')
       } else process.stdout.write('SKIP a1.createCommercialContractSuccessor reason=smoke successor already exists\n')
 
-      const verified = Number(readonlyQuery(`SELECT count(*) FROM commercial_contract WHERE code='${contractCode}' AND valid_from='2026-10-03' AND valid_to='2027-12-31' AND supersedes_commercial_contract_id IS NOT NULL`, { name: 'smoke-a1-successor-readback', config }).result.trim())
+      const verified = Number(readonlyQuery(`SELECT count(*) FROM commercial_contract WHERE contract_number='${contractCode}' AND valid_from='2026-10-03' AND valid_to='2027-12-31' AND supersedes_commercial_contract_id IS NOT NULL`, { name: 'smoke-a1-successor-readback', config }).result.trim())
       if (verified !== 1) throw new Error('A-1 successor smoke read-back did not find the dated version')
     } finally { await closeContext(admin) }
   },
@@ -193,13 +193,13 @@ const cases: Record<string, () => Promise<void>> = {
     if (!existsSync(gatePath)) throw new HarnessError('CONFIGURATION', 'R04 A-3 smoke needs the A-1/A-4 billing setup gate.')
     const gate = JSON.parse(readFileSync(gatePath, 'utf8')) as {
       readback?: {
-        priceList?: { code?: string }
-        successor?: { id?: string; code?: string; validFrom?: string }
+        priceList?: { name?: string }
+        successor?: { id?: string; contractNumber?: string; validFrom?: string }
       }
     }
     const successor = gate.readback?.successor
-    const priceListCode = gate.readback?.priceList?.code
-    if (!successor?.id || !successor.code || !successor.validFrom || !priceListCode) {
+    const priceListName = gate.readback?.priceList?.name
+    if (!successor?.id || !successor.contractNumber || !successor.validFrom || !priceListName) {
       throw new HarnessError('CONFIGURATION', 'R04 A-3 smoke found incomplete A-1/A-4 successor evidence.')
     }
     const packageName = 'QA Phosphate July Work Package R04B'
@@ -212,7 +212,7 @@ const cases: Record<string, () => Promise<void>> = {
       const ownerPage = await loginAs(owner, 'U-140', config)
       if (!existingRaw) {
         const created = await a3.createWorkPackage(ownerPage, {
-          clientCode: 'CL-02', commercialContractCode: successor.code,
+          clientCode: 'CL-02', commercialContractLabel: successor.contractNumber,
           commercialContractValidFrom: successor.validFrom, name: packageName,
           poNumber: 'QA-PHX-R04B-JUL-01', validFrom: '2026-07-01', validTo: '2026-08-01', status: 'active',
         }, { config, evidence: 'full', evidenceKey: 'r04-a3-july-work-package' })
@@ -226,11 +226,11 @@ const cases: Record<string, () => Promise<void>> = {
     if (packageRow.status !== 'active' || packageRow.validFrom !== '2026-07-01' || packageRow.validTo !== '2026-08-01') {
       throw new Error(`A-3 work-package read-back differs from the July fixture: ${JSON.stringify(packageRow)}`)
     }
-    const linkedRaw = readonlyQuery(`SELECT json_build_object('database',current_database(),'clientCode',cl.code,'commercialContractCode',cc.code,'commercialValidFrom',cc.valid_from,'priceListCode',pl.code,'workPackage',wp.name,'status',wp.status,'validFrom',wp.valid_from,'validTo',wp.valid_to)
+    const linkedRaw = readonlyQuery(`SELECT json_build_object('database',current_database(),'clientCode',cl.code,'commercialContractCode',cc.contract_number,'commercialValidFrom',cc.valid_from,'priceListName',pl.name_ar,'workPackage',wp.name,'status',wp.status,'validFrom',wp.valid_from,'validTo',wp.valid_to)
       FROM work_package wp JOIN client cl ON cl.id=wp.client_id JOIN commercial_contract cc ON cc.id=wp.commercial_contract_id LEFT JOIN price_list pl ON pl.id=cc.price_list_id
       WHERE wp.id='${packageRow.id}'`, { name: 'smoke-a3-r04b-package-commercial-readback', config }).result.trim()
-    const linked = JSON.parse(linkedRaw) as { database: string; clientCode: string; commercialContractCode: string; commercialValidFrom: string; priceListCode: string; workPackage: string; status: string; validFrom: string; validTo: string }
-    if (linked.clientCode !== 'CL-02' || linked.commercialContractCode !== successor.code || linked.commercialValidFrom !== successor.validFrom || linked.priceListCode !== priceListCode) {
+    const linked = JSON.parse(linkedRaw) as { database: string; clientCode: string; commercialContractCode: string; commercialValidFrom: string; priceListName: string; workPackage: string; status: string; validFrom: string; validTo: string }
+    if (linked.clientCode !== 'CL-02' || linked.commercialContractCode !== successor.contractNumber || linked.commercialValidFrom !== successor.validFrom || linked.priceListName !== priceListName) {
       throw new Error(`A-3 package is not attached to the A-1 successor/A-4 price list: ${JSON.stringify(linked)}`)
     }
     const safe = { actor: 'U-140/project_manager', action: 'a3.createWorkPackage', status: actionStatus, readback: linked }
@@ -248,33 +248,33 @@ const cases: Record<string, () => Promise<void>> = {
         await a1.createClient(adminPage, { code: clientCode, nameAr: clientName, nameEn: clientName }, { config })
       }
       const contractCode = 'QA-R03-SMOKE-A4-CC'
-      const contractCount = Number(readonlyQuery(`SELECT count(*) FROM commercial_contract WHERE code='${contractCode}'`, { name: 'smoke-a4-existing-contract', config }).result.trim())
-      if (!contractCount) await a1.createCommercialContract(adminPage, { clientCode, code: contractCode, validFrom: '2026-01-01', validTo: '2026-12-31' }, { config })
+      const contractCount = Number(readonlyQuery(`SELECT count(*) FROM commercial_contract WHERE contract_number='${contractCode}'`, { name: 'smoke-a4-existing-contract', config }).result.trim())
+      if (!contractCount) await a1.createCommercialContract(adminPage, { clientCode, contractNumber: contractCode, validFrom: '2026-01-01', validTo: '2026-12-31' }, { config })
 
       const titleCode = 'QA-R03-SMOKE-A4-T1'
       const titleName = 'QA A4 Smoke Billing'
       const titleCount = Number(readonlyQuery(`SELECT count(*) FROM job_title WHERE code='${titleCode}'`, { name: 'smoke-a4-existing-title', config }).result.trim())
       if (!titleCount) await a5.createJobTitle(adminPage, { code: titleCode, nameAr: titleName, nameEn: titleName, billing: true }, { config })
-      const listCode = 'QA-R03-SMOKE-A4-PL1'
-      const listCount = Number(readonlyQuery(`SELECT count(*) FROM price_list WHERE code='${listCode}'`, { name: 'smoke-a4-existing-price-list', config }).result.trim())
+      const listName = 'QA A4 Smoke Price List'
+      const listCount = Number(readonlyQuery(`SELECT count(*) FROM price_list WHERE name_ar='${listName}'`, { name: 'smoke-a4-existing-price-list', config }).result.trim())
       if (!listCount) {
-        const created = await a4.createPriceList(adminPage, { client: clientName, contract: contractCode, name: 'QA A4 Smoke Price List', code: listCode, validFrom: '2026-01-01', validTo: '2026-12-31' }, { config })
+        const created = await a4.createPriceList(adminPage, { client: clientName, contract: contractCode, name: listName, validFrom: '2026-01-01', validTo: '2026-12-31' }, { config })
         if (created.status < 200 || created.status >= 300) throw new Error('A-4 price-list smoke create failed')
       }
-      const allGradeCount = Number(readonlyQuery(`SELECT count(*) FROM price_list_item i JOIN price_list pl ON pl.id=i.price_list_id WHERE pl.code='${listCode}' AND i.grade_id IS NULL AND i.archived_at IS NULL`, { name: 'smoke-a4-existing-all-grades-cell', config }).result.trim())
+      const allGradeCount = Number(readonlyQuery(`SELECT count(*) FROM price_list_item i JOIN price_list pl ON pl.id=i.price_list_id WHERE pl.name_ar='${listName}' AND i.grade_id IS NULL AND i.archived_at IS NULL`, { name: 'smoke-a4-existing-all-grades-cell', config }).result.trim())
       if (!allGradeCount) {
-        const saved = await a4.setPriceListRates(adminPage, { client: clientName, contract: contractCode, priceList: listCode, rows: [{ billingTitle: titleName, grade: null, rates: { 'أساسي': '1.00' } }] }, { config })
+        const saved = await a4.setPriceListRates(adminPage, { client: clientName, contract: contractCode, priceList: listName, rows: [{ billingTitle: titleName, grade: null, rates: { 'أساسي': '1.00' } }] }, { config })
         if (saved.status < 200 || saved.status >= 300) throw new Error('A-4 price-rate smoke save failed')
       } else process.stdout.write('SKIP a4.setPriceListRates reason=all-grades smoke cell already exists\n')
-      const allGradeReadback = Number(readonlyQuery(`SELECT count(*) FROM price_list_item i JOIN price_list pl ON pl.id=i.price_list_id WHERE pl.code='${listCode}' AND i.grade_id IS NULL AND i.archived_at IS NULL AND i.hour_class='regular'`, { name: 'smoke-a4-all-grades-readback', config }).result.trim())
+      const allGradeReadback = Number(readonlyQuery(`SELECT count(*) FROM price_list_item i JOIN price_list pl ON pl.id=i.price_list_id WHERE pl.name_ar='${listName}' AND i.grade_id IS NULL AND i.archived_at IS NULL AND i.hour_class='regular'`, { name: 'smoke-a4-all-grades-readback', config }).result.trim())
       if (allGradeReadback !== 1) throw new Error('A-4 all-grades cell was not persisted exactly once')
 
-      const status = readonlyQuery(`SELECT status FROM price_list WHERE code='${listCode}'`, { name: 'smoke-a4-price-list-status', config }).result.trim()
+      const status = readonlyQuery(`SELECT status FROM price_list WHERE name_ar='${listName}'`, { name: 'smoke-a4-price-list-status', config }).result.trim()
       if (status === 'draft') {
-        const activated = await a4.activatePriceList(adminPage, { client: clientName, contract: contractCode, priceListCode: listCode }, { config })
+        const activated = await a4.activatePriceList(adminPage, { client: clientName, contract: contractCode, priceList: listName }, { config })
         if (activated.status < 200 || activated.status >= 300) throw new Error('A-4 price-list activation smoke failed')
       } else if (status !== 'active') throw new Error(`A-4 smoke price-list status ${status || '(missing)'} is not activatable`)
-      const activeCount = Number(readonlyQuery(`SELECT count(*) FROM price_list WHERE code='${listCode}' AND status='active'`, { name: 'smoke-a4-price-list-active-readback', config }).result.trim())
+      const activeCount = Number(readonlyQuery(`SELECT count(*) FROM price_list WHERE name_ar='${listName}' AND status='active'`, { name: 'smoke-a4-price-list-active-readback', config }).result.trim())
       if (activeCount !== 1) throw new Error('A-4 activation smoke did not leave the QA list active')
     }
     finally { await closeContext(admin) }
@@ -330,8 +330,8 @@ const cases: Record<string, () => Promise<void>> = {
         await a1.createClient(adminPage, { code: clientCode, nameAr: clientName, nameEn: clientName }, { config })
       }
       const contractCode = 'QA-R03-SMOKE-A8-CC'
-      const contractCount = Number(readonlyQuery(`SELECT count(*) FROM commercial_contract WHERE code='${contractCode}'`, { name: 'smoke-a8-existing-contract', config }).result.trim())
-      if (!contractCount) await a1.createCommercialContract(adminPage, { clientCode, code: contractCode, validFrom: '2026-01-01', validTo: '2026-12-31' }, { config })
+      const contractCount = Number(readonlyQuery(`SELECT count(*) FROM commercial_contract WHERE contract_number='${contractCode}'`, { name: 'smoke-a8-existing-contract', config }).result.trim())
+      if (!contractCount) await a1.createCommercialContract(adminPage, { clientCode, contractNumber: contractCode, validFrom: '2026-01-01', validTo: '2026-12-31' }, { config })
 
       const holidayName = 'QA-R03 Smoke PH'
       const holidayDate = '2026-11-11'

@@ -373,12 +373,14 @@ export async function seedDepartmentOverride(options: {
   hourClasses: ReadonlyArray<{ hourClass: string; rate: string }>
 }): Promise<string> {
   const priceListId = `DPL-${options.code}`
+  // Preserve the former code-group lineage for this fixture while keeping it test-local.
+  const seriesId = `SERIES-${options.code}`
   await ownerPool().query(
     `INSERT INTO price_list
-       (id, legal_entity_id, commercial_contract_id, code, valid_from, status, created_by)
-     VALUES ($1, default_legal_entity_id(), $2, $3, '2026-01-01'::date, 'active', 'fixture')
+       (id, series_id, legal_entity_id, commercial_contract_id, valid_from, status, created_by)
+     VALUES ($1, $2, default_legal_entity_id(), $3, '2026-01-01'::date, 'active', 'fixture')
      ON CONFLICT (id) DO NOTHING`,
-    [priceListId, options.org.commercialContractId, options.code],
+    [priceListId, seriesId, options.org.commercialContractId],
   )
   for (const [index, item] of options.hourClasses.entries()) {
     await ownerPool().query(
