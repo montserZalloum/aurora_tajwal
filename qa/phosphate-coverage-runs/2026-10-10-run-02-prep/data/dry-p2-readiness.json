@@ -1,0 +1,51 @@
+{
+  "database": "tajwal_qa_phos_run02_dry",
+  "month": "2026-07",
+  "scopeCode": "PHOSPHATE",
+  "julyAttendanceRows": 0,
+  "configReadback": {
+    "phosphateProfile": 1,
+    "profileOvertimeRules": 2,
+    "ssBounds": 2,
+    "accountingPeriods": 0,
+    "leaveTiers": {
+      "ANNUAL": 1,
+      "SICK": 3
+    },
+    "workflowReasons": 7,
+    "incomeTaxBrackets": 0
+  },
+  "selected": false,
+  "observed": {
+    "outcome": "product-or-oracle-mismatch",
+    "errorKind": "MONTH_NOT_AVAILABLE",
+    "status": null,
+    "code": "payroll_month_unavailable",
+    "blockerKinds": [],
+    "itemSummaries": [],
+    "unassessedGapCounts": {},
+    "readinessRead": false,
+    "paymentAttempted": false
+  },
+  "expected": {
+    "refusal": "BlockingItems",
+    "kinds": [
+      "unapproved_days"
+    ],
+    "configurationBlockers": [],
+    "http500": false
+  },
+  "availableMonths": [
+    "2026-08",
+    "2026-09",
+    "2026-10"
+  ],
+  "comparison": {
+    "expectationMatch": false,
+    "hasConfigurationBlocker": false,
+    "http500": false,
+    "incomeTaxAccepted": true,
+    "incomeTaxHaltObserved": false,
+    "resultClass": "product-or-oracle-mismatch"
+  }
+}

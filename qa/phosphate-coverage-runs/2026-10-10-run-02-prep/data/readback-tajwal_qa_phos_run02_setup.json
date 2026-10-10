@@ -1,0 +1,759 @@
+{
+  "database": "tajwal_qa_phos_run02_setup",
+  "migrationHead": 1191,
+  "rowCounts": {
+    "schema_migration": 185,
+    "client": 1,
+    "commercial_contract": 1,
+    "site": 1,
+    "department": 1,
+    "job_title": 9,
+    "bank": 3,
+    "leave_type": 2,
+    "leave_tier": 4,
+    "rule_set": 6,
+    "rule": 188,
+    "shift_type": 5,
+    "cycle_definition": 9,
+    "roster_pattern": 18,
+    "device": 2,
+    "site_profile": 4,
+    "person": 11,
+    "employment_contract": 11,
+    "person_disbursement_profile": 4,
+    "contract_allowance": 2,
+    "pattern_assignment": 11,
+    "data_scope": 11,
+    "external_user_link": 1,
+    "approval_chain": 1,
+    "approval_station": 4,
+    "ss_wage_bound": 2,
+    "settlement_category": 1,
+    "reason_code": 23,
+    "opening_balance_batch": 1,
+    "opening_balance_plan": 14,
+    "opening_balance_installment": 9,
+    "migration_control_total": 12,
+    "leave_balance": 8,
+    "overtime_authorization": 0,
+    "advance_request_window": 0,
+    "person_identifier": 11,
+    "unresolved_badge_sighting": 0,
+    "attendance_record": 0,
+    "payroll_run": 0
+  },
+  "configValues": {
+    "world": {
+      "client": 1,
+      "commercialContract": 1,
+      "site": 1,
+      "department": 1,
+      "profile": "PHOSPHATE",
+      "jobs": 9,
+      "banks": 3,
+      "devices": 2,
+      "profileRules": [
+        {
+          "kind": "ot_authorization",
+          "parameters": {
+            "mode": "required",
+            "enabled": true,
+            "threshold_hours_per_period": "0.0000"
+          }
+        },
+        {
+          "kind": "ot_rule",
+          "parameters": {
+            "enabled": true,
+            "variant": "multiplier",
+            "multiplier": "1.2500",
+            "basic_hourly": "1.0000",
+            "base_override": null,
+            "basic_denominator": "1.0000",
+            "premium_denominator": "1.0000",
+            "premium_flat_hourly": "1.7500",
+            "ot_base_includes_allowances": false
+          }
+        },
+        {
+          "kind": "rest_day_multiplier",
+          "parameters": {
+            "enabled": true,
+            "multiplier": "1.2500"
+          }
+        },
+        {
+          "kind": "ss_policy",
+          "parameters": {
+            "mode": "by_employment_type",
+            "enabled": true,
+            "pot_source": "full_salary",
+            "day_threshold": 8,
+            "employee_rate": "0.0750",
+            "employer_rate": "0.1425",
+            "min_distinct_days": 16,
+            "threshold_operator": "gte",
+            "first_month_threshold": 16,
+            "counted_entitled_states": []
+          }
+        }
+      ]
+    },
+    "cohort": [
+      {
+        "alias": "E04",
+        "attendanceType": "شهري",
+        "payRateKind": "monthly",
+        "payRate": "990.2000",
+        "registeredWage": "990.2000",
+        "hireDate": "2026-07-01",
+        "pattern": "M"
+      },
+      {
+        "alias": "E05",
+        "attendanceType": "يوميات",
+        "payRateKind": "daily",
+        "payRate": "41.0526",
+        "registeredWage": "1170.0000",
+        "hireDate": "2026-07-01",
+        "pattern": "F"
+      },
+      {
+        "alias": "E12",
+        "attendanceType": "يوميات",
+        "payRateKind": "daily",
+        "payRate": "18.7160",
+        "registeredWage": "758.0000",
+        "hireDate": "2026-07-01",
+        "pattern": "T"
+      },
+      {
+        "alias": "E16",
+        "attendanceType": "يوميات",
+        "payRateKind": "daily",
+        "payRate": "11.1111",
+        "registeredWage": "450.0000",
+        "hireDate": "2026-07-01",
+        "pattern": "T"
+      },
+      {
+        "alias": "E18",
+        "attendanceType": "شفتات",
+        "payRateKind": "monthly",
+        "payRate": "945.6000",
+        "registeredWage": "945.6000",
+        "hireDate": "2026-06-30",
+        "pattern": "B1"
+      },
+      {
+        "alias": "E20",
+        "attendanceType": "شفتات",
+        "payRateKind": "monthly",
+        "payRate": "780.1000",
+        "registeredWage": "780.1000",
+        "hireDate": "2026-06-30",
+        "pattern": "A1"
+      },
+      {
+        "alias": "E25",
+        "attendanceType": "شفتات",
+        "payRateKind": "monthly",
+        "payRate": "955.5000",
+        "registeredWage": "955.5000",
+        "hireDate": "2026-06-30",
+        "pattern": "B3"
+      },
+      {
+        "alias": "E27",
+        "attendanceType": "يوميات",
+        "payRateKind": "daily",
+        "payRate": "19.6296",
+        "registeredWage": "795.0000",
+        "hireDate": "2026-07-01",
+        "pattern": "T"
+      },
+      {
+        "alias": "E37",
+        "attendanceType": "يوميات",
+        "payRateKind": "daily",
+        "payRate": "26.4394",
+        "registeredWage": "872.5000",
+        "hireDate": "2026-07-01",
+        "pattern": "KK"
+      },
+      {
+        "alias": "E39",
+        "attendanceType": "شفتات",
+        "payRateKind": "monthly",
+        "payRate": "996.8000",
+        "registeredWage": "996.8000",
+        "hireDate": "2026-06-30",
+        "pattern": "B2"
+      },
+      {
+        "alias": "E40",
+        "attendanceType": "يوميات",
+        "payRateKind": "daily",
+        "payRate": "36.4839",
+        "registeredWage": "1131.0000",
+        "hireDate": "2026-07-01",
+        "pattern": "MM"
+      }
+    ],
+    "scopes": [
+      {
+        "login": "U-104",
+        "kind": "legal_entity",
+        "scope": "default",
+        "validFrom": "2026-07-01",
+        "validTo": null
+      },
+      {
+        "login": "U-104",
+        "kind": "site",
+        "scope": "PH-001",
+        "validFrom": "2026-07-01",
+        "validTo": null
+      },
+      {
+        "login": "U-112",
+        "kind": "department",
+        "scope": "PHOSPHATE",
+        "validFrom": "2026-07-01",
+        "validTo": null
+      },
+      {
+        "login": "U-112",
+        "kind": "legal_entity",
+        "scope": "default",
+        "validFrom": "2026-07-01",
+        "validTo": null
+      },
+      {
+        "login": "U-121",
+        "kind": "legal_entity",
+        "scope": "default",
+        "validFrom": "2026-07-01",
+        "validTo": null
+      },
+      {
+        "login": "U-121",
+        "kind": "site",
+        "scope": "PH-001",
+        "validFrom": "2026-07-01",
+        "validTo": null
+      },
+      {
+        "login": "U-133",
+        "kind": "legal_entity",
+        "scope": "default",
+        "validFrom": "2026-07-01",
+        "validTo": null
+      },
+      {
+        "login": "U-133",
+        "kind": "site",
+        "scope": "PH-001",
+        "validFrom": "2026-07-01",
+        "validTo": null
+      },
+      {
+        "login": "U-140",
+        "kind": "legal_entity",
+        "scope": "default",
+        "validFrom": "2026-07-01",
+        "validTo": null
+      },
+      {
+        "login": "U-140",
+        "kind": "site",
+        "scope": "PH-001",
+        "validFrom": "2026-07-01",
+        "validTo": null
+      },
+      {
+        "login": "U-171b",
+        "kind": "client",
+        "scope": "PHOSPHATE",
+        "validFrom": "2026-10-10",
+        "validTo": null
+      }
+    ],
+    "representative": {
+      "status": "active",
+      "link": 1,
+      "clientScope": 1
+    },
+    "leaveTiers": [
+      {
+        "type": "ANNUAL",
+        "fromDay": 1,
+        "toDay": null,
+        "percentage": "100.00",
+        "condition": "none",
+        "evidenceRequired": false
+      },
+      {
+        "type": "SICK",
+        "fromDay": 1,
+        "toDay": 14,
+        "percentage": "100.00",
+        "condition": "none",
+        "evidenceRequired": false
+      },
+      {
+        "type": "SICK",
+        "fromDay": 15,
+        "toDay": 28,
+        "percentage": "100.00",
+        "condition": "hospitalised",
+        "evidenceRequired": true
+      },
+      {
+        "type": "SICK",
+        "fromDay": 15,
+        "toDay": 28,
+        "percentage": "50.00",
+        "condition": "medical_committee",
+        "evidenceRequired": true
+      }
+    ],
+    "ssBounds": [
+      {
+        "from": "2025-01-01",
+        "to": "2026-01-01",
+        "ceiling": "3668.0000",
+        "floor": null,
+        "employeeRate": "0.075000",
+        "employerRate": "0.142500",
+        "confirmed": false
+      },
+      {
+        "from": "2026-01-01",
+        "to": null,
+        "ceiling": "3733.0000",
+        "floor": null,
+        "employeeRate": "0.075000",
+        "employerRate": "0.142500",
+        "confirmed": false
+      }
+    ],
+    "reasons": [
+      {
+        "domain": "overtime_authorization",
+        "code": "OT-01"
+      },
+      {
+        "domain": "workflow",
+        "code": "RC-W1"
+      },
+      {
+        "domain": "workflow",
+        "code": "RC-W2"
+      },
+      {
+        "domain": "workflow",
+        "code": "RC-W3"
+      },
+      {
+        "domain": "workflow",
+        "code": "RC-W4"
+      },
+      {
+        "domain": "workflow",
+        "code": "RC-W5"
+      },
+      {
+        "domain": "workflow",
+        "code": "RC-W6"
+      },
+      {
+        "domain": "workflow",
+        "code": "RC-W7"
+      }
+    ],
+    "settlementCategory": [
+      {
+        "code": "PHOS-C16-OTHER-DEDUCTION",
+        "sign": "-1"
+      }
+    ],
+    "approvalChain": [
+      {
+        "sequence": 1,
+        "kind": "preparer",
+        "role": "site_supervisor",
+        "external": false,
+        "holdsSubject": true,
+        "gates": [
+          "payroll",
+          "invoice"
+        ]
+      },
+      {
+        "sequence": 2,
+        "kind": "supervisor",
+        "role": "department_head",
+        "external": false,
+        "holdsSubject": true,
+        "gates": [
+          "payroll",
+          "invoice"
+        ]
+      },
+      {
+        "sequence": 3,
+        "kind": "hr",
+        "role": "hr",
+        "external": false,
+        "holdsSubject": true,
+        "gates": [
+          "payroll",
+          "invoice"
+        ]
+      },
+      {
+        "sequence": 4,
+        "kind": "client_rep",
+        "role": "external_client_rep",
+        "external": true,
+        "holdsSubject": true,
+        "gates": [
+          "payroll",
+          "invoice"
+        ]
+      }
+    ],
+    "openingBalances": {
+      "batchStatus": "posted",
+      "plans": 14,
+      "advanceAmount": "3000.0000",
+      "leaveDays": "63.55",
+      "planValues": [
+        {
+          "alias": "E18",
+          "kind": "leave_balance",
+          "sourceRef": "PHOS-JUL26-E18-ANNUAL",
+          "status": "posted",
+          "amount": null,
+          "days": "14.00",
+          "leaveType": "ANNUAL",
+          "hireDate": null,
+          "installmentsTotal": null,
+          "installmentsPosted": null
+        },
+        {
+          "alias": "E18",
+          "kind": "hire_date",
+          "sourceRef": "PHOS-JUL26-E18-HIREDATE",
+          "status": "posted",
+          "amount": null,
+          "days": null,
+          "leaveType": null,
+          "hireDate": "2026-06-30",
+          "installmentsTotal": null,
+          "installmentsPosted": null
+        },
+        {
+          "alias": "E18",
+          "kind": "leave_balance",
+          "sourceRef": "PHOS-JUL26-E18-SICK",
+          "status": "posted",
+          "amount": null,
+          "days": "8.17",
+          "leaveType": "SICK",
+          "hireDate": null,
+          "installmentsTotal": null,
+          "installmentsPosted": null
+        },
+        {
+          "alias": "E20",
+          "kind": "leave_balance",
+          "sourceRef": "PHOS-JUL26-E20-ANNUAL",
+          "status": "posted",
+          "amount": null,
+          "days": "2.75",
+          "leaveType": "ANNUAL",
+          "hireDate": null,
+          "installmentsTotal": null,
+          "installmentsPosted": null
+        },
+        {
+          "alias": "E20",
+          "kind": "hire_date",
+          "sourceRef": "PHOS-JUL26-E20-HIREDATE",
+          "status": "posted",
+          "amount": null,
+          "days": null,
+          "leaveType": null,
+          "hireDate": "2026-06-30",
+          "installmentsTotal": null,
+          "installmentsPosted": null
+        },
+        {
+          "alias": "E20",
+          "kind": "leave_balance",
+          "sourceRef": "PHOS-JUL26-E20-SICK",
+          "status": "posted",
+          "amount": null,
+          "days": "7.42",
+          "leaveType": "SICK",
+          "hireDate": null,
+          "installmentsTotal": null,
+          "installmentsPosted": null
+        },
+        {
+          "alias": "E25",
+          "kind": "leave_balance",
+          "sourceRef": "PHOS-JUL26-E25-ANNUAL",
+          "status": "posted",
+          "amount": null,
+          "days": "2.00",
+          "leaveType": "ANNUAL",
+          "hireDate": null,
+          "installmentsTotal": null,
+          "installmentsPosted": null
+        },
+        {
+          "alias": "E25",
+          "kind": "hire_date",
+          "sourceRef": "PHOS-JUL26-E25-HIREDATE",
+          "status": "posted",
+          "amount": null,
+          "days": null,
+          "leaveType": null,
+          "hireDate": "2026-06-30",
+          "installmentsTotal": null,
+          "installmentsPosted": null
+        },
+        {
+          "alias": "E25",
+          "kind": "leave_balance",
+          "sourceRef": "PHOS-JUL26-E25-SICK",
+          "status": "posted",
+          "amount": null,
+          "days": "8.17",
+          "leaveType": "SICK",
+          "hireDate": null,
+          "installmentsTotal": null,
+          "installmentsPosted": null
+        },
+        {
+          "alias": "E39",
+          "kind": "leave_balance",
+          "sourceRef": "PHOS-JUL26-E39-ANNUAL",
+          "status": "posted",
+          "amount": null,
+          "days": "12.87",
+          "leaveType": "ANNUAL",
+          "hireDate": null,
+          "installmentsTotal": null,
+          "installmentsPosted": null
+        },
+        {
+          "alias": "E39",
+          "kind": "hire_date",
+          "sourceRef": "PHOS-JUL26-E39-HIREDATE",
+          "status": "posted",
+          "amount": null,
+          "days": null,
+          "leaveType": null,
+          "hireDate": "2026-06-30",
+          "installmentsTotal": null,
+          "installmentsPosted": null
+        },
+        {
+          "alias": "E39",
+          "kind": "leave_balance",
+          "sourceRef": "PHOS-JUL26-E39-SICK",
+          "status": "posted",
+          "amount": null,
+          "days": "8.17",
+          "leaveType": "SICK",
+          "hireDate": null,
+          "installmentsTotal": null,
+          "installmentsPosted": null
+        },
+        {
+          "alias": "E40",
+          "kind": "advance_plan",
+          "sourceRef": "PHOS-JUL26-E40-ADV-OPEN",
+          "status": "posted",
+          "amount": "3000.0000",
+          "days": null,
+          "leaveType": null,
+          "hireDate": null,
+          "installmentsTotal": 9,
+          "installmentsPosted": 5
+        },
+        {
+          "alias": "E40",
+          "kind": "hire_date",
+          "sourceRef": "PHOS-JUL26-E40-HIREDATE",
+          "status": "posted",
+          "amount": null,
+          "days": null,
+          "leaveType": null,
+          "hireDate": "2026-07-01",
+          "installmentsTotal": null,
+          "installmentsPosted": null
+        }
+      ],
+      "advanceInstallments": [
+        {
+          "sequence": 1,
+          "duePeriod": "2026-02",
+          "amount": "300.0000",
+          "state": "posted_before_cutover"
+        },
+        {
+          "sequence": 2,
+          "duePeriod": "2026-03",
+          "amount": "300.0000",
+          "state": "posted_before_cutover"
+        },
+        {
+          "sequence": 3,
+          "duePeriod": "2026-04",
+          "amount": "400.0000",
+          "state": "posted_before_cutover"
+        },
+        {
+          "sequence": 4,
+          "duePeriod": "2026-05",
+          "amount": "400.0000",
+          "state": "posted_before_cutover"
+        },
+        {
+          "sequence": 5,
+          "duePeriod": "2026-06",
+          "amount": "200.0000",
+          "state": "posted_before_cutover"
+        },
+        {
+          "sequence": 6,
+          "duePeriod": "2026-07",
+          "amount": "400.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 7,
+          "duePeriod": "2026-08",
+          "amount": "400.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 8,
+          "duePeriod": "2026-09",
+          "amount": "400.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 9,
+          "duePeriod": "2026-10",
+          "amount": "200.0000",
+          "state": "scheduled"
+        }
+      ],
+      "controlTotals": [
+        {
+          "key": "advances_outstanding_total",
+          "unit": "money",
+          "controlValue": "1400.0000",
+          "systemValue": "1400.0000",
+          "difference": "0.0000",
+          "status": "match"
+        },
+        {
+          "key": "advances_total",
+          "unit": "money",
+          "controlValue": "3000.0000",
+          "systemValue": "3000.0000",
+          "difference": "0.0000",
+          "status": "match"
+        },
+        {
+          "key": "advances_withheld_total",
+          "unit": "money",
+          "controlValue": "1600.0000",
+          "systemValue": "1600.0000",
+          "difference": "0.0000",
+          "status": "match"
+        },
+        {
+          "key": "hire_date_verified_count",
+          "unit": "count",
+          "controlValue": "5.0000",
+          "systemValue": "5.0000",
+          "difference": "0.0000",
+          "status": "match"
+        },
+        {
+          "key": "in_flight_transfer_count",
+          "unit": "count",
+          "controlValue": "0.0000",
+          "systemValue": "0.0000",
+          "difference": "0.0000",
+          "status": "match"
+        },
+        {
+          "key": "leave_liability_days:ANNUAL",
+          "unit": "days",
+          "controlValue": "31.6200",
+          "systemValue": "31.6200",
+          "difference": "0.0000",
+          "status": "match"
+        },
+        {
+          "key": "leave_liability_days:SICK",
+          "unit": "days",
+          "controlValue": "31.9300",
+          "systemValue": "31.9300",
+          "difference": "0.0000",
+          "status": "match"
+        },
+        {
+          "key": "open_review_item_count",
+          "unit": "count",
+          "controlValue": "0.0000",
+          "systemValue": "0.0000",
+          "difference": "0.0000",
+          "status": "match"
+        },
+        {
+          "key": "persons_in_batch_count",
+          "unit": "count",
+          "controlValue": "5.0000",
+          "systemValue": "5.0000",
+          "difference": "0.0000",
+          "status": "match"
+        },
+        {
+          "key": "ss_registered_wage_total",
+          "unit": "money",
+          "controlValue": "0.0000",
+          "systemValue": "0.0000",
+          "difference": "0.0000",
+          "status": "match"
+        },
+        {
+          "key": "suspense_held_total",
+          "unit": "money",
+          "controlValue": "0.0000",
+          "systemValue": "0.0000",
+          "difference": "0.0000",
+          "status": "match"
+        },
+        {
+          "key": "withheld_unvouchered_total",
+          "unit": "money",
+          "controlValue": "0.0000",
+          "systemValue": "0.0000",
+          "difference": "0.0000",
+          "status": "match"
+        }
+      ]
+    },
+    "importedAttendance": 0
+  }
+}
