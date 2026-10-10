@@ -397,7 +397,7 @@ export function createPgBatchService(): BatchService {
           : actor
 
       const { rows: chainRows } = await pool.query<{ attendance_chain: boolean }>(
-        `SELECT c.scope_kind = 'client' AND EXISTS (
+        `SELECT EXISTS (
                   SELECT 1 FROM approval_station origin
                    WHERE origin.chain_id = c.id AND origin.station_kind = 'preparer'
                 ) AS attendance_chain

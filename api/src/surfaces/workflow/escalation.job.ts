@@ -359,12 +359,14 @@ async function stats(query: { department_id?: string }, legalEntityId: string): 
       WHERE ch.legal_entity_id = $2
         AND ch.valid_from <= CURRENT_DATE
         AND (ch.valid_to IS NULL OR ch.valid_to > CURRENT_DATE)
-        AND ($1::text IS NULL OR EXISTS (
-          SELECT 1 FROM department scoped_department
-          JOIN site scoped_site ON scoped_site.id = scoped_department.site_id
-          WHERE scoped_department.id = $1 AND scoped_department.legal_entity_id = $2
-            AND ch.scope_kind = 'client' AND ch.scope_ref = scoped_site.client_id
-        ))
+        AND ($1::text IS NULL OR ch.id = attendance_effective_chain_id($2, $1, CURRENT_DATE)
+          OR EXISTS (
+            SELECT 1 FROM approval_instance pinned
+              JOIN daily_sheet pinned_sheet ON pinned_sheet.id = pinned.daily_sheet_id
+             WHERE pinned.chain_id = ch.id AND pinned.legal_entity_id = $2
+               AND pinned.state IN ('at_station', 'returned')
+               AND pinned_sheet.department_id = $1
+          ))
       GROUP BY st.id, st.station_kind, st.chain_id`,
     [departmentId, legalEntityId],
   )

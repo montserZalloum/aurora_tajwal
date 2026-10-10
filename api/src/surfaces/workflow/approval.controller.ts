@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Put, Query, Req } from '@nestjs/common'
+import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Post, Put, Query, Req } from '@nestjs/common'
 import {
   type ApprovalChainsResponse,
   actSchema,
@@ -7,6 +7,7 @@ import {
   clientChainCoverageQuerySchema,
   historyQuerySchema,
   createApprovalChainSchema,
+  endApprovalChainSchema,
   resolveChainQuerySchema,
   rejectSchema,
   updateApprovalChainSchema,
@@ -35,6 +36,7 @@ import {
   type ClientChainCoverageQuery,
   type ClientChainCoverageResponse,
   type CreateApprovalChainInput,
+  type EndApprovalChainInput,
   type HistoryResponse,
   type HistoryQuery,
   type RejectInput,
@@ -245,11 +247,8 @@ export class ApprovalController {
     const { chain } = await createChainService().resolve({
       legalEntityId: context.legalEntityId,
       departmentId: query.department_id,
-      siteId: context.siteId,
-      clientId: context.clientId,
-      workPackageId: null,
       entryDate: query.date,
-    }, undefined, true)
+    })
     return createChainService().get(chain.id)
   }
 
@@ -270,6 +269,27 @@ export class ApprovalController {
     const existing = await notFoundOn404(() => createChainService().get(id))
     assertOwnEntity(existing, req, 'approval_chain')
     return notFoundOn404(() => createChainService().fork(id, body, writeContextFrom(req)))
+  }
+
+  @RequirePermission('workflow.approval_chain.update')
+  @HttpCode(200)
+  @Post('approval-chains/:id/end')
+  async end(
+    @Param('id') id: string,
+    @Body(zodBody(endApprovalChainSchema)) body: EndApprovalChainInput,
+    @Req() req: HttpRequest,
+  ): Promise<ApprovalChainWithStations> {
+    const existing = await notFoundOn404(() => createChainService().get(id))
+    assertOwnEntity(existing, req, 'approval_chain')
+    return notFoundOn404(() => createChainService().end(id, body, writeContextFrom(req)))
+  }
+
+  @RequirePermission('workflow.approval_chain.update')
+  @Delete('approval-chains/:id')
+  async remove(@Param('id') id: string, @Req() req: HttpRequest): Promise<void> {
+    const existing = await notFoundOn404(() => createChainService().get(id))
+    assertOwnEntity(existing, req, 'approval_chain')
+    return notFoundOn404(() => createChainService().remove(id, writeContextFrom(req)))
   }
 
   @RequirePermission('workflow.approval_chain.update')
