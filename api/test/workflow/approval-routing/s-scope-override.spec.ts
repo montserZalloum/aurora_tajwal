@@ -470,6 +470,11 @@ describe('S · department and site chain overrides (PD-720)', () => {
     const unused = await createChainService().create({
       scope_kind: 'department', scope_ref: world.org.openDepartmentId, name_ar: 'سلسلة تجريبية', valid_from: '2026-01-01', stations,
     }, by)
+    // Tenancy: a removal written for another legal entity finds no chain and removes nothing.
+    await expect(createChainService().remove(unused.id, { ...by, legalEntityId: 'LE-OTHER-ENTITY' }))
+      .rejects.toThrow('does not exist')
+    const { rows: stillThere } = await ownerPool().query('SELECT 1 FROM approval_chain WHERE id = $1', [unused.id])
+    expect(stillThere).toHaveLength(1)
     await createChainService().remove(unused.id, by)
     const { rows: gone } = await ownerPool().query('SELECT 1 FROM approval_chain WHERE id = $1 UNION ALL SELECT 1 FROM approval_station WHERE chain_id = $1', [unused.id])
     expect(gone).toEqual([])
@@ -487,6 +492,93 @@ describe('S · department and site chain overrides (PD-720)', () => {
     expect(fieldPaths(refusal)).toContainEqual({ path: 'chain_id', code: 'chain_in_use' })
     const ended = await createChainService().end(used.id, { valid_to: '2026-09-02' }, by)
     expect(ended.valid_to).toBe('2026-09-02')
+  })
+
+  // PD-720 §2: a configuration change never moves an in-flight instance and never invalidates a
+  // completed one. Only a day with no live instance is judged by today's effective chain.
+  describe('configuration changes after a sheet has an instance', () => {
+    const preparerManage = 'attendance.attendance_record.manage'
+
+    async function revokeManage(roleId: string) {
+      await ownerPool().query(
+        `DELETE FROM role_permission rp USING permission p
+          WHERE rp.permission_id = p.id AND rp.role_id = $1 AND p.code = $2`,
+        [roleId, preparerManage],
+      )
+    }
+
+    async function dayApproval(world: World) {
+      const [row] = await readAttendanceDayApprovals(ownerPool(), {
+        legalEntityId: world.org.legalEntityId,
+        fromDate: '2026-09-01',
+        toDate: '2026-09-30',
+        departmentId: world.org.openDepartmentId,
+      })
+      return row
+    }
+
+    async function seedOverride(world: World, n: number) {
+      return seedChainFixture({
+        n,
+        scopeKind: 'department',
+        scopeRef: world.org.openDepartmentId,
+        clientApprovalEnabled: false,
+        validFrom: '2026-01-01',
+        stations: [
+          { sequence: 1, stationKind: 'preparer', roleCode: 'site_supervisor' },
+          { sequence: 2, stationKind: 'custom', roleCode: 'department_head' },
+        ],
+      })
+    }
+
+    it('(a) a completed sheet stays approved after its department override becomes invalid', async () => {
+      const world = await seedRoutingWorld(app, [SHEET_DATE], { n: 8801 })
+      const override = await seedOverride(world, 8802)
+      const sheet = world.sheets[0]!
+      expect((await sign(world.preparer.agent, sheet.id, [override.stations[1]!.id])).status).toBe(200)
+      await act(world.approver.agent, override.stations[1]!.id, sheet.id, [])
+      expect((await instanceOf(sheet.id))[0]).toMatchObject({ chain_id: override.chainId, state: 'completed' })
+      expect(await dayApproval(world)).toMatchObject({ approved: true, reason: 'approved' })
+
+      await revokeManage(override.stations[0]!.roleId)
+      expect(await isAttendanceChainValid(ownerPool(), override.chainId)).toBe(false)
+      expect(await dayApproval(world)).toMatchObject({ approved: true, reason: 'approved' })
+    })
+
+    it('(b) an in-flight sheet stays in_chain, not no_chain, when its override becomes invalid', async () => {
+      const world = await seedRoutingWorld(app, [SHEET_DATE], { n: 8811 })
+      const override = await seedOverride(world, 8812)
+      const sheet = world.sheets[0]!
+      expect((await sign(world.preparer.agent, sheet.id, [override.stations[1]!.id])).status).toBe(200)
+      expect(await dayApproval(world)).toMatchObject({ approved: false, reason: 'in_chain' })
+
+      await revokeManage(override.stations[0]!.roleId)
+      expect(await dayApproval(world)).toMatchObject({ approved: false, reason: 'in_chain' })
+    })
+
+    it('(c) an unsigned sheet is no_chain when its override becomes invalid', async () => {
+      const world = await seedRoutingWorld(app, [SHEET_DATE], { n: 8821 })
+      const override = await seedOverride(world, 8822)
+      expect(await dayApproval(world)).toMatchObject({ reason: 'unsigned' })
+
+      await revokeManage(override.stations[0]!.roleId)
+      expect(await dayApproval(world)).toMatchObject({ approved: false, reason: 'no_chain' })
+    })
+
+    it('(d) a completed sheet stays approved after its override is ended onto a date with no chain', async () => {
+      const world = await seedRoutingWorld(app, [SHEET_DATE], { n: 8831 })
+      const override = await seedOverride(world, 8832)
+      const sheet = world.sheets[0]!
+      expect((await sign(world.preparer.agent, sheet.id, [override.stations[1]!.id])).status).toBe(200)
+      await act(world.approver.agent, override.stations[1]!.id, sheet.id, [])
+
+      const by = { actorId: world.preparer.userAccountId, actorRole: 'super_admin', realm: 'staff' as const, requestId: 's-8831', legalEntityId: world.org.legalEntityId }
+      await ownerPool().query("UPDATE approval_chain SET valid_to = DATE '2026-08-31' WHERE id = $1", [world.chain.chainId])
+      await createChainService().end(override.chainId, { valid_to: '2026-08-31' }, by)
+      await expect(resolveFor(world)).rejects.toMatchObject({ code: 'ChainNotResolved', details: { reason: 'missing' } })
+
+      expect(await dayApproval(world)).toMatchObject({ approved: true, reason: 'approved' })
+    })
   })
 
   it('8 · the client-final readers and the portal follow a department override, in both directions', async () => {
