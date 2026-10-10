@@ -53,7 +53,7 @@ function OverrideImpact({ clientId, scope, validFrom }: { clientId: string; scop
       {names.length > 0
         ? `من تاريخ ${fmtDate(validFrom)} ستتبع هذه السلسلة الأقسام التالية: ${names.join('، ')}.`
         : `من تاريخ ${fmtDate(validFrom)} لا يتبع هذه السلسلة أي قسم حالياً.`}
-      {' '}الكشوف التي في مسار الاعتماد تبقى على سلستها الحالية.
+      {' '}الكشوف التي في مسار الاعتماد تبقى على سلسلتها الحالية.
     </Callout>
   )
 }

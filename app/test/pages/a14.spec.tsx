@@ -399,7 +399,7 @@ describe('A-14 override create, end and remove', () => {
     expect((within(dialog).getAllByTestId(`${TESTIDS.a14.role}-input`)[0] as HTMLInputElement).textContent).toBe('')
     const impact = await within(dialog).findByTestId(TESTIDS.a14.overrideImpact)
     expect(impact.textContent).toContain(`من تاريخ ${fmtDate(businessToday())} ستتبع هذه السلسلة الأقسام التالية: قسم الصيانة.`)
-    expect(impact.textContent).toContain('الكشوف التي في مسار الاعتماد تبقى على سلستها الحالية.')
+    expect(impact.textContent).toContain('الكشوف التي في مسار الاعتماد تبقى على سلسلتها الحالية.')
 
     fireEvent.click(within(dialog).getByTestId(TESTIDS.a14.save))
     await waitFor(() => expect(mock.calls.some((call) => call.method === 'POST' && call.path === '/api/approval-chains')).toBe(true))
@@ -451,7 +451,7 @@ describe('A-14 override create, end and remove', () => {
     const dialog = await screen.findByTestId(TESTIDS.a14.dialogEnd)
     expect((within(dialog).getByTestId(TESTIDS.a14.endConfirm) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.change(within(dialog).getByTestId(TESTIDS.a14.endDate), { target: { value: '2026-10-20' } })
-    expect(within(dialog).getByTestId(TESTIDS.a14.endText).textContent).toBe(`من تاريخ ${fmtDate('2026-10-20')} تعود القسم «قسم التشغيل» إلى سلسلة الموقع`)
+    expect(within(dialog).getByTestId(TESTIDS.a14.endText).textContent).toBe(`من تاريخ ${fmtDate('2026-10-20')} يعود القسم «قسم التشغيل» إلى سلسلة الموقع`)
     fireEvent.click(within(dialog).getByTestId(TESTIDS.a14.endConfirm))
 
     await waitFor(() => expect(mock.calls.some((call) => call.method === 'POST' && call.path === `/api/approval-chains/${DEPT_CHAIN}/end`)).toBe(true))

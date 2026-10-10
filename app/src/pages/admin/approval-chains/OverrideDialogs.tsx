@@ -31,7 +31,7 @@ export function EndOverrideDialog({ chain, replaces, onClose, onDone }: {
   const end = useEndApprovalChain()
   const dateValid = /^\d{4}-\d{2}-\d{2}$/.test(endDate) && endDate > chain.valid_from
   const confirmText = replaces
-    ? `من تاريخ ${fmtDate(endDate)} تعود ${scopePhrase(chain)} إلى ${inheritedChainNameAr(replaces)}`
+    ? `من تاريخ ${fmtDate(endDate)} يعود ${scopePhrase(chain)} إلى ${inheritedChainNameAr(replaces)}`
     : `من تاريخ ${fmtDate(endDate)} يصبح ${scopePhrase(chain)} بلا سلسلة اعتماد سارية`
 
   function confirm() {
@@ -108,7 +108,7 @@ export function RemoveOverrideDialog({ chain, onClose, onDone }: {
       )}
     >
       <div className="space-y-3">
-        <p className="text-sm">تُحذف السلسلة الخاصة بـ{scopeCaption(chain)} مع محطاتها، ويعود الأقسام المعنية إلى السلسلة الأعلى. لا يمكن التراجع عن الحذف.</p>
+        <p className="text-sm">تُزال السلسلة الخاصة بـ{scopeCaption(chain)} فلا تُطبَّق بعد الآن، وتعود الأقسام المعنية إلى السلسلة الأعلى. لا يمكن التراجع عن الحذف.</p>
         {inUse && (
           <Callout tone="amber" title="لا يمكن حذف هذه السلسلة" data-testid={TESTIDS.a14.removeInUse}>
             لا يمكن حذف سلسلة استُخدمت في اعتماد كشوف — استخدم «إنهاء التخصيص»
