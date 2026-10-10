@@ -330,9 +330,13 @@ describe('B-2 selects template series without converting the contract pointer to
     mount()
     await settle()
 
-    const picker = Array.from(document.querySelectorAll('select')).find((select) =>
-      Array.from(select.options).some((option) => option.textContent === 'القالب المرتبط بالعقد'))
-    expect(picker, 'B-2 did not render its template picker').not.toBeNull()
+    // The template list loads after the page shell: wait for the picker instead of reading it once.
+    const picker = await waitFor(() => {
+      const found = Array.from(document.querySelectorAll('select')).find((select) =>
+        Array.from(select.options).some((option) => option.textContent === 'القالب المرتبط بالعقد'))
+      expect(found, 'B-2 did not render its template picker').toBeDefined()
+      return found
+    })
     expect(Array.from((picker as HTMLSelectElement).options).map((option) => option.textContent)).toEqual([
       'القالب المرتبط بالعقد',
       `قالب العقد المحدث · ${TEMPLATE_PERIOD_START}`,
