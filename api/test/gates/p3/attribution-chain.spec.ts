@@ -360,6 +360,7 @@ describe('STEP 1 · a work code names a contract a later step would have named d
     siteId: string
     codedContractId: string
     codedDepartmentId: string | null
+    morningShiftId: string
     otherContractId: string
     pairId: string
     inPunchId: string
@@ -459,6 +460,7 @@ describe('STEP 1 · a work code names a contract a later step would have named d
       siteId: org.siteId,
       codedContractId: coded.id,
       codedDepartmentId: coded.departmentId,
+      morningShiftId: shifts.morningId,
       otherContractId: other.id,
       pairId: pair.id,
       inPunchId: inPunch.id,
@@ -541,11 +543,11 @@ describe('STEP 1 · a work code names a contract a later step would have named d
     // Both contracts cover the same hours; work-code step 1 selects the key, so a
     // changed code is the only reason the pair moves. A must lose real payable time.
     await ownerPool().query(
-      `UPDATE pattern_day SET shift_type_id = (SELECT id FROM shift_type WHERE code = 'SH-D12' LIMIT 1)
+      `UPDATE pattern_day SET shift_type_id = $3
         WHERE roster_pattern_id IN (
           SELECT roster_pattern_id FROM pattern_assignment WHERE employment_contract_id = $1
         ) AND date = $2::date`,
-      [world.codedContractId, ENTRY_DATE],
+      [world.codedContractId, ENTRY_DATE, world.morningShiftId],
     )
     const service = createAttributionService()
     const first = await service.attribute(world.pairId)

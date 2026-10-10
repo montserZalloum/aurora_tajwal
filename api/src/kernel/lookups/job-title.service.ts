@@ -6,6 +6,8 @@ import { inTransaction } from '../../platform/db/tx.js'
 import { pagedList, type PageWindow } from '../../platform/http/pagination.js'
 import type { JobTitleListQuery, JobTitleService } from './index.js'
 import { dateOrNull, RowRepository } from './repository.js'
+import { DomainError, DOMAIN_ERROR_CODES } from '@tajwal/contracts'
+import { isUniqueViolation } from '../org/support.js'
 import type { LookupListQuery } from './index.js'
 
 /**
@@ -19,13 +21,12 @@ import type { LookupListQuery } from './index.js'
  * `title-rate-not-in-money-path.spec.ts` polices one level up.
  */
 
-const JOB_TITLE_CREATE_COLUMNS = ['code', 'name_ar', 'name_en', 'is_billing_title'] as const
+const JOB_TITLE_CREATE_COLUMNS = ['name_ar', 'name_en', 'is_billing_title'] as const
 const GRADE_CREATE_COLUMNS = ['code', 'name_ar', 'sort_order'] as const
 
 function toJobTitleRow(raw: Record<string, unknown>, headcount: number, gradeCount: number): JobTitleRow {
   return {
     id: raw['id'] as string,
-    code: raw['code'] as string,
     name_ar: raw['name_ar'] as string,
     name_en: (raw['name_en'] as string | null) ?? null,
     is_billing_title: raw['is_billing_title'] as boolean,
@@ -73,13 +74,16 @@ function whereFor(
   query: { includeArchived?: boolean; q?: string },
   extra: string[] = [],
   offset = 0,
+  includeGradeCode = false,
 ): { where: string; values: unknown[] } {
   const conditions = [...extra]
   const values: unknown[] = []
   if (!query.includeArchived) conditions.push('archived_at IS NULL')
   if (query.q) {
     values.push(`%${query.q}%`)
-    conditions.push(`(code ILIKE $${offset + values.length} OR name_ar ILIKE $${offset + values.length})`)
+    conditions.push(includeGradeCode
+      ? `(code ILIKE $${offset + values.length} OR name_ar ILIKE $${offset + values.length})`
+      : `(name_ar ILIKE $${offset + values.length} OR name_en ILIKE $${offset + values.length})`)
   }
   return { where: conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '', values }
 }
@@ -104,10 +108,10 @@ export class PgJobTitleService implements JobTitleService {
       from: 'job_title jt',
       where: where
         .replace(/\barchived_at\b/g, 'jt.archived_at')
-        .replace(/\bcode ILIKE/g, 'jt.code ILIKE')
-        .replace(/\bname_ar ILIKE/g, 'jt.name_ar ILIKE'),
+        .replace(/\bname_ar ILIKE/g, 'jt.name_ar ILIKE')
+        .replace(/\bname_en ILIKE/g, 'jt.name_en ILIKE'),
       values,
-      orderBy: ['code ASC', 'id ASC'],
+      orderBy: ['name_ar ASC', 'id ASC'],
       mapRow: (raw) => toJobTitleRow(raw, Number(raw['headcount'] ?? 0), Number(raw['grade_count'] ?? 0)),
       page,
     })
@@ -126,18 +130,28 @@ export class PgJobTitleService implements JobTitleService {
     const id = ulid()
     return inTransaction(async () => {
       const repo = new RowRepository('job_title')
-      const raw = await repo.insert(id, JOB_TITLE_CREATE_COLUMNS, input, ctx, { created_by: ctx.actorId })
-      return toJobTitleRow(raw, 0, 0)
+      try {
+        const raw = await repo.insert(id, JOB_TITLE_CREATE_COLUMNS, input, ctx, { created_by: ctx.actorId })
+        return toJobTitleRow(raw, 0, 0)
+      } catch (error) {
+        if (isUniqueViolation(error, 'job_title_name_ar_entity_live_key')) {
+          throw jobTitleNameConflict(input.name_ar)
+        }
+        throw error
+      }
     })
   }
 
   async update(id: string, input: UpdateJobTitleInput, ctx: WriteContext): Promise<JobTitleRow> {
-    return inTransaction(async () => {
+    try { return await inTransaction(async () => {
       const repo = new RowRepository('job_title')
-      const raw = await repo.update(id, JOB_TITLE_CREATE_COLUMNS.filter((c) => c !== 'code'), input, ctx)
+      const raw = await repo.update(id, JOB_TITLE_CREATE_COLUMNS, input, ctx)
       const [headcount, gradeCount] = await Promise.all([headcountFor('job_title_id', id), gradeCountFor(id)])
       return toJobTitleRow(raw, headcount, gradeCount)
-    })
+    }) } catch (error) {
+      if (isUniqueViolation(error, 'job_title_name_ar_entity_live_key')) throw jobTitleNameConflict(input.name_ar)
+      throw error
+    }
   }
 
   async archive(id: string, input: ArchiveLookupInput, ctx: WriteContext): Promise<JobTitleRow> {
@@ -150,16 +164,29 @@ export class PgJobTitleService implements JobTitleService {
   }
 
   async unarchive(id: string, input: ArchiveLookupInput, ctx: WriteContext): Promise<JobTitleRow> {
+    const { rows: currentRows } = await appPool().query<{ name_ar: string }>(
+      'SELECT name_ar FROM job_title WHERE id = $1',
+      [id],
+    )
+    const currentName = currentRows[0]?.name_ar ?? ''
     return inTransaction(async () => {
       const repo = new RowRepository('job_title')
-      const raw = await repo.unarchive(id, input.reason, ctx)
+      let raw: Record<string, unknown>
+      try {
+        raw = await repo.unarchive(id, input.reason, ctx)
+      } catch (error) {
+        if (isUniqueViolation(error, 'job_title_name_ar_entity_live_key')) {
+          throw jobTitleNameConflict(currentName)
+        }
+        throw error
+      }
       const [headcount, gradeCount] = await Promise.all([headcountFor('job_title_id', id), gradeCountFor(id)])
       return toJobTitleRow(raw, headcount, gradeCount)
     })
   }
 
   async grades(jobTitleId: string, query: LookupListQuery = {}): Promise<GradeRow[]> {
-    const { where, values } = whereFor(query, ['job_title_id = $1'], 1)
+    const { where, values } = whereFor(query, ['job_title_id = $1'], 1, true)
     const { rows } = await appPool().query<Record<string, unknown>>(
       `SELECT * FROM grade ${where} ORDER BY sort_order, code`,
       [jobTitleId, ...values],
@@ -180,7 +207,7 @@ export class PgJobTitleService implements JobTitleService {
     total_row_count: number
     totals: Record<string, never>
   }> {
-    const { where, values } = whereFor(query, ['job_title_id = $1'], 1)
+    const { where, values } = whereFor(query, ['job_title_id = $1'], 1, true)
     const response = await pagedList<GradeRow>(appPool(), {
       select: `g.*,
         (SELECT count(*)::int FROM employment_contract ec
@@ -231,6 +258,16 @@ export class PgJobTitleService implements JobTitleService {
       return toGradeRow(raw, await headcountFor('grade_id', gradeId))
     })
   }
+}
+
+function jobTitleNameConflict(name: string): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.LookupNameExists,
+    status: 409,
+    messageAr: `الاسم «${name}» مستخدم بالفعل`,
+    messageEn: `name already exists: ${name}`,
+    details: { kind: 'job-titles', name_ar: name },
+  })
 }
 
 /**

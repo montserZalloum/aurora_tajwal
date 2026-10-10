@@ -14,7 +14,7 @@ export async function readLookup(page: ActionPage, input: { domain: string; labe
 }
 
 export async function createLookup(page: ActionPage, input: {
-  domain: string; label: string; nameLabel: string; code: string; nameAr: string; nameEn?: string
+  domain: string; label: string; nameLabel: string; code?: string; nameAr: string; nameEn?: string
 }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-6', 'createLookup', opts, async () => {
     await page.getByRole('button', { name: input.label, exact: true }).click()
@@ -22,7 +22,7 @@ export async function createLookup(page: ActionPage, input: {
     const dialog = page.getByRole('dialog').last()
     await dialog.waitFor({ state: 'visible' })
     await dialog.getByLabel(input.nameLabel, { exact: true }).fill(input.nameAr)
-    await dialog.getByLabel('الرمز', { exact: true }).fill(input.code)
+    if (input.code !== undefined) await dialog.getByLabel('الرمز', { exact: true }).fill(input.code)
     if (input.nameEn) await dialog.getByLabel('التسمية بالإنجليزية', { exact: true }).fill(input.nameEn)
     return clickAndWaitForApi(dialog.getByRole('button', { name: 'حفظ', exact: true }), { page, method: 'POST', urlPattern: `/api/lookups/${input.domain}` })
   })

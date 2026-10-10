@@ -1,5 +1,5 @@
 import { ulid } from 'ulid'
-import { offsetSeconds, type CreateShiftTypeInput, type ListShiftTypesQuery, type ShiftTypeRow } from '@tajwal/contracts'
+import { DOMAIN_ERROR_CODES, DomainError, offsetSeconds, type CreateShiftTypeInput, type ListShiftTypesQuery, type ShiftTypeRow } from '@tajwal/contracts'
 import type { ScopeContext } from '../../kernel/iam/index.js'
 import { appPool } from '../../platform/db/pool.js'
 import { Repository, type WriteContext } from '../../platform/db/repository.js'
@@ -7,6 +7,7 @@ import { inTransaction } from '../../platform/db/tx.js'
 import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import { onlyRow, scopedByLegalEntity } from './generator-support.js'
 import type { ListResult, ShiftTypeService } from './index.js'
+import { isUniqueViolation } from '../../kernel/org/support.js'
 
 /**
  * `shift_type` (FR-ROS-3a, phase-2 spec §1.1, migration 0200). A window and a handover
@@ -20,7 +21,7 @@ import type { ListResult, ShiftTypeService } from './index.js'
  */
 
 const SHIFT_TYPE_COLUMNS = `
-  id, legal_entity_id, site_id, code, name_ar, name_en,
+  id, legal_entity_id, site_id, name_ar, name_en,
   window_start::text AS window_start, window_end::text AS window_end, crosses_midnight,
   nominal_seconds, handover_moment::text AS handover_moment, retired_at::text AS retired_at,
   created_by, created_at::text AS created_at
@@ -47,14 +48,13 @@ class ShiftTypeRepository extends Repository<ShiftTypeRow> {
       const crossesMidnight = input.window_end <= input.window_start
       const { rows } = await tx.query<ShiftTypeRow>(
         `INSERT INTO shift_type
-           (id, site_id, code, name_ar, name_en, window_start, window_end, crosses_midnight,
+           (id, site_id, name_ar, name_en, window_start, window_end, crosses_midnight,
             nominal_seconds, handover_moment, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6::time, $7::time, $8, $9, $10::time, $11)
+        VALUES ($1, $2, $3, $4, $5::time, $6::time, $7, $8, $9::time, $10)
          RETURNING ${SHIFT_TYPE_COLUMNS}, 0 AS usage_count`,
         [
           id,
           input.site_id,
-          input.code,
           input.name_ar,
           input.name_en,
           input.window_start,
@@ -75,15 +75,14 @@ class ShiftTypeRepository extends Repository<ShiftTypeRow> {
       const crossesMidnight = input.window_end <= input.window_start
       const { rows } = await tx.query<ShiftTypeRow>(
         `UPDATE shift_type
-            SET site_id = $2, code = $3, name_ar = $4, name_en = $5, window_start = $6::time,
-                window_end = $7::time, crosses_midnight = $8, nominal_seconds = $9,
-                handover_moment = $10::time
+            SET site_id = $2, name_ar = $3, name_en = $4, window_start = $5::time,
+                window_end = $6::time, crosses_midnight = $7, nominal_seconds = $8,
+                handover_moment = $9::time
           WHERE id = $1
           RETURNING ${SHIFT_TYPE_COLUMNS}, ${USAGE_COUNT_SUBQUERY}`,
         [
           id,
           input.site_id,
-          input.code,
           input.name_ar,
           input.name_en,
           input.window_start,
@@ -168,7 +167,7 @@ export class PgShiftTypeService implements ShiftTypeService {
       select: 'shift_types.*',
       from: `(${scopedQuery.text}) AS shift_types`,
       values: scopedQuery.values,
-      orderBy: ['code ASC', 'id'],
+      orderBy: ['name_ar ASC', 'id'],
       mapRow: (raw) => raw as unknown as ShiftTypeRow,
       page: pageOf(query),
     })
@@ -184,12 +183,20 @@ export class PgShiftTypeService implements ShiftTypeService {
   }
 
   async create(input: CreateShiftTypeInput, ctx: WriteContext): Promise<ShiftTypeRow> {
-    return inTransaction(() => this.repo.create(input, ctx))
+    try { return await inTransaction(() => this.repo.create(input, ctx)) }
+    catch (error) {
+      if (isUniqueViolation(error, 'shift_type_name_live')) throw shiftTypeNameConflict(input.name_ar)
+      throw error
+    }
   }
 
   async update(id: string, input: CreateShiftTypeInput, ctx: WriteContext): Promise<ShiftTypeRow> {
     const before = await readShiftTypeRow(id)
-    return inTransaction(() => this.repo.update(id, input, ctx, before))
+    try { return await inTransaction(() => this.repo.update(id, input, ctx, before)) }
+    catch (error) {
+      if (isUniqueViolation(error, 'shift_type_name_live')) throw shiftTypeNameConflict(input.name_ar)
+      throw error
+    }
   }
 
   async retire(id: string, ctx: WriteContext): Promise<ShiftTypeRow> {
@@ -199,6 +206,20 @@ export class PgShiftTypeService implements ShiftTypeService {
 
   async unretire(id: string, ctx: WriteContext): Promise<ShiftTypeRow> {
     const before = await readShiftTypeRow(id)
-    return inTransaction(() => this.repo.unretire(id, ctx, before))
+    try { return await inTransaction(() => this.repo.unretire(id, ctx, before)) }
+    catch (error) {
+      if (isUniqueViolation(error, 'shift_type_name_live')) throw shiftTypeNameConflict(before.name_ar)
+      throw error
+    }
   }
+}
+
+function shiftTypeNameConflict(name: string): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ShiftTypeNameExists,
+    status: 409,
+    messageAr: `الاسم «${name}» مستخدم بالفعل لنوع الشفت`,
+    messageEn: `shift type name already exists: ${name}`,
+    details: { name_ar: name },
+  })
 }

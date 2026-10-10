@@ -154,7 +154,7 @@ const emptyForm = (): FormState => ({
 
 function formOf(row: LookupRow): FormState {
   return {
-    code: row.code,
+    code: row.code ?? '',
     name_ar: row.name_ar,
     name_en: row.name_en ?? '',
     swift: row.swift ?? '',
@@ -171,11 +171,12 @@ function formOf(row: LookupRow): FormState {
  * operator who typed it watched it be accepted and never stored.
  */
 function payloadFor(domain: DomainMeta, form: FormState): LookupCreateInput {
-  const base = { code: form.code.trim(), name_ar: form.name_ar.trim() }
+  const base = { name_ar: form.name_ar.trim() }
   switch (domain.kind) {
+    case 'nationalities':
+      return { ...base, code: form.code.trim(), name_en: form.name_en.trim() || null }
     case 'banks':
       return { ...base, name_en: form.name_en.trim() || null, swift: form.swift.trim() || null }
-    case 'nationalities':
     case 'contract-types':
     case 'exchange-houses':
     case 'ss-reasons':
@@ -257,7 +258,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // ── columns ──────────────────────────────────────────────────────────────
 
   const cols: Col<LookupRow>[] = [
-    { key: 'code', header: 'الرمز', width: '120px', sticky: true, render: (r) => <Code>{r.code}</Code> },
+    ...(domain.kind === 'nationalities'
+      ? [{ key: 'code', header: 'الرمز', width: '120px', sticky: true, render: (r: LookupRow) => <Code>{r.code}</Code> } as Col<LookupRow>]
+      : []),
     {
       key: 'name', header: domain.nameLabel, render: (r) => (
         <span className="flex items-center gap-1.5 flex-wrap">
@@ -314,9 +317,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <div className="flex items-center justify-center gap-1">
           <IconButton icon={<Pencil className="w-3.5 h-3.5" />} onClick={() => openEdit(r)} title="تعديل" />
           {r.archived_at ? (
-            <IconButton icon={<ArchiveRestore className="w-3.5 h-3.5" />} onClick={() => openLifecycle('unarchive', r)} title="إلغاء الأرشفة" aria-label={`إلغاء أرشفة ${r.code}`} />
+            <IconButton icon={<ArchiveRestore className="w-3.5 h-3.5" />} onClick={() => openLifecycle('unarchive', r)} title="إلغاء الأرشفة" aria-label={`إلغاء أرشفة ${r.name_ar}`} />
           ) : (
-            <IconButton icon={<Archive className="w-3.5 h-3.5" />} onClick={() => openLifecycle('archive', r)} title="أرشفة" aria-label={`أرشفة ${r.code}`} />
+            <IconButton icon={<Archive className="w-3.5 h-3.5" />} onClick={() => openLifecycle('archive', r)} title="أرشفة" aria-label={`أرشفة ${r.name_ar}`} />
           )}
         </div>
       ),
@@ -469,15 +472,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         }
       >
         <div className="grid grid-cols-2 gap-3">
-          <Field
+          {domain.kind === 'nationalities' && <Field
             label="الرمز"
             required={dialog?.mode !== 'edit'}
-            hint={dialog?.mode === 'edit' ? 'الرمز ثابت — يُصحَّح بأرشفة الصفّ وإنشاء بديله' : 'حروف وأرقام لاتينية'}
+            hint={dialog?.mode === 'edit' ? 'الرمز ثابت — يُصحَّح بأرشفة الصفّ وإنشاء بديله' : 'رمز الجنسية المعتمد دولياً'}
           >
             {dialog?.mode === 'edit'
               ? <Input value={form.code} readOnly className="ltr text-left bg-slate-100 text-slate-500" />
-              : <Input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} className="ltr text-left" />}
-          </Field>
+              : <Input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} className="ltr text-left" />}
+          </Field>}
 
           <Field label={domain.nameLabel} required>
             <Input value={form.name_ar} onChange={(e) => setForm({ ...form, name_ar: e.target.value })} />
@@ -575,7 +578,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         {lifecycle && (
           <div className="grid grid-cols-3 gap-3">
             <Stat label="القيمة" value={lifecycle.row.name_ar} />
-            <Stat label="الرمز" value={<Code>{lifecycle.row.code}</Code>} />
+            {domain.kind === 'nationalities' && <Stat label="الرمز" value={<Code>{lifecycle.row.code}</Code>} />}
             <Stat
               label="صفوف حيّة تشير إليها"
               value={<Num kind="int" bold tone={lifecycle.row.usage_count > 0 ? 'bad' : 'plain'} value={lifecycle.row.usage_count} />}

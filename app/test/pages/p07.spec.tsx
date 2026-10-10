@@ -54,9 +54,9 @@ const TARGET_PERIOD = currentPeriod()
 const REASON = 'تصحيح شهر سابق — فرق ساعات مرصود في كشف أغسطس'
 
 /** Distinctive A-6 names, so a screen still rendering its local `CATEGORIES` cannot pass. */
-const CAT_HOURS = { id: 'CAT-HOURS', code: 'settlement_hours_diff', name_ar: 'فئة-ساعات-مميزة', sign: 1, archived_at: null, usage_count: 0 }
-const CAT_DEDUCT = { id: 'CAT-ADMIN', code: 'settlement_admin_deduction', name_ar: 'فئة-خصم-مميزة', sign: -1, archived_at: null, usage_count: 0 }
-const CAT_BONUS = { id: 'CAT-BONUS', code: 'settlement_bonus', name_ar: 'فئة-مكافأة-مميزة', sign: 1, archived_at: null, usage_count: 0 }
+const CAT_HOURS = { id: 'CAT-HOURS', name_ar: 'فئة-ساعات-مميزة', sign: 1, archived_at: null, usage_count: 0 }
+const CAT_DEDUCT = { id: 'CAT-ADMIN', name_ar: 'فئة-خصم-مميزة', sign: -1, archived_at: null, usage_count: 0 }
+const CAT_BONUS = { id: 'CAT-BONUS', name_ar: 'فئة-مكافأة-مميزة', sign: 1, archived_at: null, usage_count: 0 }
 
 // ── the fetch stub ──────────────────────────────────────────────────────────
 

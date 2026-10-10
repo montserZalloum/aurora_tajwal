@@ -140,7 +140,6 @@ describe('non-labor-lines — one usage, one line, its own invoice row (gate.md:
     const newKindId = nextDocId('NKNEW')
     await insertRow('non_labor_kind', {
       id: newKindId,
-      code: 'SCAFFOLD',
       name_ar: 'سقالات',
     })
     const item = await seedItem(world, newKindId)

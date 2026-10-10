@@ -527,8 +527,8 @@ export async function seedLookupsFixture(
   )
 
   await ownerPool().query(
-    `INSERT INTO contract_type (id, code, name_ar)
-     VALUES ($1, 'PERM', 'دائم'), ($2, 'TRAIN', 'تدريب')
+    `INSERT INTO contract_type (id, name_ar)
+     VALUES ($1, 'دائم'), ($2, 'تدريب')
      ON CONFLICT DO NOTHING`,
     [contractTypeIds[0], contractTypeIds[1]],
   )
@@ -536,9 +536,9 @@ export async function seedLookupsFixture(
   // Requirements §7-7: a bank is a LOOKUP with a SWIFT code, never free text — a name
   // typed twice, two ways, is a payment file that bounces.
   await ownerPool().query(
-    `INSERT INTO bank (id, code, name_ar, name_en, swift)
-     VALUES ($1, 'AHLI', 'البنك الأهلي', 'Jordan Ahli Bank', 'JONBJOAX'),
-            ($2, 'ARAB', 'البنك العربي', 'Arab Bank', 'ARABJOAX')
+    `INSERT INTO bank (id, name_ar, name_en, swift)
+     VALUES ($1, 'البنك الأهلي', 'Jordan Ahli Bank', 'JONBJOAX'),
+            ($2, 'البنك العربي', 'Arab Bank', 'ARABJOAX')
      ON CONFLICT DO NOTHING`,
     [bankIds[0], bankIds[1]],
   )
@@ -547,18 +547,18 @@ export async function seedLookupsFixture(
   // shutdown rows on this channel and I6 puts 141,220 JOD through it with no coordinates
   // at all, which is §7-7's argument against a larger number than the banks'.
   await ownerPool().query(
-    `INSERT INTO exchange_house (id, code, name_ar, name_en)
-     VALUES ($1, 'ALAWNEH', 'العلاونة للصرافة', 'Alawneh Exchange'),
-            ($2, 'KHALDI', 'الخالدي للصرافة', NULL)
+    `INSERT INTO exchange_house (id, name_ar, name_en)
+     VALUES ($1, 'العلاونة للصرافة', 'Alawneh Exchange'),
+            ($2, 'الخالدي للصرافة', NULL)
      ON CONFLICT DO NOTHING`,
     [exchangeHouseIds[0], exchangeHouseIds[1]],
   )
 
   const allowanceKinds: readonly AllowanceTypeKind[] = ['allowance', 'bonus']
   await ownerPool().query(
-    `INSERT INTO allowance_type (id, code, name_ar, kind, taxable, prorated)
-     VALUES ($1, 'TRANSPORT', 'بدل مواصلات', $3, false, true),
-            ($2, 'EID', 'مكافأة العيد', $4, false, false)
+    `INSERT INTO allowance_type (id, name_ar, kind, taxable, prorated)
+     VALUES ($1, 'بدل مواصلات', $3, false, true),
+            ($2, 'مكافأة العيد', $4, false, false)
      ON CONFLICT DO NOTHING`,
     [allowanceTypeIds[0], allowanceTypeIds[1], allowanceKinds[0], allowanceKinds[1]],
   )
@@ -567,26 +567,26 @@ export async function seedLookupsFixture(
   // which inverts itself in somebody's head every time it is read (0102's own comment).
   const settlementSigns: readonly SettlementSign[] = [1, -1]
   await ownerPool().query(
-    `INSERT INTO settlement_category (id, code, name_ar, sign)
-     VALUES ($1, 'EOS', 'نهاية الخدمة', $3), ($2, 'ADVANCE', 'سلفة', $4)
+    `INSERT INTO settlement_category (id, name_ar, sign)
+     VALUES ($1, 'نهاية الخدمة', $3), ($2, 'سلفة', $4)
      ON CONFLICT DO NOTHING`,
     [settlementCategoryIds[0], settlementCategoryIds[1], settlementSigns[0], settlementSigns[1]],
   )
 
   await ownerPool().query(
-    `INSERT INTO non_labor_kind (id, code, name_ar)
-     VALUES ($1, 'EQUIP', 'معدات'), ($2, 'MATERIAL', 'مواد')
+    `INSERT INTO non_labor_kind (id, name_ar)
+     VALUES ($1, 'معدات'), ($2, 'مواد')
      ON CONFLICT DO NOTHING`,
     [nonLaborKindIds[0], nonLaborKindIds[1]],
   )
 
   await ownerPool().query(
     `INSERT INTO job_title
-       (id, legal_entity_id, code, name_ar, is_billing_title, created_by)
-     VALUES ($1, $6, 'JT-01', 'فني', false, $7),
-            ($2, $6, 'JT-02', 'ميكانيكي', false, $7),
-            ($3, $6, 'JT-TRN', $5, false, $7),
-            ($4, $6, 'JT-BIL', 'عامل فوترة', true, $7)
+       (id, legal_entity_id, name_ar, is_billing_title, created_by)
+     VALUES ($1, $6, 'فني', false, $7),
+            ($2, $6, 'ميكانيكي', false, $7),
+            ($3, $6, $5, false, $7),
+            ($4, $6, 'عامل فوترة', true, $7)
      ON CONFLICT DO NOTHING`,
     [
       jobTitleIds[0],
@@ -2000,8 +2000,8 @@ export async function witnessScaffolder(
   const contractId = witnessContractId(key, 1)
 
   await ownerPool().query(
-    `INSERT INTO job_title (id, legal_entity_id, code, name_ar, is_billing_title, created_by)
-     VALUES ($1, $2, 'JT-SCF', $3, false, $4)
+    `INSERT INTO job_title (id, legal_entity_id, name_ar, is_billing_title, created_by)
+     VALUES ($1, $2, $3, false, $4)
      ON CONFLICT DO NOTHING`,
     [scaffolderTitleId, org.legalEntityId, A8_JOB_TITLE_NAME, FIXTURE_ACTOR],
   )

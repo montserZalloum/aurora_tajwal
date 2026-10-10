@@ -62,22 +62,22 @@ const LOOKUP_CONFIG: Record<LookupKind, LookupConfig> = {
   nationalities: { table: LOOKUP_ENTITY_BY_KIND.nationalities, createColumns: ['code', 'name_ar', 'name_en'] },
   'contract-types': {
     table: LOOKUP_ENTITY_BY_KIND['contract-types'],
-    createColumns: ['code', 'name_ar', 'name_en'],
+    createColumns: ['name_ar', 'name_en'],
   },
-  banks: { table: LOOKUP_ENTITY_BY_KIND.banks, createColumns: ['code', 'name_ar', 'name_en', 'swift'] },
+  banks: { table: LOOKUP_ENTITY_BY_KIND.banks, createColumns: ['name_ar', 'name_en', 'swift'] },
   'exchange-houses': {
     table: LOOKUP_ENTITY_BY_KIND['exchange-houses'],
-    createColumns: ['code', 'name_ar', 'name_en'],
+    createColumns: ['name_ar', 'name_en'],
   },
   'allowance-types': {
     table: LOOKUP_ENTITY_BY_KIND['allowance-types'],
-    createColumns: ['code', 'name_ar', 'kind', 'taxable', 'prorated'],
+    createColumns: ['name_ar', 'kind', 'taxable', 'prorated'],
   },
   'settlement-categories': {
     table: LOOKUP_ENTITY_BY_KIND['settlement-categories'],
-    createColumns: ['code', 'name_ar', 'sign'],
+    createColumns: ['name_ar', 'sign'],
   },
-  'non-labor-kinds': { table: LOOKUP_ENTITY_BY_KIND['non-labor-kinds'], createColumns: ['code', 'name_ar'] },
+  'non-labor-kinds': { table: LOOKUP_ENTITY_BY_KIND['non-labor-kinds'], createColumns: ['name_ar'] },
   'ss-reasons': reasonKind(LOOKUP_REASON_DOMAIN_BY_KIND['ss-reasons']),
   'advance-reasons': reasonKind(LOOKUP_REASON_DOMAIN_BY_KIND['advance-reasons']),
   'rules-reasons': reasonKind(LOOKUP_REASON_DOMAIN_BY_KIND['rules-reasons']),
@@ -85,6 +85,31 @@ const LOOKUP_CONFIG: Record<LookupKind, LookupConfig> = {
 
 function archivedColumnOf(kind: LookupKind): string {
   return LOOKUP_CONFIG[kind].archivedColumn ?? 'archived_at'
+}
+
+const NAME_ONLY_KINDS = new Set<LookupKind>([
+  'contract-types', 'banks', 'allowance-types', 'settlement-categories', 'non-labor-kinds', 'exchange-houses',
+])
+
+function nameOnly(kind: LookupKind): boolean {
+  return NAME_ONLY_KINDS.has(kind)
+}
+
+function nameSearch(kind: LookupKind, prefix = ''): string {
+  const nameAr = `${prefix}name_ar`
+  return LOOKUP_CONFIG[kind].createColumns.includes('name_en')
+    ? `(${nameAr} ILIKE $N OR ${prefix}name_en ILIKE $N)`
+    : `${nameAr} ILIKE $N`
+}
+
+function nameConflict(kind: LookupKind, name: string): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.LookupNameExists,
+    status: 409,
+    messageAr: `الاسم «${name}» مستخدم بالفعل`,
+    messageEn: `name already exists: ${name}`,
+    details: { kind, name_ar: name },
+  })
 }
 
 function repositoryFor(kind: LookupKind): RowRepository {
@@ -104,7 +129,7 @@ function pushScope(kind: LookupKind, conditions: string[], values: unknown[], pr
 }
 
 function updateColumnsFor(kind: LookupKind): readonly string[] {
-  // Ordinary reasons are selected by name and carry no user-entered code.
+  // Only nationality retains a code; the remaining lookup kinds are name based.
   return LOOKUP_CONFIG[kind].createColumns.filter((column) => column !== 'code')
 }
 
@@ -123,9 +148,7 @@ function toRow<K extends LookupKind>(
 /**
  * What a "use" of a lookup row is, in ONE place — the count on the archive dialog and
  * the refusal `assertReferenceable` issues read the SAME list (index.ts's own note on
- * why two lists would drift). `allowance-types`, `settlement-categories` and
- * `non-labor-kinds` have no referencing table in this phase at all (0102's comment):
- * an empty `forKind()` is a fact about the schedule, not a missing entry.
+ * why two lists would drift). References from payroll and billing are listed here too.
  */
 const REFERENCES: readonly LookupReference[] = [
   {
@@ -163,6 +186,9 @@ const REFERENCES: readonly LookupReference[] = [
     // an operator should see before retiring it.
     liveWhere: null,
   },
+  { kind: 'allowance-types', table: 'contract_allowance', column: 'allowance_type_id', liveWhere: null },
+  { kind: 'settlement-categories', table: 'payslip_line', column: 'settlement_category_id', liveWhere: null },
+  { kind: 'non-labor-kinds', table: 'non_labor_item', column: 'kind_id', liveWhere: null },
   {
     // PD-571. A P-8 acknowledgement is history; every one that cited the reason counts.
     kind: 'ss-reasons',
@@ -232,11 +258,13 @@ export class PgLookupService implements LookupService {
       values.push(`%${query.q}%`)
       conditions.push(LOOKUP_CONFIG[kind].reason
         ? `name_ar ILIKE $${values.length}`
-        : `(code ILIKE $${values.length} OR name_ar ILIKE $${values.length})`)
+        : nameOnly(kind)
+          ? nameSearch(kind).replaceAll('$N', `$${values.length}`)
+          : `(code ILIKE $${values.length} OR name_ar ILIKE $${values.length})`)
     }
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
     const { rows } = await appPool().query<Record<string, unknown>>(
-      `SELECT * FROM ${table} ${where} ORDER BY ${LOOKUP_CONFIG[kind].reason ? 'name_ar' : 'code'}`,
+      `SELECT * FROM ${table} ${where} ORDER BY ${LOOKUP_CONFIG[kind].reason || nameOnly(kind) ? 'name_ar' : 'code'}`,
       values,
     )
     const ids = rows.map((row) => row['id'] as string)
@@ -263,7 +291,9 @@ export class PgLookupService implements LookupService {
       values.push(`%${query.q}%`)
       conditions.push(LOOKUP_CONFIG[kind].reason
         ? `l.name_ar ILIKE $${values.length}`
-        : `(l.code ILIKE $${values.length} OR l.name_ar ILIKE $${values.length})`)
+        : nameOnly(kind)
+          ? nameSearch(kind, 'l.').replaceAll('$N', `$${values.length}`)
+          : `(l.code ILIKE $${values.length} OR l.name_ar ILIKE $${values.length})`)
     }
     const references = new PgLookupReferenceRegistry().forKind(kind)
     const usageExpressions = references.map((reference, index) => {
@@ -279,7 +309,7 @@ export class PgLookupService implements LookupService {
       from: `${table} l`,
       where: conditions.join(' AND '),
       values,
-      orderBy: [LOOKUP_CONFIG[kind].reason ? 'name_ar ASC' : 'code ASC', 'id ASC'],
+      orderBy: [LOOKUP_CONFIG[kind].reason || nameOnly(kind) ? 'name_ar ASC' : 'code ASC', 'id ASC'],
       aggregates: {
         archived_count: 'count(*) FILTER (WHERE archived_at IS NOT NULL)::int',
         unreferenced_count: 'count(*) FILTER (WHERE usage_count = 0)::int',
@@ -335,12 +365,15 @@ export class PgLookupService implements LookupService {
         return toRow(kind, raw, 0)
       })
     } catch (error) {
-      const constraint = LOOKUP_CONFIG[kind].reason
+      const constraint = nameOnly(kind)
+        ? `${table}_name_ar_live_key`
+        : LOOKUP_CONFIG[kind].reason
         ? 'reason_code_entity_domain_name_key'
         : scope ? `${table}_${scope.column}_code_key` : `${table}_code_key`
       if (isUniqueViolation(error, constraint)) {
-        if (LOOKUP_CONFIG[kind].reason) {
+        if (nameOnly(kind) || LOOKUP_CONFIG[kind].reason) {
           const name = String((input as Record<string, unknown>)['name_ar'])
+          if (nameOnly(kind)) throw nameConflict(kind, name)
           throw new DomainError({
             code: DOMAIN_ERROR_CODES.LookupCodeExists,
             status: 409,
@@ -368,12 +401,17 @@ export class PgLookupService implements LookupService {
     input: LookupUpdateByKind[K],
     ctx: WriteContext,
   ): Promise<LookupRowByKind[K]> {
-    return inTransaction(async () => {
+    try { return await inTransaction(async () => {
       const repo = repositoryFor(kind)
       const raw = await repo.update(id, updateColumnsFor(kind), input as Record<string, unknown>, ctx)
       const counts = await usageCountsFor(kind, [id])
       return toRow(kind, raw, counts.get(id) ?? 0)
-    })
+    }) } catch (error) {
+      if (nameOnly(kind) && isUniqueViolation(error, `${LOOKUP_CONFIG[kind].table}_name_ar_live_key`)) {
+        throw nameConflict(kind, String((input as Record<string, unknown>)['name_ar']))
+      }
+      throw error
+    }
   }
 
   async archive<K extends LookupKind>(
@@ -412,12 +450,18 @@ export class PgLookupService implements LookupService {
     input: { reason: string | null },
     ctx: WriteContext,
   ): Promise<LookupRowByKind[K]> {
-    return inTransaction(async () => {
+    try { return await inTransaction(async () => {
       const repo = repositoryFor(kind)
       const raw = await repo.unarchive(id, input.reason, ctx)
       const counts = await usageCountsFor(kind, [id])
       return toRow(kind, raw, counts.get(id) ?? 0)
-    })
+    }) } catch (error) {
+      if (nameOnly(kind) && isUniqueViolation(error, `${LOOKUP_CONFIG[kind].table}_name_ar_live_key`)) {
+        const current = await this.get(kind, id)
+        throw nameConflict(kind, current.name_ar)
+      }
+      throw error
+    }
   }
 
   /**

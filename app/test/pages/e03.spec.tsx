@@ -509,8 +509,8 @@ function serveSeededState() {
   })
   serve('GET', /^\/api\/job-titles(\?|$)/, {
     body: listOf([
-      { id: JT_LABOURER, code: 'LABOURER', name_ar: LABOURER_NAME_AR },
-      { id: JT_OPERATOR, code: 'OPERATOR', name_ar: OPERATOR_NAME_AR },
+      { id: JT_LABOURER, name_ar: LABOURER_NAME_AR },
+      { id: JT_OPERATOR, name_ar: OPERATOR_NAME_AR },
     ]),
   })
   serve('GET', /^\/api\/job-titles\/([^/?]+)\/grades(?:\?|$)/, (match) => ({

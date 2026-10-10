@@ -131,7 +131,7 @@ type LookupKind = (typeof LOOKUP_KINDS)[number]
 /** What every read row carries beyond its own columns (`lookupRowMetaSchema`). */
 type RowMeta = {
   id: string
-  code: string
+  code?: string
   name_ar: string
   /** An ISO-8601 instant, `null` while the row is live. INV-10: archived, never deleted. */
   archived_at: string | null
@@ -184,10 +184,10 @@ const NATIONALITIES: NamedRow[] = [
  * created to end.
  */
 const CONTRACT_TYPES: NamedRow[] = [
-  { id: '5f60718293a4b5c6d7e8f90a1b', code: 'PERM', name_ar: 'دائم', name_en: null, archived_at: null, usage_count: 604 },
-  { id: '60718293a4b5c6d7e8f90a1b2c', code: 'SEASONAL', name_ar: 'موسمي', name_en: null, archived_at: null, usage_count: 456 },
-  { id: '718293a4b5c6d7e8f90a1b2c3d', code: 'TEMP', name_ar: 'مؤقت', name_en: null, archived_at: null, usage_count: 73 },
-  { id: '8293a4b5c6d7e8f90a1b2c3d4e', code: 'TRAINING', name_ar: 'تدريب', name_en: null, archived_at: null, usage_count: 2 },
+  { id: '5f60718293a4b5c6d7e8f90a1b', name_ar: 'دائم', name_en: null, archived_at: null, usage_count: 604 },
+  { id: '60718293a4b5c6d7e8f90a1b2c', name_ar: 'موسمي', name_en: null, archived_at: null, usage_count: 456 },
+  { id: '718293a4b5c6d7e8f90a1b2c3d', name_ar: 'مؤقت', name_en: null, archived_at: null, usage_count: 73 },
+  { id: '8293a4b5c6d7e8f90a1b2c3d4e', name_ar: 'تدريب', name_en: null, archived_at: null, usage_count: 2 },
 ]
 
 /**
@@ -203,7 +203,6 @@ const CONTRACT_TYPES: NamedRow[] = [
 const BANKS: BankRow[] = [
   {
     id: '0a1b2c3d4e5f60718293a4b5c6',
-    code: 'ARBK',
     name_ar: 'البنك العربي',
     name_en: 'Arab Bank',
     swift: 'ARABJOAX',
@@ -212,7 +211,6 @@ const BANKS: BankRow[] = [
   },
   {
     id: '1b2c3d4e5f60718293a4b5c6d7',
-    code: 'HBTF',
     name_ar: 'بنك الإسكان',
     name_en: null,
     swift: 'HBHOJOAX',
@@ -221,7 +219,6 @@ const BANKS: BankRow[] = [
   },
   {
     id: '2c3d4e5f60718293a4b5c6d7e8',
-    code: 'CAB',
     name_ar: 'كابيتال بنك',
     name_en: null,
     swift: 'EXCOJOAX',
@@ -230,7 +227,6 @@ const BANKS: BankRow[] = [
   },
   {
     id: '3d4e5f60718293a4b5c6d7e8f9',
-    code: 'ETIH',
     name_ar: 'بنك الاتحاد',
     name_en: null,
     swift: null,
@@ -239,7 +235,6 @@ const BANKS: BankRow[] = [
   },
   {
     id: '4e5f60718293a4b5c6d7e8f90a',
-    code: 'BJOR',
     name_ar: 'بنك الأردن',
     name_en: 'Bank of Jordan',
     swift: 'BJORJOAX',
@@ -254,7 +249,6 @@ const ARAB_BANK = BANKS[0]!
 /** What `POST /api/lookups/banks` hands back — the row as the server stored it. */
 const CREATED_BANK: BankRow = {
   id: '8293a4b5c6d7e8f90a1b2c3d5e',
-  code: 'CAIRO',
   name_ar: 'بنك القاهرة عمان',
   name_en: null,
   swift: 'CAABJOAM',
@@ -272,11 +266,10 @@ const CREATED_BANK: BankRow = {
  * NEXT reference: E-2 must stop offering it.
  */
 const EXCHANGE_HOUSES: NamedRow[] = [
-  { id: 'aa1b2c3d4e5f60718293a4b5c6', code: 'EXH-ALW', name_ar: 'العلاونة للصرافة', name_en: null, archived_at: null, usage_count: 346 },
-  { id: 'bb2c3d4e5f60718293a4b5c6d7', code: 'EXH-KHL', name_ar: 'الخالدي للصرافة', name_en: 'Khalidi Exchange', archived_at: null, usage_count: 0 },
+  { id: 'aa1b2c3d4e5f60718293a4b5c6', name_ar: 'العلاونة للصرافة', name_en: null, archived_at: null, usage_count: 346 },
+  { id: 'bb2c3d4e5f60718293a4b5c6d7', name_ar: 'الخالدي للصرافة', name_en: 'Khalidi Exchange', archived_at: null, usage_count: 0 },
   {
     id: 'cc3d4e5f60718293a4b5c6d7e8',
-    code: 'EXH-SHQ',
     name_ar: 'مركز الشرق للصرافة',
     name_en: null,
     archived_at: '2026-03-04T09:00:00.000Z',
@@ -301,7 +294,6 @@ const EXCHANGE_HOUSES: NamedRow[] = [
 const ALLOWANCE_TYPES: AllowanceTypeRow[] = [
   {
     id: '93a4b5c6d7e8f90a1b2c3d4e5f',
-    code: 'AL-01',
     name_ar: 'بدل مواصلات',
     kind: 'allowance',
     taxable: false,
@@ -311,7 +303,6 @@ const ALLOWANCE_TYPES: AllowanceTypeRow[] = [
   },
   {
     id: 'a4b5c6d7e8f90a1b2c3d4e5f60',
-    code: 'AL-05',
     name_ar: 'مكافأة إنتاجية',
     kind: 'bonus',
     taxable: true,
@@ -321,7 +312,6 @@ const ALLOWANCE_TYPES: AllowanceTypeRow[] = [
   },
   {
     id: 'b5c6d7e8f90a1b2c3d4e5f6071',
-    code: 'DD-01',
     name_ar: 'ضمان اجتماعي — حصة العامل',
     kind: 'deduction',
     taxable: false,
@@ -331,7 +321,6 @@ const ALLOWANCE_TYPES: AllowanceTypeRow[] = [
   },
   {
     id: 'c6d7e8f90a1b2c3d4e5f607182',
-    code: 'DD-04',
     name_ar: 'خصم إداري',
     kind: 'deduction',
     taxable: false,
@@ -343,7 +332,6 @@ const ALLOWANCE_TYPES: AllowanceTypeRow[] = [
     // Not in `ALLOWANCE_TYPES` (the corpus stops at DD-05), so this row can only reach
     // the screen through the API.
     id: 'd7e8f90a1b2c3d4e5f60718293',
-    code: 'DD-06',
     name_ar: 'اقتطاع نقابة',
     kind: 'deduction',
     taxable: false,
@@ -353,7 +341,6 @@ const ALLOWANCE_TYPES: AllowanceTypeRow[] = [
   },
   {
     id: 'e8f90a1b2c3d4e5f607182930a',
-    code: 'RM-01',
     name_ar: 'استرداد مصاريف سفر',
     kind: 'reimbursement',
     taxable: false,
@@ -374,19 +361,19 @@ const UNION_DEDUCTION = ALLOWANCE_TYPES[4]!
  * `settlement_component` carries its own signed amount.
  */
 const SETTLEMENT_CATEGORIES: SettlementCategoryRow[] = [
-  { id: 'f90a1b2c3d4e5f6071829304a5', code: 'HOURS_DIFF', name_ar: 'فرق ساعات', sign: 1, archived_at: null, usage_count: 0 },
-  { id: '0a1b2c3d4e5f6071829304051f', code: 'ADMIN_DEDUCTION', name_ar: 'خصم إداري', sign: -1, archived_at: null, usage_count: 0 },
-  { id: '1b2c3d4e5f60718293040516f2', code: 'BONUS', name_ar: 'مكافأة', sign: 1, archived_at: null, usage_count: 0 },
-  { id: '2c3d4e5f6071829304051627f3', code: 'PRIOR_MONTH', name_ar: 'تصحيح شهر سابق', sign: 1, archived_at: null, usage_count: 0 },
+  { id: 'f90a1b2c3d4e5f6071829304a5', name_ar: 'فرق ساعات', sign: 1, archived_at: null, usage_count: 0 },
+  { id: '0a1b2c3d4e5f6071829304051f', name_ar: 'خصم إداري', sign: -1, archived_at: null, usage_count: 0 },
+  { id: '1b2c3d4e5f60718293040516f2', name_ar: 'مكافأة', sign: 1, archived_at: null, usage_count: 0 },
+  { id: '2c3d4e5f6071829304051627f3', name_ar: 'تصحيح شهر سابق', sign: 1, archived_at: null, usage_count: 0 },
 ]
 
 /** `non_labor_kind` — phase 7's `non_labor_item.kind`; the catalogue is A-6's. */
 const NON_LABOR_KINDS: RowMeta[] = [
-  { id: '3d4e5f607182930405162738f4', code: 'MATERIAL', name_ar: 'مواد', archived_at: null, usage_count: 0 },
-  { id: '4e5f60718293040516273849f5', code: 'TOOLS', name_ar: 'عدد وأدوات', archived_at: null, usage_count: 0 },
-  { id: '5f6071829304051627384950f6', code: 'EQUIPMENT', name_ar: 'آليات', archived_at: null, usage_count: 0 },
-  { id: '60718293040516273849506107', code: 'SCAFFOLDING', name_ar: 'سقالات', archived_at: null, usage_count: 0 },
-  { id: '7182930405162738495061720a', code: 'REFRACTORY', name_ar: 'حراريات', archived_at: null, usage_count: 0 },
+  { id: '3d4e5f607182930405162738f4', name_ar: 'مواد', archived_at: null, usage_count: 0 },
+  { id: '4e5f60718293040516273849f5', name_ar: 'عدد وأدوات', archived_at: null, usage_count: 0 },
+  { id: '5f6071829304051627384950f6', name_ar: 'آليات', archived_at: null, usage_count: 0 },
+  { id: '60718293040516273849506107', name_ar: 'سقالات', archived_at: null, usage_count: 0 },
+  { id: '7182930405162738495061720a', name_ar: 'حراريات', archived_at: null, usage_count: 0 },
 ]
 
 /** PD-571: `reason_code` rows in the `ss` / `advance` domains, served as ordinary lookup rows. */
@@ -600,9 +587,7 @@ async function showTab(label: RegExp, kind: LookupKind) {
 }
 
 /**
- * The table row carrying `text`. Rows are located by a value the API sent — a code, an
- * Arabic name — because that is the only thing that distinguishes a row the screen
- * fetched from a row it invented.
+ * The table row carrying the displayed name or, for nationalities, its ISO code.
  */
 function rowFor(text: string): HTMLElement {
   // `queryAllByRole`, not `getAllByRole`: when the table is not on screen at all — the
@@ -622,16 +607,14 @@ async function awaitRow(text: string): Promise<HTMLElement> {
 /**
  * The form control belonging to a labelled field.
  *
- * `Field` renders its `<label>` as a SIBLING of the control rather than around it, so
- * `getByLabelText` cannot find these today. The accessible name is tried first anyway,
- * so a wiring lane that binds label to control properly (React Hook Form makes this
- * easy) keeps passing.
+ * `Field` renders each label beside its control. Search only the open modal so fields
+ * on the table or a hidden panel cannot absorb a dialog value.
  */
 function controlFor(label: RegExp): HTMLElement | undefined {
-  const [associated] = screen.queryAllByLabelText(label)
-  if (associated) return associated as HTMLElement
-  for (const node of screen.queryAllByText(label).reverse()) {
-    const control = node.closest('div')?.querySelector('input, textarea, select')
+  const scope = document.querySelector('.fixed.inset-0.z-50') ?? document
+  for (const node of Array.from(scope.querySelectorAll('label'))) {
+    if (!label.test(node.textContent ?? '')) continue
+    const control = node.parentElement?.querySelector('input, textarea, select')
     if (control) return control as HTMLElement
   }
   return undefined
@@ -773,6 +756,7 @@ describe('the list', () => {
     // server actually looked at.
     const jordanian = await awaitRow('أردني')
     expect(within(jordanian).getByText('JOR')).toBeTruthy()
+    expect(screen.getByText('الرمز')).toBeTruthy()
     const [count] = within(jordanian).getAllByText('512')
     expect(count, 'the usage count on the row is not the server\'s').toBeTruthy()
     // DS-11 / DS-51: every number in the Arabic page is monospace and LTR-isolated, and
@@ -801,6 +785,7 @@ describe('the list', () => {
 
     await showTab(/البنوك/, 'banks')
     await awaitRow('البنك العربي')
+    expect(screen.queryAllByText('ARBK')).toHaveLength(0)
     // The fixture drops «البنك الإسلامي الأردني» and «البنك الأهلي الأردني», which
     // `packages/seed-data` has always carried, and gives «بنك الاتحاد» no SWIFT where
     // the prototype hard-codes `UBSIJOAX`. A screen reading `BANKS` shows all three.
@@ -876,8 +861,8 @@ describe('«أنواع العقود»', () => {
     // type and somebody will create a second one, and then two columns claim to answer
     // the same question with different vocabularies.
     await awaitRow('دائم')
-    expect(within(rowFor('موسمي')).getByText('SEASONAL')).toBeTruthy()
-    expect(within(rowFor('تدريب')).getByText('TRAINING')).toBeTruthy()
+    expect(within(rowFor('موسمي')).queryByText('SEASONAL')).toBeNull()
+    expect(within(rowFor('تدريب')).queryByText('TRAINING')).toBeNull()
 
     for (const attendanceType of ['شهري', 'شفتات', 'يوميات', 'مقطوع']) {
       expect(
@@ -893,7 +878,7 @@ describe('«أنواع العقود»', () => {
 
 // ── banks: a lookup, never free text (§7-7) ─────────────────────────────────
 
-describe('البنوك', () => {
+describe('الجنسيات والبنوك', () => {
   it('renders each SWIFT exactly as the API sent it, and nothing where there is none', async () => {
     serveCatalogue()
     mount()
@@ -912,15 +897,15 @@ describe('البنوك', () => {
     // `swift` is nullable: several local banks are paid by IBAN alone and the corpus has
     // rows with no BIC at all. The cell must be empty. Printing "null", or falling back
     // to the bank's own code, invents a BIC that a payment file would then carry — so
-    // the code may appear ONCE on the row, in the column that is the code.
+    // the bank's former code does not take the place of a missing SWIFT.
     const union = rowFor('بنك الاتحاد')
     expect(union.textContent ?? '', 'a bank with no BIC is showing something in its place').not.toMatch(
       /null|undefined/,
     )
     expect(
       within(union).queryAllByText('ETIH').length,
-      'the bank\'s own code has been repeated into the SWIFT column',
-    ).toBe(1)
+      'the removed bank code is still shown',
+    ).toBe(0)
 
     // §7-7 in the operator's own words: this is a closed reference list, and no screen
     // anywhere accepts a bank as free text.
@@ -946,7 +931,7 @@ describe('البنوك', () => {
     await awaitRow('البنك العربي')
 
     fireEvent.click(screen.getByRole('button', { name: /إضافة عنصر/ }))
-    typeInto(/^الرمز/, 'CAIRO')
+    expect(screen.queryAllByLabelText(/^الرمز/)).toHaveLength(0)
     typeInto(/البنك|الاسم/, 'بنك القاهرة عمان')
     typeInto(/السويفت|SWIFT/, 'CAABJOAM')
     clickLast(/حفظ/, 'the create dialog')
@@ -957,13 +942,9 @@ describe('البنوك', () => {
       return posts
     })
 
-    // The payload is `createBankSchema`, which is also what the API validates with
-    // (CONVENTIONS §6: RHF bound to the contracts schema). The prototype's `FormState`
-    // is `{name, code, meta, amount}` — `meta` is a display blob and `amount` has no
-    // column on any of the six tables, so a form that posts its own state posts three
-    // fields the server will reject and omits `name_ar`, which it needs.
+    // The payload is `createBankSchema`, which is also what the API validates with.
     const body = bodyOf(post?.init ?? {})
-    expect(body['code']).toBe('CAIRO')
+    expect(body).not.toHaveProperty('code')
     expect(body['name_ar'], 'the Arabic name did not reach the payload as name_ar').toBe('بنك القاهرة عمان')
     expect(body['swift']).toBe('CAABJOAM')
     for (const stray of ['meta', 'amount', 'name', 'active', 'usage']) {
@@ -978,7 +959,36 @@ describe('البنوك', () => {
     expect(within(await awaitRow('بنك القاهرة عمان')).getByText('CAABJOAM')).toBeTruthy()
   })
 
-  it('never sends a code on an edit, because a code is not editable', async () => {
+  it('keeps a nationality code read-only while editing and preserves its code', async () => {
+    const nationality = NATIONALITIES[0]!
+    serveCatalogue()
+    serve('PUT', new RegExp(`^/api/lookups/nationalities/${nationality.id}$`), {
+      body: { ...nationality, name_ar: 'أردني محدث' },
+    })
+
+    mount()
+    await showTab(/الجنسيات/, 'nationalities')
+    const jordanian = await awaitRow('أردني')
+
+    fireEvent.click(within(jordanian).getByRole('button', { name: /تعديل/ }))
+    const codeInput = screen.getByDisplayValue('JOR') as HTMLInputElement
+    expect(codeInput.readOnly, 'the ISO nationality code is editable in the edit dialog').toBe(true)
+    expect(screen.getByText('الرمز ثابت — يُصحَّح بأرشفة الصفّ وإنشاء بديله')).toBeTruthy()
+
+    typeInto(/الجنسية/, 'أردني محدث')
+    clickLast(/حفظ/, 'the edit dialog')
+
+    const [put] = await waitFor(() => {
+      const puts = callsTo('PUT', /^\/api\/lookups\/nationalities\//)
+      if (puts.length === 0) throw new Error('the edit dialog sent nothing')
+      return puts
+    })
+    const body = bodyOf(put?.init ?? {})
+    expect(body).not.toHaveProperty('code')
+    expect(body['name_ar']).toBe('أردني محدث')
+  })
+
+  it('edits a bank by name and exposes no code control', async () => {
     serveCatalogue()
     serve('PUT', new RegExp(`^/api/lookups/banks/${ARAB_BANK.id}$`), {
       body: { ...ARAB_BANK, name_ar: 'البنك العربي ش.م.ع' },
@@ -999,22 +1009,11 @@ describe('البنوك', () => {
     })
     expect(put?.url).toBe(`/api/lookups/banks/${ARAB_BANK.id}`)
 
-    // `code` is absent from all six UPDATE schemas on purpose: it is the stable handle
-    // the seeds, the customer's own sheets and every export join on, and a code that
-    // changes under a historical reference is worse than a name spelled wrong. A bad
-    // code is fixed by archiving the row and creating its replacement — so the dialog
-    // must show the code and refuse to let anybody type into it, rather than sending a
-    // field the API silently ignores.
     const body = bodyOf(put?.init ?? {})
-    expect('code' in body, 'the edit request carries a code — `code` is not editable').toBe(false)
+    expect(body).not.toHaveProperty('code')
     expect(body['name_ar']).toBe('البنك العربي ش.م.ع')
-    for (const control of screen.queryAllByDisplayValue('ARBK')) {
-      const field = control as HTMLInputElement
-      expect(
-        field.readOnly || field.disabled,
-        'the code is offered as an editable field in the edit dialog',
-      ).toBe(true)
-    }
+    expect(screen.queryAllByDisplayValue('ARBK')).toHaveLength(0)
+    expect(screen.queryAllByLabelText(/^الرمز/)).toHaveLength(0)
   })
 
   it('keeps the dialog open and shows the API\'s message when the SWIFT is refused', async () => {
@@ -1026,7 +1025,7 @@ describe('البنوك', () => {
     await awaitRow('البنك العربي')
 
     fireEvent.click(screen.getByRole('button', { name: /إضافة عنصر/ }))
-    typeInto(/^الرمز/, 'BADBIC')
+    expect(screen.queryAllByLabelText(/^الرمز/)).toHaveLength(0)
     typeInto(/البنك|الاسم/, 'بنك تجريبي')
     typeInto(/السويفت|SWIFT/, 'ARAB JO')
     clickLast(/حفظ/, 'the create dialog')
@@ -1053,10 +1052,10 @@ describe('البنوك', () => {
 // ── «البدلات والاستقطاعات» (PD-47) ───────────────────────────────────────────
 
 describe('PD-571 · أسباب الضمان الاجتماعي / أسباب السلف', () => {
-  it('lists the served SS reasons with their usage count, and creates one with code + names only', async () => {
+  it('lists served SS reasons and creates one with names only', async () => {
     serveCatalogue()
     serve('POST', /^\/api\/lookups\/ss-reasons$/, () => ({
-      body: { id: 'a0b1c2d3e4f5061728394a5b6c', code: 'SS-NEW', name_ar: 'سبب جديد', name_en: 'New', archived_at: null, usage_count: 0 },
+      body: { id: 'a0b1c2d3e4f5061728394a5b6c', name_ar: 'سبب جديد', name_en: 'New', archived_at: null, usage_count: 0 },
     }))
     mount()
     await showTab(/أسباب الضمان الاجتماعي/, 'ss-reasons')
@@ -1064,7 +1063,6 @@ describe('PD-571 · أسباب الضمان الاجتماعي / أسباب ال
     expect(within(row).getByText('2')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: /إضافة عنصر/ }))
-    typeInto(/^الرمز/, 'SS-NEW')
     typeInto(/^السبب/, 'سبب جديد')
     typeInto(/بالإنجليزية/, 'New')
     clickLast(/حفظ/, 'the create dialog')
@@ -1073,7 +1071,7 @@ describe('PD-571 · أسباب الضمان الاجتماعي / أسباب ال
       if (posts.length === 0) throw new Error('the create dialog sent nothing')
       return posts
     })
-    expect(bodyOf(post?.init ?? {})).toEqual({ code: 'SS-NEW', name_ar: 'سبب جديد', name_en: 'New' })
+    expect(bodyOf(post?.init ?? {})).toEqual({ name_ar: 'سبب جديد', name_en: 'New' })
   })
 
   it('offers archive on an advance reason, like every other list', async () => {
@@ -1100,7 +1098,7 @@ describe('أنواع البدلات والاستقطاعات', () => {
     // assertion because the corpus stops at DD-05, so nothing but the API can put it on
     // screen.
     const union = await awaitRow(UNION_DEDUCTION.name_ar)
-    expect(within(union).getByText('DD-06')).toBeTruthy()
+    expect(within(union).queryByText('DD-06')).toBeNull()
     expect(
       union.textContent ?? '',
       'a deduction row is wearing the word «بدل» — PD-47 is the whole reason `deduction` exists',

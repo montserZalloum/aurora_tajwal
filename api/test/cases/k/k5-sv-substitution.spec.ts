@@ -56,8 +56,8 @@ describe('K5 · عبدالعال سالم SV substitution (gate.md:15)', () => {
     // The SV billing title (a second job_title) and a reasoned override code.
     const svTitleId = 'JBTT-P7T04A-SV'
     await ownerPool().query(
-      `INSERT INTO job_title (id, legal_entity_id, code, name_ar, is_billing_title, created_by)
-       VALUES ($1, $2, 'JT-SV', 'عامل خدمة (SV)', true, 'p7-t04a')`,
+      `INSERT INTO job_title (id, legal_entity_id, name_ar, is_billing_title, created_by)
+       VALUES ($1, $2, 'عامل خدمة (SV)', true, 'p7-t04a')`,
       [svTitleId, subject.org.legalEntityId],
     )
     // R-19 / 0710: the SV rate row is tagged `unconfirmed` (س61).

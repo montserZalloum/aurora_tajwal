@@ -41,6 +41,29 @@ describe('P1 gate · job titles and grades archive and unarchive over HTTP (INV-
     lookups = await seedLookupsFixture()
   })
 
+  it('creates a title without a code, refuses a live duplicate, and prevents a colliding restore', async () => {
+    const { agent } = await app.asStaff()
+    const input = { name_ar: 'مسمى فحص L4', name_en: null, is_billing_title: false }
+    const created = await agent.post('/api/job-titles').send(input)
+    expect(created.status, created.text).toBe(201)
+    expect(created.body.name_ar).toBe(input.name_ar)
+    expect(created.body).not.toHaveProperty('code')
+
+    const duplicate = await agent.post('/api/job-titles').send(input)
+    expect(duplicate.status, duplicate.text).toBe(409)
+    expect(duplicate.body.message_ar).toContain(input.name_ar)
+
+    const archived = await agent.post(`/api/job-titles/${created.body.id}/archive`).send({})
+    expect(archived.status, archived.text).toBe(201)
+    const replacement = await agent.post('/api/job-titles').send(input)
+    expect(replacement.status, replacement.text).toBe(201)
+    expect(replacement.body.name_ar).toBe(input.name_ar)
+
+    const restore = await agent.post(`/api/job-titles/${created.body.id}/unarchive`).send({})
+    expect(restore.status, restore.text).toBe(409)
+    expect(restore.body.message_ar).toContain(input.name_ar)
+  })
+
   it('a. archive sets archived_at, keeps the row, and drops it from the DEFAULT list only', async () => {
     const { agent } = await app.asStaff()
     const id = lookups.jobTitleIds[1]
@@ -50,7 +73,7 @@ describe('P1 gate · job titles and grades archive and unarchive over HTTP (INV-
     const row = archived.body as JobTitleRow
     expect(row.id).toBe(id)
     expect(row.archived_at, 'archived is a timestamp, not an absence').not.toBeNull()
-    expect(row.code, 'and the row still says everything it said before').toBe('JT-02')
+    expect(row.name_ar, 'and the row still says everything it said before').toBeTruthy()
 
     const byDefault = await agent.get('/api/job-titles')
     expect((byDefault.body.rows as JobTitleRow[]).map((r) => r.id), 'PD-43: an archived row leaves the default list').not.toContain(id)

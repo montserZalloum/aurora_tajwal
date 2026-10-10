@@ -267,7 +267,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     [addForm, departments.data],
   )
   const jobTitleOptions = useMemo<SearchSelectOption[]>(
-    () => (jobTitles.data?.rows ?? []).map((jobTitle) => ({ value: jobTitle.id, label: jobTitle.name_ar, hint: jobTitle.code })),
+    () => (jobTitles.data?.rows ?? []).map((jobTitle) => ({ value: jobTitle.id, label: jobTitle.name_ar })),
     [jobTitles.data],
   )
   const addPackageChoices: SearchSelectOption[] = (addPackages.data?.rows ?? []).map((item) => ({

@@ -142,8 +142,8 @@ async function seedContractTypes(): Promise<void> {
   const pool = appPool()
   for (const type of CONTRACT_TYPES) {
     await pool.query(
-      `INSERT INTO contract_type (id, code, name_ar) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
-      [contractTypeId(type.code), type.code, type.nameAr],
+      `INSERT INTO contract_type (id, name_ar) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+      [contractTypeId(type.code), type.nameAr],
     )
   }
 }
@@ -154,9 +154,9 @@ async function seedBanks(): Promise<void> {
     // A bank row with no SWIFT is the free-text bank name wearing a lookup's clothes.
     if (!bank.swift) throw new Error(`seed-data BANKS: ${bank.code} has no SWIFT`)
     await pool.query(
-      `INSERT INTO bank (id, code, name_ar, swift) VALUES ($1, $2, $3, $4)
+      `INSERT INTO bank (id, name_ar, swift) VALUES ($1, $2, $3)
        ON CONFLICT DO NOTHING`,
-      [bankId(bank.code), bank.code, bank.name, bank.swift],
+      [bankId(bank.code), bank.name, bank.swift],
     )
   }
 }
@@ -170,9 +170,9 @@ async function seedExchangeHouses(): Promise<void> {
   const pool = appPool()
   for (const house of EXCHANGE_HOUSES) {
     await pool.query(
-      `INSERT INTO exchange_house (id, code, name_ar) VALUES ($1, $2, $3)
+      `INSERT INTO exchange_house (id, name_ar) VALUES ($1, $2)
        ON CONFLICT DO NOTHING`,
-      [exchangeHouseId(house.code), house.code, house.name],
+      [exchangeHouseId(house.code), house.name],
     )
   }
 }
@@ -203,12 +203,11 @@ async function seedAllowanceTypes(): Promise<void> {
   const pool = appPool()
   for (const type of ALLOWANCE_TYPES) {
     await pool.query(
-      `INSERT INTO allowance_type (id, code, name_ar, kind, taxable, prorated)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO allowance_type (id, name_ar, kind, taxable, prorated)
+       VALUES ($1, $2, $3, $4, $5)
        ON CONFLICT DO NOTHING`,
       [
         allowanceTypeId(type.code),
-        type.code,
         type.label,
         allowanceKind(type),
         type.taxable,
@@ -226,9 +225,9 @@ async function seedSettlementCategories(): Promise<void> {
     const category = SETTLEMENT_CATEGORIES[name]
     if (!category) throw new Error(`seed-data SETTLEMENTS: no settlement category for ${name}`)
     await pool.query(
-      `INSERT INTO settlement_category (id, code, name_ar, sign) VALUES ($1, $2, $3, $4)
+      `INSERT INTO settlement_category (id, name_ar, sign) VALUES ($1, $2, $3)
        ON CONFLICT DO NOTHING`,
-      [settlementCategoryId(category.code), category.code, name, category.sign],
+      [settlementCategoryId(category.code), name, category.sign],
     )
   }
 }
@@ -239,9 +238,9 @@ async function seedNonLaborKinds(): Promise<void> {
     const code = NON_LABOR_KINDS[name]
     if (!code) throw new Error(`seed-data NON_LABOR: no kind code for ${name}`)
     await pool.query(
-      `INSERT INTO non_labor_kind (id, code, name_ar) VALUES ($1, $2, $3)
+      `INSERT INTO non_labor_kind (id, name_ar) VALUES ($1, $2)
        ON CONFLICT DO NOTHING`,
-      [nonLaborKindId(code), code, name],
+      [nonLaborKindId(code), name],
     )
   }
 }
@@ -254,10 +253,10 @@ async function insertTitle(
 ): Promise<void> {
   const pool = appPool()
   await pool.query(
-    `INSERT INTO job_title (id, legal_entity_id, code, name_ar, is_billing_title, created_by)
-     VALUES ($1, default_legal_entity_id(), $2, $3, $4, $5)
+    `INSERT INTO job_title (id, legal_entity_id, name_ar, is_billing_title, created_by)
+     VALUES ($1, default_legal_entity_id(), $2, $3, $4)
      ON CONFLICT DO NOTHING`,
-    [jobTitleId(code), code, nameAr, isBillingTitle, SEED_ACTOR],
+    [jobTitleId(code), nameAr, isBillingTitle, SEED_ACTOR],
   )
   await pool.query(
     `INSERT INTO grade (id, job_title_id, code, name_ar, sort_order)

@@ -3,6 +3,7 @@ import {
   DomainError,
   archiveLookupSchema,
   createBankSchema,
+  createNationalitySchema,
   upsertDisbursementProfileSchema,
 } from '@tajwal/contracts'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -142,8 +143,8 @@ describe('A-6 · a bank is a LOOKUP with a SWIFT code (FR-EMP-6, §7-7)', () => 
 
     // The values come from the fixture, not from the implementation: two real Jordanian
     // BICs, which is the shape a payment file carries.
-    const bySwift = Object.fromEntries(banks.map((bank) => [bank.code, bank.swift]))
-    expect(bySwift).toEqual({ AHLI: AHLI_SWIFT, ARAB: ARAB_SWIFT })
+    const bySwift = Object.fromEntries(banks.map((bank) => [bank.name_ar, bank.swift]))
+    expect(bySwift).toEqual({ 'البنك الأهلي': AHLI_SWIFT, 'البنك العربي': ARAB_SWIFT })
     expect(banks.map((bank) => bank.name_ar).sort()).toEqual(['البنك الأهلي', 'البنك العربي'])
     expect(
       banks.every((bank) => bank.archived_at === null),
@@ -161,11 +162,11 @@ describe('A-6 · a bank is a LOOKUP with a SWIFT code (FR-EMP-6, §7-7)', () => 
 
     const service = createLookupService()
     const banks = await service.list('banks')
-    const counts = Object.fromEntries(banks.map((bank) => [bank.code, bank.usage_count]))
+    const counts = Object.fromEntries(banks.map((bank) => [bank.name_ar, bank.usage_count]))
 
     // One live disbursement profile names AHLI and nothing names ARAB. Both numbers come
     // from the fixture world above, never from what the implementation happened to count.
-    expect(counts).toEqual({ AHLI: 1, ARAB: 0 })
+    expect(counts).toEqual({ 'البنك الأهلي': 1, 'البنك العربي': 0 })
   })
 
   it('validates the BIC instead of accepting whatever was typed', async () => {
@@ -185,6 +186,14 @@ describe('A-6 · a bank is a LOOKUP with a SWIFT code (FR-EMP-6, §7-7)', () => 
     expect(bic('JONB\u00A0JOAX'), 'and neither is a non-breaking one (L8)').toBe(false)
     expect(bic('jonbjoax'), 'a BIC is upper case on the wire').toBe(false)
     expect(bic('البنك الأهلي'), 'and a name is not a code at all').toBe(false)
+  })
+
+  it('keeps nationality ISO codes required and visible', async () => {
+    expect(createNationalitySchema.safeParse({ name_ar: 'أردني', name_en: null }).success).toBe(false)
+    expect(createNationalitySchema.safeParse({ code: 'JOR', name_ar: 'أردني', name_en: null }).success).toBe(true)
+    const rows = await createLookupService().list('nationalities')
+    expect(rows.length).toBeGreaterThan(0)
+    expect(rows.some((row) => row.code === 'JOR')).toBe(true)
   })
 })
 
@@ -414,6 +423,9 @@ describe('A-6 · one registry defines what a "use" is', () => {
     expect(
       registry.forKind('contract-types').map((ref) => `${ref.table}.${ref.column}`),
     ).toContain('employment_contract.contract_type_id')
+    expect(registry.forKind('allowance-types').map((ref) => `${ref.table}.${ref.column}`)).toContain('contract_allowance.allowance_type_id')
+    expect(registry.forKind('settlement-categories').map((ref) => `${ref.table}.${ref.column}`)).toContain('payslip_line.settlement_category_id')
+    expect(registry.forKind('non-labor-kinds').map((ref) => `${ref.table}.${ref.column}`)).toContain('non_labor_item.kind_id')
     expect(
       registry.forKind('banks').every((ref) => ref.kind === 'banks'),
       'forKind returns this kind and no other',
@@ -450,9 +462,55 @@ describe('A-6 · one registry defines what a "use" is', () => {
 
     const service = createLookupService()
     const banks = await service.list('banks')
-    const arab = banks.find((bank) => bank.code === 'ARAB')
+    const arab = banks.find((bank) => bank.name_ar === 'البنك العربي')
     expect(arab?.usage_count).toBe(2)
-    expect(banks.find((bank) => bank.code === 'AHLI')?.usage_count).toBe(0)
+    expect(banks.find((bank) => bank.name_ar === 'البنك الأهلي')?.usage_count).toBe(0)
+  })
+})
+
+describe('R10 · name-only lookups are unique while live', () => {
+  beforeEach(async () => {
+    await seedLookupsFixture()
+  })
+
+  const cases = [
+    ['contract-types', { name_ar: 'نوع اختبار L4', name_en: null }],
+    ['banks', { name_ar: 'بنك اختبار L4', name_en: null, swift: null }],
+    ['allowance-types', { name_ar: 'بدل اختبار L4', kind: 'allowance', taxable: false, prorated: true }],
+    ['settlement-categories', { name_ar: 'فئة اختبار L4', sign: 1 }],
+    ['non-labor-kinds', { name_ar: 'نوع عمالي اختبار L4' }],
+    ['exchange-houses', { name_ar: 'صرافة اختبار L4', name_en: null }],
+  ] as const
+
+  it.each(cases)('%s accepts a name without a code and refuses live duplicates in Arabic', async (kind, input) => {
+    const service = createLookupService()
+    const name = input.name_ar
+    const created = await service.create(kind, input as never, CTX)
+    expect(created.name_ar).toBe(name)
+
+    const duplicate = await refused(() => service.create(kind, input as never, CTX))
+    expect(duplicate.code).toBe(DOMAIN_ERROR_CODES.LookupNameExists)
+    expect(duplicate.status).toBe(409)
+    expect(duplicate.messageAr).toContain(name)
+
+    await service.archive(kind, created.id, { reason: null }, CTX)
+    const replacement = await service.create(kind, input as never, CTX)
+    expect(replacement.name_ar).toBe(name)
+
+    const unarchive = await refused(() => service.unarchive(kind, created.id, { reason: null }, CTX))
+    expect(unarchive.code).toBe(DOMAIN_ERROR_CODES.LookupNameExists)
+    expect(unarchive.messageAr).toContain(name)
+  })
+
+  it.each(cases)('%s searches by name and orders name matches by name', async (kind, input) => {
+    const service = createLookupService()
+    const first = { ...input, name_ar: `${input.name_ar} A` }
+    const last = { ...input, name_ar: `${input.name_ar} Z` }
+    await service.create(kind, first as never, CTX)
+    await service.create(kind, last as never, CTX)
+    const rows = await service.list(kind, { q: `${input.name_ar} ` })
+    expect(rows).toHaveLength(2)
+    expect(rows.map((row) => row.name_ar)).toEqual([first.name_ar, last.name_ar])
   })
 })
 
@@ -526,7 +584,7 @@ describe('§7-7 · the coordinates are derived from the catalogue, never typed',
     // stopped being allowed to invent one.
     const noBic = fixtureId('BANKNOBIC', 1)
     await ownerPool().query(
-      `INSERT INTO bank (id, code, name_ar, swift) VALUES ($1, 'NOBIC', 'بنك بلا سويفت', NULL)
+      `INSERT INTO bank (id, name_ar, swift) VALUES ($1, 'بنك بلا سويفت', NULL)
        ON CONFLICT DO NOTHING`,
       [noBic],
     )

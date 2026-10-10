@@ -251,10 +251,9 @@ const cases: Record<string, () => Promise<void>> = {
       const contractCount = Number(readonlyQuery(`SELECT count(*) FROM commercial_contract WHERE code='${contractCode}'`, { name: 'smoke-a4-existing-contract', config }).result.trim())
       if (!contractCount) await a1.createCommercialContract(adminPage, { clientCode, code: contractCode, validFrom: '2026-01-01', validTo: '2026-12-31' }, { config })
 
-      const titleCode = 'QA-R03-SMOKE-A4-T1'
       const titleName = 'QA A4 Smoke Billing'
-      const titleCount = Number(readonlyQuery(`SELECT count(*) FROM job_title WHERE code='${titleCode}'`, { name: 'smoke-a4-existing-title', config }).result.trim())
-      if (!titleCount) await a5.createJobTitle(adminPage, { code: titleCode, nameAr: titleName, nameEn: titleName, billing: true }, { config })
+      const titleCount = Number(readonlyQuery(`SELECT count(*) FROM job_title WHERE name_ar='${titleName.replaceAll("'", "''")}'`, { name: 'smoke-a4-existing-title', config }).result.trim())
+      if (!titleCount) await a5.createJobTitle(adminPage, { nameAr: titleName, nameEn: titleName, billing: true }, { config })
       const listCode = 'QA-R03-SMOKE-A4-PL1'
       const listCount = Number(readonlyQuery(`SELECT count(*) FROM price_list WHERE code='${listCode}'`, { name: 'smoke-a4-existing-price-list', config }).result.trim())
       if (!listCount) {
@@ -309,13 +308,13 @@ const cases: Record<string, () => Promise<void>> = {
     try {
       const adminPage = await loginAs(admin, 'U-152', config)
       await a5.readJobTitles(adminPage, { config })
-      const titleCode = 'QA-R03-SMOKE-A5'
-      const titleCount = Number(readonlyQuery(`SELECT count(*) FROM job_title WHERE code='${titleCode}'`, { name: 'smoke-a5-existing-title', config }).result.trim())
-      if (!titleCount) await a5.createJobTitle(adminPage, { code: titleCode, nameAr: 'QA مسمى اختبار A5', nameEn: 'QA A5 Smoke Title', billing: true }, { config })
-      const gradeCount = Number(readonlyQuery(`SELECT count(*) FROM grade g JOIN job_title jt ON jt.id=g.job_title_id WHERE jt.code='${titleCode}' AND g.code='QA-1' AND g.archived_at IS NULL`, { name: 'smoke-a5-existing-grade', config }).result.trim())
-      if (!gradeCount) await a5.createGrade(adminPage, { titleCode, code: 'QA-1', nameAr: 'QA A5 Smoke Grade' }, { config })
-      const rateCount = Number(readonlyQuery(`SELECT count(*) FROM job_title_grade_rate r JOIN job_title jt ON jt.id=r.job_title_id JOIN grade g ON g.id=r.grade_id WHERE jt.code='${titleCode}' AND g.code='QA-1' AND r.valid_from='2026-01-01'`, { name: 'smoke-a5-existing-rate', config }).result.trim())
-      if (!rateCount) await a5.createDefaultRate(adminPage, { titleCode, grade: 'QA-1', payRateKind: 'monthly', validFrom: '2026-01-01', costRate: '1.00' }, { config })
+      const titleName = 'QA مسمى اختبار A5'
+      const titleCount = Number(readonlyQuery(`SELECT count(*) FROM job_title WHERE name_ar='${titleName.replaceAll("'", "''")}'`, { name: 'smoke-a5-existing-title', config }).result.trim())
+      if (!titleCount) await a5.createJobTitle(adminPage, { nameAr: titleName, nameEn: 'QA A5 Smoke Title', billing: true }, { config })
+      const gradeCount = Number(readonlyQuery(`SELECT count(*) FROM grade g JOIN job_title jt ON jt.id=g.job_title_id WHERE jt.name_ar='${titleName.replaceAll("'", "''")}' AND g.code='QA-1' AND g.archived_at IS NULL`, { name: 'smoke-a5-existing-grade', config }).result.trim())
+      if (!gradeCount) await a5.createGrade(adminPage, { titleName, code: 'QA-1', nameAr: 'QA A5 Smoke Grade' }, { config })
+      const rateCount = Number(readonlyQuery(`SELECT count(*) FROM job_title_grade_rate r JOIN job_title jt ON jt.id=r.job_title_id JOIN grade g ON g.id=r.grade_id WHERE jt.name_ar='${titleName.replaceAll("'", "''")}' AND g.code='QA-1' AND r.valid_from='2026-01-01'`, { name: 'smoke-a5-existing-rate', config }).result.trim())
+      if (!rateCount) await a5.createDefaultRate(adminPage, { titleName, grade: 'QA-1', payRateKind: 'monthly', validFrom: '2026-01-01', costRate: '1.00' }, { config })
     }
     finally { await closeContext(admin) }
   },
@@ -872,28 +871,28 @@ FROM person WHERE id='${C1.id}'`
     const payrollPage = await loginAs(payroll, 'QA-R03-PAYROLL-PROP', authConfig)
     try {
       const shiftTypes = [
-        { code: 'QA-R03-12D', name: 'QA-R03-12D', start: '06:00', end: '18:00', handover: '12:00' },
-        { code: 'QA-R03-12N', name: 'QA-R03-12N', start: '17:30', end: '05:30', handover: '23:30' },
-        { code: 'QA-R03-06D', name: 'QA-R03-06D', start: '06:00', end: '12:00', handover: null },
-        { code: 'QA-R03-06E', name: 'QA-R03-06E', start: '12:00', end: '18:00', handover: null },
+        { name: 'QA-R03-12D', start: '06:00', end: '18:00', handover: '12:00' },
+        { name: 'QA-R03-12N', start: '17:30', end: '05:30', handover: '23:30' },
+        { name: 'QA-R03-06D', start: '06:00', end: '12:00', handover: null },
+        { name: 'QA-R03-06E', start: '12:00', end: '18:00', handover: null },
       ]
       for (const shift of shiftTypes) {
         const existingShiftRaw = readonlyQuery(
-          `SELECT json_build_object('start',st.window_start::text,'end',st.window_end::text,'handover',st.handover_moment::text,'site',s.code) FROM shift_type st LEFT JOIN site s ON s.id=st.site_id WHERE st.code='${shift.code}' AND st.retired_at IS NULL ORDER BY st.created_at DESC LIMIT 1`,
-          { name: `smoke-r1-existing-${shift.code}`, config },
+          `SELECT json_build_object('start',st.window_start::text,'end',st.window_end::text,'handover',st.handover_moment::text,'site',s.code) FROM shift_type st LEFT JOIN site s ON s.id=st.site_id WHERE st.name_ar='${shift.name.replaceAll("'", "''")}' AND st.retired_at IS NULL ORDER BY st.created_at DESC LIMIT 1`,
+          { name: `smoke-r1-existing-${shift.name}`, config },
         ).result.trim()
         if (existingShiftRaw) {
           const existingShift = JSON.parse(existingShiftRaw) as { start: string; end: string; handover: string | null; site: string | null }
           const exact = existingShift.start.slice(0, 5) === shift.start && existingShift.end.slice(0, 5) === shift.end
             && (existingShift.handover?.slice(0, 5) ?? null) === shift.handover && existingShift.site === 'QA-PHX-R03-S1'
           if (!exact) {
-            const updated = await r1.updateShiftType(hrPage, { ...shift, site: 'QA Phosphate R03 Site' }, { config, evidence: 'shot', evidenceKey: `B-r1-update-${shift.code}` })
-            if (updated.status < 200 || updated.status >= 300) throw new Error(`R-1 failed to update ${shift.code}`)
+            const updated = await r1.updateShiftType(hrPage, { ...shift, site: 'QA Phosphate R03 Site' }, { config, evidence: 'shot', evidenceKey: `B-r1-update-${shift.name}` })
+            if (updated.status < 200 || updated.status >= 300) throw new Error(`R-1 failed to update ${shift.name}`)
           }
           continue
         }
-        const created = await r1.createShiftType(hrPage, { ...shift, site: 'QA Phosphate R03 Site' }, { config, evidence: 'shot', evidenceKey: `B-r1-${shift.code}` })
-        if (created.status < 200 || created.status >= 300) throw new Error(`R-1 failed to create ${shift.code}`)
+        const created = await r1.createShiftType(hrPage, { ...shift, site: 'QA Phosphate R03 Site' }, { config, evidence: 'shot', evidenceKey: `B-r1-${shift.name}` })
+        if (created.status < 200 || created.status >= 300) throw new Error(`R-1 failed to create ${shift.name}`)
         process.stdout.write(`R-1 action endpoint ${new URL(created.url).pathname}\n`)
       }
 
@@ -959,16 +958,16 @@ FROM person WHERE id='${C1.id}'`
       // Mutation smoke for the R-5 split action: the source cycle phase is prepared
       // through the same R-1/R-2 actions, then one July assignment is split at the
       // first real source/generated divergence. This is also the Run 03 C0 correction.
-      const sourceNightCode = 'QA-R03-12NE'
+      const sourceNightName = 'QA-R03-12NE'
       const sourceCycleCode = 'QA-R03-C0-A2'
       const sourcePatternCode = 'QA-R03-C0-A2-2026-07'
       const sourceShiftExists = Number(readonlyQuery(
-        `SELECT count(*)::text FROM shift_type WHERE code='${sourceNightCode}' AND retired_at IS NULL`,
+        `SELECT count(*)::text FROM shift_type st WHERE st.name_ar='${sourceNightName}' AND st.retired_at IS NULL AND (st.site_id=(SELECT id FROM site WHERE code='QA-PHX-R03-S1') OR st.site_id IS NULL)`,
         { name: 'smoke-c0-edge-night-exists', config },
       ).result.trim()) > 0
       if (!sourceShiftExists) {
         const createdShift = await r1.createShiftType(hrPage, {
-          code: sourceNightCode, name: 'QA-R03 12h night whole-transfer', start: '17:30', end: '05:30', handover: '17:30', site: 'QA Phosphate R03 Site',
+          name: sourceNightName, start: '17:30', end: '05:30', handover: '17:30', site: 'QA Phosphate R03 Site',
         }, { config, evidence: 'shot', evidenceKey: 'C-smoke-r1-edge-night' })
         if (createdShift.status < 200 || createdShift.status >= 300) throw new Error('R-1 failed to create the C0 whole-transfer night shift smoke prerequisite')
       }
@@ -976,7 +975,7 @@ FROM person WHERE id='${C1.id}'`
       if (!sourceCycles.some(row => row.code === sourceCycleCode)) {
         const createdCycle = await r2.createCycle(hrPage, {
           code: sourceCycleCode, name: 'QA-R03-C0-A2 source phase', site: 'QA Phosphate R03 Site', department: 'QA Phosphate R03 Operations',
-          lengthDays: 14, anchorDate: '2026-01-04', segments: [{ shift: sourceNightCode, days: 7 }, { shift: '', days: 7 }],
+          lengthDays: 14, anchorDate: '2026-01-04', segments: [{ shift: sourceNightName, days: 7 }, { shift: '', days: 7 }],
         }, { config, evidence: 'shot', evidenceKey: 'C-smoke-r2-source-cycle' })
         if (createdCycle.status < 200 || createdCycle.status >= 300) throw new Error('R-2 failed to create the C0 source cycle smoke prerequisite')
         sourceCycles = await r2.listCycles(hrPage, { config })

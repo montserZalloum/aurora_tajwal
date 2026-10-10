@@ -183,7 +183,6 @@ type SeededCycle = {
 
 type SeededShiftType = {
   id: string
-  code: string
   window_start: string
   window_end: string
   handover_moment: string | null
@@ -264,7 +263,7 @@ async function cyclesOf(plans: readonly SeededPattern[]): Promise<SeededCycle[]>
 
 async function shiftTypesById(): Promise<Map<string, SeededShiftType>> {
   const { rows } = await ownerPool().query<SeededShiftType>(
-    `SELECT s.id, s.code, s.window_start::text AS window_start, s.window_end::text AS window_end,
+    `SELECT s.id, s.window_start::text AS window_start, s.window_end::text AS window_end,
             s.handover_moment::text AS handover_moment
        FROM shift_type s`,
   )

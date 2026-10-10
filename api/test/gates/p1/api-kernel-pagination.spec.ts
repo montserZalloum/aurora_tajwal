@@ -111,8 +111,8 @@ describe('lane 2 · API kernel paged lists', () => {
     })
 
     await ownerPool().query(
-      `INSERT INTO bank (id, code, name_ar, name_en, swift)
-       VALUES ($1, 'GATE-ARCHIVED', 'بنك مؤرشف', 'Archived bank', 'GATEJOAX')`,
+      `INSERT INTO bank (id, name_ar, name_en, swift)
+       VALUES ($1, 'بنك مؤرشف', 'Archived bank', 'GATEJOAX')`,
       [fixtureId('BANKGATE', 3)],
     )
     await ownerPool().query(`UPDATE bank SET archived_at = now() WHERE id = $1`, [fixtureId('BANKGATE', 3)])
@@ -301,8 +301,8 @@ describe('lane 2 · API kernel paged lists', () => {
     // The archived bank this case's totals pin (the first case seeds its own copy — every
     // table is truncated between cases).
     await ownerPool().query(
-      `INSERT INTO bank (id, code, name_ar, name_en, swift)
-       VALUES ($1, 'GATE-ARCHIVED', 'بنك مؤرشف', 'Archived bank', 'GATEJOAX')`,
+      `INSERT INTO bank (id, name_ar, name_en, swift)
+       VALUES ($1, 'بنك مؤرشف', 'Archived bank', 'GATEJOAX')`,
       [fixtureId('BANKGATE', 3)],
     )
     await ownerPool().query(`UPDATE bank SET archived_at = now() WHERE id = $1`, [fixtureId('BANKGATE', 3)])

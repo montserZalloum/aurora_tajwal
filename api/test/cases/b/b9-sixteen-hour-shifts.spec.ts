@@ -600,14 +600,13 @@ describe('case B9 · sixteen hours is a day this schema can hold', () => {
     const org = await seedOrgFixture()
     const shifts = await seedShiftTypesFixture({ siteId: org.siteId })
     const { rows } = await ownerPool().query<{
-      code: string
       window_start: string
       window_end: string
       nominal_seconds: number
       handover_moment: string | null
       crosses_midnight: boolean
     }>(
-      `SELECT code, window_start::text AS window_start, window_end::text AS window_end,
+      `SELECT window_start::text AS window_start, window_end::text AS window_end,
               nominal_seconds, handover_moment::text AS handover_moment, crosses_midnight
          FROM shift_type WHERE id = $1`,
       [shifts.guardId],

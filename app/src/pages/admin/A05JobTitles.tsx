@@ -10,7 +10,7 @@ import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Button, IconButton } from '../../ui/Button'
-import { Field, Input, Select, Checkbox, ReadOnly, Stat, Textarea } from '../../ui/Field'
+import { Field, Input, Select, Checkbox, Stat, Textarea } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { Tabs } from '../../ui/Tabs'
 import type { ScreenDef } from '../../nav/screens'
@@ -64,7 +64,7 @@ const RATE_KIND_LABEL_AR: Record<PayRateKind, string> = {
 
 const Dash = () => <span className="text-slate-300">—</span>
 
-type TitleForm = { code: string; name_ar: string; name_en: string; is_billing_title: boolean }
+type TitleForm = { name_ar: string; name_en: string; is_billing_title: boolean }
 type GradeForm = { code: string; name_ar: string }
 type RateForm = {
   grade_id: string
@@ -74,7 +74,7 @@ type RateForm = {
   default_billing_rate: string
 }
 
-const emptyTitleForm = (): TitleForm => ({ code: '', name_ar: '', name_en: '', is_billing_title: true })
+const emptyTitleForm = (): TitleForm => ({ name_ar: '', name_en: '', is_billing_title: true })
 const emptyGradeForm = (): GradeForm => ({ code: '', name_ar: '' })
 
 /** One dialogue for the four lifecycle moves: which row, and which way it is going. */
@@ -148,7 +148,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   function openEditTitle() {
     if (!selected) return
     setTitleForm({
-      code: selected.code,
       name_ar: selected.name_ar,
       name_en: selected.name_en ?? '',
       is_billing_title: selected.is_billing_title,
@@ -164,7 +163,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     }
     if (titleDialog === 'edit') {
       if (!effectiveId) return
-      // `code` is deliberately not in the payload — `updateJobTitleSchema` omits it.
       updateTitle.mutate(
         { id: effectiveId, input: payload },
         { onSuccess: (row) => { setTitleDialog(null); flash(`تم تعديل «${row.name_ar}»`) } },
@@ -172,7 +170,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       return
     }
     createTitle.mutate(
-      { code: titleForm.code.trim(), ...payload },
+      payload,
       { onSuccess: (row) => { setTitleDialog(null); flash(`تمت إضافة المسمى «${row.name_ar}»`) } },
     )
   }
@@ -246,7 +244,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // ── columns ──────────────────────────────────────────────────────────────
 
   const titleCols: Col<JobTitleRow>[] = [
-    { key: 'code', header: 'الرمز', width: '110px', sticky: true, render: (r) => <Code>{r.code}</Code> },
     {
       key: 'name', header: 'المسمى الوظيفي', render: (r) => (
         <span className="flex items-center gap-1.5">
@@ -373,7 +370,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           value={selected ? (
             <span className="flex items-center gap-1.5">
               <span>{selected.name_ar}</span>
-              <Code>{selected.code}</Code>
             </span>
           ) : '—'}
           icon={<BadgeCheck className="w-4 h-4" />}
@@ -412,7 +408,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <Field className="w-56">
                   <div className="relative">
                     <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2" />
-                    <Input value={q} onChange={(e) => { setQ(e.target.value); resetPage() }} placeholder="بحث بالاسم أو الرمز…" className="pr-7" />
+                    <Input value={q} onChange={(e) => { setQ(e.target.value); resetPage() }} placeholder="بحث بالاسم…" className="pr-7" />
                   </div>
                 </Field>
               </div>
@@ -448,7 +444,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Card>
 
           <Card
-            title={selected ? <>درجات المسمى <span className="underline font-bold text-red-500">({selected.name_ar})</span> <Code>{selected.code}</Code></> : 'درجات المسمى'}
+            title={selected ? <>درجات المسمى <span className="underline font-bold text-red-500">({selected.name_ar})</span></> : 'درجات المسمى'}
             icon={<Layers3 className="w-3.5 h-3.5" />}
             refId="FR-EMP-6"
             actions={
@@ -529,7 +525,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Callout>
 
           <Card
-            title={selected ? <>مصفوفة الدرجات — {selected.name_ar} <Code>{selected.code}</Code> كما في <Code>{fmtDate(asOf)}</Code></> : 'مصفوفة الدرجات'}
+            title={selected ? <>مصفوفة الدرجات — {selected.name_ar} كما في <Code>{fmtDate(asOf)}</Code></> : 'مصفوفة الدرجات'}
             icon={<Layers3 className="w-3.5 h-3.5" />}
             refId="FR-EMP-6"
             actions={
@@ -583,17 +579,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         }
       >
         <div className="grid grid-cols-2 gap-3">
-          {titleDialog === 'edit' ? (
-            <ReadOnly
-              label="رمز المسمى"
-              value={<Code>{titleForm.code}</Code>}
-              className="col-span-1"
-            />
-          ) : (
-            <Field label="رمز المسمى" required hint="حروف وأرقام لاتينية — الرمز ثابت ولا يُعدَّل لاحقاً">
-              <Input value={titleForm.code} onChange={(e) => setTitleForm({ ...titleForm, code: e.target.value })} className="ltr text-left" />
-            </Field>
-          )}
           <Field label="الاسم بالعربية" required>
             <Input value={titleForm.name_ar} onChange={(e) => setTitleForm({ ...titleForm, name_ar: e.target.value })} placeholder="مثال: فني تبريد وتكييف" />
           </Field>
@@ -752,7 +737,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         {lifecycle && (
           <div className="grid grid-cols-3 gap-3">
             <Stat label={lifecycle.kind === 'title' ? 'المسمى' : 'الدرجة'} value={lifecycle.row.name_ar ?? '—'} />
-            <Stat label="الرمز" value={<Code>{lifecycle.row.code}</Code>} />
+            {lifecycle.kind === 'grade' && <Stat label="رمز الدرجة" value={<Code>{lifecycle.row.code}</Code>} />}
             <Stat
               label="عقود سارية عليه"
               value={<Num kind="int" bold tone={lifecycle.row.headcount > 0 ? 'bad' : 'plain'} value={lifecycle.row.headcount} />}

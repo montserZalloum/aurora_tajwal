@@ -38,7 +38,6 @@ const toMin = (t: string) => {
 const pct = (t: string) => (toMin(t) / 1440) * 100
 
 type FormState = {
-  code: string
   name: string
   start: string
   end: string
@@ -48,11 +47,10 @@ type FormState = {
 
 // No handover by default: «no handover» is a choice (NULL), and a pre-filled time would
 // record a handover nobody picked. A native time input has no clear control, hence the ×.
-const emptyForm: FormState = { code: '', name: '', start: '07:00', end: '15:00', handover: '', siteId: '' }
+const emptyForm: FormState = { name: '', start: '07:00', end: '15:00', handover: '', siteId: '' }
 
 function formFromShift(s: ShiftTypeRow): FormState {
   return {
-    code: s.code,
     name: s.name_ar,
     start: s.window_start,
     end: s.window_end,
@@ -184,7 +182,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     const f = modal.form
     const payload = {
       site_id: f.siteId || null,
-      code: f.code.trim(),
       name_ar: f.name.trim(),
       window_start: f.start,
       window_end: f.end,
@@ -195,7 +192,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       const handoverIssue = parsed.error.issues.find((issue) => issue.path.includes('handover_moment'))
       setModal((m) => ({
         ...m,
-        error: handoverIssue ? null : 'راجع الحقول — الكود والاسم والنافذة الزمنية إلزامية',
+        error: handoverIssue ? null : 'راجع الاسم والنافذة الزمنية',
         fieldError: handoverIssue ? 'لحظة التسليم تقع خارج النافذة الزمنية — قيمة غير صالحة' : null,
       }))
       return
@@ -211,7 +208,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const writePending = modal.mode === 'add' ? createShiftType.isPending : updateShiftType.isPending
 
   const cols: Col<ShiftTypeRow>[] = [
-    { key: 'code', header: 'الكود', width: '90px', render: (s) => <Code className="font-bold text-blue-700">{s.code}</Code> },
     {
       key: 'name', header: 'الاسم', width: '160px',
       render: (s) => (
@@ -374,9 +370,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Callout>
         )}
         <div className="grid grid-cols-2 gap-3">
-          <Field label="الكود" required>
-            <Input data-testid={TESTIDS.r1.code} value={modal.form.code} disabled={modal.mode === 'edit'} onChange={(e) => setForm({ code: e.target.value.toUpperCase() })} placeholder="SH-XX" numeric />
-          </Field>
           <Field label="الاسم" required>
             <Input data-testid={TESTIDS.r1.name} value={modal.form.name} onChange={(e) => setForm({ name: e.target.value })} placeholder="مثال: نهاري 8 ساعات" />
           </Field>
@@ -448,7 +441,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       >
         {reinstateTarget && (
           <p className="text-[11px] text-slate-600 leading-relaxed">
-            سيعود نوع الشفت <span className="font-bold text-slate-800">«{reinstateTarget.name_ar}» ({reinstateTarget.code})</span> إلى
+            سيعود الشفت <span className="font-bold text-slate-800">«{reinstateTarget.name_ar}»</span> إلى
             الخدمة ويصبح متاحاً من جديد لأنماط جديدة. لا يتغير أي شيء في الأنماط أو الإسنادات التاريخية
             المرتبطة به.
           </p>

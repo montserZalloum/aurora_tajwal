@@ -83,7 +83,7 @@ export function usePersonNames(ids?: readonly string[]): NameLookup {
   return combinePersonNames(queries)
 }
 
-/** Pattern detail reads expose both the opaque id and the operator-facing pattern code. */
+/** Pattern details are requested and indexed only by their opaque row id. */
 export function usePatternNames(ids?: readonly string[]): NameLookup {
   const patternIds = ids ?? []
   return useFanOut<PatternRow, NameLookup>(patternIds, {
@@ -96,7 +96,7 @@ export function usePatternNames(ids?: readonly string[]): NameLookup {
     combine: (results) => {
       const rows = results.flatMap((result) => result.data?.rows ?? [])
       return {
-        byId: mapRowsByName(rows, ids, (row) => [row.id, row.code], (row) => row.name_ar),
+        byId: mapRowsByName(rows, ids, (row) => [row.id], (row) => row.name_ar),
         isPending: results.some((result) => result.isPending),
       }
     },
@@ -164,7 +164,7 @@ export function useLeaveTypeNames(ids?: readonly string[]): NameLookup {
 export function useShiftTypeNames(ids?: readonly string[]): NameLookup {
   const query = useShiftTypes({ includeRetired: true })
   return {
-    byId: mapRowsByName<ShiftTypeRow>(query.data?.rows, ids, (row) => [row.id, row.code], (row) => row.name_ar),
+    byId: mapRowsByName<ShiftTypeRow>(query.data?.rows, ids, (row) => [row.id], (row) => row.name_ar),
     isPending: query.isPending,
   }
 }
@@ -172,7 +172,7 @@ export function useShiftTypeNames(ids?: readonly string[]): NameLookup {
 export function useJobTitleNames(ids?: readonly string[]): NameLookup {
   const query = useJobTitles({ includeArchived: true })
   return {
-    byId: mapRowsByName<JobTitleRow>(query.data?.rows, ids, (row) => [row.id, row.code], (row) => row.name_ar),
+    byId: mapRowsByName<JobTitleRow>(query.data?.rows, ids, (row) => [row.id], (row) => row.name_ar),
     isPending: query.isPending,
   }
 }

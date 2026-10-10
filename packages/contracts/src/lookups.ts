@@ -83,10 +83,7 @@ export const createNationalitySchema = z.object({
 export type CreateNationalityInput = z.infer<typeof createNationalitySchema>
 
 /**
- * `code` is not editable on any lookup: it is the stable handle the seeds, the
- * customer's own sheets and every export join on, and a code that changes under a
- * historical reference is worse than a name spelled wrong. Fix a bad code by
- * archiving the row and creating its replacement.
+ * Nationality codes are ISO-3166 alpha-3 identifiers and are not editable.
  */
 export const updateNationalitySchema = createNationalitySchema.omit({ code: true })
 export type UpdateNationalityInput = z.infer<typeof updateNationalitySchema>
@@ -103,13 +100,12 @@ export type NationalityRow = z.infer<typeof nationalityRowSchema>
  * (PD-10, third meeting §5.4).
  */
 export const createContractTypeSchema = z.object({
-  code,
   name_ar: nameAr,
   name_en: nameEn,
 })
 export type CreateContractTypeInput = z.infer<typeof createContractTypeSchema>
 
-export const updateContractTypeSchema = createContractTypeSchema.omit({ code: true })
+export const updateContractTypeSchema = createContractTypeSchema
 export type UpdateContractTypeInput = z.infer<typeof updateContractTypeSchema>
 
 export const contractTypeRowSchema = createContractTypeSchema.extend(lookupRowMetaSchema.shape)
@@ -131,14 +127,13 @@ export const swiftCode = z
   .default(null)
 
 export const createBankSchema = z.object({
-  code,
   name_ar: nameAr,
   name_en: nameEn,
   swift: swiftCode,
 })
 export type CreateBankInput = z.infer<typeof createBankSchema>
 
-export const updateBankSchema = createBankSchema.omit({ code: true })
+export const updateBankSchema = createBankSchema
 export type UpdateBankInput = z.infer<typeof updateBankSchema>
 
 export const bankRowSchema = createBankSchema.extend(lookupRowMetaSchema.shape)
@@ -166,7 +161,6 @@ export type AllowanceTypeKind = (typeof ALLOWANCE_TYPE_KINDS)[number]
  * site that pays transport differently is a rule, not a second allowance type.
  */
 export const createAllowanceTypeSchema = z.object({
-  code,
   name_ar: nameAr,
   kind: z.enum(ALLOWANCE_TYPE_KINDS),
   /** Whether the amount enters the income-tax base. */
@@ -182,7 +176,7 @@ export type CreateAllowanceTypeInput = z.infer<typeof createAllowanceTypeSchema>
  * creation. Correcting one after a closed period is a re-open, which is phase 5's
  * gate to enforce — not something this schema can decide.
  */
-export const updateAllowanceTypeSchema = createAllowanceTypeSchema.omit({ code: true })
+export const updateAllowanceTypeSchema = createAllowanceTypeSchema
 export type UpdateAllowanceTypeInput = z.infer<typeof updateAllowanceTypeSchema>
 
 export const allowanceTypeRowSchema = createAllowanceTypeSchema.extend(lookupRowMetaSchema.shape)
@@ -199,7 +193,6 @@ export const SETTLEMENT_SIGNS = [1, -1] as const
 export type SettlementSign = (typeof SETTLEMENT_SIGNS)[number]
 
 export const createSettlementCategorySchema = z.object({
-  code,
   name_ar: nameAr,
   sign: z.literal(SETTLEMENT_SIGNS),
 })
@@ -211,7 +204,7 @@ export type CreateSettlementCategoryInput = z.infer<typeof createSettlementCateg
  * its own signed amount, so flipping a category does not rewrite settled money — but
  * A-6 shows the usage count beside this field for a reason.
  */
-export const updateSettlementCategorySchema = createSettlementCategorySchema.omit({ code: true })
+export const updateSettlementCategorySchema = createSettlementCategorySchema
 export type UpdateSettlementCategoryInput = z.infer<typeof updateSettlementCategorySchema>
 
 export const settlementCategoryRowSchema = createSettlementCategorySchema.extend(
@@ -232,13 +225,12 @@ export type SettlementCategoryRow = z.infer<typeof settlementCategoryRowSchema>
  * carries that a code and two names do not say.
  */
 export const createExchangeHouseSchema = z.object({
-  code,
   name_ar: nameAr,
   name_en: nameEn,
 })
 export type CreateExchangeHouseInput = z.infer<typeof createExchangeHouseSchema>
 
-export const updateExchangeHouseSchema = createExchangeHouseSchema.omit({ code: true })
+export const updateExchangeHouseSchema = createExchangeHouseSchema
 export type UpdateExchangeHouseInput = z.infer<typeof updateExchangeHouseSchema>
 
 export const exchangeHouseRowSchema = createExchangeHouseSchema.extend(lookupRowMetaSchema.shape)
@@ -289,12 +281,11 @@ export type ReasonLookupKind = keyof typeof LOOKUP_REASON_DOMAIN_BY_KIND
  * lookup editor; the items and their prices belong to billing.
  */
 export const createNonLaborKindSchema = z.object({
-  code,
   name_ar: nameAr,
 })
 export type CreateNonLaborKindInput = z.infer<typeof createNonLaborKindSchema>
 
-export const updateNonLaborKindSchema = createNonLaborKindSchema.omit({ code: true })
+export const updateNonLaborKindSchema = createNonLaborKindSchema
 export type UpdateNonLaborKindInput = z.infer<typeof updateNonLaborKindSchema>
 
 export const nonLaborKindRowSchema = createNonLaborKindSchema.extend(lookupRowMetaSchema.shape)
@@ -391,7 +382,7 @@ export const LOOKUP_CREATE_SCHEMAS: Record<LookupKind, ZodTypeAny> = {
   'rules-reasons': createReasonListItemSchema,
 }
 
-/** The PUT body for each kind. `code` is absent from all six on purpose. */
+/** The PUT body per kind. Nationality and grade codes remain stable identifiers. */
 export const LOOKUP_UPDATE_SCHEMAS: Record<LookupKind, ZodTypeAny> = {
   nationalities: updateNationalitySchema,
   'contract-types': updateContractTypeSchema,
@@ -430,14 +421,13 @@ export const LOOKUP_ROW_SCHEMAS: Record<LookupKind, ZodTypeAny> = {
  * single default entity (third meeting §2.4) and no screen offers a choice yet.
  */
 export const createJobTitleSchema = z.object({
-  code,
   name_ar: nameAr,
   name_en: nameEn,
   is_billing_title: z.boolean().default(false),
 })
 export type CreateJobTitleInput = z.infer<typeof createJobTitleSchema>
 
-export const updateJobTitleSchema = createJobTitleSchema.omit({ code: true })
+export const updateJobTitleSchema = createJobTitleSchema
 export type UpdateJobTitleInput = z.infer<typeof updateJobTitleSchema>
 
 /**

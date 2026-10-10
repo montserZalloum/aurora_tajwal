@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { GitCompare, AlertTriangle, Building2, UserCheck, Search } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Segmented } from '../../ui/Tabs'
@@ -17,7 +17,6 @@ import {
 import { useRosterVsActual } from '../../api/attendance'
 import { useDepartments, useSites } from '../../api/org'
 import { usePersons } from '../../api/identity'
-import { usePatternNames } from '../../api/name-resolvers'
 import { MonthPicker } from '../../ui/MonthPicker'
 import { currentPeriod } from '../../lib/business-date'
 import { cn } from '../../lib/utils'
@@ -113,8 +112,8 @@ function DayCells({ row, line }: { row: RosterVsActualRow; line: 'roster' | 'act
 }
 
 /** One contract block: the «الروستر» and «الفعلي» facing rows plus the thin «الانحراف» row. */
-function ContractBlock({ row, period, patternNameByCode }: { row: RosterVsActualRow; period: string; patternNameByCode: ReadonlyMap<string, string> }) {
-  const patternName = row.pattern_name_ar ?? (row.pattern_code ? patternNameByCode.get(row.pattern_code) : undefined)
+function ContractBlock({ row, period }: { row: RosterVsActualRow; period: string }) {
+  const patternName = row.pattern_name_ar
   return (
     <div className="flex border-b-2 border-slate-300 bg-white">
       <div className="shrink-0 flex border-l border-slate-200">
@@ -173,11 +172,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     deviationsOnly,
   })
   const data = comparisonQuery.data ?? null
-  const patternCodes = useMemo(
-    () => Array.from(new Set((data?.rows ?? []).flatMap((row) => row.pattern_code && !row.pattern_name_ar ? [row.pattern_code] : []))),
-    [data?.rows],
-  )
-  const patternNames = usePatternNames(patternCodes)
 
   const departmentName =
     (departmentsQuery.data?.rows ?? []).find((d) => d.id === departmentId)?.name_ar
@@ -318,7 +312,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 </div>
 
                 {/* one block per contract */}
-              {data.rows.map((row) => <ContractBlock key={row.employment_contract_id} row={row} period={period} patternNameByCode={patternNames.byId} />)}
+              {data.rows.map((row) => <ContractBlock key={row.employment_contract_id} row={row} period={period} />)}
 
                 {/* footer — the payload's own column totals + grand totals (INV-9) */}
                 <div className="flex border-t-2 border-slate-300 bg-slate-100">

@@ -45,7 +45,6 @@ import {
   type ClassificationSummaryRow,
 } from '../../api/classification'
 import { useTrace } from '../../api/rules'
-import { usePatternNames } from '../../api/name-resolvers'
 import { classificationTraceToDisplaySteps } from '../../api/traces'
 import { KIND_TINT, SOURCE_UNDERLINE, NO_SOURCE_UNDERLINE, ALERT_TONE } from './cell-styles'
 import { useReasonCatalogue } from './useReasonCatalogue'
@@ -616,11 +615,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     () => flatItems.flatMap((item) => (item.kind === 'row' ? [{ group: item.group, row: item.row }] : [])),
     [flatItems],
   )
-  const patternCodes = useMemo(
-    () => [...new Set(flatRows.flatMap(({ row }) => row.pattern_code && !row.pattern_name_ar ? [row.pattern_code] : []))],
-    [flatRows],
-  )
-  const patternNames = usePatternNames(patternCodes)
 
   const siteNameById = useMemo(() => new Map(sites.map((s) => [s.id, s.name_ar])), [sites])
   const siteToneById = useMemo(() => new Map(sites.map((s) => [s.id, s.tone])), [sites])
@@ -1226,7 +1220,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                                 <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', siteDotClass(row.site_id))} title={siteNameById.get(row.site_id) ?? '—'} />
                                 {row.pattern_code !== null && (
                                   <span className="text-[10px] font-bold text-slate-700 truncate">
-                                    {row.pattern_name_ar ?? patternNames.byId.get(row.pattern_code) ?? '—'}
+                                    {row.pattern_name_ar ?? '—'}
                                   </span>
                                 )}
                                 <Badge tone={ATT_TYPE_TONE[row.attendance_type]} className="shrink-0">{row.attendance_type}</Badge>
