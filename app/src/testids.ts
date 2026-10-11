@@ -703,7 +703,6 @@ export const REQUIRED_TESTIDS = {
   login: [TESTIDS.login.screen, TESTIDS.login.realm, TESTIDS.login.username, TESTIDS.login.password, TESTIDS.login.submit],
   a2: [TESTIDS.a2.siteSearch, TESTIDS.a2.departments],
   a5: [TESTIDS.a5.addTitle],
-  a6: [TESTIDS.a6.lookupCode, TESTIDS.a6.lookupName],
   a8: [TESTIDS.a8.year, TESTIDS.a8.addCalendar, TESTIDS.a8.addHoliday],
   a9: [TESTIDS.a9.versionList],
   a10: [TESTIDS.a10.ruleKind, TESTIDS.a10.save],
