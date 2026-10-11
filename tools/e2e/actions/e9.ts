@@ -12,16 +12,14 @@ function planActions(page: ActionPage, sourceRef: string): Locator {
 }
 
 function planForm(page: ActionPage): Locator {
-  return page.getByTestId('e9-plan-form')
-    .or(page.getByTestId('e9-plan-modal'))
-    .or(page.getByRole('dialog', { name: /إدخال خطة|تعديل خطة/ }))
+  return page.getByTestId('e9-plan-modal')
+    .or(page.getByText(/إدخال خطة افتتاحية|تعديل خطة افتتاحية/, { exact: true }).locator('xpath=../..'))
     .first()
 }
 
 function verifyDialog(page: ActionPage): Locator {
-  return page.getByTestId('e9-verify-dialog')
-    .or(page.getByTestId('e9-verify-modal'))
-    .or(page.getByRole('dialog', { name: /تحقق من الخطة/ }))
+  return page.getByTestId('e9-verify-modal')
+    .or(page.getByText('تحقق من الخطة (أربع عيون)', { exact: true }).locator('xpath=../..'))
     .first()
 }
 
@@ -48,7 +46,8 @@ async function selectBatch(page: ActionPage, label: string): Promise<string> {
   const value = await options.first().getAttribute('value')
   if (!value) throw new HarnessError('SELECTOR_NOT_FOUND', `E-9 batch ${label} has no select value.`)
   await select.selectOption(value)
-  await page.getByText('تاريخ الأساس', { exact: false }).first().waitFor({ state: 'visible' })
+  await page.waitForURL((url) => url.searchParams.get('batch') === value)
+  await page.getByText(label, { exact: true }).first().waitFor({ state: 'visible' })
   await page.waitForLoadState('networkidle')
   return value
 }
@@ -216,7 +215,9 @@ export async function supplyControlTotals(page: ActionPage, input: {
   return onScreen(page, 'E-9', 'supplyControlTotals', opts, async () => {
     const batchId = await selectBatch(page, input.batch)
     await page.getByTestId('e9-open-controls').click()
-    const dialog = page.getByTestId('e9-supply-dialog').or(page.getByTestId('e9-supply-modal')).or(page.getByRole('dialog', { name: 'أرقام ضبط العميل' })).first()
+    const dialog = page.getByTestId('e9-supply-modal')
+      .or(page.getByText('أرقام ضبط العميل', { exact: true }).locator('xpath=../..'))
+      .first()
     await dialog.waitFor({ state: 'visible' })
     const rows = dialog.getByTestId('e9-supply-row')
     await rows.first().waitFor({ state: 'visible' })
@@ -246,9 +247,9 @@ export async function postBatch(page: ActionPage, input: { batch: string; reason
   return onScreen(page, 'E-9', 'postBatch', opts, async () => {
     await selectBatch(page, input.batch)
     await byTestIdOrText(page, 'e9-post-batch', 'button', 'ترحيل الدفعة').click()
-    // The test ID belongs to a zero-sized role wrapper around the shared Modal;
-    // scope the form to the visible modal surface itself.
-    const dialog = page.locator('.fixed.inset-0.z-50 > div').filter({ has: page.getByTestId('e9-post-reason') }).last()
+    const dialog = page.getByTestId('e9-post-modal')
+      .or(page.getByText('تأكيد ترحيل الدفعة', { exact: true }).locator('xpath=../..'))
+      .first()
     await dialog.waitFor({ state: 'visible' })
     await dialog.getByTestId('e9-post-reason').fill(input.reason)
     const response = await clickAndWaitForApi(byTestIdOrText(page, 'e9-post-confirm-button', 'button', 'تأكيد الترحيل'), {

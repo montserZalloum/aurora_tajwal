@@ -33,6 +33,7 @@ export function VerifyDialog({
         title="تحقق من الخطة (أربع عيون)"
         icon={<CircleCheckBig className="w-4 h-4" />}
         width="max-w-md"
+        data-testid="e9-verify-modal"
         footer={
           <>
             <Button variant="ghost" onClick={onClose}>إلغاء</Button>

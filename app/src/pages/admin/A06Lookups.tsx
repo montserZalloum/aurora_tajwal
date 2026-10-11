@@ -456,6 +456,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* ── add / edit one value ─────────────────────────────────────────── */}
       <Modal
+        data-testid="dialog-a6-create"
         open={dialog !== null}
         onClose={() => setDialog(null)}
         title={`${dialog?.mode === 'edit' ? 'تعديل عنصر في' : 'إضافة عنصر إلى'} «${domain.label}»`}
@@ -491,7 +492,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
           {domain.kind === 'banks' && (
             <Field label="رمز السويفت" hint="ثمانية أو أحد عشر محرفاً — أو اتركه فارغاً لبنك يُصرف بالآيبان وحده">
-              <Input value={form.swift} onChange={(e) => setForm({ ...form, swift: e.target.value })} className="ltr text-left" />
+              <Input data-testid="a6-lookup-swift" value={form.swift} onChange={(e) => setForm({ ...form, swift: e.target.value })} className="ltr text-left" />
             </Field>
           )}
 
