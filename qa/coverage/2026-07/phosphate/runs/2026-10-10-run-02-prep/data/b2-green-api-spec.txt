@@ -1,0 +1,23 @@
+
+ RUN  v4.1.11 /Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/api
+
+[test-db] 8 worker databases tajwal_test_r02code_w1…w8 (from template) in 661 ms
+ ✓ test/gates/p3/review-queue-reads.spec.ts > GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745) > the list (INV-9, the rail, the filters) > labels an over_20h_span item with its attendance day rather than only the period month 728ms
+ ✓ test/gates/p3/review-queue-reads.spec.ts > GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745) > the list (INV-9, the rail, the filters) > answers 200 with rows newest-first, total_row_count and totals over the FULL set, and a twenty-entry rail — the first scoped request, which the unfixed ORDER BY trap answers with a 500 1873ms
+ ✓ test/gates/p3/review-queue-reads.spec.ts > GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745) > the list (INV-9, the rail, the filters) > pages at 50 and keeps total_row_count and totals over the whole set — and `page=2` arrives as the STRING "2" (PD-294) 2416ms
+ ✓ test/gates/p3/review-queue-reads.spec.ts > GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745) > the list (INV-9, the rail, the filters) > `?kind=` narrows the rows, total_row_count and totals — and leaves the rail counting every kind 703ms
+ ✓ test/gates/p3/review-queue-reads.spec.ts > GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745) > the list (INV-9, the rail, the filters) > `?overdue=true` (the string) returns only items past due_at, and totals.overdue counts them over the set 722ms
+ ✓ test/gates/p3/review-queue-reads.spec.ts > GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745) > the list (INV-9, the rail, the filters) > excludes an active deferral from the overdue filter and counts while retaining its original due date (BD-B24, PD-155) 759ms
+ ✓ test/gates/p3/review-queue-reads.spec.ts > GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745) > the list (INV-9, the rail, the filters) > `?age=24` (the string; HOURS, queue.ts:474-480) keeps only items aged at least that long; `?site=` keeps only that site 919ms
+ ✓ test/gates/p3/review-queue-reads.spec.ts > GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745) > the list (INV-9, the rail, the filters) > `page=0` and an unknown parameter are 422 ValidationFailed (strictObject, queue.ts:472) 710ms
+ ✓ test/gates/p3/review-queue-reads.spec.ts > GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745) > the detail > answers 200 with the row plus admissible_resolutions and resolution_ref_field from the one table the 422 is checked against (PD-116) 688ms
+ ✓ test/gates/p3/review-queue-reads.spec.ts > GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745) > the detail > an id nobody has is 404 in the envelope, with the repository's own "does not exist" text 632ms
+ ✓ test/gates/p3/review-queue-reads.spec.ts > GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745) > the detail > a caller in a SECOND legal entity reaching for the first entity's item gets 404 — never 403, never the row (tenancy probe, ORCHESTRATION §2.5 A) 1172ms
+ ✓ test/gates/p3/review-queue-reads.spec.ts > GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745) > the guard > both reads are behind attendance.queue.manage (matrix.ts:287; T-7's own screens.ts row) — a session without it is 403, one with it is 200 346ms
+ ✓ test/gates/p3/review-queue-reads.spec.ts > GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745) > sanity: the fixture writes the SUBJECT of these tests and none of their OUTCOMES (ORCHESTRATION §2.5 A, «reaches the writer») 162ms
+ ✓ test/gates/p3/review-queue-punch-attribution.spec.ts > T-7 maps an unpaired punch to its resolved event when the queue row is stale > shows the mapped person and event date in the site-filtered list and detail 812ms
+
+ Test Files  2 passed (2)
+      Tests  14 passed (14)
+   Start at  20:07:18
+   Duration  20.41s (transform 3.87s, setup 443ms, import 6.11s, tests 12.81s, environment 0ms)

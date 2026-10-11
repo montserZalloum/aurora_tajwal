@@ -1,0 +1,984 @@
+{
+  "database": "tajwal_qa_phos_run02_proof",
+  "aliases": [
+    "E04",
+    "E05",
+    "E12",
+    "E16",
+    "E18",
+    "E20",
+    "E25",
+    "E27",
+    "E37",
+    "E39",
+    "E40"
+  ],
+  "steps": [
+    {
+      "step": "A-1 client",
+      "actor": "U-152",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-1 commercial contract",
+      "actor": "U-152",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-2 site",
+      "actor": "U-152",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-2 department",
+      "actor": "U-152",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "p0 scope-gap confirmation",
+      "actor": "U-152",
+      "status": "PASS",
+      "readback": "0"
+    },
+    {
+      "step": "A-13 U-140 legal_entity scope",
+      "actor": "U-152",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-13 U-140 site scope",
+      "actor": "U-152",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-13 U-121 legal_entity scope",
+      "actor": "U-152",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-13 U-121 site scope",
+      "actor": "U-152",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-13 U-112 legal_entity scope",
+      "actor": "U-152",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-13 U-112 department scope",
+      "actor": "U-152",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-13 U-133 legal_entity scope",
+      "actor": "U-152",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-13 U-133 site scope",
+      "actor": "U-152",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-13 U-104 legal_entity scope",
+      "actor": "U-152",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-13 U-104 site scope",
+      "actor": "U-152",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-5 job title PH-JT-01",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-5 job title PH-JT-02",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-5 job title PH-JT-03",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-5 job title PH-JT-04",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-5 job title PH-JT-05",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-5 job title PH-JT-06",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-5 job title PH-JT-07",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-5 job title PH-JT-08",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-5 job title PH-JT-09",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-6 bank PH-BANK-HOUSING",
+      "actor": "U-152",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-6 bank PH-BANK-ARABI",
+      "actor": "U-152",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-6 bank PH-BANK-ARABIC",
+      "actor": "U-152",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-7 ANNUAL complete tier schedule",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1 type; 1 tiers"
+    },
+    {
+      "step": "A-7 SICK complete tier schedule",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1 type; 3 tiers"
+    },
+    {
+      "step": "A-11 PHOSPHATE profile activation",
+      "actor": "U-152",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-21 OT-01 reason",
+      "actor": "U-152",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-6 negative settlement category C16",
+      "actor": "U-152",
+      "status": "PASS",
+      "readback": "-1"
+    },
+    {
+      "step": "A-18 U-171b linked and scoped",
+      "actor": "U-152",
+      "status": "PASS",
+      "readback": "{\"active\" : 1, \"link\" : 1, \"scope\" : 1}"
+    },
+    {
+      "step": "A-14 client chain has active linked client representative; no PD-714",
+      "actor": "U-152",
+      "status": "PASS",
+      "readback": "stations=4; warning=absent"
+    },
+    {
+      "step": "R-1 shift DY",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "R-1 shift NG",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "R-1 shift HM",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "R-1 shift HP",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "R-1 shift D8",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "R-2 cycle B1",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "R-2 cycle B2",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "R-2 cycle B3",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "R-2 cycle A1",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "R-2 cycle M",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "R-2 cycle F",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "R-2 cycle T",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "R-2 cycle KK",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "R-2 cycle MM",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "R-2 July roster B1-2026-07",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "R-2 July roster B2-2026-07",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "R-2 July roster B3-2026-07",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "R-2 July roster A1-2026-07",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "R-2 July roster M-2026-07",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "R-2 July roster F-2026-07",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "R-2 July roster T-2026-07",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "R-2 July roster KK-2026-07",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "R-2 July roster MM-2026-07",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-15 device BRMC225360022",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "A-15 device BRMC220860113",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-7 alias E04 person",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-3 contract E04",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-2 social security E04",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-2 cash disbursement E04",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-2 hire date E04",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "2026-07-01"
+    },
+    {
+      "step": "R-5 July pattern E04",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-7 alias E05 person",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-3 contract E05",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-2 social security E05",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-2 bank disbursement deferred E05",
+      "actor": "U-133",
+      "status": "SKIP",
+      "readback": "source names bank channel but supplies no IBAN; no bank account was invented"
+    },
+    {
+      "step": "E-2 hire date E05",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "2026-07-01"
+    },
+    {
+      "step": "R-5 July pattern E05",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-7 alias E12 person",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-3 contract E12",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-2 social security E12",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-2 bank disbursement deferred E12",
+      "actor": "U-133",
+      "status": "SKIP",
+      "readback": "source names bank channel but supplies no IBAN; no bank account was invented"
+    },
+    {
+      "step": "E-2 hire date E12",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "2026-07-01"
+    },
+    {
+      "step": "R-5 July pattern E12",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-7 alias E16 person",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-3 contract E16",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-2 social security E16",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-2 cash disbursement E16",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-2 hire date E16",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "2026-07-01"
+    },
+    {
+      "step": "R-5 July pattern E16",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-7 alias E18 person",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-3 contract E18",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-2 social security E18",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-2 bank disbursement deferred E18",
+      "actor": "U-133",
+      "status": "SKIP",
+      "readback": "source names bank channel but supplies no IBAN; no bank account was invented"
+    },
+    {
+      "step": "E-2 hire date E18",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "2026-06-30"
+    },
+    {
+      "step": "R-5 July pattern E18",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-7 alias E20 person",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-3 contract E20",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-2 social security E20",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-2 bank disbursement deferred E20",
+      "actor": "U-133",
+      "status": "SKIP",
+      "readback": "source names bank channel but supplies no IBAN; no bank account was invented"
+    },
+    {
+      "step": "E-2 hire date E20",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "2026-06-30"
+    },
+    {
+      "step": "R-5 July pattern E20",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-7 alias E25 person",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-3 contract E25",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-2 social security E25",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-2 cash disbursement E25",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-3 personal allowance E25",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-2 hire date E25",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "2026-06-30"
+    },
+    {
+      "step": "R-5 July pattern E25",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-7 alias E27 person",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-3 contract E27",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-2 social security E27",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-2 bank disbursement deferred E27",
+      "actor": "U-133",
+      "status": "SKIP",
+      "readback": "source names bank channel but supplies no IBAN; no bank account was invented"
+    },
+    {
+      "step": "E-2 hire date E27",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "2026-07-01"
+    },
+    {
+      "step": "R-5 July pattern E27",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-7 alias E37 person",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-3 contract E37",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-2 social security E37",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-2 bank disbursement deferred E37",
+      "actor": "U-133",
+      "status": "SKIP",
+      "readback": "source names bank channel but supplies no IBAN; no bank account was invented"
+    },
+    {
+      "step": "E-2 hire date E37",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "2026-07-01"
+    },
+    {
+      "step": "R-5 July pattern E37",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-7 alias E39 person",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-3 contract E39",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-2 social security E39",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-2 bank disbursement deferred E39",
+      "actor": "U-133",
+      "status": "SKIP",
+      "readback": "source names bank channel but supplies no IBAN; no bank account was invented"
+    },
+    {
+      "step": "E-2 hire date E39",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "2026-06-30"
+    },
+    {
+      "step": "R-5 July pattern E39",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-7 alias E40 person",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-3 contract E40",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-2 social security E40",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-2 cash disbursement E40",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-3 personal allowance E40",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-2 hire date E40",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "2026-07-01"
+    },
+    {
+      "step": "R-5 July pattern E40",
+      "actor": "U-140",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 opening batch",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 opening plan E18 leave_balance",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 opening plan E18 leave_balance",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 opening plan E20 leave_balance",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 opening plan E20 leave_balance",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 opening plan E25 leave_balance",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 opening plan E25 leave_balance",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 opening plan E39 leave_balance",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 opening plan E39 leave_balance",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 opening plan E18 hire_date",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 opening plan E20 hire_date",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 opening plan E25 hire_date",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 opening plan E39 hire_date",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 opening plan E40 hire_date",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 E40 advance schedule amounts",
+      "actor": "U-133",
+      "status": "PASS",
+      "readback": "[\"300.0000\", \"300.0000\", \"400.0000\", \"400.0000\", \"200.0000\", \"400.0000\", \"400.0000\", \"400.0000\", \"200.0000\"]"
+    },
+    {
+      "step": "E-9 verified opening plan E18",
+      "actor": "U-104",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 verified opening plan E18",
+      "actor": "U-104",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 verified opening plan E20",
+      "actor": "U-104",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 verified opening plan E20",
+      "actor": "U-104",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 verified opening plan E25",
+      "actor": "U-104",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 verified opening plan E25",
+      "actor": "U-104",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 verified opening plan E39",
+      "actor": "U-104",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 verified opening plan E39",
+      "actor": "U-104",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 verified opening plan E18",
+      "actor": "U-104",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 verified opening plan E20",
+      "actor": "U-104",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 verified opening plan E25",
+      "actor": "U-104",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 verified opening plan E39",
+      "actor": "U-104",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 verified opening plan E40",
+      "actor": "U-104",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 verified opening plan E40",
+      "actor": "U-104",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 opening control totals stored",
+      "actor": "U-104",
+      "status": "PASS",
+      "readback": "12"
+    },
+    {
+      "step": "E-9 opening control totals matched",
+      "actor": "U-104",
+      "status": "PASS",
+      "readback": "12"
+    },
+    {
+      "step": "E-9 opening batch reconciled",
+      "actor": "U-104",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "E-9 opening batch posted",
+      "actor": "U-104",
+      "status": "PASS",
+      "readback": "1"
+    },
+    {
+      "step": "Run-02 setup world final count readback",
+      "actor": "setup",
+      "status": "PASS",
+      "readback": "{\"persons\":11,\"contracts\":11,\"patterns\":11,\"scopes\":10,\"workflowReasons\":7,\"leaveTiers\":4,\"openings\":14}"
+    }
+  ]
+}

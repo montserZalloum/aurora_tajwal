@@ -1,0 +1,19 @@
+
+ RUN  v4.1.11 /Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/api
+
+[test-db] 8 worker databases tajwal_test_r02code_w1…w8 (from template) in 544 ms
+ ✓ test/gates/p5/leave-tiers-conditional.spec.ts > gate p5 · leave-tiers-conditional: sick day 20 is conditional, never unconditional 100 % > A-7 refuses an empty schedule and completeness points legacy empty schedules to A-7 162ms
+ ✓ test/gates/p5/leave-tiers-conditional.spec.ts > gate p5 · leave-tiers-conditional: sick day 20 is conditional, never unconditional 100 % > creates an intentionally unpaid leave type with a single 0.00% tier and returns that saved tier 153ms
+ ✓ test/gates/p5/leave-tiers-conditional.spec.ts > gate p5 · leave-tiers-conditional: sick day 20 is conditional, never unconditional 100 % > P-5 refuses an old leave type with no live tiers before it writes an approval 7625ms
+ ✓ test/gates/p5/leave-tiers-conditional.spec.ts > gate p5 · leave-tiers-conditional: sick day 20 is conditional, never unconditional 100 % > an explicit 0% tier remains a valid intentionally unpaid leave policy 7690ms
+ ✓ test/gates/p5/leave-tiers-conditional.spec.ts > gate p5 · leave-tiers-conditional: sick day 20 is conditional, never unconditional 100 % > a normal paid annual leave tier still snapshots 100% 8024ms
+ ✓ test/gates/p5/leave-tiers-conditional.spec.ts > gate p5 · leave-tiers-conditional: sick day 20 is conditional, never unconditional 100 % > an existing approved request cannot be cancelled, rejected or re-approved; its saved snapshot stays intact 7661ms
+ ✓ test/gates/p5/leave-tiers-conditional.spec.ts > gate p5 · leave-tiers-conditional: sick day 20 is conditional, never unconditional 100 % > day 20 with NO hospitalisation evidence pays 0 % (not 100 %) 8164ms
+ ✓ test/gates/p5/leave-tiers-conditional.spec.ts > gate p5 · leave-tiers-conditional: sick day 20 is conditional, never unconditional 100 % > day 20 WITH hospitalisation evidence pays 100 % 7778ms
+ ✓ test/gates/p5/leave-tiers-conditional.spec.ts > gate p5 · leave-tiers-conditional: sick day 20 is conditional, never unconditional 100 % > day 20 BY medical committee pays 50 % 8236ms
+ ✓ test/gates/p5/leave-tiers-conditional.spec.ts > gate p5 · leave-tiers-conditional: sick day 20 is conditional, never unconditional 100 % > an evidence-requiring condition with NO document is refused 422 (PD-372) 8176ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  19:57:56
+   Duration  68.64s (transform 3.20s, setup 266ms, import 3.94s, tests 63.76s, environment 0ms)

@@ -1,0 +1,12 @@
+
+ RUN  v4.1.11 /Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/api
+
+[test-db] 8 worker databases tajwal_test_r02code_delta1_w1…w8 (from template) in 632 ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  21:20:18
+   Duration  24.69s (transform 4.75s, setup 318ms, import 6.36s, tests 17.23s, environment 0ms)
+
+
+EXIT_CODE=0

@@ -61,3 +61,8 @@ qa/phosphate-coverage-runs/**/*.zip
 qa/phosphate-coverage-runs/**/*.png
 qa/full-lifecycle-runs/2026-10-03-run-04/auth/
 qa/phosphate-coverage-runs/*/auth/
+
+# qa/coverage: screenshots are committed; Playwright traces and login sessions stay local
+qa/coverage/**/*.zip
+qa/coverage/**/auth/
+!qa/coverage/**/*.png

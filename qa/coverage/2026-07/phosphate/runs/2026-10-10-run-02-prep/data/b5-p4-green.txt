@@ -1,0 +1,9 @@
+
+ RUN  v2.1.9 /Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/app
+
+ ✓ test/pages/p04-group-slip-lines.spec.ts (10 tests) 16ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  20:53:55
+   Duration  640ms (transform 29ms, setup 33ms, collect 12ms, tests 16ms, environment 320ms, prepare 92ms)

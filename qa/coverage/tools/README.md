@@ -1,0 +1,32 @@
+# Shared coverage tools
+
+Scripts here serve every client-month. Write a tool once, here; a run folder keeps only run-specific scripts.
+Python needs a venv with openpyxl (no system python has it): `tajwal-qa-work/venv-phos` works.
+
+| Tool | Status | Purpose |
+|---|---|---|
+| workbook reader — SALARY/الدوام family | to write (generalise `docs/self-learning/tools/build_phosphate_reference.py`) | Phosphate, Tadamon, JPMC & Shadeeh, Cementra, Cementra Other, GAS, Golden, Maint share the `SALARY` + `الدوام` (+ `Friday`/`Annual`/`Sick`/`سلف`/`خصومات`) layout. One reader with per-workbook column maps, producing `<month>/<client>/reference/employees.json` and a formula self-check. |
+| workbook reader — AMCO | to write | One sheet, three rows per person (`Regular`, `OT`, `OT Holiday`). |
+| workbook reader — Shutdown | to write | `DATA`, `All (Salary)`, `المباشرات`, two advance sheets. |
+| synthetic punch generator | to write | Daily hours → punch file. Rules below. |
+| compare | to write (generalise run-01's `compare/compare.py`) | System payslips vs reference, per line, with the classification columns. |
+
+## Synthetic punch rules
+
+Generated punches stand in for a device export the client will not provide. They must be plain and
+traceable, not realistic:
+
+1. **Format:** the layout of `docs/files-sent-from-them/Transaction_July_2026.xlsx` (BioTime export:
+   per-employee header line, then `Date`, `Time`, `Punch State`, …, `Device Name`), so it goes through the
+   normal import screen (T-5, `biotime-export.parser.ts`). Confirm with a 2-person file before generating all.
+2. **Start time** = the start of the shift the employee's pattern gives that day (from the workbook's
+   `WORK` code → the pattern set up for the site). Write the code → shift-start table into
+   `<client>/punches/README.md`.
+3. **Out** = In + that day's hours; crosses midnight when the shift does. 0 or blank hours → no punches.
+4. **Double days** (e.g. 16 h): one continuous pair unless the workbook or roster shows two separate shifts;
+   state the choice per client.
+5. **No invented noise** — no missed punches, no jitter. Device-behaviour situations (K-101…K-106) are N-E.
+6. File name contains `SYNTHETIC`; a `manifest.json` next to it records the source workbook, sheet, the
+   code → start table, and the generator's git revision.
+7. A difference that depends only on the chosen clock times (e.g. night premium, which day an overtime
+   hour falls on) is classified `uncertain (synthetic times)`, never `product`.

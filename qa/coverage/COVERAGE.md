@@ -1,0 +1,33 @@
+# Coverage index
+
+One row per client-month. Update the row in the same commit as the run.
+Status: NOT STARTED → IN PROGRESS → DONE (a REPORT exists) → RETESTED (after fixes).
+Verdicts are per case: COVERED / PARTIAL / GAP / NOT_EXERCISED.
+
+| Month | Client | Workbook (`docs/files-sent-from-them/`) | People | Punches | Status | Latest run | COV / PART / GAP / N-E | New K-ids | Notes |
+|---|---|---|---|---|---|---|---|---|---|
+| 2026-07 | [phosphate](2026-07/phosphate/source.md) | `Phosphate_Salary_7_2026.xlsx` | 40 | **REAL** (`Transaction_July_2026.xlsx`) | DONE, rerun prepared | [run-01](2026-07/phosphate/runs/2026-10-04-run-01/REPORT.md) | 12 / 9 / 4 / 1 | K-001…K-028 | Retests: [fix-retest-01](2026-07/phosphate/runs/2026-10-06-fix-retest-01/REPORT.md), [oc-s2](2026-07/phosphate/runs/2026-10-07-oc-s2/REPORT.md). Rerun prepared: [run-02-prep](2026-07/phosphate/runs/2026-10-10-run-02-prep/PREP.md) (GO from snapshot `tajwal_qa_phos_run02_setup`). E20 reproduction still at `qa/phosphate-coverage-runs/2026-10-09-e20-july/` (untracked, unreviewed). |
+| 2026-07 | [amco](2026-07/amco/source.md) | `AMCO Housekeeping 7-2026.xlsx` (+ `.pdf`) | ~52 | SYNTHETIC | NOT STARTED | — | — | — | Different layout: Regular / OT / OT Holiday rows per person. Suggested next. |
+| 2026-07 | [tadamon](2026-07/tadamon/source.md) | `Tadamon_Salary 7 2026.xlsx` | ~36 | SYNTHETIC | NOT STARTED | — | — | — | Has `SITE` and `البدلات` sheets. |
+| 2026-07 | [jpmc-shadeeh](2026-07/jpmc-shadeeh/source.md) | `JPMC & Shadeeh Salary_7_2026.xlsx` | ~27 | SYNTHETIC | NOT STARTED | — | — | — | Has a `Roster` sheet. |
+| 2026-07 | [cementra-other](2026-07/cementra-other/source.md) | `Cementra Other Salary_7_2026.xlsx` | ~20 | SYNTHETIC | NOT STARTED | — | — | — | Same client also in 2026-05. |
+| 2026-05 | [cementra](2026-05/cementra/source.md) | `Cementra Salary_5_2026.xlsx` | ~61 | SYNTHETIC | NOT STARTED | — | — | — | 16-hour days (double shifts) common. |
+| 2026-05 | [cementra-other](2026-05/cementra-other/source.md) | `Cementra Other Salary_5_2026.xlsx` | ~12 | SYNTHETIC | NOT STARTED | — | — | — | |
+| 2026-05 | [gas](2026-05/gas/source.md) | `GAS_Salary_5_2026.xlsx` | ~17 | SYNTHETIC | NOT STARTED | — | — | — | |
+| 2026-05 | [golden](2026-05/golden/source.md) | `Golden Salry_5_2026.xlsx` | ~14 | SYNTHETIC | NOT STARTED | — | — | — | Separate `Annual`, `SICK`, `الخصمات` sheets. |
+| 2026-05 | [maint](2026-05/maint/source.md) | `Maint_Salary_5_2026.xlsx` | ~42 | SYNTHETIC | NOT STARTED | — | — | — | Extra sheet `May 2026 MHD Maint. MP (2)`. Earlier lifecycle runs used Maint May (`qa/full-lifecycle-runs/`). |
+| 2026-04_05 | [shutdown](2026-04_05/shutdown/source.md) | `Shutdown Salray 4_5 2026.xlsx` | ~456 | SYNTHETIC | NOT STARTED | — | — | — | Shutdown project spanning April–May; different layout (`DATA`, `المباشرات`, `All (Salary)`, two advance sheets). Largest file. |
+
+People counts marked ~ are rows in the attendance sheet, not yet reconciled with the salary sheet.
+
+## Other source files
+
+- `FILO_20260815-101013.xls` — a real first-in/last-out export, ITI Contractors – MH Maintenance,
+  14–15 Aug 2026 only. Matches no salary month; usable only to test the FILO import path.
+- `roster (1).xlsx` — a roster sheet (11 rows); same shape as Phosphate's `Roster` sheet.
+- `old hr system.docx` — the client's previous system description.
+
+## Totals
+
+11 client-months · 1 done (REAL punches) · 10 not started (SYNTHETIC punches).
+Gaps (11 Oct, Phosphate only): 39 — 18 fixed and verified, 7 fixed not yet re-verified, 4 open, 5 owner rulings, 5 client inputs. See [GAPS.md](GAPS.md). Situations: see [CASE-CATALOGUE.md](CASE-CATALOGUE.md).

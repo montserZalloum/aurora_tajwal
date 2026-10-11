@@ -1,0 +1,16 @@
+
+ RUN  v2.1.9 /Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/app
+
+ ✓ test/pages/p04-group-slip-lines.spec.ts (10 tests) 18ms
+ ✓ test/pages/segment-rows-clock.spec.ts (3 tests) 15ms
+ ✓ test/pages/t02-segment-cell-clock.spec.tsx (1 test) 29ms
+(node:76278) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ test/pages/a07.spec.tsx (7 tests) 528ms
+ ✓ test/pages/p07.spec.tsx (5 tests) 647ms
+ ✓ test/pages/t16.spec.tsx (23 tests) 1764ms
+
+ Test Files  6 passed (6)
+      Tests  49 passed (49)
+   Start at  20:51:08
+   Duration  4.57s (transform 1.11s, setup 474ms, collect 3.74s, tests 3.00s, environment 5.63s, prepare 388ms)

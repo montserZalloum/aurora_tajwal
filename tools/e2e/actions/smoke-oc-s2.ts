@@ -12,7 +12,7 @@ import * as t16 from './t16.js'
 
 type Token = 't2-out-of-roster' | 't16-returned-segment-edit'
 
-const RUN01 = '/Users/montaser/projects/corex-customers/tajwal/qa/phosphate-coverage-runs/2026-10-04-run-01'
+const RUN01 = '/Users/montaser/projects/corex-customers/tajwal/qa/coverage/2026-07/phosphate/runs/2026-10-04-run-01'
 const COHORT = `${RUN01}/calc/ui-cohort.json`
 const INVENTORY = '/Users/montaser/projects/corex-customers/tajwal/docs/self-learning/cohorts/phosphate-2026-07/inventory.yaml'
 
