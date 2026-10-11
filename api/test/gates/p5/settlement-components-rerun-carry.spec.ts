@@ -331,6 +331,7 @@ describe('p5 gate · unfrozen P-7 components carry into a replacement payment ru
     await createSettlementComponentService().update(carried!.id, {
       settlement_category_id: negativeCategory,
       amount: '-102.0000',
+      target_period: P5_PERIOD_MAY,
       reason: 'Corrected to the C16 amount',
     }, CTX)
     const rerun = await createPayrollRunService().start({
