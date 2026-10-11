@@ -113,6 +113,8 @@ notification(id, legal_entity_id, recipient_user_id, kind, severity, title_ar, b
 
 ### 2.1 Chain resolution
 
+> **Superseded by PD-720 (10 Oct 2026):** chains may be set per department, site or client; the most specific valid chain governs (no fallback past an invalid one). See `docs/plans/attendance-chain-scope-override.md`. The paragraph below is the phase-6 rule as built.
+
 For an attendance sheet, resolve the single `approval_chain` whose client scope equals the sheet client's id and whose half-open validity range contains the sheet date. Department, work-package, site and legal-entity fallback chains do not apply. Overlapping client chain dates are rejected by the database exclusion constraint. A missing chain is a configuration blocker and signing is refused with `ApprovalChainMissing`.
 
 A chain has an origin `preparer` and a final required station. Each station is marked `required`; `allowedNext` walks forward from the sender's station, offers the next station and any following skippable stations, and stops after the first required station. The sender selects exactly one offered destination. A required station cannot be skipped. The instance pins the chain version at sign time; later dated forks serve new sheets only.

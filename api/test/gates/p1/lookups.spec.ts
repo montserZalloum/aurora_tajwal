@@ -195,6 +195,21 @@ describe('A-6 · a bank is a LOOKUP with a SWIFT code (FR-EMP-6, §7-7)', () => 
     expect(rows.length).toBeGreaterThan(0)
     expect(rows.some((row) => row.code === 'JOR')).toBe(true)
   })
+
+  it('refuses a duplicate nationality ISO code (the retained external identifier) with a handled 409', async () => {
+    const service = createLookupService()
+    const rows = await service.list('nationalities')
+    expect(rows.length).toBeGreaterThan(0)
+    const code = rows[0]!.code
+    const duplicate = await refused(() => service.create('nationalities', {
+      code,
+      name_ar: 'اسم جنسية مختلف',
+      name_en: null,
+    }, CTX))
+
+    expect(duplicate.code).toBe(DOMAIN_ERROR_CODES.LookupCodeExists)
+    expect(duplicate.details?.['code']).toBe(code)
+  })
 })
 
 describe('§7-7 · a disbursement profile names a bank_id, never a bank name', () => {

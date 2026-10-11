@@ -39,7 +39,7 @@ import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { withTransaction, type Tx } from '../../platform/db/tx.js'
 import { businessDateStart, humanDate, today } from '../../platform/time.js'
-import { loadStationById, loadStationsForChain } from './chain.service.js'
+import { loadChainRef, loadStationById, loadStationsForChain } from './chain.service.js'
 import type { ActorContext, ApprovalService } from './index.js'
 import { allowedNext } from './state-machine.js'
 import { createNotificationRouter } from './notifications.factories.js'
@@ -423,13 +423,31 @@ function stationScopeForSheet(sheet: DailySheetContext): StationScope {
   }
 }
 
-function approvalChainMissing(sheet: DailySheetContext): DomainError {
+/**
+ * The sheet cannot be signed: its department has no effective chain on the sheet date
+ * (`missing`), or the effective chain is invalid (`invalid`, PD-720: never a fallback).
+ */
+function approvalChainMissing(
+  sheet: DailySheetContext,
+  cause: { reason: 'missing' | 'invalid'; chainId?: string; scopeKind?: string },
+): DomainError {
   return new DomainError({
     code: DOMAIN_ERROR_CODES.ApprovalChainMissing,
     status: 409,
-    messageAr: `لا توجد سلسلة اعتماد سارية لعميل «${sheet.client_name_ar}» بتاريخ هذا الكشف — تُضبط من «سلاسل الاعتماد» (A-14)`,
-    messageEn: `no valid approval chain for client ${sheet.client_id} on ${sheet.sheet_date}`,
-    details: { client_id: sheet.client_id, daily_sheet_id: sheet.id, sheet_date: sheet.sheet_date },
+    messageAr: cause.reason === 'missing'
+      ? `لا توجد سلسلة اعتماد سارية لقسم «${sheet.department_name_ar}» (موقع «${sheet.site_name_ar}»، عميل «${sheet.client_name_ar}») بتاريخ هذا الكشف — تُضبط من شاشة «سلاسل الاعتماد»`
+      : `سلسلة الاعتماد المطبّقة على قسم «${sheet.department_name_ar}» غير صالحة بتاريخ هذا الكشف — تُراجع من شاشة «سلاسل الاعتماد»`,
+    messageEn: `no valid approval chain for department ${sheet.department_id} on ${sheet.sheet_date} (${cause.reason})`,
+    details: {
+      reason: cause.reason,
+      department_id: sheet.department_id,
+      site_id: sheet.site_id,
+      client_id: sheet.client_id,
+      daily_sheet_id: sheet.id,
+      sheet_date: sheet.sheet_date,
+      chain_id: cause.chainId ?? null,
+      scope_kind: cause.scopeKind ?? null,
+    },
   })
 }
 
@@ -1624,22 +1642,20 @@ export function createPgApprovalService(): ApprovalService {
           })
         }
 
-        let resolved: { chain: { id: string }; stations: ApprovalStationRow[] }
+        let resolved: { chain: { id: string; scope_kind: string }; stations: ApprovalStationRow[] }
         try {
           resolved = await createChainService().resolve(
             {
               legalEntityId: sheet.legal_entity_id,
               departmentId: sheet.department_id,
-              siteId: sheet.site_id,
-              clientId: sheet.client_id,
               entryDate: sheet.sheet_date,
             },
             t,
-            true,
           )
         } catch (error) {
           if (error instanceof DomainError && error.code === DOMAIN_ERROR_CODES.ChainNotResolved) {
-            throw approvalChainMissing(sheet)
+            const details = error.details as { reason: 'missing' | 'invalid'; chain_id?: string; scope_kind?: string }
+            throw approvalChainMissing(sheet, { reason: details.reason, chainId: details.chain_id, scopeKind: details.scope_kind })
           }
           throw error
         }
@@ -1648,7 +1664,7 @@ export function createPgApprovalService(): ApprovalService {
         const preparer = stations[0]
         const final = stations.at(-1)
         if (!preparer || preparer.station_kind !== 'preparer' || !preparer.required || !final?.required) {
-          throw approvalChainMissing(sheet)
+          throw approvalChainMissing(sheet, { reason: 'invalid', chainId: resolved.chain.id, scopeKind: resolved.chain.scope_kind })
         }
         const actor = await dailySheetPreparerContext(sheet, by)
         await assertStationAuthorization(t, actor, preparer.role_id, preparer.id, stationScopeForSheet(sheet))
@@ -1813,7 +1829,10 @@ export function createPgApprovalService(): ApprovalService {
         let submittedBy: string | null = null
         let submittedByName: string | null = null
         let stations: ApprovalStationRow[] = []
-        let chainUnavailable = false
+        // The effective chain of an open sheet with no live instance (PD-720 §5): resolved, or named
+        // by its invalid refusal. Null when no level has a chain.
+        let effectiveChainId: string | null = null
+        let invalidChainId: string | null = null
         if (instance) {
           let currentPathActionId: string | null = null
           path = await loadApprovalPath(tx, instance.id)
@@ -1981,16 +2000,24 @@ export function createPgApprovalService(): ApprovalService {
                 after: changeSnapshot(row.after),
               })),
             }))
-        } else if (sheet.status === 'open' && actor.realm === 'staff') {
+        }
+        // A superseded latest instance is not live (its sheet was reopened with no valid chain, and
+        // the cycle's path and events are history only). The route then answers for today's effective
+        // chain, exactly as for an open sheet with no instance (PD-720 §2, F-11).
+        if (instance?.state === 'superseded') {
+          stations = []
+          chainStations = []
+          routeOptions = []
+          allowed = []
+        }
+        if ((!instance || instance.state === 'superseded') && sheet.status === 'open' && actor.realm === 'staff') {
           try {
             const resolved = await createChainService().resolve({
               legalEntityId: sheet.legal_entity_id,
               departmentId: sheet.department_id,
-              siteId: sheet.site_id,
-              clientId: sheet.client_id,
-              workPackageId: null,
               entryDate: sheet.sheet_date,
-            }, tx, true)
+            }, tx)
+            effectiveChainId = resolved.chain.id
             stations = resolved.stations
             chainStations = await loadApprovalPathStations(tx, resolved.chain.id)
             const origin = stations.find((station) => station.station_kind === 'preparer')
@@ -2000,12 +2027,16 @@ export function createPgApprovalService(): ApprovalService {
             }
           } catch (error) {
             if (!(error instanceof DomainError) || error.code !== DOMAIN_ERROR_CODES.ChainNotResolved) throw error
-            chainUnavailable = true
+            const refusedChainId = error.details?.['chain_id']
+            if (error.details?.['reason'] === 'invalid' && typeof refusedChainId === 'string') invalidChainId = refusedChainId
           }
         }
-        const state: DailySheetApprovalResponse['state'] = instance
-          ? instance.state === 'superseded' ? 'no_chain' : instance.state
-          : chainUnavailable || sheet.status !== 'open' ? 'no_chain' : 'unsigned'
+        const liveInstance = instance?.state === 'superseded' ? undefined : instance
+        // With no live instance the sheet is `unsigned` only when a valid effective chain resolves; a
+        // refused or absent chain keeps `no_chain`, so the sign action is not offered.
+        const state: DailySheetApprovalResponse['state'] = liveInstance && liveInstance.state !== 'superseded'
+          ? liveInstance.state
+          : effectiveChainId !== null && sheet.status === 'open' ? 'unsigned' : 'no_chain'
         // PD-673 R1: the sheet's per-worker segments, ONE batched read for the whole sheet.
         // They are read HERE, beside the snapshot, and never inside `loadDailySheetSnapshots`
         // — those rows feed `buildSheetFingerprint`, so a new field on them would change the
@@ -2066,6 +2097,13 @@ export function createPgApprovalService(): ApprovalService {
             },
           },
         )
+        // PD-720 §2: a live instance is described by its pinned chain, and an open sheet with no live
+        // instance by today's effective chain for its date (a superseded instance counts as no instance).
+        const chainId = liveInstance ? liveInstance.chain_id : effectiveChainId ?? invalidChainId
+        const chainStatus: DailySheetApprovalResponse['chain_status'] = liveInstance
+          ? 'available'
+          : effectiveChainId !== null ? 'available' : invalidChainId !== null ? 'invalid' : 'missing'
+        const chainRef = chainId === null ? undefined : await loadChainRef(tx, sheet.legal_entity_id, chainId)
         return {
           daily_sheet_id: sheet.id,
           legal_entity_id: sheet.legal_entity_id,
@@ -2080,8 +2118,11 @@ export function createPgApprovalService(): ApprovalService {
           instance_id: instance?.id ?? null,
           cycle: instance?.cycle ?? null,
           state,
-          chain_status: instance?.state === 'superseded' ? 'missing' : instance || chainStations.length > 0 ? 'available' : 'missing',
-          chain_id: instance?.chain_id ?? (chainStations.length > 0 ? stations[0]?.chain_id ?? null : null),
+          chain_status: chainStatus,
+          chain_id: chainId,
+          chain_scope_kind: chainRef?.scope_kind ?? null,
+          chain_name_ar: chainRef?.name_ar ?? null,
+          chain_scope_name_ar: chainRef?.scope_name_ar ?? null,
           chain_stations: chainStations,
           unstaffed_client_station_ids: unstaffedClientStations,
           current_station_id: instance?.current_station_id ?? null,

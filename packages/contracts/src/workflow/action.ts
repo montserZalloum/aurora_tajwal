@@ -1,10 +1,10 @@
 import { z } from 'zod'
-import { dateString, id } from '../common.js'
+import { dateString, id, nameAr } from '../common.js'
 import { pageQuerySchema } from '../pagination.js'
 import { instantString } from '../attendance/enums.js'
 import { attendanceSegmentSchema } from '../attendance/segment.js'
 import { approvalStationRowSchema } from './chain.js'
-import { approvalDecision, approvalSubjectKind, subjectFlag } from './enums.js'
+import { approvalDecision, approvalSubjectKind, chainScopeKind, subjectFlag } from './enums.js'
 
 /**
  * The station queue and the one-subject act/reject path (spec §2.2, §2.4, §2.8; C-1's
@@ -288,8 +288,14 @@ export const dailySheetApprovalResponseSchema = z.strictObject({
   instance_id: id.nullable(),
   cycle: nonNegativeInt.nullable(),
   state: z.enum(['unsigned', 'no_chain', 'at_station', 'returned', 'completed']),
-  chain_status: z.enum(['available', 'missing']),
+  /** Which chain the fields below describe: the pinned chain of a live instance, else the
+   *  effective chain for the sheet date of an open sheet (PD-720 §2). `invalid` names an effective
+   *  chain that fails the §6.3 rules, so the sheet is blocked rather than routed to a fallback. */
+  chain_status: z.enum(['available', 'missing', 'invalid']),
   chain_id: id.nullable(),
+  chain_scope_kind: chainScopeKind.nullable(),
+  chain_name_ar: nameAr.nullable(),
+  chain_scope_name_ar: nameAr.nullable(),
   chain_stations: z.array(approvalPathStationSchema),
   /** Client-rep stations with no eligible linked external holder for this sheet's scope. */
   unstaffed_client_station_ids: z.array(id).optional(),

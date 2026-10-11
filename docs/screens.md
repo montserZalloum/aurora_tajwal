@@ -51,7 +51,7 @@ Three cross-cutting constraints apply to all of them:
 | A-11 | Site profiles | Desktop | P0 | Four shipped profiles; clone-and-adjust (§4.4 guardrail 4) |
 | A-12 | Configuration completeness | Desktop | P0 | Gaps, ambiguities, missing defaults, premium-inversion failures — each linked to its editor; **blocking** (§4.6) |
 | A-13 | Users, roles, scopes, field visibility | Desktop | P1 | Role matrix, data scope, per-field visibility (§4.9) |
-| A-14 | Approval chains | Desktop | P6 | One ordered, dated chain per client shared by its departments; required/skippable stations, preparer/final validation, approver pools and station SLAs; coverage panel «عملاء بلا سلسلة سارية» |
+| A-14 | Approval chains | Desktop | P6 | Per client: a default client chain plus optional site and department chains (PD-720; a more specific chain replaces the inherited one completely). Inheritance tree with badges «تتبع سلسلة العميل», «تتبع سلسلة الموقع», «سلسلة خاصة بالموقع», «سلسلة خاصة بالقسم»; actions «إنشاء سلسلة خاصة», «إنهاء التخصيص», «حذف السلسلة الخاصة» (only for a chain no approval uses); required/skippable stations, preparer/final validation, approver pools and station SLAs; coverage panel «أقسام بلا سلسلة سارية», one row per department |
 | A-15 | Devices & enrollment | Desktop | P3 | Device registry, serial → site binding, badge assignment source (`FR-ATT-10`) |
 | A-16 | Tags | Desktop | P0 | Tag catalog, what each applies to, current membership (§4.1) |
 | A-17 | Overtime authorisations | Desktop | P3 | Scope (person-day / person-period / contract / department / package), period, hours ceiling, **attached document**, reason, authoriser; outstanding-unauthorised list (`FR-ATT-6`, §5.3.8) |
@@ -98,7 +98,7 @@ The heart of the product.
 | # | Screen | Device | Key content |
 |---|---|---|---|
 | **T-1** | **Monthly attendance grid (employee × day)** | **Dual** | **The most-used screen in the system.** Sticky header, frozen name column, `font-mono` compact cells; semantic tints; manual-adjustment corner mark; source flag per cell; **F2 = enter attendance** (`DS-56`, `DS-57`, `DS-55`). Full spec below |
-| T-2 | Daily department sheet | **Touch** | One department/day sheet; edit/return handling; sign refuses when the client has no valid chain; sender picks one allowed destination with «أرسِل إلى»; actual path, current station, returned edit authority and change diff |
+| T-2 | Daily department sheet | **Touch** | One department/day sheet; edit/return handling; sign refuses when the department has no valid effective chain (no fallback to a higher level); a chain line names the governing chain and its level; sender picks one allowed destination with «أرسِل إلى»; actual path, current station, returned edit authority and change diff |
 | T-16 | Approval inbox | Desktop | Sheet-level queue with «أُعيدت إليك» first, station/date/scope filters, actual route and history; approve to one allowed destination or «إرجاع مع سبب» (mandatory); temporary returned-holder edits, changed-sheet diff, dual/carry-through and common-route batch across valid sheets |
 | T-3 | Weekly department sheet | **Touch** | Same, one week |
 | T-4 | Per-employee month | **Dual** | One person across all contracts; per-contract split visible; selecting a day opens a drawer with that department/day sheet’s approval path and station status («مسار اعتماد الكشف») |

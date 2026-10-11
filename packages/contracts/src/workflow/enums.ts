@@ -16,15 +16,12 @@ import { z } from 'zod'
 
 // ──────────────────────────────────────────────────────── approval chains
 
-/** `approval_chain.scope_kind` (0601). Resolution picks the MOST SPECIFIC match
- *  (department > work_package > site > client > legal_entity) valid on the subject's
- *  entry_date — spec §2.1. */
+/** `approval_chain.scope_kind` (0601, narrowed by 1191 / PD-720). A daily sheet follows the
+ *  most specific chain valid on its date: department > site > client. */
 export const CHAIN_SCOPE_KINDS = [
-  'legal_entity',
   'client',
   'site',
   'department',
-  'work_package',
 ] as const
 export type ChainScopeKind = (typeof CHAIN_SCOPE_KINDS)[number]
 

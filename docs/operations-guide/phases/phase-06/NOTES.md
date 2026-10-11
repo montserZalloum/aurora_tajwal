@@ -9,11 +9,11 @@
 
 ## Rules carried into the lessons
 
-- An approval subject is one daily sheet for one department and date. A chain is dated and client-scoped; required stations cannot be skipped, optional intermediate stations may be skipped, and the sender chooses one allowed forward destination.
+- An approval subject is one daily sheet for one department and date. A chain is dated and set at client, site or department level; the most specific valid one governs each department-day (PD-720); required stations cannot be skipped, optional intermediate stations may be skipped, and the sender chooses one allowed forward destination.
 - The engine stores the actual path. A rejection requires a reason and returns exactly one step along that path. External/client actors may approve or reject but do not edit. A returned internal holder receives temporary additive edit authority.
 - If the same eligible person owns consecutive stations, one approval carries through those stations and is recorded for each. Dual approval requires two distinct people. The UI also exposes rotating mode, but assignment/rotation policy is not resolvable from the UI and API; see Q-66.
 - A change while a sheet is waiting remains at its current station with a visible change marker. A change after full approval invalidates the completed fingerprint and restarts approval from the preparer. Payroll and billing recheck their source fingerprints.
-- Every client needs a valid chain, which may be internal-only. Missing coverage refuses T-2 signing; a newly configured chain does not backfill signed legacy sheets. The project decision is no legacy approval migration (PD-660).
+- Every active department needs a valid effective chain, which may be internal-only; an invalid one never falls back (PD-720). Missing coverage refuses T-2 signing; a newly configured chain does not backfill signed legacy sheets. The project decision is no legacy approval migration (PD-660).
 - Payroll: full-chain completion gates payment-run start, freeze, and close. Audit/post-audit calculations and previews remain available; settlement comes only from a frozen payment-version run (PD-656 / plan §10).
 - Billing: full-chain completion gates billable source lines, invoice preview, and issue; no override (PD-657 / plan §11). Billing pages in this checkout are demo screens (Q-64), so this lesson states the product gate rather than a live billing walkthrough.
 

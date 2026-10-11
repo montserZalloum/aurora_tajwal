@@ -227,8 +227,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   function submit() {
     const payload = payloadFor(domain, form)
     if (dialog?.mode === 'edit' && dialog.row) {
-      // `code` is absent from all six UPDATE schemas: it is the stable handle the seeds,
-      // the customer's sheets and every export join on. A bad code is archived, not edited.
+      // Nationality codes are external ISO identifiers and stay fixed on an existing row;
+      // every other lookup is identified by its row id and displayed name.
       const { code: _omitted, ...input } = payload
       update.mutate(
         { id: dialog.row.id, input },
@@ -490,13 +490,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
           {domain.hasNameEn && (
             <Field label="التسمية بالإنجليزية">
-            <Input data-testid={TESTIDS.a6.lookupNameEn} value={form.name_en} onChange={(e) => setForm({ ...form, name_en: e.target.value })} className="ltr text-left" />
+              <Input data-testid={TESTIDS.a6.lookupNameEn} value={form.name_en} onChange={(e) => setForm({ ...form, name_en: e.target.value })} className="ltr text-left" />
             </Field>
           )}
 
           {domain.kind === 'banks' && (
             <Field label="رمز السويفت" hint="ثمانية أو أحد عشر محرفاً — أو اتركه فارغاً لبنك يُصرف بالآيبان وحده">
-              <Input value={form.swift} onChange={(e) => setForm({ ...form, swift: e.target.value })} className="ltr text-left" />
+              <Input data-testid="a6-lookup-swift" value={form.swift} onChange={(e) => setForm({ ...form, swift: e.target.value })} className="ltr text-left" />
             </Field>
           )}
 
@@ -529,7 +529,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
           {domain.kind === 'settlement-categories' && (
             <Field label="اتجاه السطر" required hint="إشارة موجبة تُضاف إلى المخالصة وسالبة تُخصم منها">
-              <Select value={form.sign} onChange={(e) => setForm({ ...form, sign: e.target.value === '-1' ? '-1' : '1' })}>
+              <Select data-testid="a6-create-sign" value={form.sign} onChange={(e) => setForm({ ...form, sign: e.target.value === '-1' ? '-1' : '1' })}>
                 <option value="1">يُضاف</option>
                 <option value="-1">يُخصم</option>
               </Select>

@@ -14,7 +14,7 @@ import { Segmented } from '../../ui/Tabs'
 import { usePersons } from '../../api/identity'
 import { messageOf } from '../../lib/api-errors'
 import { useLookup } from '../../api/lookups'
-import { useAssembledPayslip } from '../../api/payroll'
+import { useAssembledPayslip, usePayrollPeriods } from '../../api/payroll'
 import {
   useCreateSettlementComponent,
   useSettlementComponents,
@@ -67,6 +67,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     page,
     limit,
   })
+  // The periods endpoint defaults to the current month. P-7 permits retroactive
+  // target periods, so use its served data floor to load the full payroll window.
+  const periodsProbeQuery = usePayrollPeriods()
+  const earliestPayrollMonth = periodsProbeQuery.data?.earliest_year_month
+  const periodsQuery = usePayrollPeriods(
+    earliestPayrollMonth && earliestPayrollMonth < currentPeriod()
+      ? { from: earliestPayrollMonth, to: currentPeriod() }
+      : {},
+  )
   const create = useCreateSettlementComponent()
   const update = useUpdateSettlementComponent()
 
@@ -116,7 +125,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   for (const row of [...createdRows, ...wireRows]) byId.set(row.id, row)
   const visible = Array.from(byId.values())
 
-  const periodOptions = Array.from(new Set([currentPeriod(), ...visible.map((r) => r.period)])).sort()
+  const periodOptions = Array.from(new Set([
+    currentPeriod(),
+    ...(periodsQuery.data?.rows ?? periodsProbeQuery.data?.rows ?? []).map((row) => row.year_month),
+    ...visible.map((r) => r.period),
+  ])).sort()
   const positives = componentsQuery.data?.totals?.positive_count ?? 0
   const negatives = componentsQuery.data?.totals?.negative_count ?? 0
   const total = componentsQuery.data?.total_row_count ?? 0
@@ -297,7 +310,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={
           <>
             <Button onClick={() => setOpenNew(false)}>إلغاء</Button>
-            <Button variant="primary" onClick={submitNew} disabled={create.isPending || !effectivePerson || !effectiveCategory || !fReason.trim()}>
+            <Button data-testid="p7-create-submit" variant="primary" onClick={submitNew} disabled={create.isPending || !effectivePerson || !effectiveCategory || !fReason.trim()}>
               حفظ كمسوّدة
             </Button>
           </>
@@ -307,7 +320,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <PersonPicker value={effectivePerson || null} onChange={(next) => setFPerson(next?.id ?? '')} />
         </Field>
         <Field label="الفئة">
-          <Select value={effectiveCategory} onChange={(e) => setFCategory(e.target.value)}>
+          <Select data-testid="p7-category" value={effectiveCategory} onChange={(e) => setFCategory(e.target.value)}>
             {categories.length === 0 && <option value="">— لا فئات —</option>}
             {categories.map((c) => (
               <option key={c.id} value={c.id}>{c.name_ar}</option>
@@ -316,18 +329,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Field>
         <div className="grid grid-cols-3 gap-2">
           <Field label="الإشارة">
-            <Segmented
-              value={fSign}
-              onChange={setFSign}
-              options={[{ value: '+', label: 'إضافة (+)' }, { value: '-', label: 'خصم (−)' }]}
-            />
+            <div data-testid="p7-sign">
+              <Segmented
+                value={fSign}
+                onChange={setFSign}
+                options={[{ value: '+', label: 'إضافة (+)' }, { value: '-', label: 'خصم (−)' }]}
+              />
+            </div>
           </Field>
           <Field label="المبلغ" className="col-span-2" hint="يُرسل كنص عشري موقَّع من أربع خانات (INV-5)">
-            <Input numeric type="number" min={0} step={0.0001} value={fAmount} onChange={(e) => setFAmount(e.target.value)} />
+            <Input data-testid="p7-amount" numeric type="number" min={0} step={0.0001} value={fAmount} onChange={(e) => setFAmount(e.target.value)} />
           </Field>
         </div>
         <Field label="الفترة المستهدفة">
-          <Select value={fPeriod} onChange={(e) => setFPeriod(e.target.value)}>
+          <Select data-testid="p7-target-period" value={fPeriod} onChange={(e) => setFPeriod(e.target.value)}>
             {periodOptions.map((p) => <option key={p} value={p}>{p}</option>)}
           </Select>
         </Field>
@@ -339,7 +354,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             : <span className="text-[11px] text-amber-700">لا قسيمة مُجمَّعة لهذه الفترة — تُحلّ عند الإنشاء</span>}
         />
         <Field label="السبب" required>
-          <Textarea value={fReason} onChange={(e) => setFReason(e.target.value)} placeholder="سبب التسوية…" />
+          <Textarea data-testid="p7-reason" value={fReason} onChange={(e) => setFReason(e.target.value)} placeholder="سبب التسوية…" />
         </Field>
         {create.isError && (
           <Callout tone="red" title="تعذّر إنشاء التسوية">{messageOf(create.error)}</Callout>

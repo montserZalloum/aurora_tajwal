@@ -65,12 +65,21 @@ async function priceItem(options: {
   )
 }
 
+type NoChainDepartment = {
+  department_id: string
+  department_name_ar: string
+  site_name_ar: string
+  client_id: string
+  day_count: number
+}
+
 async function runCounts(runId: string): Promise<{
   records: number
   held: number
   no_rate: number
   approval_incomplete: number
   approval_incomplete_by_reason: Record<string, number>
+  approval_no_chain_departments: NoChainDepartment[]
 }> {
   const { rows } = await ownerPool().query<{ counts: {
     records: number
@@ -78,6 +87,7 @@ async function runCounts(runId: string): Promise<{
     no_rate: number
     approval_incomplete: number
     approval_incomplete_by_reason: Record<string, number>
+    approval_no_chain_departments: NoChainDepartment[]
   } }>(
     'SELECT counts FROM billing_run WHERE id = $1',
     [runId],
@@ -202,6 +212,18 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
     expect(incomplete.records, 'the trace retains the captured source population').toBe(1)
     expect(incomplete.approval_incomplete, 'a captured record is excluded from lines until approval').toBe(1)
     expect(incomplete.approval_incomplete_by_reason).toMatchObject({ no_chain: 1 })
+    // PD-720 §6: the department behind the no_chain count is named, with its client, for the setup link.
+    const { rows: names } = await ownerPool().query<{ department_name_ar: string; site_name_ar: string }>(
+      `SELECT d.name_ar AS department_name_ar, s.name_ar AS site_name_ar
+         FROM department d JOIN site s ON s.id = d.site_id WHERE d.id = $1`,
+      [subject.org.openDepartmentId],
+    )
+    expect(incomplete.approval_no_chain_departments).toEqual([{
+      department_id: subject.org.openDepartmentId,
+      ...names[0],
+      client_id: subject.org.clientId,
+      day_count: 1,
+    }])
 
     await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
     // Simulate a pre-gate approved-but-unclassified record through ownerPool. A live sign now
@@ -297,6 +319,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
       writeCtx(),
     )
     expect((await runCounts(run.run_id)).records).toBe(2)
+    expect((await runCounts(run.run_id)).approval_no_chain_departments, 'a run with no blocked day names no department').toEqual([])
     const { rows: lines } = await ownerPool().query<{ attendance_record_id: string; status: string }>(
       `SELECT attendance_record_id, status FROM billing_line
         WHERE commercial_contract_id = $1 AND source_kind = 'attendance' AND status <> 'void'

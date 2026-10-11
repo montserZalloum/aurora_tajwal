@@ -14,12 +14,12 @@ describe('C · dated client chain configuration and resolution', () => {
   beforeAll(async () => { app = await createTestApp() })
   afterAll(async () => { await app?.close() })
 
-  it('does not use a department fallback when the sheet client has no valid chain', async () => {
+  it('a department chain covers its own department when the client has no chain (PD-720)', async () => {
     const world = await seedRoutingWorld(app)
     const sheet = world.sheets[0]!
     await ownerPool().query('DELETE FROM approval_station WHERE chain_id = $1', [world.chain.chainId])
     await ownerPool().query('DELETE FROM approval_chain WHERE id = $1', [world.chain.chainId])
-    const fallback = await seedChainFixture({
+    const department = await seedChainFixture({
       n: 7701,
       scopeKind: 'department',
       scopeRef: world.org.openDepartmentId,
@@ -33,21 +33,24 @@ describe('C · dated client chain configuration and resolution', () => {
     const response = await world.preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({
       signed_by: null,
       note: null,
-      route: [fallback.stations[1]!.id],
+      route: [department.stations[1]!.id],
     })
-    expect(response.status).toBe(409)
-    expect(response.body.code).toBe('ApprovalChainMissing')
-    const { rows } = await ownerPool().query('SELECT id FROM approval_instance WHERE daily_sheet_id = $1', [sheet.id])
-    expect(rows).toEqual([])
+    expect(response.status, response.text).toBe(200)
+    const { rows } = await ownerPool().query<{ chain_id: string }>(
+      'SELECT chain_id FROM approval_instance WHERE daily_sheet_id = $1',
+      [sheet.id],
+    )
+    expect(rows).toEqual([{ chain_id: department.chainId }])
   })
 
-  it('returns field-level validation for non-client attendance chains', async () => {
+  it('refuses a scope kind outside the attendance levels with a field error', async () => {
     const world = await seedRoutingWorld(app)
     let thrown: unknown
     try {
       await createChainService().create({
-        scope_kind: 'department',
-        scope_ref: world.org.openDepartmentId,
+        // PD-720: only client, site and department chains exist; the service refuses the rest.
+        scope_kind: 'legal_entity' as never,
+        scope_ref: world.org.legalEntityId,
         name_ar: 'سلسلة قسم غير صالحة',
         valid_from: '2026-01-01',
         stations: [
@@ -474,10 +477,10 @@ describe('C · dated client chain configuration and resolution', () => {
     expect(newInstance[0]).toEqual({ chain_id: forked.id, state: 'completed' })
   })
 
-  it('uses each client chain even when a department fallback exists', async () => {
+  it('a department override governs its own department and leaves the other on the client chain', async () => {
     const first = await seedRoutingWorld(app)
     const second = await seedRoutingWorld(app, ['2026-09-01'], { n: 2 })
-    const fallback = await seedChainFixture({
+    const override = await seedChainFixture({
       n: 7702,
       scopeKind: 'department',
       scopeRef: first.org.openDepartmentId,
@@ -488,7 +491,7 @@ describe('C · dated client chain configuration and resolution', () => {
       ],
     })
     const firstSign = await first.preparer.agent.post(`/api/daily-sheets/${first.sheets[0]!.id}/sign`).send({
-      signed_by: null, note: null, route: [first.final.id],
+      signed_by: null, note: null, route: [override.stations[1]!.id],
     })
     const secondSign = await second.preparer.agent.post(`/api/daily-sheets/${second.sheets[0]!.id}/sign`).send({
       signed_by: null, note: null, route: [second.final.id],
@@ -501,9 +504,8 @@ describe('C · dated client chain configuration and resolution', () => {
       [[first.sheets[0]!.id, second.sheets[0]!.id]],
     )
     expect(rows).toHaveLength(2)
-    expect(rows.find((row) => row.daily_sheet_id === first.sheets[0]!.id)?.chain_id).toBe(first.chain.chainId)
+    expect(rows.find((row) => row.daily_sheet_id === first.sheets[0]!.id)?.chain_id).toBe(override.chainId)
     expect(rows.find((row) => row.daily_sheet_id === second.sheets[0]!.id)?.chain_id).toBe(second.chain.chainId)
-    expect(rows.some((row) => row.chain_id === fallback.chainId)).toBe(false)
   })
 
   it('shows clients whose chain ended through the approval-chain coverage endpoint', async () => {

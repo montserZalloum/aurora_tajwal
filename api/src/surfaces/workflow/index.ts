@@ -1,8 +1,10 @@
 import type {
   ActInput,
   ApprovalChainsResponse,
-  ClientChainCoverageQuery,
-  ClientChainCoverageResponse,
+  ChainCoverageQuery,
+  ChainCoverageResponse,
+  ApprovalChainTreeQuery,
+  ApprovalChainTreeResponse,
   ClosePoliciesResponse,
   ActResponse,
   ApprovalChainWithStations,
@@ -19,6 +21,7 @@ import type {
   ClosePolicyRow,
   CloseBlockersResponse,
   CreateApprovalChainInput,
+  EndApprovalChainInput,
   HistoryResponse,
   HistoryQuery,
   NotificationKind,
@@ -72,31 +75,31 @@ export type ActorContext = {
 /* ──────────────────────────────────────── T03 · chain resolution and stations */
 
 /**
- * Chain CRUD and resolution. Attendance calls resolve with `attendanceOnly=true`:
- * only the client's chain valid on the sheet date is considered (PD-651). Existing
- * non-attendance callers keep the original specificity resolution behavior.
+ * Chain CRUD and resolution (PD-720). Every chain is an attendance chain, scoped to a client,
+ * a site or a department. A department's sheet follows the most specific chain valid on its
+ * date: department, else site, else client.
  */
 export interface ChainService {
+  /** The effective chain of a department on a date, validated. Throws `ChainNotResolved`:
+   *  `reason: 'missing'` when no level has a chain, `reason: 'invalid'` when the effective
+   *  chain fails the §6.3 rules. An invalid chain never falls back to a less specific one. */
   resolve(
-    subject: {
-      legalEntityId: string
-      departmentId: string | null
-      siteId: string
-      clientId: string
-      workPackageId?: string | null
-      entryDate: string
-    },
+    subject: { legalEntityId: string; departmentId: string; entryDate: string },
     tx?: Tx,
-    attendanceOnly?: boolean,
   ): Promise<{ chain: ApprovalChainRow; stations: ApprovalStationRow[] }>
 
   /** `GET /approval-chains?scope_kind=&scope_ref=` (spec §4), scoped by the trusted caller entity. */
   list(query: ChainsQuery, legalEntityId: string): Promise<ApprovalChainsResponse>
 
-  /** A-14 configuration blocker panel: clients with a missing or near-expiry chain. */
-  clientCoverage(query: ClientChainCoverageQuery, legalEntityId: string): Promise<ClientChainCoverageResponse>
+  /** A-14 configuration blocker panel (PD-720 §5): departments whose effective chain today is
+   *  missing or invalid, or ends soon with nothing valid to fall back to. */
+  chainCoverage(query: ChainCoverageQuery, legalEntityId: string): Promise<ChainCoverageResponse>
 
-  /** A-14's read-only, draft-based single-person warning preview. */
+  /** The client's inheritance tree on a day (PD-720 §5); null when the client is not in the entity. */
+  tree(query: ApprovalChainTreeQuery, legalEntityId: string): Promise<ApprovalChainTreeResponse | null>
+
+  /** A-14's read-only, draft-based single-person warning preview over the departments a draft at
+   *  one scope would govern (PD-720 §5). Null when the scope is not a live one in the entity. */
   preview(input: ApprovalChainPreviewInput, legalEntityId: string): Promise<ApprovalChainPreviewResponse | null>
 
   /** One chain with its stations, ordered by `sequence` — the order §2.1's engine walks. */
@@ -115,6 +118,19 @@ export interface ChainService {
    * an in-flight instance remains pinned to the chain id it started on (PD-652/658).
    */
   fork(id: string, input: UpdateApprovalChainInput, by: WriteContext): Promise<ApprovalChainWithStations>
+
+  /**
+   * `POST /approval-chains/{id}/end` (PD-720 §3). Ends a site or department chain from
+   * `valid_to`, so its scope falls back to the next level. Client chains cannot be ended.
+   */
+  end(id: string, input: EndApprovalChainInput, by: WriteContext): Promise<ApprovalChainWithStations>
+
+  /**
+   * `DELETE /approval-chains/{id}` (PD-720 §3). Archives a site or department chain: it stops
+   * resolving and its dates are free, but the row stays (no hard delete). Refused while an
+   * approval instance (or delegation or view receipt) names it, and for a client chain.
+   */
+  remove(id: string, by: WriteContext): Promise<void>
 
   /**
    * `PUT /approval-chains/{id}/stations/{sid}` (spec §4). An IN-PLACE station

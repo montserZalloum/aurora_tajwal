@@ -12,6 +12,7 @@ import {
   billingRecognitionParameters,
   billingRunCountsSchema,
   billingRunResponseSchema,
+  type ApprovalNoChainDepartment,
   type BillingRunCounts,
   type BillingRunStatus,
   type AttendanceApprovalReasonCounts,
@@ -2686,6 +2687,35 @@ async function createAdditionalLines(
   };
 }
 
+/**
+ * The departments behind the `no_chain` count (PD-720 §6). Grouped from the same blocked predicate
+ * rows the reason counts come from, so the list and the count cannot disagree; only the site and the
+ * client are read here, the chain is not resolved again.
+ */
+async function loadNoChainDepartments(
+  tx: DbClient,
+  entityId: string,
+  blockedRows: Awaited<ReturnType<typeof readAttendanceApprovals>>,
+): Promise<ApprovalNoChainDepartment[]> {
+  const dayCounts = new Map<string, number>();
+  for (const row of blockedRows) {
+    if (row.reason !== 'no_chain' || row.department_id === null) continue;
+    dayCounts.set(row.department_id, (dayCounts.get(row.department_id) ?? 0) + 1);
+  }
+  if (dayCounts.size === 0) return [];
+  const { rows } = await tx.query<Omit<ApprovalNoChainDepartment, 'day_count'>>(
+    `SELECT d.id AS department_id, d.name_ar AS department_name_ar, s.name_ar AS site_name_ar, c.id AS client_id
+       FROM department d
+       JOIN site s ON s.id = d.site_id AND s.legal_entity_id = d.legal_entity_id
+       JOIN client c ON c.id = s.client_id AND c.legal_entity_id = d.legal_entity_id
+      WHERE d.legal_entity_id = $1 AND d.id = ANY($2::text[])`,
+    [entityId, [...dayCounts.keys()]],
+  );
+  return rows
+    .map((row) => ({ ...row, day_count: dayCounts.get(row.department_id) ?? 0 }))
+    .sort((a, b) => a.department_name_ar.localeCompare(b.department_name_ar) || a.department_id.localeCompare(b.department_id));
+}
+
 async function loadCounts(
   tx: DbClient,
   entityId: string,
@@ -2693,6 +2723,7 @@ async function loadCounts(
   recordCount: number,
   approvalIncomplete: number,
   approvalReasonCounts: AttendanceApprovalReasonCounts,
+  approvalNoChainDepartments: ApprovalNoChainDepartment[],
 ): Promise<BillingRunCounts> {
   const { rows } = await tx.query<{
     hour_class: string;
@@ -2721,6 +2752,7 @@ async function loadCounts(
     no_rate: noRate,
     approval_incomplete: approvalIncomplete,
     approval_incomplete_by_reason: approvalReasonCounts,
+    approval_no_chain_departments: approvalNoChainDepartments,
   });
 }
 
@@ -2786,6 +2818,7 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunExecutio
       if (row.reason === 'approved') continue;
       approvalReasonCounts[row.reason] = (approvalReasonCounts[row.reason] ?? 0) + 1;
     }
+    const approvalNoChainDepartments = await loadNoChainDepartments(tx, entityId, blockedRows);
     const approvedCandidates = candidates.filter((candidate) => !blockedIds.has(candidate.id));
     // PD-543: a record this run would bill with a missing or stale day classification
     // refuses the run, before any snapshot, row or line is written (classification-gate.ts).
@@ -2983,6 +3016,7 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunExecutio
         runRecordCount,
         blockedRows.length,
         approvalReasonCounts,
+        approvalNoChainDepartments,
       );
       const unclassifiedCount = approvedCandidates.filter((candidate) => !classifiedIds.has(candidate.id)).length;
       const titleOverridesByRecord = new Map(existingOverrides.map((override) => [override.attendanceRecordId, override]));
@@ -2993,6 +3027,7 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunExecutio
         records: runRecordCount,
         approval_incomplete: blockedRows.length,
         approval_incomplete_by_reason: approvalReasonCounts,
+        approval_no_chain_departments: approvalNoChainDepartments,
         invoiced_originals: allInvoiced.size,
         unclassified: unclassifiedCount,
         no_billing_title: noBillingTitleCount,
@@ -3196,6 +3231,7 @@ export function createBillingRunService(): BillingRunService {
         no_rate: 0,
         approval_incomplete: 0,
         approval_incomplete_by_reason: {},
+        approval_no_chain_departments: [],
         ...storedCounts,
       });
       return billingRunResponseSchema.parse({
