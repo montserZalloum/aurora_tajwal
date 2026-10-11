@@ -135,6 +135,8 @@ export async function withOverlapMapped<T>(
   entity: OverlapEntity,
   write: () => Promise<T>,
   findOverlap: () => Promise<string | undefined>,
+  /** The department's submitted name, so a live-name refusal can name it (code-field refactor mechanics). */
+  nameAr?: string,
 ): Promise<T> {
   try {
     return await write()
@@ -143,16 +145,20 @@ export async function withOverlapMapped<T>(
     const overlappingId = await findOverlap().catch(() => undefined)
     const departmentNameConflict = entity === 'department' &&
       violatedConstraint(error) === 'department_live_name_no_overlap'
+    const name = nameAr?.trim()
     throw new DomainError({
       code: DOMAIN_ERROR_CODES.DatedRowStarted,
       status: 409,
       messageAr: departmentNameConflict
-        ? 'اسم القسم مستخدم في هذا الموقع خلال الفترة نفسها'
+        ? `اسم القسم ${name ? `«${name}» ` : ''}مستخدم في هذا الموقع خلال الفترة نفسها`
         : `الفترة الزمنية المطلوبة لـ ${OVERLAP_ENTITY_LABEL_AR[entity]} تتعارض مع سجل موجود`,
       messageEn: departmentNameConflict
-        ? 'the department name is already used at this site during the same period'
+        ? `the department name ${name ? `"${name}" ` : ''}is already used at this site during the same period`
         : `the requested period for ${entity} overlaps a row already on file`,
-      details: overlappingId ? { overlapping_id: overlappingId } : {},
+      details: {
+        ...(overlappingId ? { overlapping_id: overlappingId } : {}),
+        ...(departmentNameConflict && name ? { name } : {}),
+      },
     })
   }
 }

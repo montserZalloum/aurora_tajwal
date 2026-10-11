@@ -125,6 +125,7 @@ class DepartmentRepository extends Repository<DepartmentRow> {
             openedOn: input.opened_on,
             closedOn: null,
           }),
+        input.name_ar,
       ),
     )
   }
@@ -178,6 +179,7 @@ class DepartmentRepository extends Repository<DepartmentRow> {
             closedOn: before.closed_on,
             excludeId: id,
           }),
+        input.name_ar,
       ),
     )
   }

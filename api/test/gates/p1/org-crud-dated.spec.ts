@@ -563,8 +563,8 @@ describe('A-2 · explicit department reopen and immutable site', () => {
       opened_on: CLOSED_ON,
     }), CTX))
     expect(error.status).toBe(409)
-    expect(error.messageAr).toBe('اسم القسم مستخدم في هذا الموقع خلال الفترة نفسها')
-    expect(error.details).toMatchObject({ overlapping_id: first.id })
+    expect(error.messageAr).toBe('اسم القسم «التعبئة» مستخدم في هذا الموقع خلال الفترة نفسها')
+    expect(error.details).toMatchObject({ overlapping_id: first.id, name: 'التعبئة' })
   })
 
   it('starts a reopened row without id-keyed references from its predecessor', async () => {
