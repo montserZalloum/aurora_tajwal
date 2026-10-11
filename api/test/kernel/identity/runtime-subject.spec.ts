@@ -26,7 +26,7 @@ import {
   seedTagFixture,
 } from '../../fixtures/p1/index.js'
 import { JULY, dateOf, seedRosterCoverFixture } from '../../fixtures/p2/index.js'
-import { seedAttendanceRecordFixture } from '../../fixtures/p3/index.js'
+import { seedAttendanceRecordFixture, withAttendanceSettings } from '../../fixtures/p3/index.js'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -311,27 +311,32 @@ describe('runtime targeting subject — callers where the scope chain decides a 
       ],
     })
     await activateSeededRuleSet(ruleSetId)
-    // After any gate a previous file may have left on the shared legal_entity row (PD-148).
-    const entryDate = '2026-09-06'
-    const record = await seedAttendanceRecordFixture({
-      employmentContractId: contract.id,
-      departmentId: org.openDepartmentId,
-      entryDate,
-      deviceSeconds: 10 * 3_600,
-    })
+    // PD-148: `legal_entity.ot_authorization_gate_from` survives truncation, and an earlier
+    // file in the same worker can leave it after this entry date (run-appends-leave-and-
+    // allowance-lines sets 2027-01-01) — the reader then answers `pre_gate_date` with no
+    // rule. Pin the gate OFF for the case; the helper restores the pre-image.
+    await withAttendanceSettings({ otAuthorizationGateFrom: null }, async () => {
+      const entryDate = '2026-09-06'
+      const record = await seedAttendanceRecordFixture({
+        employmentContractId: contract.id,
+        departmentId: org.openDepartmentId,
+        entryDate,
+        deviceSeconds: 10 * 3_600,
+      })
 
-    const resolved = await createOvertimeCoverageReader().resolvePolicy({
-      attendance_record_id: record.id,
-      person_id: contract.personId,
-      employment_contract_id: contract.id,
-      department_id: org.openDepartmentId,
-      work_package_id: null,
-      entry_date: entryDate,
-      overtime_eligible: true,
-      overtime: { seconds: 2 * 3_600 },
+      const resolved = await createOvertimeCoverageReader().resolvePolicy({
+        attendance_record_id: record.id,
+        person_id: contract.personId,
+        employment_contract_id: contract.id,
+        department_id: org.openDepartmentId,
+        work_package_id: null,
+        entry_date: entryDate,
+        overtime_eligible: true,
+        overtime: { seconds: 2 * 3_600 },
+      })
+      expect(resolved.rule_id).toBe(ruleIds[1])
+      expect(resolved.policy).toBe('not_required')
     })
-    expect(resolved.rule_id).toBe(ruleIds[1])
-    expect(resolved.policy).toBe('not_required')
   })
 })
 
