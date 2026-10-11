@@ -557,7 +557,7 @@ export class PgPriceListService implements PriceListService {
       await tx.query(
         `INSERT INTO price_list_item
            (id, price_list_id, billing_title_id, grade_id, hour_class, person_id, unit_rate, uom)
-           SELECT md5($2 || ':' || billing_title_id || ':' || grade_id || ':' || hour_class
+           SELECT md5($2 || ':' || billing_title_id || ':' || COALESCE(grade_id, '') || ':' || hour_class
                       || ':' || COALESCE(person_id, '')),
                   $2, billing_title_id, grade_id, hour_class, person_id, unit_rate, uom
              FROM price_list_item
@@ -665,7 +665,7 @@ export class PgPriceListService implements PriceListService {
           `INSERT INTO price_list_item
              (id, price_list_id, billing_title_id, grade_id, hour_class, person_id,
               unit_rate, uom, unconfirmed)
-           SELECT md5($2 || ':' || billing_title_id || ':' || grade_id || ':' || hour_class
+           SELECT md5($2 || ':' || billing_title_id || ':' || COALESCE(grade_id, '') || ':' || hour_class
                       || ':' || COALESCE(person_id, '')),
                   $2, billing_title_id, grade_id, hour_class, person_id, unit_rate, uom,
                   unconfirmed
@@ -681,7 +681,7 @@ export class PgPriceListService implements PriceListService {
            (id, price_list_id, billing_title_id, grade_id, hour_class, person_id,
             unit_rate, uom, unconfirmed)
            VALUES (
-             md5($1 || ':' || $2 || ':' || $3 || ':' || $4 || ':' || COALESCE($5, '')),
+             md5($1 || ':' || $2 || ':' || COALESCE($3, '') || ':' || $4 || ':' || COALESCE($5, '')),
              $1, $2, $3, $4, $5, $6::numeric, $7, false)
            ON CONFLICT (price_list_id, billing_title_id, grade_id, hour_class, person_id)
              WHERE archived_at IS NULL

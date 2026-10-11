@@ -591,6 +591,31 @@ describe('A-4 · clone is the only way to change an active list, and it carries 
     })
   })
 
+  it('copies an all-grades cell (grade_id NULL) instead of failing on its derived id', async () => {
+    // L9 finding (11 Oct 2026): the copied item's id was md5(… || grade_id || …), and a NULL
+    // grade turns the whole concatenation NULL — A-4 «نسخ إلى قائمة جديدة» answered 500.
+    await ownerPool().query(
+      `INSERT INTO price_list_item
+         (id, price_list_id, billing_title_id, grade_id, hour_class, unit_rate, uom)
+       VALUES ($1, $2, $3, NULL, 'holiday_unworked', 9.5, 'hour')`,
+      [fixtureId('PLIALLGRADES', 1), active.priceListId, active.billingTitleId],
+    )
+    const clone = await createPriceListService().clone(
+      active.priceListId,
+      clonePriceListSchema.parse({ valid_from: clonedFrom }),
+      CTX,
+    )
+    const { rows } = await ownerPool().query<{ id: string | null; unit_rate: string }>(
+      `SELECT id, unit_rate::text AS unit_rate FROM price_list_item
+        WHERE price_list_id = $1 AND grade_id IS NULL AND archived_at IS NULL`,
+      [clone.id],
+    )
+    const copied = only(rows, 'copied all-grades cell')
+    expect(copied.id).toBeTruthy()
+    expect(copied.unit_rate).toBe('9.5000')
+    expect(await storedItems(clone.id)).toHaveLength(4)
+  })
+
   it('keeps the series stable when a draft list gets a new display name', async () => {
     const service = createPriceListService()
     const source = await service.get(active.priceListId)
