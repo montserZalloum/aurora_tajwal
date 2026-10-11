@@ -737,6 +737,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 </Button>
                 {lifecycleVerb === 'unarchive' ? (
                   <Button
+                    data-testid={TESTIDS.a1.archive}
                     variant="secondary" icon={<ArchiveRestore className="w-3.5 h-3.5" />}
                     disabled={!selected} onClick={() => setArchiveOpen(true)}
                   >
@@ -744,6 +745,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   </Button>
                 ) : (
                   <Button
+                    data-testid={TESTIDS.a1.archive}
                     variant="ghost" icon={<Archive className="w-3.5 h-3.5" />}
                     disabled={!selected} onClick={() => setArchiveOpen(true)}
                   >
@@ -810,6 +812,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Card>
 
           <Card title="سجل إصدارات العقد" icon={<History className="w-3.5 h-3.5" />} refId="§3.2.1" bodyClass="pt-2">
+            <div data-testid={TESTIDS.a1.contractTimeline}>
             {contractsQuery.isError ? (
               <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل سلسلة الإصدارات">
                 {contractsQuery.error.messageAr || contractsQuery.error.messageEn}
@@ -831,6 +834,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 ))}
               </div>
             )}
+            </div>
           </Card>
 
           <Card
@@ -979,6 +983,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* ── archive / unarchive (INV-10: archived, never deleted — and the way back) ── */}
       <Modal
+        data-testid={TESTIDS.a1.archiveDialog}
         open={archiveOpen} onClose={() => setArchiveOpen(false)}
         title={lifecycleVerb === 'unarchive'
           ? `إلغاء أرشفة العميل — ${selected?.name_ar ?? ''}`
@@ -988,6 +993,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <>
             <Button variant="ghost" onClick={() => setArchiveOpen(false)}>إلغاء</Button>
             <Button
+              data-testid={TESTIDS.a1.confirmArchive}
               variant={lifecycleVerb === 'unarchive' ? 'primary' : 'danger'}
               disabled={!selected || lifecycle.isPending}
               onClick={() => {

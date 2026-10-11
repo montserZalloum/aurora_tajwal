@@ -1,8 +1,15 @@
 import { clickAndWaitForApi, gotoScreen } from '../index.js'
+import { HarnessError } from '../errors.js'
 import type { ActionOptions, ActionPage } from './types.js'
 import { choose, onScreen } from './_ui.js'
 
 export type RuleDraft = { kind: string; template: string; ruleSetId: string; priority: number; targeting: Record<string, unknown>; parameters: Record<string, unknown>; notes?: string }
+export type RulePickerEvidence = {
+  tag: { label: string; optionValue: string | null; selectedValue: string; selectedLabel: string }
+  gradeOptions: Array<{ value: string; label: string }>
+  expectedGradeLabel: string
+  escalationRole: { controlTagName: string; selectedValue: string; options: Array<{ value: string; label: string }> }
+}
 
 export async function readRuleEditor(page: ActionPage, input: { ruleSetId: string; ruleId?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-10', 'readRuleEditor', opts, async () => {
@@ -17,7 +24,7 @@ export async function readRuleEditor(page: ActionPage, input: { ruleSetId: strin
   })
 }
 
-async function fillAndSave(page: ActionPage, input: RuleDraft, existingId?: string) {
+async function fillAndSave(page: ActionPage, input: RuleDraft, existingId?: string, expectedGradeLabel?: string) {
   await gotoScreen(page, 'A-10', { set: input.ruleSetId, ...(existingId ? { rule: existingId } : {}) })
   const kind = page.getByTestId('a10-rule-kind')
   await kind.selectOption(input.kind)
@@ -45,13 +52,87 @@ async function fillAndSave(page: ActionPage, input: RuleDraft, existingId?: stri
   }
   for (const [key, value] of Object.entries(input.parameters)) {
     const field = page.getByLabel(key, { exact: true }).first()
-    if (await field.count()) await field.fill(String(value))
+    if (await field.count()) {
+      const tagName = await field.evaluate((node) => node.tagName.toLowerCase())
+      if (tagName === 'select') {
+        await field.selectOption(String(value)).catch(() => field.selectOption({ label: String(value) }))
+      } else await field.fill(String(value))
+    }
   }
-  return clickAndWaitForApi(page.getByTestId('a10-save'), { page, method: 'POST', urlPattern: `/api/rule-sets/${input.ruleSetId}/rules` })
+  let pickerEvidence: RulePickerEvidence | undefined
+  if (expectedGradeLabel) {
+    if (targeting.attribute !== 'tag' || typeof targeting.value !== 'string') {
+      throw new HarnessError('CONFIGURATION', 'A-10 picker evidence needs a tag condition with a visible name.')
+    }
+    const conditionAttribute = page.getByTestId('a10-condition-attribute').first()
+    await conditionAttribute.selectOption('grade')
+    const gradeControl = page.getByTestId('a10-condition-value').first()
+    await gradeControl.waitFor({ state: 'visible' })
+    const gradeControlTag = await gradeControl.evaluate((node) => node.tagName.toLowerCase())
+    const gradeOptions = gradeControlTag === 'select'
+      ? await gradeControl.locator('option').evaluateAll((nodes) => nodes.map((node) => ({
+        value: (node as HTMLOptionElement).value,
+        label: (node as HTMLOptionElement).textContent?.trim() ?? '',
+      })))
+      : []
+
+    await conditionAttribute.selectOption('tag')
+    const tagControl = page.getByTestId('a10-condition-value').first()
+    await tagControl.waitFor({ state: 'visible' })
+    const tagControlTag = await tagControl.evaluate((node) => node.tagName.toLowerCase())
+    const tagOptions = tagControlTag === 'select'
+      ? await tagControl.locator('option').evaluateAll((nodes) => nodes.map((node) => ({
+        value: (node as HTMLOptionElement).value,
+        label: (node as HTMLOptionElement).textContent?.trim() ?? '',
+      })))
+      : []
+    await tagControl.selectOption({ label: targeting.value })
+    const selectedTagValue = await tagControl.inputValue()
+    const selectedTagLabel = (await tagControl.locator('option:checked').textContent() ?? '').trim()
+    const escalationRole = page.getByLabel('دور التصعيد', { exact: true }).first()
+    await escalationRole.waitFor({ state: 'visible' })
+    const roleControl = await escalationRole.evaluate((node) => {
+      const select = node as HTMLSelectElement
+      return {
+        controlTagName: node.tagName.toLowerCase(),
+        selectedValue: select.value,
+        options: node.tagName.toLowerCase() === 'select'
+          ? Array.from(select.options).map((option) => ({ value: option.value, label: option.textContent?.trim() ?? '' }))
+          : [],
+      }
+    })
+    pickerEvidence = {
+      tag: {
+        label: targeting.value,
+        optionValue: tagOptions.find((option) => option.label === targeting.value)?.value ?? null,
+        selectedValue: selectedTagValue,
+        selectedLabel: selectedTagLabel,
+      },
+      gradeOptions,
+      expectedGradeLabel,
+      escalationRole: roleControl,
+    }
+  }
+  const response = await clickAndWaitForApi(page.getByTestId('a10-save'), { page, method: 'POST', urlPattern: `/api/rule-sets/${input.ruleSetId}/rules` })
+  return pickerEvidence ? { response, pickerEvidence } : response
 }
 
 export async function createRule(page: ActionPage, input: RuleDraft, opts: ActionOptions = {}) {
   return onScreen(page, 'A-10', 'createRule', opts, () => fillAndSave(page, input))
+}
+/** Creates one draft rule while reading the live tag/grade/role controls before save. */
+export async function createRuleWithPickerEvidence(
+  page: ActionPage,
+  input: RuleDraft & { expectedGradeLabel: string },
+  opts: ActionOptions = {},
+): Promise<{ response: Awaited<ReturnType<typeof clickAndWaitForApi>>; pickerEvidence: RulePickerEvidence }> {
+  return onScreen(page, 'A-10', 'createRuleWithPickerEvidence', opts, async () => {
+    const { expectedGradeLabel, ...draft } = input
+    return fillAndSave(page, draft, undefined, expectedGradeLabel) as Promise<{
+      response: Awaited<ReturnType<typeof clickAndWaitForApi>>
+      pickerEvidence: RulePickerEvidence
+    }>
+  })
 }
 export async function editRule(page: ActionPage, input: RuleDraft & { ruleId: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-10', 'editRule', opts, () => fillAndSave(page, input, input.ruleId))

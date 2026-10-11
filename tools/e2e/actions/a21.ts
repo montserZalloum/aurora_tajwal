@@ -27,3 +27,21 @@ export async function addReasonCode(page: ActionPage, input: { domain: string; n
     return clickAndWaitForApi(dialog.getByTestId('a21-save'), { page, method: 'POST', urlPattern: '/api/reason-codes' })
   })
 }
+
+/** Reads the create form's visible labels and controls so callers can verify it has no obsolete code field. */
+export async function inspectReasonCreateForm(page: ActionPage, _input: object = {}, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-21', 'inspectReasonCreateForm', opts, async () => {
+    await page.getByTestId('a21-add-reason').click()
+    const dialog = page.getByTestId('dialog-create-reason-code')
+    await dialog.waitFor({ state: 'visible' })
+    const labels = (await dialog.locator('label').allTextContents()).map(label => label.trim())
+    const controls = await dialog.locator('input, select, textarea').evaluateAll(nodes => nodes.map(node => ({
+      tag: node.tagName.toLowerCase(),
+      name: (node as HTMLInputElement).name,
+      testId: node.getAttribute('data-testid'),
+    })))
+    await dialog.getByRole('button', { name: 'إلغاء', exact: true }).click()
+    await dialog.waitFor({ state: 'hidden' })
+    return { labels, controls }
+  })
+}

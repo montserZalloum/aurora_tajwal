@@ -24,6 +24,7 @@ import {
 } from '../../api/lookups'
 import type { GradeRow, JobTitleGradeRateRow, JobTitleRow, PayRateKind } from '../../api/lookups'
 import { usePage } from '../../api/query-plumbing'
+import { TESTIDS } from '../../testids'
 
 /**
  * A-5 «المسميات الوظيفية والدرجات» — wired to `kernel/lookups` (spec §4's `job-titles`
@@ -324,7 +325,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <CheckCircle2 className="w-4 h-4" />{saved}
             </span>
           )}
-          <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openCreateTitle}>إضافة مسمى</Button>
+          <Button data-testid={TESTIDS.a5.addTitle} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openCreateTitle}>إضافة مسمى</Button>
         </div>
       }
       toolbar={
@@ -455,7 +456,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   <Button icon={<Archive className="w-3.5 h-3.5" />} disabled={!selected} onClick={() => selected && openLifecycle({ kind: 'title', verb: 'archive', row: selected })}>أرشفة المسمى</Button>
                 )}
                 <Button icon={<Pencil className="w-3.5 h-3.5" />} disabled={!selected} onClick={openEditTitle}>تعديل المسمى</Button>
-                <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} disabled={!selected} onClick={openAddGrade}>إضافة درجة</Button>
+                <Button data-testid={TESTIDS.a5.addGrade} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} disabled={!selected} onClick={openAddGrade}>إضافة درجة</Button>
               </div>
             }
             footer={
@@ -560,6 +561,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* ── add / rename a title ─────────────────────────────────────────── */}
       <Modal
+        data-testid={TESTIDS.a5.titleDialog}
         open={titleDialog !== null}
         onClose={() => setTitleDialog(null)}
         title={titleDialog === 'edit' ? 'تعديل المسمى الوظيفي' : 'إضافة مسمى وظيفي'}
@@ -569,6 +571,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <>
             <Button variant="secondary" onClick={() => setTitleDialog(null)}>إلغاء</Button>
             <Button
+              data-testid={TESTIDS.a5.saveTitle}
               variant="primary"
               onClick={submitTitle}
               disabled={createTitle.isPending || updateTitle.isPending}
@@ -580,10 +583,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       >
         <div className="grid grid-cols-2 gap-3">
           <Field label="الاسم بالعربية" required>
-            <Input value={titleForm.name_ar} onChange={(e) => setTitleForm({ ...titleForm, name_ar: e.target.value })} placeholder="مثال: فني تبريد وتكييف" />
+            <Input data-testid={TESTIDS.a5.titleNameAr} value={titleForm.name_ar} onChange={(e) => setTitleForm({ ...titleForm, name_ar: e.target.value })} placeholder="مثال: فني تبريد وتكييف" />
           </Field>
           <Field label="التسمية بالإنجليزية">
-            <Input value={titleForm.name_en} onChange={(e) => setTitleForm({ ...titleForm, name_en: e.target.value })} className="ltr text-left" />
+            <Input data-testid={TESTIDS.a5.titleNameEn} value={titleForm.name_en} onChange={(e) => setTitleForm({ ...titleForm, name_en: e.target.value })} className="ltr text-left" />
           </Field>
           <Field label="مسمى فوترة">
             <Checkbox
@@ -605,6 +608,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* ── add a grade under the selected title ─────────────────────────── */}
       <Modal
+        data-testid={TESTIDS.a5.gradeDialog}
         open={gradeOpen}
         onClose={() => setGradeOpen(false)}
         title={selected ? <>إضافة درجة تحت {selected.name_ar}</> : 'إضافة درجة'}
@@ -613,16 +617,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={
           <>
             <Button variant="secondary" onClick={() => setGradeOpen(false)}>إلغاء</Button>
-            <Button variant="primary" onClick={submitGrade} disabled={createGrade.isPending}>حفظ الدرجة</Button>
+            <Button data-testid={TESTIDS.a5.saveGrade} variant="primary" onClick={submitGrade} disabled={createGrade.isPending}>حفظ الدرجة</Button>
           </>
         }
       >
         <div className="grid grid-cols-2 gap-3">
           <Field label="رمز الدرجة" required hint="الدرجة تابعة لهذا المسمى وحده">
-            <Input value={gradeForm.code} onChange={(e) => setGradeForm({ ...gradeForm, code: e.target.value })} className="ltr text-left" />
+            <Input data-testid={TESTIDS.a5.gradeCode} value={gradeForm.code} onChange={(e) => setGradeForm({ ...gradeForm, code: e.target.value })} className="ltr text-left" />
           </Field>
           <Field label="اسم الدرجة">
-            <Input value={gradeForm.name_ar} onChange={(e) => setGradeForm({ ...gradeForm, name_ar: e.target.value })} />
+            <Input data-testid={TESTIDS.a5.gradeName} value={gradeForm.name_ar} onChange={(e) => setGradeForm({ ...gradeForm, name_ar: e.target.value })} />
           </Field>
         </div>
         {createGrade.isError && (

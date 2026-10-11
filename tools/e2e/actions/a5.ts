@@ -3,14 +3,14 @@ import { HarnessError } from '../errors.js'
 import { onScreen, readTable } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
 
-// A-5 form controls lack data-testids; the visible Arabic labels are intentional
-// fallbacks until app-side IDs are added (tracked in Run 03).
-function a5Modal(page: ActionPage, heading: string) {
-  return page.locator('div.fixed.inset-0.z-50 > div').filter({ hasText: heading }).last()
+function a5Modal(page: ActionPage, heading: string, testId?: string) {
+  const fallback = page.locator('div.fixed.inset-0.z-50 > div').filter({ hasText: heading }).last()
+  return testId ? page.getByTestId(testId).or(fallback).last() : fallback
 }
 
-function a5Control(modal: ReturnType<typeof a5Modal>, label: string) {
-  return modal.locator('label').filter({ hasText: label }).first().locator('xpath=..').locator('input, select, textarea').first()
+function a5Control(modal: ReturnType<typeof a5Modal>, label: string, testId?: string) {
+  const fallback = modal.locator('label').filter({ hasText: label }).first().locator('xpath=..').locator('input, select, textarea').first()
+  return testId ? modal.getByTestId(testId).or(fallback).first() : fallback
 }
 
 async function selectA5Option(control: ReturnType<typeof a5Control>, key: string) {
@@ -33,16 +33,20 @@ export async function readJobTitles(page: ActionPage, opts: ActionOptions = {}) 
 
 export async function createJobTitle(page: ActionPage, input: { nameAr: string; nameEn?: string; billing?: boolean }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-5', 'createJobTitle', opts, async () => {
-    await page.getByRole('button', { name: 'إضافة مسمى', exact: true }).click()
-    const dialog = a5Modal(page, 'إضافة مسمى وظيفي')
+    await page.getByTestId('a5-add-title').or(page.getByRole('button', { name: 'إضافة مسمى', exact: true })).first().click()
+    const dialog = a5Modal(page, 'إضافة مسمى وظيفي', 'dialog-a5-title')
     await dialog.waitFor({ state: 'visible' })
-    await a5Control(dialog, 'الاسم بالعربية').fill(input.nameAr)
-    if (input.nameEn) await a5Control(dialog, 'التسمية بالإنجليزية').fill(input.nameEn)
+    const visibleLabels = await dialog.locator('label').allInnerTexts()
+    const codeFieldCount = await dialog.locator('label').filter({ hasText: /رمز|كود|code/i }).count()
+    const nameArControl = a5Control(dialog, 'الاسم بالعربية', 'a5-title-name-ar')
+    await nameArControl.fill(input.nameAr)
+    if (input.nameEn) await a5Control(dialog, 'التسمية بالإنجليزية', 'a5-title-name-en').fill(input.nameEn)
     if (input.billing !== undefined) {
       const billing = dialog.getByLabel('يظهر في قوائم الأسعار وفواتير العميل (A-4)', { exact: true })
       if (input.billing) await billing.check(); else await billing.uncheck()
     }
-    return clickAndWaitForApi(dialog.getByRole('button', { name: 'حفظ المسمى', exact: true }), { page, method: 'POST', urlPattern: '/api/job-titles' })
+    const response = await clickAndWaitForApi(dialog.getByTestId('a5-save-title').or(dialog.getByRole('button', { name: 'حفظ المسمى', exact: true })).first(), { page, method: 'POST', urlPattern: '/api/job-titles' })
+    return { ...response, form: { visibleLabels, codeFieldCount } }
   })
 }
 
@@ -51,12 +55,17 @@ export async function createGrade(page: ActionPage, input: { titleName: string; 
     const row = page.getByRole('row').filter({ hasText: input.titleName }).first()
     await row.waitFor({ state: 'visible' })
     await row.click()
-    await page.getByRole('button', { name: 'إضافة درجة', exact: true }).click()
-    const dialog = a5Modal(page, 'إضافة درجة')
+    await page.getByTestId('a5-add-grade').or(page.getByRole('button', { name: 'إضافة درجة', exact: true })).first().click()
+    const dialog = a5Modal(page, 'إضافة درجة', 'dialog-a5-grade')
     await dialog.waitFor({ state: 'visible' })
-    await a5Control(dialog, 'رمز الدرجة').fill(input.code)
-    if (input.nameAr) await a5Control(dialog, 'اسم الدرجة').fill(input.nameAr)
-    return clickAndWaitForApi(dialog.getByRole('button', { name: 'حفظ الدرجة', exact: true }), { page, method: 'POST', urlPattern: /\/api\/job-titles\/[^/]+\/grades$/ })
+    const codeControl = a5Control(dialog, 'رمز الدرجة', 'a5-grade-code')
+    const codeVisible = await codeControl.isVisible()
+    const codeLabelText = (await dialog.locator('label').filter({ hasText: 'رمز الدرجة' }).first().innerText()).trim()
+    const requiredMarkerVisible = codeLabelText.includes('*')
+    await codeControl.fill(input.code)
+    if (input.nameAr) await a5Control(dialog, 'اسم الدرجة', 'a5-grade-name').fill(input.nameAr)
+    const response = await clickAndWaitForApi(dialog.getByTestId('a5-save-grade').or(dialog.getByRole('button', { name: 'حفظ الدرجة', exact: true })).first(), { page, method: 'POST', urlPattern: /\/api\/job-titles\/[^/]+\/grades$/ })
+    return { ...response, form: { codeVisible, requiredMarkerVisible, codeLabelText } }
   })
 }
 

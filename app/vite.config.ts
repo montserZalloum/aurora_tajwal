@@ -4,6 +4,7 @@ import { defineConfig } from 'vite'
 
 const pkg = (name: string) =>
   fileURLToPath(new URL(`../packages/${name}/src`, import.meta.url))
+const apiPort = process.env.PORT ?? '3000'
 
 // The workspace packages are consumed from source so the dev server keeps HMR
 // over the shared dataset and contracts. `tsc -b` still resolves them through
@@ -22,7 +23,15 @@ export default defineConfig({
   // same shape the walk's serve.mjs gives app/dist. Without it Vite answers 404.
   server: {
     proxy: {
-      '/api': { target: `http://localhost:${process.env.PORT ?? 3000}`, changeOrigin: true },
+      '/api': {
+        target: `http://localhost:${apiPort}`,
+        changeOrigin: true,
+        configure(proxy) {
+          proxy.on('proxyRes', (_proxyRes, _request, response) => {
+            response.setHeader('x-qa-upstream-port', apiPort)
+          })
+        },
+      },
     },
   },
   resolve: {

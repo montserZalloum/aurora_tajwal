@@ -11,6 +11,7 @@ import { Badge, RefTag, type Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Segmented } from '../../ui/Tabs'
 import type { ScreenDef } from '../../nav/screens'
+import { TESTIDS } from '../../testids'
 import { fmtDate, fmtDateTime } from '../../lib/format'
 import {
   useDevice, setDeviceSite, effectiveSiteId, useOnline, useNow,
@@ -353,6 +354,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {/* The provisioning step (docs/ops/tablet-provisioning.md). PD-291: disabled
                 until the catalogue answers — while it fails, only the current id shows. */}
             <ControlSelect
+              data-testid={TESTIDS.t11.sitePicker}
               value={site}
               disabled={sitesQuery.data === undefined}
               onChange={(event) => void setDeviceSite(event.target.value)}

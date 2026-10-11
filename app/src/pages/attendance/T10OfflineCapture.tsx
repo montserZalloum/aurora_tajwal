@@ -649,7 +649,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       )}
 
       {!site && (
-        <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="اختر موقع هذا الجهاز" className="shrink-0">
+        <Callout data-testid={TESTIDS.t10.needsSite} tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="اختر موقع هذا الجهاز" className="shrink-0">
           افتح «حالة المزامنة» لتحديد الموقع قبل تحديث الشريحة أو تسجيل الحضور.
         </Callout>
       )}
