@@ -203,7 +203,6 @@ const JPMC_SITE: SiteRow = {
   id: SITE_JPMC,
   legal_entity_id: 'TAJWAL',
   client_id: 'CL-02',
-  code: 'JPMC',
   name_ar: JPMC_NAME,
   name_en: 'JPMC Shadeeh',
   geo_label: 'الشيدية — معان',
@@ -217,8 +216,8 @@ const JPMC_SITE: SiteRow = {
   created_at: '2026-01-01T00:00:00.000Z',
 }
 
-const CEM_SITE: SiteRow = { ...JPMC_SITE, id: SITE_CEM, code: 'CEM', name_ar: CEM_NAME, name_en: 'Cementra', client_id: 'CL-01' }
-const SHD_SITE: SiteRow = { ...JPMC_SITE, id: SITE_SHD, code: 'SHD', name_ar: SHD_NAME, name_en: 'Shutdown Surge', client_id: 'CL-01' }
+const CEM_SITE: SiteRow = { ...JPMC_SITE, id: SITE_CEM, name_ar: CEM_NAME, name_en: 'Cementra', client_id: 'CL-01' }
+const SHD_SITE: SiteRow = { ...JPMC_SITE, id: SITE_SHD, name_ar: SHD_NAME, name_en: 'Shutdown Surge', client_id: 'CL-01' }
 
 const SITE_ROWS = [JPMC_SITE, CEM_SITE, SHD_SITE]
 

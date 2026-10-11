@@ -81,8 +81,8 @@ export function GrantsEditor({
   // so a grant can never carry a code that does not resolve to a real row (PD-46's
   // ancestor-chain matching in `kernel/iam/delegation.service.ts` reads `scope_ref`
   // literally — a typo used to close the scope silently instead of failing loudly).
-  const clientsQuery = useClients(OPTION_PAGE)
-  const sitesQuery = useSites(OPTION_PAGE)
+  const clientsQuery = useClients({ page: 1, limit: 500 })
+  const sitesQuery = useSites({ page: 1, limit: 500 })
   const allDepartmentsQuery = useAllDepartments(OPTION_PAGE)
   const workPackagesQuery = useWorkPackages(OPTION_PAGE)
   const scopeRefOptions: SearchSelectOption[] = useMemo(

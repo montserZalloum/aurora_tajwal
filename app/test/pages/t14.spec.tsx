@@ -69,7 +69,6 @@ const SITE_ROW: SiteRow = {
   id: SITE_ID,
   legal_entity_id: '01LEGALENTITY0000T14STUB1',
   client_id: '01CLIENT000000000T14STUB1',
-  code: SITE_ID,
   name_ar: 'موقع الاختبار T14',
   name_en: null,
   geo_label: null,

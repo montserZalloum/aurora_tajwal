@@ -131,14 +131,14 @@ const FIXTURE_CLIENT_ID = 'CLIF-DEVICES'
 
 async function ensureFixtureSite(): Promise<string> {
   await ownerPool().query(
-    `INSERT INTO client (id, code, name_ar, created_by)
-     VALUES ($1, 'FIXDEV', 'عميل تجهيزات الاختبار', 'fixture')
+    `INSERT INTO client (id, name_ar, created_by)
+     VALUES ($1, 'عميل تجهيزات الاختبار', 'fixture')
      ON CONFLICT (id) DO NOTHING`,
     [FIXTURE_CLIENT_ID],
   )
   await ownerPool().query(
-    `INSERT INTO site (id, client_id, code, name_ar, created_by)
-     VALUES ($1, $2, 'FIXDEV', 'موقع تجهيزات الاختبار', 'fixture')
+    `INSERT INTO site (id, client_id, name_ar, created_by)
+     VALUES ($1, $2, 'موقع تجهيزات الاختبار', 'fixture')
      ON CONFLICT (id) DO NOTHING`,
     [FIXTURE_SITE_ID, FIXTURE_CLIENT_ID],
   )

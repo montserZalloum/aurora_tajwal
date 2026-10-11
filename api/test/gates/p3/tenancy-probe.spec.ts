@@ -571,13 +571,13 @@ describe('tenancy probes — a session in a SECOND legal entity, against the FIR
         const departmentId = 'T29-E2-DEPT-1'
         const reasonCodeId = 'T29-E2-REASON-1'
         await ownerPool().query(
-          `INSERT INTO client (id, legal_entity_id, code, name_ar, name_en, status, created_by)
-           VALUES ($1, $2, 'T29-E2-CLIENT', 'عميل الكيان الثاني', 'Second Entity Client', 'active', 'p3-t29-fixture')`,
+          `INSERT INTO client (id, legal_entity_id, name_ar, name_en, status, created_by)
+           VALUES ($1, $2, 'عميل الكيان الثاني', 'Second Entity Client', 'active', 'p3-t29-fixture')`,
           [clientId, second.id],
         )
         await ownerPool().query(
-          `INSERT INTO site (id, legal_entity_id, client_id, code, name_ar, name_en, created_by)
-           VALUES ($1, $2, $3, 'T29-E2-SITE', 'موقع الكيان الثاني', 'Second Entity Site', 'p3-t29-fixture')`,
+          `INSERT INTO site (id, legal_entity_id, client_id, name_ar, name_en, created_by)
+           VALUES ($1, $2, $3, 'موقع الكيان الثاني', 'Second Entity Site', 'p3-t29-fixture')`,
           [siteId, second.id, clientId],
         )
         await ownerPool().query(

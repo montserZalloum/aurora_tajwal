@@ -51,7 +51,6 @@ import { z } from 'zod'
 
 const optionalContractNumber = z.string().trim().max(100).transform((value) => value || null).nullable().optional()
 import {
-  code,
   dateString,
   id,
   nameAr,
@@ -159,7 +158,6 @@ const refineGeoPair = (
 // ------------------------------------------------------------------------ client
 
 export const createClientSchema = z.object({
-  code,
   name_ar: nameAr,
   name_en: nameEn,
   /**
@@ -180,7 +178,6 @@ export type UpdateClientInput = z.infer<typeof updateClientSchema>
 export type ClientRow = {
   id: string
   legal_entity_id: string
-  code: string
   name_ar: string
   name_en: string | null
   tags: readonly string[]
@@ -354,7 +351,6 @@ const longitudeString = z
 export const createSiteSchema = z
   .object({
     client_id: id,
-    code,
     name_ar: nameAr,
     name_en: nameEn,
     /** The human place name («الرشادية — الطفيلة»); the numbers below are optional next to it. */
@@ -382,7 +378,6 @@ export type SiteRow = {
   id: string
   legal_entity_id: string
   client_id: string
-  code: string
   name_ar: string
   name_en: string | null
   geo_label: string | null

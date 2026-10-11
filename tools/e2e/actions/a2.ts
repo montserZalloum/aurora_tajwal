@@ -12,7 +12,7 @@ export async function readSites(page: ActionPage, opts: ActionOptions = {}) {
 }
 
 export async function createSite(page: ActionPage, input: {
-  client: string; code: string; nameAr: string; nameEn?: string; location?: string; profile?: string
+  client: string; nameAr: string; nameEn?: string; location?: string; profile?: string
 }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-2', 'createSite', opts, async () => {
     await page.getByTestId('a2-add-site').click()
@@ -28,7 +28,6 @@ export async function createSite(page: ActionPage, input: {
       throw new HarnessError(matchingClients.length ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-2 client option for ${input.client}.`)
     }
     await client.selectOption(matchingClients[0]!.value)
-    await dialog.getByTestId('a2-site-code').fill(input.code)
     await dialog.getByTestId('a2-site-name').fill(input.nameAr)
     if (input.nameEn) await dialog.getByTestId('a2-site-name-en').fill(input.nameEn)
     if (input.location) await dialog.getByTestId('a2-site-location').fill(input.location)

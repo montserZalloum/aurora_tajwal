@@ -108,10 +108,10 @@ async function seedClients(): Promise<void> {
     if (!status) throw new Error(`seed-data CLIENTS: unmapped status ${client.status}`)
 
     await pool.query(
-      `INSERT INTO client (id, legal_entity_id, code, name_ar, name_en, status, created_by)
-       VALUES ($1, default_legal_entity_id(), $2, $3, $4, $5, $6)
+      `INSERT INTO client (id, legal_entity_id, name_ar, name_en, status, created_by)
+       VALUES ($1, default_legal_entity_id(), $2, $3, $4, $5)
        ON CONFLICT DO NOTHING`,
-      [clientId(client.id), client.id, client.name, client.nameEn, status, SEED_ACTOR],
+      [clientId(client.id), client.name, client.nameEn, status, SEED_ACTOR],
     )
 
     // One contract per client (spec §6). A renewal is a SUCCESSOR row (0101), so the
@@ -148,9 +148,9 @@ async function seedSites(): Promise<void> {
     const profile = PROFILE_BY_SITE[site.id]
     await pool.query(
       `INSERT INTO site
-         (id, legal_entity_id, client_id, code, name_ar, name_en, geo_label,
+         (id, legal_entity_id, client_id, name_ar, name_en, geo_label,
           geo_lat, geo_lng, profile_id, tone, created_by)
-       VALUES ($1, default_legal_entity_id(), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       VALUES ($1, default_legal_entity_id(), $2, $3, $4, $5, $6, $7, $8, $9, $10)
        -- The coordinates are the ONE column pair this upserts, and it upserts them because
        -- they arrived in P3-T04 on a database that already had its eight sites: a plain
        -- DO NOTHING would have left every existing install with the NULL geo that made the
@@ -159,7 +159,6 @@ async function seedSites(): Promise<void> {
       [
         siteId(site.id),
         clientId(site.client),
-        site.id,
         site.name,
         site.nameEn,
         site.geo,

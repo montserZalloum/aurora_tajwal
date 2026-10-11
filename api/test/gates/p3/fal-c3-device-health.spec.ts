@@ -71,13 +71,13 @@ type AlertDbRow = {
 /** A second site, in the default legal entity, so `?site=` has something to exclude. */
 async function seedSecondSite(): Promise<string> {
   await ownerPool().query(
-    `INSERT INTO client (id, code, name_ar, created_by)
-     VALUES ('CLIF-FALC3', 'FALC3', 'عميل F5', 'fixture')
+    `INSERT INTO client (id, name_ar, created_by)
+     VALUES ('CLIF-FALC3', 'عميل F5', 'fixture')
      ON CONFLICT (id) DO NOTHING`,
   )
   await ownerPool().query(
-    `INSERT INTO site (id, client_id, code, name_ar, created_by)
-     VALUES ('SITEF-FALC3', 'CLIF-FALC3', 'FALC3', 'موقع F5', 'fixture')
+    `INSERT INTO site (id, client_id, name_ar, created_by)
+     VALUES ('SITEF-FALC3', 'CLIF-FALC3', 'موقع F5', 'fixture')
      ON CONFLICT (id) DO NOTHING`,
   )
   return 'SITEF-FALC3'

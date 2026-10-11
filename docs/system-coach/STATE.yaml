@@ -25,10 +25,10 @@ environment:
   last_observed_at: '2026-09-26'
   context_file: docs/system-coach/journeys/2026-09-25-run-01/INDEX.md
 context:
-  candidate_client_code: CL-02
-  candidate_site_code: JPMC
+  candidate_client_name: شركة مناجم الفوسفات الأردنية
+  candidate_site_name: الفوسفات — الشيدية
   candidate_period: '2026-07'
-  candidate_department_code: JPMC-D01
+  candidate_department_name: التعدين — شفت A
   acting_role_for_step: project_manager_or_other_org_client_read
   ui_filters: none_confirmed
   selected_ui_record: null

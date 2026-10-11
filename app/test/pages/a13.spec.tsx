@@ -274,7 +274,6 @@ const siteGolden: SiteRow = {
   id: SITE_GLD,
   legal_entity_id: 'TAJWAL',
   client_id: 'CL-02',
-  code: 'GLD',
   name_ar: 'الموقع الذهبي',
   name_en: 'Golden Site',
   geo_label: null,

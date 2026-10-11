@@ -108,8 +108,8 @@ const C1: Person = (() => {
   if (!person) throw new HarnessError('CONFIGURATION', 'C1 alias was not found in the QA clone.')
   return person
 })()
-const department = needsLegacyFixture ? readonlyQuery("SELECT d.name_ar FROM department d JOIN site s ON s.id=d.site_id WHERE s.code='CEM' AND d.name_ar='الصيانة الميكانيكية' AND daterange(d.opened_on,d.closed_on,'[)') @> DATE '2026-08-01' ORDER BY d.opened_on DESC,d.id LIMIT 1", { name: 'smoke-department', config }).result.trim() : ''
-const site = needsLegacyFixture ? readonlyQuery("SELECT s.name_ar FROM site s JOIN department d ON d.site_id=s.id WHERE s.code='CEM' AND d.name_ar='الصيانة الميكانيكية' AND daterange(d.opened_on,d.closed_on,'[)') @> DATE '2026-08-01' ORDER BY d.opened_on DESC,d.id LIMIT 1", { name: 'smoke-site', config }).result.trim() : ''
+const department = needsLegacyFixture ? readonlyQuery("SELECT d.name_ar FROM department d JOIN site s ON s.id=d.site_id WHERE s.name_ar='سمنترا' AND d.name_ar='الصيانة الميكانيكية' AND daterange(d.opened_on,d.closed_on,'[)') @> DATE '2026-08-01' ORDER BY d.opened_on DESC,d.id LIMIT 1", { name: 'smoke-department', config }).result.trim() : ''
+const site = needsLegacyFixture ? readonlyQuery("SELECT s.name_ar FROM site s JOIN department d ON d.site_id=s.id WHERE s.name_ar='سمنترا' AND d.name_ar='الصيانة الميكانيكية' AND daterange(d.opened_on,d.closed_on,'[)') @> DATE '2026-08-01' ORDER BY d.opened_on DESC,d.id LIMIT 1", { name: 'smoke-site', config }).result.trim() : ''
 const browser = await launchBrowser(config)
 const context = await createContext(browser, { config, userId: 'U-104', context: { acceptDownloads: true } })
 const page = await loginAs(context, 'U-104', config)
@@ -118,17 +118,17 @@ const cases: Record<string, () => Promise<void>> = {
     const admin = await createContext(browser, { config, userId: 'U-152' })
     try {
       const adminPage = await loginAs(admin, 'U-152', config)
-      const clientCode = 'QA-R03-SMOKE-A1'
+      const clientCode = 'QA عميل اختبار A1'
       const clients = await a1.readClients(adminPage, { config })
       if (!clients.some(row => Object.values(row).includes(clientCode))) {
-        const created = await a1.createClient(adminPage, { code: clientCode, nameAr: 'QA عميل اختبار A1', nameEn: 'QA A1 Smoke Client' }, { config })
+        const created = await a1.createClient(adminPage, { nameAr: clientCode, nameEn: 'QA A1 Smoke Client' }, { config })
         if (created.status < 200 || created.status >= 300) throw new Error('A-1 client smoke create failed')
       } else process.stdout.write('SKIP a1.createClient reason=smoke client already exists\n')
 
       const contractCode = 'QA-R03-SMOKE-A1-CC'
       const priorContract = Number(readonlyQuery(`SELECT count(*) FROM commercial_contract WHERE contract_number='${contractCode}'`, { name: 'smoke-a1-existing-contract', config }).result.trim())
       if (!priorContract) {
-        const created = await a1.createCommercialContract(adminPage, { clientCode, contractNumber: contractCode, validFrom: '2026-01-01', validTo: '2026-12-31' }, { config })
+        const created = await a1.createCommercialContract(adminPage, { clientName: clientCode, contractNumber: contractCode, validFrom: '2026-01-01', validTo: '2026-12-31' }, { config })
         if (created.status < 200 || created.status >= 300) throw new Error('A-1 commercial contract smoke create failed')
       } else process.stdout.write('SKIP a1.createCommercialContract reason=smoke contract already exists\n')
     }
@@ -138,23 +138,23 @@ const cases: Record<string, () => Promise<void>> = {
     const admin = await createContext(browser, { config, userId: 'U-152' })
     try {
       const adminPage = await loginAs(admin, 'U-152', config)
-      const clientCode = 'QA-R04-SMOKE-A1S'
+      const clientCode = 'QA عميل إصدار اختبار'
       const clients = await a1.readClients(adminPage, { config })
       if (!clients.some(row => Object.values(row).includes(clientCode))) {
-        await a1.createClient(adminPage, { code: clientCode, nameAr: 'QA عميل إصدار اختبار', nameEn: 'QA successor smoke client' }, { config })
+        await a1.createClient(adminPage, { nameAr: clientCode, nameEn: 'QA successor smoke client' }, { config })
       }
 
       const contractCode = 'QA-R04-SMOKE-A1S-CC'
       const contractCount = Number(readonlyQuery(`SELECT count(*) FROM commercial_contract WHERE contract_number='${contractCode}'`, { name: 'smoke-a1-successor-contract', config }).result.trim())
       if (!contractCount) {
-        const created = await a1.createCommercialContract(adminPage, { clientCode, contractNumber: contractCode, validFrom: '2026-01-01', validTo: '2026-12-31' }, { config })
+        const created = await a1.createCommercialContract(adminPage, { clientName: clientCode, contractNumber: contractCode, validFrom: '2026-01-01', validTo: '2026-12-31' }, { config })
         if (created.status < 200 || created.status >= 300) throw new Error('A-1 successor smoke contract create failed')
       }
 
       const successorCount = Number(readonlyQuery(`SELECT count(*) FROM commercial_contract WHERE contract_number='${contractCode}' AND supersedes_commercial_contract_id IS NOT NULL`, { name: 'smoke-a1-successor-existing', config }).result.trim())
       if (!successorCount) {
         const created = await a1.createCommercialContractSuccessor(adminPage, {
-          clientCode, contractNumber: contractCode, effectiveFrom: '2026-10-03', validTo: '2027-12-31',
+          clientName: clientCode, contractNumber: contractCode, effectiveFrom: '2026-10-03', validTo: '2027-12-31',
         }, { config })
         if (created.status < 200 || created.status >= 300) throw new Error('A-1 successor smoke action failed')
       } else process.stdout.write('SKIP a1.createCommercialContractSuccessor reason=smoke successor already exists\n')
@@ -168,25 +168,25 @@ const cases: Record<string, () => Promise<void>> = {
     try {
       const adminPage = await loginAs(admin, 'U-152', config)
       await a2.readSites(adminPage, { config })
-      const clientCode = 'QA-R03-SMOKE-A2'
+      const clientCode = 'QA عميل اختبار A2'
       const clientRows = await a1.readClients(adminPage, { config })
       if (!clientRows.some(row => Object.values(row).includes(clientCode))) {
-        await a1.createClient(adminPage, { code: clientCode, nameAr: 'QA عميل اختبار A2', nameEn: 'QA A2 Smoke Client' }, { config })
+        await a1.createClient(adminPage, { nameAr: clientCode, nameEn: 'QA A2 Smoke Client' }, { config })
       }
-      const siteCode = 'QA-R03-SMOKE-A2-S1'
-      const priorSite = Number(readonlyQuery(`SELECT count(*) FROM site WHERE code='${siteCode}'`, { name: 'smoke-a2-existing-site', config }).result.trim())
+      const siteCode = 'QA موقع اختبار A2'
+      const priorSite = Number(readonlyQuery(`SELECT count(*) FROM site WHERE name_ar='${siteCode}'`, { name: 'smoke-a2-existing-site', config }).result.trim())
       if (!priorSite) {
-        const created = await a2.createSite(adminPage, { client: clientCode, code: siteCode, nameAr: 'QA موقع اختبار A2', nameEn: 'QA A2 Smoke Site' }, { config })
+        const created = await a2.createSite(adminPage, { client: clientCode, nameAr: siteCode, nameEn: 'QA A2 Smoke Site' }, { config })
         if (created.status < 200 || created.status >= 300) throw new Error('A-2 site smoke create failed')
       } else process.stdout.write('SKIP a2.createSite reason=smoke site already exists\n')
       const departmentName = 'QA قسم اختبار A2'
-      const priorDepartment = Number(readonlyQuery(`SELECT count(*) FROM department WHERE site_id=(SELECT id FROM site WHERE code='${siteCode}') AND name_ar='${departmentName}'`, { name: 'smoke-a2-existing-department', config }).result.trim())
+      const priorDepartment = Number(readonlyQuery(`SELECT count(*) FROM department WHERE site_id=(SELECT id FROM site WHERE name_ar='${siteCode}') AND name_ar='${departmentName}'`, { name: 'smoke-a2-existing-department', config }).result.trim())
       if (!priorDepartment) {
         const created = await a2.createDepartment(adminPage, { site: siteCode, nameAr: departmentName, nameEn: 'QA A2 Smoke Department', openedOn: '2026-01-01' }, { config })
         if (created.status < 200 || created.status >= 300) throw new Error('A-2 department smoke create failed')
       } else process.stdout.write('SKIP a2.createDepartment reason=smoke department already exists\n')
       const reopenedExists = Number(readonlyQuery(
-        "SELECT count(*) FROM department d JOIN site s ON s.id=d.site_id WHERE s.code='CEM' AND d.name_ar='الغسيل' AND d.opened_on=DATE '2026-05-01'",
+        "SELECT count(*) FROM department d JOIN site s ON s.id=d.site_id WHERE s.name_ar='سمنترا' AND d.name_ar='الغسيل' AND d.opened_on=DATE '2026-05-01'",
         { name: 'smoke-a2-existing-reopen', config },
       ).result.trim())
       if (!reopenedExists) {
@@ -222,7 +222,7 @@ const cases: Record<string, () => Promise<void>> = {
       const ownerPage = await loginAs(owner, 'U-140', config)
       if (!existingRaw) {
         const created = await a3.createWorkPackage(ownerPage, {
-          clientCode: 'CL-02', commercialContractLabel: successor.contractNumber,
+          clientName: 'شركة مناجم الفوسفات الأردنية', commercialContractLabel: successor.contractNumber,
           commercialContractValidFrom: successor.validFrom, name: packageName,
           poNumber: 'QA-PHX-R04B-JUL-01', validFrom: '2026-07-01', validTo: '2026-08-01', status: 'active',
         }, { config, evidence: 'full', evidenceKey: 'r04-a3-july-work-package' })
@@ -236,11 +236,11 @@ const cases: Record<string, () => Promise<void>> = {
     if (packageRow.status !== 'active' || packageRow.validFrom !== '2026-07-01' || packageRow.validTo !== '2026-08-01') {
       throw new Error(`A-3 work-package read-back differs from the July fixture: ${JSON.stringify(packageRow)}`)
     }
-    const linkedRaw = readonlyQuery(`SELECT json_build_object('database',current_database(),'clientCode',cl.code,'commercialContractCode',cc.contract_number,'commercialValidFrom',cc.valid_from,'priceListName',pl.name_ar,'workPackage',wp.name,'status',wp.status,'validFrom',wp.valid_from,'validTo',wp.valid_to)
+    const linkedRaw = readonlyQuery(`SELECT json_build_object('database',current_database(),'clientName',cl.name_ar,'commercialContractCode',cc.contract_number,'commercialValidFrom',cc.valid_from,'priceListName',pl.name_ar,'workPackage',wp.name,'status',wp.status,'validFrom',wp.valid_from,'validTo',wp.valid_to)
       FROM work_package wp JOIN client cl ON cl.id=wp.client_id JOIN commercial_contract cc ON cc.id=wp.commercial_contract_id LEFT JOIN price_list pl ON pl.id=cc.price_list_id
       WHERE wp.id='${packageRow.id}'`, { name: 'smoke-a3-r04b-package-commercial-readback', config }).result.trim()
-    const linked = JSON.parse(linkedRaw) as { database: string; clientCode: string; commercialContractCode: string; commercialValidFrom: string; priceListName: string; workPackage: string; status: string; validFrom: string; validTo: string }
-    if (linked.clientCode !== 'CL-02' || linked.commercialContractCode !== successor.contractNumber || linked.commercialValidFrom !== successor.validFrom || linked.priceListName !== priceListName) {
+    const linked = JSON.parse(linkedRaw) as { database: string; clientName: string; commercialContractCode: string; commercialValidFrom: string; priceListName: string; workPackage: string; status: string; validFrom: string; validTo: string }
+    if (linked.clientName !== 'شركة مناجم الفوسفات الأردنية' || linked.commercialContractCode !== successor.contractNumber || linked.commercialValidFrom !== successor.validFrom || linked.priceListName !== priceListName) {
       throw new Error(`A-3 package is not attached to the A-1 successor/A-4 price list: ${JSON.stringify(linked)}`)
     }
     const safe = { actor: 'U-140/project_manager', action: 'a3.createWorkPackage', status: actionStatus, readback: linked }
@@ -251,15 +251,15 @@ const cases: Record<string, () => Promise<void>> = {
     const admin = await createContext(browser, { config, userId: 'U-152' })
     try {
       const adminPage = await loginAs(admin, 'U-152', config)
-      const clientCode = 'QA-R03-SMOKE-A4'
+      const clientCode = 'QA A4 Smoke Client'
       const clientName = 'QA A4 Smoke Client'
       const clients = await a1.readClients(adminPage, { config })
       if (!clients.some(row => Object.values(row).includes(clientCode))) {
-        await a1.createClient(adminPage, { code: clientCode, nameAr: clientName, nameEn: clientName }, { config })
+        await a1.createClient(adminPage, { nameAr: clientName, nameEn: clientName }, { config })
       }
       const contractCode = 'QA-R03-SMOKE-A4-CC'
       const contractCount = Number(readonlyQuery(`SELECT count(*) FROM commercial_contract WHERE contract_number='${contractCode}'`, { name: 'smoke-a4-existing-contract', config }).result.trim())
-      if (!contractCount) await a1.createCommercialContract(adminPage, { clientCode, contractNumber: contractCode, validFrom: '2026-01-01', validTo: '2026-12-31' }, { config })
+      if (!contractCount) await a1.createCommercialContract(adminPage, { clientName: clientCode, contractNumber: contractCode, validFrom: '2026-01-01', validTo: '2026-12-31' }, { config })
 
       const titleName = 'QA A4 Smoke Billing'
       const titleCount = Number(readonlyQuery(`SELECT count(*) FROM job_title WHERE name_ar='${titleName.replaceAll("'", "''")}'`, { name: 'smoke-a4-existing-title', config }).result.trim())
@@ -332,15 +332,15 @@ const cases: Record<string, () => Promise<void>> = {
     const admin = await createContext(browser, { config, userId: 'U-152' })
     try {
       const adminPage = await loginAs(admin, 'U-152', config)
-      const clientCode = 'QA-R03-SMOKE-A8'
+      const clientCode = 'QA A8 Smoke Client'
       const clientName = 'QA A8 Smoke Client'
       const clients = await a1.readClients(adminPage, { config })
       if (!clients.some(row => Object.values(row).includes(clientCode))) {
-        await a1.createClient(adminPage, { code: clientCode, nameAr: clientName, nameEn: clientName }, { config })
+        await a1.createClient(adminPage, { nameAr: clientName, nameEn: clientName }, { config })
       }
       const contractCode = 'QA-R03-SMOKE-A8-CC'
       const contractCount = Number(readonlyQuery(`SELECT count(*) FROM commercial_contract WHERE contract_number='${contractCode}'`, { name: 'smoke-a8-existing-contract', config }).result.trim())
-      if (!contractCount) await a1.createCommercialContract(adminPage, { clientCode, contractNumber: contractCode, validFrom: '2026-01-01', validTo: '2026-12-31' }, { config })
+      if (!contractCount) await a1.createCommercialContract(adminPage, { clientName: clientCode, contractNumber: contractCode, validFrom: '2026-01-01', validTo: '2026-12-31' }, { config })
 
       const holidayName = 'QA-R03 Smoke PH'
       const holidayDate = '2026-11-11'
@@ -364,24 +364,24 @@ const cases: Record<string, () => Promise<void>> = {
     try {
       const adminPage = await loginAs(admin, 'U-152', config)
       const ownerPage = await loginAs(owner, 'U-104', config)
-      const clientCode = 'QA-R03-SMOKE-A11'
+      const clientCode = 'QA A11 Smoke Client'
       const clientName = 'QA A11 Smoke Client'
       const clients = await a1.readClients(adminPage, { config })
       if (!clients.some(row => Object.values(row).includes(clientCode))) {
-        await a1.createClient(adminPage, { code: clientCode, nameAr: clientName, nameEn: clientName }, { config })
+        await a1.createClient(adminPage, { nameAr: clientName, nameEn: clientName }, { config })
       }
-      const siteCode = 'QA-R03-SMOKE-A11-S1'
-      const siteCount = Number(readonlyQuery(`SELECT count(*) FROM site WHERE code='${siteCode}'`, { name: 'smoke-a11-existing-site', config }).result.trim())
-      if (!siteCount) await a2.createSite(adminPage, { client: clientCode, code: siteCode, nameAr: 'QA A11 Smoke Site', nameEn: 'QA A11 Smoke Site' }, { config })
-      const assigned = Number(readonlyQuery(`SELECT count(*) FROM site WHERE code='${siteCode}' AND profile_id IS NOT NULL`, { name: 'smoke-a11-profile-assignment', config }).result.trim())
+      const siteName = 'QA A11 Smoke Site'
+      const siteCount = Number(readonlyQuery(`SELECT count(*) FROM site WHERE name_ar='${siteName}'`, { name: 'smoke-a11-existing-site', config }).result.trim())
+      if (!siteCount) await a2.createSite(adminPage, { client: clientCode, nameAr: siteName, nameEn: 'QA A11 Smoke Site' }, { config })
+      const assigned = Number(readonlyQuery(`SELECT count(*) FROM site WHERE name_ar='${siteName}' AND profile_id IS NOT NULL`, { name: 'smoke-a11-profile-assignment', config }).result.trim())
       if (!assigned) {
         const profiles = await a11.readProfiles(ownerPage, { config })
-        const profile = profiles[0]?.code
-        if (!profile) throw new Error('A-11 has no available site profile for the smoke application')
-        const applied = await a11.applyProfileToSite(ownerPage, { profile, site: siteCode, reason: 'A-11 shared action smoke' }, { config })
+        const profile = 'الفوسفات — شفتات'
+        if (!profiles.some((row) => row.text.includes(profile))) throw new Error('A-11 has no available site profile for the smoke application')
+        const applied = await a11.applyProfileToSite(ownerPage, { profile, site: siteName, reason: 'A-11 shared action smoke' }, { config })
         if (applied.status < 200 || applied.status >= 300) throw new Error('A-11 profile-application smoke failed')
       } else process.stdout.write('SKIP a11.applyProfileToSite reason=smoke site already has a profile\n')
-      const verified = Number(readonlyQuery(`SELECT count(*) FROM site WHERE code='${siteCode}' AND profile_id IS NOT NULL`, { name: 'smoke-a11-profile-assignment-readback', config }).result.trim())
+      const verified = Number(readonlyQuery(`SELECT count(*) FROM site WHERE name_ar='${siteName}' AND profile_id IS NOT NULL`, { name: 'smoke-a11-profile-assignment-readback', config }).result.trim())
       if (verified !== 1) throw new Error('A-11 profile-application read-back failed')
     } finally {
       await closeContext(admin)
@@ -458,7 +458,7 @@ const cases: Record<string, () => Promise<void>> = {
     if (password.length < 12) throw new HarnessError('CONFIGURATION', 'A private QA invitation password is required for the A-18 invitation smoke.')
     const existing = readonlyQuery(`SELECT count(*) FROM user_account WHERE login='${login}'`, { name: 'smoke-a18-existing-login', config }).result.trim()
     if (existing !== '0') throw new HarnessError('CONFIGURATION', 'A-18 invitation smoke requires a fresh login alias.')
-    const client = JSON.parse(readonlyQuery("SELECT json_build_object('id',id,'nameAr',name_ar) FROM client WHERE code='PHOSPHATE' AND status='active' LIMIT 1", { name: 'smoke-a18-phosphate-client', config }).result.trim()) as { id: string; nameAr: string }
+    const client = JSON.parse(readonlyQuery("SELECT json_build_object('id',id,'nameAr',name_ar) FROM client WHERE name_ar='شركة مناجم الفوسفات الأردنية' AND status='active' LIMIT 1", { name: 'smoke-a18-phosphate-client', config }).result.trim()) as { id: string; nameAr: string }
     const admin = await createContext(browser, { config, userId: 'U-152' })
     try {
       const adminPage = await loginAs(admin, 'U-152', config)
@@ -672,7 +672,7 @@ const cases: Record<string, () => Promise<void>> = {
     const target = readonlyQuery(
       `SELECT json_build_object('status', ap.status, 'reopenedCount', ap.reopened_count, 'periodId', ap.id)
        FROM accounting_period ap JOIN department d ON d.id=ap.department_id JOIN site s ON s.id=d.site_id
-       WHERE s.code='TAD' AND d.name_ar='الجودة' AND daterange(d.opened_on,d.closed_on,'[)') @> DATE '2026-09-01' AND ap.year_month='2026-09'`,
+       WHERE s.name_ar='التضامن' AND d.name_ar='الجودة' AND daterange(d.opened_on,d.closed_on,'[)') @> DATE '2026-09-01' AND ap.year_month='2026-09'`,
       { name: 'b-env-reopen-target-before', config },
     ).result.trim()
     if (!target) throw new Error('P-11 seed fixture target TAD-D03 2026-09 is missing')
@@ -682,7 +682,7 @@ const cases: Record<string, () => Promise<void>> = {
       return
     }
     if (before.status !== 'closed') throw new Error(`P-11 seed fixture period is ${before.status}, expected closed`)
-    const seedDepartment = readonlyQuery("SELECT d.name_ar FROM department d JOIN site s ON s.id=d.site_id WHERE s.code='TAD' AND d.name_ar='الجودة' AND daterange(d.opened_on,d.closed_on,'[)') @> DATE '2026-09-01' ORDER BY d.opened_on DESC,d.id LIMIT 1", { name: 'b-env-reopen-department', config }).result.trim()
+    const seedDepartment = readonlyQuery("SELECT d.name_ar FROM department d JOIN site s ON s.id=d.site_id WHERE s.name_ar='التضامن' AND d.name_ar='الجودة' AND daterange(d.opened_on,d.closed_on,'[)') @> DATE '2026-09-01' ORDER BY d.opened_on DESC,d.id LIMIT 1", { name: 'b-env-reopen-department', config }).result.trim()
     if (!seedDepartment) throw new Error('TAD-D03 department label was not found')
     const projectManager = await createContext(browser, { config, userId: 'U-140' })
     try {
@@ -697,7 +697,7 @@ const cases: Record<string, () => Promise<void>> = {
     const after = JSON.parse(readonlyQuery(
       `SELECT json_build_object('status', ap.status, 'reopenedCount', ap.reopened_count, 'reopenedBy', ap.reopened_by, 'periodId', ap.id)
        FROM accounting_period ap JOIN department d ON d.id=ap.department_id JOIN site s ON s.id=d.site_id
-       WHERE s.code='TAD' AND d.name_ar='الجودة' AND daterange(d.opened_on,d.closed_on,'[)') @> DATE '2026-09-01' AND ap.year_month='2026-09'`,
+       WHERE s.name_ar='التضامن' AND d.name_ar='الجودة' AND daterange(d.opened_on,d.closed_on,'[)') @> DATE '2026-09-01' AND ap.year_month='2026-09'`,
       { name: 'b-env-reopen-target-after', config },
     ).result.trim()) as { status: string; reopenedCount: number; reopenedBy: string | null; periodId: string }
     if (after.periodId !== before.periodId || after.status !== 'reopened' || after.reopenedCount <= before.reopenedCount || !after.reopenedBy) {
@@ -888,13 +888,13 @@ FROM person WHERE id='${C1.id}'`
       ]
       for (const shift of shiftTypes) {
         const existingShiftRaw = readonlyQuery(
-          `SELECT json_build_object('start',st.window_start::text,'end',st.window_end::text,'handover',st.handover_moment::text,'site',s.code) FROM shift_type st LEFT JOIN site s ON s.id=st.site_id WHERE st.name_ar='${shift.name.replaceAll("'", "''")}' AND st.retired_at IS NULL ORDER BY st.created_at DESC LIMIT 1`,
+          `SELECT json_build_object('start',st.window_start::text,'end',st.window_end::text,'handover',st.handover_moment::text,'site',s.name_ar) FROM shift_type st LEFT JOIN site s ON s.id=st.site_id WHERE st.name_ar='${shift.name.replaceAll("'", "''")}' AND st.retired_at IS NULL ORDER BY st.created_at DESC LIMIT 1`,
           { name: `smoke-r1-existing-${shift.name}`, config },
         ).result.trim()
         if (existingShiftRaw) {
           const existingShift = JSON.parse(existingShiftRaw) as { start: string; end: string; handover: string | null; site: string | null }
           const exact = existingShift.start.slice(0, 5) === shift.start && existingShift.end.slice(0, 5) === shift.end
-            && (existingShift.handover?.slice(0, 5) ?? null) === shift.handover && existingShift.site === 'QA-PHX-R03-S1'
+            && (existingShift.handover?.slice(0, 5) ?? null) === shift.handover && existingShift.site === 'QA Phosphate R03 Site'
           if (!exact) {
             const updated = await r1.updateShiftType(hrPage, { ...shift, site: 'QA Phosphate R03 Site' }, { config, evidence: 'shot', evidenceKey: `B-r1-update-${shift.name}` })
             if (updated.status < 200 || updated.status >= 300) throw new Error(`R-1 failed to update ${shift.name}`)
@@ -972,7 +972,7 @@ FROM person WHERE id='${C1.id}'`
       const sourceCycleCode = 'QA-R03-C0-A2'
       const sourcePatternCode = 'QA-R03-C0-A2-2026-07'
       const sourceShiftExists = Number(readonlyQuery(
-        `SELECT count(*)::text FROM shift_type st WHERE st.name_ar='${sourceNightName}' AND st.retired_at IS NULL AND (st.site_id=(SELECT id FROM site WHERE code='QA-PHX-R03-S1') OR st.site_id IS NULL)`,
+        `SELECT count(*)::text FROM shift_type st WHERE st.name_ar='${sourceNightName}' AND st.retired_at IS NULL AND (st.site_id=(SELECT id FROM site WHERE name_ar='QA Phosphate R03 Site' AND archived_at IS NULL) OR st.site_id IS NULL)`,
         { name: 'smoke-c0-edge-night-exists', config },
       ).result.trim()) > 0
       if (!sourceShiftExists) {
@@ -1257,7 +1257,7 @@ FROM person WHERE id='${C1.id}'`
     try {
       const ownerPage = await loginAs(owner, 'U-140', config)
       const queue = await t7.listQueueByKind(ownerPage, {
-        kind: 'unpaired_punch', siteCode: 'QA-PHX-R03-S1', siteName: 'QA Phosphate R03 Site',
+        kind: 'unpaired_punch', siteName: 'QA Phosphate R03 Site',
       }, { config })
       if (!queue.site || queue.rows.length !== 1) {
         throw new Error(`T-7 R03 site filter expected its one outstanding orphan row: ${JSON.stringify({ site: queue.site, count: queue.rows.length })}`)

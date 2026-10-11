@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { seedThrough } from '../../../db/seed/index.js'
+import { siteId } from '../../../db/seed/p1/keys.js'
 import {
   PHOSPHATE,
   PHOSPHATE_ANCHOR,
@@ -730,7 +731,6 @@ describe('site-usable GAS and Golden demo cycles', () => {
     await seedThrough('p2')
     const { rows } = await ownerPool().query<{
       cycle_code: string
-      site_code: string
       site_id: string
       anchor_date: string
       cycle_length_days: number
@@ -739,7 +739,7 @@ describe('site-usable GAS and Golden demo cycles', () => {
       shift_site_id: string | null
       nominal_seconds: number
     }>(
-      `SELECT c.code AS cycle_code, s.code AS site_code, c.scope_site_id AS site_id,
+      `SELECT c.code AS cycle_code, c.scope_site_id AS site_id,
               c.anchor_date::text AS anchor_date, c.cycle_length_days, c.shift_sequence AS sequence,
               segment.value->>'shift_type_id' AS shift_type_id,
               st.site_id AS shift_site_id, st.nominal_seconds
@@ -751,9 +751,9 @@ describe('site-usable GAS and Golden demo cycles', () => {
     )
     expect(rows.map((row) => row.cycle_code).toSorted()).toEqual(['GAS-ALT12', 'GLD-GUARD16'])
     const hours = new Map([['GAS-ALT12', 12 * 3600], ['GLD-GUARD16', 16 * 3600]])
-    const sites = new Map([['GAS-ALT12', 'GAS'], ['GLD-GUARD16', 'GLD']])
+    const sites = new Map([['GAS-ALT12', siteId('GAS')], ['GLD-GUARD16', siteId('GLD')]])
     for (const row of rows) {
-      expect(row.site_code).toBe(sites.get(row.cycle_code))
+      expect(row.site_id).toBe(sites.get(row.cycle_code))
       expect(row.shift_site_id === null || row.shift_site_id === row.site_id).toBe(true)
       expect(row.nominal_seconds).toBe(hours.get(row.cycle_code))
     }

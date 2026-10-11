@@ -139,6 +139,7 @@ const KEYS = {
  */
 export function useReviewQueue(
   params: ReviewQueueParams = {},
+  options: { enabled?: boolean } = {},
 ): UseQueryResult<ReviewQueueResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
   const paged = params.page !== undefined || params.limit !== undefined
@@ -162,7 +163,7 @@ export function useReviewQueue(
       // A flat template, not a nested one: `wired-routes-exist.spec.ts`'s extractor reads the
       // literal and a nested `${…}` inside it hid this route from the p1 gate (P3-T26).
       queryFn: () => api.get<ReviewQueueResponse>(`/review-queue${query}`),
-      enabled: hasProvider,
+      enabled: hasProvider && options.enabled !== false,
       placeholderData: keepPreviousData,
     },
     client,

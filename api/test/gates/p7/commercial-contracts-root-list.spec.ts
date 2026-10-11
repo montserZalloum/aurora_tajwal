@@ -35,8 +35,8 @@ describe('GET /api/commercial-contracts · root billing picker list (R-31)', () 
 
     try {
       await ownerPool().query(
-        `INSERT INTO client (id, legal_entity_id, code, name_ar, name_en, status, created_by)
-         VALUES ($1, $2, 'SEC-1', 'عميل الكيان الثاني', 'Second entity client', 'active', $3)`,
+        `INSERT INTO client (id, legal_entity_id, name_ar, name_en, status, created_by)
+         VALUES ($1, $2, 'عميل الكيان الثاني', 'Second entity client', 'active', $3)`,
         [foreignClientId, secondEntity.id, fixtureId('USER', 1)],
       )
       await ownerPool().query(

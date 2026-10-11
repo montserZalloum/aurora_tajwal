@@ -4,7 +4,7 @@ import { byTestIdOrText, onScreen } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
 
 export type CreateWorkPackageInput = {
-  clientCode: string
+  clientName: string
   commercialContractLabel: string
   commercialContractValidFrom: string
   name: string
@@ -22,14 +22,14 @@ export async function createWorkPackage(page: ActionPage, input: CreateWorkPacka
     await dialog.waitFor({ state: 'visible' })
 
     const client = dialog.getByTestId('a3-client').or(dialog.getByLabel('العميل')).first()
-    const clientOption = client.locator('option').filter({ hasText: input.clientCode })
+    const clientOption = client.locator('option').filter({ hasText: input.clientName })
     await clientOption.first().waitFor({ state: 'attached' })
     const clientCount = await clientOption.count()
     if (clientCount !== 1) {
-      throw new HarnessError(clientCount ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-3 client option for ${input.clientCode}.`)
+      throw new HarnessError(clientCount ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-3 client option for ${input.clientName}.`)
     }
     const clientId = await clientOption.first().getAttribute('value')
-    if (!clientId) throw new HarnessError('SELECTOR_NOT_FOUND', `A-3 client ${input.clientCode} has no option value.`)
+    if (!clientId) throw new HarnessError('SELECTOR_NOT_FOUND', `A-3 client ${input.clientName} has no option value.`)
     const contractsResponse = page.waitForResponse(response =>
       response.request().method() === 'GET' && response.url().includes(`/clients/${clientId}/commercial-contracts`),
     { timeout: 8000 })

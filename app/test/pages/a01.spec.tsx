@@ -152,7 +152,6 @@ const POTASH_NAME = 'شركة البوتاس العربية'
 const CEMENTRA: ClientRow = {
   id: CEMENTRA_ID,
   legal_entity_id: 'TAJWAL',
-  code: 'CL-01',
   name_ar: CEMENTRA_NAME,
   name_en: 'Cementra Cement',
   tags: ['عميل استراتيجي'],
@@ -165,7 +164,6 @@ const CEMENTRA: ClientRow = {
 const JPMC: ClientRow = {
   ...CEMENTRA,
   id: JPMC_ID,
-  code: 'CL-02',
   name_ar: 'شركة مناجم الفوسفات الأردنية',
   name_en: 'JPMC',
   tags: [],
@@ -175,7 +173,6 @@ const JPMC: ClientRow = {
 const POTASH: ClientRow = {
   ...CEMENTRA,
   id: POTASH_ID,
-  code: 'CL-08',
   name_ar: POTASH_NAME,
   name_en: 'Arab Potash',
   tags: [],
@@ -195,7 +192,6 @@ const SHUTTERED_NAME = 'شركة الفنادق المتحدة — أُغلقت'
 const SHUTTERED: ClientRow = {
   ...CEMENTRA,
   id: SHUTTERED_ID,
-  code: 'CL-09',
   name_ar: SHUTTERED_NAME,
   name_en: 'United Hotels',
   tags: [],
@@ -450,7 +446,7 @@ afterEach(() => {
 function serveSeededState() {
   serve('GET', /^\/api\/clients$/, (req) => {
     // The server owns the filter (`ClientListQuery`): `status` is the enum, and `q`
-    // matches the code and both names. A FILTER only, never a join key (INV-8).
+    // matches both names. A FILTER only, never a join key (INV-8).
     const status = req.query.get('status')
     const q = (req.query.get('q') ?? '').trim().toLowerCase()
     // `include_archived` is the opt-in (`ClientListQuery.includeArchived`): without it,
@@ -461,8 +457,7 @@ function serveSeededState() {
       const matchesStatus = !status || row.status === status
       const matchesQ =
         !q ||
-        row.code.toLowerCase().includes(q) ||
-        row.name_ar.includes(q) ||
+        row.name_ar.toLowerCase().includes(q) ||
         (row.name_en ?? '').toLowerCase().includes(q)
       return matchesStatus && matchesQ
     })
@@ -797,9 +792,7 @@ describe('the client list comes from GET /api/clients', () => {
       ).toHaveLength(0)
     }
 
-    // `code` is what a client is called in every other module's foreign key; a list
-    // that shows only a name cannot be reconciled against a price list or an invoice.
-    expect(screen.getAllByText(/CL-08/).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/CL-08/), 'the removed client code leaked into the list').toBeNull()
   })
 
   it('renders every status the API can send in Arabic, and never leaks the raw enum', async () => {
@@ -1494,7 +1487,6 @@ describe('a client is created and archived, never deleted', () => {
 
     fireEvent.click(actionButton(/عميل جديد/, '§4 gives A-1 POST /clients'))
     const form = openDialog()
-    fireEvent.change(fieldControl(/الرمز/, form), { target: { value: 'CL-09' } })
     fireEvent.change(fieldControl(/الاسم بالعرب/, form), { target: { value: 'شركة البترول الوطنية' } })
     fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
 
@@ -1503,7 +1495,6 @@ describe('a client is created and archived, never deleted', () => {
       if (posts.length === 0) throw new Error('the new-client form sent nothing')
       return posts
     })
-    expect(post?.body?.['code']).toBe('CL-09')
     expect(post?.body?.['name_ar']).toBe('شركة البترول الوطنية')
     expect(idempotencyKeyOf(post!)).toBeTruthy()
 
@@ -1518,16 +1509,16 @@ describe('a client is created and archived, never deleted', () => {
     )
   })
 
-  it('puts a 409 ClientCodeExists on the code field, keeps the form open, and clears it on reopen (E2E-003)', async () => {
+  it('puts a 409 duplicate-name refusal in the create dialog and clears it on reopen', async () => {
     serveSeededState()
-    const message = 'رمز العميل «CL-01» مستخدم من قبل لعميل آخر (بما فيها العملاء المؤرشفون)'
+    const message = 'اسم العميل «سمنترا للإسمنت» مستخدم من قبل'
     serve('POST', /^\/api\/clients$/, () => ({
       status: 409,
       body: {
-        code: 'ClientCodeExists',
+        code: 'ClientNameExists',
         message_ar: message,
-        message_en: 'client code "CL-01" is already used by another client (archived ones included)',
-        details: { code: 'CL-01' },
+        message_en: 'client name is already in use',
+        details: { name: CEMENTRA_NAME },
         trace_id: '01JTRACE00000000000000409',
       },
     }))
@@ -1536,14 +1527,13 @@ describe('a client is created and archived, never deleted', () => {
 
     fireEvent.click(actionButton(/عميل جديد/, '§4 gives A-1 POST /clients'))
     const form = openDialog()
-    fireEvent.change(fieldControl(/الرمز/, form), { target: { value: 'CL-01' } })
-    fireEvent.change(fieldControl(/الاسم بالعرب/, form), { target: { value: 'عميل مكرر' } })
+    fireEvent.change(fieldControl(/الاسم بالعرب/, form), { target: { value: CEMENTRA_NAME } })
     fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
 
     await waitFor(() =>
       expect(
-        fieldOf(fieldControl(/الرمز/, openDialog())).textContent,
-        'the duplicate-code refusal did not land on the code field',
+        fieldOf(fieldControl(/الاسم بالعرب/, openDialog())).textContent,
+        'the duplicate-name refusal did not land in the form',
       ).toContain(message),
     )
     expect(openDialog().textContent, 'the generic server error is what the user was shown').not.toContain('حدث خطأ غير متوقع')
@@ -1553,7 +1543,7 @@ describe('a client is created and archived, never deleted', () => {
     expect(openDialog().textContent, 'the last attempt’s refusal greeted a fresh form').not.toContain(message)
   })
 
-  it('edits the selected client\'s code and names with a full PUT that keeps status and tags', async () => {
+  it('edits the selected client names with a full PUT that keeps status and tags', async () => {
     serveSeededState()
     serve('PUT', new RegExp(`^/api/clients/${CEMENTRA_ID}$`), (req) => ({ body: { ...CEMENTRA, ...req.body } }))
     mount()
@@ -1562,8 +1552,6 @@ describe('a client is created and archived, never deleted', () => {
 
     fireEvent.click(actionButton(/تعديل بيانات العميل/, 'A-1 offers no way to correct a client\'s code or name'))
     const form = openDialog()
-    expect((fieldControl(/الرمز/, form) as HTMLInputElement).value, 'the dialog did not open on the current code').toBe('CL-01')
-    fireEvent.change(fieldControl(/الرمز/, form), { target: { value: 'CL-11' } })
     fireEvent.change(fieldControl(/الاسم بالعرب/, form), { target: { value: 'سمنترا للإسمنت' } })
     fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
 
@@ -1571,7 +1559,6 @@ describe('a client is created and archived, never deleted', () => {
     const [put] = callsTo('PUT', /^\/api\/clients\//)
     expect(put?.path).toBe(`/api/clients/${CEMENTRA_ID}`)
     expect(put?.body, 'the PUT is a full replacement and must carry the untouched fields back').toEqual({
-      code: 'CL-11',
       name_ar: 'سمنترا للإسمنت',
       name_en: 'Cementra Cement',
       tags: ['عميل استراتيجي'],
@@ -1580,23 +1567,23 @@ describe('a client is created and archived, never deleted', () => {
     await waitFor(() => expect(screen.queryByRole('dialog'), 'the dialog stayed open after a saved edit').toBeNull())
   })
 
-  it('puts a 409 ClientCodeExists from the edit on the code field (E2E-003)', async () => {
+  it('puts a 409 duplicate-name refusal from the edit in the form', async () => {
     serveSeededState()
-    const message = 'رمز العميل «CL-02» مستخدم من قبل لعميل آخر (بما فيها العملاء المؤرشفون)'
+    const message = 'اسم العميل «عميل آخر» مستخدم من قبل'
     serve('PUT', new RegExp(`^/api/clients/${CEMENTRA_ID}$`), () => ({
       status: 409,
-      body: { code: 'ClientCodeExists', message_ar: message, message_en: 'client code "CL-02" is already used', details: { code: 'CL-02' } },
+      body: { code: 'ClientNameExists', message_ar: message, message_en: 'client name is already in use', details: { name: 'عميل آخر' } },
     }))
     mount()
     await waitFor(() => clientRow(CEMENTRA_NAME))
     fireEvent.click(clientRow(CEMENTRA_NAME))
 
     fireEvent.click(actionButton(/تعديل بيانات العميل/, 'no edit control'))
-    fireEvent.change(fieldControl(/الرمز/, openDialog()), { target: { value: 'CL-02' } })
+    fireEvent.change(fieldControl(/الاسم بالعرب/, openDialog()), { target: { value: 'عميل آخر' } })
     fireEvent.click(within(openDialog()).getByRole('button', { name: /حفظ/ }))
 
     await waitFor(() =>
-      expect(fieldOf(fieldControl(/الرمز/, openDialog())).textContent, 'the refusal did not land on the code field').toContain(message),
+      expect(fieldOf(fieldControl(/الاسم بالعرب/, openDialog())).textContent, 'the refusal did not land in the form').toContain(message),
     )
     expect(openDialog().textContent).not.toContain('حدث خطأ غير متوقع')
   })
@@ -1615,7 +1602,6 @@ const NEWCO_NAME = 'شركة البترول الوطنية'
 const NEWCO: ClientRow = {
   ...CEMENTRA,
   id: NEWCO_ID,
-  code: 'CL-09',
   name_ar: NEWCO_NAME,
   name_en: 'National Petroleum',
   tags: [],

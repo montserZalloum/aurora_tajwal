@@ -203,7 +203,7 @@ const CEM_CYCLE_NAME = 'سمنترا — ستة أيام وراحة'
 const PHOS_MORNING_NAME = 'الفوسفات — صباحي ثابت'
 const PHOS_FLIPPING_NAME = 'الفوسفات — متبادل'
 
-const site = (over: Partial<SiteRow> & Pick<SiteRow, 'id' | 'code' | 'name_ar'>): SiteRow => ({
+const site = (over: Partial<SiteRow> & Pick<SiteRow, 'id' | 'name_ar'>): SiteRow => ({
   legal_entity_id: 'TAJWAL',
   client_id: '01JCLIENT0000000000000CL1',
   name_en: null,
@@ -229,8 +229,8 @@ const site = (over: Partial<SiteRow> & Pick<SiteRow, 'id' | 'code' | 'name_ar'>)
  * fallback cannot accidentally agree with them.
  */
 const SITE_ROWS: SiteRow[] = [
-  site({ id: CEM_SITE, code: 'CEM', name_ar: CEM_SITE_NAME }),
-  site({ id: PHOS_SITE, code: 'JPMC', name_ar: PHOS_SITE_NAME, tone: 'emerald' }),
+  site({ id: CEM_SITE, name_ar: CEM_SITE_NAME }),
+  site({ id: PHOS_SITE, name_ar: PHOS_SITE_NAME, tone: 'emerald' }),
 ]
 
 // Q-28 — the departments «النطاق» offers, per site. The Phosphate site's must never appear

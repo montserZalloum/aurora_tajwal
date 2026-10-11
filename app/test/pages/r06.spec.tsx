@@ -405,7 +405,6 @@ const SITE: SiteRow = {
   id: SITE_ID,
   legal_entity_id: LEGAL_ENTITY_ID,
   client_id: '01JCLIENT0000000000000CL2',
-  code: 'JPMC',
   name_ar: 'الفوسفات — الشيدية',
   name_en: 'JPMC Shadeeh',
   geo_label: 'الشيدية — معان',

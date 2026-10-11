@@ -237,7 +237,6 @@ function siteRow(id: string, code: string, nameAr: string, tone: string): SiteRo
     id,
     legal_entity_id: 'TAJWAL',
     client_id: seedIdLike(`client-${code}`),
-    code,
     name_ar: nameAr,
     name_en: null,
     geo_label: null,

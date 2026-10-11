@@ -25,7 +25,7 @@ import { api, type ApiError } from '../../api/client'
 import { useAmbientClient, usePage } from '../../api/query-plumbing'
 import { useRuleSet, useRuleSets, useRuleTemplates } from '../../api/rules'
 import type { RuleRow, TemplateRow } from '../../api/rules'
-import { useSites } from '../../api/org'
+import { useClients, useSites } from '../../api/org'
 import { SITE_PROFILES_KEY, useApplySiteProfile, useSiteProfiles, type SiteProfileRow } from '../../api/site-profiles'
 import { ParamsForm } from './rule-editor/ParamsForm'
 import { defaultsFromSchema } from './rule-editor/paramSchema'
@@ -56,7 +56,7 @@ import { KIND_LABEL_AR } from './rule-editor/vocab'
 /** `POST /site-profiles/{id}/clone` — guardrail 4: clone is the primary way a new
  *  site is configured, never forty empty fields. Server truth after the write
  *  (invalidate, never splice the response into local state — CONVENTIONS §6): the
- *  server may adjust the code or name the browser proposed. */
+ *  server may normalize the name the browser proposed. */
 function useCloneSiteProfile(): UseMutationResult<
   SiteProfileRow,
   ApiError,
@@ -147,6 +147,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const applyProfile = useApplySiteProfile()
   const sitesQuery = useSites({ page: 1, limit: 500 })
   const sites = useMemo(() => sitesQuery.data?.rows ?? [], [sitesQuery.data])
+  const clientsQuery = useClients({ page: 1, limit: 500 })
+  const clientNameById = useMemo(
+    () => new Map((clientsQuery.data?.rows ?? []).map((client) => [client.id, client.name_ar] as const)),
+    [clientsQuery.data],
+  )
   const [applyFor, setApplyFor] = useState<SiteProfileRow | null>(null)
   const [applySiteId, setApplySiteId] = useState('')
   const [applyReason, setApplyReason] = useState('')
@@ -177,8 +182,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   function openClone(p: SiteProfileRow) {
     setCloneFor(p)
-    setDraftName(`${p.name_ar} — نسخة معدَّلة`)
+    const existingNames = new Set(rows.map((row) => row.name_ar.trim().toLocaleLowerCase()))
+    let suffix = 1
+    let candidate = `${p.name_ar} — نسخة معدَّلة ${suffix}`
+    while (existingNames.has(candidate.toLocaleLowerCase())) {
+      suffix += 1
+      candidate = `${p.name_ar} — نسخة معدَّلة ${suffix}`
+    }
+    setDraftName(candidate)
     setDraftNote('')
+    clone.reset()
   }
 
   function confirmClone() {
@@ -202,12 +215,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {profilesQuery.isError && (
         <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="لم يتم تحميل قائمة البروفايلات">
           {profilesQuery.error.messageAr || profilesQuery.error.messageEn}
-        </Callout>
-      )}
-
-      {clone.isError && (
-        <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر الاستنساخ">
-          {clone.error.messageAr || clone.error.messageEn}
         </Callout>
       )}
 
@@ -250,9 +257,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Card
               key={p.id}
               data-testid={TESTIDS.a11.row}
-              data-row-key={p.code}
+            data-row-key={p.id}
               title={<span className="flex items-center gap-1.5"><StatusDot tone="blue" />{p.name_ar}</span>}
-              refId={p.code}
               actions={
                 <div className="flex items-center gap-1.5">
                   <Button data-testid={TESTIDS.a11.parameters} variant="secondary" icon={<SlidersHorizontal className="w-3.5 h-3.5" />} onClick={() => setParamsFor(p)}>المعاملات</Button>
@@ -319,6 +325,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Field label="ملاحظة (اختياري)" hint="تُحفظ مع المسودة عند إنشائها">
           <Textarea data-testid={TESTIDS.a11.cloneReason} value={draftNote} onChange={(e) => setDraftNote(e.target.value)} placeholder="سبب الاستنساخ أو الفرق المقصود عن البروفايل الأصل…" />
         </Field>
+        {clone.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر الاستنساخ">
+            {clone.error.messageAr || clone.error.messageEn}
+          </Callout>
+        )}
       </Modal>
 
       <Modal
@@ -370,7 +381,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           >
             <option value="">{sitesQuery.isPending ? 'جارٍ تحميل المواقع…' : '— اختر موقعاً —'}</option>
             {sites.map((site) => (
-              <option key={site.id} value={site.id}>{site.name_ar} ({site.code})</option>
+            <option key={site.id} value={site.id}>{site.name_ar} · {clientNameById.get(site.client_id) ?? 'عميل غير معروف'}</option>
             ))}
           </Select>
         </Field>

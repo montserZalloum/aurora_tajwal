@@ -49,7 +49,7 @@ describe('P1 gate · clients archive and unarchive over HTTP (INV-10)', () => {
     const row = archived.body as ClientRow
     expect(row.id).toBe(org.clientId)
     expect(row.archived_at, 'archived is a timestamp, not an absence').not.toBeNull()
-    expect(row.code, 'and the row still says everything it said before').toBe(org.clientCode)
+    expect(row.name_ar, 'and the row still says everything it said before').toBe('عميل 01')
 
     const byDefault = await agent.get('/api/clients')
     expect((byDefault.body.rows as ClientRow[]).map((r) => r.id), 'an archived client leaves the default list').not.toContain(org.clientId)

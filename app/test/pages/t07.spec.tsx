@@ -245,7 +245,6 @@ const SITE_ROW: SiteRow = {
   id: 'JPMC',
   legal_entity_id: 'TAJWAL',
   client_id: 'CLIENT-1',
-  code: 'JPMC',
   name_ar: 'منجم الفوسفات',
   name_en: 'Phosphate Mine',
   geo_label: 'الحسا',

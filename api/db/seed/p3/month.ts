@@ -1,4 +1,4 @@
-import { SEED_PERIOD, DEVICES, EMPLOYEES, daysInMonth, isoDay, seeded } from '@tajwal/seed-data'
+import { SEED_PERIOD, DEVICES, EMPLOYEES, SITES, daysInMonth, isoDay, seeded } from '@tajwal/seed-data'
 import {
   isLegacyUnconfirmedSystemRoundingDefault,
   ROUNDING_STEP_SECONDS,
@@ -6,7 +6,7 @@ import {
   type RoundingGranularity,
 } from '@tajwal/contracts'
 import { appPool } from '../../../src/platform/db/pool.js'
-import { employmentContractId } from '../p1/keys.js'
+import { employmentContractId, siteId } from '../p1/keys.js'
 import { ownerPool } from '../owner-pool.js'
 import { SEED_ACTOR, attendanceRecordId, importBatchId, punchEventId, punchPairId, storedObjectKey } from './keys.js'
 import { placeholderSha256, placeholderSizeBytes } from './placeholders.js'
@@ -272,11 +272,9 @@ async function loadContracts(): Promise<ContractRow[]> {
   }))
 }
 
-/** `site.id → site.code`, for a readable import-batch key (`attendance-2026-08:CEM`
- *  rather than the hashed site id) and for `usableBadge()`'s device/site match below. */
+/** `site.id → seed-local site key`, for import-batch keys and device/site matching. */
 async function loadSiteCodes(): Promise<Map<string, string>> {
-  const { rows } = await ownerPool().query<{ id: string; code: string }>(`SELECT id, code FROM site`)
-  return new Map(rows.map((r) => [r.id, r.code]))
+  return new Map(SITES.map((site) => [siteId(site.id), site.id]))
 }
 
 type Badge = { badge: string; deviceSerial: string }
@@ -786,7 +784,7 @@ export async function loadAttendanceMonth(): Promise<void> {
   const batchIdBySite = new Map(
     siteIds.map((siteId) => {
       const code = siteCodeById.get(siteId)
-      if (!code) throw new Error(`loadAttendanceMonth: site ${siteId} has no site.code row`)
+      if (!code) throw new Error(`loadAttendanceMonth: site ${siteId} has no seed-local site key`)
       return [siteId, importBatchId(`${periodKey}:${code}`)]
     }),
   )

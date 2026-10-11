@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from 'react'
+import { useEffect, useMemo, useState, type ComponentType } from 'react'
 import { TESTIDS } from '../../testids'
 import {
   ListChecks, ShieldAlert, Clock3, CheckCircle2, PauseCircle, ArrowUpRight,
@@ -41,7 +41,7 @@ import {
   type ReviewQueueItemRow,
 } from '../../api/queues'
 import { useUsers } from '../../api/users'
-import { useSites } from '../../api/org'
+import { useClients, useSites } from '../../api/org'
 import { useMe } from '../../api/auth'
 import { usePage } from '../../api/query-plumbing'
 import { useReasonCodes } from '../../api/identity'
@@ -215,8 +215,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // ── the toolbar/detail catalogues (PD-286: sites, users, reason codes are reads) ──
   const usersQuery = useUsers()
   const users = usersQuery.data?.rows ?? []
-  const sitesQuery = useSites()
+  const sitesQuery = useSites({ page: 1, limit: 500 })
   const sites = sitesQuery.data?.rows ?? []
+  const clientsQuery = useClients({ page: 1, limit: 500 })
+  const clientNameById = useMemo(
+    () => new Map((clientsQuery.data?.rows ?? []).map((client) => [client.id, client.name_ar] as const)),
+    [clientsQuery.data],
+  )
   const reasonCodesQuery = useReasonCodes(REASON_DOMAIN)
   const reasonCodes = reasonCodesQuery.data?.rows ?? []
 
@@ -560,7 +565,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Control label="الموقع">
               <ControlSelect data-testid={TESTIDS.t7.siteFilter} value={siteFilter} onChange={(e) => { resetPage(); setSiteFilter(e.target.value) }}>
                 <option value="">الكل</option>
-                {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
+                {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar} · {clientNameById.get(s.client_id) ?? 'عميل غير معروف'}</option>)}
               </ControlSelect>
             </Control>
             <Control label="المكلَّف">

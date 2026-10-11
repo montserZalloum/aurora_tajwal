@@ -28,7 +28,7 @@ import {
   type ContractAllowanceReadRow, type ContractAmendResult, type ContractWarning,
   type EmploymentContractRow,
 } from '../../api/identity'
-import { useAllDepartments, useGradesOfTitles, useSites } from '../../api/org'
+import { useAllDepartments, useClients, useGradesOfTitles, useSites } from '../../api/org'
 import { useJobTitles } from '../../api/lookups'
 import { useTags } from '../../api/tags'
 import { useMe } from '../../api/auth'
@@ -186,7 +186,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const reasonCodes = useReasonCodes()
   const [addForm, setAddForm] = useState<AddForm | null>(null)
   const [amendForm, setAmendForm] = useState<AmendForm | null>(null)
-  const sites = useSites()
+  const sites = useSites({ page: 1, limit: 500 })
+  const clients = useClients({ page: 1, limit: 500 })
   const addPackages = useContractWorkPackageOptions(addForm?.site_id, addForm?.effective_from)
   const departments = useAllDepartments({ asOf })
   const jobTitles = useJobTitles()
@@ -257,8 +258,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       ].filter(Boolean).join(' · ') || 'عقد عمل'
     : 'عقد عمل'
   const siteOptions = useMemo<SearchSelectOption[]>(
-    () => (sites.data?.rows ?? []).map((site) => ({ value: site.id, label: site.name_ar, hint: site.code })),
-    [sites.data],
+    () => {
+      const clientNameById = new Map((clients.data?.rows ?? []).map((client) => [client.id, client.name_ar] as const))
+      return (sites.data?.rows ?? []).map((site) => ({
+        value: site.id,
+        label: site.name_ar,
+        hint: clientNameById.get(site.client_id),
+      }))
+    },
+    [clients.data, sites.data],
   )
   const departmentOptions = useMemo<SearchSelectOption[]>(
     () => (departments.data?.rows ?? [])

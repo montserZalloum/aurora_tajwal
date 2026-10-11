@@ -1,4 +1,5 @@
 import { createFlipService } from '../../../src/operations/rostering/index.js'
+import { SITES } from '@tajwal/seed-data'
 import { appPool } from '../../../src/platform/db/pool.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { inTransaction } from '../../../src/platform/db/tx.js'
@@ -80,8 +81,11 @@ type ContractRow = {
   department_id: string | null
   effective_from: string
   job_number: string
+  site_id: string
   site_code: string
 }
+
+const SITE_SEED_KEY_BY_ID = new Map(SITES.map((site) => [siteId(site.id), site.id]))
 
 /** `SITE_AUTHORED_PATTERNS` in `patterns.ts`, restated. Duplicated on purpose (this file's
  *  header, and `keys.ts`'s own precedent for `generatedPatternId`): the authored pattern's
@@ -124,9 +128,9 @@ function stableHash(input: string): number {
 async function loadContracts(): Promise<ContractRow[]> {
   // P1 stamps both its EMPLOYEES and corpus witnesses with the reserved seed actor.
   // This persisted provenance keeps operator-added contracts out without losing witnesses.
-  const { rows } = await appPool().query<ContractRow>(
+  const { rows } = await appPool().query<Omit<ContractRow, 'site_code'>>(
     `SELECT ec.id, ec.person_id, ec.department_id, ec.effective_from::text AS effective_from,
-            p.master_job_number AS job_number, s.code AS site_code
+            p.master_job_number AS job_number, s.id AS site_id
        FROM employment_contract ec
        JOIN person p ON p.id = ec.person_id
        JOIN site s   ON s.id = ec.site_id
@@ -134,7 +138,11 @@ async function loadContracts(): Promise<ContractRow[]> {
       ORDER BY ec.id`,
     [P1_SEED_ACTOR],
   )
-  return rows
+  return rows.map((row) => {
+    const site_code = SITE_SEED_KEY_BY_ID.get(row.site_id)
+    if (!site_code) throw new Error(`assignments: site ${row.site_id} has no seed-local site key`)
+    return { ...row, site_code }
+  })
 }
 
 async function loadJpmcYearlyPlans(): Promise<Map<string, string>> {

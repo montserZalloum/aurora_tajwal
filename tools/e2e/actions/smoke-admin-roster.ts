@@ -31,7 +31,7 @@ const selectSql = (sql: string, name: string) => readonlyQuery(sql, { name, conf
 const ruleSetId = selectSql("SELECT id FROM rule_set ORDER BY (status='draft') DESC, created_at DESC LIMIT 1", 'smoke-admin-rule-set')
 const pattern = selectSql("SELECT id || '|' || to_char(period_start, 'YYYY-MM') FROM roster_pattern WHERE retired_at IS NULL ORDER BY period_start DESC LIMIT 1", 'smoke-admin-pattern')
 const [patternId, patternPeriod] = pattern.split('|')
-const site = selectSql("SELECT name_ar FROM site WHERE archived_at IS NULL ORDER BY code LIMIT 1", 'smoke-admin-site')
+const site = selectSql("SELECT name_ar FROM site WHERE archived_at IS NULL ORDER BY name_ar LIMIT 1", 'smoke-admin-site')
 const department = selectSql("SELECT name_ar FROM department ORDER BY name_ar LIMIT 1", 'smoke-admin-department')
 
 const browser = await launchBrowser(config)
@@ -84,7 +84,7 @@ const cases: Record<string, () => Promise<void>> = {
     if (!Array.isArray(result.days)) throw new Error('R-3 pattern days are not structured')
   },
   'r3-write': async () => {
-    const scope = selectSql("SELECT s.name_ar || '|' || st.name_ar FROM site s JOIN shift_type st ON (st.site_id=s.id OR st.site_id IS NULL) WHERE s.archived_at IS NULL AND st.retired_at IS NULL ORDER BY s.code LIMIT 1", 'smoke-r3-shift')
+    const scope = selectSql("SELECT s.name_ar || '|' || st.name_ar FROM site s JOIN shift_type st ON (st.site_id=s.id OR st.site_id IS NULL) WHERE s.archived_at IS NULL AND st.retired_at IS NULL ORDER BY s.name_ar LIMIT 1", 'smoke-r3-shift')
     const [siteName, shiftName] = scope.split('|')
     if (!siteName || !shiftName) throw new HarnessError('CONFIGURATION', 'R-3 write smoke needs a site and live shift')
     const code = `QA${Date.now()}`

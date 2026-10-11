@@ -14,18 +14,14 @@ import type { ScopeContext } from '../iam/index.js'
 import type { ClientListQuery, ClientService } from './index.js'
 import { appendOrgEntityScope, isUniqueViolation, onlyRow } from './support.js'
 
-/**
- * `client.code` is UNIQUE (0101:34, constraint `client_code_key`) — archived clients
- * included, since archiving keeps the row (INV-10). Without this mapping the raw `23505`
- * reached A-1 as the generic «حدث خطأ غير متوقع في الخادم» (E2E-003).
- */
-function clientCodeExistsError(code: string): DomainError {
+/** A live Arabic name is unique within its legal entity; archived names may be reused. */
+function clientNameExistsError(name: string): DomainError {
   return new DomainError({
-    code: DOMAIN_ERROR_CODES.ClientCodeExists,
+    code: DOMAIN_ERROR_CODES.ClientNameExists,
     status: 409,
-    messageAr: `رمز العميل «${code}» مستخدم من قبل لعميل آخر (بما فيها العملاء المؤرشفون)`,
-    messageEn: `client code "${code}" is already used by another client (archived ones included)`,
-    details: { code },
+    messageAr: `اسم العميل «${name}» مستخدم من قبل`,
+    messageEn: `client name "${name}" is already in use`,
+    details: { name },
   })
 }
 
@@ -38,7 +34,7 @@ function clientCodeExistsError(code: string): DomainError {
  * list, with an `activate` audit row so the trail tells the two moves apart.
  */
 
-const COLUMNS = `id, legal_entity_id, code, name_ar, name_en, tags, status,
+const COLUMNS = `id, legal_entity_id, name_ar, name_en, tags, status,
   archived_at::text AS archived_at, created_by, created_at::text AS created_at`
 
 class ClientRepository extends Repository<ClientRow> {
@@ -48,10 +44,10 @@ class ClientRepository extends Repository<ClientRow> {
     return this.writeAudited({ ...ctx, action: 'create' }, async (tx) => {
       const id = ulid()
       const { rows } = await tx.query<ClientRow>(
-        `INSERT INTO client (id, legal_entity_id, code, name_ar, name_en, tags, status, created_by)
-         VALUES ($1, COALESCE($8::text, default_legal_entity_id()), $2, $3, $4, $5, $6, $7)
+        `INSERT INTO client (id, legal_entity_id, name_ar, name_en, tags, status, created_by)
+         VALUES ($1, COALESCE($7::text, default_legal_entity_id()), $2, $3, $4, $5, $6)
          RETURNING ${COLUMNS}`,
-        [id, input.code, input.name_ar, input.name_en, input.tags, input.status, ctx.actorId, ctx.legalEntityId ?? null],
+        [id, input.name_ar, input.name_en, input.tags, input.status, ctx.actorId, ctx.legalEntityId ?? null],
       )
       return onlyRow(rows, 'client', id)
     })
@@ -61,10 +57,10 @@ class ClientRepository extends Repository<ClientRow> {
     return this.writeAudited({ ...ctx, action: 'update', before }, async (tx) => {
       const { rows } = await tx.query<ClientRow>(
         `UPDATE client
-            SET code = $2, name_ar = $3, name_en = $4, tags = $5, status = $6
-          WHERE id = $1 AND legal_entity_id = COALESCE($7::text, default_legal_entity_id())
+            SET name_ar = $2, name_en = $3, tags = $4, status = $5
+          WHERE id = $1 AND legal_entity_id = COALESCE($6::text, default_legal_entity_id())
           RETURNING ${COLUMNS}`,
-        [id, input.code, input.name_ar, input.name_en, input.tags, input.status, ctx.legalEntityId ?? null],
+        [id, input.name_ar, input.name_en, input.tags, input.status, ctx.legalEntityId ?? null],
       )
       return onlyRow(rows, 'client', id)
     })
@@ -112,7 +108,7 @@ export class PgClientService implements ClientService {
     if (!query.includeArchived) conditions.push('c.archived_at IS NULL')
     if (query.q) {
       values.push(`%${query.q}%`)
-      conditions.push(`(c.code ILIKE $${values.length} OR c.name_ar ILIKE $${values.length} OR c.name_en ILIKE $${values.length})`)
+      conditions.push(`(c.name_ar ILIKE $${values.length} OR c.name_en ILIKE $${values.length})`)
     }
     appendOrgEntityScope(conditions, values, scope, 'c.legal_entity_id')
     const response = await pagedList<ClientRow>(appPool(), {
@@ -120,7 +116,7 @@ export class PgClientService implements ClientService {
       from: 'client c',
       where: conditions.join(' AND '),
       values,
-      orderBy: ['code ASC', 'id ASC'],
+      orderBy: ['name_ar ASC', 'id ASC'],
       page,
     })
     return { rows: response.rows, total_row_count: response.total_row_count, totals: {} }
@@ -142,7 +138,7 @@ export class PgClientService implements ClientService {
     try {
       return await inTransaction(() => this.repo.create(input, ctx))
     } catch (error) {
-      if (isUniqueViolation(error, 'client_code_key')) throw clientCodeExistsError(input.code)
+      if (isUniqueViolation(error, 'client_live_name_ar_key')) throw clientNameExistsError(input.name_ar)
       throw error
     }
   }
@@ -153,7 +149,7 @@ export class PgClientService implements ClientService {
     try {
       return await inTransaction(() => this.repo.update(id, input, ctx, before))
     } catch (error) {
-      if (isUniqueViolation(error, 'client_code_key')) throw clientCodeExistsError(input.code)
+      if (isUniqueViolation(error, 'client_live_name_ar_key')) throw clientNameExistsError(input.name_ar)
       throw error
     }
   }
@@ -167,6 +163,11 @@ export class PgClientService implements ClientService {
   async unarchive(id: string, ctx: WriteContext): Promise<ClientRow> {
     const before = await this.get(id)
     if (ctx.legalEntityId && before.legal_entity_id !== ctx.legalEntityId) throw new Error(`client ${id} does not exist`)
-    return inTransaction(() => this.repo.unarchive(id, ctx, before))
+    try {
+      return await inTransaction(() => this.repo.unarchive(id, ctx, before))
+    } catch (error) {
+      if (isUniqueViolation(error, 'client_live_name_ar_key')) throw clientNameExistsError(before.name_ar)
+      throw error
+    }
   }
 }

@@ -247,7 +247,6 @@ const SITE_ROW: SiteRow = {
   id: 'JPMC',
   legal_entity_id: LEGAL_ENTITY_ID,
   client_id: '01CLIENT000000000T02STUB1',
-  code: 'JPMC',
   name_ar: JPMC.name,
   name_en: JPMC.nameEn,
   geo_label: JPMC.geo,

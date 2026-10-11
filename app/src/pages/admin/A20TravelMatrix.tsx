@@ -72,7 +72,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const sitesQuery = useSites()
   const sites = sitesQuery.data?.rows ?? []
   const siteById = useMemo(() => new Map(sites.map((s) => [s.id, s])), [sites])
-  const siteIdByCode = useMemo(() => new Map(sites.map((s) => [s.code, s.id])), [sites])
   // One entry per EDITED unordered pair — editing either mirrored cell lands here.
   const [edits, setEdits] = useState<Record<string, number>>({})
   const [notice, setNotice] = useState<string | null>(null)
@@ -170,22 +169,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     })),
   ]
 
-  /**
-   * A pair mention inside prose, by SITE CODE (`SiteRow.code` — 'CEM'/'SHD'/… — a short
-   * business code, never the live `SiteRow.id`, which is a ULID this file has no
-   * business hard-coding). Resolved through the live list before the lookup, so a
-   * code that does not (yet) name a real site reads as «غير مقيَّمة», the same honest
-   * answer an unevaluated pair gets — never a crash on a renamed or missing site.
-   */
-  function pairMention(codeA: string, codeB: string) {
-    const idA = siteIdByCode.get(codeA)
-    const idB = siteIdByCode.get(codeB)
-    const m = idA && idB ? servedMinutes[pairKey(idA, idB)] : undefined
-    return m === undefined
-      ? <span className="font-bold text-slate-500 mx-1">غير مقيَّمة</span>
-      : <Num value={m} kind="int" suffix=" دقيقة" bold className="mx-1" />
-  }
-
   return (
     <Page
       screen={screen}
@@ -252,11 +235,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Card>
 
       <Callout className="shrink-0" tone="slate" icon={<MapPinned className="w-3.5 h-3.5" />} title="ملاحظة جغرافية — موقعان مشتركا الإحداثية">
-        <b>سمنترا (CEM)</b> و<b>الشت داون (SHD)</b> يقعان على نفس المجمّع الصناعي في الرشادية — الطفيلة، فأدنى زمن تنقّل بينهما
-        {pairMention('CEM', 'SHD')} فقط، لا أكثر من عبور بوابة. وبالمثل
-        <b> المثلث الذهبي (GLD)</b> و<b>AMCO</b> كلاهما في العقبة، بفارق
-        {pairMention('GLD', 'AMCO')} فقط. أي مصفوفة عامة تفترض «نفس الشركة = موقع بعيد»
-        كانت ستُنتج إنذارات كاذبة يوميًا لهؤلاء الموظفين — وهذا بالضبط سبب كون المصفوفة بيانات مُدخَلة يدويًا لا قاعدة عامة.
+        أزمنة التنقّل تُضبط لكل زوج من المواقع وفق الواقع الجغرافي. لا تفترض المصفوفة أن المواقع التابعة للعميل نفسه متقاربة أو متباعدة؛
+        لذلك يراجع المسؤول الأزواج ويُدخل الزمن المناسب لكل منها.
       </Callout>
 
       <Card className="shrink-0" title="تنبيهات الاستحالة الجغرافية الناتجة" refId="FR-ATT-5 · §5.3.5">

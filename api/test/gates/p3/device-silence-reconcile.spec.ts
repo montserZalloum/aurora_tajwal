@@ -132,16 +132,16 @@ async function countAlerts(): Promise<number> {
   return Number(rows[0]?.n ?? '0')
 }
 
-async function insertSite(id: string, code: string, nameAr: string): Promise<void> {
+async function insertSite(id: string, nameAr: string): Promise<void> {
   await ownerPool().query(
-    `INSERT INTO client (id, code, name_ar, created_by) VALUES ($1, 'T31C', 'عميل T31C', 'fixture')
+    `INSERT INTO client (id, name_ar, created_by) VALUES ($1, 'عميل T31C', 'fixture')
      ON CONFLICT (id) DO NOTHING`,
     [CLIENT_ID],
   )
   await ownerPool().query(
-    `INSERT INTO site (id, client_id, code, name_ar, created_by) VALUES ($1, $2, $3, $4, 'fixture')
+    `INSERT INTO site (id, client_id, name_ar, created_by) VALUES ($1, $2, $3, 'fixture')
      ON CONFLICT (id) DO NOTHING`,
-    [id, CLIENT_ID, code, nameAr],
+    [id, CLIENT_ID, nameAr],
   )
 }
 
@@ -224,7 +224,7 @@ async function seedWorld(): Promise<World> {
   await seedRoles()
   const roleId = ROLE_ID(DEFAULT_ROLE)
   const roleIdS2 = ROLE_ID(S2_ROLE)
-  await insertSite(SITE_S2_ID, 'T31CS2', 'موقع T31C الثاني')
+  await insertSite(SITE_S2_ID, 'موقع T31C الثاني')
   await insertRule({ id: 'DARF-T31C-ENTITY', siteId: null, silentHours: DEFAULT_SILENT_HOURS, roleId })
   await insertRule({ id: 'DARF-T31C-S2', siteId: SITE_S2_ID, silentHours: S2_SILENT_HOURS, roleId: roleIdS2 })
 
@@ -463,7 +463,7 @@ describe('device-silence-reconcile.spec.ts — P3-T31: reconcileDeviceSilence(tx
     it('a device to which NO enabled rule resolves is never raised (the default disabled; a site with no rule of its own)', async () => {
       await seedRoles()
       const roleId = ROLE_ID(DEFAULT_ROLE)
-      await insertSite(SITE_NORULE_ID, 'T31CN', 'موقع T31C بلا قاعدة')
+      await insertSite(SITE_NORULE_ID, 'موقع T31C بلا قاعدة')
       await insertRule({ id: 'DARF-T31C-ENTITY', siteId: null, silentHours: DEFAULT_SILENT_HOURS, roleId, enabled: false })
       const d10 = (await ensureDeviceFixture('T31C-D10', { name: 'D10 no rule', siteId: SITE_NORULE_ID })).id
       await setCredentialed([d10])
@@ -494,7 +494,7 @@ describe('device-silence-reconcile.spec.ts — P3-T31: reconcileDeviceSilence(tx
       await insertRule({ id: 'DARF-T31C-ENTITY', siteId: null, silentHours: DEFAULT_SILENT_HOURS, roleId: roleId1 })
 
       const siteId = 'SITEF-T31C-E2'
-      await insertSite(siteId, 'T31CE2', 'موقع الكيان الثاني')
+      await insertSite(siteId, 'موقع الكيان الثاني')
       const e1 = (await ensureDeviceFixture('T31C-E2-01', { name: 'E1 foreign', siteId })).id
       await setCredentialed([e1])
       await insertPull('T31C-PULL-E1', e1, shifted(-20), 'succeeded')

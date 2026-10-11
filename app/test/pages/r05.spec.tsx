@@ -356,7 +356,6 @@ const JPMC: SiteRow = {
   id: SITE_JPMC,
   legal_entity_id: 'TAJWAL',
   client_id: '01JCLIENT0000000000JPMC01',
-  code: 'JPMC',
   name_ar: JPMC_NAME,
   name_en: 'JPMC Shadeeh',
   geo_label: 'الشيدية — معان',

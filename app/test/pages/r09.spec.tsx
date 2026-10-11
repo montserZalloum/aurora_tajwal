@@ -255,7 +255,6 @@ const PROTOTYPE_ONLY_PATTERNS = ['PT-JPMC-A1', 'PT-JPMC-A2', 'PT-JPMC-A3', 'PT-J
 const CLIENT: ClientRow = {
   id: CLIENT_ID,
   legal_entity_id: 'TAJWAL',
-  code: 'CEMENTRA',
   name_ar: 'مصنع الإسمنت',
   name_en: null,
   tags: [],
@@ -269,7 +268,6 @@ const SITE: SiteRow = {
   id: SITE_ID,
   legal_entity_id: 'TAJWAL',
   client_id: CLIENT_ID,
-  code: 'CEMENTRA',
   name_ar: 'موقع الإسمنت',
   name_en: null,
   geo_label: null,
@@ -1599,8 +1597,8 @@ describe('the scope pickers cascade: client → contract and site → department
   const GAS_SITE_ID = '01JSITE00000000000GAS0001'
   const GAS_DEPT_ID = '01JDEPT00000000000GAS0001'
   const GAS_CONTRACT_ID = '01JCONTRACT0000000GAS0001'
-  const GAS_CLIENT: ClientRow = { ...CLIENT, id: GAS_CLIENT_ID, code: 'GAS', name_ar: 'شركة الغاز' }
-  const GAS_SITE: SiteRow = { ...SITE, id: GAS_SITE_ID, client_id: GAS_CLIENT_ID, code: 'GAS', name_ar: 'موقع الغاز' }
+  const GAS_CLIENT: ClientRow = { ...CLIENT, id: GAS_CLIENT_ID, name_ar: 'شركة الغاز' }
+  const GAS_SITE: SiteRow = { ...SITE, id: GAS_SITE_ID, client_id: GAS_CLIENT_ID, name_ar: 'موقع الغاز' }
   const GAS_DEPARTMENT: DepartmentRow = { ...DEPARTMENT, id: GAS_DEPT_ID, site_id: GAS_SITE_ID, series_id: 'SERIES-GASOPS', name_ar: 'قسم التشغيل' }
   const GAS_CONTRACT: CommercialContractRow = { ...COMMERCIAL_CONTRACT, id: GAS_CONTRACT_ID, series_id: GAS_CONTRACT_ID, client_id: GAS_CLIENT_ID, contract_number: 'GAS-OPS' }
   const GAS_DECLARATION = declaration({

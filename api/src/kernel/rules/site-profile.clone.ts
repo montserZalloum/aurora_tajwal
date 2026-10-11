@@ -1,4 +1,5 @@
 import { ulid } from 'ulid'
+import { DOMAIN_ERROR_CODES, DomainError } from '@tajwal/contracts'
 import { inTransaction } from '../../platform/db/tx.js'
 import { createAuditWriter } from '../audit/index.js'
 
@@ -26,7 +27,6 @@ import { createAuditWriter } from '../audit/index.js'
 /** What the catalogue read and the clone response return — snake_case, straight off SQL. */
 export type SiteProfileCatalogRow = {
   id: string
-  code: string
   name_ar: string
   description: string | null
   rule_set_id: string
@@ -37,7 +37,6 @@ export type SiteProfileCatalogRow = {
 /** The source catalogue row the controller resolved, already scoped to the caller's entity. */
 export type SiteProfileCloneSource = {
   id: string
-  code: string
   ruleSetId: string
   legalEntityId: string
 }
@@ -45,7 +44,7 @@ export type SiteProfileCloneSource = {
 const RULE_COLUMNS = 'kind, targeting, priority, scope_level, template_id, parameters, notes'
 
 const CATALOG_COLUMNS =
-  'id, code, name_ar, description, rule_set_id, cloned_from_id, created_at::text AS created_at'
+  'id, name_ar, description, rule_set_id, cloned_from_id, created_at::text AS created_at'
 
 type SourceRule = {
   kind: string
@@ -58,22 +57,13 @@ type SourceRule = {
   sort_order: number
 }
 
-/**
- * A short, unique catalogue code derived from the source («MAINT-3F2A19»). The browser
- * cannot propose one — it does not know what codes are taken — and a collision is the
- * one thing the `site_profile.code` UNIQUE index will refuse, so the suffix is minted
- * from a ULID rather than a counter the second concurrent clone would duplicate.
- */
-function cloneCodeFor(sourceCode: string): string {
-  return `${sourceCode}-${ulid().slice(-6)}`
-}
-
 export async function siteProfileClone(
   source: SiteProfileCloneSource,
   input: { nameAr: string; description?: string | null },
   by: string,
 ): Promise<SiteProfileCatalogRow> {
-  return inTransaction(async (tx) => {
+  try {
+    return await inTransaction(async (tx) => {
     const { rows: rules } = await tx.query<SourceRule>(
       `SELECT ${RULE_COLUMNS}, sort_order FROM rule
         WHERE rule_set_id = $1 AND archived_at IS NULL
@@ -83,7 +73,6 @@ export async function siteProfileClone(
 
     const ruleSetId = ulid()
     const profileId = ulid()
-    const code = cloneCodeFor(source.code)
     const description = input.description ?? null
 
     // Version 1, `forked_from_id` NULL: the clone is a fresh catalogue entry, not a
@@ -117,10 +106,10 @@ export async function siteProfileClone(
     }
 
     const { rows: created } = await tx.query<SiteProfileCatalogRow>(
-      `INSERT INTO site_profile (id, legal_entity_id, code, name_ar, description, rule_set_id, cloned_from_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO site_profile (id, legal_entity_id, name_ar, description, rule_set_id, cloned_from_id)
+       VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING ${CATALOG_COLUMNS}`,
-      [profileId, source.legalEntityId, code, input.nameAr, description, ruleSetId, source.id],
+      [profileId, source.legalEntityId, input.nameAr, description, ruleSetId, source.id],
     )
     const row = created[0]
     if (!row) throw new Error(`site profile ${profileId} vanished after insert`)
@@ -138,7 +127,6 @@ export async function siteProfileClone(
       action: 'create',
       before: null,
       after: {
-        code,
         name_ar: input.nameAr,
         rule_set_id: ruleSetId,
         cloned_from_id: source.id,
@@ -152,5 +140,18 @@ export async function siteProfileClone(
     })
 
     return row
-  })
+    })
+  } catch (error) {
+    const pgError = error as { code?: string; constraint?: string }
+    if (pgError.code === '23505' && pgError.constraint === 'site_profile_name_ar_key') {
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.SiteProfileNameExists,
+        status: 409,
+        messageAr: `اسم الملف «${input.nameAr}» مستخدم من قبل`,
+        messageEn: `profile name "${input.nameAr}" is already in use`,
+        details: { name: input.nameAr },
+      })
+    }
+    throw error
+  }
 }

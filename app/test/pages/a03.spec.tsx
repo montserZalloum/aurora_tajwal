@@ -100,7 +100,6 @@ const CLIENT_ROWS: ClientRow[] = [
   {
     id: CEM,
     legal_entity_id: 'TAJWAL',
-    code: 'CL-CEM',
     name_ar: CEM_NAME,
     name_en: 'Cementra Cement',
     tags: [],
@@ -112,7 +111,6 @@ const CLIENT_ROWS: ClientRow[] = [
   {
     id: JPMC,
     legal_entity_id: 'TAJWAL',
-    code: 'CL-JPMC',
     name_ar: JPMC_NAME,
     name_en: 'JPMC',
     tags: [],
@@ -124,7 +122,6 @@ const CLIENT_ROWS: ClientRow[] = [
   {
     id: AMCO,
     legal_entity_id: 'TAJWAL',
-    code: 'CL-AMCO',
     name_ar: AMCO_NAME,
     name_en: 'AMCO Hotels',
     tags: [],
@@ -136,7 +133,6 @@ const CLIENT_ROWS: ClientRow[] = [
   {
     id: NOUR,
     legal_entity_id: 'TAJWAL',
-    code: 'CL-NOUR',
     name_ar: NOUR_NAME,
     name_en: 'Al Nour Chemical Industries',
     tags: [],

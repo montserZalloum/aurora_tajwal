@@ -14,6 +14,7 @@ import T10OfflineCapture from '../../src/pages/attendance/T10OfflineCapture'
 import { ENDS_NEXT_DAY_AR, EXEMPT_AR } from '../../src/pages/attendance/segment-rows'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 import { applyReceipts, enqueueCommands, listOutbox } from '../../src/pwa/outbox'
+import { setDeviceSite } from '../../src/pwa/device'
 import { TESTIDS } from '../../src/testids'
 
 /**
@@ -178,7 +179,7 @@ const T10 = screenDef('T-10')
 
 // ── the screen's own defaults (T10OfflineCapture.tsx:19-21) ─────────────────────────────────
 
-const SITE_ID = 'JPMC' // T10OfflineCapture.tsx:19 — SITES.find((s) => s.id === 'JPMC')
+const SITE_ID = 'SITE-PROVISIONED-TABLET'
 const TODAY = '2026-08-26' // T10OfflineCapture.tsx:20
 /** The prototype's own hard-coded "cached slice" stamp (T10OfflineCapture.tsx:21,167) — a
  *  literal, never a fetched `generated_at`. Asserted ABSENT once a real slice is served. */
@@ -384,7 +385,7 @@ function callsTo(method: string, pattern: RegExp) {
   return calls.filter((call) => call.method === method && pattern.test(call.url))
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   routes = []
   calls = []
   fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
@@ -414,6 +415,7 @@ beforeEach(() => {
     )
   })
   vi.stubGlobal('fetch', fetchMock)
+  await setDeviceSite(SITE_ID)
 })
 
 afterEach(() => {
@@ -541,8 +543,21 @@ async function queuedEntry(contractId: string) {
 
 // ── 1. the cohort and its suggestion come from the cached slice, never the local heuristic ──
 
+describe('an unprovisioned tablet has no site scope', () => {
+  it('asks the operator to choose a site and sends no reference-data request', async () => {
+    await setDeviceSite(null)
+    serveSlice(FRESH_SCENARIO)
+    mount()
+    await waitFor(() => expect(screen.getByText('اختر موقع هذا الجهاز')).toBeTruthy())
+    const refresh = screen.getByRole('button', { name: 'تحديث الشريحة' }) as HTMLButtonElement
+    expect(refresh.disabled, 'the slice refresh must stay disabled until this tablet has a site').toBe(true)
+    fireEvent.click(refresh)
+    expect(callsTo('GET', REFERENCE_DATA_PATTERN)).toHaveLength(0)
+  })
+})
+
 describe('the cached slice (GET /api/sync/reference-data) supplies the cohort and the suggested fill — never employeesByDept()/buildBaseRows()\'s heuristic (spec.md:355,471; sync.ts:191-268)', () => {
-  it('asks GET /api/sync/reference-data for this site\'s slice and renders an employee the local seed-data cohort does not contain', async () => {
+  it('asks GET /api/sync/reference-data for the provisioned site\'s slice and renders the server cohort', async () => {
     serveSlice(FRESH_SCENARIO)
     mount()
     const call = await waitForSliceRequest()
@@ -550,7 +565,7 @@ describe('the cached slice (GET /api/sync/reference-data) supplies the cohort an
       call.url,
       'the request does not name the site — GET /sync/reference-data?site=… is scoped per ' +
         'site (sync.ts:191-198), not a bare call',
-    ).toContain('site=JPMC')
+    ).toContain(`site=${SITE_ID}`)
 
     await waitFor(() => rowFor(EMP_A_NAME))
   })

@@ -2,7 +2,7 @@ import { QUEUE_KINDS_BLOCKING_CLOSE, queueSlaParameters, resolveQueueSla } from 
 import { EMPLOYEES } from '@tajwal/seed-data'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { seedThrough } from '../../../db/seed/index.js'
-import { employmentContractId } from '../../../db/seed/p1/keys.js'
+import { employmentContractId, siteId } from '../../../db/seed/p1/keys.js'
 import { ownerPool, truncateAll } from '../../setup.js'
 
 /**
@@ -266,8 +266,9 @@ describe('P3 · the phase-3 seed is idempotent and derived, not generated', () =
     // floor gets this right for free, and that is worth asserting rather than assuming.
     const { rows } = await ownerPool().query<{ minutes: number }>(
       `SELECT travel_minimum_minutes(
-                (SELECT id FROM site WHERE code = 'CEM'),
-                (SELECT id FROM site WHERE code = 'SHD')) AS minutes`,
+                (SELECT id FROM site WHERE id = $1),
+                (SELECT id FROM site WHERE id = $2)) AS minutes`,
+      [siteId('CEM'), siteId('SHD')],
     )
     expect(rows[0]?.minutes).toBeLessThanOrEqual(15)
   })

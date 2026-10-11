@@ -2,6 +2,7 @@ import { SCOPE_LEVELS, type Targeting, type TargetingSubject } from '@tajwal/con
 import { EMPLOYEES } from '@tajwal/seed-data'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { seedThrough } from '../../../db/seed/index.js'
+import { siteProfileId } from '../../../db/seed/p1/keys.js'
 import { createContractCohortSource } from '../../../src/kernel/identity/index.js'
 import { PROFILE_SITE_TOKEN } from '../../../src/kernel/identity/onboarding/index.js'
 import {
@@ -77,7 +78,7 @@ const TARGETS = [
   { name: 'SHUTDOWN', code: 'SHUTDOWN', pay_model: 'flat cycle — 12 h' },
 ]
 
-/** The four `site_profile.code` values the seed writes (spec §6 item 10, guardrail 4). */
+/** The four seed-local profile keys used to derive stable profile ids (spec §6 item 10). */
 const PROFILE_CODES = ['PHOSPHATE', 'MAINT', 'GOLDEN', 'SHUTDOWN']
 
 async function ruleSetIdOf(code: string | null): Promise<string> {
@@ -90,8 +91,8 @@ async function ruleSetIdOf(code: string | null): Promise<string> {
     return id ?? ''
   }
   const { rows } = await ownerPool().query<{ rule_set_id: string }>(
-    'SELECT rule_set_id FROM site_profile WHERE code = $1',
-    [code],
+    'SELECT rule_set_id FROM site_profile WHERE id = $1',
+    [siteProfileId(code)],
   )
   const id = rows[0]?.rule_set_id
   expect(id, `site_profile ${code} should be seeded (spec §1.4, guardrail 4)`).toBeDefined()

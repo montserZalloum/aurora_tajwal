@@ -102,8 +102,7 @@ function violatedConstraint(error: unknown): string | undefined {
  * SQLSTATE check, which would misreport an unrelated collision (a minted ulid's primary
  * key, say) as the constraint the caller asked about. Same shape as
  * `operations/attendance/devices/registry.ts`'s `isDuplicateSerial`, generalised over the
- * constraint name because this module has more than one UNIQUE column to answer for
- * (`site.code` today; `client.code` reads the same way tomorrow).
+ * constraint name because this module maps the live-name guards for clients and sites.
  */
 export function isUniqueViolation(error: unknown, constraint: string): boolean {
   return (

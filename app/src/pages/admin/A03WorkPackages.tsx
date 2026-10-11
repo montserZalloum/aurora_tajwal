@@ -586,7 +586,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             >
               <option value="" disabled>اختر العميل</option>
               {clients.map((c) => (
-                <option key={c.id} value={c.id}>{c.name_ar} — {c.code}</option>
+                <option key={c.id} value={c.id}>{c.name_ar}</option>
               ))}
             </Select>
           </Field>

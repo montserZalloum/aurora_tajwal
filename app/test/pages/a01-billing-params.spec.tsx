@@ -29,7 +29,6 @@ const A1 = screenDef('A-1')
 const CLIENT: ClientRow = {
   id: '01JCLIENT0000000000000BILL1',
   legal_entity_id: 'TAJWAL',
-  code: 'CL-BILL',
   name_ar: 'شركة تجريبية',
   name_en: 'Billing Fixture Co',
   tags: [],
