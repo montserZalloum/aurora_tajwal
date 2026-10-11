@@ -50,37 +50,6 @@ import {
   type QueueWriteContext,
 } from './queue-support.js'
 
-type QueueItemPunchAttribution = {
-  event_person_id: string | null
-  event_person_name_ar: string | null
-  event_job_no: string | null
-  event_entry_date_label: string | null
-}
-
-/**
- * An unpaired-punch queue row can predate a later badge mapping, leaving the queue row's
- * person empty while its event already identifies the worker. Keep the stored queue row
- * immutable and supply that identity on reads so T-7 can name the work item.
- */
-const QUEUE_ITEM_WITH_PUNCH_ATTRIBUTION_SELECT = `
-  SELECT q.*,
-         event_person.id AS event_person_id,
-         event_person.name_ar AS event_person_name_ar,
-         event_person.master_job_number AS event_job_no,
-         CASE WHEN punch_event.entry_date_provisional IS NOT NULL
-           THEN to_char(punch_event.entry_date_provisional, 'DD/MM/YYYY')
-           ELSE NULL
-         END AS event_entry_date_label
-    FROM (${QUEUE_ITEM_DETAIL_SELECT}) AS q
-    LEFT JOIN punch_event
-      ON q.kind IN ('unpaired_punch', 'orphan_out')
-     AND punch_event.id = q.subject_ref ->> 'punch_event_id'
-     AND punch_event.legal_entity_id = q.legal_entity_id
-    LEFT JOIN person event_person
-      ON event_person.id = punch_event.person_id
-     AND event_person.legal_entity_id = q.legal_entity_id
-`
-
 /**
  * `PgQueueService` — §2.13 and §4's «إجراءات تحت التحقق» (P3-T09).
  *
@@ -143,7 +112,7 @@ export class PgQueueService implements QueueService {
     const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
 
     const scopedRowsQuery = scopedQueueQuery(
-      { text: `${QUEUE_ITEM_WITH_PUNCH_ATTRIBUTION_SELECT} ${whereSql}`, values: [...values] },
+      { text: `${QUEUE_ITEM_DETAIL_SELECT} ${whereSql}`, values: [...values] },
       ctx,
     )
     const now = new Date()
@@ -161,16 +130,7 @@ export class PgQueueService implements QueueService {
           blocks_close: "count(*) FILTER (WHERE blocks_close AND status <> 'resolved')",
           unassigned: "count(*) FILTER (WHERE status <> 'resolved' AND assigned_to IS NULL)",
         },
-        mapRow: (raw) => {
-          const row = raw as unknown as QueueItemDbRow & QueueItemPunchAttribution
-          return mapQueueItemRow({
-            ...row,
-            person_id: row.person_id ?? row.event_person_id,
-            person_name_ar: row.person_name_ar ?? row.event_person_name_ar,
-            job_no: row.job_no ?? row.event_job_no,
-            entry_date_label: row.entry_date_label ?? row.event_entry_date_label,
-          }, now)
-        },
+        mapRow: (raw) => mapQueueItemRow(raw as unknown as QueueItemDbRow, now),
         mapTotals: (raw) => ({
           open: Number(raw.open ?? 0),
           overdue: Number(raw.overdue ?? 0),
@@ -193,18 +153,11 @@ export class PgQueueService implements QueueService {
 
   async get(id: string, ctx: ScopeContext): Promise<ReviewQueueItemDetail> {
     const itemQuery = scopedQueueQuery(
-      { text: `${QUEUE_ITEM_WITH_PUNCH_ATTRIBUTION_SELECT} WHERE q.id = $1`, values: [id] },
+      { text: `${QUEUE_ITEM_DETAIL_SELECT} WHERE q.id = $1`, values: [id] },
       ctx,
     )
-    const { rows } = await appPool().query<QueueItemDbRow & QueueItemPunchAttribution>(itemQuery.text, itemQuery.values)
-    const rawRow = rows[0]
-    const row = requireQueueItemRow(rawRow ? {
-      ...rawRow,
-      person_id: rawRow.person_id ?? rawRow.event_person_id,
-      person_name_ar: rawRow.person_name_ar ?? rawRow.event_person_name_ar,
-      job_no: rawRow.job_no ?? rawRow.event_job_no,
-      entry_date_label: rawRow.entry_date_label ?? rawRow.event_entry_date_label,
-    } : null, id)
+    const { rows } = await appPool().query<QueueItemDbRow>(itemQuery.text, itemQuery.values)
+    const row = requireQueueItemRow(rows[0] ?? null, id)
     const contractCandidates = await activeAttributionContractCandidates(row)
     return {
       ...mapQueueItemRow(row, new Date()),

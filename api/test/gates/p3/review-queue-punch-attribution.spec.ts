@@ -6,9 +6,10 @@ import {
   seedPunchEventsFixture,
   seedReviewQueueItemFixture,
 } from '../../fixtures/p3/index.js'
+import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
-describe('T-7 maps an unpaired punch to its resolved event when the queue row is stale', () => {
+describe('T-7 names the person a punch is resolved to AFTER its unpaired item was raised (PD-723)', () => {
   let app: TestApp
 
   beforeAll(async () => {
@@ -19,7 +20,7 @@ describe('T-7 maps an unpaired punch to its resolved event when the queue row is
     await app.close()
   })
 
-  it('shows the mapped person and event date in the site-filtered list and detail', async () => {
+  it('the stored item follows the late resolution; the site-filtered list and detail show it', async () => {
     const org = await seedOrgFixture()
     const person = await seedPersonFixture({
       n: 87,
@@ -39,9 +40,9 @@ describe('T-7 maps an unpaired punch to its resolved event when the queue row is
         rawBadge: 'R02-T7-E20-87',
         punchedAt: `${eventDate}T08:00:00+03:00`,
         punchState: 'check_in',
-        personId: person.id,
-        resolutionStatus: 'resolved',
-        resolutionReason: 'matched_identifier',
+        personId: null,
+        resolutionStatus: 'quarantined',
+        resolutionReason: 'unknown_badge',
         entryDateProvisional: eventDate,
       },
     ], { deviceSiteId: org.siteId })
@@ -54,6 +55,26 @@ describe('T-7 maps an unpaired punch to its resolved event when the queue row is
       siteId: org.siteId,
       evidence: { suggested_out: null, suggested_out_crosses_midnight: false },
     })
+    // Raised while the badge was unknown: nobody on it.
+    const { rows: [raised] } = await ownerPool().query<{ person_id: string | null }>(
+      'SELECT person_id FROM review_queue_item WHERE id = $1',
+      [item.id],
+    )
+    expect(raised?.person_id).toBeNull()
+
+    // The badge is mapped and resolution writes the person onto the punch (resolution.service.ts
+    // persistVerdict). The item is about that punch, so its STORED person follows (1192).
+    await ownerPool().query(
+      `UPDATE punch_event SET person_id = $2, resolution_status = 'resolved', resolution_reason = 'matched_identifier'
+        WHERE id = $1`,
+      [punch.id, person.id],
+    )
+    const { rows: [stored] } = await ownerPool().query<{ person_id: string | null }>(
+      'SELECT person_id FROM review_queue_item WHERE id = $1',
+      [item.id],
+    )
+    expect(stored?.person_id, 'the stored association, not a read-time fallback').toBe(person.id)
+
     const { agent } = await app.asStaff()
 
     const listResponse = await agent.get(`/api/review-queue?kind=unpaired_punch&site=${encodeURIComponent(org.siteId)}`)
