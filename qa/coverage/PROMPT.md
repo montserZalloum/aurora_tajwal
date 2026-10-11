@@ -46,6 +46,53 @@ month from its workbook. Record every gap so the owner can fix it. You never fix
   environment / uncertain (synthetic times). Verify a product defect against a read-only DB read-back first.
 - Reuse `@tajwal/e2e/actions`; add missing reusable actions to the library with a smoke case.
 
+## Mistakes from AMCO July 2026 run-01 (do not repeat)
+
+Each item cost real time in [the AMCO run](2026-07/amco/runs/2026-10-11-run-01/REPORT.md). The orchestrator made most of them in its briefs.
+
+**Setup order (cost a full redo)**
+1. **Billing rules were activated after the sheets were client-final.** Every day classification went stale, P-2 refused (409), and
+   nothing in the UI recovers a client-final day (G-41). The stage-2 brief listed billing setup as step 7, after the sheets.
+   **Rule:** everything that changes classification (A-9/A-10 rule sets, classification source, OT rules, holiday weekdays) is set up and
+   activated **before the import**, with completeness, dry run and activation preview done first. After sheets reach client-final,
+   no rule change is made.
+2. **No work package.** The first billing run selected 0 records; billing reaches attendance through
+   `COALESCE(attendance_record.work_package_id, employment_contract.work_package_id)`. The package was then added through successor
+   contracts from 2 July, so the 42 July 1 records stayed unbillable (G-43).
+   **Rule:** create the work package (A-3) **before the employment contracts** and put it on every contract when the contract is created.
+3. **Correct setup order for any client that is billed:** client → commercial contract → **work package (A-3)** → site/departments →
+   **client-scoped rule set / profile (A-9/A-10), activated** → price list (A-4) → approval chain → people → contracts **with the package**
+   → shift types/patterns/assignments → devices/badges → import → queues → OT authorisation → rest-day acceptances → sheets → P-2 / B-1.
+4. **The rule set's scope was not briefed.** The lane forked and activated the global **system** rule set. **Rule:** say in the brief
+   which scope the client rules go in (client / site / contract profile), and that the system rule set is never edited.
+5. **Income tax was not prepared.** A fresh p0 world has the income-tax rule on and no brackets, so P-2 halts every slip
+   (`tax_brackets_empty`, G-28). Phosphate was not blocked only because the run ignored tax by ruling.
+   **Rule:** the setup either loads the repo's Jordan-2026 brackets (labelled workaround, recorded) or records the owner's ruling,
+   **before the first P-2**, not after it halts.
+
+**Input choices**
+6. **Departments split by letter case.** The workbook's `Housekeeping` and `housekeeping` became two departments. **Rule:** normalise the
+   workbook's category text (case, trailing spaces) before creating organisation units; record the raw values as a source inconsistency.
+7. **Placeholder hire dates** (2026-07-01 for everyone) hide the mid-month joiners and leavers. Keep the placeholder labelled, but list
+   the persons whose first/last workbook day is not the 1st/last as a client input up front.
+8. **A refusal message was not followed.** E-3 answered «اختر تصحيح الأجر من بداية العقد»; the action had not used that option.
+   **Rule:** read the refusal text and try the path it names before you classify the refusal.
+
+**Lane mechanics**
+9. **The lane sourced `qa-env.sh` from zsh.** `BASH_SOURCE` was empty and two files landed outside the worktree. **Rule (put it in every
+   brief):** run QA env scripts with `bash`, and never write outside the worktree.
+10. **The lane report was a stage log.** The per-case verdicts, `coverage-matrix.csv` and `needs-register.md` were not in the brief, so the
+    orchestrator wrote them at the end. **Rule:** the final delta brief asks for them, and the orchestrator reviews them.
+11. **The evidence was too big.** 1,456 SQL read-back files (25 MB) and three copies of each system JSON. **Rule:** one read-back per checkpoint,
+    compress superseded attempt copies, and name evidence files with the stage prefix so `lane-metrics.mjs` can count them (it counted 0).
+12. **Synthetic clock choice.** The signed sheets show 08:00 / 20:00 starts with a 1 h break; the generator used 09:00 / 21:00 with no break
+    (Out = In + hours). That is allowed, but decide it with the shift types: the shift type must match the punches, or every day raises
+    a roster mismatch.
+
+**Orchestrator checks**
+13. Re-count the verdicts against the table before writing the summary (the first draft had wrong counts).
+14. When the workbook has no pay data, state up front that money is CONVENTION and that the run compares hours, so nobody files money differences.
+
 ## Finish
 
 In the same change as the run folder:
