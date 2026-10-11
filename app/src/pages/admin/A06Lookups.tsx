@@ -21,6 +21,7 @@ import type {
   AllowanceTypeKind, LookupCreateInput, LookupKind, LookupRow,
 } from '../../api/lookups'
 import { usePage } from '../../api/query-plumbing'
+import { TESTIDS } from '../../testids'
 
 /**
  * A-6 «القوائم المرجعية» — wired to `kernel/lookups` (spec §4 and §5's A-6 bullet).
@@ -459,6 +460,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* ── add / edit one value ─────────────────────────────────────────── */}
       <Modal
+        data-testid={TESTIDS.a6.lookupDialog}
         open={dialog !== null}
         onClose={() => setDialog(null)}
         title={`${dialog?.mode === 'edit' ? 'تعديل عنصر في' : 'إضافة عنصر إلى'} «${domain.label}»`}
@@ -478,17 +480,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             hint={dialog?.mode === 'edit' ? 'الرمز ثابت — يُصحَّح بأرشفة الصفّ وإنشاء بديله' : 'رمز الجنسية المعتمد دولياً'}
           >
             {dialog?.mode === 'edit'
-              ? <Input value={form.code} readOnly className="ltr text-left bg-slate-100 text-slate-500" />
-              : <Input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} className="ltr text-left" />}
+              ? <Input data-testid={TESTIDS.a6.lookupCode} value={form.code} readOnly className="ltr text-left bg-slate-100 text-slate-500" />
+              : <Input data-testid={TESTIDS.a6.lookupCode} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} className="ltr text-left" />}
           </Field>}
 
           <Field label={domain.nameLabel} required>
-            <Input value={form.name_ar} onChange={(e) => setForm({ ...form, name_ar: e.target.value })} />
+            <Input data-testid={TESTIDS.a6.lookupName} value={form.name_ar} onChange={(e) => setForm({ ...form, name_ar: e.target.value })} />
           </Field>
 
           {domain.hasNameEn && (
             <Field label="التسمية بالإنجليزية">
-              <Input value={form.name_en} onChange={(e) => setForm({ ...form, name_en: e.target.value })} className="ltr text-left" />
+            <Input data-testid={TESTIDS.a6.lookupNameEn} value={form.name_en} onChange={(e) => setForm({ ...form, name_en: e.target.value })} className="ltr text-left" />
             </Field>
           )}
 

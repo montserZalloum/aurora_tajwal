@@ -73,6 +73,20 @@ export async function readUserGrants(page: ActionPage, input: { login: string },
   })
 }
 
+/** Opens the site-scope picker and returns visible site/client labels without saving a grant. */
+export async function inspectSiteScopePicker(page: ActionPage, input: { login: string; searchText: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-13', 'inspectSiteScopePicker', opts, async () => {
+    const { dialog } = await openGrantsDialog(page, input.login)
+    await dialog.getByRole('button', { name: 'نطاقات البيانات', exact: true }).click()
+    await grantControl(dialog, 'a13-scope-kind', 'نوع النطاق').selectOption('site')
+    const picker = dialog.getByTestId('a13-scope-ref').locator('input[role="combobox"]')
+    await picker.fill(input.searchText)
+    const options = dialog.getByRole('listbox').getByRole('option')
+    await options.first().waitFor({ state: 'visible' })
+    return await options.evaluateAll(nodes => nodes.map(node => (node.textContent ?? '').trim()))
+  })
+}
+
 export async function inviteUser(page: ActionPage, input: {
   displayName: string; login: string; email: string; role?: string; includeInvitationToken?: boolean
 }, opts: ActionOptions = {}) {

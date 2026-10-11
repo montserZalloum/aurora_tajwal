@@ -15,38 +15,37 @@ export type CreateWorkPackageInput = {
   status?: 'active' | 'completed' | 'suspended'
 }
 
+async function openCommercialContractPicker(page: ActionPage, clientName: string) {
+  await byTestIdOrText(page, 'a3-create', 'button', 'حزمة عمل جديدة').click()
+  const dialog = page.getByTestId('dialog-a3-create').or(page.getByRole('dialog', { name: 'حزمة عمل جديدة' })).first()
+  await dialog.waitFor({ state: 'visible' })
+
+  const client = dialog.getByTestId('a3-client').or(dialog.getByLabel('العميل')).first()
+  const clientOptions = client.locator('option').filter({ hasText: clientName })
+  await clientOptions.first().waitFor({ state: 'attached' })
+  const clientCount = await clientOptions.count()
+  if (clientCount !== 1) {
+    throw new HarnessError(clientCount ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-3 client option for ${clientName}.`)
+  }
+  const clientId = await clientOptions.first().getAttribute('value')
+  if (!clientId) throw new HarnessError('SELECTOR_NOT_FOUND', `A-3 client ${clientName} has no option value.`)
+  const contractsResponse = page.waitForResponse(response =>
+    response.request().method() === 'GET' && response.url().includes(`/clients/${clientId}/commercial-contracts`),
+  { timeout: 8000 })
+  await client.selectOption(clientId)
+  const response = await contractsResponse
+  const payload = await response.json().catch(() => null) as { rows?: Array<{ contract_number?: string | null; valid_from?: string }> } | null
+
+  const contract = dialog.getByTestId('a3-commercial-contract').or(dialog.getByLabel('العقد التجاري')).first()
+  const expectedOptions = (payload?.rows ?? []).length
+  if (expectedOptions) await contract.locator('option').nth(1).waitFor({ state: 'attached' })
+  const options = await contract.locator('option').evaluateAll(nodes => nodes.map(node => (node.textContent ?? '').trim()).filter(Boolean))
+  return { dialog, contract, contractOptions: options, responseStatus: response.status() }
+}
+
 export async function createWorkPackage(page: ActionPage, input: CreateWorkPackageInput, opts: ActionOptions = {}) {
   return onScreen(page, 'A-3', 'createWorkPackage', opts, async () => {
-    await byTestIdOrText(page, 'a3-create', 'button', 'حزمة عمل جديدة').click()
-    const dialog = page.getByTestId('dialog-a3-create').or(page.getByRole('dialog', { name: 'حزمة عمل جديدة' })).first()
-    await dialog.waitFor({ state: 'visible' })
-
-    const client = dialog.getByTestId('a3-client').or(dialog.getByLabel('العميل')).first()
-    const clientOption = client.locator('option').filter({ hasText: input.clientName })
-    await clientOption.first().waitFor({ state: 'attached' })
-    const clientCount = await clientOption.count()
-    if (clientCount !== 1) {
-      throw new HarnessError(clientCount ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-3 client option for ${input.clientName}.`)
-    }
-    const clientId = await clientOption.first().getAttribute('value')
-    if (!clientId) throw new HarnessError('SELECTOR_NOT_FOUND', `A-3 client ${input.clientName} has no option value.`)
-    const contractsResponse = page.waitForResponse(response =>
-      response.request().method() === 'GET' && response.url().includes(`/clients/${clientId}/commercial-contracts`),
-    { timeout: 8000 })
-    await client.selectOption(clientId)
-    let contractResponse: { status: number; codes: string[] } | null = null
-    try {
-      const response = await contractsResponse
-      const payload = await response.json().catch(() => null) as { rows?: Array<{ contract_number?: string | null; valid_from?: string }> } | null
-      contractResponse = {
-        status: response.status(),
-        codes: (payload?.rows ?? []).map(row => `${row.contract_number ?? ''} ${row.valid_from ?? ''}`.trim()),
-      }
-    } catch {
-      contractResponse = null
-    }
-
-    const contract = dialog.getByTestId('a3-commercial-contract').or(dialog.getByLabel('العقد التجاري')).first()
+    const { dialog, contract, contractOptions, responseStatus } = await openCommercialContractPicker(page, input.clientName)
     const [year, month, day] = input.commercialContractValidFrom.split('-')
     const visibleFrom = `${day}/${month}/${year}`
     const contractOption = contract.locator('option')
@@ -55,8 +54,7 @@ export async function createWorkPackage(page: ActionPage, input: CreateWorkPacka
     try {
       await contractOption.first().waitFor({ state: 'attached', timeout: 8000 })
     } catch {
-      const visibleOptions = await contract.locator('option').allTextContents()
-      throw new HarnessError('SELECTOR_NOT_FOUND', `A-3 did not render ${input.commercialContractLabel} from ${input.commercialContractValidFrom}; contract GET: ${JSON.stringify(contractResponse)}; visible options: ${JSON.stringify(visibleOptions)}`)
+      throw new HarnessError('SELECTOR_NOT_FOUND', `A-3 did not render ${input.commercialContractLabel} from ${input.commercialContractValidFrom}; contract GET status: ${responseStatus}; visible options: ${JSON.stringify(contractOptions)}`)
     }
     const contractCount = await contractOption.count()
     if (contractCount !== 1) {
@@ -74,5 +72,13 @@ export async function createWorkPackage(page: ActionPage, input: CreateWorkPacka
 
     const submit = dialog.getByTestId('a3-submit').or(dialog.getByRole('button', { name: 'حفظ الحزمة' })).first()
     return clickAndWaitForApi(submit, { page, method: 'POST', urlPattern: '/api/work-packages' })
+  })
+}
+
+/** Opens A-3's client-scoped contract selector and reads the visible business labels without saving a package. */
+export async function inspectCommercialContractPicker(page: ActionPage, input: { clientName: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-3', 'inspectCommercialContractPicker', opts, async () => {
+    const { contractOptions, responseStatus } = await openCommercialContractPicker(page, input.clientName)
+    return { clientName: input.clientName, responseStatus, contractOptions }
   })
 }

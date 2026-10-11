@@ -26,6 +26,7 @@ import { useReasonCodes } from '../../api/identity'
 import { useAllCommercialContracts, useClients, useWorkPackages } from '../../api/org'
 import { commercialContractLabel } from '../../lib/commercial-contract-label'
 import { currentPeriod } from '../../lib/business-date'
+import { TESTIDS } from '../../testids'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Callout, Card } from '../../ui/Card'
@@ -339,7 +340,7 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
           </Field>
           {templates.data && !templates.error && templates.data.rows.length > 0 && (
             <Field label="قالب الفاتورة">
-              <Select value={selectedTemplateId} onChange={(event) => setTemplateId(event.target.value)}>
+              <Select data-testid={TESTIDS.b2.template} value={selectedTemplateId} onChange={(event) => setTemplateId(event.target.value)}>
                 <option value="">القالب المرتبط بالعقد</option>
                 {templateChoices.map((template) => <option key={template.series_id} value={template.id}>{template.name_ar} · {template.valid_from}</option>)}
               </Select>

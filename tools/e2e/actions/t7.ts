@@ -120,6 +120,19 @@ export async function listQueueByKind(page: ActionPage, input: { kind: string; s
   })
 }
 
+/** Reads T-7's site filter labels without selecting a site or changing queue state. */
+export async function inspectSiteFilterOptions(page: ActionPage, _input: Record<string, never> = {}, opts: ActionOptions = {}) {
+  return evidence(page, opts, 'T-7 inspect site filter options', async () => {
+    await gotoScreen(page, 'T-7', {}, { config: opts.config })
+    const select = page.getByTestId('t7-site-filter')
+    await select.waitFor({ state: 'visible', timeout: 30_000 })
+    return await select.locator('option').evaluateAll(nodes => nodes.map(node => ({
+      value: (node as HTMLOptionElement).value,
+      text: (node.textContent ?? '').trim(),
+    })).filter(option => option.value !== ''))
+  })
+}
+
 export async function openItem(page: ActionPage, input: { id: string }, opts: ActionOptions = {}): Promise<QueueItem> {
   return evidence(page, opts, `T-7 item ${input.id}`, async () => {
     const row = page.getByTestId('t7-row').filter({ has: page.locator(`[data-row-key="${input.id}"]`) })

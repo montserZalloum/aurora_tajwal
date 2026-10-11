@@ -45,7 +45,7 @@ export const TESTIDS = {
     clientFilter: 'a2-client-filter', siteSearch: 'a2-site-search', statusFilter: 'a2-status-filter',
     allDepartments: 'a2-status-all', openDepartments: 'a2-status-open', closedDepartments: 'a2-status-closed', error: 'a2-error',
     addSite: 'a2-add-site', row: 'a2-row', edit: 'a2-edit', departments: 'a2-departments',
-    siteName: 'a2-site-name', client: 'a2-client', save: 'a2-save', cancel: 'a2-cancel',
+    siteName: 'a2-site-name', siteNameField: 'a2-site-name-field', client: 'a2-client', save: 'a2-save', cancel: 'a2-cancel',
     siteNameEn: 'a2-site-name-en', siteLocation: 'a2-site-location', siteLatitude: 'a2-site-latitude',
     siteLongitude: 'a2-site-longitude', siteProfile: 'a2-site-profile', departmentCloseDate: 'a2-department-close-date',
     departmentCloseReason: 'a2-department-close-reason', departmentReopen: 'a2-department-reopen',
@@ -73,10 +73,27 @@ export const TESTIDS = {
     contractValidTo: 'a1-contract-valid-to', contractPriceList: 'a1-contract-price-list', saveContract: 'a1-save-contract',
     createSuccessor: 'a1-create-successor', successorDialog: 'dialog-a1-successor',
     successorEffectiveFrom: 'a1-successor-effective-from', saveSuccessor: 'a1-save-successor',
+    archive: 'a1-archive-client', archiveDialog: 'dialog-a1-archive-client', confirmArchive: 'a1-confirm-archive',
+    contractTimeline: 'a1-contract-timeline',
+  },
+  a16: {
+    addTag: 'a16-add-tag', row: 'a16-row', createDialog: 'dialog-a16-create-tag',
+    name: 'a16-tag-name', appliesTo: 'a16-tag-applies-to', createSystemKind: 'a16-create-system-kind',
+    description: 'a16-tag-description', save: 'a16-save-tag', systemKind: 'a16-system-kind',
+    membershipDialog: 'dialog-a16-membership', membershipRef: 'a16-membership-ref',
+    membershipFrom: 'a16-membership-from', membershipReason: 'a16-membership-reason', saveMembership: 'a16-save-membership',
   },
   a4: {
     row: 'a4-row', activate: 'a4-activate', activationDialog: 'dialog-a4-activation',
     confirmActivation: 'a4-confirm-activation', grade: 'a4-grade', seriesSource: 'a4-series-source',
+  },
+  a5: {
+    addTitle: 'a5-add-title', titleDialog: 'dialog-a5-title', titleNameAr: 'a5-title-name-ar',
+    titleNameEn: 'a5-title-name-en', saveTitle: 'a5-save-title', addGrade: 'a5-add-grade',
+    gradeDialog: 'dialog-a5-grade', gradeCode: 'a5-grade-code', gradeName: 'a5-grade-name', saveGrade: 'a5-save-grade',
+  },
+  a6: {
+    lookupDialog: 'dialog-a6-lookup', lookupCode: 'a6-lookup-code', lookupName: 'a6-lookup-name', lookupNameEn: 'a6-lookup-name-en',
   },
   a7: {
     create: 'a7-create', createDialog: 'dialog-a7-create', detailType: 'a7-detail-type', kind: 'a7-kind', createKind: 'a7-create-kind', name: 'a7-name',
@@ -189,6 +206,14 @@ export const TESTIDS = {
     row: 'e1-row', openEmployee: 'e1-open-employee', attendanceFilter: 'e1-attendance-filter', tagFilter: 'e1-tag-filter',
     pager: 'e1-pager', drawer: 'dialog-employee-summary', manageContracts: 'e1-manage-contracts', fullProfile: 'e1-full-profile', error: 'e1-error',
   },
+  b3: {
+    contract: 'b3-contract', addItem: 'b3-add-item', itemRow: 'b3-item-row', itemDialog: 'dialog-b3-item',
+    kind: 'b3-kind', descriptionAr: 'b3-description-ar', descriptionEn: 'b3-description-en', uom: 'b3-uom',
+    unitRate: 'b3-unit-rate', costRate: 'b3-cost-rate', validFrom: 'b3-valid-from', validTo: 'b3-valid-to', saveItem: 'b3-save-item',
+    recordUsage: 'b3-record-usage', usageDialog: 'dialog-b3-usage', usageSeries: 'b3-usage-series',
+    workPackage: 'b3-work-package', usedOn: 'b3-used-on', quantity: 'b3-quantity', usageRate: 'b3-usage-rate', saveUsage: 'b3-save-usage',
+  },
+  b4: { siteScope: 'b4-site-scope' },
   e2: {
     tabs: 'e2-tabs', row: 'e2-row', sectionTab: 'e2-section-tab', edit: 'e2-edit', save: 'e2-save', cancel: 'e2-cancel',
     contractRow: 'e2-row', tagRow: 'e2-row', addTag: 'e2-add-tag', endTag: 'e2-end-tag',
@@ -464,6 +489,7 @@ export const TESTIDS = {
   },
   t10: {
     manualReason: 't10-manual-reason', manualNote: 't10-manual-note', signError: 't10-sign-error', rejectionReceipt: 't10-rejection-receipt',
+    needsSite: 't10-needs-site',
     // PD-673 R1, study §20 (T-10): the offline row repeats T-2's touch segment row EXACTLY, so
     // the same three controls (accept inline / open the sheet / follow the device) carry the
     // same meaning on a queued row that may not have reached the server yet.
@@ -476,6 +502,7 @@ export const TESTIDS = {
     // fast path, on the tablet any more than on the desk.
     segmentSplitOpen: 't10-segment-split-open',
   },
+  t11: { sitePicker: 't11-site-picker' },
   t6: {
     screen: 'screen-t6', pairExisting: 't6-pair-existing', completeOut: 't6-complete-out', completeIn: 't6-complete-in',
     search: 't6-search', person: 't6-person', date: 't6-date', inPunch: 't6-in-punch', outPunch: 't6-out-punch',
@@ -633,6 +660,7 @@ export const TESTIDS = {
     overlapRefusal: 'b1-overlap-refusal',
     acceptedUnauthorisedTraceStep: 'b1-accepted-unauthorised-trace-step',
   },
+  b2: { template: 'b2-template' },
   r7: { dayCard: 'r7-day-card', dayDetail: 'r7-day-detail', month: 'r7-month', person: 'r7-person', row: 'r7-row' },
   r9: { previewKeptCodes: 'r9-preview-kept-codes', dialogKeptCodes: 'r9-dialog-kept-codes' },
   rp1: {
@@ -662,6 +690,8 @@ export const TESTIDS = {
 export const REQUIRED_TESTIDS = {
   login: [TESTIDS.login.screen, TESTIDS.login.realm, TESTIDS.login.username, TESTIDS.login.password, TESTIDS.login.submit],
   a2: [TESTIDS.a2.siteSearch, TESTIDS.a2.departments],
+  a5: [TESTIDS.a5.addTitle],
+  a6: [TESTIDS.a6.lookupCode, TESTIDS.a6.lookupName],
   a8: [TESTIDS.a8.year, TESTIDS.a8.addCalendar, TESTIDS.a8.addHoliday],
   a9: [TESTIDS.a9.versionList],
   a10: [TESTIDS.a10.ruleKind, TESTIDS.a10.save],

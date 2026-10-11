@@ -127,24 +127,21 @@ async function saveTiers(page: ActionPage, id: string, tiers: LeaveTierDraft[], 
 }
 
 async function fillCreateTiers(dialog: Locator, tiers: LeaveTierDraft[], timeoutMs = 30_000): Promise<void> {
-  const table = dialog.locator('table').filter({ has: dialog.getByRole('columnheader', { name: 'من يوم', exact: true }) }).first()
+  // The create modal contains one leave-tier table. Keep the locator rooted in
+  // the dialog; a `has` locator scoped to the dialog cannot be used as a
+  // descendant filter for each table and can leave the action waiting forever.
+  const table = dialog.locator('table').first()
   const rows = table.locator('tbody tr')
   while (await rows.count() < tiers.length) {
     const before = await rows.count()
     await dialog.getByTestId('a7-create-add-tier').or(dialog.getByRole('button', { name: 'إضافة شريحة', exact: true })).first().click()
-    await dialog.page().waitForFunction((count) => {
-      const dialogNode = [...document.querySelectorAll('.fixed.inset-0.z-50 > div')].at(-1)
-      return (dialogNode?.querySelector('table tbody')?.querySelectorAll('tr').length ?? 0) > count
-    }, before, { timeout: timeoutMs })
+    await dialog.getByTestId('a7-create-tier-from').nth(before).waitFor({ state: 'attached', timeout: timeoutMs })
   }
   while (await rows.count() > tiers.length) {
     const last = rows.last()
     const before = await rows.count()
     await last.getByTestId('a7-create-tier-remove').or(last.getByRole('button').last()).first().click()
-    await dialog.page().waitForFunction((count) => {
-      const dialogNode = [...document.querySelectorAll('.fixed.inset-0.z-50 > div')].at(-1)
-      return (dialogNode?.querySelector('table tbody')?.querySelectorAll('tr').length ?? 0) < count
-    }, before, { timeout: timeoutMs })
+    await dialog.getByTestId('a7-create-tier-from').nth(before - 1).waitFor({ state: 'detached', timeout: timeoutMs })
   }
   for (let index = 0; index < tiers.length; index += 1) {
     const row = rows.nth(index)
@@ -198,6 +195,41 @@ export async function createType(page: ActionPage, input: LeaveTypeDraft, opts: 
     const json = created.json as LeaveTypeResponse
     const id = json.leave_type?.id ?? json.id
     return { status: created.status, typeName: input.name, typeId: id ?? null, tierCount: tiers.length }
+  })
+}
+
+/** Reads the unused-kind options on create and verifies the selected type's kind is fixed read-only detail. */
+export async function inspectTypeKindConstraints(page: ActionPage, input: { typeName: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-7', 'inspectTypeKindConstraints', opts, async () => {
+    await byTestIdOrText(page, 'a7-create', 'button', 'نوع إجازة جديد').click()
+    const dialog = page.getByTestId('dialog-a7-create')
+      .or(page.getByRole('dialog', { name: 'نوع إجازة جديد' }))
+      .or(page.locator('.fixed.inset-0.z-50 > div').filter({ hasText: 'نوع إجازة جديد' }))
+      .first()
+    await dialog.waitFor({ state: 'visible' })
+    const kindSelect = field(dialog, 'a7-create-kind', 'النوع')
+    const kindOptions = await kindSelect.locator('option').evaluateAll(nodes => nodes.map(node => ({
+      value: (node as HTMLOptionElement).value,
+      label: (node.textContent ?? '').trim(),
+    })))
+    const fieldLabels = (await dialog.locator('label').allTextContents()).map(label => label.trim())
+    await dialog.getByRole('button', { name: 'إلغاء', exact: true }).click()
+    await dialog.waitFor({ state: 'hidden' })
+
+    const row = await typeRow(page, input.typeName)
+    await row.click()
+    const detail = page.getByTestId('a7-detail-type')
+    await detail.waitFor({ state: 'visible' })
+    const kind = page.getByTestId('a7-kind')
+    await kind.waitFor({ state: 'visible' })
+    const kindField = kind.locator('xpath=..')
+    return {
+      kindOptions,
+      fieldLabels,
+      kindLabel: (await kind.innerText()).trim(),
+      kindTag: await kind.evaluate(node => node.tagName.toLowerCase()),
+      editableControlsInKindField: await kindField.locator('input, select, textarea, [contenteditable="true"]').count(),
+    }
   })
 }
 

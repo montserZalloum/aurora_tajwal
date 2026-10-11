@@ -68,6 +68,20 @@ export async function inspectWorkPackagePicker(page: ActionPage, input: PersonKe
     }
   })
 }
+/** Opens E-3's create form and returns the client hints visible for matching site options. */
+export async function inspectContractSitePicker(page: ActionPage, input: PersonKey & { searchText: string }, opts: ActionOptions = {}) {
+  return action(page, 'inspectContractSitePicker', opts, async () => {
+    await enter(page, input, opts)
+    await page.getByTestId('e3-add-contract').click()
+    const form = page.getByTestId('dialog-add-contract')
+    await form.waitFor({ state: 'visible' })
+    const picker = form.getByTestId('e3-site')
+    await picker.locator('input[role="combobox"]').fill(input.searchText)
+    const options = picker.getByRole('option')
+    await options.first().waitFor({ state: 'visible' })
+    return await options.evaluateAll(nodes => nodes.map(node => (node.textContent ?? '').trim()))
+  })
+}
 /** Opens an existing contract's successor form and returns the date-filtered package choices without writing. */
 export async function inspectAmendWorkPackagePicker(page: ActionPage, input: PersonKey & { contract: string; effectiveFrom: string; asOf?: string; expectedWorkPackage?: string }, opts: ActionOptions = {}) {
   return action(page, 'inspectAmendWorkPackagePicker', opts, async () => {

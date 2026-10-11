@@ -54,10 +54,59 @@ export async function createPriceList(page: ActionPage, input: {
     const dialog = a4Modal(page, 'قائمة أسعار جديدة')
     await dialog.waitFor({ state: 'visible' })
     await a4Field(dialog, 'اسم القائمة').fill(input.name)
-    if (input.versionOf) await selectA4Option(a4Field(dialog, 'نسخة من قائمة سابقة'), input.versionOf)
+    if (input.versionOf) {
+      const source = page.getByTestId('a4-series-source')
+      const options = await source.locator('option').evaluateAll(nodes => nodes.map(node => ({
+        value: (node as HTMLOptionElement).value,
+        text: (node.textContent ?? '').trim(),
+      })))
+      const matches = options.filter(option => option.value === input.versionOf || option.text === input.versionOf || option.text.startsWith(`${input.versionOf} · `))
+      if (matches.length !== 1) {
+        throw new HarnessError(matches.length ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-4 series source option for ${input.versionOf}.`)
+      }
+      await source.selectOption(matches[0]!.value)
+    }
     await a4Field(dialog, 'ساري اعتباراً من').fill(input.validFrom)
     if (input.validTo) await a4Field(dialog, 'ينتهي في').fill(input.validTo)
     return clickAndWaitForApi(dialog.getByRole('button', { name: 'إنشاء القائمة', exact: true }), { page, method: 'POST', urlPattern: '/api/price-lists' })
+  })
+}
+
+function a4DateLabel(isoDate: string): string {
+  const [year, month, day] = isoDate.split('-')
+  return `${day}/${month}/${year}`
+}
+
+async function identifyPriceListRow(page: ActionPage, input: { priceList: string; validFrom?: string }) {
+  const preferred = page.getByTestId('a4-row').filter({ hasText: input.priceList })
+  const fallback = page.getByRole('row').filter({ hasText: input.priceList })
+  let rows = (await preferred.count()) ? preferred : fallback
+  if (input.validFrom) rows = rows.filter({ hasText: a4DateLabel(input.validFrom) })
+  const count = await rows.count()
+  if (count !== 1) {
+    throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-4 price-list row for ${input.priceList}${input.validFrom ? ` from ${input.validFrom}` : ''}.`)
+  }
+  return rows.first()
+}
+
+/** Clone an existing list through A-4, preserving its series and copied rate rows. */
+export async function clonePriceListVersion(page: ActionPage, input: {
+  client: string; contract: string; sourceList: string; sourceValidFrom: string; validFrom: string
+}, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-4', 'clonePriceListVersion', opts, async () => {
+    await selectA4Option(a4ToolbarSelect(page, 'العميل'), input.client)
+    await selectA4Option(a4ToolbarSelect(page, 'العقد التجاري'), input.contract)
+    const row = await identifyPriceListRow(page, { priceList: input.sourceList, validFrom: input.sourceValidFrom })
+    const sourceId = await row.getAttribute('data-row-key')
+    if (!sourceId) throw new HarnessError('SELECTOR_NOT_FOUND', `A-4 row for ${input.sourceList} has no stable key.`)
+    await row.click()
+    await page.getByRole('button', { name: 'نسخ إلى قائمة جديدة بتاريخ سريان', exact: true }).click()
+    const dialog = a4Modal(page, 'نسخ إلى قائمة جديدة بتاريخ سريان')
+    await dialog.waitFor({ state: 'visible' })
+    await a4Field(dialog, 'ساري اعتباراً من').fill(input.validFrom)
+    return clickAndWaitForApi(dialog.getByRole('button', { name: 'إنشاء النسخة', exact: true }), {
+      page, method: 'POST', urlPattern: `/api/price-lists/${sourceId}/clone`,
+    })
   })
 }
 
@@ -128,21 +177,13 @@ export async function inspectPriceListGradeOptions(page: ActionPage, input: {
 
 /** Select one visible price-list row by its business name and confirm its A-4 activation. */
 export async function activatePriceList(page: ActionPage, input: {
-  client: string; contract: string; priceList: string
+  client: string; contract: string; priceList: string; validFrom?: string
 }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-4', 'activatePriceList', opts, async () => {
     await selectA4Option(a4ToolbarSelect(page, 'العميل'), input.client)
     await selectA4Option(a4ToolbarSelect(page, 'العقد التجاري'), input.contract)
 
-    const preferredRows = page.getByTestId('a4-row').filter({ hasText: input.priceList })
-    const preferredCount = await preferredRows.count()
-    const fallbackRows = page.getByRole('row').filter({ hasText: input.priceList })
-    const rows = preferredCount ? preferredRows : fallbackRows
-    const count = preferredCount || await fallbackRows.count()
-    if (count !== 1) {
-      throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-4 price-list row for ${input.priceList}.`)
-    }
-    const listRow = rows.first()
+    const listRow = await identifyPriceListRow(page, input)
     const listId = await listRow.getAttribute('data-row-key')
     if (!listId) throw new HarnessError('SELECTOR_NOT_FOUND', `A-4 row for ${input.priceList} has no stable key.`)
     await listRow.click()
@@ -156,5 +197,30 @@ export async function activatePriceList(page: ActionPage, input: {
       .or(modal.getByRole('button', { name: 'تأكيد الاعتماد', exact: true })).first(), {
       page, method: 'PUT', urlPattern: `/api/price-lists/${listId}`,
     })
+  })
+}
+
+/** Submit activation for a named version and return the server refusal without masking it as a harness error. */
+export async function probeBackdatedPriceListActivation(page: ActionPage, input: {
+  client: string; contract: string; priceList: string; validFrom: string
+}, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-4', 'probeBackdatedPriceListActivation', opts, async () => {
+    await selectA4Option(a4ToolbarSelect(page, 'العميل'), input.client)
+    await selectA4Option(a4ToolbarSelect(page, 'العقد التجاري'), input.contract)
+    const row = await identifyPriceListRow(page, input)
+    const listId = await row.getAttribute('data-row-key')
+    if (!listId) throw new HarnessError('SELECTOR_NOT_FOUND', `A-4 row for ${input.priceList} has no stable key.`)
+    await row.click()
+    await page.getByTestId('a4-activate').or(page.getByRole('button', { name: 'اعتماد القائمة', exact: true })).first().click()
+    const dialog = page.getByTestId('dialog-a4-activation')
+      .or(page.locator('div.fixed.inset-0.z-50 > div').filter({ hasText: 'اعتماد قائمة الأسعار' }).last()).first()
+    await dialog.waitFor({ state: 'visible' })
+    const responsePromise = page.waitForResponse(response =>
+      response.request().method() === 'PUT' && new URL(response.url()).pathname === `/api/price-lists/${listId}`,
+    )
+    await dialog.getByTestId('a4-confirm-activation').or(dialog.getByRole('button', { name: 'تأكيد الاعتماد', exact: true })).first().click()
+    const response = await responsePromise
+    const payload = await response.json().catch(() => null)
+    return { status: response.status(), payload, dialogText: (await dialog.innerText()).trim() }
   })
 }

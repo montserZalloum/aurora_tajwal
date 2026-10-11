@@ -1,8 +1,8 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { closeContext, createContext, launchBrowser } from '../browser.js'
 import { loadConfig } from '../config.js'
-import { HarnessError } from '../errors.js'
+import { HarnessError, ProductError } from '../errors.js'
 import { loginAs } from '../auth.js'
 import { readonlyQuery } from '../sql.js'
 import * as p1 from './p1.js'
@@ -21,6 +21,7 @@ import * as r5 from './r5.js'
 import * as p12 from './p12.js'
 import * as t6 from './t6.js'
 import * as t5 from './t5.js'
+import * as a10 from './a10.js'
 import * as a9 from './a9.js'
 import * as a8 from './a8.js'
 import * as a11 from './a11.js'
@@ -30,11 +31,19 @@ import * as a3 from './a3.js'
 import * as a4 from './a4.js'
 import * as a5 from './a5.js'
 import * as a6 from './a6.js'
+import * as a7 from './a7.js'
 import * as a12 from './a12.js'
 import * as a13 from './a13.js'
 import * as a18 from './a18.js'
 import * as a15 from './a15.js'
 import * as a21 from './a21.js'
+import * as a16 from './a16.js'
+import * as b3 from './b3.js'
+import * as b2 from './b2.js'
+import * as b4 from './b4.js'
+import * as e1 from './e1.js'
+import * as t10 from './t10.js'
+import * as t11 from './t11.js'
 import * as t7 from './t7.js'
 import * as t2 from './t2.js'
 import * as t1 from './t1.js'
@@ -69,7 +78,7 @@ const config = loadConfig()
 if (!config.expectedDb?.startsWith('tajwal_qa_')) throw new HarnessError('CONFIGURATION', 'Action smoke requires a guarded tajwal_qa_* database.')
 const health = await fetch(`${config.appUrl}/api/health`)
 if (!health.ok || health.headers.get('x-qa-upstream-port') !== String(config.apiPort)) throw new HarnessError('CONFIGURATION', 'QA app proxy is not connected to the configured API.')
-const approvalRoutingTokens = new Set(['a1', 'a2', 'a13', 'a14', 'n1', 't2', 't2-manual', 't2-u4-refusal', 't2-route-probe', 't16', 'c1', 'p11', 'p2', 'b1', 'b2', 't8'])
+const approvalRoutingTokens = new Set(['a13', 'a14', 'n1', 't2', 't2-manual', 't2-u4-refusal', 't2-route-probe', 't16', 'c1', 'p11', 'p2', 'b1', 'b2', 't8'])
 const fixRetestActionTokens = new Set(['a7-read', 'e9-read', 'p5-read', 'p12-readiness', 't2-readiness-links', 't2-grid-cell', 't2-immutable', 't2-manual-immutable', 't16-inbox-read', 'e4-map-scope', 't7-paired-fails-closed', 't7-deep-link'])
 const ocS2ActionTokens = new Set(['t2-out-of-roster', 't16-returned-segment-edit'])
 if (only && ocS2ActionTokens.has(only)) {
@@ -93,7 +102,7 @@ if (only && approvalRoutingTokens.has(only)) {
   process.exit(0)
 }
 
-const needsLegacyFixture = !only || !['a1', 'a1-successor', 'a2', 'a3-work-package', 'a4', 'a4-grade-picker', 'a5', 'a6', 'a8', 'a9', 'a11', 'a12', 'a13', 'a15', 'a18-invite', 'a21', 'e3-primary', 'e3-work-package', 'e7', 'p2-freeze', 'p3', 'p10', 'p11-reopen', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't1-out-of-roster', 't2-suggestion', 't3-segments', 't6-conflict-resolution'].includes(only)
+const needsLegacyFixture = !only || !['a1', 'a1-code-refactor', 'a1-successor', 'a2', 'a2-site-name-scope', 'a3-work-package', 'a4', 'a4-grade-picker', 'a5', 'a6', 'a6-reserved-reason', 'a7', 'a7-kind-inspection', 'a8', 'a9', 'a10-code-refactor', 'a11', 'a12', 'a13', 'a15', 'a16', 'a18-invite', 'a21', 'b2-template-default', 'b3', 'b4', 'e1', 't10', 't11', 't5-timesheet-reason-names', 'e3-primary', 'e3-work-package', 'e3-site-picker', 'a13-site-picker', 't7-site-picker', 'e7', 'p2-freeze', 'p3', 'p4-negative-net', 'p10', 'p11-reopen', 'r1', 'r2', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't1-out-of-roster', 't2-suggestion', 't3-segments', 't6-conflict-resolution'].includes(only)
 const aliasSql = `WITH alias_src AS (
  SELECT DISTINCT CASE d.name_ar WHEN 'المختبر' THEN 'A' WHEN 'الصيانة الكهربائية' THEN 'B' WHEN 'الصيانة الميكانيكية' THEN 'C' END prefix, s.person_id
  FROM payslip s JOIN payroll_run r ON r.id=s.payroll_run_id JOIN accounting_period ap ON ap.id=r.accounting_period_id
@@ -114,6 +123,72 @@ const browser = await launchBrowser(config)
 const context = await createContext(browser, { config, userId: 'U-104', context: { acceptDownloads: true } })
 const page = await loginAs(context, 'U-104', config)
 const cases: Record<string, () => Promise<void>> = {
+  'a10-code-refactor': async () => {
+    const fixtureRaw = readonlyQuery(
+      `SELECT json_build_object(
+        'ruleSetId', rs.id,
+        'ruleSetName', rs.name,
+        'tagName', (SELECT t.name_ar FROM tag t WHERE t.legal_entity_id=rs.legal_entity_id AND t.retired_at IS NULL ORDER BY t.name_ar,t.id LIMIT 1),
+        'gradeLabel', (SELECT jt.name_ar || ' · ' || g.code FROM grade g JOIN job_title jt ON jt.id=g.job_title_id WHERE jt.legal_entity_id=rs.legal_entity_id AND jt.archived_at IS NULL AND g.archived_at IS NULL ORDER BY jt.name_ar,g.code LIMIT 1),
+        'templateLabel', (SELECT rt.code || ' · v' || rt.template_version::text FROM rule_template rt WHERE rt.kind='queue_sla' AND rt.retired_at IS NULL ORDER BY rt.template_version DESC,rt.code LIMIT 1)
+      )
+      FROM rule_set rs
+      WHERE rs.kind='system' AND rs.status IN ('draft','dry_run_ready')
+      ORDER BY (rs.status='draft') DESC, rs.created_at DESC, rs.id
+      LIMIT 1`,
+      { name: 'smoke-a10-code-refactor-fixtures', config },
+    ).result.trim()
+    if (!fixtureRaw) throw new HarnessError('CONFIGURATION', 'A-10 code-refactor smoke needs a mutable system rule set in the QA clone.')
+    const fixture = JSON.parse(fixtureRaw) as {
+      ruleSetId: string | null; ruleSetName: string | null; tagName: string | null; gradeLabel: string | null; templateLabel: string | null
+    }
+    if (!fixture.ruleSetId || !fixture.tagName || !fixture.gradeLabel || !fixture.templateLabel) {
+      throw new HarnessError('CONFIGURATION', `A-10 code-refactor smoke needs a mutable rule set, a tag, a grade, and a queue-SLA template: ${fixtureRaw}`)
+    }
+    const marker = `QA L9 tag ID picker ${Date.now().toString(36)}`
+    const result = await a10.createRuleWithPickerEvidence(page, {
+      ruleSetId: fixture.ruleSetId,
+      kind: 'queue_sla',
+      template: fixture.templateLabel,
+      priority: 9901,
+      targeting: { attribute: 'tag', operator: 'has', value: fixture.tagName },
+      parameters: { 'دور التصعيد': 'department_head' },
+      notes: marker,
+      expectedGradeLabel: fixture.gradeLabel,
+    }, { config, evidence: 'shot', evidenceKey: 'codes-a10-tag-id-grade-role-pickers' })
+    const { pickerEvidence } = result
+    if (pickerEvidence.tag.optionValue === null || pickerEvidence.tag.selectedValue !== pickerEvidence.tag.optionValue
+      || pickerEvidence.tag.selectedLabel !== fixture.tagName) {
+      throw new Error(`A-10 tag picker did not select the tag row id: ${JSON.stringify(pickerEvidence.tag)}`)
+    }
+    if (!pickerEvidence.gradeOptions.some((option) => option.label === fixture.gradeLabel)) {
+      throw new Error(`A-10 grade picker omitted the title/letter label ${fixture.gradeLabel}.`)
+    }
+    if (pickerEvidence.escalationRole.controlTagName !== 'select'
+      || !pickerEvidence.escalationRole.options.some((option) => option.value === 'department_head')
+      || pickerEvidence.escalationRole.selectedValue !== 'department_head') {
+      throw new Error(`A-10 queue-SLA escalation role is not a populated role picker: ${JSON.stringify(pickerEvidence.escalationRole)}`)
+    }
+    const escapedMarker = marker.replaceAll("'", "''")
+    const readbackRaw = readonlyQuery(
+      `SELECT json_build_object('ruleId',r.id,'targeting',r.targeting,'parameters',r.parameters,'templateId',r.template_id)
+       FROM rule r WHERE r.rule_set_id='${fixture.ruleSetId.replaceAll("'", "''")}' AND r.notes='${escapedMarker}' AND r.archived_at IS NULL ORDER BY r.id LIMIT 1`,
+      { name: 'smoke-a10-tag-id-rule-readback', config },
+    ).result.trim()
+    if (!readbackRaw) throw new Error('A-10 tag rule was not found in the draft-rule read-back.')
+    const readback = JSON.parse(readbackRaw) as {
+      ruleId: string; targeting: { all?: Array<{ attr?: string; op?: string; value?: unknown }>; any?: Array<{ attr?: string; op?: string; value?: unknown }> };
+      parameters: Record<string, unknown>; templateId: string
+    }
+    const condition = [...(readback.targeting.all ?? []), ...(readback.targeting.any ?? [])].find((entry) => entry.attr === 'tag')
+    if (condition?.op !== 'has' || condition.value !== pickerEvidence.tag.optionValue) {
+      throw new Error(`A-10 saved tag targeting did not persist the selected tag id: ${readbackRaw}`)
+    }
+    writeFileSync(path.join(config.runDir, 'data/codes-a10-code-field-pickers.json'), `${JSON.stringify({
+      actor: 'U-104', ruleSetName: fixture.ruleSetName, tagName: fixture.tagName, gradeLabel: fixture.gradeLabel,
+      templateLabel: fixture.templateLabel, pickerEvidence, savedResponse: result.response.json, readback,
+    }, null, 2)}\n`, { mode: 0o600 })
+  },
   a1: async () => {
     const admin = await createContext(browser, { config, userId: 'U-152' })
     try {
@@ -133,6 +208,82 @@ const cases: Record<string, () => Promise<void>> = {
       } else process.stdout.write('SKIP a1.createCommercialContract reason=smoke contract already exists\n')
     }
     finally { await closeContext(admin) }
+  },
+  'a1-code-refactor': async () => {
+    const suffix = Date.now().toString(36)
+    const clientName = `QA L9 client ${suffix}`
+    const numberedClientName = `QA L9 numbered client ${suffix}`
+    const contractNumber = `QA-L9-${suffix}`
+    const admin = await createContext(browser, { config, userId: 'U-152' })
+    try {
+      const adminPage = await loginAs(admin, 'U-152', config)
+      const createForm = await a1.inspectClientCreateForm(adminPage, {}, { config, evidence: 'shot', evidenceKey: 'codes-a1-client-create-form-no-code' })
+      if (createForm.codeControlCount || createForm.labels.some(label => /رمز|رقم العميل|كود/i.test(label))) {
+        throw new Error(`A-1 client creation form exposed a code field: ${JSON.stringify(createForm.labels)}`)
+      }
+      await a1.cancelClientCreateForm(adminPage, {}, { config })
+
+      const created = await a1.createClient(adminPage, { nameAr: clientName, nameEn: `QA L9 ${suffix}` }, {
+        config, evidence: 'shot', evidenceKey: 'codes-a1-client-created-without-code',
+      })
+      if (created.status < 200 || created.status >= 300) throw new Error('A-1 no-code client create failed.')
+
+      const duplicate = await a1.probeDuplicateClientName(adminPage, { nameAr: clientName }, {
+        config, evidence: 'shot', evidenceKey: 'codes-a1-duplicate-live-client-refusal',
+      })
+      const duplicatePayload = duplicate.payload as { code?: unknown; message_ar?: unknown; messageAr?: unknown } | null
+      const duplicateMessage = String(duplicatePayload?.message_ar ?? duplicatePayload?.messageAr ?? '')
+      if (duplicate.status < 400 || !duplicateMessage.includes(clientName) || !duplicate.dialogText.includes(clientName)) {
+        throw new Error(`A-1 duplicate live client refusal did not name ${clientName}: ${JSON.stringify(duplicate)}`)
+      }
+      await a1.cancelClientCreateForm(adminPage, {}, { config })
+      const archived = await a1.archiveClient(adminPage, { name: clientName }, { config, evidence: 'shot', evidenceKey: 'codes-a1-client-archived' })
+      if (archived.status < 200 || archived.status >= 300) throw new Error('A-1 client archive failed before same-name recreation.')
+      const recreated = await a1.createClient(adminPage, { nameAr: clientName, nameEn: `QA L9 recreated ${suffix}` }, {
+        config, evidence: 'shot', evidenceKey: 'codes-a1-archived-client-name-recreated',
+      })
+      if (recreated.status < 200 || recreated.status >= 300) throw new Error('A-1 refused to recreate an archived client name.')
+      const numberedClient = await a1.createClient(adminPage, { nameAr: numberedClientName }, { config })
+      if (numberedClient.status < 200 || numberedClient.status >= 300) throw new Error('A-1 second client create failed.')
+
+      const withoutNumber = await a1.createCommercialContract(adminPage, {
+        clientName, validFrom: '2025-01-01', validTo: '2025-12-31',
+      }, { config, evidence: 'shot', evidenceKey: 'codes-a1-contract-without-number' })
+      if (withoutNumber.status < 200 || withoutNumber.status >= 300) throw new Error('A-1 contract without contract number failed.')
+      const numbered = await a1.createCommercialContract(adminPage, {
+        clientName: numberedClientName, contractNumber, validFrom: '2026-01-01',
+      }, { config, evidence: 'shot', evidenceKey: 'codes-a1-numbered-contract' })
+      if (numbered.status < 200 || numbered.status >= 300) throw new Error('A-1 numbered commercial contract failed.')
+      const successor = await a1.createCommercialContractSuccessor(adminPage, {
+        clientName: numberedClientName, contractNumber, effectiveFrom: '2026-11-01', validTo: '2027-10-31',
+      }, { config, evidence: 'shot', evidenceKey: 'codes-a1-successor-inherited-number' })
+      if (successor.status < 200 || successor.status >= 300) throw new Error('A-1 commercial contract successor failed.')
+
+      const numberlessTimeline = await a1.readContractTimeline(adminPage, { clientName }, { config, evidence: 'shot', evidenceKey: 'codes-a1-contract-timeline-numberless-label' })
+      if (!numberlessTimeline.includes(`${clientName} — من`) || !numberlessTimeline.includes('2025')) {
+        throw new Error(`A-1 contract timeline omitted the client/date fallback: ${numberlessTimeline}`)
+      }
+      const numberedTimeline = await a1.readContractTimeline(adminPage, { clientName: numberedClientName }, { config, evidence: 'shot', evidenceKey: 'codes-a1-contract-timeline-numbered-label' })
+      if (!numberedTimeline.includes(contractNumber)) {
+        throw new Error(`A-1 contract timeline omitted the contract number: ${numberedTimeline}`)
+      }
+      const contractReadback = Number(readonlyQuery(
+        `SELECT count(*) FROM commercial_contract WHERE contract_number='${contractNumber.replaceAll("'", "''")}' AND supersedes_commercial_contract_id IS NOT NULL AND valid_from=DATE '2026-11-01' AND valid_to=DATE '2027-10-31'`,
+        { name: 'smoke-a1-successor-number-readback', config },
+      ).result.trim())
+      if (contractReadback !== 1) throw new Error('A-1 successor did not preserve its predecessor contract number.')
+    } finally { await closeContext(admin) }
+
+    const billing = await createContext(browser, { config, userId: 'U-140' })
+    try {
+      const billingPage = await loginAs(billing, 'U-140', config)
+      const picker = await a3.inspectCommercialContractPicker(billingPage, { clientName: numberedClientName }, {
+        config, evidence: 'shot', evidenceKey: 'codes-a1-a3-contract-picker-labels',
+      })
+      if (!picker.contractOptions.some(label => label.includes(contractNumber))) {
+        throw new Error(`A-3 contract picker omitted the contract number: ${JSON.stringify(picker.contractOptions)}`)
+      }
+    } finally { await closeContext(billing) }
   },
   'a1-successor': async () => {
     const admin = await createContext(browser, { config, userId: 'U-152' })
@@ -169,22 +320,43 @@ const cases: Record<string, () => Promise<void>> = {
       const adminPage = await loginAs(admin, 'U-152', config)
       await a2.readSites(adminPage, { config })
       const clientCode = 'QA عميل اختبار A2'
-      const clientRows = await a1.readClients(adminPage, { config })
-      if (!clientRows.some(row => Object.values(row).includes(clientCode))) {
+      const priorClient = Number(readonlyQuery(`SELECT count(*) FROM client WHERE name_ar='${clientCode.replaceAll("'", "''")}'`, { name: 'smoke-a2-existing-client', config }).result.trim())
+      if (!priorClient) {
         await a1.createClient(adminPage, { nameAr: clientCode, nameEn: 'QA A2 Smoke Client' }, { config })
       }
-      const siteCode = 'QA موقع اختبار A2'
-      const priorSite = Number(readonlyQuery(`SELECT count(*) FROM site WHERE name_ar='${siteCode}'`, { name: 'smoke-a2-existing-site', config }).result.trim())
-      if (!priorSite) {
-        const created = await a2.createSite(adminPage, { client: clientCode, nameAr: siteCode, nameEn: 'QA A2 Smoke Site' }, { config })
-        if (created.status < 200 || created.status >= 300) throw new Error('A-2 site smoke create failed')
-      } else process.stdout.write('SKIP a2.createSite reason=smoke site already exists\n')
-      const departmentName = 'QA قسم اختبار A2'
-      const priorDepartment = Number(readonlyQuery(`SELECT count(*) FROM department WHERE site_id=(SELECT id FROM site WHERE name_ar='${siteCode}') AND name_ar='${departmentName}'`, { name: 'smoke-a2-existing-department', config }).result.trim())
-      if (!priorDepartment) {
-        const created = await a2.createDepartment(adminPage, { site: siteCode, nameAr: departmentName, nameEn: 'QA A2 Smoke Department', openedOn: '2026-01-01' }, { config })
-        if (created.status < 200 || created.status >= 300) throw new Error('A-2 department smoke create failed')
-      } else process.stdout.write('SKIP a2.createDepartment reason=smoke department already exists\n')
+      const suffix = Date.now().toString(36)
+      const siteCode = `QA L9 site ${suffix}`
+      const siteCreated = await a2.createSite(adminPage, { client: clientCode, nameAr: siteCode, nameEn: `QA A2 ${suffix}` }, {
+        config, evidence: 'shot', evidenceKey: 'codes-a2-site-created-without-code',
+      })
+      if (siteCreated.status < 200 || siteCreated.status >= 300 || siteCreated.form.codeFieldCount !== 0
+        || siteCreated.form.visibleLabels.some((label) => /رمز|كود|code/i.test(label))) {
+        throw new Error(`A-2 site form exposed a code field or failed to create: ${JSON.stringify(siteCreated.form)}`)
+      }
+      const departmentName = `QA L9 Department Cycle ${suffix}`
+      const created = await a2.createDepartment(adminPage, { site: siteCode, nameAr: departmentName, nameEn: 'QA L9 department cycle', openedOn: '2026-01-01' }, {
+        config, evidence: 'shot', evidenceKey: 'codes-a2-department-created',
+      })
+      if (created.status < 200 || created.status >= 300) throw new Error('A-2 department smoke create failed')
+      const openRefusal = await a2.probeDirectReopenOpenDepartment(adminPage, { site: siteCode, department: departmentName, openedOn: '2026-10-11' }, {
+        config, evidence: 'shot', evidenceKey: 'codes-a2-open-department-reopen-refusal',
+      })
+      if (openRefusal.status < 400) throw new Error(`A-2 direct reopen probe unexpectedly accepted an already-open department: ${JSON.stringify(openRefusal)}`)
+      const closed = await a2.closeDepartment(adminPage, { site: siteCode, department: departmentName, closedOn: '2026-10-11', reason: 'L9 verification close' }, {
+        config, evidence: 'shot', evidenceKey: 'codes-a2-department-closed',
+      })
+      if (closed.status < 200 || closed.status >= 300) throw new Error('A-2 department close smoke failed')
+      const reopened = await a2.reopenDepartment(adminPage, { site: siteCode, department: departmentName, closedOn: '2026-10-11', openedOn: '2026-10-12' }, {
+        config, evidence: 'shot', evidenceKey: 'codes-a2-department-reopened',
+      })
+      if (reopened.status < 200 || reopened.status >= 300) throw new Error('A-2 department reopen smoke failed')
+      const duplicateRefusal = await a2.probeDuplicateDepartmentName(adminPage, {
+        site: siteCode, nameAr: departmentName, nameEn: 'QA L9 duplicate department', openedOn: '2026-10-12',
+      }, { config, evidence: 'shot', evidenceKey: 'codes-a2-same-name-department-refusal' })
+      const duplicatePayload = duplicateRefusal.payload
+      const duplicateMessage = typeof duplicatePayload === 'object' && duplicatePayload !== null && 'message_ar' in duplicatePayload
+        ? String(duplicatePayload.message_ar)
+        : ''
       const reopenedExists = Number(readonlyQuery(
         "SELECT count(*) FROM department d JOIN site s ON s.id=d.site_id WHERE s.name_ar='سمنترا' AND d.name_ar='الغسيل' AND d.opened_on=DATE '2026-05-01'",
         { name: 'smoke-a2-existing-reopen', config },
@@ -192,11 +364,82 @@ const cases: Record<string, () => Promise<void>> = {
       if (!reopenedExists) {
         const reopened = await a2.reopenDepartment(adminPage, {
           site: 'سمنترا', department: 'الغسيل', closedOn: '2026-04-30', openedOn: '2026-05-01',
-        }, { config })
+        }, { config, evidence: 'shot', evidenceKey: 'codes-a2-existing-department-reopened' })
         if (reopened.status < 200 || reopened.status >= 300) throw new Error('A-2 explicit department reopen smoke failed')
       } else process.stdout.write('SKIP a2.reopenDepartment reason=reopened row already exists\n')
+      const lifecycleReadbackRaw = readonlyQuery(
+        `SELECT json_agg(json_build_object('name',d.name_ar,'openedOn',d.opened_on,'closedOn',d.closed_on,'site',s.name_ar) ORDER BY d.opened_on,d.id)
+         FROM department d JOIN site s ON s.id=d.site_id WHERE s.name_ar='${siteCode.replaceAll("'", "''")}' AND d.name_ar='${departmentName.replaceAll("'", "''")}'`,
+        { name: 'smoke-a2-department-lifecycle-readback', config },
+      ).result.trim()
+      if (!lifecycleReadbackRaw) throw new Error('A-2 department lifecycle read-back was empty.')
+      const lifecycleRows = JSON.parse(lifecycleReadbackRaw) as Array<{ openedOn: string; closedOn: string | null }>
+      if (!lifecycleRows.some((row) => row.openedOn === '2026-01-01' && row.closedOn === '2026-10-11')
+        || !lifecycleRows.some((row) => row.openedOn === '2026-10-12' && row.closedOn === null)) {
+        throw new Error(`A-2 close/reopen lifecycle did not persist the old and successor rows: ${lifecycleReadbackRaw}`)
+      }
+      writeFileSync(path.join(config.runDir, 'data/codes-a2-department-lifecycle.json'), `${JSON.stringify({
+        actor: 'U-152', site: siteCode, department: departmentName, openRefusal, created: created.json,
+        closed: closed.json, reopened: reopened.json, duplicateRefusal, duplicateMessage, lifecycleRows,
+      }, null, 2)}\n`, { mode: 0o600 })
+      if (duplicateRefusal.status < 400 || !duplicateMessage.includes(departmentName) || !duplicateRefusal.inlineText.includes(departmentName)) {
+        throw new Error(`A-2 same-name department refusal did not name ${departmentName}: ${JSON.stringify(duplicateRefusal)}`)
+      }
     }
     finally { await closeContext(admin) }
+  },
+  'a2-site-name-scope': async () => {
+    const admin = await createContext(browser, { config, userId: 'U-152' })
+    try {
+      const adminPage = await loginAs(admin, 'U-152', config)
+      const suffix = Date.now().toString(36)
+      const clientA = `QA L9 site scope A ${suffix}`
+      const clientB = `QA L9 site scope B ${suffix}`
+      const sharedSiteName = `QA L9 shared site ${suffix}`
+      await a1.createClient(adminPage, { nameAr: clientA }, { config })
+      await a1.createClient(adminPage, { nameAr: clientB }, { config })
+      const first = await a2.createSite(adminPage, { client: clientA, nameAr: sharedSiteName }, { config })
+      if (first.status < 200 || first.status >= 300) throw new Error('A-2 first same-name cross-client site create failed.')
+      const second = await a2.createSite(adminPage, { client: clientB, nameAr: sharedSiteName }, {
+        config, evidence: 'shot', evidenceKey: 'codes-a2-same-site-different-client',
+      })
+      if (second.status < 200 || second.status >= 300) throw new Error(`A-2 refused a same-named site under a different client: ${JSON.stringify(second)}`)
+      const duplicate = await a2.probeDuplicateSiteName(adminPage, { client: clientA, nameAr: sharedSiteName }, {
+        config, evidence: 'shot', evidenceKey: 'codes-a2-same-client-site-name-refusal',
+      })
+      const payload = duplicate.payload as { code?: unknown; message_ar?: unknown } | null
+      if (duplicate.status < 400 || payload?.code !== 'SiteNameExists' || !duplicate.fieldText.includes(String(payload.message_ar ?? ''))) {
+        throw new Error(`A-2 same-client site refusal did not land on the site-name field: ${JSON.stringify(duplicate)}`)
+      }
+    } finally { await closeContext(admin) }
+  },
+  r1: async () => {
+    const projectManager = await createContext(browser, { config, userId: 'U-140' })
+    try {
+      const projectManagerPage = await loginAs(projectManager, 'U-140', config)
+      const shift = `QA L9 shift ${Date.now().toString(36)}`
+      const created = await r1.createShiftType(projectManagerPage, { name: shift, start: '10:00', end: '18:00' }, { config, evidence: 'shot', evidenceKey: 'codes-r1-shift-created-without-code' })
+      if (created.status < 200 || created.status >= 300) throw new Error('R-1 shift type create failed.')
+      const fixture = readonlyQuery("SELECT st.name_ar || '|' || s.name_ar FROM shift_type st CROSS JOIN site s WHERE st.site_id IS NULL AND st.retired_at IS NULL AND s.archived_at IS NULL ORDER BY st.name_ar,s.name_ar LIMIT 1", { name: 'smoke-r1-catalogue-shift', config }).result.trim()
+      const [catalogueShift, siteName] = fixture.split('|')
+      if (!catalogueShift || !siteName) throw new HarnessError('CONFIGURATION', 'R-1 needs a live catalogue shift and site for its duplicate refusal.')
+      try {
+        const duplicate = await r1.createShiftType(projectManagerPage, { name: catalogueShift, start: '10:00', end: '18:00', site: siteName }, { config, evidence: 'shot', evidenceKey: 'codes-r1-catalogue-shift-duplicate-refusal' })
+        throw new Error(`R-1 accepted site shift ${catalogueShift} where a catalogue shift already exists: ${JSON.stringify(duplicate)}`)
+      } catch (error) {
+        if (!(error instanceof ProductError) || (error.status ?? 0) < 400) throw error
+      }
+    } finally { await closeContext(projectManager) }
+  },
+  r2: async () => {
+    const hr = await createContext(browser, { config, userId: 'U-133' })
+    try {
+      const hrPage = await loginAs(hr, 'U-133', config)
+      const cycles = await r2.listCycles(hrPage, { config })
+      if (!cycles.length) throw new HarnessError('CONFIGURATION', 'R-2 has no saved cycle for preview verification.')
+      const projection = await r2.inspectCycleProjection(hrPage, { cycle: cycles[0]!.code }, { config, evidence: 'shot', evidenceKey: 'codes-r2-cycle-name-window-preview' })
+      if (!projection.namedWindows.length) throw new Error(`R-2 preview did not display shift names with their windows: ${JSON.stringify(projection.projection)}`)
+    } finally { await closeContext(hr) }
   },
   'a3-work-package': async () => {
     const gatePath = path.join(config.runDir, 'data/billing-config-gate.json')
@@ -253,8 +496,8 @@ const cases: Record<string, () => Promise<void>> = {
       const adminPage = await loginAs(admin, 'U-152', config)
       const clientCode = 'QA A4 Smoke Client'
       const clientName = 'QA A4 Smoke Client'
-      const clients = await a1.readClients(adminPage, { config })
-      if (!clients.some(row => Object.values(row).includes(clientCode))) {
+      const clientCount = Number(readonlyQuery(`SELECT count(*) FROM client WHERE name_ar='${clientCode}' AND archived_at IS NULL`, { name: 'smoke-a4-existing-client', config }).result.trim())
+      if (!clientCount) {
         await a1.createClient(adminPage, { nameAr: clientName, nameEn: clientName }, { config })
       }
       const contractCode = 'QA-R03-SMOKE-A4-CC'
@@ -285,6 +528,117 @@ const cases: Record<string, () => Promise<void>> = {
       } else if (status !== 'active') throw new Error(`A-4 smoke price-list status ${status || '(missing)'} is not activatable`)
       const activeCount = Number(readonlyQuery(`SELECT count(*) FROM price_list WHERE name_ar='${listName}' AND status='active'`, { name: 'smoke-a4-price-list-active-readback', config }).result.trim())
       if (activeCount !== 1) throw new Error('A-4 activation smoke did not leave the QA list active')
+
+      const base = JSON.parse(readonlyQuery(
+        `SELECT json_build_object('id',id,'seriesId',series_id,'status',status,'validTo',valid_to::text) FROM price_list WHERE name_ar='${listName}' AND valid_from=DATE '2026-01-01' ORDER BY created_at LIMIT 1`,
+        { name: 'smoke-a4-base-version', config },
+      ).result.trim()) as { id: string; seriesId: string; status: string; validTo: string | null }
+      if (!base.id || !base.seriesId) throw new HarnessError('CONFIGURATION', 'A-4 price-list series read-back is missing the base version.')
+
+      let clonedVersionCount = Number(readonlyQuery(
+        `SELECT count(*) FROM price_list WHERE cloned_from_id='${base.id}' AND valid_from=DATE '2026-10-12'`,
+        { name: 'smoke-a4-cloned-version-exists', config },
+      ).result.trim())
+      if (!clonedVersionCount) {
+        try {
+          await a4.clonePriceListVersion(adminPage, {
+            client: clientName, contract: contractCode, sourceList: listName, sourceValidFrom: '2026-01-01', validFrom: '2026-10-12',
+          }, { config, evidence: 'shot', evidenceKey: 'codes-a4-price-list-version-created' })
+        } catch (error) {
+          if (!(error instanceof ProductError) || error.status !== 500) throw error
+          const payload = error.payload as { code?: unknown; message_en?: unknown; message_ar?: unknown; trace_id?: unknown } | null
+          if (payload?.code !== 'InternalServerError' || !String(payload.message_en ?? '').includes('price_list_item')) throw error
+          writeFileSync(path.join(config.runDir, 'data/codes-a4-clone-product-defect.json'), `${JSON.stringify({
+            actor: 'U-152/admin', action: 'a4.clonePriceListVersion', httpStatus: error.status, payload,
+            sourceList: listName, sourceHasAllGradesRow: true,
+            repro: 'A-4 → select contract and active list → «نسخ إلى قائمة جديدة بتاريخ سريان» → 12/10/2026 → «إنشاء النسخة»',
+          }, null, 2)}\n`, { mode: 0o600 })
+        }
+        clonedVersionCount = Number(readonlyQuery(
+          `SELECT count(*) FROM price_list WHERE cloned_from_id='${base.id}' AND valid_from=DATE '2026-10-12'`,
+          { name: 'smoke-a4-cloned-version-created-readback', config },
+        ).result.trim())
+      }
+      let versionName = listName
+      if (!clonedVersionCount) {
+        versionName = 'QA A4 Smoke Series Successor'
+        const existingVersion = Number(readonlyQuery(
+          `SELECT count(*) FROM price_list WHERE series_id='${base.seriesId}' AND name_ar='${versionName}' AND valid_from=DATE '2026-10-12'`,
+          { name: 'smoke-a4-series-successor-exists', config },
+        ).result.trim())
+        if (!existingVersion) {
+          await a4.createPriceList(adminPage, {
+            client: clientName, contract: contractCode, name: versionName, versionOf: base.seriesId, validFrom: '2026-10-12',
+          }, { config, evidence: 'shot', evidenceKey: 'codes-a4-price-list-version-created' })
+        }
+      }
+      const version = JSON.parse(readonlyQuery(
+        `SELECT json_build_object('id',id,'seriesId',series_id,'status',status) FROM price_list WHERE series_id='${base.seriesId}' AND valid_from=DATE '2026-10-12' ORDER BY created_at DESC LIMIT 1`,
+        { name: 'smoke-a4-successor-version-state', config },
+      ).result.trim()) as { id: string; seriesId: string; status: string }
+      if (!version.id || version.seriesId !== base.seriesId) throw new Error('A-4 new version did not keep the source price-list series.')
+      const copiedRateCount = Number(readonlyQuery(
+        `SELECT count(*) FROM price_list_item WHERE price_list_id='${version.id}' AND archived_at IS NULL`,
+        { name: 'smoke-a4-successor-rate-rows', config },
+      ).result.trim())
+      if (!copiedRateCount) {
+        const saved = await a4.setPriceListRates(adminPage, {
+          client: clientName, contract: contractCode, priceList: versionName,
+          rows: [{ billingTitle: titleName, grade: null, rates: { 'أساسي': '1.00' } }],
+        }, { config })
+        if (saved.status < 200 || saved.status >= 300) throw new Error('A-4 series successor rates did not save.')
+      }
+      if (version.status === 'draft') {
+        const activated = await a4.activatePriceList(adminPage, {
+          client: clientName, contract: contractCode, priceList: versionName, validFrom: '2026-10-12',
+        }, { config, evidence: 'shot', evidenceKey: 'codes-a4-successor-activation' })
+        if (activated.status < 200 || activated.status >= 300) throw new Error('A-4 successor price-list activation failed.')
+      }
+      const predecessorState = JSON.parse(readonlyQuery(
+        `SELECT json_build_object('status',status,'validTo',valid_to::text) FROM price_list WHERE id='${base.id}'`,
+        { name: 'smoke-a4-predecessor-closed-readback', config },
+      ).result.trim()) as { status: string; validTo: string | null }
+      if (predecessorState.status !== 'superseded' || predecessorState.validTo !== '2026-10-12') {
+        throw new Error(`A-4 successor activation did not close its predecessor: ${JSON.stringify(predecessorState)}`)
+      }
+
+      const backdatedName = 'QA A4 Smoke Backdated Version'
+      let backdatedCount = Number(readonlyQuery(
+        `SELECT count(*) FROM price_list WHERE series_id='${base.seriesId}' AND name_ar='${backdatedName}' AND valid_from=DATE '2026-10-10'`,
+        { name: 'smoke-a4-backdated-version-exists', config },
+      ).result.trim())
+      if (!backdatedCount) {
+        await a4.createPriceList(adminPage, {
+          client: clientName, contract: contractCode, name: backdatedName, versionOf: base.seriesId, validFrom: '2026-10-10',
+        }, { config, evidence: 'shot', evidenceKey: 'codes-a4-backdated-draft-created' })
+        backdatedCount = Number(readonlyQuery(
+          `SELECT count(*) FROM price_list WHERE series_id='${base.seriesId}' AND name_ar='${backdatedName}' AND valid_from=DATE '2026-10-10'`,
+          { name: 'smoke-a4-backdated-version-created-readback', config },
+        ).result.trim())
+      }
+      if (backdatedCount !== 1) throw new Error('A-4 backdated draft was not created for the activation refusal probe.')
+      const backdatedStatus = readonlyQuery(
+        `SELECT status FROM price_list WHERE series_id='${base.seriesId}' AND name_ar='${backdatedName}' AND valid_from=DATE '2026-10-10'`,
+        { name: 'smoke-a4-backdated-version-status', config },
+      ).result.trim()
+      if (backdatedStatus === 'draft') {
+        const draftItemCount = Number(readonlyQuery(
+          `SELECT count(*) FROM price_list_item i JOIN price_list p ON p.id=i.price_list_id WHERE p.series_id='${base.seriesId}' AND p.name_ar='${backdatedName}' AND p.valid_from=DATE '2026-10-10' AND i.archived_at IS NULL`,
+          { name: 'smoke-a4-backdated-draft-has-rate', config },
+        ).result.trim())
+        if (!draftItemCount) {
+          await a4.setPriceListRates(adminPage, {
+            client: clientName, contract: contractCode, priceList: backdatedName,
+            rows: [{ billingTitle: titleName, grade: null, rates: { 'أساسي': '1.00' } }],
+          }, { config })
+        }
+        const refusal = await a4.probeBackdatedPriceListActivation(adminPage, {
+          client: clientName, contract: contractCode, priceList: backdatedName, validFrom: '2026-10-10',
+        }, { config, evidence: 'shot', evidenceKey: 'codes-a4-backdated-activation-refusal' })
+        if (refusal.status < 400 || !refusal.dialogText.includes('رفض')) {
+          throw new Error(`A-4 accepted the back-dated activation or did not render its refusal: ${JSON.stringify(refusal)}`)
+        }
+      } else process.stdout.write(`SKIP a4.backdatedActivation reason=price-list status is ${backdatedStatus}\n`)
     }
     finally { await closeContext(admin) }
   },
@@ -317,14 +671,32 @@ const cases: Record<string, () => Promise<void>> = {
     const admin = await createContext(browser, { config, userId: 'U-152' })
     try {
       const adminPage = await loginAs(admin, 'U-152', config)
-      await a5.readJobTitles(adminPage, { config })
-      const titleName = 'QA مسمى اختبار A5'
-      const titleCount = Number(readonlyQuery(`SELECT count(*) FROM job_title WHERE name_ar='${titleName.replaceAll("'", "''")}'`, { name: 'smoke-a5-existing-title', config }).result.trim())
-      if (!titleCount) await a5.createJobTitle(adminPage, { nameAr: titleName, nameEn: 'QA A5 Smoke Title', billing: true }, { config })
-      const gradeCount = Number(readonlyQuery(`SELECT count(*) FROM grade g JOIN job_title jt ON jt.id=g.job_title_id WHERE jt.name_ar='${titleName.replaceAll("'", "''")}' AND g.code='QA-1' AND g.archived_at IS NULL`, { name: 'smoke-a5-existing-grade', config }).result.trim())
-      if (!gradeCount) await a5.createGrade(adminPage, { titleName, code: 'QA-1', nameAr: 'QA A5 Smoke Grade' }, { config })
-      const rateCount = Number(readonlyQuery(`SELECT count(*) FROM job_title_grade_rate r JOIN job_title jt ON jt.id=r.job_title_id JOIN grade g ON g.id=r.grade_id WHERE jt.name_ar='${titleName.replaceAll("'", "''")}' AND g.code='QA-1' AND r.valid_from='2026-01-01'`, { name: 'smoke-a5-existing-rate', config }).result.trim())
-      if (!rateCount) await a5.createDefaultRate(adminPage, { titleName, grade: 'QA-1', payRateKind: 'monthly', validFrom: '2026-01-01', costRate: '1.00' }, { config })
+      const suffix = Date.now().toString(36)
+      const titleName = `QA L9 title ${suffix}`
+      const gradeCode = 'L'
+      const title = await a5.createJobTitle(adminPage, { nameAr: titleName, nameEn: `QA L9 ${suffix}` }, {
+        config, evidence: 'shot', evidenceKey: 'codes-a5-job-title-without-code',
+      })
+      if (title.status < 200 || title.status >= 300 || title.form.codeFieldCount !== 0
+        || title.form.visibleLabels.some((label) => /رمز|كود|code/i.test(label))) {
+        throw new Error(`A-5 job-title form exposed a code field or failed to create: ${JSON.stringify(title.form)}`)
+      }
+      const grade = await a5.createGrade(adminPage, { titleName, code: gradeCode, nameAr: 'درجة L' }, {
+        config, evidence: 'shot', evidenceKey: 'codes-a5-grade-letter-required',
+      })
+      if (grade.status < 200 || grade.status >= 300 || !grade.form.codeVisible || !grade.form.requiredMarkerVisible) {
+        throw new Error(`A-5 grade letter was not visible and marked required: ${JSON.stringify(grade.form)}`)
+      }
+      const readbackRaw = readonlyQuery(
+        `SELECT json_build_object('title',jt.name_ar,'gradeName',g.name_ar,'gradeCode',g.code)
+         FROM job_title jt JOIN grade g ON g.job_title_id=jt.id
+         WHERE jt.name_ar='${titleName.replaceAll("'", "''")}' AND g.code='${gradeCode}' AND jt.archived_at IS NULL AND g.archived_at IS NULL LIMIT 1`,
+        { name: 'smoke-a5-no-title-code-grade-letter-readback', config },
+      ).result.trim()
+      if (!readbackRaw) throw new Error('A-5 title and letter-grade were not found in the read-back.')
+      writeFileSync(path.join(config.runDir, 'data/codes-a5-title-grade-code-field.json'), `${JSON.stringify({
+        actor: 'U-152', titleName, titleForm: title.form, gradeForm: grade.form, readback: JSON.parse(readbackRaw),
+      }, null, 2)}\n`, { mode: 0o600 })
     }
     finally { await closeContext(admin) }
   },
@@ -366,8 +738,8 @@ const cases: Record<string, () => Promise<void>> = {
       const ownerPage = await loginAs(owner, 'U-104', config)
       const clientCode = 'QA A11 Smoke Client'
       const clientName = 'QA A11 Smoke Client'
-      const clients = await a1.readClients(adminPage, { config })
-      if (!clients.some(row => Object.values(row).includes(clientCode))) {
+      const clientCount = Number(readonlyQuery(`SELECT count(*) FROM client WHERE name_ar='${clientCode.replaceAll("'", "''")}' AND archived_at IS NULL`, { name: 'smoke-a11-existing-client', config }).result.trim())
+      if (!clientCount) {
         await a1.createClient(adminPage, { nameAr: clientName, nameEn: clientName }, { config })
       }
       const siteName = 'QA A11 Smoke Site'
@@ -383,15 +755,257 @@ const cases: Record<string, () => Promise<void>> = {
       } else process.stdout.write('SKIP a11.applyProfileToSite reason=smoke site already has a profile\n')
       const verified = Number(readonlyQuery(`SELECT count(*) FROM site WHERE name_ar='${siteName}' AND profile_id IS NOT NULL`, { name: 'smoke-a11-profile-assignment-readback', config }).result.trim())
       if (verified !== 1) throw new Error('A-11 profile-application read-back failed')
+      const profile = 'الفوسفات — شفتات'
+      const siteOptions = await a11.inspectApplySiteOptions(ownerPage, { profile }, { config, evidence: 'shot', evidenceKey: 'codes-a11-apply-site-picker-client-labels' })
+      if (siteOptions.length === 0 || siteOptions.some((option) => !option.text.includes(' · '))) throw new Error('A-11 apply-site picker omitted the client name.')
+      const firstClone = await a11.cloneProfileUsingProposal(ownerPage, { profile }, { config })
+      const secondClone = await a11.cloneProfileUsingProposal(ownerPage, { profile }, { config })
+      if (firstClone.proposedName === secondClone.proposedName) throw new Error(`A-11 proposed clone names collided: ${firstClone.proposedName}`)
+      const collision = await a11.probeCloneNameCollision(ownerPage, { profile, name: firstClone.proposedName }, { config, evidence: 'shot', evidenceKey: 'codes-a11-clone-collision-in-dialog' })
+      if (collision.status < 400 || !collision.dialogText.includes('تعذّر الاستنساخ')) throw new Error(`A-11 collision was not shown inside the clone dialog: ${JSON.stringify(collision)}`)
+      mkdirSync(path.join(config.runDir, 'data'), { recursive: true, mode: 0o700 })
+      writeFileSync(path.join(config.runDir, 'data/codes-a11-clone-proposals.json'), `${JSON.stringify({
+        actor: 'U-104', profile,
+        proposals: [firstClone.proposedName, secondClone.proposedName],
+        collision: { status: collision.status, dialogText: collision.dialogText, payload: collision.payload },
+      }, null, 2)}\n`, { mode: 0o600 })
     } finally {
       await closeContext(admin)
       await closeContext(owner)
     }
   },
+  't5-timesheet-reason-names': async () => {
+    const fixtureRaw = readonlyQuery(
+      `WITH target AS (SELECT CURRENT_DATE + 1 AS entry_date),
+       actor AS (SELECT id FROM user_account WHERE login='U-140'),
+       reason AS (
+         SELECT name_ar FROM reason_code
+          WHERE domain='attendance_correction' AND retired_at IS NULL AND requires_note=false
+          ORDER BY name_ar,id LIMIT 1
+       ),
+       default_reason AS (
+         SELECT name_ar FROM reason_code
+          WHERE domain='attendance_correction' AND retired_at IS NULL AND requires_note=true
+          ORDER BY name_ar,id LIMIT 1
+       ),
+       candidates AS (
+         SELECT DISTINCT ON (p.id)
+           p.master_job_number, ec.id AS contract_id, ec.department_id, d.name_ar AS department_name,
+           s.name_ar AS site_name, c.name_ar AS client_name, target.entry_date,
+           reason.name_ar AS reason_name, default_reason.name_ar AS default_reason_name,
+           count(*) OVER (PARTITION BY p.id) AS active_contract_count
+         FROM target
+         JOIN employment_contract ec ON ec.effective_from <= target.entry_date
+           AND (ec.effective_to IS NULL OR target.entry_date < ec.effective_to)
+           AND ec.status <> 'suspended'
+         JOIN person p ON p.id=ec.person_id
+         JOIN department d ON d.id=ec.department_id
+         JOIN site s ON s.id=d.site_id
+         JOIN client c ON c.id=s.client_id
+         JOIN actor ON true
+         JOIN data_scope ds ON ds.user_account_id=actor.id AND ds.withdrawn_at IS NULL
+           AND ds.valid_from <= target.entry_date AND (ds.valid_to IS NULL OR target.entry_date < ds.valid_to)
+           AND ds.scope_kind='client' AND ds.scope_ref=c.id
+         JOIN reason ON true
+         JOIN default_reason ON true
+         WHERE p.master_job_number IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM attendance_record ar
+             WHERE ar.employment_contract_id=ec.id AND ar.entry_date=target.entry_date AND NOT ar.voided_by_reattribution)
+           AND NOT EXISTS (SELECT 1 FROM accounting_period ap
+             WHERE ap.department_id=d.id AND ap.year_month=to_char(target.entry_date,'YYYY-MM') AND ap.status IN ('proposed','closed'))
+         ORDER BY p.id,ec.id
+       )
+       SELECT json_build_object('employeeNumber',master_job_number,'entryDate',entry_date::text,
+         'reasonName',reason_name,'defaultReasonName',default_reason_name)
+         FROM candidates WHERE active_contract_count=1 ORDER BY master_job_number LIMIT 1`,
+      { name: 'smoke-t5-timesheet-reason-fixture', config },
+    ).result.trim()
+    if (!fixtureRaw) throw new HarnessError('CONFIGURATION', 'T-5 timesheet reason smoke needs an in-scope employee with an effective contract and an open day tomorrow.')
+    const fixture = JSON.parse(fixtureRaw) as {
+      employeeNumber: string; entryDate: string; reasonName: string; defaultReasonName: string
+    }
+    const directory = path.join(config.runDir, 'data', 'imports')
+    mkdirSync(directory, { recursive: true, mode: 0o700 })
+    const suffix = Date.now().toString(36)
+    const headers = ['رقم الموظف', 'التاريخ', 'دخول', 'خروج', 'السبب']
+    const makeCsv = (reason: string) => `${headers.join(',')}\n${[fixture.employeeNumber, fixture.entryDate, '08:00', '16:00', reason]
+      .map(value => `"${value.replaceAll('"', '""')}"`).join(',')}\n`
+    const acceptedFile = path.join(directory, `codes-t5-reason-name-${suffix}.csv`)
+    const oldCodeFile = path.join(directory, `codes-t5-legacy-code-${suffix}.csv`)
+    writeFileSync(acceptedFile, makeCsv(fixture.reasonName), { encoding: 'utf8', mode: 0o600 })
+    writeFileSync(oldCodeFile, makeCsv('RC-03'), { encoding: 'utf8', mode: 0o600 })
+
+    const manager = await createContext(browser, { config, userId: 'U-140' })
+    try {
+      const managerPage = await loginAs(manager, 'U-140', config)
+      const mapping = {
+        employee_number: headers[0]!, date: headers[1]!, in: headers[2]!, out: headers[3]!, reason_code: headers[4]!,
+      }
+      const oldCode = await t5.uploadTimesheetReasonPreview(managerPage, {
+        filePath: oldCodeFile, defaultReasonName: fixture.defaultReasonName, mapping,
+      }, { config, evidence: 'shot', evidenceKey: 'codes-t5-legacy-code-refused' })
+      const refusedRow = oldCode.rows[0]
+      if (oldCode.previewHttpStatus !== 200 || oldCode.counts.rows !== 1 || oldCode.counts.reject !== 1
+        || refusedRow?.verdict !== 'reject' || !refusedRow.errorCodes.includes('reason_invalid')
+        || refusedRow.errorMessageAr !== 'اكتب اسم السبب كما يظهر في القائمة') {
+        throw new Error(`T-5 did not refuse legacy RC-03 with the plain name-required message: ${JSON.stringify(oldCode)}`)
+      }
+      const accepted = await t5.uploadTimesheetReasonPreview(managerPage, {
+        filePath: acceptedFile, defaultReasonName: fixture.defaultReasonName, mapping,
+      }, { config, evidence: 'shot', evidenceKey: 'codes-t5-reason-name-accepted' })
+      const acceptedRow = accepted.rows[0]
+      if (accepted.previewHttpStatus !== 200 || accepted.counts.rows !== 1 || accepted.counts.create !== 1
+        || accepted.counts.reject !== 0 || acceptedRow?.verdict !== 'create' || acceptedRow.errorCodes.length !== 0) {
+        throw new Error(`T-5 rejected a row whose reason column held its Arabic catalogue name: ${JSON.stringify(accepted)}`)
+      }
+      const confirmed = await t5.confirmTimesheetImport(managerPage, {
+        config, evidence: 'shot', evidenceKey: 'codes-t5-reason-name-confirmed',
+      })
+      const importedRow = confirmed.rows[0]
+      if (confirmed.httpStatus !== 200 || confirmed.status !== 'confirmed' || confirmed.counts.created !== 1
+        || confirmed.counts.rejected !== 0 || confirmed.counts.failed !== 0
+        || importedRow?.outcome !== 'created' || !importedRow.attendanceRecordId
+        || importedRow.entryDate !== fixture.entryDate || !confirmed.importId) {
+        throw new Error(`T-5 did not create the accepted Arabic-name row: ${JSON.stringify(confirmed)}`)
+      }
+      if (!/^[A-Za-z0-9_-]+$/.test(confirmed.importId) || !/^[A-Za-z0-9_-]+$/.test(importedRow.attendanceRecordId)) {
+        throw new HarnessError('CONFIGURATION', 'T-5 returned an unexpected identifier format for readback.')
+      }
+      const readbackRaw = readonlyQuery(
+        `SELECT json_build_object(
+           'importStatus', ti.status,
+           'previewVerdict', tir.verdict,
+           'resultOutcome', tir.result_outcome,
+           'attendanceRecordId', ar.id,
+           'employeeNumber', p.master_job_number,
+           'entryDate', ar.entry_date::text,
+           'source', ar.source_flag,
+           'reasonCell', tir.raw->'display'->>'السبب',
+           'defaultReasonName', default_reason.name_ar
+         )
+         FROM timesheet_import ti
+         JOIN timesheet_import_row tir ON tir.import_id=ti.id AND tir.result_record_id IS NOT NULL
+         JOIN attendance_record ar ON ar.id=tir.result_record_id
+         JOIN person p ON p.id=ar.person_id
+         JOIN reason_code default_reason ON default_reason.id=ti.default_reason_code_id
+         WHERE ti.id='${confirmed.importId}'`,
+        { name: 'smoke-t5-confirmed-name-readback', config },
+      ).result.trim()
+      const readback = readbackRaw ? JSON.parse(readbackRaw) as Record<string, unknown> : null
+      if (!readback || readback.importStatus !== 'confirmed' || readback.previewVerdict !== 'create'
+        || readback.resultOutcome !== 'created' || readback.attendanceRecordId !== importedRow.attendanceRecordId
+        || readback.employeeNumber !== fixture.employeeNumber || readback.entryDate !== fixture.entryDate
+        || readback.source !== 'يدوي' || readback.reasonCell !== fixture.reasonName
+        || readback.defaultReasonName !== fixture.defaultReasonName
+        || readback.defaultReasonName === readback.reasonCell) {
+        throw new Error(`T-5 confirmation readback did not retain the Arabic row reason and created record: ${JSON.stringify(readback)}`)
+      }
+      writeFileSync(path.join(config.runDir, 'data/codes-t5-timesheet-reason-import.json'), `${JSON.stringify({
+        actor: 'U-140', fixture, oldCode, accepted, confirmed, readback,
+      }, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 })
+    } finally { await closeContext(manager) }
+  },
   a6: async () => {
-    const admin = await createContext(browser, { config, userId: 'U-152' })
-    try { await a6.readLookup(await loginAs(admin, 'U-152', config), { domain: 'nationalities', label: 'الجنسيات' }, { config }) }
-    finally { await closeContext(admin) }
+    const hr = await createContext(browser, { config, userId: 'U-133' })
+    try {
+      const hrPage = await loginAs(hr, 'U-133', config)
+      const nationality = await a6.inspectNationalityCodeConstraints(hrPage, {}, { config, evidence: 'shot', evidenceKey: 'codes-a6-nationality-code-readonly-edit' })
+      if (!nationality.create.requiredMarker || nationality.create.value !== '' || !nationality.edit.readOnly || !nationality.edit.value) {
+        throw new Error(`A-6 nationality ISO code constraints did not match create/edit expectations: ${JSON.stringify(nationality)}`)
+      }
+
+      const missingIsoName = `QA L9 nationality missing ISO ${Date.now().toString(36)}`
+      try {
+        await a6.createLookup(hrPage, { domain: 'nationalities', label: 'الجنسيات', nameLabel: 'الجنسية', nameAr: missingIsoName }, {
+          config, evidence: 'shot', evidenceKey: 'codes-a6-nationality-missing-iso-refusal',
+        })
+        throw new Error('A-6 accepted a nationality without its ISO code.')
+      } catch (error) {
+        if (!(error instanceof ProductError) || (error.status ?? 0) < 400) throw error
+      }
+      await a6.cancelLookupEditor(hrPage, {}, { config })
+
+      const suffix = Date.now().toString(36)
+      const bankName = `QA L9 bank ${suffix}`
+      const bank = await a6.createLookup(hrPage, { domain: 'banks', label: 'البنوك', nameLabel: 'البنك', nameAr: bankName }, {
+        config, evidence: 'shot', evidenceKey: 'codes-a6-bank-created-without-code',
+      })
+      if (bank.status < 200 || bank.status >= 300) throw new Error('A-6 bank create without a code failed.')
+      const bankRows = await a6.readLookup(hrPage, { domain: 'banks', label: 'البنوك' }, { config })
+      if (!bankRows.some(row => Object.values(row).includes(bankName))) throw new Error('A-6 bank without a code was not visible after create.')
+      const duplicateBank = await a6.probeDuplicateLookupName(hrPage, {
+        domain: 'banks', label: 'البنوك', nameLabel: 'البنك', nameAr: bankName,
+      }, { config, evidence: 'shot', evidenceKey: 'codes-a6-duplicate-bank-refusal' })
+      if (duplicateBank.status < 400) throw new Error(`A-6 accepted a duplicate bank name: ${JSON.stringify(duplicateBank)}`)
+      await a6.cancelLookupEditor(hrPage, {}, { config })
+
+      const exchangeName = `QA L9 exchange house ${suffix}`
+      const exchange = await a6.createLookup(hrPage, {
+        domain: 'exchange-houses', label: 'شركات الصرافة', nameLabel: 'شركة الصرافة', nameAr: exchangeName,
+      }, { config, evidence: 'shot', evidenceKey: 'codes-a6-exchange-house-created-without-code' })
+      if (exchange.status < 200 || exchange.status >= 300) throw new Error('A-6 exchange-house create without a code failed.')
+      const exchangeRows = await a6.readLookup(hrPage, { domain: 'exchange-houses', label: 'شركات الصرافة' }, { config })
+      if (!exchangeRows.some(row => Object.values(row).includes(exchangeName))) throw new Error('A-6 exchange house without a code was not visible after create.')
+      const duplicateExchange = await a6.probeDuplicateLookupName(hrPage, {
+        domain: 'exchange-houses', label: 'شركات الصرافة', nameLabel: 'شركة الصرافة', nameAr: exchangeName,
+      }, { config, evidence: 'shot', evidenceKey: 'codes-a6-duplicate-exchange-house-refusal' })
+      if (duplicateExchange.status < 400) throw new Error(`A-6 accepted a duplicate exchange-house name: ${JSON.stringify(duplicateExchange)}`)
+    } finally { await closeContext(hr) }
+  },
+  a7: async () => {
+    const hr = await createContext(browser, { config, userId: 'U-133' })
+    try {
+      const hrPage = await loginAs(hr, 'U-133', config)
+      const name = `QA L9 leave type ${Date.now().toString(36)}`
+      const created = await a7.createType(hrPage, { kind: 'other', name }, {
+        config, evidence: 'shot', evidenceKey: 'codes-a7-type-created-without-code',
+      })
+      if (created.status < 200 || created.status >= 300 || !created.typeId) throw new Error(`A-7 leave type create with a semantic kind failed: ${JSON.stringify(created)}`)
+      const kindReadback = Number(readonlyQuery(
+        `SELECT count(*) FROM leave_type WHERE id='${created.typeId}' AND kind='other' AND archived_at IS NULL`,
+        { name: 'smoke-a7-kind-readback', config },
+      ).result.trim())
+      if (kindReadback !== 1) throw new Error('A-7 leave type kind did not persist.')
+      const liveKinds = readonlyQuery(
+        "SELECT COALESCE(string_agg(DISTINCT kind, ',' ORDER BY kind), '') FROM leave_type WHERE archived_at IS NULL",
+        { name: 'smoke-a7-live-kinds', config },
+      ).result.trim().split(',').filter(Boolean)
+      const inspection = await a7.inspectTypeKindConstraints(hrPage, { typeName: name }, {
+        config, evidence: 'shot', evidenceKey: 'codes-a7-kind-readonly-and-unused-options',
+      })
+      const offeredKinds = inspection.kindOptions.map(option => option.value)
+      const alreadyUsedKinds = offeredKinds.filter(kind => liveKinds.includes(kind) && kind !== 'other')
+      if (alreadyUsedKinds.length || !offeredKinds.includes('other')) {
+        throw new Error(`A-7 create options included a used kind or omitted the repeatable «other» kind: ${JSON.stringify({ offeredKinds, liveKinds })}`)
+      }
+      if (!inspection.kindLabel || inspection.kindTag !== 'span' || inspection.editableControlsInKindField !== 0) {
+        throw new Error(`A-7 kind was not rendered as read-only selected detail: ${JSON.stringify(inspection)}`)
+      }
+      if (inspection.fieldLabels.some(label => /رمز|كود/i.test(label))) throw new Error('A-7 leave type form still exposes a code field.')
+    } finally { await closeContext(hr) }
+  },
+  'a7-kind-inspection': async () => {
+    const hr = await createContext(browser, { config, userId: 'U-133' })
+    try {
+      const hrPage = await loginAs(hr, 'U-133', config)
+      const existingName = readonlyQuery(
+        "SELECT name_ar FROM leave_type WHERE archived_at IS NULL ORDER BY name_ar LIMIT 1",
+        { name: 'smoke-a7-existing-type', config },
+      ).result.trim()
+      if (!existingName) throw new HarnessError('CONFIGURATION', 'The QA clone has no live leave type for the A-7 read-only kind check.')
+      const inspection = await a7.inspectTypeKindConstraints(hrPage, { typeName: existingName }, {
+        config, evidence: 'shot', evidenceKey: 'codes-a7-kind-readonly-and-unused-options',
+      })
+      const liveKinds = readonlyQuery(
+        "SELECT COALESCE(string_agg(DISTINCT kind, ',' ORDER BY kind), '') FROM leave_type WHERE archived_at IS NULL",
+        { name: 'smoke-a7-live-kinds', config },
+      ).result.trim().split(',').filter(Boolean)
+      const offeredKinds = inspection.kindOptions.map(option => option.value)
+      if (offeredKinds.some(kind => kind !== 'other' && liveKinds.includes(kind)) || !offeredKinds.includes('other') || !inspection.kindLabel || inspection.kindTag !== 'span' || inspection.editableControlsInKindField !== 0) {
+        throw new Error(`A-7 kind options or read-only detail did not match expectations: ${JSON.stringify({ inspection, liveKinds })}`)
+      }
+      if (inspection.fieldLabels.some(label => /رمز|كود/i.test(label))) throw new Error('A-7 create form still exposes a code field.')
+    } finally { await closeContext(hr) }
   },
   a9: async () => {
     const ruleSet = 'QA-R03-PHOSPHATE-SHIFTS'
@@ -498,15 +1112,41 @@ const cases: Record<string, () => Promise<void>> = {
     try {
       const adminPage = await loginAs(admin, 'U-152', config)
       await a21.listReasonCodes(adminPage, { domain: 'overtime_authorization' }, { config })
-      const existing = Number(readonlyQuery("SELECT count(*) FROM reason_code WHERE domain='overtime_authorization' AND name_ar='اختبار QA R03 للعمل الإضافي' AND retired_at IS NULL", { name: 'smoke-a21-existing-reason', config }).result.trim())
-      if (!existing) {
-        const result = await a21.addReasonCode(adminPage, {
-          domain: 'overtime_authorization', nameAr: 'اختبار QA R03 للعمل الإضافي', nameEn: 'QA R03 overtime action smoke', requiresNote: true, requiresApproval: true,
-        }, { config })
-        if (result.status < 200 || result.status >= 300) throw new Error('A-21 create reason-code smoke failed')
-      } else process.stdout.write('SKIP a21.addReasonCode reason=smoke reason already exists\n')
+      const form = await a21.inspectReasonCreateForm(adminPage, {}, { config })
+      if (form.labels.some(label => /رمز|كود/i.test(label)) || form.controls.some(control => /code/i.test(control.name) || /code/i.test(control.testId ?? ''))) {
+        throw new Error(`A-21 create form still exposes a user-entered code: ${JSON.stringify(form)}`)
+      }
+      const nameAr = `QA L9 reason ${Date.now().toString(36)}`
+      const result = await a21.addReasonCode(adminPage, {
+        domain: 'overtime_authorization', nameAr, requiresNote: true, requiresApproval: true,
+      }, { config, evidence: 'shot', evidenceKey: 'codes-a21-reason-created-without-code' })
+      if (result.status < 200 || result.status >= 300) throw new Error('A-21 create reason-code smoke failed')
       const rows = await a21.listReasonCodes(adminPage, { domain: 'overtime_authorization' }, { config })
-      if (!rows.some(row => Object.values(row).includes('اختبار QA R03 للعمل الإضافي'))) throw new Error('A-21 reason-code UI read-back failed')
+      if (!rows.some(row => Object.values(row).includes(nameAr))) throw new Error(`A-21 reason-code UI read-back failed for ${nameAr}`)
+    } finally { await closeContext(admin) }
+  },
+  'a6-reserved-reason': async () => {
+    const admin = await createContext(browser, { config, userId: 'U-152' })
+    try {
+      const adminPage = await loginAs(admin, 'U-152', config)
+      const reservedRaw = readonlyQuery(
+        "SELECT json_build_object('id', id, 'name_ar', name_ar) FROM reason_code WHERE system_key='payroll.classification_override' AND retired_at IS NULL ORDER BY legal_entity_id LIMIT 1",
+        { name: 'smoke-a6-reserved-reason-before', config },
+      ).result.trim()
+      if (!reservedRaw) throw new HarnessError('CONFIGURATION', 'The QA clone has no active reserved payroll reason to probe.')
+      const reserved = JSON.parse(reservedRaw) as { id: string; name_ar: string }
+      const refusal = await a6.probeDirectArchiveReservedReason(adminPage, { reasonId: reserved.id }, { config })
+      writeFileSync(path.join(config.runDir, 'data/codes-a6-reserved-reason-refusal.json'), `${JSON.stringify({ reason: reserved.name_ar, ...refusal }, null, 2)}\n`, { mode: 0o600 })
+      const payload = refusal.payload as { message_ar?: string; messageAr?: string } | null
+      const message = payload?.message_ar ?? payload?.messageAr ?? ''
+      if (refusal.status !== 409 || !message.includes('سبب يستخدمه النظام ولا يمكن إيقافه')) {
+        throw new Error(`A-6 accepted a reserved reason archive or omitted its Arabic refusal: ${JSON.stringify(refusal)}`)
+      }
+      const stillActive = Number(readonlyQuery(
+        `SELECT count(*) FROM reason_code WHERE id='${reserved.id}' AND retired_at IS NULL`,
+        { name: 'smoke-a6-reserved-reason-after', config },
+      ).result.trim())
+      if (stillActive !== 1) throw new Error('A-6 reserved reason refusal changed the active reason row.')
     } finally { await closeContext(admin) }
   },
   p1: async () => {
@@ -597,6 +1237,16 @@ const cases: Record<string, () => Promise<void>> = {
       } finally { await closeContext(approver) }
       await p4.applyOverride(page, { person: C1.job, month: '2026-08', version: result.version || undefined, line: result.lines[0]!.id, override, reason: 'فحص تطبيق التجاوز' }, { config })
     }
+  },
+  'p4-negative-net': async () => {
+    const fixture = readonlyQuery(
+      `SELECT p.master_job_number || '|' || s.period_ref FROM payslip s JOIN person p ON p.id=s.person_id WHERE s.status='halted' AND s.halt_reason='negative_net' AND s.net < 0 AND NOT EXISTS (SELECT 1 FROM "override" o WHERE o.subject_ref @> jsonb_build_object('person_id', p.id, 'period_ref', s.period_ref) AND o.status IN ('proposed','approved')) ORDER BY s.period_ref DESC, s.net LIMIT 1`,
+      { name: 'smoke-p4-negative-net-fixture', config },
+    ).result.trim()
+    const [person, month] = fixture.split('|')
+    if (!person || !month) throw new HarnessError('CONFIGURATION', 'No seeded negative-net payslip is available for P-4.')
+    const result = await p4.inspectNegativeNetDecision(page, { person, month }, { config, evidence: 'shot', evidenceKey: 'codes-p4-negative-net-no-choice' })
+    if (result.selectedDecision !== '') throw new Error(`P-4 decision was preselected: ${result.selectedDecision}`)
   },
   p10: async () => {
     if (config.expectedDb !== 'tajwal_qa_e2e_r03') throw new HarnessError('CONFIGURATION', 'P-10 Run 03 smoke needs the dedicated synthetic July settlement.')
@@ -1315,6 +1965,168 @@ FROM person WHERE id='${C1.id}'`
       if (!result.refusedAtPreview && !result.refusedAtConfirm && !result.duplicateReusedExisting) throw new Error(`Duplicate T-5 preview did not refuse or reuse the existing batch: ${JSON.stringify(safe)}`)
       if (batchReadback.count !== 1) throw new Error(`Duplicate T-5 probe changed the number of same-file batches: ${JSON.stringify(safe)}`)
     } finally { await closeContext(owner) }
+  },
+  a16: async () => {
+    const admin = await createContext(browser, { config, userId: 'U-152' })
+    try {
+      const adminPage = await loginAs(admin, 'U-152', config)
+      const readinessTag = 'QA L9 readiness tag'
+      const existing = Number(readonlyQuery(`SELECT count(*) FROM tag WHERE name_ar='${readinessTag}' AND retired_at IS NULL`, { name: 'smoke-a16-existing-readiness-tag', config }).result.trim())
+      if (!existing) {
+        await a16.createTag(adminPage, { name: readinessTag, appliesTo: 'contract', readinessKind: 'ready_safety' }, {
+          config, evidence: 'shot', evidenceKey: 'codes-a16-tag-created',
+        })
+      }
+      const stored = Number(readonlyQuery(`SELECT count(*) FROM tag WHERE name_ar='${readinessTag}' AND system_kind='ready_safety' AND retired_at IS NULL`, { name: 'smoke-a16-readiness-tag-readback', config }).result.trim())
+      if (stored !== 1) throw new Error('A-16 readiness tag was not stored with ready_safety.')
+      const duplicate = await a16.probeDuplicateReadinessKind(adminPage, {
+        name: `QA L9 duplicate readiness ${Date.now().toString(36)}`,
+        appliesTo: 'contract', readinessKind: 'ready_safety',
+      }, { config, evidence: 'shot', evidenceKey: 'codes-a16-duplicate-readiness-refusal' })
+      if (duplicate.status < 400) throw new Error(`A-16 duplicate readiness kind was accepted: ${JSON.stringify(duplicate)}`)
+    } finally { await closeContext(admin) }
+  },
+  b3: async () => {
+    const contract = 'CNT-2026-021'
+    const workPackage = 'أعمال تشغيل وصيانة'
+    const item = 'QA L9 non-lab unit item'
+    const itemCount = Number(readonlyQuery(
+      `SELECT count(*) FROM non_labor_item nli JOIN non_labor_item_series s ON s.id=nli.series_id WHERE s.commercial_contract_id=(SELECT id FROM commercial_contract WHERE contract_number='${contract}' AND valid_from <= DATE '2026-10-11' ORDER BY valid_from DESC LIMIT 1) AND nli.description_ar='${item}'`,
+      { name: 'smoke-b3-existing-item', config },
+    ).result.trim())
+    const billing = await createContext(browser, { config, userId: 'U-140' })
+    try {
+      const billingPage = await loginAs(billing, 'U-140', config)
+      if (!itemCount) {
+        await b3.createNonLaborItem(billingPage, {
+          contract, kind: 'مواد', description: item, uom: 'unit', unitRate: '3.25', validFrom: '2026-10-11',
+        }, { config, evidence: 'shot', evidenceKey: 'codes-b3-item-created' })
+      }
+      const listed = await b3.readNonLaborItems(billingPage, { contract }, { config })
+      if (!listed.some((row) => Object.values(row).includes(item))) throw new Error('B-3 item was not visible in its contract catalogue.')
+      const usageCount = Number(readonlyQuery(
+        `SELECT count(*) FROM non_labor_usage nlu JOIN non_labor_item nli ON nli.id=nlu.non_labor_item_id WHERE nli.description_ar='${item}' AND nlu.used_on=DATE '2026-10-11'`,
+        { name: 'smoke-b3-existing-usage', config },
+      ).result.trim())
+      if (!usageCount) {
+        const usage = await b3.recordNonLaborUsage(billingPage, { contract, item, workPackage, usedOn: '2026-10-11', quantity: '2' }, {
+          config, evidence: 'shot', evidenceKey: 'codes-b3-usage-rate',
+        })
+        if (!usage.rateText.includes('3.25')) throw new Error(`B-3 usage form did not show the expected in-force rate: ${usage.rateText}`)
+      }
+    } finally { await closeContext(billing) }
+  },
+  'b2-template-default': async () => {
+    const scopeRaw = readonlyQuery(
+      `SELECT json_build_object(
+        'contract', COALESCE(NULLIF(btrim(cc.contract_number), ''), cl.name_ar || ' — من ' || to_char(cc.valid_from, 'DD/MM/YYYY')),
+        'templateName', chosen.name_ar
+      )
+      FROM commercial_contract cc
+      JOIN client cl ON cl.id=cc.client_id
+      JOIN invoice_template linked ON linked.id=cc.invoice_template_id
+      JOIN LATERAL (
+        SELECT version.name_ar FROM invoice_template version
+        WHERE version.series_id=linked.series_id
+          AND version.valid_from <= DATE '2026-08-01'
+          AND (version.valid_to IS NULL OR version.valid_to > DATE '2026-08-01')
+        ORDER BY version.valid_from DESC, version.id
+        LIMIT 1
+      ) chosen ON true
+      WHERE cc.valid_from <= DATE '2026-08-01'
+        AND (cc.valid_to IS NULL OR cc.valid_to >= DATE '2026-08-01')
+      ORDER BY cc.valid_from DESC, cc.id
+      LIMIT 1`,
+      { name: 'smoke-b2-linked-template-scope', config },
+    ).result.trim()
+    if (!scopeRaw) throw new HarnessError('CONFIGURATION', 'The QA clone has no active contract with a linked invoice-template version for August 2026.')
+    const scope = JSON.parse(scopeRaw) as { contract: string; templateName: string }
+    const billing = await createContext(browser, { config, userId: 'U-104' })
+    try {
+      const billingPage = await loginAs(billing, 'U-104', config)
+      const result = await b2.inspectDefaultTemplate(billingPage, {
+        contract: scope.contract, period: '2026-08', expectedTemplateName: scope.templateName,
+      }, { config, evidence: 'shot', evidenceKey: 'codes-b2-linked-template-default' })
+      writeFileSync(path.join(config.runDir, 'data/codes-b2-linked-template-default.json'), `${JSON.stringify({ scope, result }, null, 2)}\n`, { mode: 0o600 })
+      if ((result.selectorAvailable && result.selectorValue !== '')
+        || result.previewRequestBody.template_id != null
+        || (!result.templateVisible && !result.defaultMessageVisible)
+        || !result.previewVisible) {
+        throw new Error(`B-2 did not preview with the linked template as its default: ${JSON.stringify({ scope, result })}`)
+      }
+    } finally { await closeContext(billing) }
+  },
+  b4: async () => {
+    const options = await b4.inspectSiteScopeOptions(page, {}, { config, evidence: 'shot', evidenceKey: 'codes-b4-site-picker-client-labels' })
+    if (options.length === 0 || options.some((label) => !label.includes(' · '))) throw new Error('B-4 site picker did not show sites with client names.')
+  },
+  'a13-site-picker': async () => {
+    const duplicateSite = readonlyQuery("SELECT name_ar FROM site WHERE name_ar LIKE 'QA L9 shared site %' GROUP BY name_ar HAVING count(DISTINCT client_id) >= 2 ORDER BY name_ar DESC LIMIT 1", { name: 'smoke-a13-duplicate-site', config }).result.trim()
+    if (!duplicateSite) throw new HarnessError('CONFIGURATION', 'A-13 site picker smoke needs the A-2 same-name-across-clients fixture.')
+    const admin = await createContext(browser, { config, userId: 'U-152' })
+    try {
+      const result = await a13.inspectSiteScopePicker(await loginAs(admin, 'U-152', config), { login: 'U-104', searchText: duplicateSite }, { config, evidence: 'shot', evidenceKey: 'codes-a13-site-scope-picker-client-labels' })
+      if (result.length < 2 || result.some((option) => !option.includes('QA L9 site scope'))) throw new Error(`A-13 site-scope picker did not distinguish same-named sites by client: ${JSON.stringify(result)}`)
+    } finally { await closeContext(admin) }
+  },
+  'e3-site-picker': async () => {
+    const duplicateSite = readonlyQuery("SELECT name_ar FROM site WHERE name_ar LIKE 'QA L9 shared site %' GROUP BY name_ar HAVING count(DISTINCT client_id) >= 2 ORDER BY name_ar DESC LIMIT 1", { name: 'smoke-e3-duplicate-site', config }).result.trim()
+    const jobNo = readonlyQuery("SELECT master_job_number FROM person WHERE status <> 'draft' AND master_job_number IS NOT NULL ORDER BY master_job_number LIMIT 1", { name: 'smoke-e3-site-picker-person', config }).result.trim()
+    if (!duplicateSite || !jobNo) throw new HarnessError('CONFIGURATION', 'E-3 site picker smoke needs the A-2 duplicate-site fixture and one employee.')
+    const hr = await createContext(browser, { config, userId: 'U-133' })
+    try {
+      const result = await e3.inspectContractSitePicker(await loginAs(hr, 'U-133', config), { person: jobNo, searchText: duplicateSite }, { config, evidence: 'shot', evidenceKey: 'codes-e3-contract-site-picker-client-labels' })
+      if (result.length < 2 || result.some((option) => !option.includes('QA L9 site scope'))) throw new Error(`E-3 site picker did not distinguish same-named sites by client: ${JSON.stringify(result)}`)
+    } finally { await closeContext(hr) }
+  },
+  't7-site-picker': async () => {
+    const duplicateSite = readonlyQuery("SELECT name_ar FROM site WHERE name_ar LIKE 'QA L9 shared site %' GROUP BY name_ar HAVING count(DISTINCT client_id) >= 2 ORDER BY name_ar DESC LIMIT 1", { name: 'smoke-t7-duplicate-site', config }).result.trim()
+    if (!duplicateSite) throw new HarnessError('CONFIGURATION', 'T-7 site picker smoke needs the A-2 same-name-across-clients fixture.')
+    const pm = await createContext(browser, { config, userId: 'U-140' })
+    try {
+      const options = await t7.inspectSiteFilterOptions(await loginAs(pm, 'U-140', config), {}, { config, evidence: 'shot', evidenceKey: 'codes-t7-site-filter-client-labels' })
+      const matching = options.filter((option) => option.text.startsWith(`${duplicateSite} · `))
+      if (matching.length < 2) throw new Error(`T-7 site filter did not distinguish same-named sites by client: ${JSON.stringify(matching)}`)
+    } finally { await closeContext(pm) }
+  },
+  e1: async () => {
+    const fixture = readonlyQuery(
+      `SELECT t.name_ar || chr(9) || p.master_job_number FROM tag_membership tm JOIN tag t ON t.id=tm.tag_id JOIN employment_contract ec ON tm.subject_kind='contract' AND ec.id=tm.subject_ref JOIN person p ON p.id=ec.person_id WHERE tm.subject_kind='contract' AND daterange(tm.valid_from,tm.valid_to,'[)') @> DATE '2026-10-11' AND daterange(ec.effective_from,ec.effective_to,'[)') @> DATE '2026-10-11' AND p.status <> 'draft' AND t.retired_at IS NULL ORDER BY t.name_ar,p.master_job_number LIMIT 1`,
+      { name: 'smoke-e1-tag-fixture', config },
+    ).result.trim()
+    const [tag, jobNo] = fixture.split('\t')
+    if (!tag || !jobNo) throw new HarnessError('CONFIGURATION', 'No active E-1 tag membership exists in the QA clone.')
+    const hr = await createContext(browser, { config, userId: 'U-133' })
+    try {
+      const hrPage = await loginAs(hr, 'U-133', config)
+      const result = await e1.filterEmployeesByTag(hrPage, { tag }, { config, evidence: 'shot', evidenceKey: 'codes-e1-tag-filter' })
+      if (!result.rows.some((row) => Object.values(row).some((value) => value.includes(jobNo)))) throw new Error(`E-1 tag filter did not return its tagged employee ${jobNo}.`)
+    } finally { await closeContext(hr) }
+  },
+  t10: async () => {
+    const tablet = await createContext(browser, { config, userId: 'U-140' })
+    try {
+      const tabletPage = await loginAs(tablet, 'U-140', config)
+      const result = await t10.inspectUnprovisionedCapture(tabletPage, {}, { config, evidence: 'shot', evidenceKey: 'codes-t10-unprovisioned-site-gate' })
+      if (!result.callout.includes('اختر موقع هذا الجهاز') || result.requests.some((request) => request.site)) {
+        throw new Error(`T-10 unprovisioned tablet did not wait for a site without sending a site code: ${JSON.stringify(result)}`)
+      }
+    } finally { await closeContext(tablet) }
+  },
+  t11: async () => {
+    const tablet = await createContext(browser, { config, userId: 'U-140' })
+    try {
+      const tabletPage = await loginAs(tablet, 'U-140', config)
+      const result = await t11.inspectUnprovisionedSyncStatus(tabletPage, {}, { config, evidence: 'shot', evidenceKey: 'codes-t11-unprovisioned-request-gate' })
+      if (!result.placeholderVisible || result.gatedRequests.length > 0) throw new Error(`T-11 unprovisioned tablet did not wait for a site: ${JSON.stringify(result)}`)
+      const siteOptions = await t11.inspectSitePicker(tabletPage, {}, { config, evidence: 'shot', evidenceKey: 'codes-t11-site-picker-client-labels' })
+      const pickerPlaceholder = '— اختر موقع هذا الجهاز —'
+      const siteLabels = siteOptions.filter((label) => label !== pickerPlaceholder)
+      const sameNameSites = siteLabels.filter((label) => label.startsWith('QA L9 shared site '))
+      if (!siteOptions.includes(pickerPlaceholder) || siteLabels.some((label) => !label.includes(' · ')) || sameNameSites.length < 2) {
+        throw new Error(`T-11 picker did not show its placeholder and distinguish same-named sites by client: ${JSON.stringify(siteOptions)}`)
+      }
+    } finally { await closeContext(tablet) }
   },
 }
 

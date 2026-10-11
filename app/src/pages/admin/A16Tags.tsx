@@ -168,7 +168,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       icon={<TagIcon className="w-4 h-4" />}
       actions={
         <div className="flex items-center gap-2">
-          <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openAddTag}>تاغ جديد</Button>
+          <Button data-testid={TESTIDS.a16.addTag} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openAddTag}>تاغ جديد</Button>
         </div>
       }
     >
@@ -219,7 +219,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {selectedTag?.applies_to.includes('contract') && (
             <Field label="نوع الجاهزية" hint="اختياري — يضيف هذه الجاهزية إلى العقد عند التجهيز">
               <Select
-                data-testid={TESTIDS.tagSystemKind}
+                data-testid={TESTIDS.a16.systemKind}
                 aria-label="نوع الجاهزية"
                 value={selectedTag.system_kind ?? ''}
                 disabled={setSystemKind.isPending}
@@ -234,6 +234,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             cols={catalogCols}
             rows={tags}
             rowKey={(t) => t.id}
+            rowTestId={TESTIDS.a16.row}
             selectedKey={effectiveId}
             onRowClick={(t) => { setSelectedId(t.id); membersPage.resetPage() }}
             totals={tagsQuery.data?.totals}
@@ -298,25 +299,27 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </div>
 
       <Modal
+        data-testid={TESTIDS.a16.createDialog}
         open={addTagOpen} onClose={() => setAddTagOpen(false)} title="تاغ جديد" icon={<Plus className="w-4 h-4" />} refId="§4.1"
         footer={<>
           <Button variant="secondary" onClick={() => setAddTagOpen(false)}>إلغاء</Button>
-          <Button variant="primary" onClick={submitAddTag} disabled={!addTagForm.name.trim() || createTag.isPending}>
+          <Button data-testid={TESTIDS.a16.save} variant="primary" onClick={submitAddTag} disabled={!addTagForm.name.trim() || createTag.isPending}>
             {createTag.isPending ? 'جارٍ الإنشاء…' : 'إنشاء التاغ'}
           </Button>
         </>}
       >
         <div className="grid grid-cols-2 gap-3">
           <Field label="اسم التاغ" required className="col-span-2">
-            <Input aria-label="اسم التاغ" value={addTagForm.name} onChange={(e) => setAddTagForm({ ...addTagForm, name: e.target.value })} placeholder="مثال: معتمد للسفر" />
+            <Input data-testid={TESTIDS.a16.name} aria-label="اسم التاغ" value={addTagForm.name} onChange={(e) => setAddTagForm({ ...addTagForm, name: e.target.value })} placeholder="مثال: معتمد للسفر" />
           </Field>
           <Field label="ينطبق على" required hint="مجموعة مغلقة — نوع الدوام ليس تاغاً أبداً (third meeting §5.4)">
-            <Select aria-label="ينطبق على" value={addTagForm.appliesTo} onChange={(e) => setAddTagForm({ ...addTagForm, appliesTo: e.target.value as TagAppliesTo })}>
+            <Select data-testid={TESTIDS.a16.appliesTo} aria-label="ينطبق على" value={addTagForm.appliesTo} onChange={(e) => setAddTagForm({ ...addTagForm, appliesTo: e.target.value as TagAppliesTo })}>
               {APPLIES_OPTIONS.map((a) => <option key={a} value={a}>{APPLIES_LABEL[a]}</option>)}
             </Select>
           </Field>
           <Field label="نوع الجاهزية" hint="اختياري — متاح للتاغات التي تنطبق على العقود">
             <Select
+              data-testid={TESTIDS.a16.createSystemKind}
               aria-label="نوع الجاهزية عند الإنشاء"
               value={addTagForm.appliesTo === 'contract' ? addTagForm.systemKind ?? '' : ''}
               disabled={addTagForm.appliesTo !== 'contract'}
@@ -327,13 +330,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </Select>
           </Field>
           <Field label="وصف (اختياري)" className="col-span-2" hint="يظهر في الكتالوج ويوضّح دور التاغ للمستخدمين الآخرين">
-            <Textarea value={addTagForm.description} onChange={(e) => setAddTagForm({ ...addTagForm, description: e.target.value })} placeholder="ما الذي يستهدفه هذا التاغ، وأين يُستخدم في محرك القواعد؟" />
+            <Textarea data-testid={TESTIDS.a16.description} value={addTagForm.description} onChange={(e) => setAddTagForm({ ...addTagForm, description: e.target.value })} placeholder="ما الذي يستهدفه هذا التاغ، وأين يُستخدم في محرك القواعد؟" />
           </Field>
         </div>
       </Modal>
 
       {membershipModal && (
         <TagMembershipModal
+          data-testid={TESTIDS.a16.membershipDialog}
+          validFromTestId={TESTIDS.a16.membershipFrom}
+          reasonTestId={TESTIDS.a16.membershipReason}
+          saveTestId={TESTIDS.a16.saveMembership}
           action={membershipModal.mode === 'add'
             ? {
                 mode: 'add',
@@ -353,7 +360,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 هذا التاغ ينطبق على «{APPLIES_LABEL[selectedTag.applies_to[0] ?? 'person']}» — العضوية الجديدة تُسجَّل بهذا النوع تلقائياً.
               </Callout>
               <Field label="المرجع" required hint="رقم العقد أو الرقم الوظيفي بحسب نوع التاغ — لا يوجد منتقٍ بعد قبل المرحلة 1">
-                <Input aria-label="المرجع" value={subjectRef} onChange={(e) => setSubjectRef(e.target.value)} placeholder="مثال: EC-3310" />
+                <Input data-testid={TESTIDS.a16.membershipRef} aria-label="المرجع" value={subjectRef} onChange={(e) => setSubjectRef(e.target.value)} placeholder="مثال: EC-3310" />
               </Field>
             </>
           )}

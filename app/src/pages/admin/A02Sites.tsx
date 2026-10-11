@@ -736,7 +736,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </Select>
             {clientsQuery.truncated && <span className="mt-1 block text-[10px] text-amber-700">القائمة مقتطعة — ضيّق البحث</span>}
           </Field>
-          <Field label="اسم الموقع بالعربية" required error={sFieldErrors['name_ar']}>
+          <Field data-testid={TESTIDS.a2.siteNameField} label="اسم الموقع بالعربية" required error={sFieldErrors['name_ar']}>
             <Input data-testid={TESTIDS.a2.siteName} value={sNameAr} onChange={(e) => setSNameAr(e.target.value)} />
           </Field>
           <Field label="الاسم بالإنجليزية" error={sFieldErrors['name_en']}>
@@ -847,7 +847,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         }
       >
         {createDepartment.isError && (
-          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر فتح القسم">
+          <Callout data-testid={TESTIDS.a2.error} tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر فتح القسم">
             {createDepartment.error.messageAr || createDepartment.error.messageEn}
           </Callout>
         )}

@@ -1,7 +1,7 @@
 import type { Locator } from 'playwright-core'
 import { clickAndWaitForApi } from '../act.js'
 import { HarnessError } from '../errors.js'
-import { businessRow, byTestIdOrText, choose, onScreen, readTable } from './_ui.js'
+import { businessRow, byTestIdOrText, choose, onScreen, readTable, withEvidence } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
 
 function a1Modal(page: ActionPage, testId: string, heading: string): Locator {
@@ -45,9 +45,82 @@ export async function createClient(page: ActionPage, input: { nameAr: string; na
     await dialog.waitFor({ state: 'visible' })
     await a1Control(dialog, 'a1-client-name-ar', 'الاسم بالعربية').fill(input.nameAr)
     if (input.nameEn) await a1Control(dialog, 'a1-client-name-en', 'الاسم بالإنجليزية').fill(input.nameEn)
-    return clickAndWaitForApi(byTestIdOrText(dialog.page(), 'a1-save-client', 'button', 'حفظ العميل'), {
+    const result = await clickAndWaitForApi(byTestIdOrText(dialog.page(), 'a1-save-client', 'button', 'حفظ العميل'), {
       page, method: 'POST', urlPattern: '/api/clients',
     })
+    await dialog.waitFor({ state: 'hidden' })
+    return result
+  })
+}
+
+/** Opens A-1's create form and reports its visible field labels without entering data. */
+export async function inspectClientCreateForm(page: ActionPage, _input: object = {}, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-1', 'inspectClientCreateForm', opts, async () => {
+    await byTestIdOrText(page, 'a1-add-client', 'button', 'عميل جديد').click()
+    const dialog = a1Modal(page, 'dialog-a1-client', 'عميل جديد')
+    await dialog.waitFor({ state: 'visible' })
+    const labels = (await dialog.locator('label').allTextContents()).map(label => label.trim())
+    const codeControlCount = await dialog.getByTestId('a1-client-code').count()
+    return { labels, codeControlCount, dialogText: (await dialog.innerText()).trim() }
+  })
+}
+
+/** Expected live-name refusal; leaves the form open so its visible Arabic response is captured. */
+export async function probeDuplicateClientName(page: ActionPage, input: { nameAr: string; nameEn?: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-1', 'probeDuplicateClientName', opts, async () => {
+    await byTestIdOrText(page, 'a1-add-client', 'button', 'عميل جديد').click()
+    const dialog = a1Modal(page, 'dialog-a1-client', 'عميل جديد')
+    await dialog.waitFor({ state: 'visible' })
+    await a1Control(dialog, 'a1-client-name-ar', 'الاسم بالعربية').fill(input.nameAr)
+    if (input.nameEn) await a1Control(dialog, 'a1-client-name-en', 'الاسم بالإنجليزية').fill(input.nameEn)
+    const responsePromise = page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/clients')
+    await byTestIdOrText(dialog.page(), 'a1-save-client', 'button', 'حفظ العميل').click()
+    const response = await responsePromise
+    const payload = await response.json().catch(() => null)
+    return { status: response.status(), payload, dialogText: (await dialog.innerText()).trim() }
+  })
+}
+
+/** Closes the create form after an inspection or expected duplicate refusal. */
+export async function cancelClientCreateForm(page: ActionPage, _input: object = {}, opts: ActionOptions = {}) {
+  return withEvidence(page, opts, { screen: 'A-1', name: 'cancelClientCreateForm', expected: 'A-1 client create form closed' }, async () => {
+    const dialog = a1Modal(page, 'dialog-a1-client', 'عميل جديد')
+    await dialog.waitFor({ state: 'visible' })
+    await dialog.getByRole('button', { name: 'إلغاء', exact: true }).click()
+    await dialog.waitFor({ state: 'hidden' })
+    return { closed: true }
+  })
+}
+
+export async function archiveClient(page: ActionPage, input: { name: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-1', 'archiveClient', opts, async () => {
+    const search = page.getByTestId('a1-client-search')
+    if (await search.count()) await search.fill(input.name)
+    const row = await a1ClientRow(page, input.name)
+    const clientId = await row.getAttribute('data-row-key')
+    if (!clientId) throw new HarnessError('SELECTOR_NOT_FOUND', `A-1 client row has no key for ${input.name}.`)
+    await row.click()
+    await page.getByTestId('a1-archive-client').or(page.getByRole('button', { name: 'أرشفة', exact: true })).first().click()
+    const dialog = page.getByTestId('dialog-a1-archive-client')
+      .or(page.getByRole('dialog').filter({ hasText: `أرشفة العميل — ${input.name}` }).last()).first()
+    await dialog.waitFor({ state: 'visible' })
+    const result = await clickAndWaitForApi(dialog.getByTestId('a1-confirm-archive').or(dialog.getByRole('button', { name: 'تأكيد', exact: true })).first(), {
+      page, method: 'POST', urlPattern: `/api/clients/${clientId}/archive`,
+    })
+    await dialog.waitFor({ state: 'hidden' })
+    return result
+  })
+}
+
+export async function readContractTimeline(page: ActionPage, input: { clientName: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-1', 'readContractTimeline', opts, async () => {
+    const search = page.getByTestId('a1-client-search')
+    if (await search.count()) await search.fill(input.clientName)
+    const row = await a1ClientRow(page, input.clientName)
+    await row.click()
+    const timeline = page.getByTestId('a1-contract-timeline')
+    await timeline.waitFor({ state: 'visible' })
+    return (await timeline.innerText()).trim()
   })
 }
 
@@ -66,9 +139,11 @@ export async function createCommercialContract(page: ActionPage, input: {
     await a1Control(dialog, 'a1-contract-valid-from', 'ساري من تاريخ').fill(input.validFrom)
     if (input.validTo) await a1Control(dialog, 'a1-contract-valid-to', 'حتى تاريخ').fill(input.validTo)
     if (input.priceList) await choose(a1Control(dialog, 'a1-contract-price-list', 'قائمة الأسعار'), input.priceList)
-    return clickAndWaitForApi(byTestIdOrText(dialog.page(), 'a1-save-contract', 'button', 'حفظ العقد'), {
+    const result = await clickAndWaitForApi(byTestIdOrText(dialog.page(), 'a1-save-contract', 'button', 'حفظ العقد'), {
       page, method: 'POST', urlPattern: '/api/commercial-contracts',
     })
+    await dialog.waitFor({ state: 'hidden' })
+    return result
   })
 }
 
@@ -107,9 +182,11 @@ export async function createCommercialContractSuccessor(page: ActionPage, input:
       await options.first().click()
     }
 
-    return clickAndWaitForApi(modal.getByTestId('a1-save-successor')
+    const result = await clickAndWaitForApi(modal.getByTestId('a1-save-successor')
       .or(modal.getByRole('button', { name: 'حفظ', exact: true })).first(), {
       page, method: 'POST', urlPattern: /\/api\/commercial-contracts\/[^/]+\/successor$/,
     })
+    await modal.waitFor({ state: 'hidden' })
+    return result
   })
 }

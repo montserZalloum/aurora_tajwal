@@ -1,4 +1,4 @@
-import { clickAndWaitForApi } from '../index.js'
+import { clickAndWaitForApi, HarnessError } from '../index.js'
 import { onScreen } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
 
@@ -7,6 +7,19 @@ export async function listCycles(page: ActionPage, opts: ActionOptions = {}) {
   return onScreen(page, 'R-2', 'listCycles', opts, async () => {
     await page.getByTestId('r2-row').first().waitFor({ state: 'visible' })
     return page.getByTestId('r2-row').evaluateAll(rows => rows.map(row => ({ code: row.getAttribute('data-row-key') ?? '', text: (row.textContent ?? '').trim() })))
+  })
+}
+/** Selects a saved cycle and reads its 28-day name/window preview without writing. */
+export async function inspectCycleProjection(page: ActionPage, input: { cycle: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'R-2', 'inspectCycleProjection', opts, async () => {
+    const rows = page.getByTestId('r2-row').filter({ hasText: input.cycle })
+    const count = await rows.count()
+    if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one R-2 cycle row for ${input.cycle}.`)
+    await rows.first().click()
+    const days = page.getByTestId('r2-projection-day')
+    await days.first().waitFor({ state: 'visible' })
+    const projection = await days.allInnerTexts()
+    return { cycle: input.cycle, projection, namedWindows: projection.filter(text => /\d{2}:\d{2}–\d{2}:\d{2}/.test(text)) }
   })
 }
 export async function createCycle(page: ActionPage, input: { code: string; name: string; site: string; department?: string; lengthDays: number; anchorDate: string; segments: CycleSegmentInput[] }, opts: ActionOptions = {}) {

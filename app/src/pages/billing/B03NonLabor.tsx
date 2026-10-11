@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import { Boxes, Pencil, Plus, ReceiptText } from 'lucide-react'
 import { useMe } from '../../api/auth'
 import { useLookup } from '../../api/lookups'
@@ -252,12 +253,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       screen={screen}
       icon={<Boxes className="w-4 h-4" />}
       actions={canManage && selectedContractId ? (
-        <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openNewItem}>بند جديد</Button>
+        <Button data-testid={TESTIDS.b3.addItem} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openNewItem}>بند جديد</Button>
       ) : undefined}
       toolbar={(
         <>
           <Control label="العقد">
-            <ControlSelect value={controlContractId} onChange={(event) => setContractChoice(event.target.value)}>
+            <ControlSelect data-testid={TESTIDS.b3.contract} value={controlContractId} onChange={(event) => setContractChoice(event.target.value)}>
               <option value="">اختر عقداً</option>
               {contracts.map((contract) => <option key={contract.id} value={contract.id}>{commercialContractLabel(contract, clientNames.get(contract.client_id) ?? 'عقد تجاري', contracts)}</option>)}
             </ControlSelect>
@@ -290,6 +291,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             cols={itemColumns}
             rows={items}
             rowKey={(item) => item.id}
+            rowTestId={TESTIDS.b3.itemRow}
             onRowClick={(item) => setSelectedItemChoice(item.id)}
             selectedKey={selectedItemId}
             footer
@@ -306,6 +308,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           className="min-h-0"
           actions={canManage && selectedItem ? (
             <Button
+              data-testid={TESTIDS.b3.recordUsage}
               variant="secondary"
               icon={<Plus className="w-3.5 h-3.5" />}
               onClick={openRecordUsage}
@@ -327,6 +330,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </div>
 
       <Modal
+        data-testid={TESTIDS.b3.itemDialog}
         open={itemModalOpen}
         onClose={closeItemModal}
         title={editingItemId ? 'تعديل بند' : 'إضافة بند'}
@@ -336,6 +340,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <>
             <Button onClick={closeItemModal}>إلغاء</Button>
             <Button
+              data-testid={TESTIDS.b3.saveItem}
               variant="primary"
               disabled={!itemForm.kind_id || !itemForm.description_ar.trim() || !itemForm.unit_rate || !itemForm.valid_from || createItemMutation.isPending || updateItemMutation.isPending}
               onClick={saveItem}
@@ -347,26 +352,27 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       >
         <div className="grid grid-cols-2 gap-2.5">
           <Field label="الفئة" required>
-            <Select value={itemForm.kind_id} onChange={(event) => setItemForm({ ...itemForm, kind_id: event.target.value })} required>
+            <Select data-testid={TESTIDS.b3.kind} value={itemForm.kind_id} onChange={(event) => setItemForm({ ...itemForm, kind_id: event.target.value })} required>
               <option value="">اختر فئة</option>
               {(kindsQuery.data?.rows ?? []).map((kind) => <option key={kind.id} value={kind.id}>{kind.name_ar}</option>)}
             </Select>
           </Field>
-          <Field label="الوصف بالعربية" required className="col-span-2"><Input value={itemForm.description_ar} onChange={(event) => setItemForm({ ...itemForm, description_ar: event.target.value })} required /></Field>
-          <Field label="الوصف بلغة أخرى"><Input value={itemForm.description_en} onChange={(event) => setItemForm({ ...itemForm, description_en: event.target.value })} /></Field>
-          <Field label="الوحدة" required><Input value={itemForm.uom} onChange={(event) => setItemForm({ ...itemForm, uom: event.target.value })} required /></Field>
-          <Field label="سعر الوحدة" required><Input inputMode="decimal" numeric value={itemForm.unit_rate} onChange={(event) => setItemForm({ ...itemForm, unit_rate: event.target.value })} required /></Field>
-          <Field label="سعر الكلفة"><Input inputMode="decimal" numeric value={itemForm.cost_rate} onChange={(event) => setItemForm({ ...itemForm, cost_rate: event.target.value })} /></Field>
+          <Field label="الوصف بالعربية" required className="col-span-2"><Input data-testid={TESTIDS.b3.descriptionAr} value={itemForm.description_ar} onChange={(event) => setItemForm({ ...itemForm, description_ar: event.target.value })} required /></Field>
+          <Field label="الوصف بلغة أخرى"><Input data-testid={TESTIDS.b3.descriptionEn} value={itemForm.description_en} onChange={(event) => setItemForm({ ...itemForm, description_en: event.target.value })} /></Field>
+          <Field label="الوحدة" required><Input data-testid={TESTIDS.b3.uom} value={itemForm.uom} onChange={(event) => setItemForm({ ...itemForm, uom: event.target.value })} required /></Field>
+          <Field label="سعر الوحدة" required><Input data-testid={TESTIDS.b3.unitRate} inputMode="decimal" numeric value={itemForm.unit_rate} onChange={(event) => setItemForm({ ...itemForm, unit_rate: event.target.value })} required /></Field>
+          <Field label="سعر الكلفة"><Input data-testid={TESTIDS.b3.costRate} inputMode="decimal" numeric value={itemForm.cost_rate} onChange={(event) => setItemForm({ ...itemForm, cost_rate: event.target.value })} /></Field>
           <Field label="ساري من" required>
-            <Input type="date" value={itemForm.valid_from} onChange={(event) => setItemForm({ ...itemForm, valid_from: event.target.value })} required />
+            <Input data-testid={TESTIDS.b3.validFrom} type="date" value={itemForm.valid_from} onChange={(event) => setItemForm({ ...itemForm, valid_from: event.target.value })} required />
           </Field>
-          <Field label="ساري حتى"><Input type="date" value={itemForm.valid_to} onChange={(event) => setItemForm({ ...itemForm, valid_to: event.target.value })} /></Field>
+          <Field label="ساري حتى"><Input data-testid={TESTIDS.b3.validTo} type="date" value={itemForm.valid_to} onChange={(event) => setItemForm({ ...itemForm, valid_to: event.target.value })} /></Field>
         </div>
         {editingItemId && <p className="text-[10px] text-slate-500">إذا بدأ سريان البند، يحفظ التعديل بتاريخ جديد ليبقى السعر السابق محفوظاً.</p>}
         {itemMutationError && <Callout tone="red">{itemMutationError.messageAr || 'راجع الحقول وحاول مرة أخرى.'}</Callout>}
       </Modal>
 
       <Modal
+        data-testid={TESTIDS.b3.usageDialog}
         open={usageModalOpen}
         onClose={() => setUsageModalOpen(false)}
         title="تسجيل استخدام"
@@ -376,6 +382,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <>
             <Button onClick={() => setUsageModalOpen(false)}>إلغاء</Button>
             <Button
+              data-testid={TESTIDS.b3.saveUsage}
               variant="primary"
               disabled={!usageItem || !usageForm.work_package_id || !usageForm.used_on || !usageForm.quantity || recordUsageMutation.isPending}
               onClick={saveUsage}
@@ -388,6 +395,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <div className="grid grid-cols-2 gap-2.5">
           <Field label="البند" required className="col-span-2">
             <Select
+              data-testid={TESTIDS.b3.usageSeries}
               value={selectedUsageSeriesId}
               onChange={(event) => setUsageForm({ ...usageForm, series_id: event.target.value })}
               required
@@ -398,6 +406,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Field>
           <Field label="حزمة العمل" required className="col-span-2">
             <Select
+              data-testid={TESTIDS.b3.workPackage}
               value={usageForm.work_package_id}
               onChange={(event) => setUsageForm({ ...usageForm, work_package_id: event.target.value })}
               required
@@ -408,10 +417,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               ))}
             </Select>
           </Field>
-          <Field label="تاريخ الاستخدام" required><Input type="date" value={usageForm.used_on} onChange={(event) => setUsageForm({ ...usageForm, used_on: event.target.value })} required /></Field>
-          <Field label="الكمية" required><Input inputMode="decimal" numeric value={usageForm.quantity} onChange={(event) => setUsageForm({ ...usageForm, quantity: event.target.value })} required /></Field>
+          <Field label="تاريخ الاستخدام" required><Input data-testid={TESTIDS.b3.usedOn} type="date" value={usageForm.used_on} onChange={(event) => setUsageForm({ ...usageForm, used_on: event.target.value })} required /></Field>
+          <Field label="الكمية" required><Input data-testid={TESTIDS.b3.quantity} inputMode="decimal" numeric value={usageForm.quantity} onChange={(event) => setUsageForm({ ...usageForm, quantity: event.target.value })} required /></Field>
           <Field label="سعر الوحدة المعتمد">
-            {usageItem ? <Num value={usageItem.unit_rate} kind="money" /> : 'لا يوجد سعر ساري لهذا التاريخ'}
+            <span data-testid={TESTIDS.b3.usageRate}>{usageItem ? <Num value={usageItem.unit_rate} kind="money" /> : 'لا يوجد سعر ساري لهذا التاريخ'}</span>
           </Field>
           <Field label="مفتاح الإثبات (اختياري)"><Input value={usageForm.evidence_key} onChange={(event) => setUsageForm({ ...usageForm, evidence_key: event.target.value })} /></Field>
           <Field label="ملاحظة (اختياري)" className="col-span-2"><Textarea value={usageForm.note} onChange={(event) => setUsageForm({ ...usageForm, note: event.target.value })} /></Field>

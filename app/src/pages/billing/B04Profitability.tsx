@@ -47,6 +47,7 @@ import { Num } from '../../ui/Num'
 import { Control, ControlSelect, Page } from '../../ui/Page'
 import { Tabs } from '../../ui/Tabs'
 import type { ScreenDef } from '../../nav/screens'
+import { TESTIDS } from '../../testids'
 
 type ScopeOption = { id: string; label: string; hint?: string }
 
@@ -123,12 +124,14 @@ function hoursFromSeconds(seconds: number | null): string | null {
 
 function ScopeOptionSelect({
   label,
+  testId,
   value,
   onChange,
   options,
   emptyLabel,
 }: {
   label: string
+  testId?: string
   value: string
   onChange: (value: string) => void
   options: ScopeOption[]
@@ -136,7 +139,7 @@ function ScopeOptionSelect({
 }) {
   return (
     <Control label={label}>
-      <ControlSelect value={value} onChange={(event) => onChange(event.target.value)}>
+      <ControlSelect data-testid={testId} value={value} onChange={(event) => onChange(event.target.value)}>
         {!value && <option value="">{emptyLabel}</option>}
         {options.map((option) => <option key={option.id} value={option.id}>{option.label}{option.hint ? ` · ${option.hint}` : ''}</option>)}
       </ControlSelect>
@@ -208,7 +211,7 @@ function SiteScopePicker({ value, onChange }: { value: string; onChange: (value:
   const options = (sites.data?.rows ?? []).map((row: SiteRow) => ({
     id: row.id, label: row.name_ar, hint: clientNameById.get(row.client_id),
   }))
-  return <ScopeOptionSelect label="الموقع" value={value} onChange={onChange} options={options} emptyLabel="لا توجد مواقع متاحة" />
+  return <ScopeOptionSelect label="الموقع" testId={TESTIDS.b4.siteScope} value={value} onChange={onChange} options={options} emptyLabel="لا توجد مواقع متاحة" />
 }
 
 function DepartmentScopePicker({

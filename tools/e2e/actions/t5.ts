@@ -69,6 +69,47 @@ export interface ImportRerunResult {
   reparsed: boolean | null
 }
 
+export interface TimesheetReasonPreviewInput {
+  /** Absolute path to a pseudonymised CSV selected in T-5. */
+  filePath: string
+  /** Visible Arabic attendance-correction reason used as the import default. */
+  defaultReasonName: string
+  /** Header labels selected in the screen's column-mapping controls. */
+  mapping: {
+    employee_number: string
+    date: string
+    in: string
+    out: string
+    reason_code: string
+  }
+}
+
+export interface TimesheetReasonPreviewResult {
+  fileName: string
+  uploadHttpStatus: number
+  previewHttpStatus: number
+  importId: string | null
+  counts: { rows: number | null; create: number | null; reject: number | null }
+  rows: Array<{
+    rowNo: number | null
+    employeeNumber: string | null
+    entryDate: string | null
+    verdict: string | null
+    errorCodes: string[]
+    errorMessageAr: string | null
+  }>
+  visibleRowTexts: string[]
+}
+
+export interface TimesheetConfirmationResult {
+  httpStatus: number
+  importId: string | null
+  status: string | null
+  counts: { created: number | null; updated: number | null; unchanged: number | null; rejected: number | null; failed: number | null }
+  rows: Array<{ rowNo: number | null; outcome: string | null; code: string | null; attendanceRecordId: string | null; entryDate: string | null }>
+  visibleRowTexts: string[]
+}
+
 export async function readImportList(
   page: ActionPage,
   input: { sourceFileName: string },
@@ -234,6 +275,113 @@ export async function uploadPreview(page: ActionPage, input: ImportFileInput, op
       visiblePreviewRows: await preview.locator('table tbody tr').count(),
       duplicateWarning,
       duplicateOfBatchId: stringOrNull(body.duplicate_of_batch_id),
+    }
+  })
+}
+
+/** Uploads a manual timesheet CSV, maps its visible headers, and returns the row preview. */
+export async function uploadTimesheetReasonPreview(
+  page: ActionPage,
+  input: TimesheetReasonPreviewInput,
+  opts: ActionOptions = {},
+): Promise<TimesheetReasonPreviewResult> {
+  return withEvidence(page, opts, 'Preview a T-5 timesheet reason column', 'The mapped timesheet row shows the reason-name verdict.', async () => {
+    await gotoScreen(page, SCREEN, {}, { config: opts.config })
+    const mode = page.getByTestId('t5-timesheet-mode')
+    await mode.waitFor({ state: 'visible' })
+    if (await mode.getAttribute('aria-selected') !== 'true') await mode.click()
+
+    const panel = page.getByTestId('t5-timesheet-panel')
+    await panel.waitFor({ state: 'visible' })
+    await panel.getByTestId('t5-timesheet-reason').selectOption({ label: input.defaultReasonName })
+    const file = panel.getByTestId('t5-timesheet-file')
+    await file.setInputFiles(input.filePath)
+    const upload = await clickAndWaitForApi<Record<string, unknown>>(panel.getByTestId('t5-timesheet-upload'), {
+      page, method: 'POST', urlPattern: /\/api\/attendance\/timesheet-imports(?:\?|$)/,
+      timeoutMs: 45_000,
+    })
+
+    for (const [field, header] of Object.entries(input.mapping)) {
+      await panel.getByTestId(`t5-timesheet-map-${field}`).selectOption({ label: header })
+    }
+    const preview = await clickAndWaitForApi<Record<string, unknown>>(panel.getByTestId('t5-timesheet-preview'), {
+      page, method: 'PUT', urlPattern: /\/api\/attendance\/timesheet-imports\/[^/]+\/preview(?:\?|$)/,
+      timeoutMs: 45_000,
+    })
+    await panel.getByTestId('t5-timesheet-counts').waitFor({ state: 'visible' })
+    await panel.locator('table tbody tr').first().waitFor({ state: 'visible' })
+
+    const uploadBody = object(upload.json)
+    const previewBody = object(preview.json)
+    const counts = object(previewBody.counts)
+    const rows = Array.isArray(previewBody.rows) ? previewBody.rows.map((value) => {
+      const row = object(value)
+      return {
+        rowNo: numberOrNull(row.row_no),
+        employeeNumber: stringOrNull(row.employee_number),
+        entryDate: stringOrNull(row.entry_date),
+        verdict: stringOrNull(row.verdict),
+        errorCodes: Array.isArray(row.error_codes) ? row.error_codes.map(String) : [],
+        errorMessageAr: stringOrNull(row.error_message_ar),
+      }
+    }) : []
+
+    return {
+      fileName: input.filePath.split('/').at(-1) ?? input.filePath,
+      uploadHttpStatus: upload.status,
+      previewHttpStatus: preview.status,
+      importId: stringOrNull(uploadBody.id),
+      counts: {
+        rows: numberOrNull(counts.rows),
+        create: numberOrNull(counts.create),
+        reject: numberOrNull(counts.reject),
+      },
+      rows,
+      visibleRowTexts: await panel.locator('table tbody tr').allInnerTexts(),
+    }
+  })
+}
+
+/** Confirms the currently visible manual-timesheet preview and returns its real import result. */
+export async function confirmTimesheetImport(page: ActionPage, opts: ActionOptions = {}): Promise<TimesheetConfirmationResult> {
+  return withEvidence(page, opts, 'Confirm a T-5 manual timesheet import', 'The valid manual-timesheet row is stored and its result is visible.', async () => {
+    const panel = page.getByTestId('t5-timesheet-panel')
+    await panel.getByTestId('t5-timesheet-counts').waitFor({ state: 'visible' })
+    await panel.getByTestId('t5-timesheet-confirm-open').click()
+    const dialog = page.getByTestId('dialog-timesheet-confirm')
+    await dialog.waitFor({ state: 'visible' })
+    const response = await clickAndWaitForApi<Record<string, unknown>>(dialog.getByTestId('t5-timesheet-confirm'), {
+      page, method: 'POST', urlPattern: /\/api\/attendance\/timesheet-imports\/[^/]+\/confirm(?:\?|$)/,
+      timeoutMs: 45_000,
+    })
+    await dialog.waitFor({ state: 'hidden', timeout: 20_000 })
+    const results = panel.getByTestId('t5-timesheet-results')
+    await results.waitFor({ state: 'visible', timeout: 30_000 })
+    const body = object(response.json)
+    const counts = object(body.counts)
+    const rows = Array.isArray(body.rows) ? body.rows.map((value) => {
+      const row = object(value)
+      return {
+        rowNo: numberOrNull(row.row_no),
+        outcome: stringOrNull(row.outcome),
+        code: stringOrNull(row.code),
+        attendanceRecordId: stringOrNull(row.attendance_record_id),
+        entryDate: stringOrNull(row.entry_date),
+      }
+    }) : []
+    return {
+      httpStatus: response.status,
+      importId: stringOrNull(body.id),
+      status: stringOrNull(body.status),
+      counts: {
+        created: numberOrNull(counts.created),
+        updated: numberOrNull(counts.updated),
+        unchanged: numberOrNull(counts.unchanged),
+        rejected: numberOrNull(counts.rejected),
+        failed: numberOrNull(counts.failed),
+      },
+      rows,
+      visibleRowTexts: await results.locator('table tbody tr').allInnerTexts(),
     }
   })
 }

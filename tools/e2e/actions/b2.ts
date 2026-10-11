@@ -34,6 +34,42 @@ export async function previewInvoice(page: ActionPage, input: { contract: string
   })
 }
 
+/** Verifies the linked invoice-template default in the visible builder and previews without selecting an override. */
+export async function inspectDefaultTemplate(page: ActionPage, input: {
+  contract: string; period: string; expectedTemplateName: string
+}, opts: ActionOptions = {}) {
+  return onScreen(page, 'B-2', 'inspectDefaultTemplate', opts, async () => {
+    const catalogResponsePromise = page.waitForResponse(
+      (response) => response.request().method() === 'GET' && /\/api\/invoice-templates(?:\?|$)/.test(response.url()),
+      { timeout: 15_000 },
+    ).catch(() => null)
+    await selectInvoiceScope(page, input.contract, input.period)
+    const selector = page.getByTestId('b2-template').or(
+      page.locator('label').filter({ hasText: 'قالب الفاتورة' }).locator('xpath=..').locator('select'),
+    ).first()
+    const selectorAvailable = await selector.isVisible().catch(() => false)
+    const selectorValue = selectorAvailable ? await selector.inputValue() : null
+    const selectedOption = selectorAvailable ? (await selector.locator('option:checked').textContent() ?? '').trim() : null
+    const catalogResponse = await catalogResponsePromise
+    const templateCatalogStatus = catalogResponse?.status() ?? null
+    const templateVisible = await page.getByText(input.expectedTemplateName, { exact: true }).isVisible().catch(() => false)
+    const defaultMessageVisible = await page.getByText(/يُستخدم القالب المرتبط بالعقد/).isVisible().catch(() => false)
+    const requestPromise = page.waitForRequest(
+      (request) => request.method() === 'POST' && /\/api\/invoices\/preview(?:\?|$)/.test(request.url()),
+      { timeout: 120_000 },
+    )
+    const response = await runPreview(page)
+    const previewRequest = await requestPromise
+    const previewRequestBody = previewRequest.postDataJSON() as Record<string, unknown>
+    const previewVisible = await page.getByTestId('b2-preview-result').isVisible()
+    return {
+      selectorAvailable, selectorValue, selectedOption, templateCatalogStatus,
+      expectedTemplateName: input.expectedTemplateName, templateVisible, defaultMessageVisible,
+      previewRequestBody, previewVisible, response,
+    }
+  })
+}
+
 /** Cancel a recoverable B-2 draft through the UI with its required billing reason. */
 export async function cancelDraftInvoice(page: ActionPage, input: {
   contract: string

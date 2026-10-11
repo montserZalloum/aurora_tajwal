@@ -21,6 +21,24 @@ export async function openPayslip(page: ActionPage, input: SlipKey, opts: Action
     return { person: input.person, month: input.month, version: input.version ?? 'current', tabs: await page.getByTestId('p4-tab').allInnerTexts() }
   })
 }
+/** Opens P-4's seeded negative-net decision dialog without choosing a decision. */
+export async function inspectNegativeNetDecision(page: ActionPage, input: SlipKey, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-4', 'inspectNegativeNetDecision', opts, async () => {
+    await enter(page, input)
+    const open = page.getByTestId('p4-negative-net-decision-button')
+    await open.waitFor({ state: 'visible' })
+    if (await open.isDisabled()) throw new HarnessError('CONFIGURATION', `P-4 negative-net decision is unavailable for ${input.person} ${input.month}.`)
+    await open.click()
+    const dialog = page.getByTestId('dialog-p4-negative-net-decision')
+    await dialog.waitFor({ state: 'visible' })
+    const choice = dialog.getByTestId('p4-negative-net-choice')
+    const decisionOptions = await choice.locator('option').evaluateAll(options => options.map(option => ({
+      value: (option as HTMLOptionElement).value,
+      text: (option.textContent ?? '').trim(),
+    })))
+    return { person: input.person, month: input.month, selectedDecision: await choice.inputValue(), decisionOptions }
+  })
+}
 export async function readPayslip(page: ActionPage, input: SlipKey, opts: ActionOptions = {}) {
   return onScreen(page, 'P-4', 'readPayslip', opts, async () => {
     await enter(page, input)
