@@ -70,6 +70,27 @@ function serve(method: string, path: RegExp, reply: Reply) {
   routes.unshift({ method, path, reply })
 }
 
+function servePayrollPeriods(periods = [TARGET_PERIOD], earliest = periods[0] ?? null) {
+  serve('GET', /^\/api\/payroll\/periods(\?.*)?$/, {
+    body: {
+      rows: periods.map((year_month) => ({
+        accounting_period_id: null,
+        department_id: 'DEPT-TEST',
+        year_month,
+        status: 'open',
+        blocking: [],
+        target_day: null,
+        days_late: 0,
+        alert: false,
+        payment_run_status: null,
+      })),
+      total_row_count: periods.length,
+      totals: {},
+      earliest_year_month: earliest,
+    },
+  })
+}
+
 beforeEach(() => {
   routes = []
   calls = []
@@ -98,6 +119,7 @@ beforeEach(() => {
     )
   })
   vi.stubGlobal('fetch', fetchMock)
+  servePayrollPeriods()
 })
 
 afterEach(() => {
@@ -231,6 +253,46 @@ describe('P-7 categories come from the A-6 lookup, never the local array (spec Â
         ).toBeGreaterThan(0),
       { timeout: 2000 },
     )
+  })
+})
+
+describe('P-7 can target a payroll month with no existing settlement components', () => {
+  it('offers a prior month from the payroll period matrix in the new component form', async () => {
+    servePayrollPeriods([TARGET_PERIOD], '2026-07')
+    serve('GET', /^\/api\/payroll\/periods\?from=2026-07&to=/, {
+      body: {
+        rows: [TARGET_PERIOD, '2026-07'].map((year_month) => ({
+          accounting_period_id: null,
+          department_id: 'DEPT-TEST',
+          year_month,
+          status: 'open',
+          blocking: [],
+          target_day: null,
+          days_late: 0,
+          alert: false,
+          payment_run_status: null,
+        })),
+        total_row_count: 2,
+        totals: {},
+        earliest_year_month: '2026-07',
+      },
+    })
+    serveCategories()
+    mount()
+    await openNewForm()
+
+    const target = await waitFor(() => {
+      const select = within(modal()).getAllByRole('combobox').map((element) => element as HTMLSelectElement)
+        .find((candidate) => Array.from(candidate.options).some((option) => option.value === TARGET_PERIOD))
+      if (!select) throw new Error('P-7 has not rendered its target period select yet')
+      if (!Array.from(select.options).some((option) => option.value === '2026-07')) {
+        throw new Error('P-7 has not loaded the July payroll period option yet')
+      }
+      return select
+    })
+    fireEvent.change(target, { target: { value: '2026-07' } })
+    expect(target.value).toBe('2026-07')
+    expect(callsTo('GET', /^\/api\/payroll\/periods\?from=2026-07&to=/).length).toBeGreaterThan(0)
   })
 })
 

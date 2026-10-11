@@ -3,6 +3,7 @@ import { Plus, X } from 'lucide-react'
 import { Badge } from '../../ui/Badge'
 import { Button, IconButton } from '../../ui/Button'
 import { Checkbox, Input, Select } from '../../ui/Field'
+import { TESTIDS } from '../../testids'
 
 export type TierDraft = {
   sequence: number
@@ -63,7 +64,10 @@ export function LeaveTierEditor({ tiers, setTiers, scope }: Props) {
         <div className="text-center py-4 text-xs text-slate-500">أضف شريحة واحدة على الأقل لإكمال نوع الإجازة.</div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-xs border-collapse">
+          <table
+            data-testid={scope === 'create' ? TESTIDS.a7.createTierTable : undefined}
+            className="w-full text-xs border-collapse"
+          >
             <thead>
               <tr className="bg-slate-50 text-[10px] text-slate-600 border-b border-slate-200">
                 <th className="p-2 text-right font-semibold">تسلسل</th>
