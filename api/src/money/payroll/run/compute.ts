@@ -184,11 +184,15 @@ type CarriedSettlementComponent = {
 }
 
 /**
- * P-7 writes a signed component onto the current payslip. A replacement payment run
- * writes new payslip ids, so carry the latest preceding completed, unfrozen run's P-7
- * lines onto their matching new slips before final-net checks. Interrupted versions do
- * not replace the last completed payment measurement. Frozen runs remain a closed
- * history boundary (PD-374).
+ * P-7 writes a signed component onto the CURRENT version's payslip — the latest started
+ * completed/halted/frozen run of the subject, of any version kind (reads.ts `assembled`).
+ * A replacement version (audit → post-audit → payment, or a re-run) writes new payslip
+ * ids, so each new slip carries the P-7 lines of the most recent preceding version whose
+ * slip for the same person, contract and period was actually computed (has lines; a
+ * halted run's empty shell slip is skipped), before final-net checks. Failed versions are
+ * never a source. Starting a version kind freezes the kind before it (service.ts, spec
+ * §2.17), so a frozen audit/post-audit version is still a source; only a frozen PAYMENT
+ * version — the close (PD-374) — is a closed history boundary nothing crosses (PD-721).
  */
 async function carryForwardUnfrozenSettlementComponents(
   tx: Tx,
@@ -197,28 +201,27 @@ async function carryForwardUnfrozenSettlementComponents(
   slips: PersistedSlip[],
   ctx: WriteContext,
 ): Promise<void> {
-  const previousResult = await tx.query<{ id: string; sequence: number; status: string; frozen: boolean }>(
-    `SELECT previous.id, previous.sequence, previous.status, previous.frozen
-       FROM payroll_run current_run
-       JOIN LATERAL (
-         SELECT candidate.id, candidate.sequence, candidate.status, candidate.frozen
-           FROM payroll_run candidate
-          WHERE candidate.accounting_period_id IS NOT DISTINCT FROM current_run.accounting_period_id
-            AND candidate.pay_cycle_id IS NOT DISTINCT FROM current_run.pay_cycle_id
-            AND candidate.version_kind = 'payment'
-            AND candidate.sequence < current_run.sequence
-            AND candidate.status IN ('completed', 'frozen')
-          ORDER BY candidate.sequence DESC
-          LIMIT 1
-       ) previous ON true
-      WHERE current_run.id = $1 AND current_run.version_kind = 'payment'`,
-    [runId],
-  )
-  const previous = previousResult.rows[0]
-  if (!previous || previous.status === 'frozen' || previous.frozen) return
-
-  const { rows: components } = await tx.query<CarriedSettlementComponent>(
-    `SELECT l.id AS "sourceLineId", p.person_id AS "personId",
+  const { rows: components } = await tx.query<CarriedSettlementComponent & {
+    sourceRunSequence: number
+    sourceVersionKind: string
+  }>(
+    `WITH current_run AS (
+       SELECT id, accounting_period_id, pay_cycle_id, started_at FROM payroll_run WHERE id = $1
+     ), source AS (
+       SELECT DISTINCT ON (p.person_id, p.employment_contract_id, p.period_ref)
+              p.id AS payslip_id, r.sequence, r.version_kind, r.status
+         FROM current_run c
+         JOIN payroll_run r
+           ON r.accounting_period_id IS NOT DISTINCT FROM c.accounting_period_id
+          AND r.pay_cycle_id IS NOT DISTINCT FROM c.pay_cycle_id
+          AND r.id <> c.id
+          AND r.status IN ('completed', 'halted', 'frozen')
+          AND (r.started_at, r.id) < (c.started_at, c.id)
+         JOIN payslip p ON p.payroll_run_id = r.id
+        WHERE EXISTS (SELECT 1 FROM payslip_line computed WHERE computed.payslip_id = p.id)
+        ORDER BY p.person_id, p.employment_contract_id, p.period_ref, r.started_at DESC, r.id DESC
+     )
+     SELECT l.id AS "sourceLineId", p.person_id AS "personId",
             p.employment_contract_id AS "contractId", trim(p.period_ref::text) AS "periodRef",
             l.hour_class AS "hourClass", l.quantity_seconds AS "quantitySeconds",
             l.quantity::text AS quantity, l.unit_rate::text AS "unitRate",
@@ -230,12 +233,15 @@ async function carryForwardUnfrozenSettlementComponents(
             l.override_actor_id AS "overrideActorId",
             l.settlement_category_id AS "settlementCategoryId",
             l.transfer_id AS "transferId", l.attendance_record_id AS "attendanceRecordId",
-            l.payable, l.source_status AS "sourceStatus", l.leave_type_id AS "leaveTypeId"
-       FROM payslip_line l
-       JOIN payslip p ON p.id = l.payslip_id
-      WHERE p.payroll_run_id = $1 AND l.line_type = 'settlement_component'
+            l.payable, l.source_status AS "sourceStatus", l.leave_type_id AS "leaveTypeId",
+            source.sequence AS "sourceRunSequence", source.version_kind AS "sourceVersionKind"
+       FROM source
+       JOIN payslip p ON p.id = source.payslip_id
+       JOIN payslip_line l ON l.payslip_id = source.payslip_id
+      WHERE NOT (source.version_kind = 'payment' AND source.status = 'frozen')
+        AND l.line_type = 'settlement_component'
       ORDER BY p.person_id, p.employment_contract_id, p.period_ref, l.sequence, l.id`,
-    [previous.id],
+    [runId],
   )
   if (components.length === 0) return
 
@@ -263,9 +269,9 @@ async function carryForwardUnfrozenSettlementComponents(
             ...sourceTrace.steps,
             {
               kind: 'input',
-              label: 'source_payment_run_sequence',
-              value: String(previous.sequence),
-              from: 'the latest preceding completed, unfrozen payment run',
+              label: 'source_run_version',
+              value: `${component.sourceVersionKind} ${component.sourceRunSequence}`,
+              from: 'the most recent preceding computed, unfrozen version of this payslip',
             },
           ],
           ruleSetId: sourceTrace.ruleSetId,
@@ -314,7 +320,7 @@ async function carryForwardUnfrozenSettlementComponents(
     target.net = totals.net
 
     const reasonStep = sourceTrace?.steps.find((step) => step.label === 'reason')
-    const reason = reasonStep?.value ?? `Carried from payment run sequence ${previous.sequence}`
+    const reason = reasonStep?.value ?? `Carried from ${component.sourceVersionKind} run sequence ${component.sourceRunSequence}`
     await createAuditWriter().write({
       actorId: ctx.actorId,
       legalEntityId,
@@ -331,7 +337,8 @@ async function carryForwardUnfrozenSettlementComponents(
         settlement_category_id: component.settlementCategoryId,
         exact_amount: component.exactAmount,
         carried_from_payslip_line_id: component.sourceLineId,
-        source_payment_run_sequence: previous.sequence,
+        source_run_version_kind: component.sourceVersionKind,
+        source_run_sequence: component.sourceRunSequence,
       },
       reason,
       reasonCodeId: null,

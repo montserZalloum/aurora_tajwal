@@ -224,4 +224,149 @@ describe('p5 gate · unfrozen P-7 components carry into a replacement payment ru
     ])
     expect(rows.every((row) => row.id !== component.id), 'each replacement writes a fresh line id').toBe(true)
   })
+
+  async function seedMay() {
+    await seedPayrollRuleLayer()
+    const month = await seedPayrollMonthFixture({
+      period: P5_PERIOD_MAY,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '290.0000',
+      ssEnrolled: false,
+      hoursPerDay: 8,
+      restWeekdays: [5],
+      approvalState: 'unsigned',
+    })
+    const period = await seedAccountingPeriodFixture({
+      departmentId: month.department.id,
+      yearMonth: P5_PERIOD_MAY,
+      status: 'open',
+    })
+    await completeDepartmentDaysFixture({ departmentId: month.department.id, yearMonth: P5_PERIOD_MAY })
+    const lookups = await seedLookupsFixture({ commercialContractId: month.org.commercialContractId })
+    const negativeCategory = lookups.settlementCategoryIds[1]
+    if (!negativeCategory) throw new Error('seedLookupsFixture returned no negative settlement category id')
+    return { month, period, negativeCategory }
+  }
+
+  async function componentsOf(runId: string, personId: string) {
+    const { rows } = await ownerPool().query<{ status: string; net: string; amounts: string[] }>(
+      `SELECT p.status, p.net::text AS net,
+              COALESCE(array_agg(l.exact_amount::numeric(30, 4)::text ORDER BY l.sequence)
+                FILTER (WHERE l.id IS NOT NULL), '{}') AS amounts
+         FROM payslip p
+         LEFT JOIN payslip_line l ON l.payslip_id = p.id AND l.line_type = 'settlement_component'
+        WHERE p.payroll_run_id = $1 AND p.person_id = $2
+        GROUP BY p.id`,
+      [runId, personId],
+    )
+    return rows
+  }
+
+  async function slipOf(runId: string, personId: string): Promise<string> {
+    const { rows } = await ownerPool().query<{ id: string }>(
+      'SELECT id FROM payslip WHERE payroll_run_id = $1 AND person_id = $2',
+      [runId, personId],
+    )
+    if (!rows[0]) throw new Error(`no payslip for ${personId} on run ${runId}`)
+    return rows[0].id
+  }
+
+  it('carries a line entered on the audit version into the payment version (P-2 defaults to audit)', async () => {
+    const { month, period, negativeCategory } = await seedMay()
+    const audit = await createPayrollRunService().start({
+      accounting_period_id: period.id,
+      version_kind: 'audit',
+    }, CTX)
+    await createSettlementComponentService().create({
+      payslip_id: await slipOf(audit.run_id, month.person.id),
+      settlement_category_id: negativeCategory,
+      amount: '-102.0000',
+      target_period: P5_PERIOD_MAY,
+      reason: 'C16 one-off deduction entered after the audit version',
+    }, CTX)
+    const postAudit = await createPayrollRunService().start({
+      accounting_period_id: period.id,
+      version_kind: 'post_audit',
+    }, CTX)
+    const payment = await createPayrollRunService().start({
+      accounting_period_id: period.id,
+      version_kind: 'payment',
+    }, CTX)
+
+    expect(await componentsOf(postAudit.run_id, month.person.id)).toEqual([
+      { status: 'computed', net: '188.0000', amounts: ['-102.0000'] },
+    ])
+    expect(await componentsOf(payment.run_id, month.person.id)).toEqual([
+      { status: 'computed', net: '188.0000', amounts: ['-102.0000'] },
+    ])
+  })
+
+  it('carries the edited line from a halted version whose slip was computed', async () => {
+    const { month, period, negativeCategory } = await seedMay()
+    const audit = await createPayrollRunService().start({
+      accounting_period_id: period.id,
+      version_kind: 'audit',
+    }, CTX)
+    await createSettlementComponentService().create({
+      payslip_id: await slipOf(audit.run_id, month.person.id),
+      settlement_category_id: negativeCategory,
+      amount: '-400.0000',
+      target_period: P5_PERIOD_MAY,
+      reason: 'Deduction larger than the salary halts the next version',
+    }, CTX)
+    const halted = await createPayrollRunService().start({
+      accounting_period_id: period.id,
+      version_kind: 'payment',
+    }, CTX)
+    expect(await componentsOf(halted.run_id, month.person.id)).toEqual([
+      { status: 'halted', net: '-110.0000', amounts: ['-400.0000'] },
+    ])
+    // The accountant corrects the line on the CURRENT (halted) version, as P-7 does.
+    const { rows: [carried] } = await ownerPool().query<{ id: string }>(
+      `SELECT l.id FROM payslip_line l JOIN payslip p ON p.id = l.payslip_id
+        WHERE p.payroll_run_id = $1 AND p.person_id = $2 AND l.line_type = 'settlement_component'`,
+      [halted.run_id, month.person.id],
+    )
+    await createSettlementComponentService().update(carried!.id, {
+      settlement_category_id: negativeCategory,
+      amount: '-102.0000',
+      reason: 'Corrected to the C16 amount',
+    }, CTX)
+    const rerun = await createPayrollRunService().start({
+      accounting_period_id: period.id,
+      version_kind: 'payment',
+    }, CTX)
+
+    expect(await componentsOf(rerun.run_id, month.person.id)).toEqual([
+      { status: 'computed', net: '188.0000', amounts: ['-102.0000'] },
+    ])
+  })
+
+  it('never carries across a frozen payment version (the close, PD-374)', async () => {
+    const { month, period, negativeCategory } = await seedMay()
+    const payment = await createPayrollRunService().start({
+      accounting_period_id: period.id,
+      version_kind: 'payment',
+    }, CTX)
+    await createSettlementComponentService().create({
+      payslip_id: await slipOf(payment.run_id, month.person.id),
+      settlement_category_id: negativeCategory,
+      amount: '-102.0000',
+      target_period: P5_PERIOD_MAY,
+      reason: 'Paid with the closed version',
+    }, CTX)
+    await ownerPool().query(
+      `UPDATE payroll_run SET status = 'frozen', frozen = true WHERE id = $1`,
+      [payment.run_id],
+    )
+    const reopened = await createPayrollRunService().start({
+      accounting_period_id: period.id,
+      version_kind: 'payment',
+    }, CTX)
+
+    expect(await componentsOf(reopened.run_id, month.person.id)).toEqual([
+      { status: 'computed', net: '290.0000', amounts: [] },
+    ])
+  })
 })
