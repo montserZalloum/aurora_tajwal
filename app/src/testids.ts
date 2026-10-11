@@ -119,6 +119,7 @@ export const TESTIDS = {
     groupAll: 'a10-group-all', groupAny: 'a10-group-any', removeGroup: 'a10-remove-group', conditionOption: 'a10-condition-option',
     conditionFrom: 'a10-condition-from', conditionTo: 'a10-condition-to',
     parameterRow: 'a10-row', parameterCell: 'a10-cell', parameterValue: 'a10-parameter-value', parameterField: 'a10-parameter-field',
+    parameterTable: (name: string) => `a10-parameter-table-${name.replaceAll('_', '-')}`,
     addParameterRow: 'a10-add-parameter-row', removeParameterRow: 'a10-remove-parameter-row',
     archiveDialog: 'dialog-archive-rule',
     // PD-673 R9 / §12.0b A-9/A-10 — the warning and the reason it makes mandatory.

@@ -1,0 +1,21 @@
+{
+  "actor": "U-121/site supervisor",
+  "fixture": {
+    "alias": "A01",
+    "date": "2026-07-03",
+    "departmentCode": "AMCO-D-EXP"
+  },
+  "httpStatus": 200,
+  "acceptedVisible": true,
+  "readback": {
+    "database": "tajwal_qa_amco_202607",
+    "recordId": "01M4NBP3D6A7ZQ9NMEQ3CCG5RD",
+    "contractId": "01M4NBHA030G7GD56WGVT7HKEX",
+    "entryDate": "2026-07-03",
+    "outOfRoster": true,
+    "acceptedBy": "d74b554ce95026237a302945da",
+    "acceptedByLogin": "U-121",
+    "acceptedAt": "2026-10-11T12:10:11.377894+00:00",
+    "deviceSeconds": 36000
+  }
+}

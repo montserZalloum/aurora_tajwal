@@ -164,3 +164,19 @@ Delta 2 metrics were read from `SMOKE-d2-out/events.jsonl`; relay model and wall
 | oc-s2: T-2 action fix, T-16 returned edit, C-1 return/final | new; shared actions; interactive | gpt-6-luna / max (instructed) | unavailable | 0* | 0* | 10 (+0) | 53 | 20 in run scripts + T-16 segment-edit smoke | 15 / 1 / 15 | 1 | 0* | Harness: selector collision resolved; signed T-1 staging attempt reclassified expectation; workflow reasons seeded on restored clone; password-source setup corrected. Product: T-2 zero-height grid High (fixed 8 Oct, after-fix measurement in the run data); T-16 UTC clock display Medium. Low device-only editor affordance is UX observation, not a defect. |
 
 * oc-s2 was driven interactively without relay `result.json` or command events. An explicit empty `scripts/events.jsonl` let `lane-metrics.mjs` count run-folder files, shared action references and artifacts; event-derived zeros for commands, failures and commands/case are not total shell work. The 53 selector call sites were counted statically from `getByTestId`, `getByRole`, `getByText`, `locator`, and `getByLabel` in run scripts; business mutations used shared actions, with one direct post-final refusal probe. Wall/model telemetry is unavailable; gpt-6-luna/max is the instructed configuration. Full output: `qa/phosphate-coverage-runs/2026-10-07-oc-s2/data/lane-metrics-s2.json`; run findings: `qa/phosphate-coverage-runs/2026-10-07-oc-s2/REPORT.md`.
+
+### M. AMCO Housekeeping July 2026 coverage run 01 — 11 Oct 2026, build `1edb58da` (SYNTHETIC punches)
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (shots / traces / data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---:|---:|---:|---|---:|---|---|---:|---:|---|
+| AMCO-REF: reader, reference, expected, synthetic punch generator (no stack) | relay; no UI | gpt-6-luna / max | see lane | — | — | 3 shared tools in `qa/coverage/tools/` | 0 | — | — | 10 | — | 0 / 0 |
+| AMCO-UI stage 1 (world) | relay; shared actions | gpt-6-luna / max | 36 min | 132 | 22 | 6 created | 0 | 4 action files touched | — | 10 | 13 | harness retries only |
+| AMCO-UI delta 1 (attempt 1: contracts → sheets → compute) | relay; shared actions | gpt-6-luna / max | 197 min | 841 | 142 | 36 created, 23 edited | 1 (`page.screenshot`) | 12 action files touched | — | 10 | 84 | ended at P-2 409 = our sequencing (G-41 residue) |
+| AMCO-UI delta 2 (redo from `_snap_imported`) | relay; shared actions | gpt-6-luna / max | 90 min | 366 | 50 | 24 created | 0 | 2 action files touched | — | 10 | 37 | 1 product (G-42) |
+| AMCO-UI delta 3 (first-day package, tax workaround, invoice) | relay; shared actions | gpt-6-luna / max | 36 min | 133 | 12 | 11 created | 0 | 2 action files touched | — | 10 | 13 | 1 missing-feature (G-43) |
+| **UI total** | | | **359 min** | **1,472** | **226** | 77 | 1 | 20 | see run folder | 10 | 147 | |
+
+The metrics script found no prefixed evidence files (`evidence` = 0) because the lane's file names do not carry the stage prefix;
+the run folder holds the screenshots, traces (local only) and data files. Delta 1's commands per case (84) came from the
+attempt that later had to be redone: one sequencing error (rules activated after client-final) cost a full redo. Briefs for a
+client with billing rules must order **work package → rule set/profile → contracts → import → sheets** from the start.

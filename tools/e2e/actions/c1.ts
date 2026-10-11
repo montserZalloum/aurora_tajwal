@@ -24,11 +24,28 @@ function prefix(screen: 'C-1' | 'C-2'): 'c1' | 'c2' { return screen === 'C-1' ? 
 
 async function selectDepartment(page: ActionPage, token: 'c1' | 'c2', department?: string): Promise<void> {
   if (!department) return
+  await page.waitForLoadState('networkidle')
   const segmented = page.getByTestId(`${token}-department`)
   const option = segmented.getByRole('button', { name: department, exact: true })
-  if (!await option.count()) throw new HarnessError('SELECTOR_NOT_FOUND', `Client portal has no department option labelled ${department}.`)
+  try {
+    await option.waitFor({ state: 'visible', timeout: 15_000 })
+  } catch {
+    throw new HarnessError('SELECTOR_NOT_FOUND', `Client portal has no department option labelled ${department} after its department list loaded.`)
+  }
   await option.click()
   await page.waitForLoadState('networkidle')
+}
+
+async function waitForSheetResults(page: ActionPage, token: 'c1' | 'c2'): Promise<void> {
+  try {
+    await page.waitForFunction((kind) => {
+      const main = document.querySelector('main')
+      return Boolean(main && (main.querySelector(`[data-testid="${kind}-sheet"]`)
+        || main.textContent?.includes('لا توجد كشوف في هذه الفترة.')))
+    }, token, { timeout: 15_000 })
+  } catch {
+    throw new HarnessError('TIMEOUT', 'The client portal did not render its sheet list or explicit empty state after the scope changed.')
+  }
 }
 
 async function sheetCard(page: ActionPage, key: ClientSheetKey): Promise<{ card: Locator; screen: 'C-1' | 'C-2'; token: 'c1' | 'c2' }> {
@@ -39,6 +56,11 @@ async function sheetCard(page: ActionPage, key: ClientSheetKey): Promise<{ card:
   const dateText = dateLabel(key.date)
   if (key.month && !key.date.startsWith(`${key.month}-`)) throw new HarnessError('CONFIGURATION', 'The sheet date must fall inside the requested month.')
   const cards = page.getByTestId(`${token}-sheet`).filter({ hasText: dateText })
+  try {
+    await cards.first().waitFor({ state: 'visible', timeout: 15_000 })
+  } catch {
+    // The caller below reports a stable not-found result after the selected scope settles.
+  }
   const count = await cards.count()
   if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one client sheet on ${key.date} for ${key.department}.`)
   return { card: cards.first(), screen: target.screen, token }
@@ -50,6 +72,7 @@ export async function readClientSheets(page: ActionPage, input: ClientSheetPerio
   return onScreen(page, target.screen, 'readClientSheets', opts, async () => {
     await selectDepartment(page, token, input.department)
     await page.waitForLoadState('networkidle')
+    await waitForSheetResults(page, token)
     const sheets = page.getByTestId(`${token}-sheet`)
     const rows = await sheets.evaluateAll((items) => items.map((item) => ({
       key: item.getAttribute('data-row-key') ?? '',

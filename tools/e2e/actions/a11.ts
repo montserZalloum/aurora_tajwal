@@ -1,4 +1,4 @@
-import { clickAndWaitForApi } from '../index.js'
+import { clickAndWaitForApi, pressAndWaitForApi } from '../index.js'
 import { HarnessError } from '../errors.js'
 import { businessRow, onScreen } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
@@ -16,12 +16,15 @@ async function selectSiteByNameOrCode(select: ReturnType<ActionPage['locator']>,
 export async function cloneProfile(page: ActionPage, input: { profile: string; name: string; note?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-11', 'cloneProfile', opts, async () => {
     const row = await businessRow(page, 'a11-row', input.profile)
-    await row.getByTestId('a11-clone').click()
+    // The clone icon sits at the card's outer edge in the RTL grid. On narrower
+    // viewports the adjacent card can cover that edge, so activate the visible
+    // button through its keyboard contract instead of relying on pointer hit-testing.
+    await row.getByTestId('a11-clone').press('Enter')
     const dialog = page.getByTestId('dialog-clone-profile')
     await dialog.waitFor({ state: 'visible' })
     await dialog.getByTestId('a11-clone-name').fill(input.name)
     if (input.note) await dialog.getByTestId('a11-clone-reason').fill(input.note)
-    return clickAndWaitForApi(dialog.getByTestId('a11-confirm-clone'), { page, method: 'POST', urlPattern: /\/api\/site-profiles\/[^/]+\/clone$/ })
+    return pressAndWaitForApi(dialog.getByTestId('a11-confirm-clone'), 'Enter', { page, method: 'POST', urlPattern: /\/api\/site-profiles\/[^/]+\/clone$/ })
   })
 }
 

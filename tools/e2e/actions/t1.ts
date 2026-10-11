@@ -1,4 +1,5 @@
 import {clickAndWaitForApi,pressAndWaitForApi,gotoScreen,HarnessError,loadConfig,ProductError,step} from '../index.js'
+import { withEvidence } from './_ui.js'
 import type { Locator } from 'playwright-core'
 import type {ActionOptions,ActionPage} from './types.js'
 
@@ -77,6 +78,27 @@ export async function openPersonDay(page:ActionPage,input:{alias:string;date:str
   await target.scrollIntoViewIfNeeded()
   const cell=row.cells[Number(input.date.slice(-2))-1]
   return{contractId,cellText:(await target.innerText()).trim(),recordId:cell?.record_id??null,gridCell:cell}
+}
+
+/** Retry T-1's visible manual classification request for the currently selected department and month. */
+export async function retryClassification(page:ActionPage,input:{scopeRef:string;period:string},opts:ActionOptions={}):Promise<{status:number;request:Record<string,unknown>}> {
+  const run=async()=>{
+    const button=page.getByTestId('t1-classification-action')
+      .or(page.getByRole('button',{name:'إعادة المحاولة يدوياً',exact:true})).first()
+    await button.waitFor({state:'visible',timeout:opts.config?.timeoutMs??30000})
+    const response=await clickAndWaitForApi<Record<string,unknown>>(button,{
+      page,
+      method:'POST',
+      urlPattern:/\/api\/classification\/requests(?:\?|$)/,
+      timeoutMs:opts.config?.timeoutMs??30000,
+    })
+    const request=response.json
+    if(request.scope_kind!=='department'||request.scope_ref!==input.scopeRef||request.period!==input.period||typeof request.id!=='string'){
+      throw new HarnessError('CONFIGURATION',`T-1 manual classification request did not match ${input.scopeRef} ${input.period}: ${JSON.stringify(request)}`)
+    }
+    return{status:response.status,request}
+  }
+  return withEvidence(page,opts,{name:'Retry manual classification',screen:'T-1',expected:`department classification request queued for ${input.period}`},run)
 }
 
 type ManualClockSegment = { clockIn: string; clockOut: string; endsNextDay?: boolean }
@@ -203,18 +225,36 @@ export async function correctManualEntry(page:ActionPage,input:ManualDayInput,op
   const result=await run();await page.screenshot({path:`${(opts.config??loadConfig()).runDir}/screenshots/${opts.evidenceKey}.png`,fullPage:true});return result
 }
 
+async function selectDailySheetDepartment(page:ActionPage,input:{name:string;code?:string}):Promise<void>{
+  const select=page.getByTestId('t2-department')
+  await select.waitFor({state:'visible'})
+  await page.waitForFunction(({name,code})=>[...document.querySelectorAll('[data-testid="t2-department"] option')]
+    .some(option=>(!!code&&option.textContent?.includes(code))||option.textContent?.trim()===name||option.textContent?.includes(name)),input)
+  const options=await select.locator('option').evaluateAll(nodes=>nodes.map(node=>({
+    value:node.getAttribute('value')??'',text:(node.textContent??'').replace(/\s+/g,' ').trim(),
+  })))
+  const byCode=input.code?options.filter(option=>option.text.includes(input.code!)):[]
+  const byExact=options.filter(option=>option.text===input.name)
+  const byName=options.filter(option=>option.text.includes(input.name))
+  const matches=byCode.length?byCode:byExact.length?byExact:byName
+  if(matches.length!==1)throw new HarnessError(matches.length?'SELECTOR_AMBIGUOUS':'SELECTOR_NOT_FOUND',`T-2 department ${input.name}${input.code?` (${input.code})`:''} matched ${matches.length} options.`)
+  if(!matches[0]?.value)throw new HarnessError('SELECTOR_NOT_FOUND',`T-2 department ${input.name} has no selectable value.`)
+  await select.selectOption(matches[0].value)
+}
+
 /** T-2 is the only shipped positive out-of-roster control; exposed here for T-1/T-4 day workflows in QP-1. */
-export async function acceptOutOfRosterViaDailySheet(page:ActionPage,input:T2WorkerReference & {date:string;siteName:string;departmentName:string;contractId?:string},opts:ActionOptions={}):Promise<{status:number;json:unknown;acceptedVisible:boolean;contractId:string}> {
+export async function acceptOutOfRosterViaDailySheet(page:ActionPage,input:T2WorkerReference & {date:string;siteName:string;departmentName:string;departmentCode?:string;contractId?:string},opts:ActionOptions={}):Promise<{status:number;json:unknown;acceptedVisible:boolean;contractId:string}> {
   const run=async()=>{
     await gotoScreen(page,'T-2',{}, {config:opts.config})
     await page.getByTestId('t2-date').fill(input.date)
-    for(const [id,name] of [['t2-site',input.siteName],['t2-department',input.departmentName]] as const){
+    for(const [id,name] of [['t2-site',input.siteName]] as const){
       const select=page.getByTestId(id)
       await page.waitForFunction(({id,name})=>[...document.querySelectorAll(`[data-testid="${id}"] option`)].some(o=>o.textContent?.includes(name)),{id,name})
       const value=await select.locator('option').evaluateAll((xs,text)=>xs.find(x=>x.textContent?.includes(text as string))?.getAttribute('value')??null,name)
       if(!value)throw new HarnessError('SELECTOR_NOT_FOUND',`T-2 scope ${name} absent`)
       await select.selectOption(value)
     }
+    await selectDailySheetDepartment(page,{name:input.departmentName,code:input.departmentCode})
     // T-2 refreshes its worker grid asynchronously after the scope filters change.
     // Wait for the rendered rows before matching a name, job number or person id.
     await page.getByTestId('t2-row').first().waitFor({state:'visible',timeout:10000})

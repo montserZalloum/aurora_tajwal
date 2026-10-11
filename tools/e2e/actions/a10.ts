@@ -1,5 +1,6 @@
 import { clickAndWaitForApi, gotoScreen } from '../index.js'
 import type { ActionOptions, ActionPage } from './types.js'
+import { COMPLETENESS_PARAMETER_LABEL_AR, RULE_FIELD_LABEL_AR } from '@tajwal/contracts'
 import { choose, onScreen } from './_ui.js'
 
 export type RuleDraft = { kind: string; template: string; ruleSetId: string; priority: number; targeting: Record<string, unknown>; parameters: Record<string, unknown>; notes?: string }
@@ -43,9 +44,55 @@ async function fillAndSave(page: ActionPage, input: RuleDraft, existingId?: stri
       else await value.fill(targeting.value)
     }
   }
+  const fallbackParameterLabel = (key: string) =>
+    RULE_FIELD_LABEL_AR[key as keyof typeof RULE_FIELD_LABEL_AR]
+    ?? COMPLETENESS_PARAMETER_LABEL_AR[key as keyof typeof COMPLETENESS_PARAMETER_LABEL_AR]
+  const parameterField = (key: string) => {
+    const named = page.locator(`[name="parameters.${key}"]`)
+    const label = fallbackParameterLabel(key)
+    return label ? named.or(page.getByLabel(label, { exact: true })).first() : named.first()
+  }
   for (const [key, value] of Object.entries(input.parameters)) {
-    const field = page.getByLabel(key, { exact: true }).first()
-    if (await field.count()) await field.fill(String(value))
+    const tableByTestId = page.getByTestId(`a10-parameter-table-${key.replaceAll('_', '-')}`)
+    const arabicLabel = fallbackParameterLabel(key)
+    const parameterTable = await tableByTestId.count()
+      ? tableByTestId.first()
+      : arabicLabel ? page.getByRole('table', { name: arabicLabel, exact: true }) : tableByTestId
+    if (await parameterTable.count()) {
+      const rows = parameterTable.getByTestId('a10-row')
+      let rowCount = await rows.count()
+      const values = Array.isArray(value) ? value as Array<Record<string, unknown>> : []
+      while (rowCount < values.length) {
+        await parameterTable.getByTestId('a10-add-parameter-row').click()
+        rowCount = await rows.count()
+      }
+      while (rowCount > values.length) {
+        await rows.last().getByTestId('a10-remove-parameter-row').click()
+        rowCount = await rows.count()
+      }
+      for (let rowIndex = 0; rowIndex < values.length; rowIndex++) {
+        for (const [column, cellValue] of Object.entries(values[rowIndex] ?? {})) {
+          const cell = parameterTable.locator(`[name="parameters.${key}.${rowIndex}.${column}"]`).first()
+          await cell.waitFor({ state: 'visible' })
+          const tag = await cell.evaluate(node => node.tagName.toLowerCase())
+          if (tag === 'select') await cell.selectOption(String(cellValue))
+          else if (await cell.getAttribute('type') === 'checkbox') {
+            if (cellValue === true) await cell.check()
+            else await cell.uncheck()
+          } else await cell.fill(String(cellValue))
+        }
+      }
+      continue
+    }
+
+    const field = parameterField(key)
+    await field.waitFor({ state: 'visible' })
+    const tag = await field.evaluate(node => node.tagName.toLowerCase())
+    if (tag === 'select') await field.selectOption(String(value))
+    else if (await field.getAttribute('type') === 'checkbox') {
+      if (value === true) await field.check()
+      else await field.uncheck()
+    } else await field.fill(Array.isArray(value) ? JSON.stringify(value) : String(value))
   }
   return clickAndWaitForApi(page.getByTestId('a10-save'), { page, method: 'POST', urlPattern: `/api/rule-sets/${input.ruleSetId}/rules` })
 }

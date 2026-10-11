@@ -7,7 +7,7 @@ Verdicts are per case: COVERED / PARTIAL / GAP / NOT_EXERCISED.
 | Month | Client | Workbook (`docs/files-sent-from-them/`) | People | Punches | Status | Latest run | COV / PART / GAP / N-E | New K-ids | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | 2026-07 | [phosphate](2026-07/phosphate/source.md) | `Phosphate_Salary_7_2026.xlsx` | 40 | **REAL** (`Transaction_July_2026.xlsx`) | DONE, rerun prepared | [run-01](2026-07/phosphate/runs/2026-10-04-run-01/REPORT.md) | 12 / 9 / 4 / 1 | K-001…K-028 | Retests: [fix-retest-01](2026-07/phosphate/runs/2026-10-06-fix-retest-01/REPORT.md), [oc-s2](2026-07/phosphate/runs/2026-10-07-oc-s2/REPORT.md). Rerun prepared: [run-02-prep](2026-07/phosphate/runs/2026-10-10-run-02-prep/PREP.md) (GO from snapshot `tajwal_qa_phos_run02_setup`). E20 reproduction still at `qa/phosphate-coverage-runs/2026-10-09-e20-july/` (untracked, unreviewed). |
-| 2026-07 | [amco](2026-07/amco/source.md) | `AMCO Housekeeping 7-2026.xlsx` (+ `.pdf`) | ~52 | SYNTHETIC | NOT STARTED | — | — | — | Different layout: Regular / OT / OT Holiday rows per person. Suggested next. |
+| 2026-07 | [amco](2026-07/amco/source.md) | `AMCO Housekeeping 7-2026.xlsx` (+ `.pdf`) | 51 | SYNTHETIC | DONE | [run-01](2026-07/amco/runs/2026-10-11-run-01/REPORT.md) | 4 / 4 / 0 / 2 (+6 device N-E) | K-029…K-036 | Hours-only invoice sheet: payroll hours 100 % (8,655.5 / 2,071 / 1,759); billing short by the 42 July 1 records (G-43). Money is CONVENTION (no rates in the workbook, G-45). New gaps G-40…G-47; open rulings G-42 (Friday paid as public holiday ×1.5), G-46, G-47. |
 | 2026-07 | [tadamon](2026-07/tadamon/source.md) | `Tadamon_Salary 7 2026.xlsx` | ~36 | SYNTHETIC | NOT STARTED | — | — | — | Has `SITE` and `البدلات` sheets. |
 | 2026-07 | [jpmc-shadeeh](2026-07/jpmc-shadeeh/source.md) | `JPMC & Shadeeh Salary_7_2026.xlsx` | ~27 | SYNTHETIC | NOT STARTED | — | — | — | Has a `Roster` sheet. |
 | 2026-07 | [cementra-other](2026-07/cementra-other/source.md) | `Cementra Other Salary_7_2026.xlsx` | ~20 | SYNTHETIC | NOT STARTED | — | — | — | Same client also in 2026-05. |
@@ -29,5 +29,5 @@ People counts marked ~ are rows in the attendance sheet, not yet reconciled with
 
 ## Totals
 
-11 client-months · 1 done (REAL punches) · 10 not started (SYNTHETIC punches).
-Gaps (11 Oct, Phosphate only): 39 — 18 fixed and verified, 7 fixed not yet re-verified, 4 open, 5 owner rulings, 5 client inputs. See [GAPS.md](GAPS.md). Situations: see [CASE-CATALOGUE.md](CASE-CATALOGUE.md).
+11 client-months · 2 done (Phosphate REAL, AMCO SYNTHETIC) · 9 not started (SYNTHETIC punches).
+Gaps (11 Oct): 47. Phosphate 39 (18 fixed and verified, 7 fixed not yet re-verified, 4 open, 5 owner rulings, 5 client inputs); AMCO added 8 (G-40…G-47: 1 product, 1 product to confirm, 2 missing features, 3 owner rulings, 1 client input) and affects G-28, G-29. See [GAPS.md](GAPS.md). Situations: see [CASE-CATALOGUE.md](CASE-CATALOGUE.md).

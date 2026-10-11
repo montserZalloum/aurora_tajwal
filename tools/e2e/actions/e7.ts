@@ -15,10 +15,10 @@ async function upload(page: ActionPage, kind: string, file: string, created = fa
   if (!response.ok()) throw new ProductError('API_NON_2XX', `Document upload failed with HTTP ${response.status()}.`, { status: response.status(), payload: body })
   return created ? body : undefined
 }
-export async function createDraft(page: ActionPage, input: { alias: string; site: string; hireDate: string; idDocument?: string; photo?: string }, opts: ActionOptions = {}) {
+export async function createDraft(page: ActionPage, input: { alias: string; nameAr?: string; site: string; hireDate: string; idDocument?: string; photo?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'E-7', 'createDraft', opts, async () => {
     if (!await page.getByTestId('e7-draft-name').isVisible().catch(() => false)) await page.getByTestId('e7-create').click()
-    await page.getByTestId('e7-draft-name').fill(`موظف اختبار ${input.alias}`)
+    await page.getByTestId('e7-draft-name').fill(input.nameAr ?? `موظف اختبار ${input.alias}`)
     await page.getByTestId('e7-hire-date').fill(input.hireDate)
     await page.getByTestId('e7-site').selectOption({ label: input.site })
     const draft = await upload(page, 'id_passport', input.idDocument ?? path.join(fixture, 'id.png'), true)
@@ -35,7 +35,7 @@ async function enterDraft(page: ActionPage, input: { draftId?: string; alias?: s
     await row.click()
   } else throw new HarnessError('CONFIGURATION', 'draftId or alias is required.')
 }
-export async function submit(page: ActionPage, input: { draftId?: string; alias?: string }, opts: ActionOptions = {}) {
+export async function submit(page: ActionPage, input: { draftId?: string; alias?: string; nameAr?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'E-7', 'submitOnboarding', opts, async () => {
     await enterDraft(page, input)
     const activeDraftId = input.draftId ?? new URL(page.url()).searchParams.get('draft') ?? ''
@@ -44,9 +44,8 @@ export async function submit(page: ActionPage, input: { draftId?: string; alias?
     await page.getByTestId('e7-submit').click()
     await page.getByText('مساعدة OCR — قراءة تُعرض ولا تُقرِّر', { exact: true }).waitFor({ state: 'visible' })
     const nameRow = page.locator('[data-testid="e7-row"][data-row-key="name_ar"]')
-    const displayName = input.alias
-      ? `موظف اختبار ${input.alias}`
-      : await page.getByTestId('e7-draft-name').inputValue().catch(() => '')
+    const displayName = input.nameAr
+      ?? (input.alias ? `موظف اختبار ${input.alias}` : await page.getByTestId('e7-draft-name').inputValue().catch(() => ''))
     if (!displayName.trim()) throw new HarnessError('CONFIGURATION', 'E-7 submit needs the fictional alias so OCR identity can be reviewed safely.')
     const correctOcrField = async (field: string, value: string) => {
       const row = page.locator(`[data-testid="e7-row"][data-row-key="${field}"]`)

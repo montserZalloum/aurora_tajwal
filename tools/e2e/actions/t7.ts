@@ -17,6 +17,12 @@ function apiResponse(page: ActionPage, suffix: string, predicate: (url: URL) => 
 }
 
 type QueueListResponse = { rows?: QueueItem[]; kinds?: unknown[]; total_row_count?: number }
+type QueueOverviewResponse = {
+  rows?: QueueItem[]
+  kinds?: Array<{ kind: string; open_count?: number; overdue_count?: number; detector_shipped?: boolean; [key: string]: unknown }>
+  total_row_count?: number
+  totals?: { open?: number; overdue?: number; deferred?: number; escalated?: number; blocks_close?: number; unassigned?: number }
+}
 const itemResponses = new WeakMap<ActionPage, Map<string, QueueItem>>()
 
 function rememberItemResponse(page: ActionPage, id: string, response: QueueItem): void {
@@ -54,6 +60,77 @@ async function collectQueuePages(
     currentPage = nextPage
   }
   return { rows, kinds, site }
+}
+
+/** Read T-7's queue rail and selected list through the authenticated screen. This works
+ * when a queue kind has zero rows: the rail is the authoritative all-kind count, so no
+ * particular item row needs to exist for the overview to succeed. */
+export async function readQueueOverview(
+  page: ActionPage,
+  input: { siteId?: string; siteName?: string } = {},
+  opts: ActionOptions = {},
+): Promise<{
+  kinds: NonNullable<QueueOverviewResponse['kinds']>
+  uiKinds: Array<{ kind: string; label: string }>
+  rows: QueueItem[]
+  total_row_count: number
+  totals: NonNullable<QueueOverviewResponse['totals']>
+  selectedKind: string | null
+  site: string | null
+}> {
+  return evidence(page, opts, 'T-7 queue overview', async () => {
+    const unfilteredResponse = apiResponse(page, '/review-queue', url => !url.searchParams.has('kind') && !url.searchParams.has('site'))
+    await gotoScreen(page, 'T-7', {}, { config: opts.config })
+    const first = await unfilteredResponse
+    if (first.status() !== 200) throw new ProductError('API_NON_2XX', `T-7 overview HTTP ${first.status()}`)
+    const initial = await first.json() as QueueOverviewResponse
+    await page.getByTestId('t7-site-filter').waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    await page.getByTestId('t7-kind').first().waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+
+    let site: string | null = null
+    let response = first
+    let result = initial
+    if (input.siteId || input.siteName) {
+      const select = page.getByTestId('t7-site-filter')
+      let option = await select.locator('option').evaluateAll((nodes, target) => {
+        const match = nodes.find(node => (target.siteName && node.textContent?.includes(target.siteName)) || (target.siteId && node.getAttribute('value') === target.siteId))
+        return match?.getAttribute('value') ?? null
+      }, { siteId: input.siteId, siteName: input.siteName })
+      if (!option) {
+        await page.waitForFunction(({ siteId, siteName }) => [...document.querySelectorAll('[data-testid="t7-site-filter"] option')]
+          .some(item => (!!siteName && item.textContent?.includes(siteName)) || item.getAttribute('value') === siteId),
+        { siteId: input.siteId, siteName: input.siteName }, { timeout: opts.config?.timeoutMs ?? 15_000 })
+        option = await select.locator('option').evaluateAll((nodes, target) => {
+          const match = nodes.find(node => (target.siteName && node.textContent?.includes(target.siteName)) || (target.siteId && node.getAttribute('value') === target.siteId))
+          return match?.getAttribute('value') ?? null
+        }, { siteId: input.siteId, siteName: input.siteName })
+      }
+      if (!option) throw new HarnessError('SELECTOR_NOT_FOUND', `T-7 site ${input.siteName ?? input.siteId} absent`)
+      site = option
+      const filteredResponse = apiResponse(page, '/review-queue', url => url.searchParams.get('site') === option)
+      await select.selectOption(option)
+      response = await filteredResponse
+      if (response.status() !== 200) throw new ProductError('API_NON_2XX', `T-7 site overview HTTP ${response.status()}`)
+      result = await response.json() as QueueOverviewResponse
+    }
+
+    const kinds = result.kinds ?? initial.kinds ?? []
+    const uiKinds = await page.getByTestId('t7-kind').evaluateAll(nodes => nodes.map(node => ({
+      kind: (node as HTMLElement).dataset.rowKey ?? '',
+      label: (node as HTMLElement).innerText.replace(/\s+/g, ' ').trim(),
+    })))
+    const collected = await collectQueuePages(page, response, result, site)
+    const selectedKind = response.url() ? new URL(response.url()).searchParams.get('kind') : null
+    return {
+      kinds,
+      uiKinds,
+      rows: collected.rows,
+      total_row_count: Number(result.total_row_count ?? collected.rows.length),
+      totals: result.totals ?? {},
+      selectedKind,
+      site,
+    }
+  })
 }
 
 export async function listQueueByKind(page: ActionPage, input: { kind: string; siteCode?: string; siteName?: string }, opts: ActionOptions = {}): Promise<{ rows: QueueItem[]; kinds: unknown[]; site: string | null }> {

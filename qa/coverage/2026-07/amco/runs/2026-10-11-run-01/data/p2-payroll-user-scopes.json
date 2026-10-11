@@ -1,0 +1,14 @@
+{
+  "database": "tajwal_qa_amco_202607",
+  "actor": "U-152",
+  "owner": "U-104 Payroll Accountant",
+  "valid_from": "2026-07-01",
+  "existing": {
+    "legal_entity": 0,
+    "site": 0
+  },
+  "readback": {
+    "legal_entity": 1,
+    "site": 1
+  }
+}

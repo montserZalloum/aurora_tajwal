@@ -1,0 +1,1745 @@
+{
+  "actor": "U-140 project_manager",
+  "initialOpenCount": 91,
+  "resolution": "acknowledged",
+  "resolutionOperations": 91,
+  "classification": "expected_from_synthetic_source_gap",
+  "classificationReason": "The workbook supplies hours only on written attendance days; blank cells do not define absences, hire/termination status, or roster coverage. The synthetic import therefore has no punch noise, but the monthly classifier compares sparse recorded hours against the fixed 26×8 h roster and raises monthly roster_mismatch items. Acknowledgement records review without changing attendance or payroll quantities.",
+  "evidencePatternCounts": {
+    "0→748800": 90,
+    "882000→748800": 1
+  },
+  "readbackCount": 91,
+  "remainingOpenCount": 0,
+  "items": [
+    {
+      "id": "01M4NBP4AF0PEFQEK3E5FBG4JB",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBHJ4ZZH3S4QKNM2CQYK3A"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A08"
+    },
+    {
+      "id": "01M4NBP4AF0RXZWBBCNK3WDKWE",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBJ2JF59NHCZKTT9Q3VA90"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A22"
+    },
+    {
+      "id": "01M4NBP4AF17RN6J5SK0PH8V1H",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBJBVXZ4FXDBDMPNHPTDGX"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A30"
+    },
+    {
+      "id": "01M4NBP4AF2MPA9NZWT3GBQNKE",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBJD2EZDB7YW4WRF8MRK9A"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A31"
+    },
+    {
+      "id": "01M4NBP4AF4CFV5115YGB03N92",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBHEMF7QVTM7HTAR16SYGR"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A05"
+    },
+    {
+      "id": "01M4NBP4AF5B1K261JHK0EX2FD",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBHTAYTYHWPF678J8K0P8J"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A15"
+    },
+    {
+      "id": "01M4NBP4AF5GBCQPNBR22T7AFX",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBJ89T7ARMZ3N1C18A5C9Z"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A27"
+    },
+    {
+      "id": "01M4NBP4AF5JR5M0CR7FZXA9SV",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBJRSV5GTMT6K4M90VT83J"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A41"
+    },
+    {
+      "id": "01M4NBP4AF8Q4SJJMCYQ32HJ72",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBHWNZGYKMK1M44TMH5HWD"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A17"
+    },
+    {
+      "id": "01M4NBP4AF8YXZ26NR06Y0E5B1",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBJSYZWX2EWVYQ8ZXHKEH6"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A42"
+    },
+    {
+      "id": "01M4NBP4AFAMW6N8615F3H882J",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBJW8A4T2BA7RJZ9BX3KK4"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A44"
+    },
+    {
+      "id": "01M4NBP4AFBMHZJECKFA0P7WWV",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBJHRX4S34BZ7XFP3GHR2X"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A35"
+    },
+    {
+      "id": "01M4NBP4AFCBAXVVBXQGYH19W1",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBJ3RH92VRC35JTMJGD8ET"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A23"
+    },
+    {
+      "id": "01M4NBP4AFDGH2MNCJGR7S06VM",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBHFT1SNZFQHGGDBTPPB5C"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A06"
+    },
+    {
+      "id": "01M4NBP4AFDQHR2NQ612G4KB7W",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBHCC1H3R9BG22M0NJ2TMA"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A03"
+    },
+    {
+      "id": "01M4NBP4AFDWS3A50YZW675ZD7",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBHR007RWWTGW1B9C4DC47"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A13"
+    },
+    {
+      "id": "01M4NBP4AFFR54AZTNAR2AG930",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBJANAVDADW14JA1WETQVR"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A29"
+    },
+    {
+      "id": "01M4NBP4AFGHHPCCQ5SZ61KPDG",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBJJYV30QHM014DBX529QQ"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A36"
+    },
+    {
+      "id": "01M4NBP4AFH5GZJF1M7Z1HGB6Y",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBHVGGB921EDB2NS305TNE"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A16"
+    },
+    {
+      "id": "01M4NBP4AFHECZVACAN26HKMEX",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBHXW0K43YQC6RQC9MXGRD"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A18"
+    },
+    {
+      "id": "01M4NBP4AFHKNP6RPYX3Y7JSXK",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBHPSZVGS77F57J85Q9JHY"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A12"
+    },
+    {
+      "id": "01M4NBP4AFJWJ8FHP99ZRA9CF7",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBHA030G7GD56WGVT7HKEX"
+      },
+      "evidence": {
+        "actual_seconds": 882000,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 133200,
+        "deviation_vs_declared": null
+      },
+      "alias": "A01"
+    },
+    {
+      "id": "01M4NBP4AFK3PE1Y4Q6CPJGXJ6",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBJPFDHM4NFC77D61K3307"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A39"
+    },
+    {
+      "id": "01M4NBP4AFKE2SHGXWJ8DC770H",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBHZ1FVYNSDKQSXJ5EFQXA"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A19"
+    },
+    {
+      "id": "01M4NBP4AFM9S3EMZKAD2FYY9Z",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBJ4SK18FYRW403W2FM1XS"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A24"
+    },
+    {
+      "id": "01M4NBP4AFPBH1QP130X605FAF",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBJGJYXZ9XQZMGZP999WM5"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A34"
+    },
+    {
+      "id": "01M4NBP4AFPDP1CV0YN3MMGA08",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBJM4HMQJG2A50S7PQ0VXR"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A37"
+    },
+    {
+      "id": "01M4NBP4AFQ4HVXSXQ7WGNSM23",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBJ73VCMRBBC4D3GJ991EP"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A26"
+    },
+    {
+      "id": "01M4NBP4AFQ9XF7RX0ZH1Y4BTB",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBJFDD52WVTYDM6D6AXR95"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A33"
+    },
+    {
+      "id": "01M4NBP4AFR5RN3MHTV9V5YR9W",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBHS5ESVGR4QVMZ9W8Z9GA"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A14"
+    },
+    {
+      "id": "01M4NBP4AFT5XJCZYS40HSDATF",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBJE7ZDB5Q5CQKR5NKN0AT"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A32"
+    },
+    {
+      "id": "01M4NBP4AFTVHMH4RJ0HCPCZN4",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBJ9FYDGESEJRMJQDH06RH"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A28"
+    },
+    {
+      "id": "01M4NBP4AFYWR6K8CFE0Y9C3NR",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBJV2V3GC6NYPR99DG7Y1M"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A43"
+    },
+    {
+      "id": "01M4NBP4AFZHEH700HSJ4V0Z0J",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBJNAE084BNZT7J2BFSNAQ"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A38"
+    },
+    {
+      "id": "01M4NBP4AG362K53VJNWH1HBR2",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBJXDW91DWKTD05Y3CKG9B"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A45"
+    },
+    {
+      "id": "01M4NBP4AGJA2QGH2S9SGJ6HTQ",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBJYK9YAAJ6QAD679HE7K8"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A46"
+    },
+    {
+      "id": "01M4NBP4AGSXDWMDGSFMVQH28M",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBK39BEETWSFJYMFGY0R8F"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A50"
+    },
+    {
+      "id": "01M4NBP4AGY4K73T14BVKSCC7M",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBK23T3FE4XSN09SD452Y4"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A49"
+    },
+    {
+      "id": "01M4NBP4AGYP1ABEKW8S8XVCBS",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBJZRAAMRTW10HGPJH5TFJ"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A47"
+    },
+    {
+      "id": "01M4NBP4AGZNMHZMXNX91K0NH0",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NBK0YBREMSTH98MVB0F3GM"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A48"
+    },
+    {
+      "id": "01M4NCA0FG14QVCQRSJB5310YH",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBHB6H8YP0SA0TS3C818JF"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A02"
+    },
+    {
+      "id": "01M4NCA0FG23072C0APZCMDMHN",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBHKAH2ZFJXB2R5FKB5H1V"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A09"
+    },
+    {
+      "id": "01M4NCA0FG2DJH20E2MAWP1N28",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBHDHK09PMJAQ4KRP979WQ"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A04"
+    },
+    {
+      "id": "01M4NCA0FG6FEAGJESZFKQAJX4",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBHS5ESVGR4QVMZ9W8Z9GA"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A14"
+    },
+    {
+      "id": "01M4NCA0FGCJSZF836B7RJNB85",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBHA030G7GD56WGVT7HKEX"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A01"
+    },
+    {
+      "id": "01M4NCA0FGERC8SGH6ZQEQ71Q5",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBHCC1H3R9BG22M0NJ2TMA"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A03"
+    },
+    {
+      "id": "01M4NCA0FGJA7WGDN9C55NXAYP",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBHPSZVGS77F57J85Q9JHY"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A12"
+    },
+    {
+      "id": "01M4NCA0FGN4FPKAFCEEAH9P8W",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBHR007RWWTGW1B9C4DC47"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A13"
+    },
+    {
+      "id": "01M4NCA0FGN607485274C36TGZ",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBHMFF9GRBZKDNPP994T6H"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A10"
+    },
+    {
+      "id": "01M4NCA0FGN8NGBJ0WTQXCDCJE",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBHJ4ZZH3S4QKNM2CQYK3A"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A08"
+    },
+    {
+      "id": "01M4NCA0FGQGQA6ATYB2HRTF2B",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBHFT1SNZFQHGGDBTPPB5C"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A06"
+    },
+    {
+      "id": "01M4NCA0FGSYE3PH965J0RQT90",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBHEMF7QVTM7HTAR16SYGR"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A05"
+    },
+    {
+      "id": "01M4NCA0FGYB0SW07X7BXA8SZX",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBHGZF1MQXT9JPF26SMJTJ"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A07"
+    },
+    {
+      "id": "01M4NCA0FGZ95V72WKFVAJXW6X",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBHNKXVP4QPHSWRDNF5X3N"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A11"
+    },
+    {
+      "id": "01M4NCA0FH2ZR2R161CJA39035",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBHXW0K43YQC6RQC9MXGRD"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A18"
+    },
+    {
+      "id": "01M4NCA0FH5265DK8W0HHFRY7D",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJBVXZ4FXDBDMPNHPTDGX"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A30"
+    },
+    {
+      "id": "01M4NCA0FH5KV8Z5Q2Y3SA8NYQ",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJQMEYDFF7QM6WA5GBFGC"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A40"
+    },
+    {
+      "id": "01M4NCA0FH5NW6HDPCSZ97JPTW",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJ9FYDGESEJRMJQDH06RH"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A28"
+    },
+    {
+      "id": "01M4NCA0FH6X0XF3SKXK2T83EK",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJD2EZDB7YW4WRF8MRK9A"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A31"
+    },
+    {
+      "id": "01M4NCA0FH7D9JC06M7WB5ENVG",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJE7ZDB5Q5CQKR5NKN0AT"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A32"
+    },
+    {
+      "id": "01M4NCA0FH8J026903CWXPRAJX",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBHVGGB921EDB2NS305TNE"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A16"
+    },
+    {
+      "id": "01M4NCA0FH8QTFA3X274W7TC9D",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJ3RH92VRC35JTMJGD8ET"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A23"
+    },
+    {
+      "id": "01M4NCA0FH9KPZ1XND435CHMDF",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJFDD52WVTYDM6D6AXR95"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A33"
+    },
+    {
+      "id": "01M4NCA0FHAADDWPG4Q5HX74DY",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBK23T3FE4XSN09SD452Y4"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A49"
+    },
+    {
+      "id": "01M4NCA0FHDWCQEBSNF8W614D3",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJ89T7ARMZ3N1C18A5C9Z"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A27"
+    },
+    {
+      "id": "01M4NCA0FHDXKZKW20Q49KQRW1",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJ1CFR2QSAHCHH4C20T90"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A21"
+    },
+    {
+      "id": "01M4NCA0FHE05JW0G1HREJ0MWQ",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJXDW91DWKTD05Y3CKG9B"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A45"
+    },
+    {
+      "id": "01M4NCA0FHEWB02JK9FZNB40XA",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBHWNZGYKMK1M44TMH5HWD"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A17"
+    },
+    {
+      "id": "01M4NCA0FHFQEA316SQYBD46GN",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBK0YBREMSTH98MVB0F3GM"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A48"
+    },
+    {
+      "id": "01M4NCA0FHGFQ7NSS5JFHPRB5Q",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJRSV5GTMT6K4M90VT83J"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A41"
+    },
+    {
+      "id": "01M4NCA0FHGG7ZDBVR8CC6HGQG",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJ5YM6JVAFWE15XP689A9"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A25"
+    },
+    {
+      "id": "01M4NCA0FHHSBSZB44E08VSRAX",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJPFDHM4NFC77D61K3307"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A39"
+    },
+    {
+      "id": "01M4NCA0FHJ3RQ0JTC9HNSZ1TF",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJJYV30QHM014DBX529QQ"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A36"
+    },
+    {
+      "id": "01M4NCA0FHJGZS393PBA21NB2S",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBHTAYTYHWPF678J8K0P8J"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A15"
+    },
+    {
+      "id": "01M4NCA0FHKE813EZF7WRHE68V",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBK4FAVKP8VW8NKVWCRGZM"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A51"
+    },
+    {
+      "id": "01M4NCA0FHKQTRR4VA8MWKW0QZ",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJANAVDADW14JA1WETQVR"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A29"
+    },
+    {
+      "id": "01M4NCA0FHPENHXM1CAJJ46DHG",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJZRAAMRTW10HGPJH5TFJ"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A47"
+    },
+    {
+      "id": "01M4NCA0FHR0S6C369T5JD5QKY",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJM4HMQJG2A50S7PQ0VXR"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A37"
+    },
+    {
+      "id": "01M4NCA0FHREXRF33DQF78NB48",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJ73VCMRBBC4D3GJ991EP"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A26"
+    },
+    {
+      "id": "01M4NCA0FHRVF6T4927EZC7REK",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJ06Z4W72XNV0RPJME76Z"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A20"
+    },
+    {
+      "id": "01M4NCA0FHSGDQ24R6A9R4BYMA",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJ2JF59NHCZKTT9Q3VA90"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A22"
+    },
+    {
+      "id": "01M4NCA0FHT3HXHBJFWTSNYN33",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJNAE084BNZT7J2BFSNAQ"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A38"
+    },
+    {
+      "id": "01M4NCA0FHTPPB5JS239PCJ7XK",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJGJYXZ9XQZMGZP999WM5"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A34"
+    },
+    {
+      "id": "01M4NCA0FHV59JXZKXV971BEGY",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJSYZWX2EWVYQ8ZXHKEH6"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A42"
+    },
+    {
+      "id": "01M4NCA0FHVBP0TFAMNGMPWXRR",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJW8A4T2BA7RJZ9BX3KK4"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A44"
+    },
+    {
+      "id": "01M4NCA0FHXFVQKSKEZC5Y74T1",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBK39BEETWSFJYMFGY0R8F"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A50"
+    },
+    {
+      "id": "01M4NCA0FHXKNH1QN45V05J7WS",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBHZ1FVYNSDKQSXJ5EFQXA"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A19"
+    },
+    {
+      "id": "01M4NCA0FHYYJ5GDSXPE70X4W8",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJV2V3GC6NYPR99DG7Y1M"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A43"
+    },
+    {
+      "id": "01M4NCA0FHZDV433Z3DM94X7J9",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJ4SK18FYRW403W2FM1XS"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A24"
+    },
+    {
+      "id": "01M4NCA0FHZFKNWVNFZAV7Z2M8",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJHRX4S34BZ7XFP3GHR2X"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A35"
+    },
+    {
+      "id": "01M4NCA0FHZZFZ5QMFHTGM322W",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-09",
+        "employment_contract_id": "01M4NBJYK9YAAJ6QAD679HE7K8"
+      },
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A46"
+    }
+  ]
+}

@@ -23,6 +23,7 @@ import * as p12 from './p12.js'
 import * as t6 from './t6.js'
 import * as t5 from './t5.js'
 import * as a9 from './a9.js'
+import * as a10 from './a10.js'
 import * as a8 from './a8.js'
 import * as a11 from './a11.js'
 import * as a1 from './a1.js'
@@ -36,11 +37,13 @@ import * as a12 from './a12.js'
 import * as a13 from './a13.js'
 import * as a18 from './a18.js'
 import * as a15 from './a15.js'
+import * as a17 from './a17.js'
 import * as a21 from './a21.js'
 import * as t7 from './t7.js'
 import * as t2 from './t2.js'
 import * as t1 from './t1.js'
 import * as t3 from './t3.js'
+import * as c1 from './c1.js'
 
 const onlyAt = process.argv.indexOf('--only')
 const only = onlyAt >= 0 ? process.argv[onlyAt + 1] : undefined
@@ -72,7 +75,7 @@ if (!config.expectedDb?.startsWith('tajwal_qa_')) throw new HarnessError('CONFIG
 const health = await fetch(`${config.appUrl}/api/health`)
 if (!health.ok || health.headers.get('x-qa-upstream-port') !== String(config.apiPort)) throw new HarnessError('CONFIGURATION', 'QA app proxy is not connected to the configured API.')
 const approvalRoutingTokens = new Set(['a1', 'a2', 'a13', 'a14', 'n1', 't2', 't2-manual', 't2-u4-refusal', 't2-route-probe', 't16', 'c1', 'p11', 'p2', 'b1', 'b2', 't8'])
-const fixRetestActionTokens = new Set(['a7-read', 'e9-read', 'p5-read', 'p12-readiness', 't2-readiness-links', 't2-grid-cell', 't2-immutable', 't2-manual-immutable', 't16-inbox-read', 'e4-map-scope', 't7-paired-fails-closed', 't7-deep-link'])
+const fixRetestActionTokens = new Set(['a7-read', 'e9-read', 'p5-read', 'p12-readiness', 't2-readiness-links', 't2-grid-cell', 't2-immutable', 't2-manual-immutable', 't16-inbox-read', 'e4-map-scope', 'e4-map-raw-badge', 't7-queue-overview', 't7-paired-fails-closed', 't7-deep-link'])
 const ocS2ActionTokens = new Set(['t2-out-of-roster', 't16-returned-segment-edit'])
 if (only && ocS2ActionTokens.has(only)) {
   const { runOcS2ActionSmoke } = await import('./smoke-oc-s2.js')
@@ -86,7 +89,7 @@ if (only === 'b2-cancel-draft') {
 }
 if (only && fixRetestActionTokens.has(only)) {
   const { runFixRetestActionSmoke } = await import('./smoke-fix-retest.js')
-  await runFixRetestActionSmoke(only as 'a7-read' | 'e9-read' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 't7-paired-fails-closed' | 't7-deep-link')
+  await runFixRetestActionSmoke(only as 'a7-read' | 'e9-read' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 'e4-map-raw-badge' | 't7-queue-overview' | 't7-paired-fails-closed' | 't7-deep-link')
   process.exit(0)
 }
 if (only && approvalRoutingTokens.has(only)) {
@@ -95,7 +98,7 @@ if (only && approvalRoutingTokens.has(only)) {
   process.exit(0)
 }
 
-const needsLegacyFixture = !only || !['a1', 'a1-successor', 'a2', 'a3-work-package', 'a4', 'a4-grade-picker', 'a5', 'a6', 'a6-negative-category', 'a7-create', 'a7-create-scheduled-type', 'e2-hire-date', 'a8', 'a9', 'a11', 'a12', 'a13', 'a15', 'a18-invite', 'a21', 'b1-e12-jul29', 'b2-e20-unpaired', 'b5-c16-p7', 'e3-primary', 'e3-work-package', 'e7', 'p2-freeze', 'p3', 'p7-add', 'p10', 'p11-reopen', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't1-out-of-roster', 't2-suggestion', 't3-segments', 't6-conflict-resolution'].includes(only)
+const needsLegacyFixture = !only || !['a1', 'a1-successor', 'a2', 'a3-work-package', 'a4', 'a4-grade-picker', 'a5', 'a6', 'a6-negative-category', 'a7-create', 'a7-create-scheduled-type', 'e2-hire-date', 'a8', 'a9', 'a9-fork', 'a9-activation-preview', 'a10-array-parameters', 'a10-scalar-array-refusal', 'a11', 'a12', 'a13', 'a15', 'a17-department-period', 'a18-invite', 'a21', 'b1-e12-jul29', 'b2-e20-unpaired', 'b5-c16-p7', 'e3-primary', 'e3-work-package', 'e3-contract-form', 'e3-first-day-package', 'e7', 'e7-name', 'p2-freeze', 'p3', 'p7-add', 'p10', 'p11-reopen', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't1-out-of-roster', 't2-amco-department-code', 'c1-amco-pending-read', 't2-suggestion', 't3-segments', 't6-conflict-resolution'].includes(only)
 const aliasSql = `WITH alias_src AS (
  SELECT DISTINCT CASE d.code WHEN 'CEM-D04' THEN 'A' WHEN 'CEM-D03' THEN 'B' WHEN 'CEM-D02' THEN 'C' END prefix, s.person_id
  FROM payslip s JOIN payroll_run r ON r.id=s.payroll_run_id JOIN accounting_period ap ON ap.id=r.accounting_period_id
@@ -744,6 +747,157 @@ const cases: Record<string, () => Promise<void>> = {
       if (preview.allowed || !preview.confirmDisabled || !preview.message.includes('مقفل')) throw new Error('A-9 did not refuse the July backdate through its UI preview')
     } finally { await closeContext(authorContext) }
   },
+  'a9-fork': async () => {
+    const sourceRuleSetId = readonlyQuery(
+      `SELECT id FROM rule_set WHERE kind='system' AND status='active' ORDER BY version DESC LIMIT 1`,
+      { name: 'amco-a9-active-system-source', config },
+    ).result.trim()
+    if (!sourceRuleSetId) throw new HarnessError('CONFIGURATION', 'A-9 fork smoke could not identify the active system rule set.')
+    const priorPath = path.join(config.runDir, 'data/billing-rule-set.json')
+    let forkId = ''
+    if (existsSync(priorPath)) {
+      try {
+        const prior = JSON.parse(readFileSync(priorPath, 'utf8')) as { ruleSetId?: string }
+        if (prior.ruleSetId) {
+          const stillDraft = Number(readonlyQuery(
+            `SELECT count(*) FROM rule_set WHERE id='${prior.ruleSetId}' AND kind='system' AND status='draft' AND forked_from_id='${sourceRuleSetId}'`,
+            { name: 'amco-a9-fork-prior-readback', config },
+          ).result.trim())
+          if (stillDraft === 1) forkId = prior.ruleSetId
+        }
+      } catch { /* A partial prior output is replaced after a successful UI read-back. */ }
+    }
+    if (!forkId) {
+      const sourceName = readonlyQuery(`SELECT name FROM rule_set WHERE id='${sourceRuleSetId}'`, { name: 'amco-a9-source-name', config }).result.trim()
+      const created = await a9.forkRuleSet(page, { ruleSet: sourceName }, { config, evidence: 'shot', evidenceKey: 'amco-a9-rule-set-fork' })
+      if (created.status < 200 || created.status >= 300) throw new Error(`A-9 fork smoke returned HTTP ${created.status}`)
+      forkId = readonlyQuery(
+        `SELECT id FROM rule_set WHERE kind='system' AND status='draft' AND forked_from_id='${sourceRuleSetId}' ORDER BY created_at DESC LIMIT 1`,
+        { name: 'amco-a9-fork-created-readback', config },
+      ).result.trim()
+    }
+    const readback = JSON.parse(readonlyQuery(
+      `SELECT json_build_object('id', id, 'name', name, 'status', status, 'forkedFromId', forked_from_id)::text FROM rule_set WHERE id='${forkId}'`,
+      { name: 'amco-a9-fork-final-readback', config },
+    ).result.trim()) as { id: string; name: string; status: string; forkedFromId: string }
+    if (readback.status !== 'draft' || readback.forkedFromId !== sourceRuleSetId) throw new Error(`A-9 fork read-back failed: ${JSON.stringify(readback)}`)
+    writeFileSync(priorPath, `${JSON.stringify({ actor: 'U-104', action: 'a9.forkRuleSet', sourceRuleSetId, ...readback }, null, 2)}\n`, { mode: 0o600 })
+  },
+  'a9-activation-preview': async () => {
+    const ruleSetPath = path.join(config.runDir, 'data/billing-rule-set.json')
+    if (!existsSync(ruleSetPath)) throw new HarnessError('CONFIGURATION', 'A-9 activation-preview smoke requires the A-9 fork smoke output.')
+    const ruleSetId = String((JSON.parse(readFileSync(ruleSetPath, 'utf8')) as { id?: string }).id ?? '')
+    const owner = await createContext(browser, { config, userId: 'U-140' })
+    try {
+      const page = await loginAs(owner, 'U-140', config)
+      const preview = await a9.previewActivation(page, {
+        ruleSet: ruleSetId, ruleSetId, effectiveFrom: '2026-07-01', reason: 'A-9 preview smoke; no activation is confirmed',
+      }, { config, evidence: 'shot', evidenceKey: 'amco-a9-activation-preview-smoke' })
+      if (!preview.allowed || preview.confirmDisabled) throw new Error(`A-9 allowed backdate preview was not confirmable after its reason was supplied: ${JSON.stringify(preview)}`)
+      writeFileSync(path.join(config.runDir, 'data/action-smoke-a9-activation-preview.json'), `${JSON.stringify({ actor: 'U-140', action: 'a9.previewActivation', ruleSetId, preview }, null, 2)}\n`, { mode: 0o600 })
+    } finally { await closeContext(owner) }
+  },
+  'a10-array-parameters': async () => {
+    const ruleSetPath = path.join(config.runDir, 'data/billing-rule-set.json')
+    if (!existsSync(ruleSetPath)) throw new HarnessError('CONFIGURATION', 'A-10 array smoke requires the A-9 fork smoke output in data/billing-rule-set.json.')
+    const ruleSetId = String((JSON.parse(readFileSync(ruleSetPath, 'utf8')) as { id?: string; ruleSetId?: string }).id
+      ?? (JSON.parse(readFileSync(ruleSetPath, 'utf8')) as { ruleSetId?: string }).ruleSetId ?? '')
+    if (!ruleSetId) throw new HarnessError('CONFIGURATION', 'A-10 array smoke could not identify the forked rule set.')
+    const contractCode = requiredSmokeEnv('TAJWAL_E2E_A10_CONTRACT_CODE')
+    const notes = 'AMCO-UI stage 2 reusable A-10 array editor smoke'
+    const priorRaw = readonlyQuery(
+      `SELECT json_build_object('id', id, 'parameters', parameters)::text FROM rule WHERE rule_set_id='${ruleSetId}' AND kind='classification_source' AND notes='${notes}' AND archived_at IS NULL`,
+      { name: 'amco-a10-array-smoke-existing', config },
+    ).result.trim()
+    if (!priorRaw) {
+      const created = await a10.createRule(page, {
+        kind: 'classification_source',
+        template: 'default · v3',
+        ruleSetId,
+        priority: 20,
+        targeting: { attribute: 'commercial_contract', operator: 'eq', value: contractCode },
+        parameters: {
+          enabled: true,
+          source: 'checkout_threshold',
+          standard_day_hours: '10',
+          checkout_bands: [{ at: '19:00', ot_hours: '2' }, { at: '20:00', ot_hours: '3' }],
+          night_bands: [{ from: '20:00', to: '07:00', ot_hours: '2' }, { from: '20:00', to: '08:00', ot_hours: '3' }],
+          regular_hours: '8',
+          calendar_base: 'roster_comparison',
+          date_overrides: [],
+          partial_hour_unit: '0.1',
+          time_parsing: 'hh:mm',
+        },
+        notes,
+      }, { config, evidence: 'shot', evidenceKey: 'amco-a10-object-array-smoke' })
+      if (created.status < 200 || created.status >= 300) throw new Error(`A-10 array editor smoke returned HTTP ${created.status}`)
+    }
+    const readbackRaw = readonlyQuery(
+      `SELECT json_build_object('id', id, 'parameters', parameters, 'targeting', targeting)::text FROM rule WHERE rule_set_id='${ruleSetId}' AND kind='classification_source' AND notes='${notes}' AND archived_at IS NULL`,
+      { name: 'amco-a10-array-smoke-readback', config },
+    ).result.trim()
+    const readback = JSON.parse(readbackRaw) as { id: string; parameters: Record<string, unknown>; targeting: unknown }
+    const checkout = readback.parameters.checkout_bands as Array<Record<string, string>>
+    const night = readback.parameters.night_bands as Array<Record<string, string>>
+    if (!readback.id || checkout?.length !== 2 || checkout[0]?.at !== '19:00' || checkout[0]?.ot_hours !== '2'
+      || checkout[1]?.at !== '20:00' || checkout[1]?.ot_hours !== '3'
+      || night?.length !== 2 || night[0]?.from !== '20:00' || night[0]?.to !== '07:00' || night[0]?.ot_hours !== '2'
+      || night[1]?.from !== '20:00' || night[1]?.to !== '08:00' || night[1]?.ot_hours !== '3'
+      || readback.parameters.regular_hours !== '8' || readback.parameters.time_parsing !== 'hh:mm') {
+      throw new Error(`A-10 object-array parameters failed read-back: ${JSON.stringify(readback)}`)
+    }
+    const evidence = { actor: 'U-104', action: 'a10.createRule', ruleSetId, contractCode, ruleId: readback.id, parameters: readback.parameters, targeting: readback.targeting }
+    writeFileSync(path.join(config.runDir, 'data/action-smoke-a10-array-parameters.json'), `${JSON.stringify(evidence, null, 2)}\n`, { mode: 0o600 })
+  },
+  'a10-scalar-array-refusal': async () => {
+    const ruleSetPath = path.join(config.runDir, 'data/billing-rule-set.json')
+    if (!existsSync(ruleSetPath)) throw new HarnessError('CONFIGURATION', 'A-10 scalar-array refusal smoke requires the A-9 fork smoke output.')
+    const fork = JSON.parse(readFileSync(ruleSetPath, 'utf8')) as { id?: string; ruleSetId?: string }
+    const ruleSetId = String(fork.id ?? fork.ruleSetId ?? '')
+    const contractCode = requiredSmokeEnv('TAJWAL_E2E_A10_CONTRACT_CODE')
+    const notes = 'AMCO-UI stage 2 scalar-array UI refusal smoke'
+    const priorCount = Number(readonlyQuery(
+      `SELECT count(*) FROM rule WHERE rule_set_id='${ruleSetId}' AND kind='classification_source' AND notes='${notes}' AND archived_at IS NULL`,
+      { name: 'amco-a10-weekday-refusal-precheck', config },
+    ).result.trim())
+    if (priorCount) throw new Error('The scalar-array refusal probe unexpectedly persisted a rule on a prior attempt.')
+    let refusal: ProductError | undefined
+    try {
+      await a10.createRule(page, {
+        kind: 'classification_source',
+        template: 'default · v3',
+        ruleSetId,
+        priority: 30,
+        targeting: { attribute: 'commercial_contract', operator: 'eq', value: contractCode },
+        parameters: {
+          enabled: true,
+          source: 'checkout_threshold',
+          standard_day_hours: '10',
+          checkout_bands: [{ at: '19:00', ot_hours: '2' }, { at: '20:00', ot_hours: '3' }],
+          night_bands: [{ from: '20:00', to: '07:00', ot_hours: '2' }, { from: '20:00', to: '08:00', ot_hours: '3' }],
+          regular_hours: '8',
+          calendar_base: 'roster_comparison',
+          date_overrides: [],
+          partial_hour_unit: '0.1',
+          time_parsing: 'hh:mm',
+          weekday_as_holiday: [5],
+        },
+        notes,
+      }, { config, evidence: 'shot', evidenceKey: 'amco-a10-weekday-array-refusal' })
+    } catch (error) {
+      if (!(error instanceof ProductError) || error.kind !== 'API_NON_2XX') throw error
+      refusal = error
+    }
+    if (!refusal || !refusal.status || refusal.status < 400) throw new Error('A-10 accepted the scalar-array probe; expected the API schema refusal to be visible.')
+    const formValue = await page.locator('[name="parameters.weekday_as_holiday"]').inputValue().catch(() => '')
+    const persisted = Number(readonlyQuery(
+      `SELECT count(*) FROM rule WHERE rule_set_id='${ruleSetId}' AND kind='classification_source' AND notes='${notes}' AND archived_at IS NULL`,
+      { name: 'amco-a10-weekday-refusal-readback', config },
+    ).result.trim())
+    if (persisted !== 0) throw new Error(`A-10 refusal probe unexpectedly persisted ${persisted} rule(s).`)
+    const evidence = { actor: 'U-104', action: 'a10.createRule expected refusal', ruleSetId, contractCode, inputValue: formValue, status: refusal.status, payload: refusal.payload, persistedRules: persisted, classification: 'product' }
+    writeFileSync(path.join(config.runDir, 'data/a10-weekday-scalar-array-ui-refusal.json'), `${JSON.stringify(evidence, null, 2)}\n`, { mode: 0o600 })
+  },
   a12: async () => {
     const admin = await createContext(browser, { config, userId: 'U-152' })
     try { await a12.readCompleteness(await loginAs(admin, 'U-152', config), {}, { config }) }
@@ -830,6 +984,99 @@ const cases: Record<string, () => Promise<void>> = {
       if (!rows.some(row => Object.values(row).some(value => value.includes(serial)))) throw new Error('A-15 device UI read-back failed')
     }
     finally { await closeContext(admin) }
+  },
+  'a17-department-period': async () => {
+    const actorLogin = process.env.TAJWAL_E2E_A17_ACTOR_LOGIN?.trim() || 'U-152'
+    const siteName = requiredSmokeEnv('TAJWAL_E2E_A17_SITE_NAME')
+    const departmentName = requiredSmokeEnv('TAJWAL_E2E_A17_DEPARTMENT_NAME')
+    const fromDate = requiredSmokeEnv('TAJWAL_E2E_A17_FROM_DATE', /^\d{4}-\d{2}-\d{2}$/)
+    const toDate = requiredSmokeEnv('TAJWAL_E2E_A17_TO_DATE', /^\d{4}-\d{2}-\d{2}$/)
+    const hoursCeiling = requiredSmokeEnv('TAJWAL_E2E_A17_HOURS_CEILING', /^\d+(?:\.\d{1,2})?$/)
+    const reasonCode = requiredSmokeEnv('TAJWAL_E2E_A17_REASON_CODE', /^[A-Za-z0-9_-]+$/)
+    const reasonText = requiredSmokeEnv('TAJWAL_E2E_A17_REASON_TEXT')
+    const requesterLogin = requiredSmokeEnv('TAJWAL_E2E_A17_REQUESTER_LOGIN')
+    const note = requiredSmokeEnv('TAJWAL_E2E_A17_NOTE')
+    const attachmentPath = requiredSmokeEnv('TAJWAL_E2E_A17_ATTACHMENT_PATH')
+    const sqlText = (value: string) => value.replaceAll("'", "''")
+    const requesterId = readonlyQuery(
+      `SELECT id FROM user_account WHERE login='${sqlText(requesterLogin)}' AND status='active' ORDER BY id LIMIT 1`,
+      { name: 'smoke-a17-requester-id', config },
+    ).result.trim()
+    if (!requesterId) throw new HarnessError('CONFIGURATION', `A-17 requester ${requesterLogin} is not an active staff account.`)
+
+    const existingRaw = readonlyQuery(
+      `SELECT json_build_object('id', oa.id, 'scope_kind', oa.scope_kind, 'scope_ref', oa.scope_ref,
+                'from_date', oa.from_date::text, 'to_date', oa.to_date::text,
+                'hours_ceiling', oa.hours_ceiling::text, 'status', oa.status,
+                'department_code', d.code, 'site_code', s.code,
+                'requested_by_login', requester.login, 'authorised_by_login', authoriser.login,
+                'has_document', oa.document_key IS NOT NULL)
+         FROM overtime_authorization oa
+         JOIN department d ON d.id=oa.department_id
+         JOIN site s ON s.id=d.site_id
+         LEFT JOIN user_account requester ON requester.id=oa.requested_by
+         LEFT JOIN user_account authoriser ON authoriser.id=oa.authorised_by
+        WHERE oa.note='${sqlText(note)}'
+        ORDER BY oa.authorised_at DESC LIMIT 1`,
+      { name: 'smoke-a17-existing-department-period', config },
+    ).result.trim()
+    let authorizationId = ''
+    let createdStatus = 'existing'
+    const admin = await createContext(browser, { config, userId: 'U-152' })
+    try {
+      const adminPage = await loginAs(admin, 'U-152', config)
+      const reasonExists = Number(readonlyQuery(
+        `SELECT count(*) FROM reason_code WHERE domain='overtime_authorization' AND code='${sqlText(reasonCode)}' AND retired_at IS NULL`,
+        { name: 'smoke-a17-reason-code-exists', config },
+      ).result.trim())
+      if (!reasonExists) {
+        const reasonResult = await a21.addReasonCode(adminPage, {
+          domain: 'overtime_authorization', code: reasonCode, nameAr: reasonText,
+          nameEn: 'AMCO July 2026 client-countersigned overtime', requiresNote: true,
+        }, { config })
+        if (reasonResult.status < 200 || reasonResult.status >= 300) throw new Error(`A-21 overtime reason-code create returned HTTP ${reasonResult.status}.`)
+      }
+      if (existingRaw) {
+        authorizationId = String((JSON.parse(existingRaw) as Record<string, unknown>).id ?? '')
+      } else {
+        const authorizer = await createContext(browser, { config, userId: actorLogin })
+        try {
+          const authorizerPage = await loginAs(authorizer, actorLogin, config)
+          const created = await a17.createDepartmentPeriodAuthorization(authorizerPage, {
+            siteName, departmentName, fromDate, toDate, hoursCeiling, reasonText,
+            requesterId, note, attachmentPath,
+          }, { config, evidence: 'shot', evidenceKey: 'stage2-a17-department-period' })
+          if (created.status < 200 || created.status >= 300 || !created.id) throw new Error(`A-17 department-period create returned HTTP ${created.status}.`)
+          authorizationId = created.id
+          createdStatus = String(created.status)
+        } finally { await closeContext(authorizer) }
+      }
+    } finally { await closeContext(admin) }
+
+    const readbackRaw = readonlyQuery(
+      `SELECT json_build_object('id', oa.id, 'scope_kind', oa.scope_kind, 'from_date', oa.from_date::text,
+                'to_date', oa.to_date::text, 'hours_ceiling', oa.hours_ceiling::text, 'status', oa.status,
+                'department_code', d.code, 'site_code', s.code,
+                'requested_by_login', requester.login, 'authorised_by_login', authoriser.login,
+                'has_document', oa.document_key IS NOT NULL)
+         FROM overtime_authorization oa
+         JOIN department d ON d.id=oa.department_id
+         JOIN site s ON s.id=d.site_id
+         LEFT JOIN user_account requester ON requester.id=oa.requested_by
+         LEFT JOIN user_account authoriser ON authoriser.id=oa.authorised_by
+        WHERE oa.id='${sqlText(authorizationId)}'`,
+      { name: 'smoke-a17-department-period-readback', config },
+    ).result.trim()
+    if (!readbackRaw) throw new Error('A-17 department-period action did not persist a read-back row.')
+    const readback = JSON.parse(readbackRaw) as Record<string, unknown>
+    if (readback.scope_kind !== 'department_period' || readback.status !== 'authorised' || !readback.has_document
+      || readback.from_date !== fromDate || readback.to_date !== toDate || readback.requested_by_login !== requesterLogin
+      || readback.authorised_by_login !== actorLogin) {
+      throw new Error(`A-17 department-period SQL read-back mismatch: ${JSON.stringify(readback)}`)
+    }
+    const safe = { action: 'a17.createDepartmentPeriodAuthorization', actor: actorLogin, requester: requesterLogin, status: createdStatus, ...readback }
+    writeFileSync(path.join(config.runDir, 'data', 'action-smoke-a17-department-period.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
+    process.stdout.write(`PASS a17.createDepartmentPeriodAuthorization ${JSON.stringify(safe)}\n`)
   },
   a21: async () => {
     const admin = await createContext(browser, { config, userId: 'U-152' })
@@ -1211,6 +1458,60 @@ FROM person WHERE id='${C1.id}'`
     writeFileSync(path.join(config.runDir, 'data/action-smoke-e3-work-package.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
     process.stdout.write('PASS e3-work-package U-133 create and successor selectors expose the active July package through the narrow options endpoint\n')
   },
+  'e3-first-day-package': async () => {
+    const person = requiredSmokeEnv('TAJWAL_E2E_E3_PERSON')
+    const personId = requiredSmokeEnv('TAJWAL_E2E_E3_PERSON_ID', /^[A-Za-z0-9_-]+$/)
+    const contract = requiredSmokeEnv('TAJWAL_E2E_E3_CONTRACT_ID', /^[A-Za-z0-9_-]+$/)
+    const originalStart = requiredSmokeEnv('TAJWAL_E2E_E3_ORIGINAL_START', /^\d{4}-\d{2}-\d{2}$/)
+    const asOf = process.env.TAJWAL_E2E_E3_AS_OF?.trim() || originalStart
+    const beforeRaw = readonlyQuery(`SELECT json_build_object('id',id,'effective_from',effective_from::text,'effective_to',effective_to::text,'pay_rate',pay_rate::text,'work_package_id',work_package_id,'grade_id',grade_id)::text FROM employment_contract WHERE id='${contract}' AND person_id='${personId}'`, { name: 'smoke-e3-first-day-package-before', config }).result.trim()
+    if (!beforeRaw) throw new Error('E-3 first-day package smoke could not find the configured contract/person pair')
+    const before = JSON.parse(beforeRaw) as Record<string, unknown>
+    if (before.effective_from !== originalStart) throw new Error(`E-3 first-day package smoke expected ${originalStart}, found ${String(before.effective_from)}`)
+    const hr = await createContext(browser, { config, userId: 'U-133' })
+    try {
+      const hrPage = await loginAs(hr, 'U-133', config)
+      const form = await e3.inspectFirstDayCorrectionMode(hrPage, { person, personId, contract, originalStart, asOf }, {
+        config, evidence: 'shot', evidenceKey: 'e3-first-day-correction-package-controls',
+      })
+      if (!form.correctionChecked || form.effectiveFrom !== originalStart || !form.payRateVisible) {
+        throw new Error(`E-3 first-day correction smoke expected the original effective date and visible rate control: ${JSON.stringify(form)}`)
+      }
+      const workPackage = readonlyQuery("SELECT wp.name FROM work_package wp JOIN commercial_contract cc ON cc.id=wp.commercial_contract_id WHERE cc.code='AMCO-2026-07' AND wp.status='active' ORDER BY wp.valid_from DESC LIMIT 1", { name: 'smoke-e3-first-day-package-name', config }).result.trim()
+      if (!workPackage) throw new Error('E-3 first-day package smoke could not identify the active AMCO package')
+      let amendment: Record<string, unknown>
+      if (form.workPackageVisible) {
+        const result = await e3.amendContract(hrPage, {
+          person, personId, contract, newRate: String(before.pay_rate), effectiveFrom: originalStart,
+          asOf, reason: 'QA capability probe: first-day package correction', workPackage, correctionFromStart: true,
+        }, { config, evidence: 'shot', evidenceKey: 'e3-first-day-package-amend' })
+        amendment = { outcome: 'applied', response_status: result.status }
+      } else {
+        let refusal: HarnessError | null = null
+        try {
+          await e3.amendContract(hrPage, {
+            person, personId, contract, newRate: String(before.pay_rate), effectiveFrom: originalStart,
+            asOf, reason: 'QA capability probe: first-day package correction', workPackage, correctionFromStart: true,
+          }, { config, evidence: 'shot', evidenceKey: 'e3-first-day-package-amend-refusal' })
+        } catch (error) {
+          if (error instanceof HarnessError && error.kind === 'CONFIGURATION' && error.message.includes('pay rate only')) refusal = error
+          else throw error
+        }
+        if (!refusal) throw new Error('E-3 first-day package action unexpectedly submitted without a visible package control')
+        amendment = { outcome: 'not_available_in_first_day_form', action_message: refusal.message }
+      }
+      const afterRaw = readonlyQuery(`SELECT json_build_object('id',id,'effective_from',effective_from::text,'effective_to',effective_to::text,'pay_rate',pay_rate::text,'work_package_id',work_package_id,'grade_id',grade_id)::text FROM employment_contract WHERE id='${contract}' AND person_id='${personId}'`, { name: 'smoke-e3-first-day-package-after', config }).result.trim()
+      const after = JSON.parse(afterRaw) as Record<string, unknown>
+      if (!form.workPackageVisible && JSON.stringify(before) !== JSON.stringify(after)) throw new Error('E-3 first-day package refusal changed the contract row')
+      if (form.workPackageVisible && after.work_package_id !== before.work_package_id) {
+        const selectedPackage = readonlyQuery(`SELECT name FROM work_package WHERE id='${String(after.work_package_id).replaceAll("'", "''")}'`, { name: 'smoke-e3-first-day-package-applied-readback', config }).result.trim()
+        if (selectedPackage !== workPackage) throw new Error('E-3 first-day correction saved a different work package than the selected AMCO package')
+      }
+      const safe = { database: config.expectedDb, actor: 'U-133 / HR', form, amendment, contract_before: before, contract_after: after, saved: amendment.outcome === 'applied' }
+      writeFileSync(path.join(config.runDir, 'data', 'e3-first-day-correction-package-smoke.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
+      process.stdout.write(`${JSON.stringify(safe)}\n`)
+    } finally { await closeContext(hr) }
+  },
   'r03-roster': async () => {
     const invitedPasswordFile = process.env.TAJWAL_QA_INVITED_PASSWORD_FILE
     const invitedPassword = process.env.TAJWAL_QA_INVITED_PASSWORD ?? (invitedPasswordFile ? readFileSync(invitedPasswordFile, 'utf8').trim() : '')
@@ -1415,6 +1716,53 @@ FROM person WHERE id='${C1.id}'`
       await closeContext(approver)
     }
   },
+  'e3-contract-form': async () => {
+    const personRaw = readonlyQuery("SELECT json_build_object('personId', id, 'jobNumber', master_job_number) FROM person WHERE archived_at IS NULL ORDER BY created_at LIMIT 1", { name: 'smoke-e3-contract-form-person', config }).result.trim()
+    if (!personRaw) throw new HarnessError('CONFIGURATION', 'E-3 contract-form smoke requires one registered person.')
+    const person = JSON.parse(personRaw) as { personId: string; jobNumber: string }
+    const hr = await createContext(browser, { config, userId: 'U-133' })
+    try {
+      const hrPage = await loginAs(hr, 'U-133', config)
+      const result = await e3.inspectCreateContractForm(hrPage, { person: person.jobNumber, personId: person.personId }, { config, evidence: 'shot', evidenceKey: 'e3-contract-form-requirements' })
+      const lumpSum = result.payModel.requirementsByModel.find((model) => model.value === 'مقطوع')
+      const lumpSumUnit = lumpSum?.rateUnit as { visible?: boolean; requiredByLabel?: boolean; options?: unknown[] } | undefined
+      if (result.payModel.options.length !== 4 || result.payModel.requiredByLabel !== true || result.rate.requiredByLabel !== true
+        || !lumpSumUnit?.visible || lumpSumUnit.requiredByLabel !== true || lumpSumUnit.options?.length !== 3) {
+        throw new Error('E-3 contract form did not expose all pay models, the required rate, and the conditional lump-sum rate-unit choices')
+      }
+      process.stdout.write(`PASS e3-contract-form payModels=${result.payModel.options.length} rateRequired=${result.rate.requiredByLabel} lumpSumUnitOptions=${lumpSumUnit.options.length}\n`)
+    } finally { await closeContext(hr) }
+  },
+  'e7-name': async () => {
+    const alias = 'SMOKE-E7-NAME'
+    const nameAr = 'موظف اختبار E7 بالاسم المخصص'
+    const siteName = readonlyQuery('SELECT name_ar FROM site WHERE archived_at IS NULL ORDER BY code LIMIT 1', { name: 'smoke-e7-name-site', config }).result.trim()
+    if (!siteName) throw new HarnessError('CONFIGURATION', 'E-7 name smoke requires a visible site.')
+    const hr = await createContext(browser, { config, userId: 'U-133' })
+    try {
+      const hrPage = await loginAs(hr, 'U-133', config)
+      const escapedName = nameAr.replaceAll("'", "''")
+      const existingRaw = readonlyQuery(`SELECT json_build_object('id', od.id, 'status', od.status) FROM onboarding_draft od JOIN person p ON p.id=od.person_id WHERE p.name_ar='${escapedName}' ORDER BY od.created_at DESC LIMIT 1`, { name: 'smoke-e7-name-existing', config }).result.trim()
+      let draftId = ''
+      let status = ''
+      if (existingRaw) {
+        const existing = JSON.parse(existingRaw) as { id: string; status: string }
+        draftId = existing.id
+        status = existing.status
+      } else {
+        const draft = await e7.createDraft(hrPage, { alias, nameAr, site: siteName, hireDate: '2026-07-01' }, { config })
+        draftId = draft.id
+        status = 'in_progress'
+      }
+      if (status === 'in_progress') await e7.submit(hrPage, { draftId, alias, nameAr }, { config })
+      const currentStatus = readonlyQuery(`SELECT status FROM onboarding_draft WHERE id='${draftId}'`, { name: 'smoke-e7-name-submitted', config }).result.trim()
+      if (currentStatus === 'submitted') await e7.approve(hrPage, { draftId }, { config })
+      else if (currentStatus !== 'approved') throw new Error(`E-7 custom-name smoke found unexpected onboarding status ${currentStatus}`)
+      const verified = Number(readonlyQuery(`SELECT count(*) FROM person p JOIN onboarding_draft od ON od.person_id=p.id WHERE od.id='${draftId}' AND p.name_ar='${escapedName}' AND od.status='approved'`, { name: 'smoke-e7-name-readback', config }).result.trim())
+      if (verified !== 1) throw new Error('E-7 custom-name approval did not read back the supplied name')
+      process.stdout.write('PASS e7-name create, submit, and HR approval preserve the supplied Arabic name\n')
+    } finally { await closeContext(hr) }
+  },
   p12: async () => {
     const candidate = readonlyQuery("SELECT p.master_job_number FROM payslip s JOIN payroll_run r ON r.id=s.payroll_run_id JOIN accounting_period ap ON ap.id=r.accounting_period_id JOIN person p ON p.id=s.person_id WHERE ap.year_month='2026-05' AND r.version_kind='payment' AND r.status IN ('completed','frozen') ORDER BY p.master_job_number LIMIT 1", { name: 'smoke-deterministic-may-slip', config }).result.trim()
     if (candidate) {
@@ -1472,7 +1820,50 @@ FROM person WHERE id='${C1.id}'`
     } finally { await closeContext(owner) }
   },
   't1-out-of-roster': async () => {
-    if (config.expectedDb !== 'tajwal_qa_e2e_r04b') throw new HarnessError('CONFIGURATION', 'R04 T-2 out-of-roster smoke requires the dedicated R04b replay database.')
+    if (config.expectedDb === 'tajwal_qa_amco_202607') {
+      const peoplePath = path.join(config.runDir, 'data', 'people.json')
+      const registeredPath = path.join(config.runDir, 'data', 'registered-people.json')
+      const people = JSON.parse(readFileSync(peoplePath, 'utf8')) as { people: Array<{ alias: string; category: string }> }
+      const registered = JSON.parse(readFileSync(registeredPath, 'utf8')) as Array<{ alias: string; personId: string }>
+      const target = people.people.find(person => person.alias === 'A01')
+      const personId = registered.find(person => person.alias === 'A01')?.personId
+      if (!target || !personId) throw new HarnessError('CONFIGURATION', 'AMCO T-2 smoke fixture A01 was not registered.')
+      const departmentCode = ({ 'Expact Housekeeping': 'AMCO-D-EXP', Housekeeping: 'AMCO-D-HK', SV: 'AMCO-D-SV' } as Record<string, string>)[target.category]
+      if (!departmentCode) throw new HarnessError('CONFIGURATION', `AMCO T-2 smoke has no department mapping for ${target.category}.`)
+      const departmentName = readonlyQuery(`SELECT name_ar FROM department WHERE code='${departmentCode}'`, { name: 'amco-t1-smoke-department', config }).result.trim()
+      const siteName = readonlyQuery(`SELECT s.name_ar FROM site s JOIN department d ON d.site_id=s.id WHERE d.code='${departmentCode}'`, { name: 'amco-t1-smoke-site', config }).result.trim()
+      const contractRaw = readonlyQuery(
+        `SELECT ec.id FROM employment_contract ec WHERE ec.person_id='${personId}' AND ec.effective_from<=DATE '2026-07-03' AND (ec.effective_to IS NULL OR ec.effective_to>DATE '2026-07-03') ORDER BY ec.effective_from DESC LIMIT 1`,
+        { name: 'amco-t1-smoke-contract', config },
+      ).result.trim()
+      if (!departmentName || !siteName || !contractRaw) throw new HarnessError('CONFIGURATION', 'AMCO T-2 smoke could not resolve its scoped department, site, or effective contract.')
+      const owner = await createContext(browser, { config, userId: 'U-121' })
+      try {
+        const ownerPage = await loginAs(owner, 'U-121', config)
+        const fixture = { personId, contractId: contractRaw, date: '2026-07-03', siteName, departmentName, departmentCode }
+        const priorRaw = readonlyQuery(
+          `SELECT json_build_object('acceptedByLogin',ua.login,'acceptedAt',ar.out_of_roster_accepted_at) FROM attendance_record ar LEFT JOIN user_account ua ON ua.id=ar.out_of_roster_accepted_by WHERE ar.person_id='${personId}' AND ar.entry_date=DATE '2026-07-03' AND ar.out_of_roster ORDER BY ar.created_at DESC LIMIT 1`,
+          { name: 'amco-t1-friday-acceptance-precheck', config },
+        ).result.trim()
+        const prior = priorRaw ? JSON.parse(priorRaw) as { acceptedByLogin: string | null; acceptedAt: string | null } : null
+        const result = prior?.acceptedAt && prior.acceptedByLogin === 'U-121'
+          ? { status: 200, acceptedVisible: true, contractId: contractRaw, alreadyAcceptedBySmoke: true }
+          : await t1.acceptOutOfRosterViaDailySheet(ownerPage, fixture, { config, evidence: 'shot', evidenceKey: 'stage2-t1-friday-acceptance-smoke' })
+        const readbackRaw = readonlyQuery(
+          `SELECT json_build_object('database',current_database(),'recordId',ar.id,'contractId',ar.employment_contract_id,'entryDate',ar.entry_date,'outOfRoster',ar.out_of_roster,'acceptedBy',ar.out_of_roster_accepted_by,'acceptedByLogin',ua.login,'acceptedAt',ar.out_of_roster_accepted_at,'deviceSeconds',ar.device_seconds) FROM attendance_record ar LEFT JOIN user_account ua ON ua.id=ar.out_of_roster_accepted_by WHERE ar.person_id='${personId}' AND ar.entry_date=DATE '2026-07-03' AND ar.out_of_roster ORDER BY ar.created_at DESC LIMIT 1`,
+          { name: 'amco-t1-friday-acceptance-readback', config },
+        ).result.trim()
+        const readback = readbackRaw ? JSON.parse(readbackRaw) as { database: string; recordId: string; contractId: string; acceptedBy: string | null; acceptedByLogin: string | null; acceptedAt: string | null } : null
+        if (result.status < 200 || result.status >= 300 || !result.acceptedVisible || readback?.database !== config.expectedDb || readback.acceptedByLogin !== 'U-121' || !readback.acceptedAt || readback.contractId !== contractRaw) {
+          throw new Error(`AMCO T-2 out-of-roster smoke did not persist acceptance through U-121: ${JSON.stringify({ result, readback })}`)
+        }
+        const safe = { actor: 'U-121/site supervisor', fixture: { alias: 'A01', date: fixture.date, departmentCode }, httpStatus: result.status, acceptedVisible: result.acceptedVisible, readback }
+        writeFileSync(path.join(config.runDir, 'data', 'action-smoke-t1-out-of-roster-amco.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
+        process.stdout.write(`${JSON.stringify(safe)}\n`)
+      } finally { await closeContext(owner) }
+      return
+    }
+    if (config.expectedDb !== 'tajwal_qa_e2e_r04b') throw new HarnessError('CONFIGURATION', 'T-2 out-of-roster smoke requires AMCO stage 2 or the dedicated R04b replay database.')
     const owner = await createContext(browser, { config, userId: 'U-140' })
     try {
       const ownerPage = await loginAs(owner, 'U-140', config)
@@ -1500,6 +1891,45 @@ FROM person WHERE id='${C1.id}'`
       writeFileSync(path.join(config.runDir, 'data', 'action-smoke-t1-out-of-roster.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
       process.stdout.write(`${JSON.stringify(safe)}\n`)
     } finally { await closeContext(owner) }
+  },
+  't2-amco-department-code': async () => {
+    if (config.expectedDb !== 'tajwal_qa_amco_202607') throw new HarnessError('CONFIGURATION', 'AMCO T-2 department-code smoke requires the guarded AMCO stage-2 database.')
+    const rosterPath = path.join(config.runDir, 'data', 'roster.json')
+    const roster = JSON.parse(readFileSync(rosterPath, 'utf8')) as { assignments: Array<{ alias: string; department_code: string }> }
+    const assignment = roster.assignments.find(row => row.alias === 'A01')
+    if (!assignment) throw new HarnessError('CONFIGURATION', 'AMCO T-2 smoke fixture A01 has no roster assignment.')
+      const departmentName = readonlyQuery(`SELECT name_ar FROM department WHERE code='${assignment.department_code}'`, { name: 'amco-t2-smoke-department', config }).result.trim()
+      const siteName = readonlyQuery(`SELECT s.name_ar FROM site s JOIN department d ON d.site_id=s.id WHERE d.code='${assignment.department_code}'`, { name: 'amco-t2-smoke-site', config }).result.trim()
+      if (!departmentName || !siteName) throw new HarnessError('CONFIGURATION', 'AMCO T-2 smoke could not resolve the rostered department and site.')
+      const svDepartmentName = readonlyQuery(`SELECT name_ar FROM department WHERE code='AMCO-D-SV'`, { name: 'amco-t2-smoke-sv-department', config }).result.trim()
+      if (!svDepartmentName) throw new HarnessError('CONFIGURATION', 'AMCO T-2 smoke could not resolve the SV department.')
+      const owner = await createContext(browser, { config, userId: 'U-121' })
+      try {
+        const ownerPage = await loginAs(owner, 'U-121', config)
+        const result = await t2.readDailySheet(ownerPage, { date: '2026-07-01', site: siteName, department: departmentName, departmentCode: assignment.department_code }, { config, evidence: 'shot', evidenceKey: 'stage2-t2-department-code-smoke' })
+        const materialised = await t2.materialiseDailySheetFromT2(ownerPage, { date: '2026-07-01', site: siteName, department: svDepartmentName, departmentCode: 'AMCO-D-SV' }, { config, evidence: 'shot', evidenceKey: 'stage2-t2-materialise-readiness-smoke' })
+      const safe = { actor: 'U-121/site supervisor', fixture: { alias: 'A01', date: '2026-07-01', departmentCode: assignment.department_code }, visibleRows: result.rows.length, selectedDepartment: departmentName, materialised: materialised.status, signEnabled: materialised.signEnabled }
+      writeFileSync(path.join(config.runDir, 'data', 'action-smoke-t2-amco-department-code.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
+      process.stdout.write(`${JSON.stringify(safe)}\n`)
+    } finally { await closeContext(owner) }
+  },
+  'c1-amco-pending-read': async () => {
+    if (config.expectedDb !== 'tajwal_qa_amco_202607') throw new HarnessError('CONFIGURATION', 'AMCO C-1 pending-sheet read smoke requires the guarded AMCO stage-2 database.')
+    const originalPassword = process.env.SEED_DEFAULT_PASSWORD ?? ''
+    if (!originalPassword) throw new HarnessError('CONFIGURATION', 'The QA seeded-account password is unavailable for AMCO C-1 smoke.')
+    process.env.SEED_DEFAULT_PASSWORD = process.env.TAJWAL_QA_INVITED_PASSWORD ?? `${originalPassword}-AMCO`
+    const external = await createContext(browser, { config, userId: 'qa-amco-july-client-rep' })
+    try {
+      const externalPage = await loginAs(external, 'qa-amco-july-client-rep', config, 'external')
+      const result = await c1.readClientSheets(externalPage, { date: '2026-07-29', department: 'Housekeeping' }, { config, evidence: 'shot', evidenceKey: 'stage2-c1-pending-housekeeping-read' })
+      const safe = { actor: 'qa-amco-july-client-rep/external_client_rep', date: '2026-07-29', sheetCount: result.count, approvalControls: result.rows.filter(row => row.hasApprove).length }
+      if (result.count !== 1 || safe.approvalControls !== 1) throw new Error(`AMCO C-1 department selector did not expose the pending Housekeeping approval: ${JSON.stringify(safe)}`)
+      writeFileSync(path.join(config.runDir, 'data', 'action-smoke-c1-amco-pending-read.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
+      process.stdout.write(`${JSON.stringify(safe)}\n`)
+    } finally {
+      process.env.SEED_DEFAULT_PASSWORD = originalPassword
+      await closeContext(external)
+    }
   },
   't2-suggestion': async () => {
     const actorLogin = segmentActionActor()

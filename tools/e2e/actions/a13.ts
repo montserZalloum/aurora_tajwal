@@ -50,6 +50,10 @@ function grantSaveButton(dialog: Locator): Locator {
     .or(dialog.getByRole('button', { name: 'حفظ', exact: true })).first()
 }
 
+function escapeRegExpText(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
 export async function readRoleCatalog(page: ActionPage, opts: ActionOptions = {}) {
   return onScreen(page, 'A-13', 'readRoleCatalog', opts, async () => {
     await page.getByTestId('a13-roles-tab').click()
@@ -180,7 +184,7 @@ export async function grantRole(page: ActionPage, input: {
 }
 
 export async function grantScope(page: ActionPage, input: {
-  login: string; scopeKind: GrantScopeKind; scopeRef?: string; validFrom: string; validTo?: string; reason: string
+  login: string; scopeKind: GrantScopeKind; scopeRef?: string; scopeHint?: string; validFrom: string; validTo?: string; reason: string
 }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-13', 'grantScope', opts, async () => {
     const { dialog, userId } = await openGrantsDialog(page, input.login)
@@ -190,10 +194,18 @@ export async function grantScope(page: ActionPage, input: {
       if (!input.scopeRef) throw new HarnessError('CONFIGURATION', `A-13 ${input.scopeKind} scope requires a reference.`)
       const scopePicker = dialog.getByTestId('a13-scope-ref').locator('input[role="combobox"]')
         .or(dialog.getByRole('combobox', { name: 'مرجع النطاق' })).first()
-      await scopePicker.fill(input.scopeRef)
-      const scopeOptions = dialog.getByRole('option').filter({ hasText: input.scopeRef })
+      const searchText = input.scopeHint ?? input.scopeRef
+      await scopePicker.fill(searchText)
+      // SearchSelect filters case-insensitively. Match the visible label case-sensitively
+      // by default, or use its rendered hint (usually a code) when same-name rows exist.
+      const optionText = input.scopeHint
+        ? new RegExp(`${escapeRegExpText(input.scopeHint)}(?:\\s|$)`)
+        : new RegExp(`^\\s*${escapeRegExpText(input.scopeRef)}`)
+      const testIdOptions = dialog.getByTestId('a13-scope-ref-option')
+      const availableOptions = (await testIdOptions.count()) > 0 ? testIdOptions : dialog.getByRole('option')
+      const scopeOptions = availableOptions.filter({ hasText: optionText })
       const count = await scopeOptions.count()
-      if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-13 scope option for ${input.scopeRef}.`)
+      if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-13 scope option for ${input.scopeHint ?? input.scopeRef}.`)
       await scopeOptions.first().click()
     }
     await grantControl(dialog, 'a13-grant-valid-from', 'بداية الفترة').fill(input.validFrom)

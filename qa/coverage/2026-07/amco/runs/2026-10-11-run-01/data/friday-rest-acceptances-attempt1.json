@@ -1,0 +1,902 @@
+{
+  "actor": "U-121/site supervisor",
+  "sourceRows": 177,
+  "uiOperationCount": 177,
+  "newlyAcceptedThroughUi": 176,
+  "alreadyAcceptedByUiSmoke": [
+    "A01|2026-07-03"
+  ],
+  "restDayAcceptancePath": "@tajwal/e2e/actions t1.acceptOutOfRosterViaDailySheet on T-2",
+  "actionResultCounts": {
+    "http200": 176
+  },
+  "sqlConfirmedByOwningRole": 177,
+  "remainingUnaccepted": 0,
+  "rows": [
+    {
+      "alias": "A01",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A01",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A01",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A01",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A01",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A02",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A02",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A02",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A02",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A03",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A03",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A03",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A03",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A03",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A04",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A04",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A04",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A04",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A05",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A05",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A05",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A05",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A05",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A06",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A06",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A06",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A06",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A06",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A07",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A07",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A07",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A07",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A07",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A09",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A09",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A09",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A09",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A09",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A10",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A10",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A10",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A10",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A11",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A11",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A12",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A14",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A14",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A14",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A14",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A14",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A15",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A17",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A17",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A17",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A17",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A17",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A18",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A19",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A19",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A19",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A19",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A19",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A20",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A20",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A20",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A20",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A22",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A22",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A22",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A22",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A22",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A23",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A23",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A23",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A23",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A24",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A24",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A24",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A24",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A24",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A26",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A27",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A27",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A27",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A27",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A27",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A28",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A29",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A29",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A30",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A30",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A30",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A30",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A30",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A31",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A31",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A31",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A31",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A31",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A32",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A32",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A32",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A32",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A33",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A33",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A33",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A33",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A33",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A34",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A34",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A35",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A35",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A35",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A35",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A35",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A37",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A37",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A37",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A37",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A37",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A38",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A38",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A38",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A38",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A38",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A39",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A39",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A39",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A39",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A39",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A40",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A40",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A40",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A41",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A41",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A41",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A41",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A41",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A42",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A42",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A42",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A42",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A42",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A43",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A43",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A43",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A43",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A43",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A44",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A44",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A44",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A44",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A44",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A45",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A45",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A45",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A45",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A45",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A46",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A46",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A46",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A46",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A47",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A47",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A47",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A47",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A47",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A48",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A48",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A48",
+      "date": "2026-07-17",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A48",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A48",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A50",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A51",
+      "date": "2026-07-03",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A51",
+      "date": "2026-07-10",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A51",
+      "date": "2026-07-24",
+      "accepted_by": "U-121"
+    },
+    {
+      "alias": "A51",
+      "date": "2026-07-31",
+      "accepted_by": "U-121"
+    }
+  ]
+}

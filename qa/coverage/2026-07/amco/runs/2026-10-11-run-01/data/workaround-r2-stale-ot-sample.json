@@ -1,0 +1,98 @@
+{
+  "database": "tajwal_qa_amco_202607_r2",
+  "label": "WORKAROUND — direct same-role API resolution after the owning A-17 authorization; UI exposes only the A-17 route and leaves stale predecessor-contract queue items open",
+  "actor": "U-140/project_manager",
+  "endpoint": "/api/review-queue/01M4NBP4AKWHE0851CMXSSH14M/resolve",
+  "request": {
+    "resolution_kind": "authorisation_attached",
+    "resolution_ref": {
+      "overtime_authorization_id": "01M4NPEZCJAE1G7C2YQMC7QG6V"
+    }
+  },
+  "response": {
+    "status": 201,
+    "json": {
+      "item": {
+        "id": "01M4NBP4AKWHE0851CMXSSH14M",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "unauthorised_overtime",
+        "severity": "normal",
+        "subject_ref": {
+          "entry_date": "2026-07-02",
+          "employment_contract_id": "01M4NBHA030G7GD56WGVT7HKEX"
+        },
+        "subject": "احمد جمال جبريل حسن · 90000 · 02/07/2026 · Expact Housekeeping",
+        "subject_key": "a912c1493f526be84c750bf7cb49d229",
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M4NBP3C8P4QAPD0JY46TMVTP",
+          "unauthorised_seconds": 7200
+        },
+        "candidates": null,
+        "site_id": "01M4N7WK7ZQV1ZYK53F05RJKHW",
+        "site_name_ar": "AMCO H.K. Housekeeping",
+        "department_id": "01M4N7WM2V0DKW8N7N0VANWFVK",
+        "department_name_ar": "Expact Housekeeping",
+        "person_id": "01M4N8494T4AS9GJSGQ0A7CAWZ",
+        "person_name_ar": "احمد جمال جبريل حسن",
+        "job_no": "90000",
+        "entry_date_label": "02/07/2026",
+        "import_batch_id": null,
+        "detected_at": "2026-10-11T11:31:05.100Z",
+        "aged_since": "2026-10-11T11:31:05.100Z",
+        "due_at": "2026-10-13T11:31:05.100Z",
+        "age": {
+          "seconds": 12036
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": true,
+        "queue_sla_rule_id": "65747390b14a92d0cb5dc3898c",
+        "status": "resolved",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": "authorisation_attached",
+        "resolution_ref": {
+          "overtime_authorization_id": "01M4NPEZCJAE1G7C2YQMC7QG6V"
+        },
+        "resolution_note": null,
+        "resolved_by": "8818d448799e42f594562a6219",
+        "resolved_by_name_ar": null,
+        "resolved_at": "2026-10-11T14:51:41.667Z",
+        "reason_code_id": null,
+        "created_at": "2026-10-11T11:31:05.100Z",
+        "updated_at": "2026-10-11T14:51:41.667Z",
+        "period_closed": false
+      },
+      "audit_event_id": "01M4NQ5EQHW06H2NT46WGVCKKD"
+    }
+  },
+  "sample": {
+    "id": "01M4NBP4AKWHE0851CMXSSH14M",
+    "department_code": "AMCO-D-EXP",
+    "person_id": "01M4N8494T4AS9GJSGQ0A7CAWZ",
+    "entry_date": "2026-07-02",
+    "attendance_record_id": "01M4NBP3C8P4QAPD0JY46TMVTP",
+    "subject_contract_id": "01M4NBHA030G7GD56WGVT7HKEX",
+    "current_contract_id": "01M4NN8T2HDYD2QXBK25R9YB6S",
+    "unauthorised_seconds": "7200"
+  },
+  "readback": {
+    "id": "01M4NBP4AKWHE0851CMXSSH14M",
+    "status": "resolved",
+    "resolution_kind": "authorisation_attached",
+    "resolution_ref": {
+      "overtime_authorization_id": "01M4NPEZCJAE1G7C2YQMC7QG6V"
+    },
+    "resolved_by": "U-140"
+  },
+  "scope": "one stale item for 2026-07-02 Expact Housekeeping; not a payroll or billing compute workaround"
+}
