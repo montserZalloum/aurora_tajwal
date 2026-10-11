@@ -121,4 +121,107 @@ describe('p5 gate · unfrozen P-7 components carry into a replacement payment ru
     )).rows[0]?.id ?? ''))
     expect(rows[0]?.net, 'the new slip stores the totals calculated from its lines').toBe(totals.net)
   })
+
+  it('skips an interrupted version and carries the line once through successive recomputes', async () => {
+    await seedPayrollRuleLayer()
+    const month = await seedPayrollMonthFixture({
+      period: P5_PERIOD_MAY,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '290.0000',
+      ssEnrolled: false,
+      hoursPerDay: 8,
+      restWeekdays: [5],
+      approvalState: 'unsigned',
+    })
+    const period = await seedAccountingPeriodFixture({
+      departmentId: month.department.id,
+      yearMonth: P5_PERIOD_MAY,
+      status: 'open',
+    })
+    await completeDepartmentDaysFixture({ departmentId: month.department.id, yearMonth: P5_PERIOD_MAY })
+    const lookups = await seedLookupsFixture({ commercialContractId: month.org.commercialContractId })
+    const negativeCategory = lookups.settlementCategoryIds[1]
+    if (!negativeCategory) throw new Error('seedLookupsFixture returned no negative settlement category id')
+
+    const run1 = await seedPayrollRunFixture({
+      versionKind: 'payment',
+      accountingPeriodId: period.id,
+      sequence: 1,
+      status: 'completed',
+    })
+    const slip1 = await seedPayslipFixture({
+      payrollRunId: run1.id,
+      personId: month.person.id,
+      contractId: month.contract.id,
+      periodRef: P5_PERIOD_MAY,
+      gross: '290.0000',
+      deductions: '0.0000',
+      net: '290.0000',
+      lines: [{ lineType: 'basic', hourClass: 'basic', quantitySeconds: 208 * HOUR, exactAmount: '290.0000' }],
+    })
+    const component = await createSettlementComponentService().create({
+      payslip_id: slip1.id,
+      settlement_category_id: negativeCategory,
+      amount: '-102.0000',
+      target_period: P5_PERIOD_MAY,
+      reason: 'Run replacement carry verification after interruption',
+    }, CTX)
+
+    // A halted run occupies v2 but did not produce a payable measurement.
+    await seedPayrollRunFixture({
+      versionKind: 'payment',
+      accountingPeriodId: period.id,
+      sequence: 2,
+      status: 'halted',
+    })
+
+    const run3 = await createPayrollRunService().start({
+      accounting_period_id: period.id,
+      version_kind: 'payment',
+    }, CTX)
+    const run4 = await createPayrollRunService().start({
+      accounting_period_id: period.id,
+      version_kind: 'payment',
+    }, CTX)
+
+    const { rows } = await ownerPool().query<{
+      id: string
+      sequence: number
+      run_status: string
+      net: string
+      component_count: number
+      component_total: string
+    }>(
+      `SELECT l.id, r.sequence, r.status AS run_status, p.net::text AS net,
+              count(l.id)::int AS component_count,
+              COALESCE(sum(l.exact_amount), 0)::numeric(30, 4)::text AS component_total
+         FROM payroll_run r
+         JOIN payslip p ON p.payroll_run_id = r.id
+         LEFT JOIN payslip_line l
+           ON l.payslip_id = p.id
+          AND l.line_type = 'settlement_component'
+          AND l.settlement_category_id = $5
+        WHERE r.id = ANY($1::text[])
+          AND p.person_id = $2
+          AND p.employment_contract_id = $3
+          AND p.period_ref = $4
+        GROUP BY l.id, r.sequence, r.status, p.id
+        ORDER BY r.sequence, l.id`,
+      [[run3.run_id, run4.run_id], month.person.id, month.contract.id, P5_PERIOD_MAY, negativeCategory],
+    )
+
+    expect(rows, 'both replacement runs retain exactly one signed deduction').toHaveLength(2)
+    expect(rows.map(({ sequence, run_status, net, component_count, component_total }) => ({
+      sequence,
+      run_status,
+      net,
+      component_count,
+      component_total,
+    }))).toEqual([
+      { sequence: 3, run_status: 'completed', net: '188.0000', component_count: 1, component_total: '-102.0000' },
+      { sequence: 4, run_status: 'completed', net: '188.0000', component_count: 1, component_total: '-102.0000' },
+    ])
+    expect(rows.every((row) => row.id !== component.id), 'each replacement writes a fresh line id').toBe(true)
+  })
 })
