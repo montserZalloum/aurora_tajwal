@@ -1,0 +1,17 @@
+{
+  "actor": "U-140",
+  "kind": "unpaired_punch",
+  "alias": "E20",
+  "unfilteredTotal": 9,
+  "unfilteredAliasDates": [
+    "2026-07-10",
+    "2026-07-12",
+    "2026-07-23"
+  ],
+  "siteFilteredTotal": 9,
+  "siteFilteredAliasDates": [
+    "2026-07-10",
+    "2026-07-12",
+    "2026-07-23"
+  ]
+}

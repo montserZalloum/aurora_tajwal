@@ -1,0 +1,56 @@
+
+ RUN  v4.1.11 /Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/api
+
+[test-db] 8 worker databases tajwal_test_r02code_delta1_w1…w8 (from template) in 975 ms
+ ❯ test/gates/p5/settlement-components-rerun-carry.spec.ts (2 tests | 1 failed) 16396ms
+     × skips an interrupted version and carries the line once through successive recomputes 8234ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/gates/p5/settlement-components-rerun-carry.spec.ts > p5 gate · unfrozen P-7 components carry into a replacement payment run > skips an interrupted version and carries the line once through successive recomputes
+AssertionError: expected [ { sequence: 3, …(4) }, …(1) ] to deeply equal [ { sequence: 3, …(4) }, …(1) ]
+
+- Expected
++ Received
+
+  [
+    {
+-     "component_count": 1,
+-     "component_total": "-102.0000",
+-     "net": "188.0000",
++     "component_count": 0,
++     "component_total": "0.0000",
++     "net": "290.0000",
+      "run_status": "completed",
+      "sequence": 3,
+    },
+    {
+-     "component_count": 1,
+-     "component_total": "-102.0000",
+-     "net": "188.0000",
++     "component_count": 0,
++     "component_total": "0.0000",
++     "net": "290.0000",
+      "run_status": "completed",
+      "sequence": 4,
+    },
+  ]
+
+ ❯ test/gates/p5/settlement-components-rerun-carry.spec.ts:221:10
+    219|       component_count,
+    220|       component_total,
+    221|     }))).toEqual([
+       |          ^
+    222|       { sequence: 3, run_status: 'completed', net: '188.0000', compone…
+    223|       { sequence: 4, run_status: 'completed', net: '188.0000', compone…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  21:19:33
+   Duration  23.93s (transform 4.66s, setup 287ms, import 6.10s, tests 16.40s, environment 0ms)
+
+
+EXIT_CODE=1

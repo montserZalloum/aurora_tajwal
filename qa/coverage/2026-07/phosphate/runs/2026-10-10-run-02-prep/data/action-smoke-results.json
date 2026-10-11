@@ -1,0 +1,24 @@
+{
+  "database": "tajwal_qa_phos_run02_proof",
+  "smokes": [
+    {
+      "token": "a6-negative-category",
+      "status": "PASS",
+      "elapsed": "1483ms",
+      "summary": "1/1 PASS"
+    },
+    {
+      "token": "a7-create-scheduled-type",
+      "status": "PASS",
+      "elapsed": "2667ms",
+      "summary": "1/1 PASS"
+    },
+    {
+      "token": "e2-hire-date",
+      "status": "PASS",
+      "elapsed": "1358ms",
+      "summary": "1/1 PASS"
+    }
+  ],
+  "pass": true
+}

@@ -1,0 +1,326 @@
+
+ RUN  v2.1.9 /Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/app
+
+ ❯ test/pages/p07.spec.tsx (5 tests | 1 failed) 1680ms
+   × P-7 can target a payroll month with no existing settlement components > offers a prior month from the payroll period matrix in the new component form 1033ms
+     → P-7 has not loaded the July payroll period option yet
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"flex-1 flex flex-col min-w-0 min-h-0 bg-slate-100"[39m
+        [33mdata-testid[39m=[32m"screen-p7"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"bg-white border-b border-slate-200 px-4 py-2 flex items-center justify-between gap-3 shrink-0 shadow-sm"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"flex items-center gap-3 min-w-0"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"p-1.5 bg-blue-50 text-blue-600 rounded border border-blue-200 shrink-0"[39m
+            [36m>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-scale w-4 h-4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"24"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"24"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M12 3v18"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m19 8 3 8a5 5 0 0 1-6 0zV7"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m5 8 3 8a5 5 0 0 1-6 0zV7"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M7 21h10"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"min-w-0"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"flex items-center gap-2 flex-wrap"[39m
+              [36m>[39m
+                [36m<h1[39m
+                  [33mclass[39m=[32m"text-sm font-bold text-slate-800 truncate"[39m
+                [36m>[39m
+                  [0mالتسويات والفروقات[0m
+                [36m</h1>[39m
+              [36m</div>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"text-[11px] text-slate-500 truncate"[39m
+              [36m>[39m
+                [0mفئات مصنّفة، مبالغ ± ، الفترة المستهدفة[0m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"flex items-center gap-2 shrink-0"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"inline-flex items-center justify-center gap-1.5 rounded border text-xs transition select-none disabled:opacity-50 disabled:cursor-not-allowed px-3 py-1.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white border-transparent shadow-sm font-bold"[39m
+            [36m>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-plus w-3.5 h-3.5"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"24"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"24"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M5 12h14"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M12 5v14"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+              [0mتسوية جديدة[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"bg-white border-b border-slate-200 px-4 py-2 flex flex-wrap items-center gap-2 shrink-0"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded px-2 py-1"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"text-[10px] text-slate-500 font-semibold whitespace-nowrap"[39m
+            [36m>[39m
+              [0mالموظف[0m
+            [36m</span>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"relative min-w-0"[39m
+              [33mdata-testid[39m=[32m"person-picker"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"flex items-center gap-1 border-b border-slate-300 focus-within:border-blue-500"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-search w-3 h-3 text-slate-400 shrink-0"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"24"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"24"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"m21 21-4.34-4.34"[39m
+                  [36m/>[39m
+                  [36m<circle[39m
+                    [33mcx[39m=[32m"11"[39m
+                    [33mcy[39m=[32m"11"[39m
+                    [33mr[39m=[32m"8"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"w-full min-w-0 bg-transparent border-0 focus:outline-none focus:ring-0 text-xs text-slate-800 py-0.5"[39m
+                  [33mdata-testid[39m=[32m"person-picker-input"[39m
+                  [33mplaceholder[39m=[32m"اسم أو رقم وظيفي…"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded...
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/pages/p07.spec.tsx > P-7 can target a payroll month with no existing settlement components > offers a prior month from the payroll period matrix in the new component form
+Error: P-7 has not loaded the July payroll period option yet
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"flex-1 flex flex-col min-w-0 min-h-0 bg-slate-100"[39m
+        [33mdata-testid[39m=[32m"screen-p7"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"bg-white border-b border-slate-200 px-4 py-2 flex items-center justify-between gap-3 shrink-0 shadow-sm"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"flex items-center gap-3 min-w-0"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"p-1.5 bg-blue-50 text-blue-600 rounded border border-blue-200 shrink-0"[39m
+            [36m>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-scale w-4 h-4"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"24"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"24"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M12 3v18"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m19 8 3 8a5 5 0 0 1-6 0zV7"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m5 8 3 8a5 5 0 0 1-6 0zV7"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M7 21h10"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"min-w-0"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"flex items-center gap-2 flex-wrap"[39m
+              [36m>[39m
+                [36m<h1[39m
+                  [33mclass[39m=[32m"text-sm font-bold text-slate-800 truncate"[39m
+                [36m>[39m
+                  [0mالتسويات والفروقات[0m
+                [36m</h1>[39m
+              [36m</div>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"text-[11px] text-slate-500 truncate"[39m
+              [36m>[39m
+                [0mفئات مصنّفة، مبالغ ± ، الفترة المستهدفة[0m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"flex items-center gap-2 shrink-0"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"inline-flex items-center justify-center gap-1.5 rounded border text-xs transition select-none disabled:opacity-50 disabled:cursor-not-allowed px-3 py-1.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white border-transparent shadow-sm font-bold"[39m
+            [36m>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-plus w-3.5 h-3.5"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"24"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"24"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M5 12h14"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M12 5v14"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+              [0mتسوية جديدة[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"bg-white border-b border-slate-200 px-4 py-2 flex flex-wrap items-center gap-2 shrink-0"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded px-2 py-1"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"text-[10px] text-slate-500 font-semibold whitespace-nowrap"[39m
+            [36m>[39m
+              [0mالموظف[0m
+            [36m</span>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"relative min-w-0"[39m
+              [33mdata-testid[39m=[32m"person-picker"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"flex items-center gap-1 border-b border-slate-300 focus-within:border-blue-500"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-search w-3 h-3 text-slate-400 shrink-0"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"24"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"24"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"m21 21-4.34-4.34"[39m
+                  [36m/>[39m
+                  [36m<circle[39m
+                    [33mcx[39m=[32m"11"[39m
+                    [33mcy[39m=[32m"11"[39m
+                    [33mr[39m=[32m"8"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"w-full min-w-0 bg-transparent border-0 focus:outline-none focus:ring-0 text-xs text-slate-800 py-0.5"[39m
+                  [33mdata-testid[39m=[32m"person-picker-input"[39m
+                  [33mplaceholder[39m=[32m"اسم أو رقم وظيفي…"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded...
+ ❯ test/pages/p07.spec.tsx:271:15
+    269|       if (!select) throw new Error('P-7 has not rendered its target pe…
+    270|       if (!Array.from(select.options).some((option) => option.value ==…
+    271|         throw new Error('P-7 has not loaded the July payroll period op…
+       |               ^
+    272|       }
+    273|       return select
+ ❯ runWithExpensiveErrorDiagnosticsDisabled ../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback ../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback ../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+   Start at  20:02:04
+   Duration  3.91s (transform 696ms, setup 47ms, collect 1.25s, tests 1.68s, environment 549ms, prepare 198ms)

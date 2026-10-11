@@ -52,20 +52,20 @@ export async function runFixRetestActionSmoke(token: FixRetestSmokeToken): Promi
       const requests = await p5.readRequests(page, {}, { config })
       result = { ...summary, requestStatuses: requests.map((request) => request.status) }
     } else if (token === 't2-grid-cell') {
-      const cohort = '/Users/montaser/projects/corex-customers/tajwal/qa/phosphate-coverage-runs/2026-10-04-run-01/calc/ui-cohort.json'
+      const cohort = '/Users/montaser/projects/corex-customers/tajwal/qa/coverage/2026-07/phosphate/runs/2026-10-04-run-01/calc/ui-cohort.json'
       const inventory = '/Users/montaser/projects/corex-customers/tajwal/docs/self-learning/cohorts/phosphate-2026-07/inventory.yaml'
       const name = execFileSync('ruby', ['-e', "require 'json';require 'yaml';c=JSON.parse(File.read(ARGV[0]));e=YAML.load_file(ARGV[1])['employees'];x=c['employees'].find{|v|v['alias']=='E18'};y=e.find{|r|r['row']==x['salary_row']||r['dowam_sheet_row']==x['salary_row']};puts y['name']", cohort, inventory], { encoding: 'utf8' }).trim()
       const cell = await t2.readDailySheetGridCell(page, { date: '2026-07-02', site: 'الفوسفات — الشيدية', department: 'الفوسفات', worker: name }, { config })
       result = { alias: 'E18', date: cell.date, recordPresent: cell.recordPresent, hours: cell.hours, locked: cell.locked, segmentCount: cell.segmentCount }
     } else if (token === 'p12-readiness') {
-      const cohort = '/Users/montaser/projects/corex-customers/tajwal/qa/phosphate-coverage-runs/2026-10-04-run-01/calc/ui-cohort.json'
+      const cohort = '/Users/montaser/projects/corex-customers/tajwal/qa/coverage/2026-07/phosphate/runs/2026-10-04-run-01/calc/ui-cohort.json'
       const inventory = '/Users/montaser/projects/corex-customers/tajwal/docs/self-learning/cohorts/phosphate-2026-07/inventory.yaml'
       const name = execFileSync('ruby', ['-e', "require 'json';require 'yaml';c=JSON.parse(File.read(ARGV[0]));e=YAML.load_file(ARGV[1])['employees'];x=c['employees'].find{|v|v['alias']=='E18'};y=e.find{|r|r['row']==x['salary_row']||r['dowam_sheet_row']==x['salary_row']};puts y['name']", cohort, inventory], { encoding: 'utf8' }).trim()
       const read = await p12.readRunReadiness(page, { person: name, month: '2026-07' }, { config })
       if (!read.readinessVisible || read.assembleEnabled || read.settleEnabled || !read.readinessText.includes('تجميد')) throw new HarnessError('CONFIGURATION', 'The seeded P-12 pre-freeze gate should be visible with both settlement controls unavailable.')
       result = { alias: 'E18', month: '2026-07', readinessVisible: read.readinessVisible, assembleControlPresent: read.assembleControlPresent, settleControlPresent: read.settleControlPresent, assembleEnabled: read.assembleEnabled, settleEnabled: read.settleEnabled }
     } else if (token === 't2-immutable') {
-      const cohort = '/Users/montaser/projects/corex-customers/tajwal/qa/phosphate-coverage-runs/2026-10-04-run-01/calc/ui-cohort.json'
+      const cohort = '/Users/montaser/projects/corex-customers/tajwal/qa/coverage/2026-07/phosphate/runs/2026-10-04-run-01/calc/ui-cohort.json'
       const inventory = '/Users/montaser/projects/corex-customers/tajwal/docs/self-learning/cohorts/phosphate-2026-07/inventory.yaml'
       const names = JSON.parse(execFileSync('ruby', ['-e', "require 'json';require 'yaml';c=JSON.parse(File.read(ARGV[0]));e=YAML.load_file(ARGV[1])['employees'];puts JSON.generate(c['employees'].to_h{|x|y=e.find{|r|r['row']==x['salary_row']||r['dowam_sheet_row']==x['salary_row']};[x['alias'],y['name']]})", cohort, inventory], { encoding: 'utf8' })) as Record<string, string>
       const scope = { site: 'الفوسفات — الشيدية', department: 'الفوسفات' }
@@ -86,7 +86,7 @@ export async function runFixRetestActionSmoke(token: FixRetestSmokeToken): Promi
       if (!verified || !selected) throw new HarnessError('CONFIGURATION', 'No locked July client-final attendance cell was available for the T-2 immutability smoke.')
       result = { ...selected, status: verified.status, code: verified.code, locked: verified.locked }
     } else if (token === 't2-manual-immutable') {
-      const cohort = '/Users/montaser/projects/corex-customers/tajwal/qa/phosphate-coverage-runs/2026-10-04-run-01/calc/ui-cohort.json'
+      const cohort = '/Users/montaser/projects/corex-customers/tajwal/qa/coverage/2026-07/phosphate/runs/2026-10-04-run-01/calc/ui-cohort.json'
       const inventory = '/Users/montaser/projects/corex-customers/tajwal/docs/self-learning/cohorts/phosphate-2026-07/inventory.yaml'
       const name = execFileSync('ruby', ['-e', "require 'json';require 'yaml';c=JSON.parse(File.read(ARGV[0]));e=YAML.load_file(ARGV[1])['employees'];x=c['employees'].find{|v|v['alias']=='E18'};y=e.find{|r|r['row']==x['salary_row']||r['dowam_sheet_row']==x['salary_row']};puts y['name']", cohort, inventory], { encoding: 'utf8' }).trim()
       const verified = await t2.assertManualAttendanceImmutable(page, { date: '2026-07-02', site: 'الفوسفات — الشيدية', department: 'الفوسفات', worker: name }, { config })
@@ -96,7 +96,7 @@ export async function runFixRetestActionSmoke(token: FixRetestSmokeToken): Promi
       if (inbox.returnedCount !== 0 || inbox.pendingCount !== 0) throw new HarnessError('CONFIGURATION', 'The DB A July T-16 read smoke expected no routed sheet rows.')
       result = { returnedCount: inbox.returnedCount, pendingCount: inbox.pendingCount, emptyStatesExcluded: true }
     } else if (token === 't7-paired-fails-closed') {
-      const cohort = '/Users/montaser/projects/corex-customers/tajwal/qa/phosphate-coverage-runs/2026-10-04-run-01/calc/ui-cohort.json'
+      const cohort = '/Users/montaser/projects/corex-customers/tajwal/qa/coverage/2026-07/phosphate/runs/2026-10-04-run-01/calc/ui-cohort.json'
       const inventory = '/Users/montaser/projects/corex-customers/tajwal/docs/self-learning/cohorts/phosphate-2026-07/inventory.yaml'
       const names = JSON.parse(execFileSync('ruby', ['-e', "require 'json';require 'yaml';c=JSON.parse(File.read(ARGV[0]));e=YAML.load_file(ARGV[1])['employees'];puts JSON.generate(c['employees'].to_h{|x|y=e.find{|r|r['row']==x['salary_row']||r['dowam_sheet_row']==x['salary_row']};[x['alias'],y['name']]})", cohort, inventory], { encoding: 'utf8' })) as Record<string, string>
       const queue = await t7.listQueueByKind(page, { kind: 'unpaired_punch' }, { config })

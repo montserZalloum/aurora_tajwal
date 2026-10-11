@@ -1,0 +1,29 @@
+{
+  "alias": "E20",
+  "workItem": "C16",
+  "actor": "U-104",
+  "targetPeriod": "2026-07",
+  "initialRun": {
+    "sequence": 4,
+    "status": "completed",
+    "frozen": false
+  },
+  "categorySign": -1,
+  "createStatus": 201,
+  "p4BeforeNet": "599.7018",
+  "p4AfterNet": "497.7018",
+  "p4NetDelta": "-102.0000",
+  "p4CreatedLinePresent": true,
+  "recompute": {
+    "sequence": 5,
+    "status": "completed",
+    "p4LinePresent": true,
+    "sqlLineCount": 1,
+    "amount": "-102.0000",
+    "net": "497.7018"
+  },
+  "frozenRunRefusal": {
+    "status": 409,
+    "code": "ValidationFailed"
+  }
+}

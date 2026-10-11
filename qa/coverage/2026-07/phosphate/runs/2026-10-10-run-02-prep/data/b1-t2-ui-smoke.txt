@@ -1,0 +1,4 @@
+$ tsx actions/smoke.ts -- --only b1-e12-jul29
+PASS t2.readDailySheetGridCell {"actor":"U-140","screen":"T-2","alias":"E12","date":"2026-07-29","recordPresent":true,"segmentCount":2,"localSegments":[{"in":"05:31","out":"18:38","origin":"device"},{"in":"19:00","out":"20:00","origin":"supervisor_typed"}]}
+PASS b1-e12-jul29 1478ms
+SUMMARY 1/1 PASS

@@ -10,7 +10,7 @@ from openpyxl import load_workbook
 REPO = Path('/Users/montaser/projects/corex-customers/tajwal')
 COURSE = REPO / 'docs/end-user-training/golden-path-wadi-nour'
 SOURCE_BOOK = REPO / 'docs/files-sent-from-them/Phosphate_Salary_7_2026.xlsx'
-RUN = REPO / 'qa/phosphate-coverage-runs/2026-10-04-run-01'
+RUN = REPO / 'qa/coverage/2026-07/phosphate/runs/2026-10-04-run-01'
 OUT = COURSE / '_notes/privacy-check.txt'
 
 

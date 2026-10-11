@@ -2,7 +2,7 @@
 
 **Proposed course folder:** `docs/end-user-training/golden-path-wadi-nour/`  
 **Selected source case:** E20, fixed day crew — C01; C04-A is supporting evidence for the 168-hour requirement.  
-**Source run:** `qa/phosphate-coverage-runs/2026-10-04-run-01/`, build `314f2517`; final payroll run `01M46DQA3TNC2326GW1HYCKAND`.
+**Source run:** `qa/coverage/2026-07/phosphate/runs/2026-10-04-run-01/`, build `314f2517`; final payroll run `01M46DQA3TNC2326GW1HYCKAND`.
 
 ## Selection decision
 

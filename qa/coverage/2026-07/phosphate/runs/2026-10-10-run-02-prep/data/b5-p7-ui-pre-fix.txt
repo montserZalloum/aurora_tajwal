@@ -1,0 +1,24 @@
+$ tsx actions/smoke.ts -- --only b5-c16-p7
+/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/tools/e2e/errors.ts:61
+    return new HarnessError('TIMEOUT', message, { cause: error })
+           ^
+
+HarnessError: Could not complete addComponent on P-7.
+    at asHarnessError (/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/tools/e2e/errors.ts:61:12)
+    at withEvidence (/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/tools/e2e/actions/_ui.ts:15:13)
+    at async b5-c16-p7 (/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/tools/e2e/actions/smoke.ts:617:23)
+    at async <anonymous> (/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/tools/e2e/actions/smoke.ts:1630:5) {
+  kind: 'TIMEOUT',
+  retryable: true,
+  [cause]: page.waitForFunction: Timeout 15000ms exceeded.
+      at <anonymous> (/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/tools/e2e/actions/p7.ts:45:16)
+      at async withEvidence (/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/tools/e2e/actions/_ui.ts:12:18)
+      at async b5-c16-p7 (/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/tools/e2e/actions/smoke.ts:617:23)
+      at async <anonymous> (/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/tools/e2e/actions/smoke.ts:1630:5) {
+    log: [],
+    name: 'TimeoutError'
+  }
+}
+
+Node.js v26.7.0
+[ELIFECYCLE] Command failed with exit code 1.

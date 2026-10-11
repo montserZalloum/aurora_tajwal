@@ -1,0 +1,14 @@
+{
+  "actor": "U-133",
+  "action": "a7.createType + readTypeTiers",
+  "typeCode": "QA-R02-A7-SCHEDULED",
+  "tiers": [
+    {
+      "fromDay": 1,
+      "toDay": null,
+      "percentage": "100.00",
+      "conditionKind": "none",
+      "evidenceRequired": false
+    }
+  ]
+}

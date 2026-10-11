@@ -1,0 +1,84 @@
+
+ RUN  v4.1.11 /Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/api
+
+$ vite build --config vite.print.config.ts
+vite v8.2.2 building client environment for production...
+transforming...
+✓ 41 modules transformed.
+rendering chunks...
+computing gzip size...
+dist-print/print.html                                                         0.46 kB │ gzip:   0.29 kB
+dist-print/assets/jetbrains-mono-greek-400-normal-C190GLew.woff2              4.22 kB
+dist-print/assets/jetbrains-mono-greek-700-normal-C6CZE3T8.woff2              4.30 kB
+dist-print/assets/ibm-plex-sans-arabic-latin-ext-700-normal-C7GcWn11.woff     5.08 kB
+dist-print/assets/ibm-plex-sans-arabic-latin-ext-400-normal-BeVLg08x.woff     5.10 kB
+dist-print/assets/jetbrains-mono-cyrillic-400-normal-BEIGL1Tu.woff2           5.32 kB
+dist-print/assets/jetbrains-mono-cyrillic-700-normal-BWTpRfYl.woff2           5.33 kB
+dist-print/assets/jetbrains-mono-vietnamese-400-normal-CqNFfHCs.woff          5.37 kB
+dist-print/assets/jetbrains-mono-vietnamese-700-normal-BDLVIk2r.woff          5.45 kB
+dist-print/assets/jetbrains-mono-greek-400-normal-B9oWc5Lo.woff               5.66 kB
+dist-print/assets/jetbrains-mono-greek-700-normal-DEigVDxa.woff               5.69 kB
+dist-print/assets/ibm-plex-sans-arabic-latin-ext-700-normal-BSbyEp0V.woff2    6.56 kB
+dist-print/assets/ibm-plex-sans-arabic-latin-ext-400-normal-BpLfq-63.woff2    6.65 kB
+dist-print/assets/jetbrains-mono-cyrillic-400-normal-ugxPyKxw.woff            6.97 kB
+dist-print/assets/jetbrains-mono-cyrillic-700-normal-CEoEElIJ.woff            7.01 kB
+dist-print/assets/jetbrains-mono-latin-ext-400-normal-Bc8Ftmh3.woff2          7.33 kB
+dist-print/assets/jetbrains-mono-latin-ext-700-normal-CZipNAKV.woff2          7.47 kB
+dist-print/assets/jetbrains-mono-latin-ext-400-normal-fXTG6kC5.woff          10.12 kB
+dist-print/assets/jetbrains-mono-latin-ext-700-normal-CxPITLHs.woff          10.30 kB
+dist-print/assets/ibm-plex-sans-arabic-latin-400-normal-CFZh1unN.woff        17.51 kB
+dist-print/assets/ibm-plex-sans-arabic-latin-700-normal-Cl4F7CZR.woff        17.78 kB
+dist-print/assets/ibm-plex-sans-arabic-latin-400-normal-Bo5KPYvw.woff2       19.16 kB
+dist-print/assets/ibm-plex-sans-arabic-latin-700-normal-BzSf6GNr.woff2       19.50 kB
+dist-print/assets/jetbrains-mono-latin-400-normal-V6pRDFza.woff2             21.16 kB
+dist-print/assets/jetbrains-mono-latin-700-normal-BYuf6tUa.woff2             21.90 kB
+dist-print/assets/jetbrains-mono-latin-400-normal-6-qcROiO.woff              27.49 kB
+dist-print/assets/jetbrains-mono-latin-700-normal-D3wTyLJW.woff              28.20 kB
+dist-print/assets/ibm-plex-sans-arabic-arabic-400-normal-CyU-ddYS.woff2      42.84 kB
+dist-print/assets/ibm-plex-sans-arabic-arabic-400-normal-EA1o-u_Q.woff       44.13 kB
+dist-print/assets/ibm-plex-sans-arabic-arabic-700-normal-DrtBj6UE.woff2      44.28 kB
+dist-print/assets/ibm-plex-sans-arabic-arabic-700-normal-9rXc6cUL.woff       44.36 kB
+dist-print/assets/print-BsJDuQmC.css                                         87.44 kB │ gzip:  29.90 kB
+dist-print/assets/print-Bog6fJ5_.js                                         443.08 kB │ gzip: 133.57 kB
+
+✓ built in 1.45s
+[test-db] 8 worker databases tajwal_test_r02code_w1…w8 (from template) in 648 ms
+ ❯ test/gates/p3/review-queue-punch-attribution.spec.ts (1 test | 1 failed) 1274ms
+     × shows the mapped person and event date in the site-filtered list and detail 1138ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/gates/p3/review-queue-punch-attribution.spec.ts > T-7 maps an unpaired punch to its resolved event when the queue row is stale > shows the mapped person and event date in the site-filtered list and detail
+AssertionError: expected { …(43) } to match object { status: 'open', …(4) }
+(42 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "entry_date_label": "05/08/2026",
+-   "job_no": "E20-TEST-87",
+-   "person_id": "E20_PERSON_ID",
+-   "person_name_ar": "E20",
++   "entry_date_label": null,
++   "job_no": null,
++   "person_id": null,
++   "person_name_ar": null,
+    "status": "open",
+  }
+
+ ❯ test/gates/p3/review-queue-punch-attribution.spec.ts:63:17
+     61|     const list = listResponse.body as ReviewQueueListResponse
+     62|     const row = list.rows.find((candidate) => candidate.id === item.id)
+     63|     expect(row).toMatchObject({
+       |                 ^
+     64|       status: 'open',
+     65|       person_id: person.id,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  19:51:08
+   Duration  10.86s (transform 4.15s, setup 242ms, import 6.30s, tests 1.27s, environment 0ms)

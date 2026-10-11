@@ -1,0 +1,16 @@
+// Build under test: 856c5c9a234779cbc2426bc833e1d1c2abe7642d
+// Live T-2 readiness and direct refusal using shared business actions; safe aliases only.
+import { writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { closeContext, createContext, launchBrowser } from '/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-pf-qa/tools/e2e/browser.js'
+import { loadConfig } from '/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-pf-qa/tools/e2e/config.js'
+import { loginAs } from '/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-pf-qa/tools/e2e/auth.js'
+import * as t2 from '/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-pf-qa/tools/e2e/actions/t2.js'
+const c=loadConfig();if(c.expectedDb!=='tajwal_qa_pfr2_a')throw new Error('S1 requires R2 DB A')
+const cohort='/Users/montaser/projects/corex-customers/tajwal/qa/coverage/2026-07/phosphate/runs/2026-10-04-run-01/calc/ui-cohort.json';const inventory='/Users/montaser/projects/corex-customers/tajwal/docs/self-learning/cohorts/phosphate-2026-07/inventory.yaml';const aliasByName=JSON.parse(execFileSync('ruby',['-e',"require 'json';require 'yaml';c=JSON.parse(File.read(ARGV[0]));e=YAML.load_file(ARGV[1])['employees'];puts JSON.generate(c['employees'].map{|x|y=e.find{|r|r['row']==x['salary_row']||r['dowam_sheet_row']==x['salary_row']};[y['name'],x['alias']]}.to_h)",cohort,inventory],{encoding:'utf8'})) as Record<string,string>;const clean=(v:string)=>{let x=v;for(const [name,alias] of Object.entries(aliasByName))x=x.replaceAll(name,alias);return x.replace(/[0-9]{5,}/g,'[masked]').replace(/\s+/g,' ').trim()};const aliasFor=(v:string)=>{const n=(x:string)=>x.normalize('NFKC').replace(/[^\p{L}\p{N}]/gu,'');const matches=Object.entries(aliasByName).filter(([name])=>n(v).includes(n(name)));return matches.length===1?matches[0]![1]:'cohort/other'};
+const browser=await launchBrowser(c);const ctx=await createContext(browser,{config:c,userId:'U-121'})
+try{const page=await loginAs(ctx,'U-121',c);const days=[] as any[];let refusal:any=null
+ for(const date of ['2026-07-02','2026-07-12','2026-07-29','2026-07-30','2026-07-31']){const input={date,site:'الفوسفات — الشيدية',department:'الفوسفات'};const r=await t2.readDailySheetReadiness(page,input,{config:c});days.push({date,ready:r.ready,signDisabled:r.signDisabled,signReason:r.signReason,panelBlockerCount:r.panelBlockerCount,blockers:r.blockers.map(b=>({kind:b.kind,alias:aliasFor(b.employee.display_name),day:b.day,problem:clean(b.description),resolverLabel:b.resolution?.label??null,resolverLinkPresent:!!b.resolution}))});if(!r.ready&&!refusal&&r.blockers[0]){refusal=await t2.assertDailySheetSignRefused(page,{...input,expectedKind:r.blockers[0].kind},{config:c})}}
+ const result={buildCommit:'856c5c9a234779cbc2426bc833e1d1c2abe7642d',database:c.expectedDb,actorRole:'preparer',scenario:'S1 readiness and direct sign refusal',days,signRefusal:refusal?{status:refusal.status,code:refusal.code,blockerKinds:refusal.blockerKinds}:null}
+ writeFileSync(`${c.runDir}/data/s1-r2-readiness.json`,JSON.stringify(result,null,2)+'\n',{mode:0o600});process.stdout.write(JSON.stringify({days:days.map(d=>({date:d.date,ready:d.ready,blockers:d.blockers.map((b:any)=>b.kind)})),signRefusal:result.signRefusal})+'\n')
+}finally{await closeContext(ctx);await browser.close()}

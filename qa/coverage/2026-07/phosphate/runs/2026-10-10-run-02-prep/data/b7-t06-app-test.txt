@@ -1,0 +1,11 @@
+
+ RUN  v2.1.9 /Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r02-prep/app
+
+(node:80851) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ test/pages/t06.spec.tsx (32 tests) 1609ms
+
+ Test Files  1 passed (1)
+      Tests  32 passed (32)
+   Start at  20:56:02
+   Duration  4.62s (transform 888ms, setup 64ms, collect 1.61s, tests 1.61s, environment 709ms, prepare 78ms)

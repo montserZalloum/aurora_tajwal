@@ -1,0 +1,4 @@
+$ tsx actions/smoke.ts -- --only p7-add
+PASS p7.addComponent {"action":"p7.addComponent","actor":"U-104","alias":"E12","status":201,"categorySign":-1,"amount":"-0.0100","targetPeriod":"2026-07","readbackLineType":"بند تسوية-0.0100تجاوز"}
+PASS p7-add 4959ms
+SUMMARY 1/1 PASS
