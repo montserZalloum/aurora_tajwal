@@ -44,6 +44,7 @@ import {
   useAttendanceCorrectionReasons,
 } from '../../api/approval-routing'
 import { Link, useSearchParams } from 'react-router-dom'
+import { approvalChainsLinkFor, chainLevelPhraseAr } from '../../lib/approval-chain-scope'
 import { ApprovalPath } from '../../ui/ApprovalPath'
 import { UnstaffedClientStationWarning } from '../../ui/UnstaffedClientStationWarning'
 import { ApprovalChanges } from '../../ui/ApprovalChanges'
@@ -822,9 +823,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
       )}
       {approval?.chain_status === 'missing' && (
-        <Callout tone="amber" title="لا توجد سلسلة اعتماد سارية لهذا العميل" className="shrink-0">
+        <Callout tone="amber" title="لا توجد سلسلة اعتماد سارية لهذا القسم" className="shrink-0" data-testid={TESTIDS.t2.chainMissing}>
           أعدّ مسؤول السلاسل المسار قبل إرسال الكشف.
-          {canReadApprovalChains && <Link className="mt-2 inline-flex min-h-[44px] items-center font-semibold underline" to="/admin/approval-chains">إعداد سلسلة الاعتماد</Link>}
+          {canReadApprovalChains && <Link className="mt-2 inline-flex min-h-[44px] items-center font-semibold underline" to={approvalChainsLinkFor({ clientId: approval.client_id, departmentId: approval.department_id })}>إعداد سلسلة الاعتماد</Link>}
+        </Callout>
+      )}
+      {approval?.chain_status === 'invalid' && (
+        <Callout tone="red" title="سلسلة الاعتماد المطبّقة على هذا القسم غير صالحة" className="shrink-0" data-testid={TESTIDS.t2.chainInvalid}>
+          لا يُحال الكشف إلى سلسلة أخرى؛ يُصحّح مسؤول السلاسل السلسلة المطبّقة قبل إرسال الكشف.
+          {canReadApprovalChains && <Link className="mt-2 inline-flex min-h-[44px] items-center font-semibold underline" to={approvalChainsLinkFor({ clientId: approval.client_id, departmentId: approval.department_id })}>فتح السلسلة</Link>}
         </Callout>
       )}
       {approval && approval.state !== 'completed' && (
@@ -858,6 +865,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Callout tone="slate" title="الكشف مقفل" icon={<Lock className="w-3.5 h-3.5" />} className="shrink-0">
           لا يمكن تعديل الكشف من هذه الشاشة.
         </Callout>
+      )}
+      {approval?.chain_status === 'available' && approval.chain_name_ar && approval.chain_scope_kind && (
+        <p data-testid={TESTIDS.t2.chainLine} className="shrink-0 text-xs text-slate-500">
+          سلسلة الاعتماد: {approval.chain_name_ar} — {chainLevelPhraseAr(approval.chain_scope_kind)}
+        </p>
       )}
       {approval && approval.chain_stations.length > 0 && (
         <ApprovalPath
@@ -1147,7 +1159,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         {signError && (
           <Callout tone="red" title="تعذّر التوقيع" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
             {signError}
-              {missingChainError && canReadApprovalChains && <Link className="mt-2 inline-flex min-h-[44px] items-center font-semibold underline" to="/admin/approval-chains">إعداد سلسلة الاعتماد</Link>}
+              {missingChainError && canReadApprovalChains && approval && <Link className="mt-2 inline-flex min-h-[44px] items-center font-semibold underline" to={approvalChainsLinkFor({ clientId: approval.client_id, departmentId: approval.department_id })}>إعداد سلسلة الاعتماد</Link>}
           </Callout>
         )}
       </Modal>

@@ -33,26 +33,12 @@ import { isShippedDefaultClosePolicy } from '../close-policy.service.js'
  *
  * `after_propose`/`after_approve`/`after_withdraw`/`after_reopen`: `approval_action(subject_kind =
  * 'accounting_period')` — one row per decision, no station (a payroll object has no
- * station; M8 case 1's own pin) — and a `close_state_change` notification to the client
- * chain's station roles. A department with no client chain covering it (`ChainNotResolved`)
+ * station; M8 case 1's own pin) — and a `close_state_change` notification to the effective
+ * chain's station roles. A department with no chain covering it (`ChainNotResolved`)
  * falls back to the close policy's own two roles (PD-471 — nothing wider).
  */
 
 type CloseDecision = 'propose' | 'approve' | 'withdraw' | 'reopen'
-
-async function departmentLocation(
-  tx: Tx,
-  departmentId: string,
-): Promise<{ siteId: string; clientId: string; legalEntityId: string } | null> {
-  const { rows } = await tx.query<{ site_id: string; client_id: string; legal_entity_id: string }>(
-    `SELECT d.site_id, s.client_id, s.legal_entity_id
-       FROM department d JOIN site s ON s.id = d.site_id
-      WHERE d.id = $1`,
-    [departmentId],
-  )
-  const row = rows[0]
-  return row ? { siteId: row.site_id, clientId: row.client_id, legalEntityId: row.legal_entity_id } : null
-}
 
 /**
  * Whether `actorId` holds `roleId` (a `close_policy.proposer_role_id`/`approver_role_id`
@@ -150,9 +136,10 @@ async function writeCloseAction(
 }
 
 /**
- * `close_state_change` goes to the client chain's station roles. Resolve the client chain
- * for the department's client, then notify those roles within department scope. If no
- * client chain covers the department (`ChainNotResolved`), use the close policy's roles.
+ * `close_state_change` goes to the effective chain's station roles (PD-720: the department's
+ * own chain, else its site's, else its client's). Resolve it, then notify those roles within
+ * department scope. If no chain covers the department (`ChainNotResolved`), use the close
+ * policy's roles.
  * A person is notified because a client station or policy names their role.
  */
 async function notifyCloseStateChange(
@@ -164,25 +151,19 @@ async function notifyCloseStateChange(
   const router = createNotificationRouter()
   const runId = ulid()
   const titleAr = 'تحديث حالة إقفال الفترة'
-  const location = await departmentLocation(tx, period.department_id)
   let stationRoleIds: string[] = []
-  if (location) {
-    try {
-      const resolved = await createChainService().resolve(
-        {
-          legalEntityId: period.legal_entity_id,
-          departmentId: period.department_id,
-          siteId: location.siteId,
-          clientId: location.clientId,
-          entryDate: `${period.year_month}-01`,
-        },
-        tx,
-        true,
-      )
-      stationRoleIds = [...new Set(resolved.stations.map((station) => station.role_id))]
-    } catch (error) {
-      if (!(error instanceof DomainError && error.code === DOMAIN_ERROR_CODES.ChainNotResolved)) throw error
-    }
+  try {
+    const resolved = await createChainService().resolve(
+      {
+        legalEntityId: period.legal_entity_id,
+        departmentId: period.department_id,
+        entryDate: `${period.year_month}-01`,
+      },
+      tx,
+    )
+    stationRoleIds = [...new Set(resolved.stations.map((station) => station.role_id))]
+  } catch (error) {
+    if (!(error instanceof DomainError && error.code === DOMAIN_ERROR_CODES.ChainNotResolved)) throw error
   }
   if (stationRoleIds.length === 0) {
     const policy = await createClosePolicyService().resolveFor(period.department_id, today())

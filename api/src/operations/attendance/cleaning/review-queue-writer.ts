@@ -112,6 +112,48 @@ export async function raiseQueueItems(
     }
   })
 
+  // PD-723 (1192): an item about a punch carries the punch's CURRENT identity, whatever the
+  // raiser passed. The punch is read FOR SHARE, so a raise and a concurrent identity change
+  // (resolution, badge reprocess, merge) serialise on the punch row: either this raise sees
+  // the committed person, or the change's trigger sees this committed item. The punch's entry
+  // date goes into `evidence.entry_date` (T-7's date label; 1188's shape). The department
+  // is the person's single contract department at the item's site on the entry date; a
+  // raiser that knows the department itself (geographic_implausibility) keeps its own.
+  const punchKeyed = payload.filter((row) => typeof row.subject_ref['punch_event_id'] === 'string')
+  if (punchKeyed.length > 0) {
+    const { rows: identities } = await tx.query<{
+      ord: number
+      person_id: string | null
+      department_id: string | null
+      entry_date: string | null
+    }>(
+      `SELECT r.ord, pe.person_id, to_char(pe.entry_date_provisional, 'YYYY-MM-DD') AS entry_date,
+              public.punch_residue_department_id(
+                r.legal_entity_id, pe.person_id, r.site_id, pe.entry_date_provisional
+              ) AS department_id
+         FROM jsonb_to_recordset($1::jsonb) AS r(
+           ord int, legal_entity_id text, punch_event_id text, site_id text)
+         JOIN punch_event pe ON pe.id = r.punch_event_id AND pe.legal_entity_id = r.legal_entity_id
+        ORDER BY pe.id, r.ord
+          FOR SHARE OF pe`,
+      [JSON.stringify(punchKeyed.map((row) => ({
+        ord: row.ord,
+        legal_entity_id: row.legal_entity_id,
+        punch_event_id: row.subject_ref['punch_event_id'],
+        site_id: row.site_id,
+      })))],
+    )
+    for (const identity of identities) {
+      const row = payload[identity.ord]
+      if (!row) continue
+      row.person_id = identity.person_id
+      row.department_id = row.department_id ?? identity.department_id
+      if (identity.entry_date !== null && row.evidence['entry_date'] === undefined) {
+        row.evidence = { ...row.evidence, entry_date: identity.entry_date }
+      }
+    }
+  }
+
   // ON CONFLICT … DO UPDATE … WHERE false — a re-hit on an open subject still writes nothing
   // and still counts 0, but unlike DO NOTHING it LOCKS the open row, so it WAITS for a
   // transaction holding that row (the PD-718 sweep, `queues/auto-close.ts`, holds it from its

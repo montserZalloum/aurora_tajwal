@@ -63,7 +63,7 @@ The work is mostly re-pinning phase-6 invariants on purpose. No legacy behaviour
 
 | ID | Rule |
 |---|---|
-| CR-1 | A chain is configured per client. All of the client's departments follow it. Chains differ between clients. |
+| CR-1 | **[Superseded by PD-720, 10 Oct 2026: chains may be set per department, site or client; the most specific wins.]** A chain is configured per client. All of the client's departments follow it. Chains differ between clients. |
 | CR-2 | The chain is ordered. Intermediate stations may be skippable; the origin and the final station are mandatory. Station roles are data, not code. |
 | CR-3 | At each hop the sender picks one valid next station; nothing is ever sent to several stations at once. The receiving station must approve or reject. |
 | CR-4 | Approval moves forward. Approval by the last required station completes the chain. |
@@ -211,6 +211,8 @@ billing: billing run excludes records whose client station has not approved; inv
 ## 6. Target: chain definition and configuration
 
 ### 6.1 One ordered chain per client
+
+> **Superseded by PD-720 (10 Oct 2026); see attendance-chain-scope-override.md.** The bullets below state the earlier client-only rule and are kept as history.
 
 - `approval_chain` keeps its shape, but for attendance **`scope_kind = 'client'` is the only allowed scope**. Other scope kinds are refused at save.
 - The chain stays **dated** (`valid_from`/`valid_to`, no overlap). Editing it creates a new version (fork), as today.

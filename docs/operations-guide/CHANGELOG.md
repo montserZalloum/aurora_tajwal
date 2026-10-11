@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-10-10 — Approval chains per department and site (overrides)
+
+- **Rule changed:** an attendance chain can be set for a client (the default), a site or a department. A daily sheet follows the most specific valid chain on its date (department, then site, then client), and that chain replaces the inherited one completely: its own stations, their number and order. Every active department must resolve to a valid chain; an invalid one never falls back to a less specific chain.
+- **Lessons updated:** phase 6 lessons 01, 02, 03, 05 and 06, the phase 6 index and notes; phase 4 lessons 01 and 04; phase 5 lesson 01; phase 1 lesson 04. Phase 6 lesson 01 has a worked example (a «الصيانة» department with its own three-station chain beside the four-station client chain).
+- **Removal:** removing a site or department chain archives it: it stops applying and its dates are free again. Ending an override from a date is the other option; a chain already used by an approval can only be ended.
+- **Glossary and system map:** the approval chain entries and the attendance approval row now name the department, site and client levels.
+- **Not changed:** the progress log and the earlier dated entries keep their history.
+
 ## 2026-10-01 — Phase 6: approval chains, client portal and downstream gates
 
 - **Phase 6 written:** six Arabic lessons cover chain concepts and rejection, A-14 configuration/versioning, T-2 send and return, T-16 internal decisions, C-1/C-2 client decisions, and payroll/billing gates. Added phases/phase-06/index.html and NOTES.md.

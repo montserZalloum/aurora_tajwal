@@ -18,7 +18,6 @@ const CLIENT_FINAL_DAY = `
       JOIN approval_chain ac
         ON ac.id = ai.chain_id
        AND ac.legal_entity_id = ai.legal_entity_id
-       AND ac.scope_kind = 'client'
      WHERE ds.legal_entity_id = $1
        AND ds.department_id = $2
        AND ds.sheet_date = $3::date
@@ -65,7 +64,6 @@ export async function clientFinalAttendanceDates(
        JOIN approval_chain ac
          ON ac.id = ai.chain_id
         AND ac.legal_entity_id = ai.legal_entity_id
-        AND ac.scope_kind = 'client'
       WHERE ds.legal_entity_id = $1
         AND ds.department_id = $2
         AND ds.sheet_date = ANY($3::date[])

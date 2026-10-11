@@ -5,8 +5,8 @@ import {
   approvalDayPathResponseSchema,
   approvalInboxFilterOptionsSchema,
   approvalInboxResponseSchema,
-  clientChainCoverageQuerySchema,
-  clientChainCoverageResponseSchema,
+  chainCoverageQuerySchema,
+  chainCoverageResponseSchema,
   clientSheetResponseSchema,
   clientWorkflowReasonsResponseSchema,
   dailySheetApprovalResponseSchema,
@@ -48,10 +48,10 @@ describe('P5a · approval-routing UI reads', () => {
       expect.objectContaining({ realm: 'external' }),
     ]))
 
-    const query = clientChainCoverageQuerySchema.parse({ ending_within_days: 365 })
+    const query = chainCoverageQuerySchema.parse({ ending_within_days: 365 })
     const coverageResponse = await reader.agent.get(`/api/approval-chains/coverage?ending_within_days=${query.ending_within_days}`)
     expect(coverageResponse.status, coverageResponse.text).toBe(200)
-    const coverage = clientChainCoverageResponseSchema.parse(coverageResponse.body)
+    const coverage = chainCoverageResponseSchema.parse(coverageResponse.body)
     expect(coverage.rows).toContainEqual(expect.objectContaining({
       client_id: world.org.clientId,
       reason: 'missing',
@@ -279,7 +279,7 @@ describe('P5a · approval-routing UI reads', () => {
     const foreign = await app.asStaffOf(second.id)
     const filters = approvalInboxFilterOptionsSchema.parse((await foreign.agent.get('/api/approvals/inbox/filter-options')).body)
     expect(filters).toEqual({ clients: [], sites: [], departments: [], stations: [] })
-    const coverage = clientChainCoverageResponseSchema.parse((await foreign.agent.get('/api/approval-chains/coverage?ending_within_days=30')).body)
+    const coverage = chainCoverageResponseSchema.parse((await foreign.agent.get('/api/approval-chains/coverage?ending_within_days=30')).body)
     expect(coverage.rows).toEqual([])
     const byForeignDepartment = await foreign.agent.get(`/api/daily-sheets/unsigned-days?department_id=${world.org.openDepartmentId}&through_date=2026-09-30`)
     expect(byForeignDepartment.status, byForeignDepartment.text).toBe(404)

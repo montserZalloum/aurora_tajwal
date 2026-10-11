@@ -50,7 +50,7 @@ const cases: Array<[string, PayslipLineType, GroupName | null]> = [
   ["advance_repayment → advances (never otherDeductions)", 'advance_repayment', 'advances'],
   ['difference_negative → otherDeductions', 'difference_negative', 'otherDeductions'],
   ['income_tax → otherDeductions', 'income_tax', 'otherDeductions'],
-  ['settlement_component → no group (in neither set)', 'settlement_component', null],
+  ['positive settlement_component → earn', 'settlement_component', 'earn'],
 ]
 
 describe('groupSlipLines', () => {
@@ -61,6 +61,19 @@ describe('groupSlipLines', () => {
       if (name === expected) expect(groups[name]).toEqual([line])
       else expect(groups[name]).toEqual([])
     }
+  })
+
+  it('renders a negative settlement component with the other deductions', () => {
+    const line = {
+      ...BASE_LINE,
+      id: 'L9',
+      line_type: 'settlement_component' as PayslipLineType,
+      exact_amount: '-102.00000000000000000000',
+      amount: '-102.0000',
+    }
+    const groups = groupSlipLines([line])
+    expect(groups.earn).toEqual([])
+    expect(groups.otherDeductions).toEqual([line])
   })
 
   it('keeps the slip order inside every group and splits a mixed slip', () => {
@@ -75,12 +88,12 @@ describe('groupSlipLines', () => {
       { ...BASE_LINE, id: 'L8', line_type: 'settlement_component' as PayslipLineType, sequence: 8 },
     ]
     const groups = groupSlipLines(lines)
-    expect(groups.earn.map((l) => l.id)).toEqual(['L1', 'L4'])
+    expect(groups.earn.map((l) => l.id)).toEqual(['L1', 'L4', 'L8'])
     expect(groups.ssEmployee.map((l) => l.id)).toEqual(['L2'])
     expect(groups.ssEmployer.map((l) => l.id)).toEqual(['L7'])
     expect(groups.advances.map((l) => l.id)).toEqual(['L5'])
     expect(groups.otherDeductions.map((l) => l.id)).toEqual(['L3', 'L6'])
-    // SlipCards' deductions count is `lines.length - earn.length`; L8 lands nowhere.
-    expect(lines.length - groups.earn.length).toBe(6)
+    // Positive settlements join earnings; negative ones join deductions.
+    expect(lines.length - groups.earn.length).toBe(5)
   })
 })

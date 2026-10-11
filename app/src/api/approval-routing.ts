@@ -15,8 +15,10 @@ import {
   approvalInboxResponseSchema,
   batchResponseSchema,
   batchSchema,
-  clientChainCoverageQuerySchema,
-  clientChainCoverageResponseSchema,
+  approvalChainTreeQuerySchema,
+  approvalChainTreeResponseSchema,
+  chainCoverageQuerySchema,
+  chainCoverageResponseSchema,
   clientDepartmentsQuerySchema,
   clientDepartmentsResponseSchema,
   clientSheetDailyQuerySchema,
@@ -25,6 +27,7 @@ import {
   chainsQuerySchema,
   createApprovalChainSchema,
   dailySheetApprovalResponseSchema,
+  endApprovalChainSchema,
   dailySheetRowSchema,
   dailySheetReadinessQuerySchema,
   dailySheetReadinessResponseSchema,
@@ -53,11 +56,13 @@ import {
   type ApprovalInboxResponse,
   type BatchInput,
   type BatchResponse,
-  type ClientChainCoverageResponse,
+  type ApprovalChainTreeResponse,
+  type ChainCoverageResponse,
   type CreateApprovalChainInput,
   type DailySheetApprovalResponse,
   type DailySheetReadinessResponse,
   type DailySheetRow,
+  type EndApprovalChainInput,
   type HistoryResponse,
   type ListDailySheetsResponse,
   type RejectInput,
@@ -79,6 +84,7 @@ const keys = {
   chains: (clientId: string | undefined, page: number, limit: number) => ['approval-routing', 'chains', clientId ?? null, page, limit] as const,
   editorOptions: ['approval-routing', 'editor-options'] as const,
   coverage: ['approval-routing', 'coverage'] as const,
+  tree: (clientId: string | undefined, date: string | undefined) => ['approval-routing', 'chain-tree', clientId ?? null, date ?? null] as const,
   reasons: ['approval-routing', 'reasons'] as const,
   unsignedDays: (departmentId: string | undefined, throughDate: string | undefined) => ['approval-routing', 'unsigned-days', departmentId ?? null, throughDate ?? null] as const,
   readiness: (departmentId: string | undefined, date: string) => ['approval-routing', 'daily-sheet-readiness', departmentId ?? null, date] as const,
@@ -177,7 +183,8 @@ export function useApprovalHistory(id: string | undefined, page = 1, limit = 100
 
 export function useApprovalChains(clientId: string | undefined, page = 1, limit = 50): UseQueryResult<ApprovalChainsResponse, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = chainsQuerySchema.parse({ page, limit, scope_kind: clientId ? 'client' : undefined, scope_ref: clientId })
+  // A client's chains at all three levels (PD-720 §5): the client, its sites and its departments.
+  const query = chainsQuerySchema.parse({ page, limit, client_id: clientId })
   return useQuery({
     queryKey: keys.chains(clientId, page, limit),
     queryFn: async () => approvalChainsResponseSchema.parse(await api.get<unknown>(`/approval-chains?${searchParams(query)}`)),
@@ -209,13 +216,24 @@ export function useApprovalChainPreview(
   }, client)
 }
 
-export function useClientChainCoverage(enabled: boolean): UseQueryResult<ClientChainCoverageResponse, ApiError> {
+export function useChainCoverage(enabled: boolean): UseQueryResult<ChainCoverageResponse, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = clientChainCoverageQuerySchema.parse({ ending_within_days: 365 })
+  const query = chainCoverageQuerySchema.parse({ ending_within_days: 365 })
   return useQuery({
     queryKey: keys.coverage,
-    queryFn: async () => clientChainCoverageResponseSchema.parse(await api.get<unknown>(`/approval-chains/coverage?${searchParams(query)}`)),
+    queryFn: async () => chainCoverageResponseSchema.parse(await api.get<unknown>(`/approval-chains/coverage?${searchParams(query)}`)),
     enabled: hasProvider && enabled,
+  }, client)
+}
+
+/** One client's inheritance tree on a day (PD-720 §5). The day defaults to today on the server. */
+export function useApprovalChainTree(clientId: string | undefined, date: string | undefined): UseQueryResult<ApprovalChainTreeResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = clientId === undefined ? null : approvalChainTreeQuerySchema.parse({ client_id: clientId, date })
+  return useQuery({
+    queryKey: keys.tree(clientId, date),
+    queryFn: async () => approvalChainTreeResponseSchema.parse(await api.get<unknown>(`/approval-chains/tree?${searchParams(query ?? {})}`)),
+    enabled: hasProvider && query !== null,
   }, client)
 }
 
@@ -340,6 +358,27 @@ export function useForkApprovalChain(): UseMutationResult<ApprovalChainWithStati
       const parsed = updateApprovalChainSchema.parse(body)
       return approvalChainWithStationsSchema.parse(await api.put<unknown>(`/approval-chains/${id}`, parsed))
     },
+    onSuccess: () => { void client.invalidateQueries({ queryKey: keys.all }) },
+  }, client)
+}
+
+/** Ends a site or department chain from a date (PD-720 §3): the scope falls back from `valid_to`. */
+export function useEndApprovalChain(): UseMutationResult<ApprovalChainWithStations, ApiError, { id: string; body: EndApprovalChainInput }> {
+  const { client } = useAmbientClient()
+  return useMutation({
+    mutationFn: async ({ id, body }) => {
+      const parsed = endApprovalChainSchema.parse(body)
+      return approvalChainWithStationsSchema.parse(await api.post<unknown>(`/approval-chains/${id}/end`, parsed))
+    },
+    onSuccess: () => { void client.invalidateQueries({ queryKey: keys.all }) },
+  }, client)
+}
+
+/** Removes a site or department chain no approval has used (PD-720 §3). The server refuses a used one with `chain_in_use`. */
+export function useRemoveApprovalChain(): UseMutationResult<void, ApiError, { id: string }> {
+  const { client } = useAmbientClient()
+  return useMutation({
+    mutationFn: async ({ id }) => { await api.delete<unknown>(`/approval-chains/${id}`) },
     onSuccess: () => { void client.invalidateQueries({ queryKey: keys.all }) },
   }, client)
 }

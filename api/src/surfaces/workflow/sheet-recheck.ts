@@ -227,10 +227,8 @@ async function restartCompleted(
   const resolution = await createChainService().resolve({
     legalEntityId: sheet.legal_entity_id,
     departmentId: sheet.department_id,
-    siteId: sheet.site_id,
-    clientId: sheet.client_id,
     entryDate: sheet.sheet_date,
-  }, tx, true).catch((error: unknown) => {
+  }, tx).catch((error: unknown) => {
     if (error instanceof DomainError && error.code === DOMAIN_ERROR_CODES.ChainNotResolved) return null
     throw error
   })

@@ -688,36 +688,32 @@ export class PgPairingService implements PairingService {
       )
       await raiseQueueItems(queryable(), itemsToRaise, slaFor)
 
-      // E-4 can leave an event unmatched after its badge becomes known. Refresh only its
-      // still-open event-keyed residue; PD-706's resolved, deferred and escalated lifecycle
-      // remains unchanged, and completed pairs are handled by the resolver above.
+      // A re-hit on an open event-keyed residue item writes nothing (raiseQueueItems' lock-only
+      // conflict), so fill a site the item was raised without. Its person, department and entry
+      // date are NOT refreshed here: they follow the punch itself, on every identity change and
+      // whichever service makes it (PD-723, migration 1192's trigger).
       const punchResidueAttributionRefreshes = itemsToRaise.flatMap((item) => {
         if (item.kind !== 'unpaired_punch' && item.kind !== 'orphan_out') return []
         return [{
           legal_entity_id: identity.legalEntityId,
           kind: item.kind,
           punch_event_id: item.subjectRef.punch_event_id,
-          person_id: item.personId,
           site_id: item.siteId,
         }]
       })
       if (punchResidueAttributionRefreshes.length > 0) {
         await queryable().query(
           `UPDATE review_queue_item q
-              SET person_id = COALESCE(m.person_id, q.person_id),
-                  site_id = COALESCE(m.site_id, q.site_id),
+              SET site_id = m.site_id,
                   updated_at = now()
              FROM jsonb_to_recordset($1::jsonb) AS m(
-               legal_entity_id text, kind text, punch_event_id text,
-               person_id text, site_id text)
+               legal_entity_id text, kind text, punch_event_id text, site_id text)
             WHERE q.legal_entity_id = m.legal_entity_id
               AND q.kind = m.kind
               AND q.status = 'open'
               AND q.subject_ref ->> 'punch_event_id' = m.punch_event_id
-              AND (
-                (m.person_id IS NOT NULL AND q.person_id IS DISTINCT FROM m.person_id)
-                OR (m.site_id IS NOT NULL AND q.site_id IS DISTINCT FROM m.site_id)
-              )`,
+              AND m.site_id IS NOT NULL
+              AND q.site_id IS DISTINCT FROM m.site_id`,
           [JSON.stringify(punchResidueAttributionRefreshes)],
         )
       }

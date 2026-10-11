@@ -555,11 +555,8 @@ async function scopedDepartments(
   const baseQuery = {
     text: `SELECT d.id, d.name_ar, d.site_id, s.name_ar AS site_name_ar,
             EXISTS (
-              SELECT 1 FROM approval_chain c
-              JOIN approval_station station ON station.chain_id = c.id
-               WHERE c.scope_kind = 'client' AND c.scope_ref = s.client_id
-                 AND c.legal_entity_id = d.legal_entity_id
-                 AND c.valid_from <= $4::date AND (c.valid_to IS NULL OR $4::date < c.valid_to)
+              SELECT 1 FROM approval_station station
+               WHERE station.chain_id = attendance_effective_chain_id(d.legal_entity_id, d.id, $4::date)
                  AND station.station_kind = 'client_rep'
             ) AS client_approval_enabled
        FROM department d

@@ -2,13 +2,14 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { closeContext, createContext, launchBrowser } from '../browser.js'
 import { loadConfig } from '../config.js'
-import { HarnessError } from '../errors.js'
+import { HarnessError, ProductError } from '../errors.js'
 import { loginAs } from '../auth.js'
 import { readonlyQuery } from '../sql.js'
 import * as p1 from './p1.js'
 import * as p2 from './p2.js'
 import * as p3 from './p3.js'
 import * as p4 from './p4.js'
+import * as p7 from './p7.js'
 import * as p10 from './p10.js'
 import * as p11 from './p11.js'
 import * as r7 from './r7.js'
@@ -30,6 +31,7 @@ import * as a3 from './a3.js'
 import * as a4 from './a4.js'
 import * as a5 from './a5.js'
 import * as a6 from './a6.js'
+import * as a7 from './a7.js'
 import * as a12 from './a12.js'
 import * as a13 from './a13.js'
 import * as a18 from './a18.js'
@@ -93,7 +95,7 @@ if (only && approvalRoutingTokens.has(only)) {
   process.exit(0)
 }
 
-const needsLegacyFixture = !only || !['a1', 'a1-successor', 'a2', 'a3-work-package', 'a4', 'a4-grade-picker', 'a5', 'a6', 'a8', 'a9', 'a11', 'a12', 'a13', 'a15', 'a18-invite', 'a21', 'e3-primary', 'e3-work-package', 'e7', 'p2-freeze', 'p3', 'p10', 'p11-reopen', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't1-out-of-roster', 't2-suggestion', 't3-segments', 't6-conflict-resolution'].includes(only)
+const needsLegacyFixture = !only || !['a1', 'a1-successor', 'a2', 'a3-work-package', 'a4', 'a4-grade-picker', 'a5', 'a6', 'a6-negative-category', 'a7-create', 'a7-create-scheduled-type', 'e2-hire-date', 'a8', 'a9', 'a11', 'a12', 'a13', 'a15', 'a18-invite', 'a21', 'b1-e12-jul29', 'b2-e20-unpaired', 'b5-c16-p7', 'e3-primary', 'e3-work-package', 'e7', 'p2-freeze', 'p3', 'p7-add', 'p10', 'p11-reopen', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't1-out-of-roster', 't2-suggestion', 't3-segments', 't6-conflict-resolution'].includes(only)
 const aliasSql = `WITH alias_src AS (
  SELECT DISTINCT CASE d.name_ar WHEN 'المختبر' THEN 'A' WHEN 'الصيانة الكهربائية' THEN 'B' WHEN 'الصيانة الميكانيكية' THEN 'C' END prefix, s.person_id
  FROM payslip s JOIN payroll_run r ON r.id=s.payroll_run_id JOIN accounting_period ap ON ap.id=r.accounting_period_id
@@ -392,6 +394,364 @@ const cases: Record<string, () => Promise<void>> = {
     const admin = await createContext(browser, { config, userId: 'U-152' })
     try { await a6.readLookup(await loginAs(admin, 'U-152', config), { domain: 'nationalities', label: 'الجنسيات' }, { config }) }
     finally { await closeContext(admin) }
+  },
+  'a7-create': async () => {
+    const hr = await createContext(browser, { config, userId: 'U-133' })
+    try {
+      const page = await loginAs(hr, 'U-133', config)
+      const name = `نوع اختبار بلا أجر ${Date.now().toString().slice(-6)}`
+      const availableKind = JSON.parse(readonlyQuery(
+        `SELECT COALESCE(json_agg(k.kind ORDER BY k.position), '[]'::json) FROM (VALUES ('annual',1),('sick',2),('bereavement',3),('unpaid',4),('other',5)) AS k(kind,position) WHERE NOT EXISTS (SELECT 1 FROM leave_type lt WHERE lt.kind=k.kind)`,
+        { name: 'smoke-a7-available-kinds', config },
+      ).result.trim() || '[]') as string[]
+      const kind = availableKind[0]
+      if (!kind) throw new HarnessError('CONFIGURATION', 'A-7 smoke requires one unused leave kind in the lane DB.')
+      const created = await a7.createType(page, {
+        kind: kind as 'annual' | 'sick' | 'bereavement' | 'unpaid' | 'other',
+        name,
+        annualEntitlement: '0.00',
+        accrualRule: 'none',
+        windowKind: 'per_contract_year',
+        carriesOver: false,
+        expiresWithContractYear: false,
+        balanceCap: null,
+        requiresDocument: false,
+        directGrant: false,
+        countsTowardRest: false,
+        tiers: [{ fromDay: 1, toDay: null, percentage: '0.00', conditionKind: 'none', evidenceRequired: false }],
+      }, { config })
+      if (created.status !== 201) throw new Error(`A-7 create returned HTTP ${created.status}; expected 201.`)
+      const readback = await a7.readTypeTiers(page, { typeName: name }, {
+        config, evidence: 'shot', evidenceKey: 'R02-A7-zero-tier-readback',
+      })
+      if (!readback.tiers.some((tier) => tier.percentage === '0.00' && tier.fromDay === 1 && tier.toDay === null)) {
+        throw new Error(`A-7 saved tier readback did not contain the explicit 0.00% tier: ${JSON.stringify(readback)}`)
+      }
+      const safe = { action: 'a7.createType', actor: 'U-133', status: created.status, tierCount: readback.tiers.length, percentage: '0.00' }
+      writeFileSync(path.join(config.runDir, 'data', 'action-smoke-a7-create.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
+      process.stdout.write(`PASS a7.createType ${JSON.stringify(safe)}\n`)
+    } finally { await closeContext(hr) }
+  },
+  'b2-e20-unpaired': async () => {
+    const employeesPath = path.join(config.worktree, 'docs/self-learning/cohorts/phosphate-2026-07/reference/employees.json')
+    const employeeDoc = JSON.parse(readFileSync(employeesPath, 'utf8')) as { employees?: Array<{ alias?: { value?: string }; name?: { value?: string } }> }
+    const employee = employeeDoc.employees?.find((row) => row.alias?.value === 'E20')
+    const sourceName = employee?.name?.value
+    if (!sourceName) throw new HarnessError('CONFIGURATION', 'T-7 smoke cannot resolve alias E20 from the reference cohort.')
+    const escapedName = sourceName.replaceAll("'", "''")
+    const siteRaw = readonlyQuery(
+      `SELECT json_build_object('id', s.id, 'name', s.name_ar)
+         FROM person p
+         JOIN employment_contract ec ON ec.person_id = p.id
+         JOIN site s ON s.id = ec.site_id
+        WHERE p.name_ar = '${escapedName}' AND ec.effective_from <= DATE '2026-07-10'
+          AND (ec.effective_to IS NULL OR ec.effective_to > DATE '2026-07-10')
+        ORDER BY ec.effective_from DESC LIMIT 1`,
+      { name: 'r02-b2-e20-site-alias', config },
+    ).result.trim()
+    if (!siteRaw) throw new HarnessError('CONFIGURATION', 'T-7 smoke could not resolve E20 employment site in the guarded clone.')
+    const site = JSON.parse(siteRaw) as { id?: string; name?: string }
+    if (!site.id || !site.name) throw new HarnessError('CONFIGURATION', 'T-7 smoke resolved an incomplete employment site.')
+
+    const owner = await createContext(browser, { config, userId: 'U-140' })
+    try {
+      const page = await loginAs(owner, 'U-140', config)
+      const unfiltered = await t7.listQueueByKind(page, { kind: 'unpaired_punch' }, {
+        config, evidence: 'none',
+      })
+      const scoped = await t7.listQueueByKind(page, { kind: 'unpaired_punch', siteName: site.name }, {
+        config, evidence: 'none',
+      })
+      const datesForAlias = (rows: Array<{ person_name_ar?: string; entry_date_label?: string }>) => rows
+        .filter((row) => row.person_name_ar === sourceName)
+        .map((row) => {
+          const label = String(row.entry_date_label ?? '').trim()
+          const match = label.match(/(\d{2})\/(\d{2})\/(\d{4})/)
+          return match ? `${match[3]}-${match[2]}-${match[1]}` : label
+        })
+        .sort()
+      const allDates = datesForAlias(unfiltered.rows)
+      const scopedDates = datesForAlias(scoped.rows)
+      const expected = ['2026-07-10', '2026-07-12', '2026-07-23']
+      if (JSON.stringify(allDates) !== JSON.stringify(expected) || JSON.stringify(scopedDates) !== JSON.stringify(expected)) {
+        throw new Error(`T-7 E20 rows were not present in both lists: ${JSON.stringify({ unfilteredCount: unfiltered.rows.length, allDates, scopedCount: scoped.rows.length, scopedDates })}`)
+      }
+      const safe = {
+        actor: 'U-140', kind: 'unpaired_punch', alias: 'E20',
+        unfilteredTotal: unfiltered.rows.length, unfilteredAliasDates: allDates,
+        siteFilteredTotal: scoped.rows.length, siteFilteredAliasDates: scopedDates,
+      }
+      writeFileSync(path.join(config.runDir, 'data', 'b2-t7-after.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
+      process.stdout.write(`PASS t7.listQueueByKind ${JSON.stringify(safe)}\n`)
+    } finally { await closeContext(owner) }
+  },
+  'b1-e12-jul29': async () => {
+    const employeesPath = path.join(config.worktree, 'docs/self-learning/cohorts/phosphate-2026-07/reference/employees.json')
+    const employeeDoc = JSON.parse(readFileSync(employeesPath, 'utf8')) as { employees?: Array<{ alias?: { value?: string }; name?: { value?: string } }> }
+    const employee = employeeDoc.employees?.find((row) => row.alias?.value === 'E12')
+    const sourceName = employee?.name?.value
+    if (!sourceName) throw new HarnessError('CONFIGURATION', 'T-2 clock smoke cannot resolve alias E12 from the reference cohort.')
+    const escapedName = sourceName.replaceAll("'", "''")
+    const scopeRaw = readonlyQuery(
+      `SELECT json_build_object('site', s.name_ar, 'department', d.name_ar)
+         FROM person p
+         JOIN employment_contract ec ON ec.person_id = p.id
+         JOIN site s ON s.id = ec.site_id
+         JOIN department d ON d.id = ec.department_id
+        WHERE p.name_ar = '${escapedName}' AND ec.effective_from <= DATE '2026-07-29'
+          AND (ec.effective_to IS NULL OR ec.effective_to > DATE '2026-07-29')
+        ORDER BY ec.effective_from DESC LIMIT 1`,
+      { name: 'r02-b1-e12-t2-scope', config },
+    ).result.trim()
+    if (!scopeRaw) throw new HarnessError('CONFIGURATION', 'T-2 clock smoke could not resolve E12 employment scope in the OC clone.')
+    const scope = JSON.parse(scopeRaw) as { site?: string; department?: string }
+    if (!scope.site || !scope.department) throw new HarnessError('CONFIGURATION', 'T-2 clock smoke resolved an incomplete employment scope.')
+
+    const owner = await createContext(browser, { config, userId: 'U-140' })
+    try {
+      const page = await loginAs(owner, 'U-140', config)
+      const cell = await t2.readDailySheetGridCell(page, {
+        date: '2026-07-29', site: scope.site, department: scope.department, worker: sourceName,
+      }, { config, evidence: 'none' })
+      const toAmmanClock = (value: string) => {
+        const instant = new Date(value)
+        if (Number.isNaN(instant.valueOf())) return value.match(/T(\d{2}:\d{2})/)?.[1] ?? value
+        return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Amman', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(instant)
+      }
+      const segments = cell.segments.map((segment) => ({ in: toAmmanClock(String(segment.in_at ?? '')), out: toAmmanClock(String(segment.out_at ?? '')), origin: segment.origin }))
+      const expected = [{ in: '05:31', out: '18:38', origin: 'device' }, { in: '19:00', out: '20:00', origin: 'supervisor_typed' }]
+      if (cell.segmentCount !== 2 || JSON.stringify(segments) !== JSON.stringify(expected)) {
+        throw new Error(`T-2 E12 July 29 clocks differed from PD-712 expectations: ${JSON.stringify({ segmentCount: cell.segmentCount, segments })}`)
+      }
+      const safe = { actor: 'U-140', screen: 'T-2', alias: 'E12', date: cell.date, recordPresent: cell.recordPresent, segmentCount: cell.segmentCount, localSegments: segments }
+      writeFileSync(path.join(config.runDir, 'data', 'b1-t2-e12-jul29.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
+      process.stdout.write(`PASS t2.readDailySheetGridCell ${JSON.stringify(safe)}\n`)
+    } finally { await closeContext(owner) }
+  },
+  'p7-add': async () => {
+    const targetPeriod = requiredSmokeEnv('TAJWAL_E2E_P7_TARGET_PERIOD', /^\d{4}-(?:0[1-9]|1[0-2])$/)
+    const employeesPath = path.join(config.worktree, 'docs/self-learning/cohorts/phosphate-2026-07/reference/employees.json')
+    const employeeDoc = JSON.parse(readFileSync(employeesPath, 'utf8')) as { employees?: Array<{ alias?: { value?: string }; name?: { value?: string } }> }
+    const e12 = employeeDoc.employees?.find((row) => row.alias?.value === 'E12')
+    const sourceName = e12?.name?.value
+    if (!sourceName) throw new HarnessError('CONFIGURATION', 'P-7 action smoke cannot resolve alias E12 from the reference cohort.')
+    const escapedName = sourceName.replaceAll("'", "''")
+    const personSearch = readonlyQuery(
+      `SELECT master_job_number FROM person WHERE name_ar='${escapedName}' ORDER BY master_job_number LIMIT 1`,
+      { name: 'r02-p7-smoke-person-alias', config },
+    ).result.trim()
+    if (!personSearch) throw new HarnessError('CONFIGURATION', 'P-7 action smoke alias E12 is missing from this QA clone.')
+
+    const suffix = Date.now().toString().slice(-6)
+    const categoryLabel = `استقطاع اختبار ${suffix}`
+    const admin = await createContext(browser, { config, userId: 'U-152' })
+    try {
+      const adminPage = await loginAs(admin, 'U-152', config)
+      const category = await a6.createLookup(adminPage, {
+        domain: 'settlement-categories', label: 'فئات التسويات', nameLabel: 'الفئة',
+        nameAr: categoryLabel, sign: -1,
+      }, { config })
+      if (category.status !== 201) throw new Error(`A-6 negative-category create returned HTTP ${category.status}; expected 201.`)
+    } finally { await closeContext(admin) }
+
+    const payroll = await createContext(browser, { config, userId: 'U-104' })
+    try {
+      const page = await loginAs(payroll, 'U-104', config)
+      const created = await p7.addComponent(page, {
+        personSearch, categoryLabel, sign: -1, amount: '0.01', targetPeriod,
+        reason: 'Reusable P-7 action smoke',
+      }, { config })
+      if (created.status !== 201) throw new Error(`P-7 action returned HTTP ${created.status}; expected 201.`)
+      const slip = await p4.readPayslip(page, { person: personSearch, month: targetPeriod }, {
+        config, evidence: 'none',
+      })
+      const line = slip.lines.find((candidate) => candidate.id === created.id)
+      if (!line) throw new Error('P-4 readback did not show the P-7 component on the target payslip.')
+      const safe = {
+        action: 'p7.addComponent', actor: 'U-104', alias: 'E12', status: created.status,
+        categorySign: -1, amount: '-0.0100', targetPeriod, readbackLineType: line.type,
+      }
+      writeFileSync(path.join(config.runDir, 'data', 'action-smoke-p7-add.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
+      process.stdout.write(`PASS p7.addComponent ${JSON.stringify(safe)}\n`)
+    } finally { await closeContext(payroll) }
+  },
+  'b5-c16-p7': async () => {
+    const targetPeriod = '2026-07'
+    const employeesPath = path.join(config.worktree, 'docs/self-learning/cohorts/phosphate-2026-07/reference/employees.json')
+    const employeeDoc = JSON.parse(readFileSync(employeesPath, 'utf8')) as { employees?: Array<{ alias?: { value?: string }; name?: { value?: string } }> }
+    const c16 = employeeDoc.employees?.find((row) => row.alias?.value === 'E20')
+    const sourceName = c16?.name?.value
+    if (!sourceName) throw new HarnessError('CONFIGURATION', 'C16 smoke cannot resolve alias E20 from the reference cohort.')
+    const escapedName = sourceName.replaceAll("'", "''")
+    const subjectRaw = readonlyQuery(
+      `SELECT json_build_object(
+         'scope', d.name_ar,
+         'sequence', r.sequence,
+         'status', r.status,
+         'frozen', r.frozen,
+         'period', trim(ap.year_month::text)
+       )
+         FROM person p
+         JOIN employment_contract ec ON ec.person_id = p.id
+         JOIN payslip s ON s.person_id = p.id AND s.employment_contract_id = ec.id
+         JOIN payroll_run r ON r.id = s.payroll_run_id
+         JOIN accounting_period ap ON ap.id = r.accounting_period_id
+         JOIN department d ON d.id = ap.department_id
+        WHERE p.name_ar = '${escapedName}'
+          AND trim(ap.year_month::text) = '2026-07'
+          AND r.version_kind = 'payment'
+          AND s.is_person_primary
+        ORDER BY r.sequence DESC LIMIT 1`,
+      { name: 'r02-b5-c16-july-run', config },
+    ).result.trim()
+    if (!subjectRaw) throw new HarnessError('CONFIGURATION', 'P-7 C16 smoke found no July primary payslip on the phosrun clone.')
+    const subject = JSON.parse(subjectRaw) as { scope?: string; sequence?: number; status?: string; frozen?: boolean; period?: string }
+    if (!subject.scope || subject.period !== targetPeriod) throw new HarnessError('CONFIGURATION', 'P-7 C16 smoke resolved an incomplete July payroll subject.')
+
+    const suffix = Date.now().toString().slice(-6)
+    const categoryLabel = `استقطاع آخر ${suffix}`
+    const admin = await createContext(browser, { config, userId: 'U-152' })
+    let categoryId = ''
+    try {
+      const adminPage = await loginAs(admin, 'U-152', config)
+      const category = await a6.createLookup(adminPage, {
+        domain: 'settlement-categories', label: 'فئات التسويات', nameLabel: 'الفئة',
+        nameAr: categoryLabel, sign: -1,
+      }, { config })
+      if (category.status !== 201) throw new Error(`A-6 C16 negative-category create returned HTTP ${category.status}; expected 201.`)
+      const body = category.json as { id?: string }
+      if (!body.id) throw new Error('A-6 C16 category create response has no id.')
+      categoryId = body.id
+    } finally { await closeContext(admin) }
+
+    const payroll = await createContext(browser, { config, userId: 'U-104' })
+    try {
+      const page = await loginAs(payroll, 'U-104', config)
+      const before = await p4.readPayslip(page, { person: sourceName, month: targetPeriod }, { config, evidence: 'none' })
+      const created = await p7.addComponent(page, {
+        personSearch: sourceName, categoryLabel, sign: -1, amount: '102.0000',
+        targetPeriod, reason: 'C16 July other deduction · run-02 verification',
+      }, { config })
+      if (created.status !== 201) throw new Error(`P-7 C16 line returned HTTP ${created.status}; expected 201.`)
+      const after = await p4.readPayslip(page, { person: sourceName, month: targetPeriod }, { config, evidence: 'none' })
+      const createdLine = after.lines.find((line) => line.id === created.id)
+      const normalizeAmount = (value: string) => value.replace(/[\s,]/g, '').replaceAll('−', '-')
+      const toMoneyUnits = (value: string): bigint | null => {
+        const normalized = value.replaceAll(',', '').replaceAll('−', '-').replace(/[^\d.-]/g, '')
+        const match = normalized.match(/-?\d+(?:\.\d{1,4})?/)
+        if (!match) return null
+        const negative = match[0].startsWith('-')
+        const [whole = '0', fractional = ''] = match[0].replace(/^-/, '').split('.')
+        const units = BigInt(whole) * 10000n + BigInt(`${fractional}0000`.slice(0, 4))
+        return negative ? -units : units
+      }
+      const netBefore = toMoneyUnits(before.net)
+      const netAfter = toMoneyUnits(after.net)
+      if (!createdLine || normalizeAmount(createdLine.amount) !== '-102.0000' || netBefore === null || netAfter === null || netAfter - netBefore !== -1020000n) {
+        throw new Error(`P-4 did not show the C16 -102.0000 component and exact net change: ${JSON.stringify({ linePresent: Boolean(createdLine), lineAmount: createdLine?.amount, beforeNet: before.net, afterNet: after.net })}`)
+      }
+
+      const recomputed = await p2.runPayroll(page, { month: targetPeriod, scope: subject.scope, stage: 'payment' }, { config, evidence: 'none' })
+      const runId = String(recomputed.id ?? '')
+      if (!/^[A-Z0-9]{20,}$/.test(runId)) throw new Error('P-2 recompute response did not include a stable run id.')
+      const runLineRaw = readonlyQuery(
+        `SELECT json_build_object(
+           'sequence', r.sequence,
+           'runStatus', r.status,
+           'frozen', r.frozen,
+           'matchingComponentCount', count(pl.id),
+           'matchingAmount', max(pl.amount)::text,
+           'payslipNet', max(s.net)::text
+         )
+           FROM payroll_run r
+           JOIN payslip s ON s.payroll_run_id = r.id AND s.is_person_primary
+           JOIN person p ON p.id = s.person_id
+           LEFT JOIN payslip_line pl ON pl.payslip_id = s.id
+             AND pl.line_type = 'settlement_component'
+             AND pl.settlement_category_id = '${categoryId}'
+             AND pl.amount = -102.0000
+          WHERE r.id = '${runId}' AND p.name_ar = '${escapedName}'
+          GROUP BY r.sequence, r.status, r.frozen`,
+        { name: 'r02-b5-c16-carry-readback', config },
+      ).result.trim()
+      if (!runLineRaw) throw new HarnessError('DATABASE', 'P-2 recompute has no primary payslip readback for C16.')
+      const runLine = JSON.parse(runLineRaw) as { sequence?: number; runStatus?: string; frozen?: boolean; matchingComponentCount?: number; matchingAmount?: string | null; payslipNet?: string | null }
+      const latestSlip = await p4.readPayslip(page, { person: sourceName, month: targetPeriod }, { config, evidence: 'none' })
+      const p4Carry = latestSlip.lines.some((line) => normalizeAmount(line.amount) === '-102.0000')
+      const carry = { sequence: runLine.sequence, status: runLine.runStatus, p4LinePresent: p4Carry, sqlLineCount: runLine.matchingComponentCount ?? 0, amount: runLine.matchingAmount ?? null, net: runLine.payslipNet ?? null }
+
+      let frozenRefusal: { status: number; code: string | null } | null = null
+      if (runLine.runStatus === 'completed') {
+        await p2.freezeRun(page, { runId, sequence: Number(runLine.sequence), reason: 'Run-02 frozen settlement refusal check' }, { config, evidence: 'none' })
+        try {
+          await p7.addComponent(page, {
+          personSearch: sourceName, categoryLabel, sign: -1, amount: '1.0000',
+            targetPeriod, reason: 'Frozen run refusal check',
+          }, { config })
+          throw new Error('P-7 accepted a component after the payment run was frozen.')
+        } catch (error) {
+          if (!(error instanceof ProductError) || error.kind !== 'API_NON_2XX' || error.status !== 409) throw error
+          const payload = error.payload as { code?: unknown } | null
+          frozenRefusal = { status: error.status, code: typeof payload?.code === 'string' ? payload.code : null }
+        }
+      }
+
+      const safe = {
+        alias: 'E20', workItem: 'C16', actor: 'U-104', targetPeriod,
+        initialRun: { sequence: subject.sequence, status: subject.status, frozen: subject.frozen },
+        categorySign: -1, createStatus: created.status,
+        p4BeforeNet: `${(Number(netBefore) / 10000).toFixed(4)}`,
+        p4AfterNet: `${(Number(netAfter) / 10000).toFixed(4)}`,
+        p4NetDelta: '-102.0000', p4CreatedLinePresent: true,
+        recompute: carry, frozenRunRefusal: frozenRefusal,
+      }
+      writeFileSync(path.join(config.runDir, 'data', 'b5-c16-p7.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
+      process.stdout.write(`PASS b5-c16-p7 ${JSON.stringify(safe)}\n`)
+    } finally { await closeContext(payroll) }
+  },
+  'a6-negative-category': async () => {
+    const admin = await createContext(browser, { config, userId: 'U-152' })
+    const name = `اختبار فئة استقطاع ${Date.now()}`
+    try {
+      const adminPage = await loginAs(admin, 'U-152', config)
+      const result = await a6.createLookup(adminPage, {
+        domain: 'settlement-categories', label: 'فئات التسويات', nameLabel: 'الفئة',
+        nameAr: name, sign: '-1',
+      }, { config })
+      if (result.status < 200 || result.status >= 300) throw new Error('A-6 negative category action failed')
+      const escapedName = name.replaceAll("'", "''")
+      const sign = readonlyQuery(`SELECT sign FROM settlement_category WHERE name_ar='${escapedName}'`, { name: 'smoke-a6-negative-category-readback', config }).result.trim()
+      if (sign !== '-1') throw new Error('A-6 negative category sign read-back failed')
+    } finally { await closeContext(admin) }
+  },
+  'a7-create-scheduled-type': async () => {
+    const hr = await createContext(browser, { config, userId: 'U-133' })
+    const name = 'QA إجازة اختبار A7 مجدولة'
+    try {
+      const hrPage = await loginAs(hr, 'U-133', config)
+      const existing = Number(readonlyQuery(`SELECT count(*) FROM leave_type WHERE name_ar='${name}' AND archived_at IS NULL`, { name: 'smoke-a7-existing-type', config }).result.trim())
+      if (!existing) {
+        const availableKind = JSON.parse(readonlyQuery(
+          `SELECT COALESCE(json_agg(k.kind ORDER BY k.position), '[]'::json) FROM (VALUES ('annual',1),('sick',2),('bereavement',3),('unpaid',4),('other',5)) AS k(kind,position) WHERE NOT EXISTS (SELECT 1 FROM leave_type lt WHERE lt.kind=k.kind)`,
+          { name: 'smoke-a7-available-kinds-scheduled', config },
+        ).result.trim() || '[]') as string[]
+        const kind = availableKind[0]
+        if (!kind) throw new HarnessError('CONFIGURATION', 'A-7 scheduled smoke requires one unused leave kind in the lane DB.')
+        const created = await a7.createType(hrPage, {
+          kind: kind as 'annual' | 'sick' | 'bereavement' | 'unpaid' | 'other', name, annualEntitlement: '1', accrualRule: 'annual_grant',
+          windowKind: 'per_contract_year', carriesOver: false, requiresDocument: false,
+          tiers: [{ fromDay: 1, toDay: null, percentage: '100.00', conditionKind: 'none', evidenceRequired: false }],
+        }, { config })
+        if (created.status < 200 || created.status >= 300) throw new Error('A-7 scheduled create action failed')
+      }
+      const schedule = await a7.readTypeTiers(hrPage, { typeName: name }, { config })
+      if (schedule.tiers.length !== 1 || schedule.tiers[0]?.fromDay !== 1 || schedule.tiers[0]?.toDay !== null || schedule.tiers[0]?.percentage !== '100.00' || schedule.tiers[0]?.conditionKind !== 'none' || schedule.tiers[0]?.evidenceRequired !== false) {
+        throw new Error('A-7 scheduled create read-back did not match the requested tier')
+      }
+      const readback = Number(readonlyQuery(`SELECT count(*) FROM leave_type lt JOIN leave_tier t ON t.leave_type_id=lt.id WHERE lt.name_ar='${name}' AND t.from_day=1 AND t.to_day IS NULL AND t.pay_percentage='100.00' AND t.condition_kind='none' AND t.condition_evidence_required=false`, { name: 'smoke-a7-scheduled-type-readback', config }).result.trim())
+      if (readback !== 1) throw new Error('A-7 scheduled type SQL read-back failed')
+      writeFileSync(path.join(config.runDir, 'data/action-smoke-a7-scheduled-type.json'), `${JSON.stringify({ actor: 'U-133', action: 'a7.createType + readTypeTiers', typeName: name, tiers: schedule.tiers }, null, 2)}\n`, { mode: 0o600 })
+    } finally { await closeContext(hr) }
   },
   a9: async () => {
     const ruleSet = 'QA-R03-PHOSPHATE-SHIFTS'
@@ -728,6 +1088,20 @@ FROM person WHERE id='${C1.id}'`
         const channel = await e2.setDisbursement(hrPage, { person: C1.job, personId: C1.id, channel: 'cash', validFrom: '2026-10-01' }, { config })
         if (channel.status < 200 || channel.status >= 300) throw new Error('E-2 disbursement save failed')
       }
+    } finally { await closeContext(hr) }
+  },
+  'e2-hire-date': async () => {
+    const hr = await createContext(browser, { config, userId: 'U-133' })
+    try {
+      const hrPage = await loginAs(hr, 'U-133', config)
+      const personId = readonlyQuery("SELECT id FROM person WHERE name_ar='موظف اختبار E18' ORDER BY created_at DESC LIMIT 1", { name: 'smoke-e2-hire-date-person', config }).result.trim()
+      if (!personId) throw new Error('E-2 hire-date smoke could not find the active E18 alias.')
+      const result = await e2.setHireDate(hrPage, {
+        person: 'E18', personId, hireDate: '2026-07-02', reason: 'QA action smoke on disposable clone.',
+      }, { config })
+      if (result.status < 200 || result.status >= 300) throw new Error('E-2 hire-date action failed')
+      const verified = Number(readonlyQuery(`SELECT count(*) FROM person WHERE id='${personId}' AND hire_date=DATE '2026-07-02'`, { name: 'smoke-e2-hire-date-readback', config }).result.trim())
+      if (verified !== 1) throw new Error('E-2 hire-date read-back failed')
     } finally { await closeContext(hr) }
   },
   e3: async () => {

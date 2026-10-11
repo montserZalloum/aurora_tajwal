@@ -123,7 +123,7 @@ CLEANING & REVIEW (every day, BEFORE signing)      ◄── Phase 5 of this gui
   approval rules below; a return is not a separate recall request (Q-55 resolved).
         │
         ▼
-APPROVAL (one daily sheet: department × day; client-scoped dated chain)
+APPROVAL (one daily sheet: department × day; the dated chain that governs the department: its own, its site's or its client's)
   T-2 supervisor sign = submit; missing valid chain refuses signing (F-9)
   → sender chooses one allowed forward destination; required stations cannot skip
   → T-16 internal inbox and, when configured, the external client portal
@@ -179,9 +179,9 @@ BILLING
 | Import a punch file (T-5) | A registered device whose serial matches every row (otherwise the whole batch fails); the badge mapped to the person on that device for that day (otherwise the punch is quarantined; after mapping, rerun the batch); مدير النظام / مدير المشروع / مدير الموقع |
 | Get a suggested fill on the daily sheet | A roster segment for that contract covering the day with a WORK day (rest days and public holidays suggest nothing), a contract WITH a department (the sheet is per department), and no record already on that cell |
 | Change the hours of a day that already has a record | An adjustment («نوع التعديل», reason code, note) by مدير النظام / مدير المشروع / مدير الموقع / رئيس القسم — not مشرف الموقع: on T-1/T-2 (F2) while the day is open, or T-8 after signing (T-8 reaches only آب 2026, Q-53). A returned internal holder also gets temporary, additive edit authority for that sheet. Changes during approval stay at the current station with a visible diff; changes after completion restart approval at the preparer. A «تقدير (BR-16)» may exceed DEVICE hours by at most the ceiling (1 h default); adjustment cannot create a record and is not refused on a closed month (Q-56) — Phase 5/6 |
-| Sign a daily sheet (T-2 / T-10) | An open sheet for one department × day, a valid dated chain for its client, and the capture permission (مشرف الموقع and above); open review items do NOT block it (Q-49). Signing starts the workflow in the same transaction. Already-signed legacy sheets are not backfilled (PD-660; Q-67) |
+| Sign a daily sheet (T-2 / T-10) | An open sheet for one department × day, a valid dated chain that governs its department on that date, and the capture permission (مشرف الموقع and above); open review items do NOT block it (Q-49). Signing starts the workflow in the same transaction. Already-signed legacy sheets are not backfilled (PD-660; Q-67) |
 | Capture offline (T-10) | A reference slice downloaded for the tablet's site on T-11 while online (fresh 7 days); the worker's contract has a department; sending needs «مزامنة الآن» (Q-44) |
-| Submit attendance into approval | A valid dated chain for the sheet's client; all departments for that client use its client-scoped chain. Missing chain refuses T-2 submission; there is no skip-as-approved state (PD-651) |
+| Submit attendance into approval | A valid dated chain that governs the sheet's department on that date: its own, its site's or its client's. A missing or invalid chain refuses T-2 submission and never falls back to a less specific chain; there is no skip-as-approved state |
 | Have a client representative approve on the portal | An invited external user tied to that client, a client station in the chain, and the sheet currently at that station |
 | Start / freeze / close a payment run | Full-chain approval for every source daily sheet; audit and post-audit calculations/previews may run before completion. Freeze the final payment version in P-2; settle it in P-12 while open, prepare current P-10 files, then close through P-11 (PD-689…691). |
 | Preview / issue a billing invoice | Full-chain approval for every billable attendance source; no approval override (PD-657). Billing screens in this checkout are demonstration-only (Q-64) |

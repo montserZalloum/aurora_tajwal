@@ -50,9 +50,20 @@ export type ApprovalStationRow = z.infer<typeof approvalStationRowSchema>
  *  ordered by `sequence` — the order §2.1's engine walks them in. */
 export const approvalChainWithStationsSchema = z.strictObject({
   ...approvalChainRowSchema.shape,
+  /** The client, site or department the chain is set on (PD-720 §5). */
+  scope_name_ar: nameAr,
+  /** The owning client at any level. */
+  client_id: id,
+  client_name_ar: nameAr,
+  /** The chain's site; null for a client chain. */
+  site_id: id.nullable(),
+  site_name_ar: nameAr.nullable(),
+  /** Departments open today whose effective chain today is this chain. */
+  governed_department_count: nonNegativeInt,
   stations: z.array(approvalStationRowSchema),
   warnings: z.array(z.enum(['single_person_chain'])),
-  /** Configured client-rep stations with no active linked external holder for this client. */
+  /** Configured client-rep stations with no active linked external holder for the departments
+   *  this chain governs today. */
   unstaffed_client_station_ids: z.array(id).optional(),
 })
 export type ApprovalChainWithStations = z.infer<typeof approvalChainWithStationsSchema>
@@ -92,9 +103,6 @@ export const createApprovalChainSchema = z
     stations: z.array(newStationInputSchema).min(2),
   })
   .superRefine((chain, ctx) => {
-    if (chain.scope_kind !== 'client') {
-      ctx.addIssue({ code: 'custom', message: 'attendance approval chains must be client-scoped', path: ['scope_kind'] })
-    }
     chain.stations.forEach((station, index) => {
       if (station.allows_dual && station.rotating) {
         ctx.addIssue({
@@ -131,6 +139,15 @@ export const createApprovalChainSchema = z
 export type CreateApprovalChainInput = z.infer<typeof createApprovalChainSchema>
 
 /**
+ * `POST /approval-chains/{id}/end` (PD-720 §3). Ends a site or department chain from a date:
+ * the scope falls back to the next level from `valid_to`. Client chains cannot be ended.
+ */
+export const endApprovalChainSchema = z.strictObject({
+  valid_to: dateString,
+})
+export type EndApprovalChainInput = z.infer<typeof endApprovalChainSchema>
+
+/**
  * `PUT /approval-chains/{id}` (spec §4). Never an in-place edit — it FORKS a new dated
  * chain starting `valid_from`; subject kind stays pinned to the predecessor version.
  * The payload supplies the successor's complete station sequence and start date.
@@ -164,40 +181,94 @@ export const updateStationSchema = z
   })
 export type UpdateStationInput = z.infer<typeof updateStationSchema>
 
-/** `GET /approval-chains?scope_kind=&scope_ref=` (spec §4). Both optional: an unfiltered
- *  read is A-14's own list. */
+/** `GET /approval-chains?scope_kind=&scope_ref=&client_id=` (spec §4). All optional: an unfiltered
+ *  read is A-14's own list. `client_id` returns the client's chains at all three levels (PD-720). */
 export const chainsQuerySchema = z.strictObject({
   scope_kind: chainScopeKind.optional(),
   scope_ref: id.optional(),
+  client_id: id.optional(),
   ...pageQuerySchema.shape,
 })
 export type ChainsQuery = z.infer<typeof chainsQuerySchema>
 
 /** `GET /approval-chains/resolve?department_id=&date=` (spec §2.1, §4). Always resolved
- *  by DEPARTMENT — the most specific scope §2.1 ever needs to answer "which chain covers
- *  this subject", the client/site/legal_entity scopes only ever WIN when no more specific
- *  chain is configured. */
+ *  by DEPARTMENT: the department chain wins over its site's, which wins over its client's
+ *  (PD-720). */
 export const resolveChainQuerySchema = z.strictObject({
   department_id: id,
   date: dateString,
 })
 export type ResolveChainQuery = z.infer<typeof resolveChainQuerySchema>
 
-/** A-14's client configuration blocker panel (PD-651). */
-export const clientChainCoverageQuerySchema = z.strictObject({
+/** `GET /approval-chains/coverage` (PD-720 §5). Departments whose effective chain today is missing,
+ *  invalid, or ends within N days with nothing valid resolving on its end date. */
+export const chainCoverageQuerySchema = z.strictObject({
   ending_within_days: z.preprocess((value) => value === undefined ? 30 : Number(value), z.int().min(0).max(365)),
 })
-export type ClientChainCoverageQuery = z.infer<typeof clientChainCoverageQuerySchema>
+export type ChainCoverageQuery = z.infer<typeof chainCoverageQuerySchema>
 
-export const clientChainCoverageRowSchema = z.strictObject({
+export const chainCoverageRowSchema = z.strictObject({
+  department_id: id,
+  department_name_ar: nameAr,
+  site_id: id,
+  site_name_ar: nameAr,
   client_id: id,
-  client_name_ar: z.string().min(1),
-  reason: z.enum(['missing', 'ending_soon']),
+  client_name_ar: nameAr,
+  reason: z.enum(['missing', 'invalid', 'ending_soon']),
   chain_id: id.nullable(),
+  chain_scope_kind: chainScopeKind.nullable(),
   valid_to: dateString.nullable(),
 })
-export const clientChainCoverageResponseSchema = z.strictObject({ rows: z.array(clientChainCoverageRowSchema) })
-export type ClientChainCoverageResponse = z.infer<typeof clientChainCoverageResponseSchema>
+export type ChainCoverageRow = z.infer<typeof chainCoverageRowSchema>
+export const chainCoverageResponseSchema = z.strictObject({ rows: z.array(chainCoverageRowSchema) })
+export type ChainCoverageResponse = z.infer<typeof chainCoverageResponseSchema>
+
+/** `GET /approval-chains/tree?client_id=&date=` (PD-720 §5). The client's inheritance tree on one
+ *  day: each level's own chain, and each department's effective chain and what it replaces. */
+export const approvalChainTreeQuerySchema = z.strictObject({
+  client_id: id,
+  date: dateString.optional(),
+})
+export type ApprovalChainTreeQuery = z.infer<typeof approvalChainTreeQuerySchema>
+
+export const approvalChainRefSchema = z.strictObject({
+  id,
+  name_ar: nameAr,
+  scope_kind: chainScopeKind,
+  valid_from: dateString,
+  valid_to: dateString.nullable(),
+  station_count: nonNegativeInt,
+})
+export type ApprovalChainRef = z.infer<typeof approvalChainRefSchema>
+
+export const approvalChainTreeDepartmentSchema = z.strictObject({
+  id,
+  name_ar: nameAr,
+  own_chain: approvalChainRefSchema.nullable(),
+  effective: z.strictObject({
+    chain: approvalChainRefSchema.nullable(),
+    source: z.enum(['department', 'site', 'client', 'none']),
+    valid: z.boolean(),
+  }),
+  /** Set only when the department has its own chain: the less specific level it replaces ('site' when
+   *  the site has a chain, else 'client' when the client has one). An inheriting department is null. */
+  overrides: z.enum(['site', 'client']).nullable(),
+})
+
+export const approvalChainTreeSiteSchema = z.strictObject({
+  id,
+  name_ar: nameAr,
+  own_chain: approvalChainRefSchema.nullable(),
+  /** 'client' when the site has its own chain and the client has one on the date: the site replaces it. */
+  overrides: z.enum(['client']).nullable(),
+  departments: z.array(approvalChainTreeDepartmentSchema),
+})
+
+export const approvalChainTreeResponseSchema = z.strictObject({
+  client: z.strictObject({ id, name_ar: nameAr, chain: approvalChainRefSchema.nullable() }),
+  sites: z.array(approvalChainTreeSiteSchema),
+})
+export type ApprovalChainTreeResponse = z.infer<typeof approvalChainTreeResponseSchema>
 
 /** Server-owned A-14 pickers; the chain editor need not request broad IAM/org catalogues. */
 export const approvalChainEditorOptionsSchema = z.strictObject({
@@ -206,9 +277,12 @@ export const approvalChainEditorOptionsSchema = z.strictObject({
 })
 export type ApprovalChainEditorOptions = z.infer<typeof approvalChainEditorOptionsSchema>
 
-/** Read-only A-14 preview of the one-person completion warning for the draft stations. */
+/** Read-only A-14 preview of the one-person completion warning for a draft at one scope. Warns
+ *  over the departments the draft would govern from `valid_from` (default today). */
 export const approvalChainPreviewSchema = z.strictObject({
-  client_id: id,
+  scope_kind: chainScopeKind,
+  scope_ref: id,
+  valid_from: dateString.optional(),
   stations: z.array(z.strictObject({ role_id: id, station_kind: stationKind, required: z.boolean() })).min(2),
 })
 export type ApprovalChainPreviewInput = z.infer<typeof approvalChainPreviewSchema>

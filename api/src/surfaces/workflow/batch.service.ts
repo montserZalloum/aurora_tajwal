@@ -397,11 +397,11 @@ export function createPgBatchService(): BatchService {
           : actor
 
       const { rows: chainRows } = await pool.query<{ attendance_chain: boolean }>(
-        `SELECT c.scope_kind = 'client' AND EXISTS (
+        `SELECT EXISTS (
                   SELECT 1 FROM approval_station origin
                    WHERE origin.chain_id = c.id AND origin.station_kind = 'preparer'
                 ) AS attendance_chain
-           FROM approval_chain c WHERE c.id = $1 AND c.legal_entity_id = $2`,
+           FROM approval_chain c WHERE c.id = $1 AND c.legal_entity_id = $2 AND c.archived_at IS NULL`,
         [station.chain_id, actor.legalEntityId],
       )
       if (chainRows[0]?.attendance_chain) return batchDailySheets(stationId, input, actor)

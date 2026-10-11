@@ -86,6 +86,7 @@ export function SupplyControlTotalsDialog({
         title="أرقام ضبط العميل"
         icon={<Scale className="w-4 h-4" />}
         width="max-w-4xl"
+        data-testid="e9-supply-modal"
         footer={
           <>
             <Button variant="ghost" onClick={onClose}>إلغاء</Button>
