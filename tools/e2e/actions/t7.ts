@@ -56,29 +56,29 @@ async function collectQueuePages(
   return { rows, kinds, site }
 }
 
-export async function listQueueByKind(page: ActionPage, input: { kind: string; siteCode?: string; siteName?: string }, opts: ActionOptions = {}): Promise<{ rows: QueueItem[]; kinds: unknown[]; site: string | null }> {
+export async function listQueueByKind(page: ActionPage, input: { kind: string; siteName?: string }, opts: ActionOptions = {}): Promise<{ rows: QueueItem[]; kinds: unknown[]; site: string | null }> {
   return evidence(page, opts, `T-7 list ${input.kind}`, async () => {
     await gotoScreen(page, 'T-7', {}, { config: opts.config })
     await page.getByTestId('t7-kind').first().waitFor({ state: 'visible', timeout: 30_000 })
     await page.waitForFunction(kind => [...document.querySelectorAll('[data-testid="t7-kind"]')]
       .some(element => element.getAttribute('data-row-key') === kind), input.kind, { timeout: 30_000 })
     let site: string | null = null
-    if (input.siteCode) {
+    if (input.siteName) {
       const select = page.getByTestId('t7-site-filter')
       await select.waitFor({ state: 'visible' })
       const option = await select.locator('option').evaluateAll((nodes, target) => {
-        const match = nodes.find(node => (target.siteName && node.textContent?.includes(target.siteName)) || node.getAttribute('value') === target.siteCode)
+        const match = nodes.find(node => node.textContent?.trim() === target)
         return match?.getAttribute('value') ?? null
-      }, { siteCode: input.siteCode, siteName: input.siteName })
+      }, input.siteName)
       if (!option) {
-        await page.waitForFunction(({ siteCode, siteName }) => [...document.querySelectorAll('[data-testid="t7-site-filter"] option')]
-          .some(item => (!!siteName && item.textContent?.includes(siteName)) || item.getAttribute('value') === siteCode), { siteCode: input.siteCode, siteName: input.siteName })
+        await page.waitForFunction(siteName => [...document.querySelectorAll('[data-testid="t7-site-filter"] option')]
+          .some(item => item.textContent?.trim() === siteName), input.siteName)
       }
       const resolvedOption = option ?? await select.locator('option').evaluateAll((nodes, target) => {
-        const match = nodes.find(node => (target.siteName && node.textContent?.includes(target.siteName)) || node.getAttribute('value') === target.siteCode)
+        const match = nodes.find(node => node.textContent?.trim() === target)
         return match?.getAttribute('value') ?? null
-      }, { siteCode: input.siteCode, siteName: input.siteName })
-      if (!resolvedOption) throw new HarnessError('SELECTOR_NOT_FOUND', `T-7 site ${input.siteName ?? input.siteCode} absent`)
+      }, input.siteName)
+      if (!resolvedOption) throw new HarnessError('SELECTOR_NOT_FOUND', `T-7 site ${input.siteName} absent`)
       site = resolvedOption
       const p = apiResponse(page, '/review-queue', u => u.searchParams.get('site') === resolvedOption)
       await select.selectOption(resolvedOption)

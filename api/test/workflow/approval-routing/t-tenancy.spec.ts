@@ -108,13 +108,13 @@ describe('T · daily-sheet approval routing tenancy', () => {
     const siteId = fixtureId('TENSITE')
     const departmentId = fixtureId('TENDEPT')
     await ownerPool().query(
-      `INSERT INTO client (id, legal_entity_id, code, name_ar)
-       VALUES ($1, $2, 'TENANCY-CLIENT', 'عميل الكيان الثاني')`,
+      `INSERT INTO client (id, legal_entity_id, name_ar)
+       VALUES ($1, $2, 'عميل الكيان الثاني')`,
       [clientId, second.id],
     )
     await ownerPool().query(
-      `INSERT INTO site (id, legal_entity_id, client_id, code, name_ar)
-       VALUES ($1, $2, $3, 'TENANCY-SITE', 'موقع الكيان الثاني')`,
+      `INSERT INTO site (id, legal_entity_id, client_id, name_ar)
+       VALUES ($1, $2, $3, 'موقع الكيان الثاني')`,
       [siteId, second.id, clientId],
     )
     await ownerPool().query(
@@ -146,13 +146,13 @@ describe('T · daily-sheet approval routing tenancy', () => {
     const siteId = fixtureId('RESSITE')
     const departmentId = fixtureId('RESDEPT')
     await ownerPool().query(
-      `INSERT INTO client (id, legal_entity_id, code, name_ar)
-       VALUES ($1, $2, 'RESOLVE-CLIENT', 'عميل أجنبي')`,
+      `INSERT INTO client (id, legal_entity_id, name_ar)
+       VALUES ($1, $2, 'عميل أجنبي')`,
       [clientId, second.id],
     )
     await ownerPool().query(
-      `INSERT INTO site (id, legal_entity_id, client_id, code, name_ar)
-       VALUES ($1, $2, $3, 'RESOLVE-SITE', 'موقع أجنبي')`,
+      `INSERT INTO site (id, legal_entity_id, client_id, name_ar)
+       VALUES ($1, $2, $3, 'موقع أجنبي')`,
       [siteId, second.id, clientId],
     )
     await ownerPool().query(

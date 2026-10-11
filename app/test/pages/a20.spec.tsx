@@ -449,6 +449,13 @@ describe('the landed prototype mounts cleanly against its own local dataset', ()
       expect(screen.getAllByRole('spinbutton')).toHaveLength(SITE_ORDER.length * (SITE_ORDER.length - 1)),
     )
   })
+
+  it('keeps the geographic note free of hard-coded site codes', async () => {
+    mount()
+    await waitFor(() => expect(screen.getAllByRole('spinbutton')).toHaveLength(SITE_ORDER.length * (SITE_ORDER.length - 1)))
+    const noteTitle = screen.getByText('ملاحظة جغرافية — موقعان مشتركا الإحداثية')
+    expect(noteTitle.closest('div.border')?.textContent).not.toMatch(/\b(?:CEM|SHD|GLD|AMCO)\b/)
+  })
 })
 
 // ── R2-002-class fix: the grid's own axis is GET /sites, live, never SITES ──────────────

@@ -9,6 +9,7 @@ import {
 } from '@tajwal/contracts'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { seedThrough } from '../../../db/seed/index.js'
+import { siteProfileId, siteId } from '../../../db/seed/p1/keys.js'
 import { registerPayrollDryRunEvaluator } from '../../../src/money/payroll/index.js'
 import { createContractCohortSource } from '../../../src/kernel/identity/index.js'
 import {
@@ -100,7 +101,7 @@ const REASON = 'تهيئة موقع الفوسفات من نموذج الفوس�
 const A_REAL_SITE = 'STE-JPMC-0000000000000001'
 
 type World = {
-  /** The `rule_set` behind `site_profile.code = 'PHOSPHATE'`. */
+  /** The `rule_set` behind the seed-local PHOSPHATE profile id. */
   profileRuleSetId: string
   profileRuleCount: number
   activeSystemSetId: string
@@ -192,17 +193,17 @@ async function twoPopulatedSites(): Promise<{ jpmc: string; other: string }> {
 
 /** JPMC and the busiest other site, both with live contracts in the period, or nothing. */
 async function sitesFromTheSeed(): Promise<{ jpmc: string; other: string } | undefined> {
-  const { rows } = await ownerPool().query<{ id: string; code: string }>(
-    `SELECT s.id, s.code
+  const { rows } = await ownerPool().query<{ id: string }>(
+    `SELECT s.id
        FROM site s
        JOIN employment_contract c ON c.site_id = s.id
         AND c.effective_from < $1::date
         AND (c.effective_to IS NULL OR c.effective_to > $2::date)
-      GROUP BY s.id, s.code
-      ORDER BY (s.code = $3) DESC, count(c.id) DESC`,
-    [PERIOD_END, PERIOD_START, JPMC_SITE_CODE],
+      GROUP BY s.id
+      ORDER BY (s.id = $3) DESC, count(c.id) DESC`,
+    [PERIOD_END, PERIOD_START, siteId(JPMC_SITE_CODE)],
   )
-  const jpmc = rows.find((row) => row.code === JPMC_SITE_CODE)
+  const jpmc = rows.find((row) => row.id === siteId(JPMC_SITE_CODE))
   const other = rows.find((row) => row.id !== jpmc?.id)
   if (!jpmc || !other) return undefined
   return { jpmc: jpmc.id, other: other.id }
@@ -215,8 +216,8 @@ async function buildWorld(): Promise<World> {
   await seedThrough('p1')
 
   const { rows: profileRows } = await ownerPool().query<{ rule_set_id: string }>(
-    'SELECT rule_set_id FROM site_profile WHERE code = $1',
-    [PROFILE_CODE],
+    'SELECT rule_set_id FROM site_profile WHERE id = $1',
+    [siteProfileId(PROFILE_CODE)],
   )
   const profileRuleSetId = profileRows[0]?.rule_set_id
   expect(profileRuleSetId, `site_profile ${PROFILE_CODE} must be seeded (guardrail 4)`).toBeDefined()

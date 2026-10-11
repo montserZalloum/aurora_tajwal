@@ -10,16 +10,9 @@ import { outboxDb, type DeviceRow } from './db'
  * this tablet, and `GET /sync/status?device_client_id=` would answer «never synced».
  *
  * `site_id` is the site the tablet is provisioned for. It is set on T-11 while a connection
- * exists (`useSites()` → «موقع هذا الجهاز»), and until it is set T-10 falls back to
- * `DEFAULT_SITE_ID` so a tablet that was never provisioned still captures rather than refuses.
+ * exists (`useSites()` → «موقع هذا الجهاز»). Until then there is no site scope, so T-10
+ * waits for provisioning instead of guessing.
  */
-
-/**
- * The phase-3 pilot site — Shidiya, the case §2.15 was written for — and the site
- * `t10.spec.tsx` pins in its request (`site=JPMC`, with no `GET /api/sites` served). A
- * provisioned tablet never reaches this: `device.site_id` wins whenever it is set.
- */
-export const DEFAULT_SITE_ID = 'JPMC'
 
 /** `deviceClientId` is `min(8)` (`sync.ts:66`); a ULID is 26 characters. */
 function newDeviceClientId(): string {
@@ -65,7 +58,7 @@ export function useDevice(): DeviceRow | undefined {
   return useLiveQuery(() => outboxDb.device.get('device'), [])
 }
 
-/** The site T-10 captures for: the provisioned one, else the pilot default. */
+/** The site T-10 captures for; an unprovisioned tablet must choose one first. */
 export function effectiveSiteId(device: DeviceRow | undefined): string {
-  return device?.site_id ?? DEFAULT_SITE_ID
+  return device?.site_id ?? ''
 }

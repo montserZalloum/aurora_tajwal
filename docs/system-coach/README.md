@@ -41,8 +41,8 @@
 ```sh
 set -a; . ./.env; set +a
 PGOPTIONS='-c default_transaction_read_only=on' psql "$DATABASE_URL" -X -A -c "SELECT table_name,column_name FROM information_schema.columns WHERE table_schema='public' AND table_name IN ('client','commercial_contract','site','department') ORDER BY table_name,ordinal_position;"
-PGOPTIONS='-c default_transaction_read_only=on' psql "$DATABASE_URL" -X -A -c "SELECT c.id,c.code,c.name_ar,c.name_en,c.status,s.id AS site_id,s.code AS site_code,s.name_ar AS site_name,d.id AS department_id,d.code AS department_code,d.name_ar AS department_name FROM client c LEFT JOIN site s ON s.client_id=c.id AND s.code='JPMC' LEFT JOIN department d ON d.site_id=s.id AND d.code='JPMC-D01' WHERE c.code='CL-02';"
-PGOPTIONS='-c default_transaction_read_only=on' psql "$DATABASE_URL" -X -A -c "SELECT cc.id,cc.client_id,cc.code,cc.status,cc.valid_from,cc.valid_to,cc.supersedes_commercial_contract_id FROM commercial_contract cc JOIN client c ON c.id=cc.client_id WHERE c.code='CL-02' ORDER BY cc.valid_from,cc.id;"
+PGOPTIONS='-c default_transaction_read_only=on' psql "$DATABASE_URL" -X -A -c "SELECT c.id,c.name_ar,c.name_en,c.status,s.id AS site_id,s.name_ar AS site_name,d.id AS department_id,d.name_ar AS department_name FROM client c LEFT JOIN site s ON s.client_id=c.id AND s.name_ar='الفوسفات — الشيدية' LEFT JOIN department d ON d.site_id=s.id AND d.name_ar='التعدين — شفت A' WHERE c.name_ar='شركة مناجم الفوسفات الأردنية';"
+PGOPTIONS='-c default_transaction_read_only=on' psql "$DATABASE_URL" -X -A -c "SELECT cc.id,cc.client_id,cc.contract_number,cc.status,cc.valid_from,cc.valid_to,cc.supersedes_commercial_contract_id FROM commercial_contract cc JOIN client c ON c.id=cc.client_id WHERE c.name_ar='شركة مناجم الفوسفات الأردنية' ORDER BY cc.valid_from,cc.id;"
 ```
 
 بدّل شروط البحث للسجل المعني بعد فحص المخطط. للأشخاص استعلم عن رقم الموظف والاسم من `person` أو حساب المستخدم من `user_account` في جلسة القراءة فقط، واستخدم الاسم في الرد دون نسخه إلى هذا المسار. انظر [معرفة العميل](knowledge/D1/client-navigation.md) للقيم التي تحققت في 2026-09-26؛ يعاد فحصها قبل إرشاد يعتمد على سجل قد يتغير.

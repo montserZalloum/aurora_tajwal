@@ -47,7 +47,6 @@ const SITE_ROW: SiteRow = {
   id: SITE_ID,
   legal_entity_id: 'TAJWAL',
   client_id: '01CLIENT000000000P1NVTST',
-  code: 'P1NV',
   name_ar: 'موقع اختبار التنقّل',
   name_en: 'P1 Nav Test Site',
   geo_label: null,

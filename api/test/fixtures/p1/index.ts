@@ -155,6 +155,7 @@ const DEFAULT_DAILY_RATE = '25.0000'
 const DEFAULT_HOURLY_RATE = '1.2500'
 const DEFAULT_BILLING_RATE = '2.5000'
 const FIXTURE_ACTOR = 'fixture'
+const SITE_ID_BY_FIXTURE_KEY = new Map<string, string>()
 
 /**
  * The caller's id, or the one this builder seeded on their behalf. The throw is not
@@ -245,13 +246,12 @@ export async function seedOrgFixture(options: SeedOrgOptions = {}): Promise<OrgF
   const validFrom = options.validFrom ?? ORG_VALID_FROM
 
   await ownerPool().query(
-    `INSERT INTO client (id, legal_entity_id, code, name_ar, name_en, status, created_by)
-     VALUES ($1, $2, $3, $4, $5, 'active', $6)
+    `INSERT INTO client (id, legal_entity_id, name_ar, name_en, status, created_by)
+     VALUES ($1, $2, $3, $4, 'active', $5)
      ON CONFLICT DO NOTHING`,
     [
       clientId,
       legalEntityId,
-      clientCode,
       options.clientNameAr ?? `عميل ${suffix}`,
       `Client ${suffix}`,
       FIXTURE_ACTOR,
@@ -278,19 +278,19 @@ export async function seedOrgFixture(options: SeedOrgOptions = {}): Promise<OrgF
   )
 
   await ownerPool().query(
-    `INSERT INTO site (id, legal_entity_id, client_id, code, name_ar, name_en, created_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
+    `INSERT INTO site (id, legal_entity_id, client_id, name_ar, name_en, created_by)
+     VALUES ($1, $2, $3, $4, $5, $6)
      ON CONFLICT DO NOTHING`,
     [
       siteId,
       legalEntityId,
       clientId,
-      siteCode,
       `موقع ${suffix}`,
       `Site ${suffix}`,
       FIXTURE_ACTOR,
     ],
   )
+  SITE_ID_BY_FIXTURE_KEY.set(`${clientId}:${siteCode}`, siteId)
 
   // Separate series, because these two fixture departments overlap on purpose.
   await ownerPool().query(
@@ -346,7 +346,7 @@ export async function seedOrgFixture(options: SeedOrgOptions = {}): Promise<OrgF
 }
 
 export type SeedSiteGeoOptions = {
-  /** `site.code` is UNIQUE, so it is this builder's identity and it is required. */
+  /** Seed-local key retained for deterministic fixture ids and readable test labels. */
   code: string
   clientId?: string
   nameAr?: string
@@ -371,7 +371,7 @@ export type SeedSiteGeoOptions = {
  *
  * `site.geo_lat`/`geo_lng` have existed since `0101_org.sql:113-114` and no fixture has
  * ever written them: `seedOrgFixture`'s site INSERT above lists
- * `(id, legal_entity_id, client_id, code, name_ar, name_en, created_by)` and nothing
+ * `(id, legal_entity_id, client_id, name_ar, name_en, created_by)` and nothing
  * else. Phase 3's geographic-implausibility check needs three sites — an implausible
  * pair, a plausible pair, and one WITHOUT geo, which is the `site_missing_geo` arm of
  * `GeographicCheckResult`'s `not_evaluated` reason union — so «no coordinates» is a
@@ -379,11 +379,11 @@ export type SeedSiteGeoOptions = {
  *
  * **The constraints it satisfies:**
  *
- *   · `code` is UNIQUE (`0101:108`), so it is the conflict target. Calling this with a
- *     code `seedOrgFixture` already wrote ATTACHES geo to that site and returns its id,
- *     rather than raising — which is the common case, since the org builder makes the
- *     site every other phase-1 builder hangs off. Only the two geo columns are updated:
- *     a caller naming a code that exists asked for coordinates, not for a rename.
+ *   · The deterministic id is the conflict target. Calling this with the seed-local key
+ *     `seedOrgFixture` already used ATTACHES geo to that site and returns its id, rather
+ *     than raising — which is the common case, since the org builder makes the site
+ *     every other phase-1 builder hangs off. Only the two geo columns are updated: a
+ *     caller naming a key that exists asked for coordinates, not for a rename.
  *   · `client_id` is NOT NULL REFERENCES `client(id)` (`0101:107`); when the caller does
  *     not name one this seeds the default org and uses its client, the way
  *     `seedCycleFixture` does in p2.
@@ -403,7 +403,7 @@ export type SeedSiteGeoOptions = {
  *     check would read it as `site_missing_geo` anyway, which is the answer the caller
  *     could have got honestly by passing neither. It throws instead.
  *
- * The id is derived from the code (`fixtureId`, which uppercases and collapses I, L, O
+ * The id is derived from the seed-local key (`fixtureId`, which uppercases and collapses I, L, O
  * and U to `'0'`), so two codes differing only in those four letters collide on the
  * primary key and raise `23505` — loudly, from a conflict target that is not `code`,
  * which is the failure a silent `DO NOTHING` would have hidden behind the wrong site id.
@@ -421,19 +421,18 @@ export async function seedSiteGeoFixture(options: SeedSiteGeoOptions): Promise<{
 
   const org = options.clientId === undefined ? await seedOrgFixture() : undefined
   const clientId = given(options.clientId, org?.clientId, 'client')
-  const id = fixtureId(`STEG${options.code}`, 1)
+  const id = SITE_ID_BY_FIXTURE_KEY.get(`${clientId}:${options.code}`) ?? fixtureId(`STEG${options.code}`, 1)
 
   const { rows } = await ownerPool().query<{ id: string }>(
-    `INSERT INTO site (id, legal_entity_id, client_id, code, name_ar, name_en, geo_lat, geo_lng, created_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8::numeric, $9)
-     ON CONFLICT (code) DO UPDATE
+    `INSERT INTO site (id, legal_entity_id, client_id, name_ar, name_en, geo_lat, geo_lng, created_by)
+     VALUES ($1, $2, $3, $4, $5, $6::numeric, $7::numeric, $8)
+     ON CONFLICT (id) DO UPDATE
         SET geo_lat = EXCLUDED.geo_lat, geo_lng = EXCLUDED.geo_lng
      RETURNING id`,
     [
       id,
       options.legalEntityId ?? (await defaultLegalEntityId()),
       clientId,
-      options.code,
       options.nameAr ?? `موقع ${options.code}`,
       options.code,
       options.lat == null ? null : options.lat.toFixed(6),

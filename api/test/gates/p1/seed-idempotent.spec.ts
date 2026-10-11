@@ -19,7 +19,7 @@ import {
 import { beforeEach, describe, expect, it } from 'vitest'
 import { seedThrough } from '../../../db/seed/index.js'
 import { seedPhase1 } from '../../../db/seed/p1/index.js'
-import { tagId } from '../../../db/seed/p1/keys.js'
+import { clientId, tagId } from '../../../db/seed/p1/keys.js'
 import { A1_JOB_NUMBER } from '../../../db/seed/p1/witnesses.js'
 import { searchPersons } from '../../../src/kernel/identity/search.js'
 import { buildScopeContext, type ScopeContext } from '../../../src/kernel/iam/index.js'
@@ -544,11 +544,11 @@ describe('phase-1 gate · what the phase-1 seed loads (spec §6)', () => {
     // `reverify_due_at` is refused by 0105's CHECK; an account with neither is one that
     // never lapses, which is the exact hole the table was created to close.
     const { rows } = await ownerPool().query<{
-      clientCode: string | null
+      clientId: string | null
       daysOut: string | null
       verified: boolean
     }>(
-      `SELECT c.code                                                      AS "clientCode",
+      `SELECT c.id                                                        AS "clientId",
               round(extract(epoch FROM (l.reverify_due_at - now())) / 86400)::text AS "daysOut",
               (l.verified_at IS NOT NULL)                                 AS verified
          FROM external_user_link l
@@ -558,7 +558,7 @@ describe('phase-1 gate · what the phase-1 seed loads (spec §6)', () => {
     expect(rows, 'one link per «ممثل العميل» in the phase-0 account list').toHaveLength(
       CORPUS.externalReps,
     )
-    expect(rows[0]?.clientCode).toBe('CL-02')
+    expect(rows[0]?.clientId).toBe(clientId('CL-02'))
     expect(rows[0]?.verified).toBe(true)
     // §6: «`reverify_due_at` 30 days out». A day either side, because the seed's clock is
     // `now()` and the assertion must not depend on the second it ran in.

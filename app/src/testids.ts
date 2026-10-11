@@ -45,7 +45,7 @@ export const TESTIDS = {
     clientFilter: 'a2-client-filter', siteSearch: 'a2-site-search', statusFilter: 'a2-status-filter',
     allDepartments: 'a2-status-all', openDepartments: 'a2-status-open', closedDepartments: 'a2-status-closed', error: 'a2-error',
     addSite: 'a2-add-site', row: 'a2-row', edit: 'a2-edit', departments: 'a2-departments',
-    siteName: 'a2-site-name', client: 'a2-client', siteCode: 'a2-site-code', save: 'a2-save', cancel: 'a2-cancel',
+    siteName: 'a2-site-name', client: 'a2-client', save: 'a2-save', cancel: 'a2-cancel',
     siteNameEn: 'a2-site-name-en', siteLocation: 'a2-site-location', siteLatitude: 'a2-site-latitude',
     siteLongitude: 'a2-site-longitude', siteProfile: 'a2-site-profile', departmentCloseDate: 'a2-department-close-date',
     departmentCloseReason: 'a2-department-close-reason', departmentReopen: 'a2-department-reopen',
@@ -66,7 +66,7 @@ export const TESTIDS = {
   },
   a1: {
     row: 'a1-row', clientSearch: 'a1-client-search', addClient: 'a1-add-client', clientDialog: 'dialog-a1-client',
-    clientCode: 'a1-client-code', clientNameAr: 'a1-client-name-ar', clientNameEn: 'a1-client-name-en',
+    clientNameAr: 'a1-client-name-ar', clientNameEn: 'a1-client-name-en',
     saveClient: 'a1-save-client', createContract: 'a1-create-contract', contractDialog: 'dialog-a1-contract',
     contractCode: 'a1-contract-code', contractValidFrom: 'a1-contract-valid-from',
     contractSeries: 'a1-contract-series',

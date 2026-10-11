@@ -416,12 +416,14 @@ describe('device-registry-writes.spec.ts — P3-T31: POST /api/devices, PUT /api
 
     it('a site in a SECOND legal entity and a site that does not exist answer the SAME 404 text (PD-223/PD-329), and nothing is written either way', async () => {
       let second: SecondLegalEntity | null = null
+      let foreignSiteId: string | undefined
       try {
         second = await seedSecondLegalEntity()
         const world = await seedWorld()
         // A site genuinely in entity 2: `seedSiteGeoFixture`'s own doc says pass `clientId`
         // explicitly so the client FK is satisfied without seeding a second default-entity org.
         const foreignSite = await seedSiteGeoFixture({ code: 'T31WFS', clientId: world.clientId, legalEntityId: second.id })
+        foreignSiteId = foreignSite.id
         const { agent } = await app.asStaff()
         const countBefore = await countDevices()
 
@@ -443,7 +445,9 @@ describe('device-registry-writes.spec.ts — P3-T31: POST /api/devices, PUT /api
         // The foreign site row is entity 2's own and blocks `cleanup()`'s DELETE FROM
         // legal_entity (site.legal_entity_id REFERENCES legal_entity, 0101:107) — moved back
         // before the entity is dropped, the daily-sheet-sign lesson.
-        await ownerPool().query("UPDATE site SET legal_entity_id = default_legal_entity_id() WHERE code = 'T31WFS'")
+        if (foreignSiteId !== undefined) {
+          await ownerPool().query('UPDATE site SET legal_entity_id = default_legal_entity_id() WHERE id = $1', [foreignSiteId])
+        }
         await second?.cleanup()
       }
     })
@@ -543,10 +547,12 @@ describe('device-registry-writes.spec.ts — P3-T31: POST /api/devices, PUT /api
 
     it('an unknown id is 404; a foreign site in the body is 404 with the row untouched; a second-entity session naming an entity-1 device is 404 in the envelope after the owner\'s positive control (ORCHESTRATION §2.5 A)', async () => {
       let second: SecondLegalEntity | null = null
+      let foreignSiteId: string | undefined
       try {
         second = await seedSecondLegalEntity()
         const world = await seedWorld()
         const foreignSite = await seedSiteGeoFixture({ code: 'T31WFU', clientId: world.clientId, legalEntityId: second.id })
+        foreignSiteId = foreignSite.id
         const device = await ensureDeviceFixture('T31W-UPD-04', { siteId: world.orgSiteId, connection: 'pull' })
         const { agent } = await app.asStaff()
 
@@ -569,7 +575,9 @@ describe('device-registry-writes.spec.ts — P3-T31: POST /api/devices, PUT /api
         expect(imageOf(await readDevice(device.id)), 'the foreign PUT moved nothing').toBe(imageAfterControl)
         expect((await readDevice(device.id))?.name).toBe('تحديث المالك')
       } finally {
-        await ownerPool().query("UPDATE site SET legal_entity_id = default_legal_entity_id() WHERE code = 'T31WFU'")
+        if (foreignSiteId !== undefined) {
+          await ownerPool().query('UPDATE site SET legal_entity_id = default_legal_entity_id() WHERE id = $1', [foreignSiteId])
+        }
         await second?.cleanup()
       }
     })

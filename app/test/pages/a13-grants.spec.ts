@@ -36,7 +36,6 @@ const heldScopes: DataScopeRow[] = [
 const client: ClientRow = {
   id: '01CLIENT00000000000000001',
   legal_entity_id: '00000000000000000000000000',
-  code: 'CL-02',
   name_ar: 'سمنترا',
   name_en: 'Cementra',
   tags: [],
@@ -50,7 +49,6 @@ const site: SiteRow = {
   id: '01SITE00000000000000000001',
   legal_entity_id: '00000000000000000000000000',
   client_id: client.id,
-  code: 'CEM',
   name_ar: 'موقع سمنترا',
   name_en: null,
   geo_label: null,
@@ -269,6 +267,21 @@ describe('scopeRefOptionsFor', () => {
   it('department options keep the opening date when the site is unknown', () => {
     expect(scopeRefOptionsFor('department', { ...catalogues, sites: [] })).toEqual([
       { value: department.id, label: 'قسم الصيانة', hint: '2026-01-01', keywords: undefined },
+    ])
+  })
+
+  it('site grant options distinguish same-named sites by client', () => {
+    const otherClient: ClientRow = { ...client, id: '01CLIENT00000000000000002', name_ar: 'شركة ثانية', name_en: 'Second Company' }
+    const otherSite: SiteRow = { ...site, id: '01SITE000000000000000002', client_id: otherClient.id, name_ar: site.name_ar }
+    const options = scopeRefOptionsFor('site', {
+      ...catalogues,
+      clients: [client, otherClient],
+      sites: [site, otherSite],
+    })
+
+    expect(options).toEqual([
+      { value: site.id, label: site.name_ar, hint: client.name_ar, keywords: client.name_en },
+      { value: otherSite.id, label: otherSite.name_ar, hint: otherClient.name_ar, keywords: otherClient.name_en },
     ])
   })
 

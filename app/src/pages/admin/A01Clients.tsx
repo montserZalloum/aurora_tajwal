@@ -372,14 +372,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   // ── the dialogues ──────────────────────────────────────────────────────────
   const [newClientOpen, setNewClientOpen] = useState(false)
-  const [nCode, setNCode] = useState('')
   const [nNameAr, setNNameAr] = useState('')
   const [nNameEn, setNNameEn] = useState('')
   const [nStatus, setNStatus] = useState<ClientStatus>('active')
   const [newClientError, setNewClientError] = useState<string>()
 
   const [clientEditOpen, setClientEditOpen] = useState(false)
-  const [eCode, setECode] = useState('')
   const [eNameAr, setENameAr] = useState('')
   const [eNameEn, setENameEn] = useState('')
   const [clientEditError, setClientEditError] = useState<string>()
@@ -404,7 +402,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [successorError, setSuccessorError] = useState<string>()
 
   function openNewClient() {
-    setNCode(''); setNNameAr(''); setNNameEn(''); setNStatus('active')
+    setNNameAr(''); setNNameEn(''); setNStatus('active')
     setNewClientError(undefined)
     // A refusal from the last attempt must not greet the next form.
     createClient.reset()
@@ -413,14 +411,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   function submitNewClient() {
     const parsed = createClientSchema.safeParse({
-      code: nCode,
       name_ar: nNameAr,
       name_en: nNameEn === '' ? null : nNameEn,
       tags: [],
       status: nStatus,
     })
     if (!parsed.success) {
-      setNewClientError('راجع الرمز والاسم بالعربية — كلاهما مطلوب')
+      setNewClientError('أدخل اسم العميل بالعربية بشكل صحيح')
       return
     }
     setNewClientError(undefined)
@@ -429,22 +426,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         setNewClientOpen(false)
       },
       onError: (err) => {
-        // `client.code` is UNIQUE, archived clients included (0101:34): the server's 409
-        // lands on the code field, where the user can change it (E2E-003).
-        if (err.code === 'ClientCodeExists') setNewClientError(err.messageAr || err.messageEn)
+        if (err.code === 'ClientNameExists') setNewClientError(err.messageAr || err.messageEn)
       },
     })
   }
 
   /**
-   * «تعديل بيانات العميل» — the code and the two names. `PUT /clients/{id}` is a FULL
+   * «تعديل بيانات العميل» — the two names. `PUT /clients/{id}` is a FULL
    * replacement, so the fields this dialogue does not show (status, tags) go back exactly
-   * as the row holds them. Every contract, site and invoice points at the client's id, so
-   * a new code re-labels them and orphans nothing.
+   * as the row holds them. Every contract, site and invoice points at the client's id.
    */
   function openClientEdit() {
     if (!selected) return
-    setECode(selected.code); setENameAr(selected.name_ar); setENameEn(selected.name_en ?? '')
+    setENameAr(selected.name_ar); setENameEn(selected.name_en ?? '')
     setClientEditError(undefined)
     updateClient.reset()
     setClientEditOpen(true)
@@ -453,14 +447,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   function submitClientEdit() {
     if (!selected) return
     const parsed = updateClientSchema.safeParse({
-      code: eCode.trim(),
       name_ar: eNameAr.trim(),
       name_en: eNameEn.trim() === '' ? null : eNameEn.trim(),
       tags: [...selected.tags],
       status: selected.status,
     })
     if (!parsed.success) {
-      setClientEditError('راجع الرمز والاسم بالعربية — كلاهما مطلوب')
+      setClientEditError('أدخل اسم العميل بالعربية بشكل صحيح')
       return
     }
     setClientEditError(undefined)
@@ -469,7 +462,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {
         onSuccess: () => setClientEditOpen(false),
         onError: (err) => {
-          if (err.code === 'ClientCodeExists') setClientEditError(err.messageAr || err.messageEn)
+          if (err.code === 'ClientNameExists') setClientEditError(err.messageAr || err.messageEn)
         },
       },
     )
@@ -620,7 +613,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </div>
       ),
     },
-    { key: 'code', header: 'الرمز', render: (c) => <Code>{c.code}</Code> },
     {
       key: 'status', header: 'الحالة', align: 'center',
       render: (c) => <Badge tone={STATUS_TONE[c.status]} dot>{STATUS_LABEL_AR[c.status]}</Badge>,
@@ -945,10 +937,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Callout>
         )}
         <div className="grid grid-cols-2 gap-3">
-          <Field label="الرمز" required error={newClientError}>
-            <Input data-testid={TESTIDS.a1.clientCode} value={nCode} onChange={(e) => setNCode(e.target.value)} />
-          </Field>
-          <Field label="الاسم بالعربية" required>
+          <Field label="الاسم بالعربية" required error={newClientError}>
             <Input data-testid={TESTIDS.a1.clientNameAr} value={nNameAr} onChange={(e) => setNNameAr(e.target.value)} />
           </Field>
           <Field label="الاسم بالإنجليزية">
@@ -962,11 +951,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </div>
       </Modal>
 
-      {/* ── edit the client's code and names ───────────────────────────── */}
+      {/* ── edit the client's names ───────────────────────────── */}
       <Modal
         open={clientEditOpen} onClose={() => setClientEditOpen(false)}
         title={`تعديل بيانات العميل — ${selected?.name_ar ?? ''}`} icon={<Pencil className="w-4 h-4" />}
-        refId={selected?.code}
         footer={
           <>
             <Button variant="ghost" onClick={() => setClientEditOpen(false)}>إلغاء</Button>
@@ -974,16 +962,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </>
         }
       >
-        {updateClient.isError && updateClient.error.code !== 'ClientCodeExists' && (
+        {updateClient.isError && updateClient.error.code !== 'ClientNameExists' && (
           <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر حفظ التعديل">
             {updateClient.error.messageAr || updateClient.error.messageEn}
           </Callout>
         )}
         <div className="grid grid-cols-2 gap-3">
-          <Field label="الرمز" required error={clientEditError}>
-            <Input value={eCode} onChange={(e) => setECode(e.target.value)} />
-          </Field>
-          <Field label="الاسم بالعربية" required>
+          <Field label="الاسم بالعربية" required error={clientEditError}>
             <Input value={eNameAr} onChange={(e) => setENameAr(e.target.value)} />
           </Field>
           <Field label="الاسم بالإنجليزية">
@@ -1036,7 +1021,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         data-testid={TESTIDS.a1.contractDialog}
         open={createOpen} onClose={() => setCreateOpen(false)}
         title={`إنشاء عقد — ${selected?.name_ar ?? ''}`} icon={<FilePlus className="w-4 h-4" />}
-        refId={selected?.code} width="max-w-3xl"
+        width="max-w-3xl"
         footer={
           <>
             <Button variant="ghost" onClick={() => setCreateOpen(false)}>إلغاء</Button>

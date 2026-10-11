@@ -10,6 +10,7 @@ import {
   type SyncStatusResponse,
 } from '@tajwal/contracts'
 import T11SyncStatus from '../../src/pages/attendance/T11SyncStatus'
+import { setDeviceSite } from '../../src/pwa/device'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 import { fmtDateTime } from '../../src/lib/format'
 
@@ -219,9 +220,10 @@ function callsTo(method: string, pattern: RegExp) {
   return calls.filter((call) => call.method === method && pattern.test(call.url))
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   routes = []
   calls = []
+  await setDeviceSite('SITE-T11-TEST')
   fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
     const url = String(input)
     const method = (init.method ?? 'GET').toUpperCase()
@@ -757,6 +759,7 @@ describe('DS-54 — 44px touch targets on the primary action (docs/screens.md:24
 // الجهاز», which sends a supervisor looking for an id nobody can edit.
 describe('a never-enrolled tablet (P3-T37; PD-445; PD-327)', () => {
   it('a 404 from GET /sync/status renders the enrol-by-refresh hint, not the «check the device id» text', async () => {
+    await setDeviceSite(null)
     serve('GET', /^\/api\/sync\/status/, {
       status: 404,
       body: {
@@ -767,9 +770,36 @@ describe('a never-enrolled tablet (P3-T37; PD-445; PD-327)', () => {
       },
     })
     serve('GET', /^\/api\/review-queue/, { body: { rows: [], total_row_count: 0, totals: {} } })
+    serve('GET', /^\/api\/sites(?:\?.*)?$/, {
+      body: {
+        rows: [
+          { id: 'SITE-ONE', client_id: 'CLIENT-ONE', name_ar: 'المستودع' },
+          { id: 'SITE-TWO', client_id: 'CLIENT-TWO', name_ar: 'المستودع' },
+        ],
+        total_row_count: 2,
+        totals: {},
+      },
+    })
+    serve('GET', /^\/api\/clients(?:\?.*)?$/, {
+      body: {
+        rows: [
+          { id: 'CLIENT-ONE', name_ar: 'شركة ألف' },
+          { id: 'CLIENT-TWO', name_ar: 'شركة باء' },
+        ],
+        total_row_count: 2,
+        totals: {},
+      },
+    })
     mount()
     expect(await screen.findByText(/لم يُسجَّل هذا الجهاز بعد|لم يسجَّل هذا الجهاز بعد/)).toBeTruthy()
     expect(screen.queryByText(/تحقّق من معرّف الجهاز/), 'the old hint asks for something nobody can edit').toBeNull()
+    await waitFor(() => expect(callsTo('GET', /^\/api\/sites(?:\?.*)?$/)).toHaveLength(1))
+    expect(callsTo('GET', QUEUE_PATTERN), 'an unprovisioned tablet must not request an unscoped review queue').toHaveLength(0)
+    expect(await screen.findByText('— اختر موقع هذا الجهاز —')).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'المستودع · شركة ألف' })).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'المستودع · شركة باء' })).toBeTruthy()
+    await waitFor(() => expect(callsTo('GET', QUEUE_PATTERN)).toHaveLength(0))
+    expect(screen.getAllByRole('button', { name: 'تحديث البيانات المرجعية' }).every((button) => (button as HTMLButtonElement).disabled)).toBe(true)
   })
 })
 

@@ -391,18 +391,22 @@ describe('cloning a profile', () => {
     expect(await screen.findByText(/مسوّدة/)).toBeTruthy()
   })
 
-  it('carries the identity the server assigned, not one invented in the browser', async () => {
+  it('shows the server-assigned profile name and keeps the generated id internal', async () => {
     stubHappyPath()
     const nameInput = await openCloneFor('الفوسفات — شفتات')
     fireEvent.change(nameInput, { target: { value: 'الفوسفات — عقد 2027' } })
     fireEvent.click(screen.getByRole('button', { name: /إنشاء المسودة/ }))
 
     await screen.findByText('الفوسفات — عقد 2027')
-    // The prototype numbered its clones `SPD-1`, `SPD-2` in component state. Two
-    // admins cloning at once both get `SPD-1`, and neither id exists on the server,
-    // so neither can be opened again after a refresh.
-    expect(screen.queryByText(/^SPD-\d+$/)).toBeNull()
-    expect(screen.getByText(PHOSPHATE_CLONE.code)).toBeTruthy()
+    const cloneTitle = screen.getByText('الفوسفات — عقد 2027')
+    expect(cloneTitle.closest(`[data-testid="${TESTIDS.a11.row}"]`)?.getAttribute('data-row-key')).toBeTruthy()
+    expect(screen.queryByText(PHOSPHATE_CLONE.code)).toBeNull()
+  })
+
+  it('suggests a clone name with a counter', async () => {
+    stubHappyPath()
+    const nameInput = await openCloneFor('الفوسفات — شفتات')
+    expect((nameInput as HTMLInputElement).value).toBe('الفوسفات — شفتات — نسخة معدَّلة 1')
   })
 
   it('re-reads the list from the server rather than trusting its own optimistic copy', async () => {
@@ -414,7 +418,7 @@ describe('cloning a profile', () => {
     fireEvent.click(screen.getByRole('button', { name: /إنشاء المسودة/ }))
 
     // Server truth after a write, every time: the clone the server made may differ
-    // from the one the browser asked for (a deduplicated code, a trimmed name), and
+    // from the one the browser asked for (a trimmed name), and
     // the row an admin then clicks must be the one that exists.
     await waitFor(() =>
       expect(
@@ -430,9 +434,9 @@ describe('cloning a profile', () => {
         ? {
             status: 409,
             body: {
-              code: 'DuplicateProfileCode',
-              message_ar: 'يوجد بروفايل بهذا الرمز',
-              message_en: 'profile code already exists',
+              code: 'SiteProfileNameExists',
+              message_ar: 'اسم الملف «الفوسفات — عقد 2027» مستخدم من قبل',
+              message_en: 'profile name already exists',
               trace_id: '01TRACE0000000000000000011',
             },
           }
@@ -445,7 +449,8 @@ describe('cloning a profile', () => {
     // A phantom row that survives a failed write is the worst outcome available: it
     // is edited, cloned again, and only disappears on the next refresh, by which
     // time somebody has spent an afternoon configuring nothing.
-    expect(await screen.findByText(/يوجد بروفايل بهذا الرمز/)).toBeTruthy()
+    const cloneDialog = screen.getByTestId(TESTIDS.a11.cloneDialog)
+    expect(await within(cloneDialog).findByText(/اسم الملف «الفوسفات — عقد 2027» مستخدم من قبل/)).toBeTruthy()
     expect(screen.queryByText('الفوسفات — عقد 2027')).toBeNull()
   })
 })
@@ -542,14 +547,20 @@ describe('the parameter editor is A-10s generated form', () => {
 
 describe('applying a profile to an existing site', () => {
   const SITE_ROWS = [
-    { id: 'STE-ATR', code: 'ATR', name_ar: 'العطارات', client_id: 'CL-07', profile_id: null },
-    { id: 'STE-JPMC', code: 'JPMC', name_ar: 'الفوسفات — الشيدية', client_id: 'CL-02', profile_id: 'SP-MAINT' },
+    { id: 'STE-ATR', name_ar: 'العطارات', client_id: 'CL-07', profile_id: null },
+    { id: 'STE-JPMC', name_ar: 'الفوسفات — الشيدية', client_id: 'CL-02', profile_id: 'SP-MAINT' },
   ]
 
   /** The apply path needs the server's site list and the apply write, on top of the happy path. */
   function stubApplyPath() {
     stubHappyPath((req) => {
       if (req.method === 'GET' && req.path === '/api/sites') return { body: list(SITE_ROWS) }
+      if (req.method === 'GET' && req.path === '/api/clients') {
+        return { body: list([
+          { id: 'CL-07', name_ar: 'شركة العطارات' },
+          { id: 'CL-02', name_ar: 'شركة الفوسفات' },
+        ]) }
+      }
       if (req.method === 'POST' && /\/apply$/.test(req.path)) {
         return {
           body: { rule_set_id: 'RS-APPLIED', site_id: req.body?.['site_id'], retargeted_rule_count: 1 },
@@ -573,7 +584,8 @@ describe('applying a profile to an existing site', () => {
     await openApplyFor('الفوسفات — شفتات')
 
     expect(screen.getByText(/تطبيق — الفوسفات/)).toBeTruthy()
-    expect(screen.getByText('العطارات (ATR)')).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'العطارات · شركة العطارات' })).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'الفوسفات — الشيدية · شركة الفوسفات' })).toBeTruthy()
     expect(requestsMatching('POST', /\/apply$/)).toHaveLength(0)
   })
 

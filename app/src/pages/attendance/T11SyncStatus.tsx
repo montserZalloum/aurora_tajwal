@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useEffect, useMemo, useState } from 'react'
 import { QueryClientContext } from '@tanstack/react-query'
 import { RefreshCcwDot, Inbox, Clock, AlertTriangle, CheckCircle2, Wifi, CloudOff, GitCompareArrows, Database, ShieldAlert, HardDriveDownload, KeyRound } from 'lucide-react'
 import type { SyncCommandInput, SyncCommandKind, SyncReferenceSliceResponse } from '@tajwal/contracts'
@@ -20,7 +20,7 @@ import {
 } from '../../pwa'
 import { useSyncStatus, useReferenceSlice } from '../../api/sync'
 import { useReviewQueue, useResolveQueueItem, type ReviewQueueItemRow, type ResolutionKind } from '../../api/queues'
-import { useSites } from '../../api/org'
+import { useClients, useSites } from '../../api/org'
 import { FALLBACK_QUERY_CLIENT, usePage } from '../../api/query-plumbing'
 
 /**
@@ -180,8 +180,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // ── this tablet: identity, provisioned site, connection ──────────────────────────
   const device = useDevice()
   const site = effectiveSiteId(device)
-  const sitesQuery = useSites()
+  const sitesQuery = useSites({ page: 1, limit: 500 })
   const siteRows = sitesQuery.data?.rows ?? []
+  const clientsQuery = useClients({ page: 1, limit: 500 })
+  const clientNameById = useMemo(
+    () => new Map((clientsQuery.data?.rows ?? []).map((client) => [client.id, client.name_ar] as const)),
+    [clientsQuery.data],
+  )
 
   const browserOnline = useOnline()
   /** «الاتصال»: initialised from the browser's hint and FOLLOWING it on online/offline
@@ -224,7 +229,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // Scoped to this tablet's SITE — the queue has no per-device filter (queueQuerySchema) and
   // an unscoped list would offer another site's conflicts under this device's KPI (found in
   // review). The KPI above counts THIS DEVICE's (sync.ts:679-686); the card says «هذا الموقع».
-  const conflictsQuery = useReviewQueue({ kind: 'sync_conflict', site, page: 1, limit: 50 })
+  const conflictsQuery = useReviewQueue(
+    { kind: 'sync_conflict', site, page: 1, limit: 50 },
+    { enabled: Boolean(site) },
+  )
   const resolve = useResolveQueueItem()
 
   // ── «مزامنة الآن» — the replay. NEVER a fake progress timer; NEVER a local clear:
@@ -255,7 +263,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   async function refreshReference() {
     // PD-291: disabled-until-known — the device row must be read before the id can travel.
-    if (!onlineSel || sliceQuery.isFetching || device === undefined) return
+    if (!site || !onlineSel || sliceQuery.isFetching || device === undefined) return
     const result = await sliceQuery.refetch()
     if (result.data !== undefined) {
       await storeSlice(result.data)
@@ -350,11 +358,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               onChange={(event) => void setDeviceSite(event.target.value)}
             >
               {siteRows.length === 0 ? (
-                <option value={site}>الموقع الحالي غير متاح</option>
+                <option value={site}>{site ? 'الموقع الحالي غير متاح' : '— اختر موقع هذا الجهاز —'}</option>
               ) : (
                 <>
-                  {!siteRows.some((s) => s.id === site) && <option value={site}>الموقع الحالي غير متاح</option>}
-                  {siteRows.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
+                  {!siteRows.some((s) => s.id === site) && <option value={site}>{site ? 'الموقع الحالي غير متاح' : '— اختر موقع هذا الجهاز —'}</option>}
+                  {siteRows.map((s) => <option key={s.id} value={s.id}>{s.name_ar} · {clientNameById.get(s.client_id) ?? 'عميل غير معروف'}</option>)}
                 </>
               )}
             </ControlSelect>
@@ -426,7 +434,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           title="تقترب شريحة الروستر من سقف التقادم — زامن قبل التوجه إلى الموقع"
           className="shrink-0"
           right={
-            <Button touch variant="secondary" disabled={!onlineSel || sliceQuery.isFetching || device === undefined} onClick={() => void refreshReference()}>
+            <Button touch variant="secondary" disabled={!onlineSel || !site || sliceQuery.isFetching || device === undefined} onClick={() => void refreshReference()}>
               تحديث البيانات المرجعية
             </Button>
           }
@@ -479,7 +487,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           refId="§7.2"
           actions={
             <Button touch variant="secondary" icon={<RefreshCcwDot className={sliceQuery.isFetching ? 'w-3.5 h-3.5 animate-spin' : 'w-3.5 h-3.5'} />}
-              disabled={!onlineSel || sliceQuery.isFetching || device === undefined} onClick={() => void refreshReference()}>
+              disabled={!onlineSel || !site || sliceQuery.isFetching || device === undefined} onClick={() => void refreshReference()}>
               {sliceQuery.isFetching ? 'جارٍ التحديث…' : 'تحديث البيانات المرجعية'}
             </Button>
           }
@@ -576,7 +584,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       <Card title="تعارضات بانتظار المراجعة — هذا الموقع" icon={<GitCompareArrows className="w-3.5 h-3.5" />} refId="§7.2 — لا last-writer-wins" className="flex-1 min-h-0" bodyClass="overflow-y-auto"
         actions={conflictsQuery.data && <RowCount n={conflictsQuery.data.total_row_count} label="بند" />}>
-        {conflictsQuery.isError ? (
+        {!site ? (
+          <div className="text-center text-xs text-slate-500 py-6">اختر موقع هذا الجهاز أولاً لعرض تعارضات المزامنة.</div>
+        ) : conflictsQuery.isError ? (
           <Callout tone="red" title="تعذّر تحميل تعارضات المزامنة" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
             {conflictsQuery.error.messageAr || conflictsQuery.error.messageEn || 'تعذّر الاتصال بالخادم'}
             {conflictsQuery.error.status === 404 && (

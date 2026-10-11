@@ -396,8 +396,8 @@ export async function seedReportingWorld(options: { payslipCount?: number } = {}
   }
   // The second legal entity is a tenancy subject and this event points to its real person.
   await ownerPool().query(
-    `INSERT INTO client (id, legal_entity_id, code, name_ar, created_by)
-     VALUES ($1, $2, 'P8-SECOND-ENTITY', 'عميل الكيان الثاني', 'p8-fixture')`,
+    `INSERT INTO client (id, legal_entity_id, name_ar, created_by)
+     VALUES ($1, $2, 'عميل الكيان الثاني', 'p8-fixture')`,
     [fixtureId('P8CL2', 1), second.id],
   )
   await ownerPool().query(

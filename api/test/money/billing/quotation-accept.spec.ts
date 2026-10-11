@@ -226,7 +226,6 @@ describe('quotation acceptance Delta 2 — R-24 dated versions and A-4 activatio
     await insertRow('client', {
       id: otherClientId,
       legal_entity_id: world.org.legalEntityId,
-      code: 'CST-OTHER-QUOTATION',
       name_ar: 'عميل آخر للعرض',
       status: 'active',
       created_by: world.readerUserId,
@@ -264,7 +263,6 @@ describe('quotation acceptance Delta 2 — R-24 dated versions and A-4 activatio
     const clientId = nextDocId('CNEWAC')
     await insertRow('client', {
       id: clientId,
-      code: 'CST-NOCONTRACT',
       name_ar: 'عميل بلا عقد',
       status: 'active',
       created_by: world.readerUserId,

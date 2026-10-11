@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CoverageCommitmentSnapshotRow, ProfitabilitySnapshotRow } from '@tajwal/contracts'
@@ -239,6 +239,35 @@ describe('B-4 reads GET /profitability with a scope and renders the decompositio
     await waitFor(() =>
       expect(document.body.textContent ?? '', 'the revenue figure never renders').toMatch(/12[.,]900/),
     )
+  })
+
+  it('distinguishes same-named site options by client name', async () => {
+    serveBase()
+    serve('GET', /^\/api\/sites(?:\?.*)?$/, {
+      body: {
+        rows: [
+          { id: 'SITE-ONE', client_id: 'CLIENT-ONE', name_ar: 'المستودع' },
+          { id: 'SITE-TWO', client_id: 'CLIENT-TWO', name_ar: 'المستودع' },
+        ],
+        total_row_count: 2,
+        totals: {},
+      },
+    })
+    serve('GET', /^\/api\/clients(?:\?.*)?$/, {
+      body: {
+        rows: [
+          { id: 'CLIENT-ONE', name_ar: 'شركة ألف' },
+          { id: 'CLIENT-TWO', name_ar: 'شركة باء' },
+        ],
+        total_row_count: 2,
+        totals: {},
+      },
+    })
+    mount()
+
+    fireEvent.change(screen.getAllByRole('combobox')[0]!, { target: { value: 'site' } })
+    expect(await screen.findByRole('option', { name: 'المستودع · شركة ألف' })).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'المستودع · شركة باء' })).toBeTruthy()
   })
 })
 

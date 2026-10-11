@@ -484,7 +484,6 @@ const SITE_ROW: SiteRow = {
   id: 'JPMC',
   legal_entity_id: T8_LEGAL_ENTITY_ID,
   client_id: '01CLIENT000000000T08STUB1',
-  code: 'JPMC',
   name_ar: 'الفوسفات — الشيدية',
   name_en: null,
   geo_label: null,

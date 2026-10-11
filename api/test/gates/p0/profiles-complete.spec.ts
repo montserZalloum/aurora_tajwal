@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { seedThrough } from '../../../db/seed/index.js'
+import { siteProfileId } from '../../../db/seed/p1/keys.js'
 import {
   createCompletenessChecker,
   createSeedCohortSource,
@@ -35,7 +36,7 @@ const PERIOD = '2026-05'
 
 /**
  * The four, with the pay model each is built around (spec §3, from requirements §9.1).
- * The codes are the `site_profile.code` values the seed writes.
+ * These are seed-local profile keys used to derive stable profile ids.
  */
 const PROFILES = [
   { code: 'PHOSPHATE', pay_model: 'shifts — ÷ المطلوب, premiums ÷ 248' },
@@ -65,8 +66,8 @@ const UNCONFIRMED = [
 
 async function ruleSetIdOf(code: string): Promise<string> {
   const { rows } = await ownerPool().query<{ rule_set_id: string }>(
-    'SELECT rule_set_id FROM site_profile WHERE code = $1',
-    [code],
+    'SELECT rule_set_id FROM site_profile WHERE id = $1',
+    [siteProfileId(code)],
   )
   const id = rows[0]?.rule_set_id
   expect(id, `site_profile ${code} should be seeded (spec §1.4, guardrail 4)`).toBeDefined()
@@ -244,16 +245,16 @@ describe('phase-0 gate · the four shipped site profiles', () => {
     '$decision ships its default in every profile, tagged unconfirmed rather than left out',
     async (open) => {
       const { rows } = await ownerPool().query<{
-        code: string
+        id: string
         rule_id: string
         notes: string | null
         parameters: Record<string, unknown>
       }>(
-        `SELECT p.code, r.id AS rule_id, r.notes, r.parameters
+        `SELECT p.id, r.id AS rule_id, r.notes, r.parameters
            FROM site_profile p
            JOIN rule r ON r.rule_set_id = p.rule_set_id
           WHERE r.kind = $1 AND r.archived_at IS NULL
-          ORDER BY p.code`,
+          ORDER BY p.id`,
         [open.kind],
       )
 
@@ -261,20 +262,20 @@ describe('phase-0 gate · the four shipped site profiles', () => {
       // so "we'll add it when the accountant confirms" means the gap is never
       // reported and surfaces first as a halted payroll run in phase 5.
       expect(
-        rows.map((row) => row.code).toSorted(),
+        rows.map((row) => row.id).toSorted(),
         `${open.kind} (${open.decision}) must be present in every profile with the shipped default: ${open.shipped}`,
-      ).toEqual(PROFILES.map((profile) => profile.code).toSorted())
+      ).toEqual(PROFILES.map((profile) => siteProfileId(profile.code)).toSorted())
 
       for (const row of rows) {
         expect(
           Object.keys(row.parameters),
-          `${row.code}/${open.kind} must carry the shipped default, not an empty object`,
+          `${row.id}/${open.kind} must carry the shipped default, not an empty object`,
         ).not.toEqual([])
         // Tagged, so the value is known to be provisional by everyone who reads it
         // and by gate.md §5, which records the remaining ones in STATUS.md.
         expect(
           row.notes ?? '',
-          `${row.code}/${open.kind} must be tagged unconfirmed and cite ${open.decision}`,
+          `${row.id}/${open.kind} must be tagged unconfirmed and cite ${open.decision}`,
         ).toContain('unconfirmed')
         expect(row.notes ?? '').toContain(open.decision)
       }

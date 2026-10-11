@@ -283,7 +283,6 @@ const PROTOTYPE_ONLY_HOLIDAYS = ['الإسراء والمعراج', 'المول�
 const MAINT: ClientRow = {
   id: MAINT_ID,
   legal_entity_id: 'TAJWAL',
-  code: 'CL-21',
   name_ar: MAINT_NAME,
   name_en: 'Maint Industrial',
   tags: [],
@@ -293,8 +292,8 @@ const MAINT: ClientRow = {
   created_at: '2026-01-04T07:00:00.000Z',
 }
 
-const GOLDEN: ClientRow = { ...MAINT, id: GOLDEN_ID, code: 'CL-22', name_ar: GOLDEN_NAME, name_en: 'Golden Triangle' }
-const SILENT: ClientRow = { ...MAINT, id: SILENT_ID, code: 'CL-23', name_ar: SILENT_NAME, name_en: 'Arab Potash' }
+const GOLDEN: ClientRow = { ...MAINT, id: GOLDEN_ID, name_ar: GOLDEN_NAME, name_en: 'Golden Triangle' }
+const SILENT: ClientRow = { ...MAINT, id: SILENT_ID, name_ar: SILENT_NAME, name_en: 'Arab Potash' }
 
 const CLIENT_ROWS = [MAINT, GOLDEN, SILENT]
 
@@ -1647,7 +1646,7 @@ describe('one calendar, two conventions — the matrix is contracts × holidays'
     const NOOR_CODE = 'CNT-2026-052'
     const NOOR_V1 = '01JCONTRACT00000000NOOR001'
     const NOOR_V2 = '01JCONTRACT00000000NOOR002'
-    const noor: ClientRow = { ...MAINT, id: NOOR_ID, code: 'CL-52', name_ar: 'شركة النور للصناعات الكيماوية', name_en: 'Al Noor Chemicals' }
+    const noor: ClientRow = { ...MAINT, id: NOOR_ID, name_ar: 'شركة النور للصناعات الكيماوية', name_en: 'Al Noor Chemicals' }
     const v1: CommercialContractRow = { ...MAINT_CONTRACT, id: NOOR_V1, client_id: NOOR_ID, series_id: 'SERIES-NOOR', contract_number: NOOR_CODE, valid_from: '2026-02-01', valid_to: '2026-05-28' }
     const v2: CommercialContractRow = { ...v1, id: NOOR_V2, valid_from: '2026-05-28', valid_to: null, supersedes_commercial_contract_id: NOOR_V1 }
     serveSeededState()

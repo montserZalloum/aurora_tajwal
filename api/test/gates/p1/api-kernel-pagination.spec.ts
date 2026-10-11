@@ -165,9 +165,9 @@ describe('lane 2 · API kernel paged lists', () => {
     // seed (it uses p0's stand-in templates for the rule-set list above).
     for (let n = 1; n <= 4; n++) {
       await ownerPool().query(
-        `INSERT INTO site_profile (id, code, name_ar, description, rule_set_id)
-         VALUES ($1, $2, $3, NULL, $4)`,
-        [fixtureId('PROFGATE', n), `PROF-GATE-${n}`, `بروفايل البوابة ${n}`, ruleSet.id],
+        `INSERT INTO site_profile (id, name_ar, description, rule_set_id)
+         VALUES ($1, $2, NULL, $3)`,
+        [fixtureId('PROFGATE', n), `بروفايل البوابة ${n}`, ruleSet.id],
       )
     }
 

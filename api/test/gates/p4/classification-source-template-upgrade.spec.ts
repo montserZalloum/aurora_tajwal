@@ -138,18 +138,18 @@ async function templateRows(): Promise<
 }
 
 async function profileClassificationRules(): Promise<
-  Array<{ code: string; template_id: string; parameters: Record<string, unknown> }>
+  Array<{ id: string; template_id: string; parameters: Record<string, unknown> }>
 > {
   const { rows } = await ownerPool().query<{
-    code: string
+    id: string
     template_id: string
     parameters: Record<string, unknown>
   }>(
-    `SELECT p.code, r.template_id, r.parameters
+    `SELECT p.id, r.template_id, r.parameters
        FROM site_profile p
        JOIN rule r ON r.rule_set_id = p.rule_set_id AND r.kind = $1
       WHERE r.archived_at IS NULL
-      ORDER BY p.code`,
+      ORDER BY p.id`,
     [KIND],
   )
   return rows
@@ -196,16 +196,19 @@ describe('P4-T02 · classification_source upgrades an existing pre-P4 database, 
 
     // The EXISTING deterministic profile rule rows (same ids) now point at the CURRENT version.
     const rules = await profileClassificationRules()
-    expect(rules.map((rule) => rule.code).toSorted()).toEqual([...PROFILES].toSorted())
+    expect(rules.map((rule) => rule.id).toSorted()).toEqual(
+      PROFILES.map((profile) => seedId('site_profile', profile)).toSorted(),
+    )
     for (const rule of rules) {
-      expect(rule.template_id, `${rule.code} must converge to the current version`).toBe(V3_ID)
+      expect(rule.template_id, `${rule.id} must converge to the current version`).toBe(V3_ID)
     }
     // BR-20 (§2.5): Shutdown declares 12 h; the other three keep the template's own null.
-    expect(rules.find((rule) => rule.code === 'SHUTDOWN')?.parameters.standard_day_hours).toBe(
-      '12.0000',
-    )
-    for (const rule of rules.filter((candidate) => candidate.code !== 'SHUTDOWN')) {
-      expect(rule.parameters.standard_day_hours, `${rule.code} keeps null`).toBeNull()
+    expect(
+      rules.find((rule) => rule.id === seedId('site_profile', 'SHUTDOWN'))?.parameters
+        .standard_day_hours,
+    ).toBe('12.0000')
+    for (const rule of rules.filter((candidate) => candidate.id !== seedId('site_profile', 'SHUTDOWN'))) {
+      expect(rule.parameters.standard_day_hours, `${rule.id} keeps null`).toBeNull()
     }
 
     // The ACTIVE system set is history: its rule stays on frozen v1 with its old parameters,

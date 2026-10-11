@@ -399,13 +399,13 @@ describe('P8 audit explorer HTTP', () => {
     const foreignPeriodId = fixtureId('P8FOREIGNPE', 1)
     try {
       await ownerPool().query(
-        `INSERT INTO client (id, legal_entity_id, code, name_ar, name_en, created_by)
-         VALUES ($1, $2, 'P8-FOREIGN-CLIENT', 'عميل الكيان الثاني', 'Foreign entity client', 'p8-fixture')`,
+        `INSERT INTO client (id, legal_entity_id, name_ar, name_en, created_by)
+         VALUES ($1, $2, 'عميل واجهة التدقيق الخارجية', 'Foreign entity client', 'p8-fixture')`,
         [foreignClientId, world.secondLegalEntityId],
       )
       await ownerPool().query(
-        `INSERT INTO site (id, legal_entity_id, client_id, code, name_ar, name_en, created_by)
-         VALUES ($1, $2, $3, 'P8-FOREIGN-SITE', 'موقع الكيان الثاني', 'Foreign entity site', 'p8-fixture')`,
+        `INSERT INTO site (id, legal_entity_id, client_id, name_ar, name_en, created_by)
+         VALUES ($1, $2, $3, 'موقع واجهة التدقيق الخارجية', 'Foreign entity site', 'p8-fixture')`,
         [foreignSiteId, world.secondLegalEntityId, foreignClientId],
       )
       await ownerPool().query(

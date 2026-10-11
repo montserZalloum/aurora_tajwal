@@ -17,15 +17,15 @@ function a1Control(container: ActionPage | Locator, testId: string, label: strin
   return preferred.or(fallback).first()
 }
 
-async function a1ClientRow(page: ActionPage, clientCode: string): Promise<Locator> {
-  const rows = page.getByTestId('a1-row').filter({ hasText: clientCode })
+async function a1ClientRow(page: ActionPage, clientName: string): Promise<Locator> {
+  const rows = page.getByTestId('a1-row').filter({ hasText: clientName })
   const count = await rows.count()
-  if (count === 1) return businessRow(page, 'a1-row', clientCode)
-  if (count > 1) throw new HarnessError('SELECTOR_AMBIGUOUS', `Could not identify one A-1 client row for ${clientCode}.`)
-  const fallback = page.getByRole('row').filter({ hasText: clientCode })
+  if (count === 1) return businessRow(page, 'a1-row', clientName)
+  if (count > 1) throw new HarnessError('SELECTOR_AMBIGUOUS', `Could not identify one A-1 client row for ${clientName}.`)
+  const fallback = page.getByRole('row').filter({ hasText: clientName })
   const fallbackCount = await fallback.count()
   if (fallbackCount !== 1) {
-    throw new HarnessError(fallbackCount ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-1 client row for ${clientCode}.`)
+    throw new HarnessError(fallbackCount ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-1 client row for ${clientName}.`)
   }
   return fallback.first()
 }
@@ -38,12 +38,11 @@ export async function readClients(page: ActionPage, opts: ActionOptions = {}) {
   })
 }
 
-export async function createClient(page: ActionPage, input: { code: string; nameAr: string; nameEn?: string }, opts: ActionOptions = {}) {
+export async function createClient(page: ActionPage, input: { nameAr: string; nameEn?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-1', 'createClient', opts, async () => {
     await byTestIdOrText(page, 'a1-add-client', 'button', 'عميل جديد').click()
     const dialog = a1Modal(page, 'dialog-a1-client', 'عميل جديد')
     await dialog.waitFor({ state: 'visible' })
-    await a1Control(dialog, 'a1-client-code', 'الرمز').fill(input.code)
     await a1Control(dialog, 'a1-client-name-ar', 'الاسم بالعربية').fill(input.nameAr)
     if (input.nameEn) await a1Control(dialog, 'a1-client-name-en', 'الاسم بالإنجليزية').fill(input.nameEn)
     return clickAndWaitForApi(byTestIdOrText(dialog.page(), 'a1-save-client', 'button', 'حفظ العميل'), {
@@ -53,12 +52,12 @@ export async function createClient(page: ActionPage, input: { code: string; name
 }
 
 export async function createCommercialContract(page: ActionPage, input: {
-  clientCode: string; contractNumber?: string; validFrom: string; validTo?: string; priceList?: string
+  clientName: string; contractNumber?: string; validFrom: string; validTo?: string; priceList?: string
 }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-1', 'createCommercialContract', opts, async () => {
     const search = page.getByTestId('a1-client-search')
-    if (await search.count()) await search.fill(input.clientCode)
-    const row = await a1ClientRow(page, input.clientCode)
+    if (await search.count()) await search.fill(input.clientName)
+    const row = await a1ClientRow(page, input.clientName)
     await row.click()
     await byTestIdOrText(page, 'a1-create-contract', 'button', 'إنشاء عقد').click()
     const dialog = a1Modal(page, 'dialog-a1-contract', 'إنشاء عقد')
@@ -77,12 +76,12 @@ export async function createCommercialContract(page: ActionPage, input: {
  *  is a business label shown in the searchable option hint; the action resolves its visible
  *  option and never needs the internal list id from the scenario. */
 export async function createCommercialContractSuccessor(page: ActionPage, input: {
-  clientCode: string; contractNumber: string; effectiveFrom: string; validTo?: string; priceListName?: string
+  clientName: string; contractNumber: string; effectiveFrom: string; validTo?: string; priceListName?: string
 }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-1', 'createCommercialContractSuccessor', opts, async () => {
     const search = page.getByTestId('a1-client-search')
-    if (await search.count()) await search.fill(input.clientCode)
-    const clientRow = await a1ClientRow(page, input.clientCode)
+    if (await search.count()) await search.fill(input.clientName)
+    const clientRow = await a1ClientRow(page, input.clientName)
     await clientRow.click()
 
     const contractLabel = page.getByText(input.contractNumber, { exact: true }).first()

@@ -345,7 +345,6 @@ const grades: Record<string, GradeRow[]> = {
 const cementra: ClientRow = {
   id: CLIENT,
   legal_entity_id: 'TAJWAL',
-  code: 'CL-01',
   name_ar: 'شركة مصانع الإسمنت — سمنترا',
   name_en: 'Cementra Cement',
   tags: [],

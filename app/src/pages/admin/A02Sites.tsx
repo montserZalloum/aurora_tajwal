@@ -61,7 +61,6 @@ type DeptFilter = 'الكل' | 'مفتوحة' | 'مغلقة'
  */
 const SITE_FIELD_ERROR_AR: Record<string, string> = {
   client_id: 'اختر العميل',
-  code: 'الرمز مطلوب: حروف وأرقام لاتينية، نقطة، شرطة أو شرطة سفلية (حتى 40 حرفاً)',
   name_ar: 'اسم الموقع بالعربية مطلوب',
   name_en: 'حتى 200 حرف',
   geo_label: 'حتى 200 حرف',
@@ -89,7 +88,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     const needle = query.trim().toLocaleLowerCase()
     if (!needle) return rows
     return rows.filter((site) =>
-      [site.code, site.name_ar, site.name_en, site.geo_label]
+      [site.name_ar, site.name_en, site.geo_label]
         .filter((value): value is string => value !== null)
         .some((value) => value.toLocaleLowerCase().includes(needle)),
     )
@@ -200,7 +199,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // ── new site ────────────────────────────────────────────────────────────────
   const [siteOpen, setSiteOpen] = useState(false)
   const [sClientId, setSClientId] = useState('')
-  const [sCode, setSCode] = useState('')
   const [sNameAr, setSNameAr] = useState('')
   const [sNameEn, setSNameEn] = useState('')
   const [sGeoLabel, setSGeoLabel] = useState('')
@@ -211,7 +209,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   function openNewSite() {
     setSClientId(selectedSite?.client_id ?? '')
-    setSCode(''); setSNameAr(''); setSNameEn(''); setSGeoLabel('')
+    setSNameAr(''); setSNameEn(''); setSGeoLabel('')
     setSGeoLat(''); setSGeoLng(''); setSProfileId('')
     setSFieldErrors({})
     createSite.reset()
@@ -221,7 +219,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   function submitNewSite() {
     const candidate = {
       client_id: sClientId,
-      code: sCode,
       name_ar: sNameAr,
       name_en: sNameEn === '' ? null : sNameEn,
       geo_label: sGeoLabel === '' ? null : sGeoLabel,
@@ -246,16 +243,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       setSFieldErrors(errors)
       return
     }
-    // `site.code` is UNIQUE across every client (0101:108). The server answers a
-    // collision with 409 `SiteCodeExists` (mapped onto the code field in `onError`
-    // below), but the list this page already loaded catches the common case — a
-    // code that is already on screen — without the round trip. Archived sites are
-    // not in this list, so the server's refusal stays the authority.
-    const codeTaken = sites.some((s) => s.code.trim() === parsed.data.code.trim())
-    if (codeTaken) {
-      setSFieldErrors({ code: 'رمز الموقع مستخدم من قبل' })
-      return
-    }
     setSFieldErrors({})
     createSite.mutate(parsed.data, {
       onSuccess: (row) => {
@@ -266,8 +253,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         flash(`تم إنشاء الموقع «${row.name_ar}»`)
       },
       onError: (err) => {
-        if (err.code === 'SiteCodeExists') {
-          setSFieldErrors((prev) => ({ ...prev, code: err.messageAr || err.messageEn }))
+        if (err.code === 'SiteNameExists') {
+          setSFieldErrors((prev) => ({ ...prev, name_ar: err.messageAr || err.messageEn }))
         }
       },
     })
@@ -359,7 +346,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </div>
       ),
     },
-    { key: 'code', header: 'الرمز', render: (s) => <Code>{s.code}</Code> },
     {
       key: 'geo', header: 'الموقع الجغرافي',
       render: (s) => s.geo_label
@@ -504,7 +490,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             refId="§3.2.1"
             actions={selectedSite && (
               <div className="flex items-center gap-2">
-                <Code className="text-[11px]">{selectedSite.code}</Code>
                 {canApplyProfile && (
                   <Button
                     data-testid={TESTIDS.a2.changeProfile}
@@ -746,13 +731,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Select data-testid={TESTIDS.a2.client} value={sClientId} onChange={(e) => setSClientId(e.target.value)}>
               <option value="" disabled>اختر العميل</option>
               {clients.map((c) => (
-                <option key={c.id} value={c.id}>{c.name_ar} — {c.code}</option>
+              <option key={c.id} value={c.id}>{c.name_ar}</option>
               ))}
             </Select>
             {clientsQuery.truncated && <span className="mt-1 block text-[10px] text-amber-700">القائمة مقتطعة — ضيّق البحث</span>}
-          </Field>
-          <Field label="رمز الموقع" required error={sFieldErrors['code']} hint="حروف وأرقام لاتينية، نقطة، شرطة أو شرطة سفلية">
-            <Input data-testid={TESTIDS.a2.siteCode} value={sCode} onChange={(e) => setSCode(e.target.value)} />
           </Field>
           <Field label="اسم الموقع بالعربية" required error={sFieldErrors['name_ar']}>
             <Input data-testid={TESTIDS.a2.siteName} value={sNameAr} onChange={(e) => setSNameAr(e.target.value)} />
@@ -773,7 +755,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Select data-testid={TESTIDS.a2.siteProfile} value={sProfileId} onChange={(e) => setSProfileId(e.target.value)}>
               <option value="">بدون بروفايل</option>
               {siteProfiles.map((p) => (
-                <option key={p.id} value={p.id}>{p.name_ar} — {p.code}</option>
+                <option key={p.id} value={p.id}>{p.name_ar}</option>
               ))}
             </Select>
             {siteProfilesQuery.truncated && <span className="mt-1 block text-[10px] text-amber-700">القائمة مقتطعة — ضيّق البحث</span>}
@@ -819,7 +801,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           >
             <option value="">— اختر بروفايلاً —</option>
             {siteProfiles.map((p) => (
-              <option key={p.id} value={p.id}>{p.name_ar} — {p.code}</option>
+              <option key={p.id} value={p.id}>{p.name_ar}</option>
             ))}
           </Select>
         </Field>

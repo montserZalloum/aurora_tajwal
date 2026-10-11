@@ -195,7 +195,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // the id (PD-291's disabled-until-known, applied here to the id rather than a whole button).
   const sliceQuery = useReferenceSlice(
     { site, coversDays: 7, deviceClientId: device?.device_client_id },
-    { enabled: online && device !== undefined },
+    { enabled: online && device !== undefined && !!site },
   )
   useEffect(() => {
     const data = sliceQuery.data
@@ -592,6 +592,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     },
   ]
 
+  function refreshSlice() {
+    if (!site || !online || sliceQuery.isFetching) return
+    void sliceQuery.refetch()
+  }
+
   return (
     <Page
       screen={screen}
@@ -624,7 +629,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Control>
           <Control label="الشريحة">
             <Button touch variant="secondary" icon={<RefreshCcw className="w-3.5 h-3.5" />} className="text-[11px]"
-              disabled={!online || sliceQuery.isFetching} onClick={() => void sliceQuery.refetch()}>
+              disabled={!online || !site || sliceQuery.isFetching} onClick={refreshSlice}>
               تحديث الشريحة
             </Button>
           </Control>
@@ -640,6 +645,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       ) : (
         <Callout tone="blue" icon={<CloudOff className="w-4 h-4" />} title={<span className="flex items-center gap-1.5"><StatusDot tone="slate" />لا يوجد اتصال — العمل مستمر محلياً</span>} className="shrink-0">
           كل ما تسجّله الآن يُحفظ على الجهاز ويُرفَق بمفتاح تكرار فريد — سيُزامَن عند توفر الشبكة.
+        </Callout>
+      )}
+
+      {!site && (
+        <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="اختر موقع هذا الجهاز" className="shrink-0">
+          افتح «حالة المزامنة» لتحديد الموقع قبل تحديث الشريحة أو تسجيل الحضور.
         </Callout>
       )}
 

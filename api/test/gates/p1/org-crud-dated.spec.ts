@@ -817,7 +817,7 @@ describe('A-1 · commercial contract successor rows do not overlap', () => {
 
   it('rejects moving a contract into another client’s series at the database', async () => {
     const otherClient = await createClientService().create(
-      { code: 'BD-B16-OTHER-SERIES', name_ar: 'عميل سلسلة أخرى', name_en: null, tags: [], status: 'active' },
+      { name_ar: 'عميل سلسلة أخرى', name_en: null, tags: [], status: 'active' },
       CTX,
     )
     const otherContract = await createCommercialContractService().create(

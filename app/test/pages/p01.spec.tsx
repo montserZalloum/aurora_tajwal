@@ -74,7 +74,6 @@ const SITE_ROW: SiteRow = {
   id: SITE_ID,
   legal_entity_id: 'TAJWAL',
   client_id: '01CLIENT000000000P1TEST',
-  code: 'P1T',
   name_ar: 'موقع اختبار P1',
   name_en: 'P1 Test Site',
   geo_label: null,

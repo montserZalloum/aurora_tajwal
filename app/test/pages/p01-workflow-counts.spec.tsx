@@ -51,7 +51,7 @@ const DEP_B_NAME = 'قسم اختبار عدّادات B'
 const LEDGER = '2026-01-04T07:00:00.000Z'
 
 const SITE_ROW: SiteRow = {
-  id: SITE_ID, legal_entity_id: 'TAJWAL', client_id: '01CLIENT000000000P1WFTEST', code: 'P1WF',
+  id: SITE_ID, legal_entity_id: 'TAJWAL', client_id: '01CLIENT000000000P1WFTEST',
   name_ar: 'موقع اختبار عدّادات', name_en: 'P1 Workflow Counts Test Site', geo_label: null,
   geo_lat: null, geo_lng: null, timezone: 'Asia/Amman', profile_id: null, tone: 'emerald',
   archived_at: null, created_by: 'seed', created_at: LEDGER,

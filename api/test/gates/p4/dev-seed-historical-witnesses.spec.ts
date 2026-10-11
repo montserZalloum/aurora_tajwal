@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { seedAll, seedThrough } from '../../../db/seed/index.js'
 import { seedId } from '../../../db/seed/ids.js'
+import { siteId } from '../../../db/seed/p1/keys.js'
 import { WITNESS_KEYS, witnessContractId, witnessPersonId } from '../../../db/seed/p1/witnesses.js'
 import { ownerPool, seedOnceForFile, truncateAll } from '../../setup.js'
 
@@ -69,8 +70,8 @@ import { ownerPool, seedOnceForFile, truncateAll } from '../../setup.js'
  * a guard that is green today and must STAY green.
  */
 
-const CEM = `site_id IN (SELECT id FROM site WHERE code = 'CEM')`
-const JPMC = `site_id IN (SELECT id FROM site WHERE code = 'JPMC')`
+const CEM = `site_id = '${siteId('CEM')}'`
+const JPMC = `site_id = '${siteId('JPMC')}'`
 
 /** Scoped `attendance_record` fingerprint: row count plus an id-and-value digest. */
 type Fingerprint = { count: number; digest: string }
@@ -198,7 +199,7 @@ describe('P4 · the dev seed carries the historical May/July gate witnesses', ()
            FROM attendance_record ar
            JOIN site s ON s.id = ar.site_id
            JOIN department d ON d.id = ar.department_id
-          WHERE s.code = 'CEM'
+          WHERE s.id = '${siteId('CEM')}'
             AND ar.entry_date BETWEEN DATE '2026-05-01' AND DATE '2026-05-31'
             AND d.closed_on IS NULL
             AND d.opened_on <= DATE '2026-05-31'`,
@@ -221,7 +222,7 @@ describe('P4 · the dev seed carries the historical May/July gate witnesses', ()
            FROM attendance_record ar
            JOIN site s ON s.id = ar.site_id
            JOIN department d ON d.id = ar.department_id
-          WHERE s.code = 'JPMC'
+          WHERE s.id = '${siteId('JPMC')}'
             AND ar.entry_date BETWEEN DATE '2026-07-01' AND DATE '2026-07-31'
             AND d.closed_on IS NULL
             AND d.opened_on <= DATE '2026-07-31'`,

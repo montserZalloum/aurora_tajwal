@@ -8,20 +8,14 @@ import type { ScopeContext } from '../iam/index.js'
 import type { SiteListQuery, SiteService } from './index.js'
 import { appendOrgEntityScope, isUniqueViolation, onlyRow } from './support.js'
 
-/**
- * `POST /sites` and `PUT /sites/{id}`: `site.code` is UNIQUE across every client
- * (0101:108, constraint `site_code_key`), so the refusal names the code and not the
- * client that holds it — `DOMAIN_ERROR_CODES.SiteCodeExists`'s own doc comment
- * (contracts/errors.ts:100-106), the same shape as `DeviceSerialExists`
- * (`operations/attendance/devices/registry.ts`).
- */
-function siteCodeExistsError(code: string): DomainError {
+/** A live Arabic name is unique within its client; archived names may be reused. */
+function siteNameExistsError(name: string): DomainError {
   return new DomainError({
-    code: DOMAIN_ERROR_CODES.SiteCodeExists,
+    code: DOMAIN_ERROR_CODES.SiteNameExists,
     status: 409,
-    messageAr: `رمز الموقع «${code}» مستخدم من قبل لموقع آخر`,
-    messageEn: `site code "${code}" is already used by another site`,
-    details: { code },
+    messageAr: `اسم الموقع «${name}» مستخدم من قبل لهذا العميل`,
+    messageEn: `site name "${name}" is already in use for this client`,
+    details: { name },
   })
 }
 
@@ -33,7 +27,7 @@ function siteCodeExistsError(code: string): DomainError {
  * `TIMESTAMPTZ` columns below, which pg would otherwise hand back as JS `Date`s.
  */
 
-const COLUMNS = `id, legal_entity_id, client_id, code, name_ar, name_en,
+const COLUMNS = `id, legal_entity_id, client_id, name_ar, name_en,
   geo_label, geo_lat, geo_lng, timezone, profile_id, tone,
   archived_at::text AS archived_at, created_by, created_at::text AS created_at`
 
@@ -45,15 +39,14 @@ class SiteRepository extends Repository<SiteRow> {
       const id = ulid()
       const { rows } = await tx.query<SiteRow>(
         `INSERT INTO site
-           (id, legal_entity_id, client_id, code, name_ar, name_en, geo_label, geo_lat, geo_lng, timezone,
+           (id, legal_entity_id, client_id, name_ar, name_en, geo_label, geo_lat, geo_lng, timezone,
             profile_id, tone, created_by)
-         SELECT $1, c.legal_entity_id, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
-           FROM client c WHERE c.id = $2 AND c.legal_entity_id = COALESCE($13::text, default_legal_entity_id())
+         SELECT $1, c.legal_entity_id, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
+           FROM client c WHERE c.id = $2 AND c.legal_entity_id = COALESCE($12::text, default_legal_entity_id())
          RETURNING ${COLUMNS}`,
         [
           id,
           input.client_id,
-          input.code,
           input.name_ar,
           input.name_en,
           input.geo_label,
@@ -74,14 +67,13 @@ class SiteRepository extends Repository<SiteRow> {
     return this.writeAudited({ ...ctx, action: 'update', before }, async (tx) => {
       const { rows } = await tx.query<SiteRow>(
         `UPDATE site
-            SET code = $2, name_ar = $3, name_en = $4, geo_label = $5, geo_lat = $6,
-                geo_lng = $7, timezone = $8, profile_id = $9, tone = $10
-          WHERE id = $1 AND legal_entity_id = COALESCE($11::text, default_legal_entity_id())
+            SET name_ar = $2, name_en = $3, geo_label = $4, geo_lat = $5,
+                geo_lng = $6, timezone = $7, profile_id = $8, tone = $9
+          WHERE id = $1 AND legal_entity_id = COALESCE($10::text, default_legal_entity_id())
             AND EXISTS (SELECT 1 FROM client c WHERE c.id = site.client_id AND c.legal_entity_id = site.legal_entity_id)
           RETURNING ${COLUMNS}`,
         [
           id,
-          input.code,
           input.name_ar,
           input.name_en,
           input.geo_label,
@@ -133,7 +125,7 @@ export class PgSiteService implements SiteService {
       from: 'site s',
       where: conditions.join(' AND '),
       values,
-      orderBy: ['code ASC', 'id ASC'],
+      orderBy: ['name_ar ASC', 'id ASC'],
       page,
     })
     return { rows: response.rows, total_row_count: response.total_row_count, totals: {} }
@@ -155,7 +147,7 @@ export class PgSiteService implements SiteService {
     try {
       return await inTransaction(() => this.repo.create(input, ctx))
     } catch (error) {
-      if (isUniqueViolation(error, 'site_code_key')) throw siteCodeExistsError(input.code)
+      if (isUniqueViolation(error, 'site_live_name_ar_key')) throw siteNameExistsError(input.name_ar)
       throw error
     }
   }
@@ -166,7 +158,7 @@ export class PgSiteService implements SiteService {
     try {
       return await inTransaction(() => this.repo.update(id, input, ctx, before))
     } catch (error) {
-      if (isUniqueViolation(error, 'site_code_key')) throw siteCodeExistsError(input.code)
+      if (isUniqueViolation(error, 'site_live_name_ar_key')) throw siteNameExistsError(input.name_ar)
       throw error
     }
   }

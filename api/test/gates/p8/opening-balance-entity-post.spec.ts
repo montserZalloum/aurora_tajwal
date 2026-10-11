@@ -42,13 +42,13 @@ async function seedSubject(legalEntityId: string): Promise<MigrationSubject> {
   const contractId = fixtureId('OBF01CONTRACT', 1)
 
   await ownerPool().query(
-    `INSERT INTO client (id, legal_entity_id, code, name_ar, name_en, created_by)
-     VALUES ($1, $2, 'OB-F01-CLIENT', 'عميل اختبار رصيد افتتاحي', 'Opening balance test client', 'fixture')`,
+    `INSERT INTO client (id, legal_entity_id, name_ar, name_en, created_by)
+     VALUES ($1, $2, 'عميل اختبار رصيد افتتاحي', 'Opening balance test client', 'fixture')`,
     [clientId, legalEntityId],
   )
   await ownerPool().query(
-    `INSERT INTO site (id, legal_entity_id, client_id, code, name_ar, name_en, created_by)
-     VALUES ($1, $2, $3, 'OB-F01-SITE', 'موقع اختبار الرصيد الافتتاحي', 'Opening balance test site', 'fixture')`,
+    `INSERT INTO site (id, legal_entity_id, client_id, name_ar, name_en, created_by)
+     VALUES ($1, $2, $3, 'موقع اختبار الرصيد الافتتاحي', 'Opening balance test site', 'fixture')`,
     [siteId, legalEntityId, clientId],
   )
   await ownerPool().query(

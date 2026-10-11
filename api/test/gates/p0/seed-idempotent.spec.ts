@@ -2,6 +2,7 @@ import { RULE_KINDS } from '@tajwal/contracts'
 import { REASON_CODES, TAGS, USERS } from '@tajwal/seed-data'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { seedThrough } from '../../../db/seed/index.js'
+import { siteProfileId } from '../../../db/seed/p1/keys.js'
 import { PERMISSION_MATRIX, ROLES, allowedPermissions } from '../../authz/matrix.js'
 import { businessTables, ownerPool } from '../../setup.js'
 
@@ -365,21 +366,21 @@ describe('phase-0 gate · what the seed loads (spec §6)', () => {
 
   it('ships the four site profiles as drafts', async () => {
     const { rows } = await ownerPool().query<{
-      code: string
+      id: string
       status: string
       kind: string
     }>(
-      `SELECT p.code, s.status, s.kind
+      `SELECT p.id, s.status, s.kind
          FROM site_profile p JOIN rule_set s ON s.id = p.rule_set_id`,
     )
     // Guardrail 4. They are drafts because applying one to a site is phase 1's job;
     // a profile that arrived active would be a second system rule set nobody voted on.
-    expect(rows.map((row) => row.code).toSorted()).toEqual(PROFILE_CODES.toSorted())
+    expect(rows.map((row) => row.id).toSorted()).toEqual(PROFILE_CODES.map(siteProfileId).toSorted())
     for (const row of rows) {
-      expect(row.kind, `${row.code} is a rule set of kind site_profile (spec §1.4)`).toBe(
+      expect(row.kind, `${row.id} is a rule set of kind site_profile (spec §1.4)`).toBe(
         'site_profile',
       )
-      expect(row.status, `${row.code} ships as a draft`).toBe('draft')
+      expect(row.status, `${row.id} ships as a draft`).toBe('draft')
     }
   })
 

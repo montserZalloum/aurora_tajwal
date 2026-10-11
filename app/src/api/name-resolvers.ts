@@ -115,7 +115,7 @@ export function useRoleNames(ids?: readonly string[]): NameLookup {
 export function useSiteNames(ids?: readonly string[]): NameLookup {
   const query = useSites()
   return {
-    byId: mapRowsByName<SiteRow>(query.data?.rows, ids, (row) => [row.id, row.code], (row) => row.name_ar),
+    byId: mapRowsByName<SiteRow>(query.data?.rows, ids, (row) => [row.id], (row) => row.name_ar),
     isPending: query.isPending,
   }
 }
@@ -131,7 +131,7 @@ export function useDepartmentNames(ids?: readonly string[]): NameLookup {
 export function useClientNames(ids?: readonly string[]): NameLookup {
   const query = useClients()
   return {
-    byId: mapRowsByName<ClientRow>(query.data?.rows, ids, (row) => [row.id, row.code], (row) => row.name_ar),
+    byId: mapRowsByName<ClientRow>(query.data?.rows, ids, (row) => [row.id], (row) => row.name_ar),
     isPending: query.isPending,
   }
 }

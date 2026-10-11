@@ -2,6 +2,8 @@ import { DOMAIN_ERROR_CODES, type ErrorEnvelope } from '@tajwal/contracts'
 import type { Agent } from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { seedThrough } from '../../../db/seed/index.js'
+import { seedId } from '../../../db/seed/ids.js'
+import { siteId } from '../../../db/seed/p1/keys.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, seedSecondLegalEntity, type TestApp } from '../../support/app.js'
 
@@ -32,7 +34,6 @@ const REASON = 'تهيئة موقع العطارات من نموذج الصيا�
 
 type ProfileRow = {
   id: string
-  code: string
   name_ar: string
   description: string | null
   rule_set_id: string
@@ -43,24 +44,25 @@ function envelopeOf(response: { body: unknown; text: string }): ErrorEnvelope {
   return response.body as ErrorEnvelope
 }
 
-async function profileByCode(code: string): Promise<ProfileRow> {
+async function profileBySeedKey(seedKey: string): Promise<ProfileRow> {
+  const id = seedId('site_profile', seedKey)
   const { rows } = await ownerPool().query<ProfileRow>(
-    `SELECT id, code, name_ar, description, rule_set_id, cloned_from_id
-       FROM site_profile WHERE code = $1`,
-    [code],
+    `SELECT id, name_ar, description, rule_set_id, cloned_from_id
+       FROM site_profile WHERE id = $1`,
+    [id],
   )
   const row = rows[0]
-  if (!row) throw new Error(`site_profile ${code} is not seeded`)
+  if (!row) throw new Error(`site_profile seed key ${seedKey} is not seeded`)
   return row
 }
 
-async function siteByCode(code: string): Promise<{ id: string; profile_id: string | null }> {
+async function siteBySeedKey(seedKey: string): Promise<{ id: string; profile_id: string | null }> {
   const { rows } = await ownerPool().query<{ id: string; profile_id: string | null }>(
-    'SELECT id, profile_id FROM site WHERE code = $1',
-    [code],
+    'SELECT id, profile_id FROM site WHERE id = $1',
+    [siteId(seedKey)],
   )
   const row = rows[0]
-  if (!row) throw new Error(`site ${code} is not seeded`)
+  if (!row) throw new Error(`site seed key ${seedKey} is not seeded`)
   return row
 }
 
@@ -90,8 +92,8 @@ describe('P1 gate · A-11 clone and apply-to-an-existing-site (E2E-R02-001)', ()
     await seedThrough('p1')
     const staff = await app.asStaff()
     agent = staff.agent
-    maint = await profileByCode('MAINT')
-    atr = await siteByCode('ATR')
+    maint = await profileBySeedKey('MAINT')
+    atr = await siteBySeedKey('ATR')
   })
 
   describe('clone a seeded profile', () => {
@@ -105,7 +107,7 @@ describe('P1 gate · A-11 clone and apply-to-an-existing-site (E2E-R02-001)', ()
       const created = response.body as ProfileRow
       expect(created.id, 'the server mints the new id').toBeTruthy()
       expect(created.id).not.toBe(maint.id)
-      expect(created.code, 'the server mints a unique code').not.toBe(maint.code)
+      expect(created).not.toHaveProperty('code')
       expect(created.name_ar).toBe('ATR-MAINT — صيانة العطارات شهري')
       expect(created.description).toBe('نسخة مرجعية لموقع العطارات')
       expect(created.cloned_from_id, 'provenance is the source catalogue row').toBe(maint.id)
@@ -176,6 +178,14 @@ describe('P1 gate · A-11 clone and apply-to-an-existing-site (E2E-R02-001)', ()
       ).toContain('name_ar')
     })
 
+    it('d. cloning onto a live profile name returns a handled 409', async () => {
+      const response = await agent.post(`/api/site-profiles/${maint.id}/clone`).send({ name_ar: maint.name_ar })
+      expect(response.status, response.text).toBe(409)
+      const envelope = envelopeOf(response)
+      expect(envelope.code).toBe(DOMAIN_ERROR_CODES.SiteProfileNameExists)
+      expect(envelope.message_ar).toContain(maint.name_ar)
+    })
+
     it('d. a profile in another legal entity is refused 404, and nothing is created', async () => {
       const foreign = await seedSecondLegalEntity()
       const ruleSetId = `RS-FOREIGN-${foreign.id}`
@@ -187,8 +197,8 @@ describe('P1 gate · A-11 clone and apply-to-an-existing-site (E2E-R02-001)', ()
           [ruleSetId, foreign.id],
         )
         await ownerPool().query(
-          `INSERT INTO site_profile (id, legal_entity_id, code, name_ar, rule_set_id)
-           VALUES ($1, $2, 'FOREIGN', 'بروفايل كيان آخر', $3)`,
+          `INSERT INTO site_profile (id, legal_entity_id, name_ar, rule_set_id)
+           VALUES ($1, $2, 'بروفايل كيان آخر', $3)`,
           [profileId, foreign.id, ruleSetId],
         )
 
@@ -221,7 +231,7 @@ describe('P1 gate · A-11 clone and apply-to-an-existing-site (E2E-R02-001)', ()
       expect(applied.site_id).toBe(atr.id)
       expect(applied.retargeted_rule_count).toBeGreaterThan(0)
 
-      const movedSite = await siteByCode('ATR')
+      const movedSite = await siteBySeedKey('ATR')
       expect(movedSite.profile_id, 'an existing site now carries the profile').toBe(maint.id)
 
       const draft = await ownerPool().query<{ status: string; kind: string; forked_from_id: string | null }>(
@@ -251,7 +261,7 @@ describe('P1 gate · A-11 clone and apply-to-an-existing-site (E2E-R02-001)', ()
       expect(response.status, response.text).toBe(422)
       expect(envelopeOf(response).code).toBe(DOMAIN_ERROR_CODES.ReasonRequired)
       expect(await countForksOf(activeSystemId), 'a refused apply leaves no half-built draft').toBe(before)
-      expect((await siteByCode('ATR')).profile_id, 'nothing moved').toBe(atr.profile_id)
+      expect((await siteBySeedKey('ATR')).profile_id, 'nothing moved').toBe(atr.profile_id)
     })
 
     it('g. an unknown site is refused 404 and leaves no draft', async () => {
@@ -273,13 +283,13 @@ describe('P1 gate · A-11 clone and apply-to-an-existing-site (E2E-R02-001)', ()
       const foreign = await seedSecondLegalEntity()
       try {
         await ownerPool().query(
-          `INSERT INTO client (id, legal_entity_id, code, name_ar)
-             VALUES ($1, $2, 'CL-FGN', 'عميل خارجي')`,
+          `INSERT INTO client (id, legal_entity_id, name_ar)
+             VALUES ($1, $2, 'عميل خارجي')`,
           [`CLI-FOREIGN-${foreign.id}`, foreign.id],
         )
         await ownerPool().query(
-          `INSERT INTO site (id, legal_entity_id, client_id, code, name_ar)
-             VALUES ($1, $2, $3, 'STE-FGN', 'موقع خارجي')`,
+          `INSERT INTO site (id, legal_entity_id, client_id, name_ar)
+             VALUES ($1, $2, $3, 'موقع خارجي')`,
           [`STE-FOREIGN-${foreign.id}`, foreign.id, `CLI-FOREIGN-${foreign.id}`],
         )
 

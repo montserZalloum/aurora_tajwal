@@ -52,8 +52,8 @@ type VarianceList = { rows: VarianceRow[]; total_row_count: number; totals: Reco
 async function seedSite(n: number, clientId: string, code: string, nameAr: string): Promise<string> {
   const id = fixtureId('STEV', n)
   await ownerPool().query(
-    `INSERT INTO site (id, client_id, code, name_ar, name_en, created_by)
-     VALUES ($1, $2, $3, $4, $3, 'fixture')`,
+    `INSERT INTO site (id, client_id, name_ar, name_en, created_by)
+     VALUES ($1, $2, $4, $3, 'fixture')`,
     [id, clientId, code, nameAr],
   )
   return id

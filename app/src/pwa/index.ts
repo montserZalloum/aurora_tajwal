@@ -10,7 +10,7 @@ export {
   type DeviceRow,
   type CachedSliceRow,
 } from './db'
-export { DEFAULT_SITE_ID, getDevice, setDeviceSite, useDevice, effectiveSiteId } from './device'
+export { getDevice, setDeviceSite, useDevice, effectiveSiteId } from './device'
 export { isOnline, useOnline } from './online'
 export {
   enqueueCommands,

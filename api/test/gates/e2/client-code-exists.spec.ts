@@ -1,15 +1,9 @@
-import { DOMAIN_ERROR_CODES, type ClientRow, type ErrorEnvelope } from '@tajwal/contracts'
+import { DOMAIN_ERROR_CODES, type ErrorEnvelope, type ClientRow } from '@tajwal/contracts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { seedOrgFixture, type OrgFixture } from '../../fixtures/p1/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
-/**
- * E2E-003 — A-1 posted a second client under an existing code and got the generic
- * «حدث خطأ غير متوقع في الخادم»: the `client_code_key` 23505 bubbled up as a 500. It is
- * now the 409 `ClientCodeExists` with `details.code`, the shape `SiteCodeExists` has
- * (`p1/site-create.spec.ts`), on both the create and the update route.
- */
 function envelopeOf(response: { body: unknown }): ErrorEnvelope {
   return response.body as ErrorEnvelope
 }
@@ -19,86 +13,62 @@ async function clientCount(): Promise<number> {
   return Number(rows[0]?.count ?? '0')
 }
 
-describe('E2E-003 · a duplicate client code is a 409 ClientCodeExists, not a 500', () => {
+describe('client Arabic-name uniqueness', () => {
   let app: TestApp
   let org: OrgFixture
 
-  beforeAll(async () => {
-    app = await createTestApp()
-  })
+  beforeAll(async () => { app = await createTestApp() })
+  afterAll(async () => { await app.close() })
+  beforeEach(async () => { org = await seedOrgFixture() })
 
-  afterAll(async () => {
-    await app.close()
-  })
-
-  beforeEach(async () => {
-    // Seeded per TEST — `test/setup.ts` truncates in a `beforeEach`.
-    org = await seedOrgFixture()
-  })
-
-  it('a. POST /clients with a code already on file → 409, the code named, nothing written', async () => {
-    const { agent } = await app.asStaff()
-    const before = await clientCount()
-
-    const response = await agent.post('/api/clients').send({
-      code: org.clientCode,
-      name_ar: 'عميل مكرر الرمز',
-      name_en: null,
-      tags: [],
-      status: 'active',
-    })
-
-    expect(response.status, response.text).toBe(409)
-    const envelope = envelopeOf(response)
-    expect(envelope.code).toBe(DOMAIN_ERROR_CODES.ClientCodeExists)
-    expect(envelope.details?.['code']).toBe(org.clientCode)
-    expect(envelope.message_ar).toContain(org.clientCode)
-    expect(await clientCount(), 'the failed write left no row behind').toBe(before)
-  })
-
-  it('b. an ARCHIVED client still holds its code', async () => {
-    const { agent } = await app.asStaff()
-    const archived = await agent.post(`/api/clients/${org.clientId}/archive`).send({})
-    expect(archived.status, archived.text).toBe(201)
-
-    const response = await agent.post('/api/clients').send({
-      code: org.clientCode,
-      name_ar: 'عميل برمز عميل مؤرشف',
-      name_en: null,
-      tags: [],
-      status: 'active',
-    })
-
-    expect(response.status, response.text).toBe(409)
-    expect(envelopeOf(response).code).toBe(DOMAIN_ERROR_CODES.ClientCodeExists)
-  })
-
-  it('c. PUT /clients/{id} onto another client\'s code → 409, the rename did not happen', async () => {
+  it('creates without a code and refuses a duplicate live name with a precise 409', async () => {
     const { agent } = await app.asStaff()
     const created = await agent.post('/api/clients').send({
-      code: 'CST-E2E003-OTHER',
-      name_ar: 'عميل آخر',
-      name_en: null,
-      tags: [],
-      status: 'active',
+      name_ar: 'عميل بلا رمز', name_en: null, tags: [], status: 'active',
+    })
+    expect(created.status, created.text).toBe(201)
+    expect((created.body as ClientRow).name_ar).toBe('عميل بلا رمز')
+
+    const before = await clientCount()
+    const response = await agent.post('/api/clients').send({
+      name_ar: ' عميل بلا رمز ', name_en: null, tags: [], status: 'active',
+    })
+    expect(response.status, response.text).toBe(409)
+    const envelope = envelopeOf(response)
+    expect(envelope.code).toBe(DOMAIN_ERROR_CODES.ClientNameExists)
+    expect(envelope.details?.['name']).toBe(' عميل بلا رمز ')
+    expect(envelope.message_ar).toContain('عميل بلا رمز')
+    expect(await clientCount()).toBe(before)
+  })
+
+  it('allows name reuse after archive and handles unarchive into a reused name', async () => {
+    const { agent } = await app.asStaff()
+    const archive = await agent.post(`/api/clients/${org.clientId}/archive`).send({})
+    expect(archive.status, archive.text).toBe(201)
+    const recreated = await agent.post('/api/clients').send({
+      name_ar: 'عميل 01', name_en: null, tags: [], status: 'active',
+    })
+    expect(recreated.status, recreated.text).toBe(201)
+
+    const response = await agent.post(`/api/clients/${org.clientId}/unarchive`).send({})
+    expect(response.status, response.text).toBe(409)
+    const envelope = envelopeOf(response)
+    expect(envelope.code).toBe(DOMAIN_ERROR_CODES.ClientNameExists)
+    expect(envelope.message_ar).toContain('عميل 01')
+  })
+
+  it('refuses renaming onto another live client name', async () => {
+    const { agent } = await app.asStaff()
+    const created = await agent.post('/api/clients').send({
+      name_ar: 'عميل آخر', name_en: null, tags: [], status: 'active',
     })
     expect(created.status, created.text).toBe(201)
     const otherId = (created.body as ClientRow).id
-
     const response = await agent.put(`/api/clients/${otherId}`).send({
-      code: org.clientCode,
-      name_ar: 'عميل آخر',
-      name_en: null,
-      tags: [],
-      status: 'active',
+      name_ar: 'عميل 01', name_en: null, tags: [], status: 'active',
     })
-
     expect(response.status, response.text).toBe(409)
-    const envelope = envelopeOf(response)
-    expect(envelope.code).toBe(DOMAIN_ERROR_CODES.ClientCodeExists)
-    expect(envelope.details?.['code']).toBe(org.clientCode)
-
-    const reread = await agent.get(`/api/clients/${otherId}`)
-    expect((reread.body as ClientRow).code).toBe('CST-E2E003-OTHER')
+    expect(envelopeOf(response).code).toBe(DOMAIN_ERROR_CODES.ClientNameExists)
+    expect((await agent.get(`/api/clients/${otherId}`)).body.name_ar).toBe('عميل آخر')
   })
 })

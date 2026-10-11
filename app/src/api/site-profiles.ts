@@ -13,7 +13,6 @@ import type { ListResponse } from './query-plumbing'
  */
 export type SiteProfileRow = {
   id: string
-  code: string
   name_ar: string
   description: string | null
   rule_set_id: string

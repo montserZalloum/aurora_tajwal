@@ -145,10 +145,10 @@ async function insertDraftIfAbsent(ruleSetId: string, name: string): Promise<voi
 
 async function insertCatalogRow(profile: Profile, ruleSetId: string): Promise<void> {
   await appPool().query(
-    `INSERT INTO site_profile (id, legal_entity_id, code, name_ar, description, rule_set_id)
-     VALUES ($1, default_legal_entity_id(), $2, $3, $4, $5)
+    `INSERT INTO site_profile (id, legal_entity_id, name_ar, description, rule_set_id)
+     VALUES ($1, default_legal_entity_id(), $2, $3, $4)
      ON CONFLICT (id) DO NOTHING`,
-    [seedId('site_profile', profile.code), profile.code, profile.nameAr, profile.description, ruleSetId],
+    [seedId('site_profile', profile.code), profile.nameAr, profile.description, ruleSetId],
   )
 }
 

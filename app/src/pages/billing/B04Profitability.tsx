@@ -48,7 +48,7 @@ import { Control, ControlSelect, Page } from '../../ui/Page'
 import { Tabs } from '../../ui/Tabs'
 import type { ScreenDef } from '../../nav/screens'
 
-type ScopeOption = { id: string; label: string }
+type ScopeOption = { id: string; label: string; hint?: string }
 
 const COST_COLORS = {
   revenue: '#2563eb',
@@ -138,7 +138,7 @@ function ScopeOptionSelect({
     <Control label={label}>
       <ControlSelect value={value} onChange={(event) => onChange(event.target.value)}>
         {!value && <option value="">{emptyLabel}</option>}
-        {options.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+        {options.map((option) => <option key={option.id} value={option.id}>{option.label}{option.hint ? ` · ${option.hint}` : ''}</option>)}
       </ControlSelect>
     </Control>
   )
@@ -184,7 +184,7 @@ function ClientScopePicker({ value, onChange }: { value: string; onChange: (valu
   const clients = useClients({ page: 1, limit: 500 })
   const firstId = clients.data?.rows[0]?.id
   useSelectFirst(value, onChange, firstId)
-  const options = (clients.data?.rows ?? []).map((row) => ({ id: row.id, label: row.code }))
+  const options = (clients.data?.rows ?? []).map((row) => ({ id: row.id, label: row.name_ar }))
   return <ScopeOptionSelect label="العميل" value={value} onChange={onChange} options={options} emptyLabel="لا توجد جهات متاحة" />
 }
 
@@ -198,9 +198,16 @@ function WorkPackageScopePicker({ value, onChange }: { value: string; onChange: 
 
 function SiteScopePicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const sites = useSites({ page: 1, limit: 500 })
+  const clients = useClients({ page: 1, limit: 500 })
   const firstId = sites.data?.rows[0]?.id
   useSelectFirst(value, onChange, firstId)
-  const options = (sites.data?.rows ?? []).map((row: SiteRow) => ({ id: row.id, label: row.name_ar || row.code }))
+  const clientNameById = useMemo(
+    () => new Map((clients.data?.rows ?? []).map((client) => [client.id, client.name_ar] as const)),
+    [clients.data],
+  )
+  const options = (sites.data?.rows ?? []).map((row: SiteRow) => ({
+    id: row.id, label: row.name_ar, hint: clientNameById.get(row.client_id),
+  }))
   return <ScopeOptionSelect label="الموقع" value={value} onChange={onChange} options={options} emptyLabel="لا توجد مواقع متاحة" />
 }
 

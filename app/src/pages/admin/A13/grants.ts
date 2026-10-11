@@ -146,12 +146,20 @@ export function scopeRefOptionsFor(
       return [DEFAULT_LEGAL_ENTITY]
     case 'client':
       return catalogues.clients.map((c) => (
-        { value: c.id, label: c.name_ar, hint: c.code, keywords: c.name_en ?? undefined }
+        { value: c.id, label: c.name_ar, keywords: c.name_en ?? undefined }
       ))
-    case 'site':
-      return catalogues.sites.map((s) => (
-        { value: s.id, label: s.name_ar, hint: s.code, keywords: s.name_en ?? undefined }
-      ))
+    case 'site': {
+      const clientById = new Map(catalogues.clients.map((client) => [client.id, client] as const))
+      return catalogues.sites.map((s) => {
+        const client = clientById.get(s.client_id)
+        return {
+          value: s.id,
+          label: s.name_ar,
+          hint: client?.name_ar,
+          keywords: [s.name_en, client?.name_en].filter(Boolean).join(' ') || undefined,
+        }
+      })
+    }
     case 'department': {
       const siteById = new Map(catalogues.sites.map((s) => [s.id, s] as const))
       return catalogues.departments.map((d) => {

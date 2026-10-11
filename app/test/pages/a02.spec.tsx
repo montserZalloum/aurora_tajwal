@@ -131,7 +131,6 @@ type ApiSiteRow = {
   id: string
   legal_entity_id: string
   client_id: string
-  code: string
   name_ar: string
   name_en: string | null
   geo_label: string | null
@@ -149,7 +148,6 @@ const cementra: ApiSiteRow = {
   id: CEM,
   legal_entity_id: 'TAJWAL',
   client_id: 'CL-01',
-  code: 'CEM',
   name_ar: 'سمنترا',
   name_en: 'Cementra',
   // Deliberately NOT the prototype's «الرشادية — الطفيلة». Two rows in `SITES`
@@ -170,7 +168,6 @@ const phosphate: ApiSiteRow = {
   ...cementra,
   id: JPMC,
   client_id: 'CL-02',
-  code: 'JPMC',
   name_ar: 'الفوسفات — الشيدية',
   name_en: 'JPMC Shadeeh',
   geo_label: 'الشيدية — معان',
@@ -188,7 +185,6 @@ const rashadiya: ApiSiteRow = {
   ...cementra,
   id: RSH,
   client_id: 'CL-01',
-  code: 'RSH',
   name_ar: 'مصنع الرشادية — التوسعة',
   name_en: 'Rashadiya Expansion',
   geo_label: 'الرشادية — الطفيلة الشمالية',
@@ -249,7 +245,6 @@ const ME_PAYROLL_ACCOUNTANT = {
 type ApiClientRow = {
   id: string
   legal_entity_id: string
-  code: string
   name_ar: string
   name_en: string | null
   tags: string[]
@@ -265,7 +260,6 @@ type ApiClientRow = {
 const clientCementra: ApiClientRow = {
   id: 'CL-01',
   legal_entity_id: 'TAJWAL',
-  code: 'CL-01',
   name_ar: 'شركة مصانع الإسمنت — سمنترا',
   name_en: 'Cementra Cement',
   tags: [],
@@ -278,7 +272,6 @@ const clientCementra: ApiClientRow = {
 const clientPhosphate: ApiClientRow = {
   ...clientCementra,
   id: 'CL-02',
-  code: 'CL-02',
   name_ar: 'شركة مناجم الفوسفات الأردنية',
   name_en: 'JPMC',
 }
@@ -713,7 +706,7 @@ function confirmClose(args: { reason?: string; closedOn?: string } = {}) {
 // ── the site list (spec §5, `useSites()`) ───────────────────────────────────
 
 describe('the site list comes from GET /api/sites', () => {
-  it('renders the sites on file with the code and place name the server sent', async () => {
+  it('renders the sites on file by site and client names', async () => {
     serveSeededState()
     mount()
 
@@ -725,9 +718,8 @@ describe('the site list comes from GET /api/sites', () => {
     )
 
     const row = await waitFor(() => rowWith('سمنترا'))
-    // `code` and `geo_label` are separate columns on `site`; the prototype packs the
-    // English name and the id into one sub-label and reads `geo` from the seed.
-    expect(within(row).getByText('CEM')).toBeTruthy()
+    // Codes are no longer persisted or displayed; the list identifies both entities by name.
+    expect(within(row).queryByText('CEM')).toBeNull()
     expect(
       row.textContent,
       'the place name is the prototype\'s, not the `geo_label` the server sent',
@@ -1527,7 +1519,6 @@ const newSiteRow: ApiSiteRow = {
   ...cementra,
   id: NEW_SITE,
   client_id: 'CL-01',
-  code: 'NUR',
   name_ar: 'موقع النور',
   name_en: null,
   geo_label: null,
@@ -1537,11 +1528,11 @@ const newSiteRow: ApiSiteRow = {
   profile_id: null,
 }
 
-const SITE_CODE_EXISTS = {
-  code: 'SiteCodeExists',
-  message_ar: 'رمز الموقع «NUR» مستخدم من قبل لموقع آخر',
-  message_en: 'site code NUR is already used by another site',
-  details: { code: 'NUR' },
+const SITE_NAME_EXISTS = {
+  code: 'SiteNameExists',
+  message_ar: 'الموقع «موقع النور» مسجل من قبل لهذا العميل',
+  message_en: 'site name already exists for this client',
+  details: { name_ar: 'موقع النور' },
   trace_id: '01TRACE0000000000000000A05',
 }
 
@@ -1673,27 +1664,11 @@ describe('creating a site', () => {
       'no client was chosen and the client field shows no error',
     ).toBe('اختر العميل')
     expect(
-      fieldErrorText(fieldControl(/رمز الموقع/, form)),
-      'the code was left blank and the code field shows no error',
-    ).toBe('الرمز مطلوب: حروف وأرقام لاتينية، نقطة، شرطة أو شرطة سفلية (حتى 40 حرفاً)')
-    expect(
       fieldErrorText(fieldControl(/اسم الموقع بالعربية/, form)),
       'the Arabic name was left blank and the name field shows no error',
     ).toBe('اسم الموقع بالعربية مطلوب')
 
-    fillNewSite(form, { code: 'bad code' })
-    fireEvent.click(within(form).getByRole('button', { name: /حفظ الموقع/ }))
-    await settle()
-    expect(
-      callsTo('POST', /^\/api\/sites$/),
-      'a code containing a space reached POST /api/sites',
-    ).toHaveLength(0)
-    expect(
-      fieldErrorText(fieldControl(/رمز الموقع/, form)),
-      'a code with a space in it shows no field error',
-    ).toBe('الرمز مطلوب: حروف وأرقام لاتينية، نقطة، شرطة أو شرطة سفلية (حتى 40 حرفاً)')
-
-    fillNewSite(form, { clientId: 'CL-01', code: 'NUR', nameAr: 'موقع النور', lat: '31.953900' })
+    fillNewSite(form, { clientId: 'CL-01', nameAr: 'موقع النور', lat: '31.953900' })
     fireEvent.click(within(form).getByRole('button', { name: /حفظ الموقع/ }))
     await settle()
     expect(
@@ -1712,7 +1687,7 @@ describe('creating a site', () => {
     await waitFor(() => rowWith('سمنترا'))
     const form = await openNewSiteForm()
     fillNewSite(form, {
-      clientId: 'CL-01', code: 'NUR', nameAr: 'موقع النور', nameEn: 'Nour Site',
+      clientId: 'CL-01', nameAr: 'موقع النور', nameEn: 'Nour Site',
       geoLabel: 'النور — معان', lat: '31.953900', lng: '35.910600',
     })
     fireEvent.click(within(form).getByRole('button', { name: /حفظ الموقع/ }))
@@ -1731,7 +1706,7 @@ describe('creating a site', () => {
       `the create body does not satisfy createSiteSchema: ${JSON.stringify(parsed.success ? [] : parsed.error.issues)}`,
     ).toBe(true)
     expect(body['client_id']).toBe('CL-01')
-    expect(body['code']).toBe('NUR')
+    expect(body).not.toHaveProperty('code')
     expect(body['name_ar']).toBe('موقع النور')
     expect(body['name_en']).toBe('Nour Site')
     expect(body['geo_label']).toBe('النور — معان')
@@ -1748,7 +1723,7 @@ describe('creating a site', () => {
     await waitFor(() => rowWith('سمنترا'))
     const readsBefore = callsTo('GET', /^\/api\/sites(\?|$)/).length
     const form = await openNewSiteForm()
-    fillNewSite(form, { clientId: 'CL-01', code: 'NUR', nameAr: 'موقع النور' })
+    fillNewSite(form, { clientId: 'CL-01', nameAr: 'موقع النور' })
     fireEvent.click(within(form).getByRole('button', { name: /حفظ الموقع/ }))
 
     await waitFor(() =>
@@ -1776,7 +1751,7 @@ describe('creating a site', () => {
     mount()
     await waitFor(() => rowWith('سمنترا'))
     const form = await openNewSiteForm()
-    fillNewSite(form, { clientId: 'CL-01', code: 'NUR', nameAr: 'موقع النور' })
+    fillNewSite(form, { clientId: 'CL-01', nameAr: 'موقع النور' })
     fireEvent.click(within(form).getByRole('button', { name: /حفظ الموقع/ }))
 
     await waitFor(() =>
@@ -1796,29 +1771,29 @@ describe('creating a site', () => {
     ).toContain('موقع النور')
   })
 
-  it('7a. shows the server\'s duplicate-code refusal and keeps the dialog open', async () => {
+  it('7a. shows the server\'s duplicate-name refusal and keeps the dialog open', async () => {
     serveSeededState()
-    serve('POST', /^\/api\/sites$/, { status: 409, body: SITE_CODE_EXISTS })
+    serve('POST', /^\/api\/sites$/, { status: 409, body: SITE_NAME_EXISTS })
     mount()
     await waitFor(() => rowWith('سمنترا'))
     const form = await openNewSiteForm()
-    fillNewSite(form, { clientId: 'CL-01', code: 'NUR', nameAr: 'موقع النور' })
+    fillNewSite(form, { clientId: 'CL-01', nameAr: 'موقع النور' })
     fireEvent.click(within(form).getByRole('button', { name: /حفظ الموقع/ }))
 
     await waitFor(() =>
       expect(
-        screen.getAllByText(SITE_CODE_EXISTS.message_ar).length,
-        'the 409 SiteCodeExists came back and the user was not told what it said',
+        screen.getAllByText(SITE_NAME_EXISTS.message_ar).length,
+        'the 409 SiteNameExists came back and the user was not told what it said',
       ).toBeGreaterThan(0),
     )
+    expect(
+      fieldErrorText(fieldControl(/اسم الموقع بالعربية/, form)),
+      'SiteNameExists must be routed to the Arabic site-name field',
+    ).toBe(SITE_NAME_EXISTS.message_ar)
     expect(
       screen.queryAllByRole('button', { name: /حفظ الموقع/ }).length,
       'the dialog closed on the refusal, taking what the user typed with it',
     ).toBeGreaterThan(0)
-    expect(
-      fieldErrorText(fieldControl(/رمز الموقع/, openDialog())),
-      'SiteCodeExists did not also land on the code field',
-    ).toBe(SITE_CODE_EXISTS.message_ar)
   })
 
   it('7b. shows the server\'s 403 PermissionDenied envelope', async () => {
@@ -1827,7 +1802,7 @@ describe('creating a site', () => {
     mount()
     await waitFor(() => rowWith('سمنترا'))
     const form = await openNewSiteForm()
-    fillNewSite(form, { clientId: 'CL-01', code: 'NUR', nameAr: 'موقع النور' })
+    fillNewSite(form, { clientId: 'CL-01', nameAr: 'موقع النور' })
     fireEvent.click(within(form).getByRole('button', { name: /حفظ الموقع/ }))
 
     await waitFor(() =>
@@ -1846,7 +1821,7 @@ describe('creating a site', () => {
     mount()
     await waitFor(() => rowWith('سمنترا'))
     const siteForm = await openNewSiteForm()
-    fillNewSite(siteForm, { clientId: 'CL-01', code: 'NUR', nameAr: 'موقع النور' })
+    fillNewSite(siteForm, { clientId: 'CL-01', nameAr: 'موقع النور' })
     fireEvent.click(within(siteForm).getByRole('button', { name: /حفظ الموقع/ }))
     await waitFor(() => expect(pageText()).toContain('موقع النور'))
 

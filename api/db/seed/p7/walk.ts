@@ -1138,11 +1138,11 @@ export async function restoreLegacyP5OvertimeWitnessApproval(): Promise<void> {
        FROM daily_sheet ds
        JOIN department d ON d.id = ds.department_id AND d.legal_entity_id = ds.legal_entity_id
        JOIN site s ON s.id = ds.site_id AND s.legal_entity_id = ds.legal_entity_id
-      WHERE d.id = $1 AND s.code = $2
+      WHERE d.id = $1 AND s.id = $2
         AND ds.sheet_date = '2026-08-18'::date
         AND ds.legal_entity_id = default_legal_entity_id()
       ORDER BY ds.id LIMIT 1`,
-    [departmentIdFromSeedKey('GAS', 'GAS-D02'), 'GAS'],
+    [departmentIdFromSeedKey('GAS', 'GAS-D02'), siteIdFromSeedCode('GAS')],
   )
   const sheet = rows[0]
   if (!sheet) throw new Error('p7 walk: P5 legacy overtime witness has no August 18 attendance sheet')

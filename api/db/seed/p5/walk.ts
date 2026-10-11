@@ -15,7 +15,7 @@ import {
 import { ownerPool } from '../owner-pool.js'
 import { ensureReservedReasons } from '../../../src/kernel/audit/reserved-reasons.js'
 import { payrollQueueSlaFor } from '../../../src/money/payroll/queue-sla.js'
-import { departmentId as seedDepartmentId, employmentContractId, personId, workPackageId } from '../p1/keys.js'
+import { departmentId as seedDepartmentId, employmentContractId, personId, siteId as seedSiteId, workPackageId } from '../p1/keys.js'
 import { loadChains } from '../p6/chains.js'
 import {
   approveDepartmentMonthForPayroll,
@@ -248,13 +248,13 @@ async function loadAccountingPeriods(): Promise<void> {
 
 // ========================================================================= item 2
 
-async function ensureWalkDepartment(id: string, legalEntityId: string | null, siteCode: string, nameAr: string): Promise<void> {
+async function ensureWalkDepartment(id: string, legalEntityId: string | null, siteKey: string, nameAr: string): Promise<void> {
   await ownerPool().query(
     `INSERT INTO department (id, legal_entity_id, site_id, series_id, name_ar, opened_on, created_by)
      SELECT $1, COALESCE($2, default_legal_entity_id()), s.id, $1, $3, '2026-01-01'::date, 'seed'
-       FROM site s WHERE s.code = $4
+       FROM site s WHERE s.id = $4
      ON CONFLICT (id) DO NOTHING`,
-    [id, legalEntityId, nameAr, siteCode],
+    [id, legalEntityId, nameAr, seedSiteId(siteKey)],
   )
 }
 
@@ -270,7 +270,7 @@ async function ensureShutdownPattern(departmentId: string, shiftId: string): Pro
     `INSERT INTO roster_pattern
        (id, scope_site_id, scope_department_id, code, name_ar, period_kind, period_start, period_end, created_by)
      SELECT $1, s.id, $2, 'SHD-WALK-GRID', 'شبكة الشت داون', 'monthly_slice', '2026-04-01'::date, '2026-05-31'::date, 'seed'
-       FROM site s WHERE s.code = 'SHD'
+       FROM site s WHERE s.id = '${seedSiteId('SHD')}'
      ON CONFLICT (id) DO NOTHING`,
     [id, departmentId],
   )
@@ -317,7 +317,7 @@ async function ensureShutdownCohort(departmentId: string, patternId: string): Pr
      SELECT c.id, default_legal_entity_id(), c.person_id, s.id, $2, $3, 'يوميات',
             '2026-01-01'::date, 'daily', c.rate::numeric, true, 'active', 'seed'
        FROM unnest($1::text[], $4::text[], $5::text[]) AS c(id, person_id, rate)
-       JOIN site s ON s.code = 'SHD'
+       JOIN site s ON s.id = '${seedSiteId('SHD')}'
      ON CONFLICT (id) DO NOTHING`,
     [contractIds, departmentId, titleId, personIds, rates],
   )
@@ -389,7 +389,7 @@ async function ensureShutdownCohort(departmentId: string, patternId: string): Pr
               $7::int, $7::int, 'آلي', 'seed'
          FROM unnest($1::text[], $2::text[], $3::text[], $4::date[], $5::timestamptz[])
               AS r(id, person_id, contract_id, entry_date, captured_at)
-         JOIN site s ON s.code = 'SHD'
+         JOIN site s ON s.id = '${seedSiteId('SHD')}'
        ON CONFLICT (person_id, employment_contract_id, entry_date) DO NOTHING`,
       [ids, personRefs, contractRefs, entryDates, captured, departmentId, 8 * HOUR],
     )
@@ -872,7 +872,7 @@ async function loadOvertimeQueueItem(): Promise<void> {
             $7, 'open',
             CASE WHEN $8::int IS NULL THEN NULL ELSE '2026-08-20T09:00:00${AMMAN}'::timestamptz + make_interval(hours => $8::int) END,
             $9, $10
-       FROM site s WHERE s.code = 'GAS'
+       FROM site s WHERE s.id = '${seedSiteId('GAS')}'
      ON CONFLICT (id) DO UPDATE
        SET legal_entity_id = EXCLUDED.legal_entity_id,
            kind = EXCLUDED.kind,
@@ -937,7 +937,7 @@ async function loadEosSubject(): Promise<void> {
        (id, legal_entity_id, person_id, site_id, department_id, job_title_id, attendance_type,
         effective_from, pay_rate_kind, pay_rate, is_primary, status, created_by)
      SELECT $1, default_legal_entity_id(), $2, s.id, $3, $4, 'شهري', '2023-06-01'::date, 'monthly', 600.0000, true, 'active', 'seed'
-       FROM site s WHERE s.code = 'CEM'
+       FROM site s WHERE s.id = '${seedSiteId('CEM')}'
      ON CONFLICT (id) DO NOTHING`,
     [contract, person, WALK_REFERENCE_DEPARTMENT_ID, await jobTitleId()],
   )

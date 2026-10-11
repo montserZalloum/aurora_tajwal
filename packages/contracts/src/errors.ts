@@ -126,7 +126,7 @@ export const DOMAIN_ERROR_CODES = {
   /**
    * Inviting or relinking an `employee_self_service` login to a person who already has a
    * live ESS account. 409, `details.user_account_id` names the account already there, the
-   * shape `LookupCodeExists` and `SiteCodeExists` use: the payload is well-formed but the
+   * shape `LookupCodeExists` uses: the payload is well-formed but the
    * estate it lands on makes it a conflict, not a field the user mistyped.
    */
   EssPersonAlreadyLinked: 'EssPersonAlreadyLinked',
@@ -150,22 +150,15 @@ export const DOMAIN_ERROR_CODES = {
   DatedRowStarted: 'DatedRowStarted',
   /** PD-619: an active overtime grant already covers this person or scope and dates. 409. */
   OvertimeGrantOverlap: 'OvertimeGrantOverlap',
-  /**
-   * `POST /sites` with a code another site already carries. 409, `details` = `{ code }`.
-   * `site.code` is UNIQUE across every client (0101:108), so the refusal names the code and
-   * not the client that holds it. The schema cannot see the other rows, which is why this is
-   * a domain refusal and not a 422 — the same shape as `DeviceSerialExists`.
-   */
-  SiteCodeExists: 'SiteCodeExists',
-  /**
-   * `POST /clients` or `PUT /clients/{id}` with a code another client already carries
-   * (archived ones included — `client.code` is UNIQUE, 0101:34, constraint
-   * `client_code_key`). 409, `details` = `{ code }`; `SiteCodeExists`'s shape (E2E-003).
-   */
-  ClientCodeExists: 'ClientCodeExists',
+  /** A live Arabic site name already exists for this client. 409, details = { name }. */
+  SiteNameExists: 'SiteNameExists',
+  /** A live Arabic client name already exists in this legal entity. 409, details = { name }. */
+  ClientNameExists: 'ClientNameExists',
+  /** An Arabic site-profile name already exists in this legal entity. 409, details = { name }. */
+  SiteProfileNameExists: 'SiteProfileNameExists',
   /**
    * `POST /lookups/{kind}` with a code the list already carries (archived rows included —
-   * archiving keeps the row, INV-10). 409, `details` = `{ kind, code }`; `ClientCodeExists`'s
+   * archiving keeps the row, INV-10). 409, `details` = `{ kind, code }`;
    * shape. Before PD-571 the raw `23505` reached A-6 as the generic server error.
    */
   LookupCodeExists: 'LookupCodeExists',

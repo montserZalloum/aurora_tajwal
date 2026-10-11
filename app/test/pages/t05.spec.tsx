@@ -573,7 +573,6 @@ const T05_SITE_ROW: SiteRow = {
   id: '01SITE00000000000PHOSAM1',
   legal_entity_id: 'TAJWAL',
   client_id: '01CLIENT000000000000T05',
-  code: 'T05-SITE',
   name_ar: 'موقع اختبار T-5',
   name_en: null,
   geo_label: null,

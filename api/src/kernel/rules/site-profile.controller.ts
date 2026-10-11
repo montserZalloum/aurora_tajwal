@@ -23,7 +23,6 @@ import { siteProfileClone, type SiteProfileCloneSource } from './site-profile.cl
  */
 type SiteProfileRow = {
   id: string
-  code: string
   name_ar: string
   description: string | null
   rule_set_id: string
@@ -38,10 +37,10 @@ export class SiteProfileController {
   async list(@Query() query: Record<string, string>): Promise<ListResponse<SiteProfileRow>> {
     const parsed = zodBody(siteProfileListQuerySchema).transform(query, { type: 'query' })
     return pagedList<SiteProfileRow, SiteProfileListTotals>(appPool(), {
-      select: `sp.id, sp.code, sp.name_ar, sp.description, sp.rule_set_id,
+      select: `sp.id, sp.name_ar, sp.description, sp.rule_set_id,
         sp.cloned_from_id, sp.created_at`,
       from: 'site_profile sp',
-      orderBy: ['code ASC', 'id ASC'],
+      orderBy: ['name_ar ASC', 'id ASC'],
       aggregates: {
         original_count: 'count(*) FILTER (WHERE cloned_from_id IS NULL)::int',
         cloned_count: 'count(*) FILTER (WHERE cloned_from_id IS NOT NULL)::int',
@@ -70,8 +69,8 @@ export class SiteProfileController {
     @Req() request: HttpRequest,
   ): Promise<Record<string, unknown>> {
     const legalEntityId = requestScope(request).principal.legalEntityId
-    const { rows } = await appPool().query<{ id: string; code: string; rule_set_id: string }>(
-      `SELECT id, code, rule_set_id FROM site_profile
+    const { rows } = await appPool().query<{ id: string; rule_set_id: string }>(
+      `SELECT id, rule_set_id FROM site_profile
         WHERE id = $1 AND legal_entity_id = $2`,
       [id, legalEntityId],
     )
@@ -80,7 +79,6 @@ export class SiteProfileController {
 
     const catalog: SiteProfileCloneSource = {
       id: source.id,
-      code: source.code,
       ruleSetId: source.rule_set_id,
       legalEntityId,
     }
