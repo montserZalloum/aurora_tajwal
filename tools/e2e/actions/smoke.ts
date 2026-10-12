@@ -86,6 +86,11 @@ if (only === 'p8-wage-bounds') {
   await runP8WageBoundsSmoke(config)
   process.exit(0)
 }
+if (only === 'c1-duplicate-department-id') {
+  const { runC1DuplicateDepartmentIdSmoke } = await import('./smoke-c1-duplicate-department-id.js')
+  await runC1DuplicateDepartmentIdSmoke(config)
+  process.exit(0)
+}
 const approvalRoutingTokens = new Set(['a1', 'a2', 'a13', 'a14', 'n1', 't2', 't2-manual', 't2-u4-refusal', 't2-route-probe', 't16', 'c1', 'p11', 'p2', 'b1', 'b2', 't8'])
 const fixRetestActionTokens = new Set(['a7-read', 'e9-read', 'e9-installment-schedule', 'p5-read', 'p12-readiness', 't2-readiness-links', 't2-grid-cell', 't2-immutable', 't2-manual-immutable', 't16-inbox-read', 'e4-map-scope', 'e4-map-raw-badge', 't7-queue-overview', 't7-paired-fails-closed', 't7-deep-link'])
 const ocS2ActionTokens = new Set(['t2-out-of-roster', 't16-returned-segment-edit'])
@@ -113,7 +118,7 @@ if (only && approvalRoutingTokens.has(only)) {
 const needsLegacyFixture = !only || ![
   'a1', 'a1-code-refactor', 'a1-successor', 'a2', 'a2-site-name-scope', 'a3-work-package', 'a4', 'a4-grade-picker', 'a5',
   'a6', 'a6-reserved-reason', 'a6-negative-category', 'a7', 'a7-kind-inspection', 'a7-create', 'a7-create-scheduled-type',
-  'a8', 'a9', 'a9-fork', 'a9-activation-preview', 'a10-code-refactor', 'a10-array-parameters', 'a10-scalar-array-refusal',
+  'a8', 'a9', 'a9-fork', 'a9-activation-preview', 'a10-code-refactor', 'a10-targeting-conjunction', 'a10-array-parameters', 'a10-scalar-array-refusal',
   'a11', 'a12', 'a13', 'a15', 'a16', 'a17-department-period', 'a18-invite', 'a21', 'b1-e12-jul29', 'b2-template-default',
   'b2-e20-unpaired', 'b3', 'b4', 'b5-c16-p7', 'e1', 'e2-hire-date', 'e3-primary', 'e3-work-package', 'e3-site-picker',
   'e3-contract-form', 'e3-first-day-package', 'a13-site-picker', 't7-site-picker', 'e7', 'e7-name', 'p2-freeze', 'p3',
@@ -1501,6 +1506,83 @@ const cases: Record<string, () => Promise<void>> = {
     }
     const evidence = { actor: 'U-104', action: 'a10.createRule', ruleSetId, contractCode, ruleId: readback.id, parameters: readback.parameters, targeting: readback.targeting }
     writeFileSync(path.join(config.runDir, 'data/action-smoke-a10-array-parameters.json'), `${JSON.stringify(evidence, null, 2)}\n`, { mode: 0o600 })
+  },
+  'a10-targeting-conjunction': async () => {
+    const sourceProfile = 'الصيانة — يوميات'
+    const smokeId = Date.now().toString(36)
+    const profileName = `QA A10 conjunction smoke ${smokeId}`
+    const clientName = `عميل فحص A-10 ${smokeId}`
+    const siteName = `موقع فحص A-10 ${smokeId}`
+    const admin = await createContext(browser, { config, userId: 'U-152' })
+    try {
+      const adminPage = await loginAs(admin, 'U-152', config)
+      const clientCreated = await a1.createClient(adminPage, { nameAr: clientName, nameEn: `A10 conjunction ${smokeId}` }, { config })
+      if (clientCreated.status < 200 || clientCreated.status >= 300) throw new Error(`A-10 conjunction smoke client create returned ${clientCreated.status}.`)
+      const siteCreated = await a2.createSite(adminPage, { client: clientName, nameAr: siteName }, { config })
+      if (siteCreated.status < 200 || siteCreated.status >= 300) throw new Error(`A-10 conjunction smoke site create returned ${siteCreated.status}.`)
+    } finally { await closeContext(admin) }
+    const cloned = await a11.cloneProfile(page, {
+      profile: sourceProfile,
+      name: profileName,
+      note: 'Disposable A-10 targeting conjunction smoke; profile is removed with the smoke database.',
+    }, { config })
+    if (cloned.status < 200 || cloned.status >= 300) throw new Error(`A-10 conjunction smoke could not clone its draft profile (${cloned.status}).`)
+    const escapedName = profileName.replaceAll("'", "''")
+    const profileRaw = readonlyQuery(
+      `SELECT json_build_object('profileId',sp.id,'ruleSetId',sp.rule_set_id)::text FROM site_profile sp WHERE sp.name_ar='${escapedName}'`,
+      { name: 'smoke-a10-conjunction-profile', config },
+    ).result.trim()
+    if (!profileRaw) throw new HarnessError('CONFIGURATION', 'A-10 conjunction smoke profile was not persisted.')
+    const profile = JSON.parse(profileRaw) as { profileId: string; ruleSetId: string }
+    const siteRaw = readonlyQuery(
+      `SELECT json_build_object('id',id,'name',name_ar)::text FROM site WHERE name_ar='${siteName.replaceAll("'", "''")}' ORDER BY id LIMIT 1`,
+      { name: 'smoke-a10-conjunction-site', config },
+    ).result.trim()
+    if (!siteRaw) throw new HarnessError('CONFIGURATION', 'A-10 conjunction smoke needs one active site.')
+    const site = JSON.parse(siteRaw) as { id: string; name: string }
+    const sourceRuleRaw = readonlyQuery(
+      `SELECT json_build_object('id',r.id,'kind',r.kind,'priority',r.priority,'parameters',r.parameters,'targeting',r.targeting,'template',rt.code||' · v'||rt.template_version)::text
+       FROM rule r JOIN rule_template rt ON rt.id=r.template_id WHERE r.rule_set_id='${profile.ruleSetId.replaceAll("'", "''")}' AND r.kind='pay_model' AND r.archived_at IS NULL ORDER BY r.priority,r.id LIMIT 1`,
+      { name: 'smoke-a10-conjunction-source-rule', config },
+    ).result.trim()
+    if (!sourceRuleRaw) throw new HarnessError('CONFIGURATION', 'A-10 conjunction smoke profile has no pay-model rule.')
+    const sourceRule = JSON.parse(sourceRuleRaw) as { id: string; kind: string; priority: number; parameters: Record<string, unknown>; targeting: { all?: Array<{ attr?: string; op?: string; value?: unknown }> }; template: string }
+    const appendNote = 'A-10 conjunction smoke: preserve profile placeholder and append attendance type.'
+    const appended = await a10.editRule(page, {
+      ruleId: sourceRule.id, kind: sourceRule.kind, template: sourceRule.template, ruleSetId: profile.ruleSetId,
+      priority: sourceRule.priority, targeting: { appendConditions: [{ attribute: 'attendance_type', operator: 'eq', value: 'شهري' }] },
+      parameters: {}, notes: appendNote,
+    }, { config })
+    if (appended.status < 200 || appended.status >= 300) throw new Error(`A-10 append-condition smoke returned HTTP ${appended.status}.`)
+    const appendedRaw = readonlyQuery(
+      `SELECT targeting::text FROM rule WHERE id='${sourceRule.id.replaceAll("'", "''")}' AND rule_set_id='${profile.ruleSetId.replaceAll("'", "''")}' AND archived_at IS NULL`,
+      { name: 'smoke-a10-conjunction-append-readback', config },
+    ).result.trim()
+    const appendedTarget = JSON.parse(appendedRaw) as { all?: Array<{ attr?: string; op?: string; value?: unknown }> }
+    const preservedPlaceholder = (appendedTarget.all ?? []).some((item) => item.attr === 'site' && item.op === 'not_in' && Array.isArray(item.value) && item.value.includes('$PROFILE'))
+    const appendedAttendance = (appendedTarget.all ?? []).some((item) => item.attr === 'attendance_type' && item.op === 'eq' && item.value === 'شهري')
+    if (!preservedPlaceholder || !appendedAttendance) throw new Error(`A-10 append-condition readback failed: ${appendedRaw}`)
+
+    const createNote = 'A-10 conjunction smoke: create explicit site and attendance scope.'
+    const created = await a10.createRule(page, {
+      kind: 'rest_day_multiplier', template: 'default · v1', ruleSetId: profile.ruleSetId, priority: 9901,
+      targeting: { conditions: [
+        { attribute: 'site', operator: 'eq', value: site.id },
+        { attribute: 'attendance_type', operator: 'eq', value: 'يوميات' },
+      ] },
+      parameters: { enabled: true, multiplier: '1.0000' }, notes: createNote,
+    }, { config })
+    if (created.status < 200 || created.status >= 300) throw new Error(`A-10 create-condition smoke returned HTTP ${created.status}.`)
+    const createReadbackRaw = readonlyQuery(
+      `SELECT json_build_object('id',id,'targeting',targeting,'scopeLevel',scope_level)::text FROM rule WHERE rule_set_id='${profile.ruleSetId.replaceAll("'", "''")}' AND notes='${createNote.replaceAll("'", "''")}' AND archived_at IS NULL`,
+      { name: 'smoke-a10-conjunction-create-readback', config },
+    ).result.trim()
+    if (!createReadbackRaw) throw new Error('A-10 conjunction smoke rule did not persist.')
+    const createReadback = JSON.parse(createReadbackRaw) as { id: string; targeting: { all?: Array<{ attr?: string; op?: string; value?: unknown }> }; scopeLevel: number }
+    const createdSite = (createReadback.targeting.all ?? []).some((item) => item.attr === 'site' && item.op === 'eq' && item.value === site.id)
+    const createdAttendance = (createReadback.targeting.all ?? []).some((item) => item.attr === 'attendance_type' && item.op === 'eq' && item.value === 'يوميات')
+    if (!createdSite || !createdAttendance || createReadback.scopeLevel !== 3) throw new Error(`A-10 conjunction create readback failed: ${createReadbackRaw}`)
+    writeFileSync(path.join(config.runDir, 'data/action-smoke-a10-targeting-conjunction.json'), `${JSON.stringify({ actor: 'U-104', action: 'a10.createRule/editRule targeting conjunction', profileName, profileId: profile.profileId, ruleSetId: profile.ruleSetId, placeholderPreserved: true, site: site.name, appendedTarget: appendedTarget, createdRule: createReadback }, null, 2)}\n`, { mode: 0o600 })
   },
   'a10-scalar-array-refusal': async () => {
     const ruleSetPath = path.join(config.runDir, 'data/billing-rule-set.json')

@@ -5,10 +5,10 @@ Python needs a venv with openpyxl (no system python has it): `tajwal-qa-work/ven
 
 | Tool | Status | Purpose |
 |---|---|---|
-| workbook reader — SALARY/الدوام family | written — [salary_family_reader.py](salary_family_reader.py); map: [tadamon-2026-07.json](workbook-maps/tadamon-2026-07.json) | `SALARY` + `الدوام` (+ linked payroll sheets), per-person/day hours and classification cells with provenance, formula recomputation and cross-sheet checks; add a workbook by adding a map. |
+| workbook reader — SALARY/الدوام family | written — [salary_family_reader.py](salary_family_reader.py); maps: [tadamon-2026-07.json](workbook-maps/tadamon-2026-07.json), [jpmc-shadeeh-2026-07.json](workbook-maps/jpmc-shadeeh-2026-07.json) | `SALARY` + `الدوام` (+ linked payroll sheets), per-person/day hours and classification cells with provenance, formula recomputation and cross-sheet checks; add a workbook by adding a map. |
 | workbook reader — AMCO | written — [amco_reader.py](amco_reader.py) | Reusable by workbook, sheet name and month; writes the employee reference, rules and formula self-check. |
 | workbook reader — Shutdown | to write | `DATA`, `All (Salary)`, `المباشرات`, two advance sheets. |
-| synthetic punch generator | written — [synthetic_punches.py](synthetic_punches.py); configs: [amco.json](punch-configs/amco.json), [tadamon.json](punch-configs/tadamon.json) | Daily hours → BioTime-format punch workbook, with a self-check. Rules below. |
+| synthetic punch generator | written — [synthetic_punches.py](synthetic_punches.py); configs: [amco.json](punch-configs/amco.json), [tadamon.json](punch-configs/tadamon.json), [jpmc-shadeeh.json](punch-configs/jpmc-shadeeh.json) | Daily hours → BioTime-format punch workbook, with a self-check. Rules below. |
 | compare — AMCO hours | written — [compare_hours.py](compare_hours.py) | Expected vs system payroll/billing classifications per alias × date × class; leaves the adjudication `class` blank, records source/computation status, and excludes money. |
 | compare — salary-family payslips | written — [compare_payslips.py](compare_payslips.py) | Expected workbook/system-by-written-rule money vs payslip amounts, by alias and expected category; accepts normalized salary-family oracle JSON and earlier line-id JSON, nested per-person or flat line arrays, with an optional category-to-line-type map. |
 

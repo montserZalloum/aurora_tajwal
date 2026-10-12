@@ -1,0 +1,36 @@
+{
+  "database": "tajwal_qa_jpmc_202607_snap_world",
+  "stage": "world",
+  "migrationHead": 1280,
+  "seeds": {
+    "users": 11,
+    "roles": 12,
+    "profiles": 6
+  },
+  "counts": {
+    "client": 1,
+    "site": 2,
+    "department": 2,
+    "job_title": 6,
+    "person": 27,
+    "employment_contract": 27,
+    "shift_type": 1,
+    "cycle_definition": 10,
+    "roster_pattern": 20,
+    "pattern_assignment": 27,
+    "punch_event": 0,
+    "review_queue_item": 27,
+    "attendance_record": 0,
+    "payroll_run": 0,
+    "payslip": 0,
+    "payslip_line": 0,
+    "ss_wage_bound": 0,
+    "ss_assessment": 0,
+    "advance": 0,
+    "opening_balance_batch": 0,
+    "opening_balance_plan": 0,
+    "income_tax_bracket": 0,
+    "rule_set": 9,
+    "rule": 341
+  }
+}

@@ -1,0 +1,1017 @@
+{
+  "actor": "U-121/site supervisor / field preparer",
+  "database": "tajwal_qa_jpmc_202607",
+  "scopes": [
+    {
+      "site": "الأبيض",
+      "department": "Belt JPMC"
+    },
+    {
+      "site": "الشيدية",
+      "department": "Belt JPMC"
+    }
+  ],
+  "outcomes": [
+    {
+      "date": "2026-07-01",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-02",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-03",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-04",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-05",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-06",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-07",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-08",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-09",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-10",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-11",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-12",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-13",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-14",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-15",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-16",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-17",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-18",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-19",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-20",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-21",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-22",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-23",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-24",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-25",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-26",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-27",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-28",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-29",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-30",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-31",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-01",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-02",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-03",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-04",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-05",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-06",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-07",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-08",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-09",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-10",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-11",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-12",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-13",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-14",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-15",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-16",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-17",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-18",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-19",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-20",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-21",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-22",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-23",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-24",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-25",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-26",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-27",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-28",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-29",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-30",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-31",
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    }
+  ],
+  "uiPasses": 62,
+  "uiFailures": 0,
+  "readback": {
+    "database": "tajwal_qa_jpmc_202607",
+    "count": 62,
+    "statuses": [
+      {
+        "date": "2026-07-01",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 15
+      },
+      {
+        "date": "2026-07-02",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 16
+      },
+      {
+        "date": "2026-07-03",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 13
+      },
+      {
+        "date": "2026-07-04",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 13
+      },
+      {
+        "date": "2026-07-05",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 15
+      },
+      {
+        "date": "2026-07-06",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 15
+      },
+      {
+        "date": "2026-07-07",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 16
+      },
+      {
+        "date": "2026-07-08",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 14
+      },
+      {
+        "date": "2026-07-09",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 13
+      },
+      {
+        "date": "2026-07-10",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 12
+      },
+      {
+        "date": "2026-07-11",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 14
+      },
+      {
+        "date": "2026-07-12",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 16
+      },
+      {
+        "date": "2026-07-13",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 14
+      },
+      {
+        "date": "2026-07-14",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 15
+      },
+      {
+        "date": "2026-07-15",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 14
+      },
+      {
+        "date": "2026-07-16",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 14
+      },
+      {
+        "date": "2026-07-17",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 11
+      },
+      {
+        "date": "2026-07-18",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 12
+      },
+      {
+        "date": "2026-07-19",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 13
+      },
+      {
+        "date": "2026-07-20",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 13
+      },
+      {
+        "date": "2026-07-21",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 13
+      },
+      {
+        "date": "2026-07-22",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 14
+      },
+      {
+        "date": "2026-07-23",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 13
+      },
+      {
+        "date": "2026-07-24",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 12
+      },
+      {
+        "date": "2026-07-25",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 13
+      },
+      {
+        "date": "2026-07-26",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 15
+      },
+      {
+        "date": "2026-07-27",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 13
+      },
+      {
+        "date": "2026-07-28",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 13
+      },
+      {
+        "date": "2026-07-29",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 15
+      },
+      {
+        "date": "2026-07-30",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 14
+      },
+      {
+        "date": "2026-07-31",
+        "site": "الأبيض",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 11
+      },
+      {
+        "date": "2026-07-01",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 11
+      },
+      {
+        "date": "2026-07-02",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 11
+      },
+      {
+        "date": "2026-07-03",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 10
+      },
+      {
+        "date": "2026-07-04",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 10
+      },
+      {
+        "date": "2026-07-05",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 11
+      },
+      {
+        "date": "2026-07-06",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 11
+      },
+      {
+        "date": "2026-07-07",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 10
+      },
+      {
+        "date": "2026-07-08",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 10
+      },
+      {
+        "date": "2026-07-09",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 10
+      },
+      {
+        "date": "2026-07-10",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 9
+      },
+      {
+        "date": "2026-07-11",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 9
+      },
+      {
+        "date": "2026-07-12",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 10
+      },
+      {
+        "date": "2026-07-13",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 10
+      },
+      {
+        "date": "2026-07-14",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 10
+      },
+      {
+        "date": "2026-07-15",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 10
+      },
+      {
+        "date": "2026-07-16",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 10
+      },
+      {
+        "date": "2026-07-17",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 8
+      },
+      {
+        "date": "2026-07-18",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 8
+      },
+      {
+        "date": "2026-07-19",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 11
+      },
+      {
+        "date": "2026-07-20",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 11
+      },
+      {
+        "date": "2026-07-21",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 11
+      },
+      {
+        "date": "2026-07-22",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 10
+      },
+      {
+        "date": "2026-07-23",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 9
+      },
+      {
+        "date": "2026-07-24",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 8
+      },
+      {
+        "date": "2026-07-25",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 9
+      },
+      {
+        "date": "2026-07-26",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 10
+      },
+      {
+        "date": "2026-07-27",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 10
+      },
+      {
+        "date": "2026-07-28",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 11
+      },
+      {
+        "date": "2026-07-29",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 10
+      },
+      {
+        "date": "2026-07-30",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 10
+      },
+      {
+        "date": "2026-07-31",
+        "site": "الشيدية",
+        "department": "Belt JPMC",
+        "status": "open",
+        "attendance_records": 9
+      }
+    ]
+  },
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-jpmc/qa/coverage/2026-07/jpmc-shadeeh/runs/2026-10-12-run-01/sql/1791816794362-stage1-jpmc-t2-daily-sheet-preparation-readback.txt"
+}

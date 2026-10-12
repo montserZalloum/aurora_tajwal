@@ -1,0 +1,195 @@
+{
+  "database": "tajwal_qa_jpmc_202607",
+  "actor": "U-104/payroll_accountant",
+  "site": "الشيدية",
+  "department": "Belt JPMC",
+  "department_id": "01M4R2PTAAFZ555YG1C3K7YMPV",
+  "period": "2026-07",
+  "stage": "audit",
+  "before": {
+    "database": "tajwal_qa_jpmc_202607",
+    "site": "الشيدية",
+    "department": "Belt JPMC",
+    "period_status": "open",
+    "runs": [
+      {
+        "id": "01M4RCZPDK4W8CX64KX4HKW5S0",
+        "version_kind": "audit",
+        "sequence": 1,
+        "status": "completed",
+        "computed_at": "2026-10-12T15:51:30.666419+00:00",
+        "started_at": "2026-10-12T15:51:30.48331+00:00"
+      }
+    ],
+    "slip_count": 11,
+    "allowance_count": 10
+  },
+  "prior_run": {
+    "id": "01M4RCZPDK4W8CX64KX4HKW5S0",
+    "version_kind": "audit",
+    "sequence": 1,
+    "status": "completed",
+    "computed_at": "2026-10-12T15:51:30.666419+00:00",
+    "started_at": "2026-10-12T15:51:30.48331+00:00"
+  },
+  "action_result": {
+    "id": "01M4RHTRRCYS004561S7YN8P4Y",
+    "status": "مكتمل",
+    "halts": [],
+    "response": {
+      "run_id": "01M4RHTRRCYS004561S7YN8P4Y",
+      "job_id": "01M4RHTRRCYS004561S7YN8P4Y"
+    }
+  },
+  "action_error": null,
+  "run_history_after": [
+    {
+      "id": "01M4RCZPDK4W8CX64KX4HKW5S0",
+      "version_kind": "audit",
+      "sequence": 1,
+      "status": "completed",
+      "computed_at": "2026-10-12T15:51:30.666419+00:00",
+      "started_at": "2026-10-12T15:51:30.48331+00:00"
+    },
+    {
+      "id": "01M4RHTRRCYS004561S7YN8P4Y",
+      "version_kind": "audit",
+      "sequence": 2,
+      "status": "completed",
+      "computed_at": "2026-10-12T17:16:12.102901+00:00",
+      "started_at": "2026-10-12T17:16:11.916153+00:00"
+    }
+  ],
+  "sequence2_run": {
+    "id": "01M4RHTRRCYS004561S7YN8P4Y",
+    "version_kind": "audit",
+    "sequence": 2,
+    "status": "completed",
+    "computed_at": "2026-10-12T17:16:12.102901+00:00",
+    "started_at": "2026-10-12T17:16:11.916153+00:00"
+  },
+  "slips": [
+    {
+      "alias": "J02",
+      "job_no": "90001",
+      "payslip_id": "01M4RHTRYMHB0QJXA3VX93D3QJ",
+      "status": "computed",
+      "halt_reason": null,
+      "gross": "1135.4837",
+      "deductions": "64.2741",
+      "net": "1071.2096",
+      "payroll_run_id": "01M4RHTRRCYS004561S7YN8P4Y"
+    },
+    {
+      "alias": "J05",
+      "job_no": "90004",
+      "payslip_id": "01M4RHTRYWP0PXQPY1QCW3RRP7",
+      "status": "computed",
+      "halt_reason": null,
+      "gross": "357.1250",
+      "deductions": "21.7500",
+      "net": "335.3750",
+      "payroll_run_id": "01M4RHTRRCYS004561S7YN8P4Y"
+    },
+    {
+      "alias": "J07",
+      "job_no": "90006",
+      "payslip_id": "01M4RHTRZAKSB36FC7JH9RV3H5",
+      "status": "computed",
+      "halt_reason": null,
+      "gross": "871.1169",
+      "deductions": "6.0558",
+      "net": "865.0611",
+      "payroll_run_id": "01M4RHTRRCYS004561S7YN8P4Y"
+    },
+    {
+      "alias": "J08",
+      "job_no": "90007",
+      "payslip_id": "01M4RHTRZSZ39RRCV6NJTSTMGS",
+      "status": "computed",
+      "halt_reason": null,
+      "gross": "1472.8205",
+      "deductions": "104.6987",
+      "net": "1368.1218",
+      "payroll_run_id": "01M4RHTRRCYS004561S7YN8P4Y"
+    },
+    {
+      "alias": "J09",
+      "job_no": "90008",
+      "payslip_id": "01M4RHTS082R0QXMPRRP33175A",
+      "status": "computed",
+      "halt_reason": null,
+      "gross": "1372.0765",
+      "deductions": "93.8743",
+      "net": "1278.2022",
+      "payroll_run_id": "01M4RHTRRCYS004561S7YN8P4Y"
+    },
+    {
+      "alias": "J13",
+      "job_no": "90012",
+      "payslip_id": "01M4RHTS0F5DAYE9TR7YR9FDHA",
+      "status": "computed",
+      "halt_reason": null,
+      "gross": "535.0000",
+      "deductions": "0.0000",
+      "net": "535.0000",
+      "payroll_run_id": "01M4RHTRRCYS004561S7YN8P4Y"
+    },
+    {
+      "alias": "J20",
+      "job_no": "90019",
+      "payslip_id": "01M4RHTS0KBZ57Y3ZBJ5DMD0XY",
+      "status": "computed",
+      "halt_reason": null,
+      "gross": "318.8048",
+      "deductions": "30.0000",
+      "net": "288.8048",
+      "payroll_run_id": "01M4RHTRRCYS004561S7YN8P4Y"
+    },
+    {
+      "alias": "J22",
+      "job_no": "90021",
+      "payslip_id": "01M4RHTS0SR3VJXE845YAA5A2J",
+      "status": "computed",
+      "halt_reason": null,
+      "gross": "531.0000",
+      "deductions": "0.0000",
+      "net": "531.0000",
+      "payroll_run_id": "01M4RHTRRCYS004561S7YN8P4Y"
+    },
+    {
+      "alias": "J23",
+      "job_no": "90022",
+      "payslip_id": "01M4RHTS0X8K5H879Y9EW3ZAGP",
+      "status": "computed",
+      "halt_reason": null,
+      "gross": "535.0000",
+      "deductions": "0.0000",
+      "net": "535.0000",
+      "payroll_run_id": "01M4RHTRRCYS004561S7YN8P4Y"
+    },
+    {
+      "alias": "J24",
+      "job_no": "90023",
+      "payslip_id": "01M4RHTS13YBDW6BJNE857APTJ",
+      "status": "computed",
+      "halt_reason": null,
+      "gross": "538.0000",
+      "deductions": "0.0000",
+      "net": "538.0000",
+      "payroll_run_id": "01M4RHTRRCYS004561S7YN8P4Y"
+    },
+    {
+      "alias": "J26",
+      "job_no": "90025",
+      "payslip_id": "01M4RHTS17JTJPWQJTT6FFSQ01",
+      "status": "computed",
+      "halt_reason": null,
+      "gross": "429.0000",
+      "deductions": "21.7500",
+      "net": "407.2500",
+      "payroll_run_id": "01M4RHTRRCYS004561S7YN8P4Y"
+    }
+  ],
+  "close_or_payment_actions": 0
+}

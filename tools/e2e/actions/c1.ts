@@ -4,8 +4,8 @@ import { HarnessError, ProductError } from '../errors.js'
 import { chooseApprovalRoute, chooseWorkflowReason, onScreen } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
 
-export type ClientSheetPeriod = { date: string; month?: never; department?: string } | { month: string; date?: never; department?: string }
-export type ClientSheetKey = { date: string; month?: string; department: string }
+export type ClientSheetPeriod = { date: string; month?: never; department?: string; departmentId?: string } | { month: string; date?: never; department?: string; departmentId?: string }
+export type ClientSheetKey = { date: string; month?: string; department: string; departmentId?: string }
 export type ClientRoute = readonly string[] | 'final'
 
 function dateLabel(iso: string): string {
@@ -22,15 +22,24 @@ function view(input: { date?: string; month?: string }): { screen: 'C-1' | 'C-2'
 
 function prefix(screen: 'C-1' | 'C-2'): 'c1' | 'c2' { return screen === 'C-1' ? 'c1' : 'c2' }
 
-async function selectDepartment(page: ActionPage, token: 'c1' | 'c2', department?: string): Promise<void> {
-  if (!department) return
+async function selectDepartment(page: ActionPage, token: 'c1' | 'c2', department?: string, departmentId?: string): Promise<void> {
+  if (!department && !departmentId) return
   await page.waitForLoadState('networkidle')
   const segmented = page.getByTestId(`${token}-department`)
-  const option = segmented.getByRole('button', { name: department, exact: true })
+  const option = departmentId
+    ? segmented.getByTestId(`${token}-department-option-${departmentId}`)
+    : segmented.getByRole('button', { name: department!, exact: true })
   try {
-    await option.waitFor({ state: 'visible', timeout: 15_000 })
+    await option.first().waitFor({ state: 'visible', timeout: 15_000 })
   } catch {
-    throw new HarnessError('SELECTOR_NOT_FOUND', `Client portal has no department option labelled ${department} after its department list loaded.`)
+    const target = departmentId ? `department id ${departmentId}` : `labelled ${department}`
+    throw new HarnessError('SELECTOR_NOT_FOUND', `Client portal has no department option ${target} after its department list loaded.`)
+  }
+  const count = await option.count()
+  if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Client portal department selector matched ${count} options.`)
+  if (departmentId && department) {
+    const actualLabel = (await option.innerText()).replace(/\s+/g, ' ').trim()
+    if (actualLabel !== department) throw new HarnessError('CONFIGURATION', `Client portal department id ${departmentId} is labelled ${actualLabel}, not ${department}.`)
   }
   await option.click()
   await page.waitForLoadState('networkidle')
@@ -51,7 +60,7 @@ async function waitForSheetResults(page: ActionPage, token: 'c1' | 'c2'): Promis
 async function sheetCard(page: ActionPage, key: ClientSheetKey): Promise<{ card: Locator; screen: 'C-1' | 'C-2'; token: 'c1' | 'c2' }> {
   const target = view(key)
   const token = prefix(target.screen)
-  await selectDepartment(page, token, key.department)
+  await selectDepartment(page, token, key.department, key.departmentId)
   await page.waitForLoadState('networkidle')
   const dateText = dateLabel(key.date)
   if (key.month && !key.date.startsWith(`${key.month}-`)) throw new HarnessError('CONFIGURATION', 'The sheet date must fall inside the requested month.')
@@ -70,7 +79,7 @@ export async function readClientSheets(page: ActionPage, input: ClientSheetPerio
   const target = view(input)
   const token = prefix(target.screen)
   return onScreen(page, target.screen, 'readClientSheets', opts, async () => {
-    await selectDepartment(page, token, input.department)
+    await selectDepartment(page, token, input.department, input.departmentId)
     await page.waitForLoadState('networkidle')
     await waitForSheetResults(page, token)
     const sheets = page.getByTestId(`${token}-sheet`)

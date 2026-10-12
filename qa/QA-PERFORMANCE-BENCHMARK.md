@@ -219,3 +219,26 @@ All lanes Codex `gpt-6-luna` / `max` (owner's instruction for this run). Wall ti
 | TAD-UI delta 3 (hire dates, advances, P-2) | 36 | 27 computed, 9 halted (no SS bound) |
 | TAD-UI delta 4 (P-8 bound, recompute, compare) | 30 | 36/36 computed; G-48, G-49 product (orchestrator-verified) |
 | **Total** | **362** | 2 avoidable rounds (delta 1 input, delta 3 prerequisite) → PROMPT.md lessons 15–18 |
+
+### Q. JPMC & Shadeeh July 2026 coverage — UI stage 0 (12 Oct 2026)
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (screenshots / traces / data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---|---:|---:|---|---:|---|---|---:|---:|---|
+| JPMC-UI stage 0: isolated stack + T-10 smoke | interactive; Tadamon stack recipe; shared smoke registry | unavailable (primary Codex session; no relay telemetry) | unavailable | 0* | 0* | 16 setup/lifecycle scripts in folder; 0 stage-prefixed script matches (+0 SQL scripts) | 0 | `t10.inspectUnprovisionedCapture` (smoke registry; metric reference scan = 0) | 1 / 0 / 5 | 1 | 0* | 1/1 smoke PASS; runner cleanup handled with held shell; one relative tsconfig invocation corrected; 0 product defects |
+
+* This was driven interactively without delegate `result.json` or populated `events.jsonl`. `lane-metrics.mjs` therefore reports event-derived zero command counts and zero action references; these are not the total shell work. Its stage0-prefix scan counted the smoke screenshot and five data files. The model choice was the current primary Codex session because this was routine stack setup plus one existing shared-action smoke; no delegation or action changes were needed. Raw metrics: `qa/coverage/2026-07/jpmc-shadeeh/runs/2026-10-12-run-01/data/stage0-lane-metrics.json`.
+
+### R. JPMC & Shadeeh July 2026 coverage run — whole programme (orchestrator, 12 Oct 2026)
+
+All lanes Codex `gpt-6-luna` / `max` (owner's instruction). Wall from relay `result.json`; commands from `lane-metrics.mjs` per delta out-dir
+(the stage-0 row above under-reports: the lane read no events). No merge lane: the branch fast-forwarded onto the Tadamon branch.
+
+| Lane | Wall (min) | Commands / failed | Outcome |
+|---|---:|---:|---|
+| JPMC-REF (reader map, cases, expected, synthetic punches) | 51 | — | 27 people, 799/799 formulas, SI-001…032, K-045/K-046 |
+| JPMC-UI stage 0 (stack + t10 smoke) | 25 | — | stack 3580/4753, `_snap_p0` |
+| JPMC-UI delta 1 (world → rules → import → sheets) | 186 | 584 / 76 | stopped before P-2 to ask the per-site run scope (by design: one run per department cell) |
+| JPMC-UI delta 2 (P-2 per site, compare, deliverables) | 74 | 187 / 23 | 27/27 computed; allowances missing = **our input** (brief did not list them) |
+| JPMC-UI delta 3 (allowances, BR-6a adjudication) | 21 | 102 / 14 | did not recompute (read "new sequence" as a new run) → G-55 |
+| JPMC-UI delta 4 (sequence-2 recompute, final compare) | 19 | 65 / 10 | 27/27; G-49 completed-run variant (orchestrator-verified) |
+| **Total** | **376** | 938 / 123 | 2 avoidable rounds (allowances not briefed; recompute = next P-2 sequence not stated) → PROMPT.md lessons 19–20 |

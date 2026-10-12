@@ -1,0 +1,1 @@
+The requested external lane path `/Users/montaser/projects/corex-customers/tajwal-qa-work/lanes-jpmc/ui` did not exist (`events.jsonl` returned ENOENT). To keep writes inside this worktree, stage1 metrics were generated against this run-local empty lane record; command/event/model timing fields are unavailable or zero and do not represent an observed external lane session.

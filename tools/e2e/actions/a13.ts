@@ -213,18 +213,21 @@ export async function grantScope(page: ActionPage, input: {
       // also visible in the current UI (for example, the client's name beside a site).
       const testIdOptions = dialog.getByTestId('a13-scope-ref-option')
       const availableOptions = (await testIdOptions.count()) > 0 ? testIdOptions : dialog.getByRole('option')
-      let scopeOptions = availableOptions.filter({ has: page.getByText(input.scopeRef, { exact: true }) })
+      let scopeOptions = availableOptions.filter({ hasText: new RegExp(escapeRegExpText(input.scopeRef)) })
       let count = await scopeOptions.count()
-      if (!count) {
-        scopeOptions = availableOptions.filter({ hasText: new RegExp(escapeRegExpText(input.scopeRef)) })
-        count = await scopeOptions.count()
-      }
       if (count !== 1 && input.scopeHint) {
-        const hintedOptions = availableOptions.filter({ has: page.getByText(input.scopeHint, { exact: true }) })
+        // Department names can repeat under two sites. Match the full visible option text
+        // so the department and its site hint resolve together, even when the text is split
+        // across nested spans and cannot be found as one exact text node.
+        const bothLabels = new RegExp(`(?=[\\s\\S]*${escapeRegExpText(input.scopeRef)})(?=[\\s\\S]*${escapeRegExpText(input.scopeHint)})`)
+        const hintedOptions = availableOptions.filter({ hasText: bothLabels })
         const hintedCount = await hintedOptions.count()
         if (hintedCount === 1) { scopeOptions = hintedOptions; count = hintedCount }
       }
-      if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-13 scope option for ${input.scopeRef}.`)
+      if (count !== 1) {
+        const visibleOptions = await availableOptions.evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).innerText.trim()))
+        throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-13 scope option for ${input.scopeRef}; visible choices: ${JSON.stringify(visibleOptions)}.`)
+      }
       await scopeOptions.first().click()
     }
     await grantControl(dialog, 'a13-grant-valid-from', 'بداية الفترة').fill(input.validFrom)

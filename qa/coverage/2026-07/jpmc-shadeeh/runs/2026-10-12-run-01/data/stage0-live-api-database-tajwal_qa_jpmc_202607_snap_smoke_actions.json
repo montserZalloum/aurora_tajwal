@@ -1,0 +1,24 @@
+{
+  "database": "tajwal_qa_jpmc_202607_snap_smoke_actions",
+  "apiSessions": [
+    {
+      "database": "tajwal_qa_jpmc_202607_snap_smoke_actions",
+      "application": "qa-jpmc-api",
+      "state": "idle"
+    },
+    {
+      "database": "tajwal_qa_jpmc_202607_snap_smoke_actions",
+      "application": "qa-jpmc-api",
+      "state": "idle"
+    },
+    {
+      "database": "tajwal_qa_jpmc_202607_snap_smoke_actions",
+      "application": "qa-jpmc-api",
+      "state": "idle"
+    }
+  ],
+  "actor": "U-152",
+  "apiPort": 3580,
+  "appPort": 4753,
+  "check": "API login and /auth/me, then pg_stat_activity readback of the live API pool session"
+}

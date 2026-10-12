@@ -30,6 +30,13 @@ EXPECTED_CLASSES = ("regular", "ot", "ot_holiday")
 PAYROLL_CLASSES = ("regular", "ot", "ot_holiday")
 BILLING_CLASSES = ("regular", "ot", "ot_holiday")
 PAYSLIP_LINE_CODES = ("basic", "overtime", "rest_day_work", "holiday_work")
+JPMC_CLASSES = ("basic", "overtime", "rest_day", "public_holiday")
+JPMC_PAYSLIP_CLASS = {
+    "basic": "basic",
+    "overtime": "overtime",
+    "rest_day_work": "rest_day",
+    "holiday_work": "public_holiday",
+}
 CLASS_LABELS = {
     "regular": "Regular",
     "ot": "OT",
@@ -343,6 +350,299 @@ def compare_invoice_totals(expected: dict[str, Any], preview: dict[str, Any], bi
     }
 
 
+def is_jpmc_expected(expected: dict[str, Any]) -> bool:
+    employees = expected.get("employees", [])
+    return bool(employees) and isinstance(employees[0], dict) and any(
+        isinstance(day, dict) and isinstance(day.get("classification"), dict)
+        for day in employees[0].get("days", [])
+    )
+
+
+def jpmc_hours_by_alias(expected: dict[str, Any]) -> dict[str, dict[str, dict[str, int]]]:
+    result: dict[str, dict[str, dict[str, int]]] = {}
+    for employee in expected.get("employees", []):
+        alias = str(employee["alias"])
+        totals = {
+            source: {hour_class: 0 for hour_class in JPMC_CLASSES}
+            for source in ("workbook", "system_by_written_rule")
+        }
+        for day in employee.get("days", []):
+            classification = day.get("classification", {})
+            for source in totals:
+                values = classification.get(source, {})
+                for hour_class in JPMC_CLASSES:
+                    totals[source][hour_class] += expected_seconds(values.get(hour_class, 0))
+        result[alias] = totals
+    return result
+
+
+def aggregate_jpmc_attendance(rows: list[dict[str, Any]]) -> dict[tuple[str, str], dict[str, Any]]:
+    result: dict[tuple[str, str], dict[str, Any]] = {}
+    system_fields = {
+        "basic": ("basic_seconds", "regular_seconds", "basic"),
+        "overtime": ("overtime_seconds", "ot_seconds", "overtime"),
+        "rest_day": ("rest_day_seconds", "restday_seconds", "rest_day"),
+        "public_holiday": ("holiday_seconds", "public_holiday_seconds", "public_holiday"),
+    }
+    for row in rows:
+        alias = str(row.get("alias", ""))
+        date = str(row.get("date", row.get("entry_date", "")))
+        if not alias or not date:
+            raise ValueError(f"JPMC attendance row needs alias and date: {row}")
+        bucket = result.setdefault((alias, date), {
+            "seconds": defaultdict(int), "record_ids": set(), "attendance_record_ids": set(),
+            "classification_ids": set(), "line_ids": set(),
+        })
+        bucket["record_ids"].update(ids_of(row))
+        bucket["attendance_record_ids"].update(id_list(row.get("attendance_record_ids")))
+        bucket["classification_ids"].update(id_list(row.get("classification_ids", row.get("classification_id"))))
+        bucket["line_ids"].update(id_list(row.get("line_ids")))
+        nested = row.get("classification")
+        data = nested if isinstance(nested, dict) else row
+        for hour_class, candidates in system_fields.items():
+            value = next((data[key] for key in candidates if data.get(key) is not None), 0)
+            bucket["seconds"][hour_class] += seconds(value)
+    return result
+
+
+def jpmc_source_labels(classification: dict[str, Any], hour_class: str) -> list[str]:
+    source = classification.get("sources", {}).get(hour_class, {})
+    if isinstance(source, dict) and isinstance(source.get("cell"), str):
+        return [source["cell"]]
+    if isinstance(source, dict) and isinstance(source.get("cells"), list):
+        return [str(cell) for cell in source["cells"]]
+    return []
+
+
+def jpmc_difference_class(
+    workbook_seconds: int,
+    written_seconds: int,
+    system_seconds: int,
+    employee: dict[str, Any],
+    day: dict[str, Any],
+    source: dict[str, Any],
+) -> tuple[str, str]:
+    if system_seconds == workbook_seconds and system_seconds == written_seconds:
+        return "", ""
+    if workbook_seconds != written_seconds:
+        return "source_inconsistency", "Workbook classification differs from the independent BR-1 written-rule oracle."
+    rulings = employee.get("owner_ruling_needed", [])
+    day_rulings = day.get("owner_ruling_needed", [])
+    if rulings or day_rulings or source.get("owner_ruling_needed"):
+        return "owner_ruling_needed", "The reference marks this employee/day as dependent on an owner ruling."
+    return "uncertain (synthetic)", "Synthetic clock pairs can affect classification; the source provides hours, not real clock times."
+
+
+def compare_jpmc_payslip_lines(expected: dict[str, Any], payslips: dict[str, Any] | None) -> list[dict[str, Any]]:
+    if payslips is None:
+        return []
+    totals = jpmc_hours_by_alias(expected)
+    system: dict[str, dict[str, dict[str, Any]]] = defaultdict(lambda: defaultdict(lambda: {
+        "seconds": 0, "line_count": 0, "line_ids": set(), "payslip_ids": set(),
+        "trace_ids": set(), "unit_rates": set(), "hour_classes": set(),
+    }))
+    for person in payslips.get("people", []):
+        alias = str(person.get("alias", ""))
+        if not alias:
+            continue
+        for line in person.get("lines", []):
+            code = str(line.get("line_type", ""))
+            if code not in JPMC_PAYSLIP_CLASS or line.get("quantity_seconds") is None:
+                continue
+            bucket = system[alias][code]
+            bucket["seconds"] += int(line.get("quantity_seconds") or 0)
+            bucket["line_count"] += 1
+            bucket["line_ids"].add(str(line.get("id")))
+            bucket["payslip_ids"].add(str(line.get("payslip_id") or person.get("payslip_id") or ""))
+            if line.get("trace_id") is not None:
+                bucket["trace_ids"].add(str(line["trace_id"]))
+            if line.get("unit_rate") is not None:
+                bucket["unit_rates"].add(str(line["unit_rate"]))
+            if line.get("hour_class") is not None:
+                bucket["hour_classes"].add(str(line["hour_class"]))
+    rows: list[dict[str, Any]] = []
+    for employee in expected.get("employees", []):
+        alias = str(employee["alias"])
+        for code, expected_class in JPMC_PAYSLIP_CLASS.items():
+            values = system[alias][code]
+            system_seconds = int(values["seconds"])
+            workbook_seconds = totals.get(alias, {}).get("workbook", {}).get(expected_class, 0)
+            written_seconds = totals.get(alias, {}).get("system_by_written_rule", {}).get(expected_class, 0)
+            suggested_class, reason = jpmc_difference_class(
+                workbook_seconds, written_seconds, system_seconds, employee, {}, {},
+            )
+            rows.append({
+                "alias": alias,
+                "pay_type": employee.get("pay_type"),
+                "comparison": "payslip_line",
+                "line_code": code,
+                "hour_class": expected_class,
+                "class": suggested_class,
+                "system_seconds": system_seconds,
+                "system_hours": hours_text(system_seconds),
+                "workbook_hours": hours_text(workbook_seconds),
+                "system_by_written_rule_hours": hours_text(written_seconds),
+                "system_vs_workbook_diff_hours": hours_text(system_seconds - workbook_seconds),
+                "system_vs_written_rule_diff_hours": hours_text(system_seconds - written_seconds),
+                "line_count": int(values["line_count"]),
+                "system_line_ids": sorted(values["line_ids"]),
+                "system_payslip_ids": sorted(values["payslip_ids"]),
+                "trace_ids": sorted(values["trace_ids"]),
+                "unit_rates": sorted(values["unit_rates"]),
+                "system_hour_class_values": sorted(values["hour_classes"]),
+                "note": f"P-2 line `{code}` quantity is compared with the JPMC {expected_class} hours; daily-wage unit amounts are compared separately by compare_payslips.py.",
+                "suggestion_reason": reason,
+            })
+    return rows
+
+
+def summarize_jpmc(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    by_class: dict[str, dict[str, Any]] = {}
+    for comparison in ("payroll",):
+        for hour_class in JPMC_CLASSES:
+            selected = [row for row in rows if row["comparison"] == comparison and row["hour_class"] == hour_class]
+            by_class[f"{comparison}:{hour_class}"] = {
+                "cells": len(selected),
+                "system_matches_workbook": sum(row["system_vs_workbook_diff_hours"] == "0.0000" for row in selected),
+                "system_differs_from_workbook": sum(row["system_vs_workbook_diff_hours"] != "0.0000" for row in selected),
+                "system_matches_written_rule": sum(row["system_vs_written_rule_diff_hours"] == "0.0000" for row in selected),
+                "system_differs_from_written_rule": sum(row["system_vs_written_rule_diff_hours"] != "0.0000" for row in selected),
+            }
+    suggestions = Counter(row["class"] for row in rows if row.get("class"))
+    patterns: dict[tuple[str, str, str, str, str], list[dict[str, Any]]] = defaultdict(list)
+    for row in rows:
+        if row["system_vs_workbook_diff_hours"] != "0.0000" or row["system_vs_written_rule_diff_hours"] != "0.0000":
+            key = (row["comparison"], row["hour_class"], row["system_vs_workbook_diff_hours"], row["system_vs_written_rule_diff_hours"], row.get("class", ""))
+            patterns[key].append(row)
+    top = [{
+        "comparison": key[0], "hour_class": key[1],
+        "system_vs_workbook_diff_hours": key[2], "system_vs_written_rule_diff_hours": key[3],
+        "class": key[4], "cell_count": len(values),
+        "examples": [f"{row['alias']} {row['date']}" for row in values[:8]],
+        "reason": values[0].get("suggestion_reason", ""),
+    } for key, values in sorted(patterns.items(), key=lambda item: (-len(item[1]), item[0]) )]
+    return {"by_comparison_and_class": by_class, "class_counts": dict(sorted(suggestions.items())), "top_difference_patterns": top}
+
+
+def build_jpmc(
+    expected: dict[str, Any],
+    attendance: dict[str, Any],
+    payslips: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    payroll = aggregate_jpmc_attendance(row_list(attendance))
+    output_rows: list[dict[str, Any]] = []
+    day_count = 0
+    positive_expected_days = 0
+    for employee in expected.get("employees", []):
+        alias = str(employee["alias"])
+        for day in employee.get("days", []):
+            date = str(day["date"])
+            day_count += 1
+            if decimal_hours(day.get("actual_hours", 0)) > 0:
+                positive_expected_days += 1
+            ref = day.get("classification", {})
+            workbook = ref.get("workbook", {})
+            written = ref.get("system_by_written_rule", {})
+            system_data = payroll.get((alias, date), {"seconds": {}, "record_ids": set(), "attendance_record_ids": set(), "classification_ids": set(), "line_ids": set()})
+            for hour_class in JPMC_CLASSES:
+                workbook_seconds = expected_seconds(workbook.get(hour_class, 0))
+                written_seconds = expected_seconds(written.get(hour_class, 0))
+                system_seconds = int(system_data["seconds"].get(hour_class, 0))
+                classification, reason = jpmc_difference_class(workbook_seconds, written_seconds, system_seconds, employee, day, written)
+                system_field = {"basic": "basic_seconds", "overtime": "overtime_seconds", "rest_day": "rest_day_seconds", "public_holiday": "holiday_seconds"}[hour_class]
+                output_rows.append({
+                    "alias": alias, "date": date, "comparison": "payroll", "hour_class": hour_class,
+                    "class": classification, "system_class": system_field,
+                    "system_seconds_by_class": {key: int(value) for key, value in system_data["seconds"].items()},
+                    "system_seconds": system_seconds, "system_hours": hours_text(system_seconds),
+                    "workbook_hours": hours_text(workbook_seconds), "system_by_written_rule_hours": hours_text(written_seconds),
+                    "system_vs_workbook_diff_hours": hours_text(system_seconds - workbook_seconds),
+                    "system_vs_written_rule_diff_hours": hours_text(system_seconds - written_seconds),
+                    "system_record_ids": sorted(system_data["record_ids"]),
+                    "system_attendance_record_ids": sorted(system_data["attendance_record_ids"]),
+                    "system_classification_ids": sorted(system_data["classification_ids"]),
+                    "system_line_ids": sorted(system_data["line_ids"]),
+                    "workbook_source_cells": jpmc_source_labels(workbook, hour_class),
+                    "written_rule_source": written.get("sources", {}),
+                    "suggestion_reason": reason,
+                })
+    payslip_line_rows = compare_jpmc_payslip_lines(expected, payslips)
+    counts = summarize_jpmc(output_rows)
+    if payslips is not None:
+        counts["payslip_lines"] = {
+            code: {
+                "aliases": sum(row["line_code"] == code for row in payslip_line_rows),
+                "system_matches_workbook": sum(row["line_code"] == code and row["system_vs_workbook_diff_hours"] == "0.0000" for row in payslip_line_rows),
+                "system_differs_from_workbook": sum(row["line_code"] == code and row["system_vs_workbook_diff_hours"] != "0.0000" for row in payslip_line_rows),
+                "system_matches_written_rule": sum(row["line_code"] == code and row["system_vs_written_rule_diff_hours"] == "0.0000" for row in payslip_line_rows),
+                "system_differs_from_written_rule": sum(row["line_code"] == code and row["system_vs_written_rule_diff_hours"] != "0.0000" for row in payslip_line_rows),
+            } for code in JPMC_PAYSLIP_CLASS
+        }
+    system_day_count = len(payroll)
+    return {
+        "meta": {
+            "client": expected.get("client"), "period": expected.get("period"),
+            "employee_count": len(expected.get("employees", [])), "person_days": day_count,
+            "expected_positive_person_days": positive_expected_days,
+            "expected_zero_person_days": day_count - positive_expected_days,
+            "system_attendance_classification_rows": system_day_count,
+            "unmatched_expected_positive_days": max(0, positive_expected_days - system_day_count),
+            "hour_unit": "seconds from system, decimal hours in comparison columns",
+            "money_compared": False, "human_class_column": "class (adjudicated for JPMC rows)",
+            "billing_status": "not_applicable: payroll-only convention; no work package, sale rate, B-1, or invoice evidence",
+            "system_sources": {
+                "payroll_classification": {
+                    "source": attendance.get("meta", {}).get("source"),
+                    "computation_status": attendance.get("meta", {}).get("payroll_computation_status", "not_recorded"),
+                    "run_ids": attendance.get("meta", {}).get("payroll_run_ids", []),
+                },
+                "payslip_lines": {"source": payslips.get("meta", {}).get("source") if payslips else None, "payroll_run_ids": payslips.get("meta", {}).get("payroll_run_ids", []) if payslips else []},
+            },
+            "class_mapping": {"expected": list(JPMC_CLASSES), "payslip_lines": JPMC_PAYSLIP_CLASS},
+        },
+        "counts": counts,
+        "rows": output_rows,
+        "payslip_line_rows": payslip_line_rows,
+        "billing": {"status": "not_applicable", "reason": "Payroll-only scope; no billing artifact was created."},
+    }
+
+
+def markdown_jpmc(result: dict[str, Any]) -> str:
+    meta = result["meta"]
+    lines = [
+        "# JPMC & Shadeeh hour comparison", "",
+        f"Period: `{meta.get('period')}` · people: {meta.get('employee_count')} · expected person-days: {meta.get('person_days')} · classified attendance rows: {meta.get('system_attendance_classification_rows')}",
+        f"Positive-hour person-days: {meta.get('expected_positive_person_days')} · zero-hour person-days: {meta.get('expected_zero_person_days')} · unmatched positive days: {meta.get('unmatched_expected_positive_days')}",
+        "",
+        f"Payroll class source: `{meta['system_sources']['payroll_classification']['source']}` · P-2 status: `{meta['system_sources']['payroll_classification']['computation_status']}` · runs: `{meta['system_sources']['payroll_classification']['run_ids']}`",
+        f"Billing: `{meta['billing_status']}`.",
+        "",
+        "The four classes are compared directly: basic, overtime, rest-day work and public-holiday work. Payroll-only scope has no billing comparison. `class` is filled with the row's suggested adjudication; money is excluded.",
+        "",
+        "## Payroll classification", "",
+        "| Class | Person-day cells | Match workbook | Differ from workbook | Match written rule | Differ from written rule |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    for key, value in result["counts"]["by_comparison_and_class"].items():
+        label = key.split(":",1)[1]
+        lines.append(f"| {label} | {value['cells']} | {value['system_matches_workbook']} | {value['system_differs_from_workbook']} | {value['system_matches_written_rule']} | {value['system_differs_from_written_rule']} |")
+    lines += ["", "## Difference patterns", "", "| Class | Cells | Δ vs workbook (h) | Δ vs written rule (h) | Adjudication | Examples | Reason |", "|---|---:|---:|---:|---|---|---|"]
+    for pattern in result["counts"]["top_difference_patterns"]:
+        reason = str(pattern["reason"]).replace("|", "\\|")
+        lines.append(f"| {pattern['hour_class']} | {pattern['cell_count']} | {pattern['system_vs_workbook_diff_hours']} | {pattern['system_vs_written_rule_diff_hours']} | {pattern['class']} | {', '.join(pattern['examples'])} | {reason} |")
+    if result.get("payslip_line_rows"):
+        lines += ["", "## Payslip line quantities", "", "The line names stay shared across monthly and daily-wage slips. For daily-wage workers, this checks hours only; `compare_payslips.py` compares the JOD 1.75/h basic and JOD 1/h OT/rest-day amounts separately.", "", "| Line | Aliases | System h | Workbook h | Written-rule h | Different from rule |", "|---|---:|---:|---:|---:|---:|"]
+        for code, hour_class in JPMC_PAYSLIP_CLASS.items():
+            selected = [row for row in result["payslip_line_rows"] if row["line_code"] == code]
+            total_system = sum(int(row["system_seconds"]) for row in selected)
+            total_workbook = sum(Decimal(row["workbook_hours"]) for row in selected)
+            total_written = sum(Decimal(row["system_by_written_rule_hours"]) for row in selected)
+            differs = sum(row["system_vs_written_rule_diff_hours"] != "0.0000" for row in selected)
+            lines.append(f"| {code} → {hour_class} | {len(selected)} | {hours_text(total_system)} | {total_workbook:.4f} | {total_written:.4f} | {differs} |")
+    lines += ["", "## Detail", "", "`comparison.json` holds one row per alias/day/class and one row per alias/payslip line, including source cells, persisted record and classification IDs, line IDs, and the adjudication class.", ""]
+    return "\n".join(lines)
+
+
 def build(expected: dict[str, Any], attendance: dict[str, Any], billing: dict[str, Any], payslips: dict[str, Any] | None = None, invoice_preview: dict[str, Any] | None = None) -> dict[str, Any]:
     payroll_rows = aggregate_system(row_list(attendance), "payroll")
     billing_rows = aggregate_system(row_list(billing), "billing")
@@ -563,19 +863,26 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--expected", required=True, type=Path)
     parser.add_argument("--attendance", required=True, type=Path)
-    parser.add_argument("--billing", required=True, type=Path)
+    parser.add_argument("--billing", type=Path, help="System/billing.json; optional for a payroll-only JPMC comparison.")
     parser.add_argument("--payslips", type=Path, help="Optional system/payslips.json with per-alias hour lines.")
     parser.add_argument("--invoice-preview", type=Path, help="Optional B-2 UI preview JSON for invoice-class totals.")
     parser.add_argument("--out-dir", required=True, type=Path)
     args = parser.parse_args()
-    result = build(
-        read_json(args.expected), read_json(args.attendance), read_json(args.billing),
-        read_json(args.payslips) if args.payslips else None,
-        read_json(args.invoice_preview) if args.invoice_preview else None,
-    )
+    expected = read_json(args.expected)
+    attendance = read_json(args.attendance)
+    payslips = read_json(args.payslips) if args.payslips else None
+    if is_jpmc_expected(expected):
+        result = build_jpmc(expected, attendance, payslips)
+        render = markdown_jpmc
+    else:
+        if args.billing is None:
+            parser.error("--billing is required except for the JPMC payroll-only expected schema")
+        result = build(expected, attendance, read_json(args.billing), payslips,
+                       read_json(args.invoice_preview) if args.invoice_preview else None)
+        render = markdown
     args.out_dir.mkdir(parents=True, exist_ok=True)
     (args.out_dir / "comparison.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    (args.out_dir / "comparison.md").write_text(markdown(result), encoding="utf-8")
+    (args.out_dir / "comparison.md").write_text(render(result), encoding="utf-8")
     print(json.dumps({"rows": len(result["rows"]), **result["counts"]}, ensure_ascii=False))
 
 

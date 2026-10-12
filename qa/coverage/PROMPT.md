@@ -131,6 +131,16 @@ From [the Tadamon run](2026-07/tadamon/runs/2026-10-12-run-01/REPORT.md). Both c
 18. **Workbook-only quirks are N-E (workbook-only), not COV** (wrong-person formula links, annual pay dropped from gross, a second roster
     sheet that disagrees); a source where every amount is zero (allowances) is N-E, not COV.
 
+## Mistakes from JPMC & Shadeeh July 2026 run-01 (do not repeat)
+
+From [the JPMC run](2026-07/jpmc-shadeeh/runs/2026-10-12-run-01/REPORT.md).
+
+19. **Allowances were not briefed, so none were entered**; every allowance row and most gross/net rows differed and a recompute was needed.
+    **Rule:** the world brief lists every money input per person from `setup-inputs.md` — salary/rate, **allowances (general, personal, bonus)**,
+    SS registration, advances, leave — and the lane reads them back before P-2.
+20. **Payroll runs are per department cell, and a recompute is the next P-2 sequence** on the same cell. Say both in the brief: a multi-site client
+    gets one P-2 per site cell; "recompute" = P-2 sequence N+1 (not a forbidden "new run"). A lane stopped twice on these.
+
 ## Finish
 
 In the same change as the run folder:
