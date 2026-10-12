@@ -1,0 +1,54 @@
+{
+  "database": "tajwal_qa_tadamon_202607",
+  "period": "2026-07",
+  "method": "shared @tajwal/e2e/actions invoked with Tadamon-owned people/site data; stock fix-retest smoke uses Phosphate-pinned fixture paths",
+  "results": {
+    "a7-read": {
+      "typeRows": 1
+    },
+    "e9-read": {
+      "hasBatchPicker": false,
+      "planRows": 0,
+      "canOpenBatch": true
+    },
+    "p5-read": {
+      "requestRows": 1,
+      "balanceRows": 1,
+      "requestStatuses": []
+    },
+    "e4-map-scope": {
+      "result": "N/A",
+      "reason": "The E-4 scope-inspection action requires an open badge sighting; Tadamon has none after all 35 observed badge aliases were mapped."
+    },
+    "t2-grid-cell": {
+      "date": "2026-07-01",
+      "recordPresent": true,
+      "hours": "10",
+      "locked": true,
+      "segmentCount": 1
+    },
+    "t2-readiness": {
+      "ready": true,
+      "blockerCount": 0,
+      "signControlPresent": false,
+      "signDisabled": true,
+      "signReason": "approval_completed"
+    },
+    "t2-immutable": {
+      "date": "2026-07-01",
+      "locked": true,
+      "status": 409,
+      "code": "DailySheetImmutable"
+    },
+    "t2-manual-immutable": {
+      "date": "2026-07-01",
+      "status": 409,
+      "code": "DailySheetImmutable"
+    },
+    "t16-inbox-read": {
+      "returnedCount": 0,
+      "pendingCount": 0,
+      "emptyStatesExcluded": true
+    }
+  }
+}

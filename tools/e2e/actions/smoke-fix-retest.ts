@@ -15,12 +15,14 @@ import * as t2 from './t2.js'
 import * as t16 from './t16.js'
 import * as t7 from './t7.js'
 
-export type FixRetestSmokeToken = 'a7-read' | 'e9-read' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 'e4-map-raw-badge' | 't7-queue-overview' | 't7-paired-fails-closed' | 't7-deep-link'
+export type FixRetestSmokeToken = 'a7-read' | 'e9-read' | 'e9-installment-schedule' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 'e4-map-raw-badge' | 't7-queue-overview' | 't7-paired-fails-closed' | 't7-deep-link'
 
 export async function runFixRetestActionSmoke(token: FixRetestSmokeToken): Promise<void> {
   const config = loadConfig()
   const amcoUiSmoke = (token === 'e4-map-scope' || token === 'e4-map-raw-badge' || token === 't7-queue-overview') && config.expectedDb === 'tajwal_qa_amco_202607'
-  if (!config.expectedDb?.startsWith('tajwal_qa_pfr') && !amcoUiSmoke && token !== 't7-paired-fails-closed' && token !== 't7-deep-link') {
+  const tadamonUiSmoke = token === 't7-queue-overview' && config.expectedDb === 'tajwal_qa_tadamon_202607_r2'
+  const tadamonE9Smoke = token === 'e9-installment-schedule' && config.expectedDb === 'tajwal_qa_tadamon_202607_r2'
+  if (!config.expectedDb?.startsWith('tajwal_qa_pfr') && !amcoUiSmoke && !tadamonUiSmoke && !tadamonE9Smoke && token !== 't7-paired-fails-closed' && token !== 't7-deep-link') {
     throw new HarnessError('CONFIGURATION', 'Phosphate fix-retest action smoke requires one guarded pfr clone.')
   }
   const browser = await launchBrowser(config)
@@ -65,21 +67,31 @@ export async function runFixRetestActionSmoke(token: FixRetestSmokeToken): Promi
       }
       result = { alias, rawBadge, punchCount, jobNumber: employee.jobNumber, mappedPersonId: mappedPerson, exactBadgeTarget: true, exactJobNumber: true }
     } else if (token === 't7-queue-overview') {
-      const siteId = readonlyQuery("SELECT id FROM site WHERE code='AMCO-HK-SITE'", { name: 'amco-t7-smoke-site-id', config }).result.trim()
-      if (!siteId) throw new HarnessError('CONFIGURATION', 'AMCO T-7 overview smoke cannot find the stage-1 site.')
+      const siteId = tadamonUiSmoke
+        ? readonlyQuery("SELECT id FROM site WHERE name_ar='تضامن'", { name: 'tadamon-t7-smoke-site-id', config }).result.trim()
+        : readonlyQuery("SELECT id FROM site WHERE code='AMCO-HK-SITE'", { name: 'amco-t7-smoke-site-id', config }).result.trim()
+      if (!siteId) throw new HarnessError('CONFIGURATION', `${tadamonUiSmoke ? 'Tadamon' : 'AMCO'} T-7 overview smoke cannot find the stage-1 site.`)
       const overview = await t7.readQueueOverview(page, { siteId }, { config, evidence: 'shot', evidenceKey: 'action-smoke-t7-queue-overview' })
       const apiKinds = overview.kinds.map(entry => entry.kind)
       const uiKinds = overview.uiKinds.map(entry => entry.kind)
-      if (!apiKinds.length || !uiKinds.length || overview.rows.length !== overview.total_row_count) {
-        throw new HarnessError('CONFIGURATION', 'T-7 overview smoke needs a rendered rail and a page-complete filtered list.')
+      const apiAndUiKindsMatch = apiKinds.length === uiKinds.length && apiKinds.every((kind, index) => kind === uiKinds[index])
+      if (!apiKinds.length || !uiKinds.length || !apiAndUiKindsMatch
+        || overview.listScope !== 'overview-only' || overview.selectedList !== null || overview.selectedKind !== null
+        || overview.rows.length > overview.total_row_count) {
+        throw new HarnessError('CONFIGURATION', `T-7 no-kind overview contract mismatch: ${JSON.stringify({ apiKinds, uiKinds, apiAndUiKindsMatch, listScope: overview.listScope, selectedList: overview.selectedList, selectedKind: overview.selectedKind, rows: overview.rows.length, totalRowCount: overview.total_row_count })}`)
       }
       result = {
         site: overview.site,
         selectedKind: overview.selectedKind,
+        listScope: overview.listScope,
+        selectedList: overview.selectedList,
         apiKindCount: apiKinds.length,
         uiKindCount: uiKinds.length,
-        apiAndUiKindsMatch: apiKinds.length === uiKinds.length && apiKinds.every((kind, index) => kind === uiKinds[index]),
-        selectedListRows: overview.rows.length,
+        apiAndUiKindsMatch,
+        requestKind: overview.requestKind,
+        noKindRows: overview.rows.length,
+        totalRowCount: overview.total_row_count,
+        railKinds: overview.kinds,
         totals: overview.totals,
       }
     } else if (token === 'a7-read') {
@@ -88,6 +100,28 @@ export async function runFixRetestActionSmoke(token: FixRetestSmokeToken): Promi
     } else if (token === 'e9-read') {
       const read = await e9.readWorkbench(page, {}, { config })
       result = { hasBatchPicker: read.hasBatchPicker, planRows: read.planRows, canOpenBatch: read.canOpenBatch }
+    } else if (token === 'e9-installment-schedule') {
+      const batch = process.env.TAJWAL_E2E_E9_BATCH?.trim() ?? ''
+      const sourceRef = process.env.TAJWAL_E2E_E9_SOURCE_REF?.trim() ?? ''
+      const scheduleRaw = process.env.TAJWAL_E2E_E9_INSTALLMENTS?.trim() ?? ''
+      if (!/^[A-Za-z0-9_-]+$/.test(batch) || !/^[A-Za-z0-9_-]+$/.test(sourceRef) || !scheduleRaw) {
+        throw new HarnessError('CONFIGURATION', 'Set the guarded E-9 batch, source reference and installment JSON for this smoke.')
+      }
+      let amounts: string[]
+      try { amounts = JSON.parse(scheduleRaw) as string[] } catch { throw new HarnessError('CONFIGURATION', 'E-9 installment smoke schedule must be a JSON string array.') }
+      if (!Array.isArray(amounts) || amounts.length < 2 || amounts.some((amount) => typeof amount !== 'string' || !/^\d+(?:\.\d{1,4})?$/.test(amount) || Number(amount) <= 0)) {
+        throw new HarnessError('CONFIGURATION', 'E-9 installment smoke schedule must contain at least two positive decimal strings.')
+      }
+      const edited = await e9.setPlanInstallmentAmounts(page, { batch, sourceRef, amounts }, { config })
+      const savedRaw = readonlyQuery(`SELECT COALESCE(json_agg(i.amount::text ORDER BY i.sequence),'[]'::json)::text
+        FROM opening_balance_installment i JOIN opening_balance_plan p ON p.id=i.plan_id
+        JOIN opening_balance_batch b ON b.id=p.batch_id WHERE b.label_ar='${batch}' AND p.source_ref='${sourceRef}'`,
+      { name: 'smoke-e9-installment-schedule-readback', config }).result.trim()
+      const saved = JSON.parse(savedRaw || '[]') as string[]
+      if (saved.length !== amounts.length || saved.some((amount, index) => Math.abs(Number(amount) - Number(amounts[index])) >= 0.00005)) {
+        throw new HarnessError('CONFIGURATION', 'E-9 installment schedule did not match the persisted readback.')
+      }
+      result = { status: edited.status, batch, sourceRef, updatedInstallments: edited.updatedInstallments, schedule: saved }
     } else if (token === 'p5-read') {
       const summary = await p5.readSummary(page, {}, { config })
       const requests = await p5.readRequests(page, {}, { config })

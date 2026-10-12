@@ -8,7 +8,7 @@ import { readonlyQuery } from '../sql.js'
 
 const config = loadConfig()
 assertGuardedDatabase(config)
-const profile = process.env.TAJWAL_A11_SMOKE_PROFILE ?? 'PHOSPHATE'
+const profile = process.env.TAJWAL_A11_SMOKE_PROFILE ?? 'الفوسفات — شفتات'
 const name = process.env.TAJWAL_A11_SMOKE_NAME ?? `A-11 clone smoke ${new Date().toISOString()}`
 const note = 'Shared A-11 keyboard activation smoke; clone remains an inactive site-profile draft.'
 const browser = await launchBrowser(config)
@@ -23,7 +23,7 @@ try {
 }
 if (response.status < 200 || response.status >= 300) throw new Error(`A-11 clone smoke returned HTTP ${response.status}.`)
 const rowRaw = readonlyQuery(`
-  SELECT json_build_object('id',sp.id,'code',sp.code,'name_ar',sp.name_ar,
+  SELECT json_build_object('id',sp.id,'name_ar',sp.name_ar,
     'cloned_from_id',sp.cloned_from_id,'rule_set_id',sp.rule_set_id,
     'rule_set_kind',rs.kind,'rule_set_status',rs.status,
     'rule_count',(SELECT count(*) FROM rule r WHERE r.rule_set_id=rs.id AND r.archived_at IS NULL))::text

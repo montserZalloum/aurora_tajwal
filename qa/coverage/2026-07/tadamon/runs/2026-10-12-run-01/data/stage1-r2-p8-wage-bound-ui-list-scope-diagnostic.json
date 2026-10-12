@@ -1,0 +1,37 @@
+{
+  "actor": "U-152",
+  "role": "super_admin (only role allowed payroll.ss.manage_bounds in api/test/authz/matrix.ts)",
+  "database": "tajwal_qa_tadamon_202607_r2",
+  "result": "verified-existing-exact-row",
+  "expectedBound": {
+    "valid_from": "2026-01-01",
+    "valid_to": null,
+    "ceiling": "3733.0000",
+    "floor": null,
+    "employee_rate": "0.075000",
+    "employer_rate": "0.142500",
+    "source": "P-8 manual",
+    "confirmed": false
+  },
+  "before": [],
+  "after": [],
+  "readResponse": {
+    "rows": [],
+    "total_row_count": 0,
+    "totals": {}
+  },
+  "writeResponse": null,
+  "uiMismatch": "P-8 rendered read-back differs at valid_from: {\"saved\":null,\"response\":{\"rows\":[],\"total_row_count\":0,\"totals\":{}}}",
+  "databaseReadback": [
+    {
+      "valid_from": "2026-01-01",
+      "valid_to": null,
+      "ceiling": "3733.0000",
+      "floor": null,
+      "employee_rate": "0.075000",
+      "employer_rate": "0.142500",
+      "source": "P-8 manual",
+      "confirmed": false
+    }
+  ]
+}

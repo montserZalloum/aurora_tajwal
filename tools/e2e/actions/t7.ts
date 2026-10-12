@@ -90,9 +90,10 @@ async function collectQueuePages(
   return { rows, kinds, site }
 }
 
-/** Read T-7's queue rail and selected list through the authenticated screen. This works
- * when a queue kind has zero rows: the rail is the authoritative all-kind count, so no
- * particular item row needs to exist for the overview to succeed. */
+/** Read the T-7 no-kind overview. The response includes the all-kind rail and the
+ * current unfiltered item page/totals. The screen auto-selects the first rail entry
+ * after the initial no-kind response; that automatic selection is not an explicit
+ * kind selection and must not be reported as selectedList. */
 export async function readQueueOverview(
   page: ActionPage,
   input: { siteId?: string; siteName?: string } = {},
@@ -103,7 +104,10 @@ export async function readQueueOverview(
   rows: QueueItem[]
   total_row_count: number
   totals: NonNullable<QueueOverviewResponse['totals']>
+  requestKind: string | null
   selectedKind: string | null
+  listScope: 'overview-only' | 'selected-kind'
+  selectedList: { kind: string; rows: QueueItem[]; totalRowCount: number } | null
   site: string | null
 }> {
   return evidence(page, opts, 'T-7 queue overview', async () => {
@@ -134,15 +138,23 @@ export async function readQueueOverview(
       kind: (node as HTMLElement).dataset.rowKey ?? '',
       label: (node as HTMLElement).innerText.replace(/\s+/g, ' ').trim(),
     })))
-    const collected = await collectQueuePages(page, response, result, site)
-    const selectedKind = response.url() ? new URL(response.url()).searchParams.get('kind') : null
+    // Preserve the exact response page. The T-7 screen auto-selects the first rail
+    // entry after the initial answer, so a site refresh can carry that implicit kind
+    // in its URL; expose it as requestKind without calling it an explicit selection.
+    const selectedKind = null
+    const rows = result.rows ?? []
+    const totalRowCount = result.total_row_count ?? rows.length
+    const requestKind = new URL(response.url()).searchParams.get('kind')
     return {
       kinds,
       uiKinds,
-      rows: collected.rows,
-      total_row_count: Number(result.total_row_count ?? collected.rows.length),
+      rows,
+      total_row_count: totalRowCount,
       totals: result.totals ?? {},
+      requestKind,
       selectedKind,
+      listScope: selectedKind ? 'selected-kind' : 'overview-only',
+      selectedList: selectedKind ? { kind: selectedKind, rows, totalRowCount } : null,
       site,
     }
   })

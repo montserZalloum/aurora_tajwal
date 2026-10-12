@@ -10,9 +10,9 @@ export async function readRuleSets(page: ActionPage, input: { status?: string } 
   })
 }
 
-export async function forkRuleSet(page: ActionPage, input: { ruleSet: string }, opts: ActionOptions = {}) {
+export async function forkRuleSet(page: ActionPage, input: { ruleSet: string; ruleSetId?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-9', 'forkRuleSet', opts, async () => {
-    const row = await businessRow(page, 'a9-row', input.ruleSet)
+    const row = await businessRow(page, 'a9-row', input.ruleSetId ?? input.ruleSet)
     await row.click()
     const fork = page.getByTestId('a9-fork').or(page.getByRole('button', { name: 'تفريع', exact: true })).first()
     await fork.waitFor({ state: 'visible' })

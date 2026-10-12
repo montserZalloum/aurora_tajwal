@@ -8,68 +8,76 @@ blank = not yet run. Add a column when a client-month starts.
 
 The run's own case IDs (e.g. Phosphate `C06`) stay in its run folder; this file maps them to K-ids.
 
-## Seeded from Phosphate July 2026 (run-01, REAL punches); K-029…K-036 from AMCO July 2026 (run-01, SYNTHETIC)
+## Seeded from Phosphate July 2026 (run-01, REAL punches); K-029…K-036 from AMCO July 2026 (run-01, SYNTHETIC); K-037…K-044 from Tadamon July 2026 (run-01, SYNTHETIC)
 
-AMCO verdicts are run-01's ([REPORT](2026-07/amco/runs/2026-10-11-run-01/REPORT.md)); `—` = not in that workbook.
+AMCO verdicts are run-01's ([REPORT](2026-07/amco/runs/2026-10-11-run-01/REPORT.md)); Tadamon verdicts are run-01's after orchestrator review ([REPORT](2026-07/tadamon/runs/2026-10-12-run-01/REPORT.md)); `—` = not in that workbook.
 Phosphate verdicts are the original run-01 verdicts
 ([REPORT](2026-07/phosphate/runs/2026-10-04-run-01/REPORT.md) "Per-case verdicts"); several gaps behind
 them were fixed afterwards (see [GAPS.md](GAPS.md)) and await the Run-02 rerun.
 
-| K-id | Situation | Phosphate 2026-07 (case) | AMCO 2026-07 |
-|---|---|---|---|
-| K-001 | Shift pay, fixed day crew | COV (C01) | — |
-| K-002 | Shift pay, fixed night crew, shifts cross midnight | COV (C02) | COV |
-| K-003 | Rotating crew: day block then night block | COV (C03) | — |
-| K-004 | Crews with different phase and required monthly hours | COV (C04) | — |
-| K-005 | Handover half-shift days (6 h at block start/end) | COV (C05) | — |
-| K-006 | Overtime on a rostered day | PART (C06) | COV |
-| K-007 | Second shift on the same day (double shift) | PART (C07) | — |
-| K-008 | Work on a rest day | GAP (C08) | see K-030 (Friday work on a Sat–Thu pattern; payroll treatment G-42) |
-| K-009 | Shortfall: rostered hours not worked, not covered by leave | COV (C09) | — |
-| K-010 | Annual leave within balance | PART (C10) | — |
-| K-011 | Annual leave beyond balance (taken > paid) | PART (C11) | — |
-| K-012 | Sick leave | PART (C12) | — |
-| K-013 | Personal allowance entered by hand | COV (C13) | — |
-| K-014 | Advance granted this month + instalment recovery | COV (C14) | — |
-| K-015 | Recovery of an older advance only (opening balance) | GAP (C15) | — |
-| K-016 | One-off other deduction | N-E (C16) | — |
-| K-017 | Social security 7.5 % at ≥ 8 attendance days | COV (C17) | — |
-| K-018 | Paid in cash, not bank | PART (C18) | — |
-| K-019 | Fingerprint and sheet disagree on a day | COV (C19) | — |
-| K-020 | Monthly (شهري) pay with Friday ratio | PART (C20) | — |
-| K-021 | Daily (يوميات) pay on fixed non-crew patterns | PART (C21) | — |
-| K-022 | Flat 8 h × every day pattern, no fingerprint at all | GAP (C22) | — |
-| K-023 | Zero hours all month, blank cells → net 0 | COV (C23) | — |
-| K-024 | Zero hours with typed zeros → SS still deducted → negative net | COV (C24) | — |
-| K-025 | One person's special pay formula (rest day ×1.5 instead of ×1) | GAP (C25) | — |
-| K-026 | Conflicting source records for one day (sick and annual) | PART (C26) | — |
-| K-027 | SS threshold counts typed zeros and stops at day 30 (workbook quirk) | N-E (C27, workbook-only) | — |
-| K-028 | Remaining-advance balance includes future instalments (workbook quirk) | N-E (C28, workbook-only) | — |
-| K-029 | Overtime decided by check-out time bands (19:00 ⇒ 2 h, 20:00 ⇒ 3 h; night 07:00/08:00) | — | PART (A25 edge, G-46) |
-| K-030 | Every Friday hour billed as "OT Holiday" | — | PART (G-40 workaround; payroll G-42) |
-| K-031 | Signed daily-sheet notation (6.3 = 6 h 30) and signed total differ from the consolidation (workbook-only) | — | N-E (G-47) |
-| K-032 | First/last appearance mid-month with no employment dates | — | PART (G-45) |
-| K-033 | Blank person-day with no reason (absent / not employed / missing entry) | — | COV (G-44 UX) |
-| K-034 | Daily job code differs from the monthly category (HK billed as SV) | — | N-E (G-45) |
-| K-035 | Category/name text inconsistencies (case, trailing spaces) | — | PART |
-| K-036 | Short partial day without a recorded reason | — | COV |
+| K-id | Situation | Phosphate 2026-07 (case) | AMCO 2026-07 | Tadamon 2026-07 |
+|---|---|---|---|---|
+| K-001 | Shift pay, fixed day crew | COV (C01) | — | COV |
+| K-002 | Shift pay, fixed night crew, shifts cross midnight | COV (C02) | COV | — |
+| K-003 | Rotating crew: day block then night block | COV (C03) | — | — |
+| K-004 | Crews with different phase and required monthly hours | COV (C04) | — | — |
+| K-005 | Handover half-shift days (6 h at block start/end) | COV (C05) | — | — |
+| K-006 | Overtime on a rostered day | PART (C06) | COV | — |
+| K-007 | Second shift on the same day (double shift) | PART (C07) | — | — |
+| K-008 | Work on a rest day | GAP (C08) | see K-030 (Friday work on a Sat–Thu pattern; payroll treatment G-42) | — |
+| K-009 | Shortfall: rostered hours not worked, not covered by leave | COV (C09) | — | COV |
+| K-010 | Annual leave within balance | PART (C10) | — | — |
+| K-011 | Annual leave beyond balance (taken > paid) | PART (C11) | — | — |
+| K-012 | Sick leave | PART (C12) | — | — |
+| K-013 | Personal allowance entered by hand | COV (C13) | — | — |
+| K-014 | Advance granted this month + instalment recovery | COV (C14) | — | N-E |
+| K-015 | Recovery of an older advance only (opening balance) | GAP (C15) | — | GAP (G-49) |
+| K-016 | One-off other deduction | N-E (C16) | — | — |
+| K-017 | Social security 7.5 % at ≥ 8 attendance days | COV (C17) | — | PART (G-48) |
+| K-018 | Paid in cash, not bank | PART (C18) | — | PART (no payment run) |
+| K-019 | Fingerprint and sheet disagree on a day | COV (C19) | — | N-E |
+| K-020 | Monthly (شهري) pay with Friday ratio | PART (C20) | — | N-E |
+| K-021 | Daily (يوميات) pay on fixed non-crew patterns | PART (C21) | — | — |
+| K-022 | Flat 8 h × every day pattern, no fingerprint at all | GAP (C22) | — | — |
+| K-023 | Zero hours all month, blank cells → net 0 | COV (C23) | — | COV |
+| K-024 | Zero hours with typed zeros → SS still deducted → negative net | COV (C24) | — | — |
+| K-025 | One person's special pay formula (rest day ×1.5 instead of ×1) | GAP (C25) | — | — |
+| K-026 | Conflicting source records for one day (sick and annual) | PART (C26) | — | — |
+| K-027 | SS threshold counts typed zeros and stops at day 30 (workbook quirk) | N-E (C27, workbook-only) | — | N-E (workbook-only) |
+| K-028 | Remaining-advance balance includes future instalments (workbook quirk) | N-E (C28, workbook-only) | — | PART (G-49) |
+| K-029 | Overtime decided by check-out time bands (19:00 ⇒ 2 h, 20:00 ⇒ 3 h; night 07:00/08:00) | — | PART (A25 edge, G-46) | — |
+| K-030 | Every Friday hour billed as "OT Holiday" | — | PART (G-40 workaround; payroll G-42) | — |
+| K-031 | Signed daily-sheet notation (6.3 = 6 h 30) and signed total differ from the consolidation (workbook-only) | — | N-E (G-47) | — |
+| K-032 | First/last appearance mid-month with no employment dates | — | PART (G-45) | PART (G-51) |
+| K-033 | Blank person-day with no reason (absent / not employed / missing entry) | — | COV (G-44 UX) | COV |
+| K-034 | Daily job code differs from the monthly category (HK billed as SV) | — | N-E (G-45) | — |
+| K-035 | Category/name text inconsistencies (case, trailing spaces) | — | PART | COV |
+| K-036 | Short partial day without a recorded reason | — | COV | — |
+| K-037 | Two rosters in one workbook disagree (SALARY pattern vs the SITE sheet) for the same person | — | — | N-E (workbook-only) |
+| K-038 | Manual OT money with no OT hours | — | — | PART (G-52) |
+| K-039 | SS-qualifying person with no registered SS wage (not enrolled, 0 deducted) | — | — | COV |
+| K-040 | Workbook formulas read another person's side-sheet row (workbook-only) | — | — | N-E (workbook-only) |
+| K-041 | Attendance type (نوع الدوام) blank for everyone | — | — | COV |
+| K-042 | Two people share one employee number | — | — | COV |
+| K-043 | Annual-leave pay computed but left out of gross (workbook-only) | — | — | N-E (workbook-only) |
+| K-044 | Personal 5-on/2-off pattern under all-or-prorate (paid-rest eligibility) | — | — | PART (G-53) |
 
 ## Device-behaviour situations (need REAL punches)
 
 Only exercisable with a real device export. Phosphate July is the only one; SYNTHETIC runs mark these N-E.
 
-| K-id | Situation | Phosphate 2026-07 | AMCO 2026-07 |
-|---|---|---|---|
-| K-101 | Missing IN or OUT punch (orphan / unpaired) | COV (run-01 T-6/T-7) | N-E |
-| K-102 | Reversed In/Out state on a pair | COV (run-01 E04/E39 corrections) | N-E |
-| K-103 | Unknown badge, mapped after import | COV (run-01 E-4; PD-723 since) | N-E |
-| K-104 | One badge read by two devices/readers | COV (fix-retest S3) | N-E |
-| K-105 | Span over 20 hours | COV (run-01 delta-6) | N-E |
-| K-106 | Clock times between quarter-hours (rounding) | COV (PD-697 exact seconds) | N-E |
+| K-id | Situation | Phosphate 2026-07 | AMCO 2026-07 | Tadamon 2026-07 |
+|---|---|---|---|---|
+| K-101 | Missing IN or OUT punch (orphan / unpaired) | COV (run-01 T-6/T-7) | N-E | N-E |
+| K-102 | Reversed In/Out state on a pair | COV (run-01 E04/E39 corrections) | N-E | N-E |
+| K-103 | Unknown badge, mapped after import | COV (run-01 E-4; PD-723 since) | N-E | N-E |
+| K-104 | One badge read by two devices/readers | COV (fix-retest S3) | N-E | N-E |
+| K-105 | Span over 20 hours | COV (run-01 delta-6) | N-E | N-E |
+| K-106 | Clock times between quarter-hours (rounding) | COV (PD-697 exact seconds) | N-E | N-E |
 
 ## Known but not yet seen in any workbook
 
 | K-id | Situation | Note |
 |---|---|---|
-| K-201 | Work on a public holiday | Phosphate July had none (column AO all 0). AMCO July: not the same thing — its `OT Holiday` rows are all Fridays (K-030); no public holiday in July. |
-| K-202 | Site allowance from the allowances sheet (`البدلات`) | Phosphate's sheet is wired but all zero. Tadamon also has `البدلات` and `SITE`. |
+| K-201 | Work on a public holiday | Phosphate July had none (column AO all 0). AMCO July: not the same thing — its `OT Holiday` rows are all Fridays (K-030); no public holiday in July. Tadamon July: none (N-E). |
+| K-202 | Site allowance from the allowances sheet (`البدلات`) | Phosphate's sheet is wired but all zero. Tadamon July: `البدلات` all zero and `SITE` column D holds job titles, not allowances (N-E). |

@@ -1,0 +1,268 @@
+{
+  "database": "tajwal_qa_tadamon_202607_r2",
+  "batch": {
+    "id": "01M4QPJQFJ1SB8467JS6T6EPHG",
+    "label": "TAD-JUL26-OPENING-R2",
+    "as_of": "2026-07-01",
+    "source": "customer",
+    "status": "posted"
+  },
+  "plans": [
+    {
+      "alias": "T03",
+      "person_id": "01M4QCJCZHBWB3VN3QQN0VV66D",
+      "source_ref": "TAD-JUL26-T03-ADV-OPEN",
+      "voucher_no": "QA-TAD-JUL26-T03-ADV-OPEN",
+      "channel": "bank",
+      "principal": "300.0000",
+      "installments_total": 6,
+      "installments_posted": 0,
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-07",
+          "amount": "50.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 2,
+          "due_period": "2026-08",
+          "amount": "50.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 3,
+          "due_period": "2026-09",
+          "amount": "50.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 4,
+          "due_period": "2026-10",
+          "amount": "50.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 5,
+          "due_period": "2026-11",
+          "amount": "50.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 6,
+          "due_period": "2026-12",
+          "amount": "50.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "T07",
+      "person_id": "01M4QCJZ2KYS5JWNVPME0GWZRQ",
+      "source_ref": "TAD-JUL26-T07-ADV-OPEN",
+      "voucher_no": "QA-TAD-JUL26-T07-ADV-OPEN",
+      "channel": "bank",
+      "principal": "600.0000",
+      "installments_total": 6,
+      "installments_posted": 0,
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-07",
+          "amount": "100.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 2,
+          "due_period": "2026-08",
+          "amount": "100.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 3,
+          "due_period": "2026-09",
+          "amount": "100.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 4,
+          "due_period": "2026-10",
+          "amount": "100.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 5,
+          "due_period": "2026-11",
+          "amount": "100.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 6,
+          "due_period": "2026-12",
+          "amount": "100.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "T09",
+      "person_id": "01M4QCK87C7GJ6PDQCKQVMEE2K",
+      "source_ref": "TAD-JUL26-T09-ADV-OPEN",
+      "voucher_no": "QA-TAD-JUL26-T09-ADV-OPEN",
+      "channel": "bank",
+      "principal": "750.0000",
+      "installments_total": 6,
+      "installments_posted": 0,
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-07",
+          "amount": "100.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 2,
+          "due_period": "2026-08",
+          "amount": "100.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 3,
+          "due_period": "2026-09",
+          "amount": "100.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 4,
+          "due_period": "2026-10",
+          "amount": "150.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 5,
+          "due_period": "2026-11",
+          "amount": "150.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 6,
+          "due_period": "2026-12",
+          "amount": "150.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "T36",
+      "person_id": "01M4QCQ2F41GQNYRS2PGCFYSXA",
+      "source_ref": "TAD-JUL26-T36-ADV-OPEN",
+      "voucher_no": "QA-TAD-JUL26-T36-ADV-OPEN",
+      "channel": "bank",
+      "principal": "1500.0000",
+      "installments_total": 6,
+      "installments_posted": 0,
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-07",
+          "amount": "250.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 2,
+          "due_period": "2026-08",
+          "amount": "250.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 3,
+          "due_period": "2026-09",
+          "amount": "250.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 4,
+          "due_period": "2026-10",
+          "amount": "250.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 5,
+          "due_period": "2026-11",
+          "amount": "250.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 6,
+          "due_period": "2026-12",
+          "amount": "250.0000",
+          "state": "scheduled"
+        }
+      ]
+    }
+  ],
+  "control_totals": [
+    {
+      "key": "advances_outstanding_total",
+      "value": "3150.0000",
+      "status": "match"
+    },
+    {
+      "key": "advances_total",
+      "value": "3150.0000",
+      "status": "match"
+    },
+    {
+      "key": "advances_withheld_total",
+      "value": "0.0000",
+      "status": "match"
+    },
+    {
+      "key": "hire_date_verified_count",
+      "value": "4.0000",
+      "status": "match"
+    },
+    {
+      "key": "in_flight_transfer_count",
+      "value": "0.0000",
+      "status": "match"
+    },
+    {
+      "key": "open_review_item_count",
+      "value": "0.0000",
+      "status": "match"
+    },
+    {
+      "key": "persons_in_batch_count",
+      "value": "4.0000",
+      "status": "match"
+    },
+    {
+      "key": "ss_registered_wage_total",
+      "value": "0.0000",
+      "status": "match"
+    },
+    {
+      "key": "suspense_held_total",
+      "value": "0.0000",
+      "status": "match"
+    },
+    {
+      "key": "withheld_unvouchered_total",
+      "value": "0.0000",
+      "status": "match"
+    }
+  ],
+  "conventions": {
+    "principal": "July recovery + Aug-Dec scheduled recoveries",
+    "installmentsPosted": 0,
+    "voucherNo": "Synthetic QA refs; source has no voucher IDs",
+    "channel": "bank UI default; source has no historic payout channel",
+    "hireDate": "Explicit user-authorized 2026-01-01 QA placeholder set through E-2; not client-confirmed",
+    "controlTotals": "QA-derived from plans, not independent customer totals"
+  }
+}

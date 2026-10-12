@@ -1,0 +1,1642 @@
+{
+  "database": "tajwal_qa_tadamon_202607_r2",
+  "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+  "bounds": [
+    {
+      "id": "01M4QTWDX89GSA9XMC9DDEFTWX",
+      "floor": null,
+      "source": "P-8 manual",
+      "ceiling": 3733,
+      "valid_to": null,
+      "confirmed": false,
+      "valid_from": "2026-01-01",
+      "employee_rate": 0.075,
+      "employer_rate": 0.1425,
+      "legal_entity_id": "00000000000000000000000000"
+    }
+  ],
+  "assessments": [
+    {
+      "alias": "T01",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 350,
+        "covered": false,
+        "trace_id": "01M4QVA4980JW8B1H5JDARJ4P9",
+        "person_id": "01M4QCJ3ZJ90AVW5AJ4M7FCQXD",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 31,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDMTFDF7M4ERNMCH6DNNW5"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9MNKQ551P6MN004CW90V"
+        ]
+      }
+    },
+    {
+      "alias": "T02",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 600,
+        "covered": false,
+        "trace_id": "01M4QVA4A23BVF2PZKTCV8MJT3",
+        "person_id": "01M4QCJ8HDG9WSA1CEVPKPKG47",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 26,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDN09RC98Y2HGK153FBD6B"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9MNKQ551P6MN004CW90V"
+        ]
+      }
+    },
+    {
+      "alias": "T03",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 600,
+        "covered": false,
+        "trace_id": "01M4QVA4AG9QJ8GEP0ZPPZVPAX",
+        "person_id": "01M4QCJCZHBWB3VN3QQN0VV66D",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 26,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDN5Z1PJJ2TA4C0VRR5PF8"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T04",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 500,
+        "covered": false,
+        "trace_id": "01M4QVA4ATVZRCNK9N83WQAANJ",
+        "person_id": "01M4QCJHDXHEJ5GA4A7TZ1MSZE",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 31,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDNBNTRJGTEHS1M4GN0MYR"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T05",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 450,
+        "covered": false,
+        "trace_id": "01M4QVA4B4VG3WD2T2TKY40H8H",
+        "person_id": "01M4QCJP0DHT1YG8M5JXR2A0CN",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 31,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDNHC3SNAD1Y3YGA3BKC9H"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T06",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 650,
+        "covered": false,
+        "trace_id": "01M4QVA4BHT01VH5DE8T56D2PJ",
+        "person_id": "01M4QCJTHV7SXANQEXSHGDST57",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 31,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDNQ2DJ1VP8CRF5M6SKCES"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T07",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 600,
+        "covered": false,
+        "trace_id": "01M4QVA4C1BJYPTFG4AFDS0ZVN",
+        "person_id": "01M4QCJZ2KYS5JWNVPME0GWZRQ",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 26,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDNWSQCC4B00Z43NSBJTM8"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T08",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 600,
+        "covered": false,
+        "trace_id": "01M4QVA4CKZRBE2D06DNPDN58M",
+        "person_id": "01M4QCK3M9Q4KGRJKRJC2KA7NC",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 31,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDP2HZ8S32JVR1FV11RS1V"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T09",
+      "ss_enrolled": true,
+      "registered_wage": "300.0000",
+      "assessment": {
+        "pot": 650,
+        "covered": true,
+        "trace_id": "01M4QVA4D3SC2JB7JWW8R3JHEG",
+        "person_id": "01M4QCK87C7GJ6PDQCKQVMEE2K",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "monthly_salaried",
+        "employee_share": 48.75,
+        "employer_share": 92.625,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 26,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": "01M4QVA43FB5EH4EAQ450WV25M",
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDP8AZX2TD434DZQ257YV4"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T10",
+      "ss_enrolled": true,
+      "registered_wage": "290.0000",
+      "assessment": {
+        "pot": 350,
+        "covered": true,
+        "trace_id": "01M4QVA4DP6G2KV8J6TJN67A3F",
+        "person_id": "01M4QCKCP6RM02E5Y10EBBNCFV",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "monthly_salaried",
+        "employee_share": 26.25,
+        "employer_share": 49.875,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 26,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": "01M4QVA43MND0KW1CDWECRQEQY",
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDQSZMJDYA7V2EBZVW59YD"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T11",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 450,
+        "covered": false,
+        "trace_id": "01M4QVA4E54XQ4H6TEYCQE0FDA",
+        "person_id": "01M4QCKH7W6837G5HF9DVK8471",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 31,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDQY4EEX1B64715BY7JNQ6"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T12",
+      "ss_enrolled": true,
+      "registered_wage": "290.0000",
+      "assessment": {
+        "pot": 450,
+        "covered": true,
+        "trace_id": "01M4QVA4ENBM2Z497TJRJKT1FC",
+        "person_id": "01M4QCKNVKM3FPJMHMQYS9G2YE",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "monthly_salaried",
+        "employee_share": 33.75,
+        "employer_share": 64.125,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 26,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": "01M4QVA4428DHTA0CS5A9MQPCG",
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDR3XAZVBERDNTHNDA05M7"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T13",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 650,
+        "covered": false,
+        "trace_id": "01M4QVA4F1DGCA7F3X3YDA3QV2",
+        "person_id": "01M4QCKTCCJ5HG757SBRHY13P8",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 0,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [],
+        "contributing_statement_ids": []
+      }
+    },
+    {
+      "alias": "T14",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 450,
+        "covered": false,
+        "trace_id": "01M4QVA4FC4F6K3SHJ9RG2VAZY",
+        "person_id": "01M4QCKYYACVYEB4D89MKPEJH7",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 31,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDRDSG8VWXNXZZYG1FT8YS"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T15",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 400,
+        "covered": false,
+        "trace_id": "01M4QVA4FVXGJFRD48HY9MZS63",
+        "person_id": "01M4QCM3G716N84Z88CVDBBY6N",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 31,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDRKGS8ATWX6GBFX371CZP"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T16",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 500,
+        "covered": false,
+        "trace_id": "01M4QVA4G6GZ520WS8Z9663WSF",
+        "person_id": "01M4QCM82451YP34M1FGWSV1Z5",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 31,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDRS96HD4Q91B8VNWRF6JP"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T17",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 450,
+        "covered": false,
+        "trace_id": "01M4QVA4GN79MX88Y3MHAQN45X",
+        "person_id": "01M4QCMCGR78Z4SX4THV3H1PAA",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 31,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDRZ2JVK77WW24EPK5EC07"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T18",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 550,
+        "covered": false,
+        "trace_id": "01M4QVA4H32HAQWEZCD8QBF987",
+        "person_id": "01M4QCMH1SJYXGY1T91B9MADJV",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 21,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDS4VGEA7XPQCFZHMZHND7"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T19",
+      "ss_enrolled": true,
+      "registered_wage": "350.0000",
+      "assessment": {
+        "pot": 600,
+        "covered": true,
+        "trace_id": "01M4QVA4HQW43AQFBDRPCNW095",
+        "person_id": "01M4QCMNK53SSFQM6X55Z7JJR3",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "monthly_salaried",
+        "employee_share": 45,
+        "employer_share": 85.5,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 26,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": "01M4QVA45FCME1ATKTS8JZY5MV",
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDS91Q5MDWJ7B278V74G96"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T20",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 450,
+        "covered": false,
+        "trace_id": "01M4QVA4J5JW44S7Z9XNWP4FF7",
+        "person_id": "01M4QCMT38XNCT2A2DZ30BYQS0",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 31,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDSD4HWAC5VZWW37TDBQWM"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T21",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 450,
+        "covered": false,
+        "trace_id": "01M4QVA4JGHYZ4709HZT5D5MZE",
+        "person_id": "01M4QCMYMDM59N4V4ZX4TWNR7Y",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 31,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDSJYEKR50XZV1QZ5YS38G"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T22",
+      "ss_enrolled": true,
+      "registered_wage": "300.0000",
+      "assessment": {
+        "pot": 450,
+        "covered": true,
+        "trace_id": "01M4QVA4K2FGZGDACZ2RKHG6BP",
+        "person_id": "01M4QCN373QZT72TE7MJ3J4SHR",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "monthly_salaried",
+        "employee_share": 33.75,
+        "employer_share": 64.125,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 26,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": "01M4QVA460Y1E7A2GNZ6J606AP",
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDSRRE09E7B0NBFQKYB7E9"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T23",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 450,
+        "covered": false,
+        "trace_id": "01M4QVA4KPSATN9MKA090KDK2W",
+        "person_id": "01M4QCN7MXJCNGMVMY9QQ7BR9P",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 31,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDSWYR3DYY79M1N1DPQY0Y"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T24",
+      "ss_enrolled": true,
+      "registered_wage": "1000.0000",
+      "assessment": {
+        "pot": 1300,
+        "covered": true,
+        "trace_id": "01M4QVA4M4FC0NX4JA8KYDJBQK",
+        "person_id": "01M4QCNC70T4Z6170XT0C6CMQ7",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "monthly_salaried",
+        "employee_share": 97.5,
+        "employer_share": 185.25,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 26,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": "01M4QVA46AEVS6VKMYA12ZY1EV",
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDT2JPRS2A98BMK0JDE6Y3"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T25",
+      "ss_enrolled": true,
+      "registered_wage": "500.0000",
+      "assessment": {
+        "pot": 650,
+        "covered": true,
+        "trace_id": "01M4QVA4MKK875N3CCJ8FMXAM3",
+        "person_id": "01M4QCNGRTKQAYT13ZSWSG499K",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "monthly_salaried",
+        "employee_share": 48.75,
+        "employer_share": 92.625,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 26,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": "01M4QVA46FACB2B1CGNAXBCB02",
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDT6RAZSQS6WAD3KDS0BP7"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T26",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 400,
+        "covered": false,
+        "trace_id": "01M4QVA4N4ZMZ3D8G6Z4R7S7BN",
+        "person_id": "01M4QCNN8BCDT2009ZPB3TD95C",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 31,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDTAYQ3RZHTX61CQDJTAJ1"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T27",
+      "ss_enrolled": true,
+      "registered_wage": "350.0000",
+      "assessment": {
+        "pot": 350,
+        "covered": true,
+        "trace_id": "01M4QVA4NN182KNCTX7AVSXQXJ",
+        "person_id": "01M4QCNSSR9AN3EYNMNHDX87NJ",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "monthly_salaried",
+        "employee_share": 26.25,
+        "employer_share": 49.875,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 26,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": "01M4QVA46SJAD67N69SJTC1KBB",
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDTGQ2MD6HDDSTMHC5N0G0"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T28",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 600,
+        "covered": false,
+        "trace_id": "01M4QVA4P4SYZ4QW0YYB3E7T2A",
+        "person_id": "01M4QCNYB9JWAVYEBCJ7JQASDW",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 31,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDTMXZGY3CS8H5DSVKS8MB"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T29",
+      "ss_enrolled": true,
+      "registered_wage": "1000.0000",
+      "assessment": {
+        "pot": 900,
+        "covered": true,
+        "trace_id": "01M4QVA4PMXX1Y882GG5JC5C2Q",
+        "person_id": "01M4QCP2VWDH03XTXC7AHRAP4J",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "monthly_salaried",
+        "employee_share": 67.5,
+        "employer_share": 128.25,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 26,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": "01M4QVA473TYGM1S805QQA90WX",
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDTTPBTRS3TNKDJHJK5GN0"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T30",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 450,
+        "covered": false,
+        "trace_id": "01M4QVA4Q1MCJG2748SGMZ51XB",
+        "person_id": "01M4QCP7CJPQRW8CMNN5RFXNXC",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 31,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDTYW5AFCY63CHGSHB8K2M"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T31",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 400,
+        "covered": false,
+        "trace_id": "01M4QVA4QJRP443N1GNWK1MZHW",
+        "person_id": "01M4QCPBXDP9AS4871BG9TCGAP",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 26,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDV4HB4Y9KY0969QAP592C"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T32",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 600,
+        "covered": false,
+        "trace_id": "01M4QVA4R0ZHJ6ZTR9VDV38PHK",
+        "person_id": "01M4QCPGEZKWFYJGKKA1KVT14B",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 31,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDVA875N41QCND0EG2QDKC"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T33",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 600,
+        "covered": false,
+        "trace_id": "01M4QVA4RFCK7J6MH3DHW4WHTZ",
+        "person_id": "01M4QCPMV9P8830ENPW1EBAH6T",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 31,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDVFZHHMP4AMREEHSJVK2M"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T34",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 600,
+        "covered": false,
+        "trace_id": "01M4QVA4RZKBD44TTGYT5XV6T1",
+        "person_id": "01M4QCPSCJF9EHP3VP4KF4P11E",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 31,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDVNRESF2C70D9DXV28173"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T35",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 450,
+        "covered": false,
+        "trace_id": "01M4QVA4SB8PYW5XVMN9FYRZKA",
+        "person_id": "01M4QCPXYJE3MNXHJ192W35GT2",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 31,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDVVJVTAYFFVP066DJ1VRH"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    },
+    {
+      "alias": "T36",
+      "ss_enrolled": false,
+      "registered_wage": "0.0000",
+      "assessment": {
+        "pot": 1000,
+        "covered": false,
+        "trace_id": "01M4QVA4STE5X9SJCDRXFC3D7C",
+        "person_id": "01M4QCQ2F41GQNYRS2PGCFYSXA",
+        "year_month": "2026-07",
+        "override_id": null,
+        "pot_warning": "none",
+        "coverage_basis": "not_enrolled",
+        "employee_share": 0,
+        "employer_share": 0,
+        "payroll_run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+        "aggregated_days": 26,
+        "ceiling_applied": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "employment_types": [
+          "شهري"
+        ],
+        "posting_payslip_id": null,
+        "warning_reason_code_id": null,
+        "warning_acknowledged_at": null,
+        "warning_acknowledged_by": null,
+        "contributing_contract_ids": [
+          "01M4QDW1CCWSHHTCN9EBC135WZ"
+        ],
+        "contributing_statement_ids": [
+          "01M4QN9VVGT3X1NZHPV9PSCB85"
+        ]
+      }
+    }
+  ],
+  "advances": [
+    {
+      "alias": "T03",
+      "plan": {
+        "id": "01M4QPJS1N2KP0DRT49CEAZVCW",
+        "days": null,
+        "kind": "advance_plan",
+        "note": "CONVENTION: principal equals July recovery plus Aug-Dec scheduled recoveries from reference/employees.json. Voucher key and bank channel are QA-only placeholders because the source has no voucher/channel for older advances.",
+        "amount": 300,
+        "status": "posted",
+        "batch_id": "01M4QPJQFJ1SB8467JS6T6EPHG",
+        "hire_date": null,
+        "person_id": "01M4QCJCZHBWB3VN3QQN0VV66D",
+        "posted_at": "2026-10-12T09:55:34.88386+00:00",
+        "ss_number": null,
+        "voided_at": null,
+        "voided_by": null,
+        "entered_at": "2026-10-12T09:22:44.932401+00:00",
+        "entered_by": "6ed67fe3897c497ba5bdb8ccfd",
+        "expires_on": null,
+        "held_since": null,
+        "posted_ref": {
+          "advance_id": "01M4QRKZBJSKB9483VH0PADT7Z",
+          "installment_count": 6
+        },
+        "source_ref": "TAD-JUL26-T03-ADV-OPEN",
+        "voucher_no": "QA-TAD-JUL26-T03-ADV-OPEN",
+        "review_kind": null,
+        "ss_enrolled": null,
+        "verified_at": "2026-10-12T09:22:55.107833+00:00",
+        "verified_by": "1c180ed42d873195aa3da1b65a",
+        "voucher_date": null,
+        "leave_type_id": null,
+        "transfer_kind": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "transfer_to_ref": null,
+        "ss_enrolled_from": null,
+        "transfer_seconds": null,
+        "disbursed_channel": "bank",
+        "transfer_from_ref": null,
+        "installments_total": 6,
+        "review_subject_ref": null,
+        "hold_reason_code_id": null,
+        "installments_posted": 0,
+        "void_reason_code_id": null,
+        "contract_year_anchor": null,
+        "superseded_by_plan_id": null,
+        "employment_contract_id": null
+      },
+      "installments": [
+        {
+          "state": "scheduled",
+          "amount": 50,
+          "plan_id": "01M4QPJS1N2KP0DRT49CEAZVCW",
+          "sequence": 1,
+          "due_period": "2026-07",
+          "posted_reference": null
+        },
+        {
+          "state": "scheduled",
+          "amount": 50,
+          "plan_id": "01M4QPJS1N2KP0DRT49CEAZVCW",
+          "sequence": 2,
+          "due_period": "2026-08",
+          "posted_reference": null
+        },
+        {
+          "state": "scheduled",
+          "amount": 50,
+          "plan_id": "01M4QPJS1N2KP0DRT49CEAZVCW",
+          "sequence": 3,
+          "due_period": "2026-09",
+          "posted_reference": null
+        },
+        {
+          "state": "scheduled",
+          "amount": 50,
+          "plan_id": "01M4QPJS1N2KP0DRT49CEAZVCW",
+          "sequence": 4,
+          "due_period": "2026-10",
+          "posted_reference": null
+        },
+        {
+          "state": "scheduled",
+          "amount": 50,
+          "plan_id": "01M4QPJS1N2KP0DRT49CEAZVCW",
+          "sequence": 5,
+          "due_period": "2026-11",
+          "posted_reference": null
+        },
+        {
+          "state": "scheduled",
+          "amount": 50,
+          "plan_id": "01M4QPJS1N2KP0DRT49CEAZVCW",
+          "sequence": 6,
+          "due_period": "2026-12",
+          "posted_reference": null
+        }
+      ],
+      "payroll_recovery_lines": []
+    },
+    {
+      "alias": "T07",
+      "plan": {
+        "id": "01M4QPQZEDZYR0S4SRSV3JM4ZY",
+        "days": null,
+        "kind": "advance_plan",
+        "note": "CONVENTION: principal equals July recovery plus Aug-Dec scheduled recoveries from reference/employees.json. Voucher key and bank channel are QA-only placeholders because the source has no voucher/channel for older advances.",
+        "amount": 600,
+        "status": "posted",
+        "batch_id": "01M4QPJQFJ1SB8467JS6T6EPHG",
+        "hire_date": null,
+        "person_id": "01M4QCJZ2KYS5JWNVPME0GWZRQ",
+        "posted_at": "2026-10-12T09:55:34.88386+00:00",
+        "ss_number": null,
+        "voided_at": null,
+        "voided_by": null,
+        "entered_at": "2026-10-12T09:22:48.902792+00:00",
+        "entered_by": "6ed67fe3897c497ba5bdb8ccfd",
+        "expires_on": null,
+        "held_since": null,
+        "posted_ref": {
+          "advance_id": "01M4QRKZBYY84JXTT1CCABTCCA",
+          "installment_count": 6
+        },
+        "source_ref": "TAD-JUL26-T07-ADV-OPEN",
+        "voucher_no": "QA-TAD-JUL26-T07-ADV-OPEN",
+        "review_kind": null,
+        "ss_enrolled": null,
+        "verified_at": "2026-10-12T09:22:56.442164+00:00",
+        "verified_by": "1c180ed42d873195aa3da1b65a",
+        "voucher_date": null,
+        "leave_type_id": null,
+        "transfer_kind": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "transfer_to_ref": null,
+        "ss_enrolled_from": null,
+        "transfer_seconds": null,
+        "disbursed_channel": "bank",
+        "transfer_from_ref": null,
+        "installments_total": 6,
+        "review_subject_ref": null,
+        "hold_reason_code_id": null,
+        "installments_posted": 0,
+        "void_reason_code_id": null,
+        "contract_year_anchor": null,
+        "superseded_by_plan_id": null,
+        "employment_contract_id": null
+      },
+      "installments": [
+        {
+          "state": "scheduled",
+          "amount": 100,
+          "plan_id": "01M4QPQZEDZYR0S4SRSV3JM4ZY",
+          "sequence": 1,
+          "due_period": "2026-07",
+          "posted_reference": null
+        },
+        {
+          "state": "scheduled",
+          "amount": 100,
+          "plan_id": "01M4QPQZEDZYR0S4SRSV3JM4ZY",
+          "sequence": 2,
+          "due_period": "2026-08",
+          "posted_reference": null
+        },
+        {
+          "state": "scheduled",
+          "amount": 100,
+          "plan_id": "01M4QPQZEDZYR0S4SRSV3JM4ZY",
+          "sequence": 3,
+          "due_period": "2026-09",
+          "posted_reference": null
+        },
+        {
+          "state": "scheduled",
+          "amount": 100,
+          "plan_id": "01M4QPQZEDZYR0S4SRSV3JM4ZY",
+          "sequence": 4,
+          "due_period": "2026-10",
+          "posted_reference": null
+        },
+        {
+          "state": "scheduled",
+          "amount": 100,
+          "plan_id": "01M4QPQZEDZYR0S4SRSV3JM4ZY",
+          "sequence": 5,
+          "due_period": "2026-11",
+          "posted_reference": null
+        },
+        {
+          "state": "scheduled",
+          "amount": 100,
+          "plan_id": "01M4QPQZEDZYR0S4SRSV3JM4ZY",
+          "sequence": 6,
+          "due_period": "2026-12",
+          "posted_reference": null
+        }
+      ],
+      "payroll_recovery_lines": []
+    },
+    {
+      "alias": "T09",
+      "plan": {
+        "id": "01M4QPR11Y56RBEG5HHJE91Y0Y",
+        "days": null,
+        "kind": "advance_plan",
+        "note": "CONVENTION: principal equals July recovery plus Aug-Dec scheduled recoveries from reference/employees.json. Voucher key and bank channel are QA-only placeholders because the source has no voucher/channel for older advances.",
+        "amount": 750,
+        "status": "posted",
+        "batch_id": "01M4QPJQFJ1SB8467JS6T6EPHG",
+        "hire_date": null,
+        "person_id": "01M4QCK87C7GJ6PDQCKQVMEE2K",
+        "posted_at": "2026-10-12T09:55:34.88386+00:00",
+        "ss_number": null,
+        "voided_at": null,
+        "voided_by": null,
+        "entered_at": "2026-10-12T09:22:52.021013+00:00",
+        "entered_by": "6ed67fe3897c497ba5bdb8ccfd",
+        "expires_on": null,
+        "held_since": null,
+        "posted_ref": {
+          "advance_id": "01M4QRKZC8BGSN69NQ7HST5NHJ",
+          "installment_count": 6
+        },
+        "source_ref": "TAD-JUL26-T09-ADV-OPEN",
+        "voucher_no": "QA-TAD-JUL26-T09-ADV-OPEN",
+        "review_kind": null,
+        "ss_enrolled": null,
+        "verified_at": "2026-10-12T09:22:57.838362+00:00",
+        "verified_by": "1c180ed42d873195aa3da1b65a",
+        "voucher_date": null,
+        "leave_type_id": null,
+        "transfer_kind": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "transfer_to_ref": null,
+        "ss_enrolled_from": null,
+        "transfer_seconds": null,
+        "disbursed_channel": "bank",
+        "transfer_from_ref": null,
+        "installments_total": 6,
+        "review_subject_ref": null,
+        "hold_reason_code_id": null,
+        "installments_posted": 0,
+        "void_reason_code_id": null,
+        "contract_year_anchor": null,
+        "superseded_by_plan_id": null,
+        "employment_contract_id": null
+      },
+      "installments": [
+        {
+          "state": "scheduled",
+          "amount": 100,
+          "plan_id": "01M4QPR11Y56RBEG5HHJE91Y0Y",
+          "sequence": 1,
+          "due_period": "2026-07",
+          "posted_reference": null
+        },
+        {
+          "state": "scheduled",
+          "amount": 100,
+          "plan_id": "01M4QPR11Y56RBEG5HHJE91Y0Y",
+          "sequence": 2,
+          "due_period": "2026-08",
+          "posted_reference": null
+        },
+        {
+          "state": "scheduled",
+          "amount": 100,
+          "plan_id": "01M4QPR11Y56RBEG5HHJE91Y0Y",
+          "sequence": 3,
+          "due_period": "2026-09",
+          "posted_reference": null
+        },
+        {
+          "state": "scheduled",
+          "amount": 150,
+          "plan_id": "01M4QPR11Y56RBEG5HHJE91Y0Y",
+          "sequence": 4,
+          "due_period": "2026-10",
+          "posted_reference": null
+        },
+        {
+          "state": "scheduled",
+          "amount": 150,
+          "plan_id": "01M4QPR11Y56RBEG5HHJE91Y0Y",
+          "sequence": 5,
+          "due_period": "2026-11",
+          "posted_reference": null
+        },
+        {
+          "state": "scheduled",
+          "amount": 150,
+          "plan_id": "01M4QPR11Y56RBEG5HHJE91Y0Y",
+          "sequence": 6,
+          "due_period": "2026-12",
+          "posted_reference": null
+        }
+      ],
+      "payroll_recovery_lines": []
+    },
+    {
+      "alias": "T36",
+      "plan": {
+        "id": "01M4QPR42SCXJ4SG70D371VVQ1",
+        "days": null,
+        "kind": "advance_plan",
+        "note": "CONVENTION: principal equals July recovery plus Aug-Dec scheduled recoveries from reference/employees.json. Voucher key and bank channel are QA-only placeholders because the source has no voucher/channel for older advances.",
+        "amount": 1500,
+        "status": "posted",
+        "batch_id": "01M4QPJQFJ1SB8467JS6T6EPHG",
+        "hire_date": null,
+        "person_id": "01M4QCQ2F41GQNYRS2PGCFYSXA",
+        "posted_at": "2026-10-12T09:55:34.88386+00:00",
+        "ss_number": null,
+        "voided_at": null,
+        "voided_by": null,
+        "entered_at": "2026-10-12T09:22:53.652485+00:00",
+        "entered_by": "6ed67fe3897c497ba5bdb8ccfd",
+        "expires_on": null,
+        "held_since": null,
+        "posted_ref": {
+          "advance_id": "01M4QRKZCJJ3QA6F4W2FPSYV7C",
+          "installment_count": 6
+        },
+        "source_ref": "TAD-JUL26-T36-ADV-OPEN",
+        "voucher_no": "QA-TAD-JUL26-T36-ADV-OPEN",
+        "review_kind": null,
+        "ss_enrolled": null,
+        "verified_at": "2026-10-12T09:22:59.255869+00:00",
+        "verified_by": "1c180ed42d873195aa3da1b65a",
+        "voucher_date": null,
+        "leave_type_id": null,
+        "transfer_kind": null,
+        "legal_entity_id": "00000000000000000000000000",
+        "transfer_to_ref": null,
+        "ss_enrolled_from": null,
+        "transfer_seconds": null,
+        "disbursed_channel": "bank",
+        "transfer_from_ref": null,
+        "installments_total": 6,
+        "review_subject_ref": null,
+        "hold_reason_code_id": null,
+        "installments_posted": 0,
+        "void_reason_code_id": null,
+        "contract_year_anchor": null,
+        "superseded_by_plan_id": null,
+        "employment_contract_id": null
+      },
+      "installments": [
+        {
+          "state": "scheduled",
+          "amount": 250,
+          "plan_id": "01M4QPR42SCXJ4SG70D371VVQ1",
+          "sequence": 1,
+          "due_period": "2026-07",
+          "posted_reference": null
+        },
+        {
+          "state": "scheduled",
+          "amount": 250,
+          "plan_id": "01M4QPR42SCXJ4SG70D371VVQ1",
+          "sequence": 2,
+          "due_period": "2026-08",
+          "posted_reference": null
+        },
+        {
+          "state": "scheduled",
+          "amount": 250,
+          "plan_id": "01M4QPR42SCXJ4SG70D371VVQ1",
+          "sequence": 3,
+          "due_period": "2026-09",
+          "posted_reference": null
+        },
+        {
+          "state": "scheduled",
+          "amount": 250,
+          "plan_id": "01M4QPR42SCXJ4SG70D371VVQ1",
+          "sequence": 4,
+          "due_period": "2026-10",
+          "posted_reference": null
+        },
+        {
+          "state": "scheduled",
+          "amount": 250,
+          "plan_id": "01M4QPR42SCXJ4SG70D371VVQ1",
+          "sequence": 5,
+          "due_period": "2026-11",
+          "posted_reference": null
+        },
+        {
+          "state": "scheduled",
+          "amount": 250,
+          "plan_id": "01M4QPR42SCXJ4SG70D371VVQ1",
+          "sequence": 6,
+          "due_period": "2026-12",
+          "posted_reference": null
+        }
+      ],
+      "payroll_recovery_lines": []
+    }
+  ]
+}

@@ -5,4 +5,4 @@
 - **Punches:** **SYNTHETIC** — no device export from the client (owner, 11 Oct 2026). Generate from the daily hours with `qa/coverage/tools/` and save under `punches/`, file name containing `SYNTHETIC`.
 - **Client / site / period:** to fill in from the workbook during the reference step.
 - **Notes:** Same family as Phosphate. Check `البدلات`/`SITE` for site allowances (K-202).
-- **Status:** NOT STARTED.
+- **Status:** DONE — [run-01](runs/2026-10-12-run-01/REPORT.md) (12 Oct 2026). Client = شركة مناجم الفوسفات الأردنية, site تضامن (FR-ATT-13); payroll only.

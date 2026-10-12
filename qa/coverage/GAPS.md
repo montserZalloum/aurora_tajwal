@@ -2,7 +2,7 @@
 
 This is the cross-client list of every gap, defect, missing feature, client input and owner ruling found by Tajwal coverage testing. Each gap appears **once**, whatever client or month found it. A client-month run cites these G-ids and does not create its own copies. A new gap gets the next free G-number. When a later run sees the gap again, add that run to **Affects** and **Source**.
 
-Built 11 Oct 2026 from the Phosphate July 2026 runs: run-01, fix-retest, oc-s2, run-02 prep and the E20 July replay. AMCO July 2026 run-01 (11 Oct) added G-40…G-47. Fix status comes from `docs/phases/DECISIONS.md` (PD-681…PD-723) and `git log main`.
+Built 11 Oct 2026 from the Phosphate July 2026 runs: run-01, fix-retest, oc-s2, run-02 prep and the E20 July replay. AMCO July 2026 run-01 (11 Oct) added G-40…G-47. Tadamon July 2026 run-01 (12 Oct) added G-48…G-53. Fix status comes from `docs/phases/DECISIONS.md` (PD-681…PD-723) and `git log main`.
 
 **Status legend**
 
@@ -25,7 +25,7 @@ Run short names: **run-01** = `2026-07/phosphate/runs/2026-10-04-run-01/` · **f
 
 | G-id | Title | Class | Severity | Status | Affects | Source |
 |---|---|---|---|---|---|---|
-| G-01 | E-9 opening-balance post returned 500; system reason code MIG-OPENING-POST was missing | product | blocks case (C15) | FIXED (PD-695/696, verified in fix-retest R1 S5) | 2026-07/phosphate | run-01 F-01 (N-7) |
+| G-01 | E-9 opening-balance post returned 500; system reason code MIG-OPENING-POST was missing | product | blocks case (C15) | FIXED (PD-695/696, verified in fix-retest R1 S5; path re-used in Tadamon run-01) | 2026-07/phosphate, 2026-07/tadamon | run-01 F-01 (N-7); tadamon run-01 delta 3 |
 | G-02 | Sheets could be signed while attendance decisions were still unresolved; no pre-sign readiness gate | missing-feature | wrong money (C08, C20, C22, C25) | FIXED (PD-681–685, PD-701–705, verified in fix-retest R3/R4 S1 and oc-s2 S2) | 2026-07/phosphate | run-01 F-02 (N-1); fix-retest S1 |
 | G-03 | T-2 kept a returned-internal out-of-roster cell locked | product | blocks case (C08 row) | FIXED-UNVERIFIED (PD-684) | 2026-07/phosphate | run-01 F-03 (N-2) |
 | G-04 | Badge mapping was device-only, so one badge could not pair across two readers | product | wrong money (E18, C06/C07) | FIXED (PD-686–688, verified in fix-retest R1/R2 S3 and R2 S8) | 2026-07/phosphate | run-01 F-04 (N-3) |
@@ -52,7 +52,7 @@ Run short names: **run-01** = `2026-07/phosphate/runs/2026-10-04-run-01/` · **f
 | G-25 | Sign/readiness drain and settlement assembly were slow (assembly stalled for more than 600 s) | product | UX | FIXED-UNVERIFIED (PD-713) | 2026-07/phosphate | PD-713 row ("Run-01 open items", lane oc-perf); originating run file not found |
 | G-26 | `pnpm -C api build` failed with TS6059 because api/src imported db/seed | product | blocks case (QA build) | FIXED (commit a455ba4c, verified in prep checklist item A) | 2026-07/phosphate | fix-retest R2/R3 build notes; prep A |
 | G-27 | The first P-2 attempt returned 500 / SQLSTATE 40P01 (deadlock); the retry succeeded | product | blocks case (transient) | OPEN (unverified) | 2026-07/phosphate | run-01 F-06 (N-8) |
-| G-28 | Income-tax brackets are missing from the seed | seed-data | cosmetic (no tax lines by ruling) in Phosphate; **blocks P-2** in AMCO (active income-tax rule + no brackets halts every slip `tax_brackets_empty`) | OWNER-RULING (R-INCOME-TAX: income tax is out of scope) | 2026-07/phosphate, 2026-07/amco | run-01 F-08; prep dry P-2; amco run-01 delta 3 |
+| G-28 | Income-tax brackets are missing from the seed | seed-data | cosmetic (no tax lines by ruling) in Phosphate; **blocks P-2** in AMCO (active income-tax rule + no brackets halts every slip `tax_brackets_empty`) | OWNER-RULING (R-INCOME-TAX: income tax is out of scope) | 2026-07/phosphate, 2026-07/amco, 2026-07/tadamon | run-01 F-08; prep dry P-2; amco run-01 delta 3; tadamon run-01 (labelled Jordan-2026 workaround again) |
 | G-29 | The p0 seed has no `data_scope` rows, so staff scopes are granted by hand in A-13 | seed-data | blocks case (setup) | OPEN (labelled workaround; no ruling found) | 2026-07/phosphate, 2026-07/amco | prep setup step 3; amco run-01 stage 1 |
 | G-30 | C-1 on E20's 14 July: approval returned 200, but a later C-1 read still showed approval pending | product (uncertain) | UX | OPEN (unreviewed) | 2026-07/phosphate | e20 "Attendance and sheet decisions" |
 | G-31 | Typed-vs-punch day differences have no explanation (E04, E05, E12, E18; 262.28 JOD) | client-input | wrong money | CLIENT-INPUT | 2026-07/phosphate | run-01 F-11 |
@@ -72,6 +72,12 @@ Run short names: **run-01** = `2026-07/phosphate/runs/2026-10-04-run-01/` · **f
 | G-45 | AMCO pay model and rates, SS data, hire/leave dates, sale rates per title/class, A27 SV days, legal name, client-rep contact | client-input | blocks money | CLIENT-INPUT (CONVENTION 300 JOD monthly / 1.0000 JOD/h in use) | 2026-07/amco | amco run-01 needs-register C-1…C-6 |
 | G-46 | OT on a day ending before 19:00 (A25 4 Jul, 9 h): checkout bands give 9 + 0, the 8-hour roster threshold and the system give 8 + 1 (= workbook) | owner_ruling_needed | wrong hours (edge) | OPEN | 2026-07/amco | amco run-01 calc OR-AMCO-OT-THRESHOLD |
 | G-47 | Invoice basis: signed daily sheets 12,484.9 h vs the workbook 12,485.5 h (س61) | owner_ruling_needed | invoice total | OPEN | 2026-07/amco | amco run-01 reference AMCO-PAPER-04 |
+| G-48 | P-2 assesses social security on earned pay, not the person's registered SS wage: `ss_assessment.pot` = salary (T09 650 vs `person.ss_registered_wage` 300), and no divergence warning is raised (PRD §1820 `pot := person.ss_registered_wage`; §1842 warning with reason) | product | wrong money (Tadamon 8 of 9 SS lines; e.g. T09 +26.25, T24 +22.50) | OPEN | 2026-07/tadamon | tadamon run-01 delta 4; orchestrator read-back on `tajwal_qa_tadamon_202607_r2_snap_final` |
+| G-49 | An advance instalment is bound to the payslip line of a HALTED run (even a halted slip); the completed recompute then skips it as already posted, so the recovery is lost | product | wrong money (Tadamon July recoveries 500 JOD: T03 50, T07 100, T09 100, T36 250) | OPEN | 2026-07/tadamon | tadamon run-01 delta 4; `advance_installment.posted_payslip_line_id` → run 01M4QRMN… (halted) vs completed 01M4QVA3… |
+| G-50 | A fresh (p0) world has SS enrolment but no effective SS wage bound: P-2 halts every enrolled slip (BR-9d) until P-8 gets a bound row | seed-data | blocks P-2 (Tadamon 9 slips) | OPEN (QA setup: enter bounds on P-8 before the first P-2, labelled) | 2026-07/tadamon | tadamon run-01 delta 3/4 |
+| G-51 | Tadamon client inputs: client/legal entity and per-person site, hire/leave dates, registered SS wages for 26 blank-BJ people, unique employee numbers (T06/T27 share 9), attendance type (AU blank), official 2026 SS bounds, whether the client is billed | client-input | blocks money | CLIENT-INPUT (CONVENTIONS in run needs-register) | 2026-07/tadamon | tadamon run-01 needs-register N-01…N-16 |
+| G-52 | Manual OT money without hours (T02 25, T20 25, T26 87, T28 25 JOD): an OT line, a one-off earning, or an error? | owner_ruling_needed | wrong money (162 JOD) | OPEN | 2026-07/tadamon | tadamon run-01 OR-01 / K-038 |
+| G-53 | Paid rest for a personal 5-on/2-off pattern (T18 BB 210 h) under all-or-prorate; the system showed 248 h basic quantity vs 210 h (amount equal) | owner_ruling_needed | quantity display / possible money | OPEN | 2026-07/tadamon | tadamon run-01 OR-02 / K-044 |
 
 ## Notes per gap
 

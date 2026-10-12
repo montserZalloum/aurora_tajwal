@@ -1,0 +1,25 @@
+{
+  "database": "tajwal_qa_tadamon_202607",
+  "inbox": {
+    "returned": [],
+    "pending": [
+      {
+        "client": "شركة مناجم الفوسفات الأردنية",
+        "site": "تضامن",
+        "department": "تضامن",
+        "date": "01/07/2026",
+        "workers": "34 / 340.0",
+        "submitted": "سامي العبادي",
+        "station": "رئيس القسم",
+        "waiting": "١ دقيقة",
+        "flags": "—",
+        "delegate": "—",
+        "open": "عرض الكشف"
+      }
+    ],
+    "returnedCount": 0,
+    "pendingCount": 1
+  },
+  "readback": "2026-07-01\tsupervisor_signed\tU-121\tat_station\tرئيس القسم\tsubmit\tU-121",
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-tadamon/qa/coverage/2026-07/tadamon/runs/2026-10-12-run-01/sql/1791790890162-stage1-first-sheet-route-readback.txt"
+}

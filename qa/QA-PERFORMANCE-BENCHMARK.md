@@ -188,3 +188,34 @@ The metrics script found no prefixed evidence files (`evidence` = 0) because the
 the run folder holds the screenshots, traces (local only) and data files. Delta 1's commands per case (84) came from the
 attempt that later had to be redone: one sequencing error (rules activated after client-final) cost a full redo. Briefs for a
 client with billing rules must order **work package → rule set/profile → contracts → import → sheets** from the start.
+
+### N. Tadamon July 2026 coverage run — r2 delta 2 (12 Oct 2026, synthetic punches)
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts | Selector calls in run scripts | Shared actions used | Evidence (screenshots / traces / data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---:|---:|---:|---|---:|---:|---|---:|---:|---|
+| TAD-UI delta 2 (`lanes-tadamon/ui/out-d2`) | relay; shared actions | unavailable (`result.json` absent) | unavailable | 346 | 74 | 6 created / 4 edited (event data) | 0 | 4 shared action files touched; 0 action references discovered by the `stage1` filename prefix | 34 / 0 / 30 | 30 | 12 | 74 non-zero command events are raw relay telemetry, not a count of failed business cases. T-7 zero-row suspicion was reclassified as harness and fixed; no product defect filed at this checkpoint. |
+
+The delta-2 lane metrics are [`delta2-lane-metrics.json`](coverage/2026-07/tadamon/runs/2026-10-12-run-01/data/delta2-lane-metrics.json). Model and wall time are unavailable because `out-d2` has no `result.json`. The `stage1` prefix yields 64 run-folder artifacts (34 screenshots and 30 data files); the lane script name filter finds no stage-prefixed run scripts, so its action-reference count is 0. Delta 3 later resolved the hire-date input, posted the advances, and completed the single r2 P-2.
+
+### O. Tadamon July 2026 coverage run — r2 delta 3 final (12 Oct 2026)
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts | Selector calls in run scripts | Shared actions used | Evidence (screenshots / traces / data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---:|---:|---:|---|---:|---:|---|---:|---:|---|
+| TAD-UI delta 3 (`lanes-tadamon/ui/out-d3`) | relay; shared actions | unavailable (`result.json` absent) | unavailable | 77 | 9 | 2 created / 0 stage1 files in run folder | 0 | 0 references found by the stage1 run-script scan | 35 / 0 / 36 | 30 | 3 | 9 nonzero command events are raw relay telemetry, not failed business cases; no new shared actions changed and no product defect was filed. |
+
+The final lane metrics are [`stage1-lane-metrics.json`](coverage/2026-07/tadamon/runs/2026-10-12-run-01/data/stage1-lane-metrics.json). `out-d3` has no `result.json`, so model and wall time are unavailable. The metrics scan found 71 stage-prefixed artifacts and no stage-prefixed run-folder scripts or SQL files; the authorized E-2 action calls and other business actions are documented in the journey log and evidence rather than discovered from those run-script names. P-2 was run once and the stack was stopped after the computed snapshot.
+
+### P. Tadamon July 2026 coverage run — whole programme (orchestrator, 12 Oct 2026)
+
+All lanes Codex `gpt-6-luna` / `max` (owner's instruction for this run). Wall times from the relay `result.json` files (written after the lane rows above).
+
+| Lane | Wall (min) | Outcome |
+|---|---:|---|
+| TAD-MERGE (main + AMCO branch, 6 conflicts in shared actions) | 21 | merge 759fb550; tools/e2e + app typecheck green |
+| TAD-REF (salary-family reader, cases, expected, synthetic punches) | 44 | 36 people, 900/900 formulas, 164 SIs, K-037…K-044 |
+| TAD-UI stage 0 (stack + merged-action smokes) | 21 | 7 PASS (2 after harness fixes), rest N/A on p0 |
+| TAD-UI delta 1 (world → import → sheets → P-2) | 134 | P-2 halted 35/36 — **our input** (BR-6a rest proration left on) |
+| TAD-UI delta 2 (redo from `_snap_world` with Tadamon pay rules) | 76 | stopped at E-9 (no hire date) |
+| TAD-UI delta 3 (hire dates, advances, P-2) | 36 | 27 computed, 9 halted (no SS bound) |
+| TAD-UI delta 4 (P-8 bound, recompute, compare) | 30 | 36/36 computed; G-48, G-49 product (orchestrator-verified) |
+| **Total** | **362** | 2 avoidable rounds (delta 1 input, delta 3 prerequisite) → PROMPT.md lessons 15–18 |

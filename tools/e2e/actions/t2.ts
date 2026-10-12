@@ -263,6 +263,7 @@ type ReadinessResult = {
   ready: boolean
   date: string
   blockers: ReadinessBlocker[]
+  signControlPresent: boolean
   signDisabled: boolean
   signReason: string
   panelBlockerCount: number
@@ -340,8 +341,20 @@ export async function readDailySheetReadiness(page: ActionPage, input: DailyShee
       hrefs: [...item.querySelectorAll('a[href]')].map((link) => link.getAttribute('href') ?? ''),
     })))
     const sign = page.getByTestId('t2-sign-off')
-    const signDisabled = await sign.isDisabled()
-    const signReason = (await sign.getAttribute('title')) ?? ''
+    const signControlPresent = (await sign.count()) > 0
+    let signDisabled = true
+    let signReason = ''
+    if (signControlPresent) {
+      signDisabled = await sign.isDisabled()
+      signReason = (await sign.getAttribute('title')) ?? ''
+    } else {
+      const completedApproval = page.getByTestId('t2-completed-approval')
+      const statusText = (await page.getByTestId('t2-status').innerText().catch(() => '')).trim()
+      if (!await completedApproval.isVisible().catch(() => false) || !statusText.includes('مقفل')) {
+        throw new ProductError('UI_FEEDBACK_MISMATCH', 'T-2 readiness showed neither a sign control nor the completed, locked-sheet state.')
+      }
+      signReason = 'approval_completed'
+    }
     for (const blocker of response.body.blockers) {
       const displayedDay = blocker.day.split('-').reverse().join('/')
       const matchingRow = panelRows.find((row) => normalizeBlockerText(row.text).includes(normalizeBlockerText(blocker.employee.display_name))
@@ -354,7 +367,7 @@ export async function readDailySheetReadiness(page: ActionPage, input: DailyShee
         throw new ProductError('UI_FEEDBACK_MISMATCH', `T-2 readiness panel omitted the resolution link for ${blocker.kind}.`)
       }
     }
-    if (!response.body.ready && (!signDisabled || !signReason.includes('التوقيع متوقف'))) {
+    if (!response.body.ready && (!signControlPresent || !signDisabled || !signReason.includes('التوقيع متوقف'))) {
       throw new ProductError('UI_FEEDBACK_MISMATCH', 'T-2 showed readiness blockers without disabling sign and exposing its reason.')
     }
     return {
@@ -367,6 +380,7 @@ export async function readDailySheetReadiness(page: ActionPage, input: DailyShee
         description: blocker.description,
         resolution: blocker.resolution,
       })),
+      signControlPresent,
       signDisabled,
       signReason,
       panelBlockerCount: panelRows.length,

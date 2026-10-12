@@ -114,6 +114,23 @@ Each item cost real time in [the AMCO run](2026-07/amco/runs/2026-10-11-run-01/R
 13. Re-count the verdicts against the table before writing the summary (the first draft had wrong counts).
 14. When the workbook has no pay data, state up front that money is CONVENTION and that the run compares hours, so nobody files money differences.
 
+## Mistakes from Tadamon July 2026 run-01 (do not repeat)
+
+From [the Tadamon run](2026-07/tadamon/runs/2026-10-12-run-01/REPORT.md). Both cost a full redo or a recompute.
+
+15. **Every pay rule the attendance type inherits must be set for the client before the import**, not only the pay model. Tadamon's
+    `all_or_prorate` was right, but the inherited BR-6a rest proration (`nominal_day_hours = 8`) stayed on, so 10-hour patterns
+    (260/310 h > 8 × 31) halted 35 of 36 slips (`roster_exceeds_nominal`). The hand-reviewed corpus unit for the client
+    (`tools/corpus/units/<NN>-<client>.py`, its `_templates`/rules) says which rules the client uses — read it in the reference step and
+    brief the rule list (pay model, rest proration, holiday allowance, nominal day, OT) explicitly.
+16. **All statutory prerequisites before the first P-2:** tax brackets (G-28) **and an effective SS wage bound on P-8** (G-50), and hire
+    dates for anyone with an E-9 opening balance (E-9 refuses without one). A P-2 that halts is not harmless: it binds advance instalments
+    to the halted run's lines and the recompute loses them (G-49). Read the readiness checks, then run P-2 once.
+17. **A lane's "omitted"/"missing" claim needs the orchestrator's read-back** before it becomes a G-id: the G-49 lane text said the instalments
+    stayed scheduled; the DB showed them posted to the halted run. Write the verified cause into the gap.
+18. **Workbook-only quirks are N-E (workbook-only), not COV** (wrong-person formula links, annual pay dropped from gross, a second roster
+    sheet that disagrees); a source where every amount is zero (allowances) is N-E, not COV.
+
 ## Finish
 
 In the same change as the run folder:

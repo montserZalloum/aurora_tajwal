@@ -1,5 +1,6 @@
 {
   "client": "amco",
+  "workbook_timestamp": "2026-10-11T10:19:42Z",
   "business_timezone": "Asia/Amman",
   "synthetic_start_times": {
     "day": "09:00",

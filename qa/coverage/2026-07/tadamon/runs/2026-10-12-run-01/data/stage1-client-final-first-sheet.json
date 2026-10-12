@@ -1,0 +1,68 @@
+{
+  "database": "tajwal_qa_tadamon_202607",
+  "hrActor": "U-133/HR",
+  "clientActor": "qa-tadamon-clientrep/client representative",
+  "hrApproval": {
+    "status": 200,
+    "json": {
+      "subject": {
+        "kind": "daily_sheet",
+        "ref": "01M4QGRR7QE4X6M0ZGDT1RCTNN",
+        "status": "at_station",
+        "current_station_id": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "moved_to_station": {
+        "id": "01M4QCJ243FHH0XNJSDZMEG0S8",
+        "legal_entity_id": "00000000000000000000000000",
+        "chain_id": "01M4QCJ240NCBHM0EQ5M08T7WX",
+        "sequence": 4,
+        "role_id": "80af3617fe8dc98f10a5348526",
+        "is_external": true,
+        "allows_dual": false,
+        "rotating": false,
+        "turnaround_sla_hours": 24,
+        "escalates_to_role_id": null,
+        "station_kind": "client_rep",
+        "holds_subject": true,
+        "required": true,
+        "gates": [
+          "payroll",
+          "invoice"
+        ]
+      },
+      "dual_progress": null
+    },
+    "url": "http://localhost:4743/api/approvals/01M4QCJ2423V66R1ZA60AJ1Q16/act",
+    "method": "POST"
+  },
+  "clientRows": {
+    "period": "2026-07-01",
+    "kind": "daily",
+    "rows": [
+      {
+        "key": "01M4QGRR7QE4X6M0ZGDT1RCTNN",
+        "text": "كشف 01/07/2026 العمال / الساعات: 34 / 340.0 المحطة: ممثل العميل مشرف الموقع ← رئيس القسم ← الموارد البشرية ← ممثل العميل بانتظار منذ ٠ دقيقة اعتماد الكشف إرجاع مع سبب سجل الاعتماد صفوف العاملين — 34",
+        "hasApprove": true,
+        "hasReject": true
+      }
+    ],
+    "count": 1
+  },
+  "clientApproval": {
+    "status": 200,
+    "json": {
+      "subject": {
+        "kind": "daily_sheet",
+        "ref": "01M4QGRR7QE4X6M0ZGDT1RCTNN",
+        "status": "completed",
+        "current_station_id": null
+      },
+      "moved_to_station": null,
+      "dual_progress": null
+    },
+    "url": "http://localhost:4743/api/approvals/01M4QCJ243FHH0XNJSDZMEG0S8/act",
+    "method": "POST"
+  },
+  "readback": "2026-07-01\tsupervisor_signed\tU-121\tf\t\tcompleted\tapprove\tqa-tadamon-clientrep",
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-tadamon/qa/coverage/2026-07/tadamon/runs/2026-10-12-run-01/sql/1791790947320-stage1-client-final-first-sheet-readback.txt"
+}

@@ -5,10 +5,10 @@ import type{ActionOptions,ActionPage}from'./types.js'
 export async function inspectMappingScope(page:ActionPage,_input:object={},opts:ActionOptions={}):Promise<{openSightingCount:number;siteScopeDefault:boolean;deviceScopeOption:string;deviceScopeExplicit:boolean}> {
  const run=async()=>{
   const pending=page.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname.endsWith('/identity/unresolved-badges'),{timeout:opts.config?.timeoutMs??30_000})
+   .then(async response=>({status:response.status(),queue:await response.json()}))
   await gotoScreen(page,'E-4',{}, {config:opts.config})
-  const response=await pending
-  if(response.status()!==200)throw new ProductError('API_NON_2XX',`E-4 queue HTTP ${response.status()}`)
-  const queue=await response.json()
+  const {status,queue}=await pending
+  if(status!==200)throw new ProductError('API_NON_2XX',`E-4 queue HTTP ${status}`)
   const open=(queue.rows??[]).filter((row:any)=>row.status==='open')
   if(!open.length)throw new HarnessError('CONFIGURATION','E-4 scope inspection needs one open badge sighting.')
   const row=page.locator(`[data-row-key="${open[0].id}"]`)
@@ -33,10 +33,10 @@ export async function inspectMappingScope(page:ActionPage,_input:object={},opts:
 export async function mapUnknownBadge(page:ActionPage,input:{deviceSerial:string;rawBadge:string;punchCount:number;personAlias:string;personJobNumber?:string;validFrom:string;scope?:'site'|'device'},opts:ActionOptions={}):Promise<{status:number;sightingId:string;rawBadge:string;personAlias:string;personJobNumber:string|null;scope:'site'|'device';siteScopeDefault:boolean;deviceScopeOption:string;reprocess:unknown;visibleSuccess:string}> {
  const run=async()=>{
   const p=page.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname.endsWith('/identity/unresolved-badges'),{timeout:30000})
+   .then(async response=>({status:response.status(),queue:await response.json()}))
   await gotoScreen(page,'E-4',{badge:input.rawBadge,device:input.deviceSerial}, {config:opts.config})
-  const response=await p
-  if(response.status()!==200)throw new ProductError('API_NON_2XX',`E-4 queue HTTP ${response.status()}`)
-  const queue=await response.json()
+  const {status,queue}=await p
+  if(status!==200)throw new ProductError('API_NON_2XX',`E-4 queue HTTP ${status}`)
   const sightings=(queue.rows??[]).filter((x:any)=>x.device_serial===input.deviceSerial&&x.raw_badge===input.rawBadge&&x.punch_count===input.punchCount&&x.status==='open')
   if(sightings.length!==1)throw new HarnessError(sightings.length?'SELECTOR_AMBIGUOUS':'SELECTOR_NOT_FOUND',`E-4 expected one open sighting for ${input.rawBadge} at ${input.punchCount} punches; found ${sightings.length}.`)
   const sighting=sightings[0]

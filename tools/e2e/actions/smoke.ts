@@ -81,8 +81,13 @@ const config = loadConfig()
 if (!config.expectedDb?.startsWith('tajwal_qa_')) throw new HarnessError('CONFIGURATION', 'Action smoke requires a guarded tajwal_qa_* database.')
 const health = await fetch(`${config.appUrl}/api/health`)
 if (!health.ok || health.headers.get('x-qa-upstream-port') !== String(config.apiPort)) throw new HarnessError('CONFIGURATION', 'QA app proxy is not connected to the configured API.')
+if (only === 'p8-wage-bounds') {
+  const { runP8WageBoundsSmoke } = await import('./smoke-p8.js')
+  await runP8WageBoundsSmoke(config)
+  process.exit(0)
+}
 const approvalRoutingTokens = new Set(['a1', 'a2', 'a13', 'a14', 'n1', 't2', 't2-manual', 't2-u4-refusal', 't2-route-probe', 't16', 'c1', 'p11', 'p2', 'b1', 'b2', 't8'])
-const fixRetestActionTokens = new Set(['a7-read', 'e9-read', 'p5-read', 'p12-readiness', 't2-readiness-links', 't2-grid-cell', 't2-immutable', 't2-manual-immutable', 't16-inbox-read', 'e4-map-scope', 'e4-map-raw-badge', 't7-queue-overview', 't7-paired-fails-closed', 't7-deep-link'])
+const fixRetestActionTokens = new Set(['a7-read', 'e9-read', 'e9-installment-schedule', 'p5-read', 'p12-readiness', 't2-readiness-links', 't2-grid-cell', 't2-immutable', 't2-manual-immutable', 't16-inbox-read', 'e4-map-scope', 'e4-map-raw-badge', 't7-queue-overview', 't7-paired-fails-closed', 't7-deep-link'])
 const ocS2ActionTokens = new Set(['t2-out-of-roster', 't16-returned-segment-edit'])
 if (only && ocS2ActionTokens.has(only)) {
   const { runOcS2ActionSmoke } = await import('./smoke-oc-s2.js')
@@ -96,7 +101,7 @@ if (only === 'b2-cancel-draft') {
 }
 if (only && fixRetestActionTokens.has(only)) {
   const { runFixRetestActionSmoke } = await import('./smoke-fix-retest.js')
-  await runFixRetestActionSmoke(only as 'a7-read' | 'e9-read' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 'e4-map-raw-badge' | 't7-queue-overview' | 't7-paired-fails-closed' | 't7-deep-link')
+  await runFixRetestActionSmoke(only as 'a7-read' | 'e9-read' | 'e9-installment-schedule' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 'e4-map-raw-badge' | 't7-queue-overview' | 't7-paired-fails-closed' | 't7-deep-link')
   process.exit(0)
 }
 if (only && approvalRoutingTokens.has(only)) {
@@ -1414,7 +1419,7 @@ const cases: Record<string, () => Promise<void>> = {
     }
     if (!forkId) {
       const sourceName = readonlyQuery(`SELECT name FROM rule_set WHERE id='${sourceRuleSetId}'`, { name: 'amco-a9-source-name', config }).result.trim()
-      const created = await a9.forkRuleSet(page, { ruleSet: sourceName }, { config, evidence: 'shot', evidenceKey: 'amco-a9-rule-set-fork' })
+      const created = await a9.forkRuleSet(page, { ruleSet: sourceName, ruleSetId: sourceRuleSetId }, { config, evidence: 'shot', evidenceKey: 'amco-a9-rule-set-fork' })
       if (created.status < 200 || created.status >= 300) throw new Error(`A-9 fork smoke returned HTTP ${created.status}`)
       forkId = readonlyQuery(
         `SELECT id FROM rule_set WHERE kind='system' AND status='draft' AND forked_from_id='${sourceRuleSetId}' ORDER BY created_at DESC LIMIT 1`,
@@ -1435,6 +1440,9 @@ const cases: Record<string, () => Promise<void>> = {
     const owner = await createContext(browser, { config, userId: 'U-140' })
     try {
       const page = await loginAs(owner, 'U-140', config)
+      const dryRun = await a9.dryRun(page, { ruleSet: ruleSetId, ruleSetId, period: '2026-07' }, { config })
+      if (dryRun.status < 200 || dryRun.status >= 300) throw new Error(`A-9 activation-preview smoke dry-run returned HTTP ${dryRun.status}`)
+      await a9.runCompleteness(page, { ruleSetId }, { config })
       const preview = await a9.previewActivation(page, {
         ruleSet: ruleSetId, ruleSetId, effectiveFrom: '2026-07-01', reason: 'A-9 preview smoke; no activation is confirmed',
       }, { config, evidence: 'shot', evidenceKey: 'amco-a9-activation-preview-smoke' })
@@ -1499,13 +1507,18 @@ const cases: Record<string, () => Promise<void>> = {
     if (!existsSync(ruleSetPath)) throw new HarnessError('CONFIGURATION', 'A-10 scalar-array refusal smoke requires the A-9 fork smoke output.')
     const fork = JSON.parse(readFileSync(ruleSetPath, 'utf8')) as { id?: string; ruleSetId?: string }
     const ruleSetId = String(fork.id ?? fork.ruleSetId ?? '')
-    const contractCode = requiredSmokeEnv('TAJWAL_E2E_A10_CONTRACT_CODE')
-    const notes = 'AMCO-UI stage 2 scalar-array UI refusal smoke'
+    if (!ruleSetId) throw new HarnessError('CONFIGURATION', 'A-10 scalar-array refusal smoke could not identify its draft rule set.')
+    const site = JSON.parse(readonlyQuery(
+      `SELECT json_build_object('id',id,'name',name_ar)::text FROM site WHERE name_ar='تضامن' ORDER BY id LIMIT 1`,
+      { name: 'tadamon-a10-array-site-fixture', config },
+    ).result.trim()) as { id: string; name: string }
+    if (!site.id) throw new HarnessError('CONFIGURATION', 'A-10 scalar-array refusal smoke needs the Tadamon site fixture.')
+    const notes = 'Tadamon A-10 primitive-array refusal smoke'
     const priorCount = Number(readonlyQuery(
       `SELECT count(*) FROM rule WHERE rule_set_id='${ruleSetId}' AND kind='classification_source' AND notes='${notes}' AND archived_at IS NULL`,
-      { name: 'amco-a10-weekday-refusal-precheck', config },
+      { name: 'tadamon-a10-array-refusal-precheck', config },
     ).result.trim())
-    if (priorCount) throw new Error('The scalar-array refusal probe unexpectedly persisted a rule on a prior attempt.')
+    if (priorCount) throw new HarnessError('CONFIGURATION', 'The A-10 scalar-array refusal smoke found a persisted rule from a prior attempt.')
     let refusal: ProductError | undefined
     try {
       await a10.createRule(page, {
@@ -1513,34 +1526,35 @@ const cases: Record<string, () => Promise<void>> = {
         template: 'default · v3',
         ruleSetId,
         priority: 30,
-        targeting: { attribute: 'commercial_contract', operator: 'eq', value: contractCode },
+        targeting: { attribute: 'site', operator: 'eq', value: site.id },
         parameters: {
           enabled: true,
-          source: 'checkout_threshold',
+          source: 'roster_comparison',
           standard_day_hours: '10',
-          checkout_bands: [{ at: '19:00', ot_hours: '2' }, { at: '20:00', ot_hours: '3' }],
-          night_bands: [{ from: '20:00', to: '07:00', ot_hours: '2' }, { from: '20:00', to: '08:00', ot_hours: '3' }],
-          regular_hours: '8',
           calendar_base: 'roster_comparison',
           date_overrides: [],
           partial_hour_unit: '0.1',
           time_parsing: 'hh:mm',
-          weekday_as_holiday: [5],
+          weekday_as_holiday: [],
         },
         notes,
-      }, { config, evidence: 'shot', evidenceKey: 'amco-a10-weekday-array-refusal' })
+      }, { config, evidence: 'shot', evidenceKey: 'tadamon-a10-weekday-array-refusal' })
     } catch (error) {
       if (!(error instanceof ProductError) || error.kind !== 'API_NON_2XX') throw error
       refusal = error
     }
-    if (!refusal || !refusal.status || refusal.status < 400) throw new Error('A-10 accepted the scalar-array probe; expected the API schema refusal to be visible.')
+    const payload = refusal?.payload as { details?: { fields?: Array<{ path?: string; code?: string; message_en?: string }> } } | undefined
+    const rejectedFields = (payload?.details?.fields ?? []).map((field) => ({ path: field.path, code: field.code, message_en: field.message_en }))
+    if (!refusal || refusal.status !== 422 || !rejectedFields.some((field) => field.path === 'parameters.weekday_as_holiday' && field.code === 'invalid_type')) {
+      throw new Error(`A-10 did not expose the scalar-array type refusal through the UI: ${JSON.stringify({ status: refusal?.status, rejectedFields })}`)
+    }
     const formValue = await page.locator('[name="parameters.weekday_as_holiday"]').inputValue().catch(() => '')
     const persisted = Number(readonlyQuery(
       `SELECT count(*) FROM rule WHERE rule_set_id='${ruleSetId}' AND kind='classification_source' AND notes='${notes}' AND archived_at IS NULL`,
-      { name: 'amco-a10-weekday-refusal-readback', config },
+      { name: 'tadamon-a10-array-refusal-readback', config },
     ).result.trim())
-    if (persisted !== 0) throw new Error(`A-10 refusal probe unexpectedly persisted ${persisted} rule(s).`)
-    const evidence = { actor: 'U-104', action: 'a10.createRule expected refusal', ruleSetId, contractCode, inputValue: formValue, status: refusal.status, payload: refusal.payload, persistedRules: persisted, classification: 'product' }
+    if (formValue !== '[]' || persisted !== 0) throw new Error(`A-10 refusal evidence mismatch: ${JSON.stringify({ formValue, persisted })}`)
+    const evidence = { actor: 'U-104', action: 'a10.createRule expected refusal', ruleSetId, site, inputValue: formValue, status: refusal.status, rejectedFields, persistedRules: persisted, classification: 'product' }
     writeFileSync(path.join(config.runDir, 'data/a10-weekday-scalar-array-ui-refusal.json'), `${JSON.stringify(evidence, null, 2)}\n`, { mode: 0o600 })
   },
   a12: async () => {
@@ -1652,7 +1666,7 @@ const cases: Record<string, () => Promise<void>> = {
       `SELECT json_build_object('id', oa.id, 'scope_kind', oa.scope_kind, 'scope_ref', oa.scope_ref,
                 'from_date', oa.from_date::text, 'to_date', oa.to_date::text,
                 'hours_ceiling', oa.hours_ceiling::text, 'status', oa.status,
-                'department_code', d.code, 'site_code', s.code,
+                'department_id', d.id, 'site_id', s.id,
                 'requested_by_login', requester.login, 'authorised_by_login', authoriser.login,
                 'has_document', oa.document_key IS NOT NULL)
          FROM overtime_authorization oa
@@ -1700,7 +1714,7 @@ const cases: Record<string, () => Promise<void>> = {
     const readbackRaw = readonlyQuery(
       `SELECT json_build_object('id', oa.id, 'scope_kind', oa.scope_kind, 'from_date', oa.from_date::text,
                 'to_date', oa.to_date::text, 'hours_ceiling', oa.hours_ceiling::text, 'status', oa.status,
-                'department_code', d.code, 'site_code', s.code,
+                'department_id', d.id, 'site_id', s.id,
                 'requested_by_login', requester.login, 'authorised_by_login', authoriser.login,
                 'has_document', oa.document_key IS NOT NULL)
          FROM overtime_authorization oa
