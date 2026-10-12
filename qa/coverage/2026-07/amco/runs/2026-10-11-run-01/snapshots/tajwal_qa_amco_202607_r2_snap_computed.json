@@ -1,0 +1,7 @@
+{
+  "snapshot": "tajwal_qa_amco_202607_r2_snap_computed",
+  "stage": "computed",
+  "source_database": "tajwal_qa_amco_202607_r2",
+  "git_rev": "1edb58dafa29bcbbebea9e5001f1f5ffb290e24b",
+  "created_at_utc": "2026-10-11T15:26:23.002295+00:00"
+}

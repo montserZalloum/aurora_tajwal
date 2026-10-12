@@ -1,0 +1,1230 @@
+{
+  "database": "tajwal_qa_amco_202607_r2",
+  "rows": [
+    {
+      "profile": "GOLDEN",
+      "set_id": "d67d9a35c3bb6f7757a9fa69e8",
+      "rule_id": "52d7e45ef1638f450fb6f8b3ef",
+      "kind": "billing_ot",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "scope_level": 3,
+      "template_id": "f4e09dd5483bcab180046d8799",
+      "template_code": "default",
+      "template_version": 2,
+      "template_schema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "required": [
+          "enabled",
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "enum": [
+              "from_classification",
+              "by_checkout_time"
+            ],
+            "type": "string",
+            "default": "from_classification"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "parameters": {
+        "source": "from_classification",
+        "enabled": true
+      },
+      "notes": null
+    },
+    {
+      "profile": "GOLDEN",
+      "set_id": "d67d9a35c3bb6f7757a9fa69e8",
+      "rule_id": "2e25eaa43a823595b3b5c7736b",
+      "kind": "classification_source",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "scope_level": 3,
+      "template_id": "9f1c3d8f518f66ac196f2813c6",
+      "template_code": "default",
+      "template_version": 3,
+      "template_schema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "required": [
+          "enabled",
+          "source",
+          "standard_day_hours",
+          "checkout_bands",
+          "night_bands",
+          "regular_hours",
+          "calendar_base",
+          "date_overrides",
+          "partial_hour_unit",
+          "time_parsing",
+          "weekday_as_holiday"
+        ],
+        "properties": {
+          "source": {
+            "enum": [
+              "roster_comparison",
+              "checkout_threshold",
+              "calendar"
+            ],
+            "type": "string",
+            "default": "roster_comparison"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "night_bands": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "from",
+                "to",
+                "ot_hours"
+              ],
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "from": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "ot_hours": {
+                  "type": "string",
+                  "pattern": "^\\d+(\\.\\d{1,4})?$"
+                }
+              },
+              "additionalProperties": false
+            },
+            "default": []
+          },
+          "time_parsing": {
+            "type": "string",
+            "const": "hh:mm",
+            "default": "hh:mm"
+          },
+          "calendar_base": {
+            "enum": [
+              "roster_comparison",
+              "flat"
+            ],
+            "type": "string",
+            "default": "roster_comparison"
+          },
+          "regular_hours": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d+(\\.\\d{1,4})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "checkout_bands": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "at",
+                "ot_hours"
+              ],
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "ot_hours": {
+                  "type": "string",
+                  "pattern": "^\\d+(\\.\\d{1,4})?$"
+                }
+              },
+              "additionalProperties": false
+            },
+            "default": []
+          },
+          "date_overrides": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "date",
+                "hour_class"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "hour_class": {
+                  "enum": [
+                    "overtime_holiday",
+                    "overtime",
+                    "regular"
+                  ],
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "default": []
+          },
+          "partial_hour_unit": {
+            "type": "string",
+            "default": "0.1",
+            "pattern": "^\\d+(\\.\\d{1,4})?$"
+          },
+          "standard_day_hours": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d+(\\.\\d{1,4})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "weekday_as_holiday": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "maximum": 7,
+              "minimum": 1
+            },
+            "default": []
+          }
+        },
+        "additionalProperties": false
+      },
+      "parameters": {
+        "source": "roster_comparison",
+        "enabled": true,
+        "night_bands": [],
+        "time_parsing": "hh:mm",
+        "calendar_base": "roster_comparison",
+        "regular_hours": null,
+        "checkout_bands": [],
+        "date_overrides": [],
+        "partial_hour_unit": "0.1",
+        "standard_day_hours": null,
+        "weekday_as_holiday": []
+      },
+      "notes": null
+    },
+    {
+      "profile": "MAINT",
+      "set_id": "ec2e75169f212117d9a8ef5686",
+      "rule_id": "f3d4f476f0e2305252c36a9d2d",
+      "kind": "billing_ot",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "scope_level": 3,
+      "template_id": "f4e09dd5483bcab180046d8799",
+      "template_code": "default",
+      "template_version": 2,
+      "template_schema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "required": [
+          "enabled",
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "enum": [
+              "from_classification",
+              "by_checkout_time"
+            ],
+            "type": "string",
+            "default": "from_classification"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "parameters": {
+        "source": "from_classification",
+        "enabled": true
+      },
+      "notes": null
+    },
+    {
+      "profile": "MAINT",
+      "set_id": "ec2e75169f212117d9a8ef5686",
+      "rule_id": "046afd32ffe193802acff82884",
+      "kind": "classification_source",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "scope_level": 3,
+      "template_id": "9f1c3d8f518f66ac196f2813c6",
+      "template_code": "default",
+      "template_version": 3,
+      "template_schema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "required": [
+          "enabled",
+          "source",
+          "standard_day_hours",
+          "checkout_bands",
+          "night_bands",
+          "regular_hours",
+          "calendar_base",
+          "date_overrides",
+          "partial_hour_unit",
+          "time_parsing",
+          "weekday_as_holiday"
+        ],
+        "properties": {
+          "source": {
+            "enum": [
+              "roster_comparison",
+              "checkout_threshold",
+              "calendar"
+            ],
+            "type": "string",
+            "default": "roster_comparison"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "night_bands": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "from",
+                "to",
+                "ot_hours"
+              ],
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "from": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "ot_hours": {
+                  "type": "string",
+                  "pattern": "^\\d+(\\.\\d{1,4})?$"
+                }
+              },
+              "additionalProperties": false
+            },
+            "default": []
+          },
+          "time_parsing": {
+            "type": "string",
+            "const": "hh:mm",
+            "default": "hh:mm"
+          },
+          "calendar_base": {
+            "enum": [
+              "roster_comparison",
+              "flat"
+            ],
+            "type": "string",
+            "default": "roster_comparison"
+          },
+          "regular_hours": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d+(\\.\\d{1,4})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "checkout_bands": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "at",
+                "ot_hours"
+              ],
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "ot_hours": {
+                  "type": "string",
+                  "pattern": "^\\d+(\\.\\d{1,4})?$"
+                }
+              },
+              "additionalProperties": false
+            },
+            "default": []
+          },
+          "date_overrides": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "date",
+                "hour_class"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "hour_class": {
+                  "enum": [
+                    "overtime_holiday",
+                    "overtime",
+                    "regular"
+                  ],
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "default": []
+          },
+          "partial_hour_unit": {
+            "type": "string",
+            "default": "0.1",
+            "pattern": "^\\d+(\\.\\d{1,4})?$"
+          },
+          "standard_day_hours": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d+(\\.\\d{1,4})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "weekday_as_holiday": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "maximum": 7,
+              "minimum": 1
+            },
+            "default": []
+          }
+        },
+        "additionalProperties": false
+      },
+      "parameters": {
+        "source": "roster_comparison",
+        "enabled": true,
+        "night_bands": [],
+        "time_parsing": "hh:mm",
+        "calendar_base": "roster_comparison",
+        "regular_hours": null,
+        "checkout_bands": [],
+        "date_overrides": [],
+        "partial_hour_unit": "0.1",
+        "standard_day_hours": null,
+        "weekday_as_holiday": []
+      },
+      "notes": null
+    },
+    {
+      "profile": "PHOSPHATE",
+      "set_id": "b7d7f850109012822f26ef0535",
+      "rule_id": "e85e38f92202801f65b3cdf064",
+      "kind": "billing_ot",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "scope_level": 3,
+      "template_id": "f4e09dd5483bcab180046d8799",
+      "template_code": "default",
+      "template_version": 2,
+      "template_schema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "required": [
+          "enabled",
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "enum": [
+              "from_classification",
+              "by_checkout_time"
+            ],
+            "type": "string",
+            "default": "from_classification"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "parameters": {
+        "source": "from_classification",
+        "enabled": true
+      },
+      "notes": null
+    },
+    {
+      "profile": "PHOSPHATE",
+      "set_id": "b7d7f850109012822f26ef0535",
+      "rule_id": "85fd334deeccb3cd8c045b97e2",
+      "kind": "classification_source",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "scope_level": 3,
+      "template_id": "9f1c3d8f518f66ac196f2813c6",
+      "template_code": "default",
+      "template_version": 3,
+      "template_schema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "required": [
+          "enabled",
+          "source",
+          "standard_day_hours",
+          "checkout_bands",
+          "night_bands",
+          "regular_hours",
+          "calendar_base",
+          "date_overrides",
+          "partial_hour_unit",
+          "time_parsing",
+          "weekday_as_holiday"
+        ],
+        "properties": {
+          "source": {
+            "enum": [
+              "roster_comparison",
+              "checkout_threshold",
+              "calendar"
+            ],
+            "type": "string",
+            "default": "roster_comparison"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "night_bands": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "from",
+                "to",
+                "ot_hours"
+              ],
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "from": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "ot_hours": {
+                  "type": "string",
+                  "pattern": "^\\d+(\\.\\d{1,4})?$"
+                }
+              },
+              "additionalProperties": false
+            },
+            "default": []
+          },
+          "time_parsing": {
+            "type": "string",
+            "const": "hh:mm",
+            "default": "hh:mm"
+          },
+          "calendar_base": {
+            "enum": [
+              "roster_comparison",
+              "flat"
+            ],
+            "type": "string",
+            "default": "roster_comparison"
+          },
+          "regular_hours": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d+(\\.\\d{1,4})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "checkout_bands": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "at",
+                "ot_hours"
+              ],
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "ot_hours": {
+                  "type": "string",
+                  "pattern": "^\\d+(\\.\\d{1,4})?$"
+                }
+              },
+              "additionalProperties": false
+            },
+            "default": []
+          },
+          "date_overrides": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "date",
+                "hour_class"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "hour_class": {
+                  "enum": [
+                    "overtime_holiday",
+                    "overtime",
+                    "regular"
+                  ],
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "default": []
+          },
+          "partial_hour_unit": {
+            "type": "string",
+            "default": "0.1",
+            "pattern": "^\\d+(\\.\\d{1,4})?$"
+          },
+          "standard_day_hours": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d+(\\.\\d{1,4})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "weekday_as_holiday": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "maximum": 7,
+              "minimum": 1
+            },
+            "default": []
+          }
+        },
+        "additionalProperties": false
+      },
+      "parameters": {
+        "source": "roster_comparison",
+        "enabled": true,
+        "night_bands": [],
+        "time_parsing": "hh:mm",
+        "calendar_base": "roster_comparison",
+        "regular_hours": null,
+        "checkout_bands": [],
+        "date_overrides": [],
+        "partial_hour_unit": "0.1",
+        "standard_day_hours": null,
+        "weekday_as_holiday": []
+      },
+      "notes": null
+    },
+    {
+      "profile": "PHOSPHATE-K2A5SR",
+      "set_id": "01M4NNJ42GJGHA3C8Z1MH3T37Y",
+      "rule_id": "01M4NNJ42WZ6SQHQ12XFPXKQRN",
+      "kind": "billing_ot",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "scope_level": 3,
+      "template_id": "f4e09dd5483bcab180046d8799",
+      "template_code": "default",
+      "template_version": 2,
+      "template_schema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "required": [
+          "enabled",
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "enum": [
+              "from_classification",
+              "by_checkout_time"
+            ],
+            "type": "string",
+            "default": "from_classification"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "parameters": {
+        "source": "from_classification",
+        "enabled": true
+      },
+      "notes": null
+    },
+    {
+      "profile": "PHOSPHATE-K2A5SR",
+      "set_id": "01M4NNJ42GJGHA3C8Z1MH3T37Y",
+      "rule_id": "01M4NNJ42SNMVK3D8MVJS4HXS3",
+      "kind": "classification_source",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "scope_level": 3,
+      "template_id": "9f1c3d8f518f66ac196f2813c6",
+      "template_code": "default",
+      "template_version": 3,
+      "template_schema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "required": [
+          "enabled",
+          "source",
+          "standard_day_hours",
+          "checkout_bands",
+          "night_bands",
+          "regular_hours",
+          "calendar_base",
+          "date_overrides",
+          "partial_hour_unit",
+          "time_parsing",
+          "weekday_as_holiday"
+        ],
+        "properties": {
+          "source": {
+            "enum": [
+              "roster_comparison",
+              "checkout_threshold",
+              "calendar"
+            ],
+            "type": "string",
+            "default": "roster_comparison"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "night_bands": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "from",
+                "to",
+                "ot_hours"
+              ],
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "from": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "ot_hours": {
+                  "type": "string",
+                  "pattern": "^\\d+(\\.\\d{1,4})?$"
+                }
+              },
+              "additionalProperties": false
+            },
+            "default": []
+          },
+          "time_parsing": {
+            "type": "string",
+            "const": "hh:mm",
+            "default": "hh:mm"
+          },
+          "calendar_base": {
+            "enum": [
+              "roster_comparison",
+              "flat"
+            ],
+            "type": "string",
+            "default": "roster_comparison"
+          },
+          "regular_hours": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d+(\\.\\d{1,4})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "checkout_bands": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "at",
+                "ot_hours"
+              ],
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "ot_hours": {
+                  "type": "string",
+                  "pattern": "^\\d+(\\.\\d{1,4})?$"
+                }
+              },
+              "additionalProperties": false
+            },
+            "default": []
+          },
+          "date_overrides": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "date",
+                "hour_class"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "hour_class": {
+                  "enum": [
+                    "overtime_holiday",
+                    "overtime",
+                    "regular"
+                  ],
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "default": []
+          },
+          "partial_hour_unit": {
+            "type": "string",
+            "default": "0.1",
+            "pattern": "^\\d+(\\.\\d{1,4})?$"
+          },
+          "standard_day_hours": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d+(\\.\\d{1,4})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "weekday_as_holiday": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "maximum": 7,
+              "minimum": 1
+            },
+            "default": []
+          }
+        },
+        "additionalProperties": false
+      },
+      "parameters": {
+        "source": "roster_comparison",
+        "enabled": true,
+        "night_bands": [],
+        "time_parsing": "hh:mm",
+        "calendar_base": "roster_comparison",
+        "regular_hours": null,
+        "checkout_bands": [],
+        "date_overrides": [],
+        "partial_hour_unit": "0.1",
+        "standard_day_hours": null,
+        "weekday_as_holiday": []
+      },
+      "notes": null
+    },
+    {
+      "profile": "SHUTDOWN",
+      "set_id": "d54cfaabee5e8023f8f74009dc",
+      "rule_id": "a3981c4fb91da9c236b739c7e6",
+      "kind": "billing_ot",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "scope_level": 3,
+      "template_id": "f4e09dd5483bcab180046d8799",
+      "template_code": "default",
+      "template_version": 2,
+      "template_schema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "required": [
+          "enabled",
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "enum": [
+              "from_classification",
+              "by_checkout_time"
+            ],
+            "type": "string",
+            "default": "from_classification"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "parameters": {
+        "source": "from_classification",
+        "enabled": true
+      },
+      "notes": null
+    },
+    {
+      "profile": "SHUTDOWN",
+      "set_id": "d54cfaabee5e8023f8f74009dc",
+      "rule_id": "ba95c0d3e90cdd5a02439bd111",
+      "kind": "classification_source",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "scope_level": 3,
+      "template_id": "9f1c3d8f518f66ac196f2813c6",
+      "template_code": "default",
+      "template_version": 3,
+      "template_schema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "required": [
+          "enabled",
+          "source",
+          "standard_day_hours",
+          "checkout_bands",
+          "night_bands",
+          "regular_hours",
+          "calendar_base",
+          "date_overrides",
+          "partial_hour_unit",
+          "time_parsing",
+          "weekday_as_holiday"
+        ],
+        "properties": {
+          "source": {
+            "enum": [
+              "roster_comparison",
+              "checkout_threshold",
+              "calendar"
+            ],
+            "type": "string",
+            "default": "roster_comparison"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "night_bands": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "from",
+                "to",
+                "ot_hours"
+              ],
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "from": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "ot_hours": {
+                  "type": "string",
+                  "pattern": "^\\d+(\\.\\d{1,4})?$"
+                }
+              },
+              "additionalProperties": false
+            },
+            "default": []
+          },
+          "time_parsing": {
+            "type": "string",
+            "const": "hh:mm",
+            "default": "hh:mm"
+          },
+          "calendar_base": {
+            "enum": [
+              "roster_comparison",
+              "flat"
+            ],
+            "type": "string",
+            "default": "roster_comparison"
+          },
+          "regular_hours": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d+(\\.\\d{1,4})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "checkout_bands": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "at",
+                "ot_hours"
+              ],
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "ot_hours": {
+                  "type": "string",
+                  "pattern": "^\\d+(\\.\\d{1,4})?$"
+                }
+              },
+              "additionalProperties": false
+            },
+            "default": []
+          },
+          "date_overrides": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "date",
+                "hour_class"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "hour_class": {
+                  "enum": [
+                    "overtime_holiday",
+                    "overtime",
+                    "regular"
+                  ],
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "default": []
+          },
+          "partial_hour_unit": {
+            "type": "string",
+            "default": "0.1",
+            "pattern": "^\\d+(\\.\\d{1,4})?$"
+          },
+          "standard_day_hours": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d+(\\.\\d{1,4})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "weekday_as_holiday": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "maximum": 7,
+              "minimum": 1
+            },
+            "default": []
+          }
+        },
+        "additionalProperties": false
+      },
+      "parameters": {
+        "source": "roster_comparison",
+        "enabled": true,
+        "night_bands": [],
+        "time_parsing": "hh:mm",
+        "calendar_base": "roster_comparison",
+        "regular_hours": null,
+        "checkout_bands": [],
+        "date_overrides": [],
+        "partial_hour_unit": "0.1",
+        "standard_day_hours": "12.0000",
+        "weekday_as_holiday": []
+      },
+      "notes": null
+    }
+  ]
+}

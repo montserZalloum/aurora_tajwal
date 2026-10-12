@@ -1,10 +1,11 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { closeContext, createContext, launchBrowser } from '../browser.js'
 import { loginAs } from '../auth.js'
 import { loadConfig } from '../config.js'
 import { HarnessError } from '../errors.js'
+import { readonlyQuery } from '../sql.js'
 import * as e4 from './e4.js'
 import * as a7 from './a7.js'
 import * as e9 from './e9.js'
@@ -14,16 +15,17 @@ import * as t2 from './t2.js'
 import * as t16 from './t16.js'
 import * as t7 from './t7.js'
 
-export type FixRetestSmokeToken = 'a7-read' | 'e9-read' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 't7-paired-fails-closed' | 't7-deep-link'
+export type FixRetestSmokeToken = 'a7-read' | 'e9-read' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 'e4-map-raw-badge' | 't7-queue-overview' | 't7-paired-fails-closed' | 't7-deep-link'
 
 export async function runFixRetestActionSmoke(token: FixRetestSmokeToken): Promise<void> {
   const config = loadConfig()
-  if (!config.expectedDb?.startsWith('tajwal_qa_pfr') && token !== 't7-paired-fails-closed' && token !== 't7-deep-link') {
+  const amcoUiSmoke = (token === 'e4-map-scope' || token === 'e4-map-raw-badge' || token === 't7-queue-overview') && config.expectedDb === 'tajwal_qa_amco_202607'
+  if (!config.expectedDb?.startsWith('tajwal_qa_pfr') && !amcoUiSmoke && token !== 't7-paired-fails-closed' && token !== 't7-deep-link') {
     throw new HarnessError('CONFIGURATION', 'Phosphate fix-retest action smoke requires one guarded pfr clone.')
   }
   const browser = await launchBrowser(config)
-  const userId = token === 't2-readiness-links' || token === 't2-grid-cell' ? 'U-121' : token === 't2-immutable' || token === 't2-manual-immutable' || token === 't16-inbox-read' || token === 't7-paired-fails-closed' || token === 't7-deep-link' ? 'U-140' : token === 'p12-readiness' ? 'U-104' : 'U-133'
-  const actorRole = token === 't2-readiness-links' || token === 't2-grid-cell' ? 'preparer' : token === 't2-immutable' || token === 't2-manual-immutable' || token === 't16-inbox-read' || token === 't7-paired-fails-closed' || token === 't7-deep-link' ? 'project_manager' : token === 'p12-readiness' ? 'payroll_accountant' : 'HR'
+  const userId = token === 't2-readiness-links' || token === 't2-grid-cell' ? 'U-121' : token === 't2-immutable' || token === 't2-manual-immutable' || token === 't16-inbox-read' || token === 't7-queue-overview' || token === 't7-paired-fails-closed' || token === 't7-deep-link' ? 'U-140' : token === 'p12-readiness' ? 'U-104' : 'U-133'
+  const actorRole = token === 't2-readiness-links' || token === 't2-grid-cell' ? 'preparer' : token === 't2-immutable' || token === 't2-manual-immutable' || token === 't16-inbox-read' || token === 't7-queue-overview' || token === 't7-paired-fails-closed' || token === 't7-deep-link' ? 'project_manager' : token === 'p12-readiness' ? 'payroll_accountant' : 'HR'
   const context = await createContext(browser, { config, userId })
   try {
     const page = await loginAs(context, userId, config)
@@ -41,6 +43,45 @@ export async function runFixRetestActionSmoke(token: FixRetestSmokeToken): Promi
     } else if (token === 'e4-map-scope') {
       result = await e4.inspectMappingScope(page, {}, { config })
       if (!result.deviceScopeExplicit) throw new HarnessError('CONFIGURATION', 'E-4 device-specific scope is not explicitly labelled.')
+    } else if (token === 'e4-map-raw-badge') {
+      const runDir = config.runDir
+      const people = (JSON.parse(readFileSync(path.join(runDir, 'data/people.json'), 'utf8')) as { people: Array<{ alias: string; name_ar: string }> }).people
+      const registered = JSON.parse(readFileSync(path.join(runDir, 'data/registered-people.json'), 'utf8')) as Array<{ alias: string; personId: string; jobNumber: string }>
+      const manifest = JSON.parse(readFileSync(path.resolve(runDir, '../../punches/manifest.json'), 'utf8')) as { alias_to_synthetic_badge: Record<string, string> }
+      const alias = 'A01'
+      const person = people.find((row) => row.alias === alias)
+      const employee = registered.find((row) => row.alias === alias)
+      const rawBadge = manifest.alias_to_synthetic_badge[alias]
+      if (!person || !employee || !rawBadge) throw new HarnessError('CONFIGURATION', 'AMCO E-4 smoke fixture A01 is incomplete.')
+      const punchCount = Number(readonlyQuery(`SELECT punch_count FROM unresolved_badge_sighting WHERE device_serial='AMCO-SYNTH-01' AND raw_badge='${rawBadge}' AND status='open'`, { name: 'amco-e4-smoke-open-sighting', config }).result.trim())
+      if (!punchCount) throw new HarnessError('CONFIGURATION', 'AMCO E-4 smoke needs one open A01 synthetic badge sighting.')
+      const mapped = await e4.mapUnknownBadge(page, {
+        deviceSerial: 'AMCO-SYNTH-01', rawBadge, punchCount, personAlias: person.name_ar,
+        personJobNumber: employee.jobNumber, validFrom: '2026-07-01', scope: 'site',
+      }, { config, evidence: 'shot', evidenceKey: 'stage2-e4-job-number-map-smoke' })
+      const mappedPerson = readonlyQuery(`SELECT resolved_person_id FROM unresolved_badge_sighting WHERE device_serial='AMCO-SYNTH-01' AND raw_badge='${rawBadge}' AND status='mapped'`, { name: 'amco-e4-smoke-mapped-person', config }).result.trim()
+      if (mapped.status < 200 || mapped.status >= 300 || mapped.rawBadge !== rawBadge || mappedPerson !== employee.personId) {
+        throw new HarnessError('CONFIGURATION', `AMCO E-4 smoke did not map ${rawBadge} to the exact expected person.`)
+      }
+      result = { alias, rawBadge, punchCount, jobNumber: employee.jobNumber, mappedPersonId: mappedPerson, exactBadgeTarget: true, exactJobNumber: true }
+    } else if (token === 't7-queue-overview') {
+      const siteId = readonlyQuery("SELECT id FROM site WHERE code='AMCO-HK-SITE'", { name: 'amco-t7-smoke-site-id', config }).result.trim()
+      if (!siteId) throw new HarnessError('CONFIGURATION', 'AMCO T-7 overview smoke cannot find the stage-1 site.')
+      const overview = await t7.readQueueOverview(page, { siteId }, { config, evidence: 'shot', evidenceKey: 'action-smoke-t7-queue-overview' })
+      const apiKinds = overview.kinds.map(entry => entry.kind)
+      const uiKinds = overview.uiKinds.map(entry => entry.kind)
+      if (!apiKinds.length || !uiKinds.length || overview.rows.length !== overview.total_row_count) {
+        throw new HarnessError('CONFIGURATION', 'T-7 overview smoke needs a rendered rail and a page-complete filtered list.')
+      }
+      result = {
+        site: overview.site,
+        selectedKind: overview.selectedKind,
+        apiKindCount: apiKinds.length,
+        uiKindCount: uiKinds.length,
+        apiAndUiKindsMatch: apiKinds.length === uiKinds.length && apiKinds.every((kind, index) => kind === uiKinds[index]),
+        selectedListRows: overview.rows.length,
+        totals: overview.totals,
+      }
     } else if (token === 'a7-read') {
       const read = await a7.readTypes(page, {}, { config })
       result = { typeRows: read.types.length }

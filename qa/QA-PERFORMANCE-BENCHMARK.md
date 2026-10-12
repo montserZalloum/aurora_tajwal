@@ -172,3 +172,19 @@ Delta 2 metrics were read from `SMOKE-d2-out/events.jsonl`; relay model and wall
 | codes-L9 (`lanes-codes/L9-e2e`) | new; shared actions through the smoke registry | gpt-6-luna / max (orchestrator: new actions A-16/B-3/T-10/T-11 + product-vs-harness calls) | 99 min | 676 | 105 | 0 (+0) | 0 | 25 action files touched (metric reads 0: cases ran via `actions:smoke --only`) | 59 / 1 / 14 | 19 | 36 | 0 harness filed; 2 product (A-2 nameless refusal — fixed c3a740dc; A-4 all-grades clone 500 — pre-existing on main); 1 environment (full smoke needs C1 alias / `*att*` DB name) |
 
 Cmds/case 36 is high for a 19-case lane: most cases needed a NEW action first (one-time cost); the next run on these screens should reuse them. The A-7 tier locator was repaired in the shared action after repeated hangs.
+
+### M. AMCO Housekeeping July 2026 coverage run 01 — 11 Oct 2026, build `1edb58da` (SYNTHETIC punches)
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (shots / traces / data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---:|---:|---:|---|---:|---|---|---:|---:|---|
+| AMCO-REF: reader, reference, expected, synthetic punch generator (no stack) | relay; no UI | gpt-6-luna / max | see lane | — | — | 3 shared tools in `qa/coverage/tools/` | 0 | — | — | 10 | — | 0 / 0 |
+| AMCO-UI stage 1 (world) | relay; shared actions | gpt-6-luna / max | 36 min | 132 | 22 | 6 created | 0 | 4 action files touched | — | 10 | 13 | harness retries only |
+| AMCO-UI delta 1 (attempt 1: contracts → sheets → compute) | relay; shared actions | gpt-6-luna / max | 197 min | 841 | 142 | 36 created, 23 edited | 1 (`page.screenshot`) | 12 action files touched | — | 10 | 84 | ended at P-2 409 = our sequencing (G-41 residue) |
+| AMCO-UI delta 2 (redo from `_snap_imported`) | relay; shared actions | gpt-6-luna / max | 90 min | 366 | 50 | 24 created | 0 | 2 action files touched | — | 10 | 37 | 1 product (G-42) |
+| AMCO-UI delta 3 (first-day package, tax workaround, invoice) | relay; shared actions | gpt-6-luna / max | 36 min | 133 | 12 | 11 created | 0 | 2 action files touched | — | 10 | 13 | 1 missing-feature (G-43) |
+| **UI total** | | | **359 min** | **1,472** | **226** | 77 | 1 | 20 | see run folder | 10 | 147 | |
+
+The metrics script found no prefixed evidence files (`evidence` = 0) because the lane's file names do not carry the stage prefix;
+the run folder holds the screenshots, traces (local only) and data files. Delta 1's commands per case (84) came from the
+attempt that later had to be redone: one sequencing error (rules activated after client-final) cost a full redo. Briefs for a
+client with billing rules must order **work package → rule set/profile → contracts → import → sheets** from the start.

@@ -1,0 +1,158 @@
+{
+  "actor": "U-152",
+  "decision": "CONVENTION; sale rate is client_input CI-AMCO-SALE",
+  "contractCode": "AMCO-2026-07",
+  "priceListCode": "AMCO-2026-07-CONVENTION",
+  "titles": [
+    {
+      "code": "AMCO-J-EXP",
+      "name": "Expact Housekeeping"
+    },
+    {
+      "code": "AMCO-J-HK",
+      "name": "Housekeeping"
+    },
+    {
+      "code": "AMCO-J-SV",
+      "name": "SV"
+    }
+  ],
+  "hourClasses": [
+    "regular",
+    "overtime",
+    "overtime_holiday",
+    "rest_pay",
+    "holiday_unworked",
+    "non_labor"
+  ],
+  "readback": {
+    "price_list": {
+      "id": "01M4NH19KQNS2F97PKMWGTPES7",
+      "code": "AMCO-2026-07-CONVENTION",
+      "status": "active",
+      "name_ar": "AMCO July 2026 Convention Hour Rates",
+      "valid_to": null,
+      "created_at": "2026-10-11T13:04:33.911557+00:00",
+      "created_by": "e51d1bddc5f511ad5b96fae0c3",
+      "valid_from": "2026-07-01",
+      "cloned_from_id": null,
+      "legal_entity_id": "00000000000000000000000000",
+      "commercial_contract_id": "01M4N7WJKKG1N060PNM7GNZ0V2"
+    },
+    "contract": {
+      "id": "01M4N7WJKKG1N060PNM7GNZ0V2",
+      "code": "AMCO-2026-07",
+      "price_list_id": null
+    },
+    "items": [
+      {
+        "title_code": "AMCO-J-EXP",
+        "hour_class": "holiday_unworked",
+        "unit_rate": "1.0000",
+        "uom": "hour"
+      },
+      {
+        "title_code": "AMCO-J-EXP",
+        "hour_class": "non_labor",
+        "unit_rate": "1.0000",
+        "uom": "hour"
+      },
+      {
+        "title_code": "AMCO-J-EXP",
+        "hour_class": "overtime",
+        "unit_rate": "1.0000",
+        "uom": "hour"
+      },
+      {
+        "title_code": "AMCO-J-EXP",
+        "hour_class": "overtime_holiday",
+        "unit_rate": "1.0000",
+        "uom": "hour"
+      },
+      {
+        "title_code": "AMCO-J-EXP",
+        "hour_class": "regular",
+        "unit_rate": "1.0000",
+        "uom": "hour"
+      },
+      {
+        "title_code": "AMCO-J-EXP",
+        "hour_class": "rest_pay",
+        "unit_rate": "1.0000",
+        "uom": "hour"
+      },
+      {
+        "title_code": "AMCO-J-HK",
+        "hour_class": "holiday_unworked",
+        "unit_rate": "1.0000",
+        "uom": "hour"
+      },
+      {
+        "title_code": "AMCO-J-HK",
+        "hour_class": "non_labor",
+        "unit_rate": "1.0000",
+        "uom": "hour"
+      },
+      {
+        "title_code": "AMCO-J-HK",
+        "hour_class": "overtime",
+        "unit_rate": "1.0000",
+        "uom": "hour"
+      },
+      {
+        "title_code": "AMCO-J-HK",
+        "hour_class": "overtime_holiday",
+        "unit_rate": "1.0000",
+        "uom": "hour"
+      },
+      {
+        "title_code": "AMCO-J-HK",
+        "hour_class": "regular",
+        "unit_rate": "1.0000",
+        "uom": "hour"
+      },
+      {
+        "title_code": "AMCO-J-HK",
+        "hour_class": "rest_pay",
+        "unit_rate": "1.0000",
+        "uom": "hour"
+      },
+      {
+        "title_code": "AMCO-J-SV",
+        "hour_class": "holiday_unworked",
+        "unit_rate": "1.0000",
+        "uom": "hour"
+      },
+      {
+        "title_code": "AMCO-J-SV",
+        "hour_class": "non_labor",
+        "unit_rate": "1.0000",
+        "uom": "hour"
+      },
+      {
+        "title_code": "AMCO-J-SV",
+        "hour_class": "overtime",
+        "unit_rate": "1.0000",
+        "uom": "hour"
+      },
+      {
+        "title_code": "AMCO-J-SV",
+        "hour_class": "overtime_holiday",
+        "unit_rate": "1.0000",
+        "uom": "hour"
+      },
+      {
+        "title_code": "AMCO-J-SV",
+        "hour_class": "regular",
+        "unit_rate": "1.0000",
+        "uom": "hour"
+      },
+      {
+        "title_code": "AMCO-J-SV",
+        "hour_class": "rest_pay",
+        "unit_rate": "1.0000",
+        "uom": "hour"
+      }
+    ]
+  }
+}

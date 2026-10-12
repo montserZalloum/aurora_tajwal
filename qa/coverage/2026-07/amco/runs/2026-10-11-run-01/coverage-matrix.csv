@@ -1,0 +1,19 @@
+k_id,situation,screen_or_feature,result,class,gap_id,evidence
+K-002,Night crew crossing midnight,T-5 import + day classification + B-1,COV,,,compare/comparison.md
+K-006,OT on a rostered day,A-17 OT authorisation + P-2,COV,,,system/payslips.json
+K-006,OT on a rostered day,B-1 billing 1 Jul,PART,input+missing-feature,G-43,data/work-package-first-day-probe-r2.json
+K-029,OT by checkout band,A-10 checkout_threshold bands,COV,,,data/billing-ot-rule.json
+K-029,OT by checkout band,A25 2026-07-04 9h day,PART,uncertain (synthetic times),G-46,compare/comparison.md
+K-030,Friday hours to OT Holiday,A-10 weekday_as_holiday,GAP,product,G-40,data/a10-weekday-scalar-array-ui-refusal.json
+K-030,Friday hours to OT Holiday,B-1/B-2 invoice (after labelled workaround),COV,,,system/invoice.json
+K-030,Friday hours to OT Holiday,P-2 payslip Friday line,PART,owner_ruling_needed,G-42,system/payslips.json
+K-031,Signed notation + total,reference self-check,N-E,source_inconsistency,G-47,../../reference/self-check.md
+K-032,Mid-month first/last appearance,E-7 hire date,PART,client-input,G-45,data/registration-results.json
+K-033,Blank day without reason,T-7 roster mismatch,COV,,G-44,data/roster-mismatch-resolutions-after-sheets.json
+K-034,A27 SV day code,billing title override,N-E,client-input,G-45,
+K-035,Category text inconsistencies,A-2 departments / A-13 scopes,PART,input,,data/organization-readback.json
+K-036,Short partial day,day classification + B-1,COV,,,compare/comparison.md
+setup,Rule-set activation after client-final,A-9 activation + P-2,GAP,product (owner to confirm design),G-41,REPORT-attempt1.md
+setup,Income-tax brackets absent,P-2 halt tax_brackets_empty,GAP,seed-data,G-28,data/workaround-tax-brackets.json
+setup,Bulk acceptance/acknowledgement,T-1 / T-7 / C-1,PART,missing-feature,G-44,REPORT.md
+K-101..K-106,Device behaviour,synthetic punches,N-E,,,

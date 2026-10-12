@@ -50,6 +50,10 @@ function grantSaveButton(dialog: Locator): Locator {
     .or(dialog.getByRole('button', { name: 'حفظ', exact: true })).first()
 }
 
+function escapeRegExpText(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
 export async function readRoleCatalog(page: ActionPage, opts: ActionOptions = {}) {
   return onScreen(page, 'A-13', 'readRoleCatalog', opts, async () => {
     await page.getByTestId('a13-roles-tab').click()
@@ -194,7 +198,7 @@ export async function grantRole(page: ActionPage, input: {
 }
 
 export async function grantScope(page: ActionPage, input: {
-  login: string; scopeKind: GrantScopeKind; scopeRef?: string; validFrom: string; validTo?: string; reason: string
+  login: string; scopeKind: GrantScopeKind; scopeRef?: string; scopeHint?: string; validFrom: string; validTo?: string; reason: string
 }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-13', 'grantScope', opts, async () => {
     const { dialog, userId } = await openGrantsDialog(page, input.login)
@@ -205,8 +209,21 @@ export async function grantScope(page: ActionPage, input: {
       const scopePicker = dialog.getByTestId('a13-scope-ref').locator('input[role="combobox"]')
         .or(dialog.getByRole('combobox', { name: 'مرجع النطاق' })).first()
       await scopePicker.fill(input.scopeRef)
-      const scopeOptions = dialog.getByRole('option').filter({ hasText: input.scopeRef })
-      const count = await scopeOptions.count()
+      // Prefer the user-facing scope name. A supplied hint is used only when it is
+      // also visible in the current UI (for example, the client's name beside a site).
+      const testIdOptions = dialog.getByTestId('a13-scope-ref-option')
+      const availableOptions = (await testIdOptions.count()) > 0 ? testIdOptions : dialog.getByRole('option')
+      let scopeOptions = availableOptions.filter({ has: page.getByText(input.scopeRef, { exact: true }) })
+      let count = await scopeOptions.count()
+      if (!count) {
+        scopeOptions = availableOptions.filter({ hasText: new RegExp(escapeRegExpText(input.scopeRef)) })
+        count = await scopeOptions.count()
+      }
+      if (count !== 1 && input.scopeHint) {
+        const hintedOptions = availableOptions.filter({ has: page.getByText(input.scopeHint, { exact: true }) })
+        const hintedCount = await hintedOptions.count()
+        if (hintedCount === 1) { scopeOptions = hintedOptions; count = hintedCount }
+      }
       if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-13 scope option for ${input.scopeRef}.`)
       await scopeOptions.first().click()
     }

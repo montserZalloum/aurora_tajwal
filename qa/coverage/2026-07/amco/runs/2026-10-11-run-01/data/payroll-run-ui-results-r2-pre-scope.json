@@ -1,0 +1,16 @@
+{
+  "database": "tajwal_qa_amco_202607_r2",
+  "actor": "U-104",
+  "month": "2026-07",
+  "stage": "audit",
+  "run_count_before": 0,
+  "runs": [],
+  "error": {
+    "department_code": "AMCO-D-EXP",
+    "failure_class": "harness",
+    "name": "HarnessError",
+    "kind": "TIMEOUT",
+    "message": "The step failed in the automation harness.",
+    "prior_runs_completed": 0
+  }
+}

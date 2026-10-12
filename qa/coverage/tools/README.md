@@ -6,10 +6,10 @@ Python needs a venv with openpyxl (no system python has it): `tajwal-qa-work/ven
 | Tool | Status | Purpose |
 |---|---|---|
 | workbook reader — SALARY/الدوام family | to write (generalise `docs/self-learning/tools/build_phosphate_reference.py`) | Phosphate, Tadamon, JPMC & Shadeeh, Cementra, Cementra Other, GAS, Golden, Maint share the `SALARY` + `الدوام` (+ `Friday`/`Annual`/`Sick`/`سلف`/`خصومات`) layout. One reader with per-workbook column maps, producing `<month>/<client>/reference/employees.json` and a formula self-check. |
-| workbook reader — AMCO | to write | One sheet, three rows per person (`Regular`, `OT`, `OT Holiday`). |
+| workbook reader — AMCO | written — [amco_reader.py](amco_reader.py) | Reusable by workbook, sheet name and month; writes the employee reference, rules and formula self-check. |
 | workbook reader — Shutdown | to write | `DATA`, `All (Salary)`, `المباشرات`, two advance sheets. |
-| synthetic punch generator | to write | Daily hours → punch file. Rules below. |
-| compare | to write (generalise run-01's `compare/compare.py`) | System payslips vs reference, per line, with the classification columns. |
+| synthetic punch generator | written — [synthetic_punches.py](synthetic_punches.py); AMCO config: [amco.json](punch-configs/amco.json) | Daily hours → BioTime-format punch workbook, with a self-check. Rules below. |
+| compare — AMCO hours | written — [compare_hours.py](compare_hours.py) | Expected vs system payroll/billing classifications per alias × date × class; leaves the adjudication `class` blank, records source/computation status, and excludes money. |
 
 ## Synthetic punch rules
 

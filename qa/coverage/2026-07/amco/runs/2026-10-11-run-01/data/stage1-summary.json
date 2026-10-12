@@ -1,0 +1,29 @@
+{
+  "sourcePeople": 51,
+  "registeredAndApproved": 51,
+  "registrationNonPasses": 0,
+  "categories": [
+    "Expact Housekeeping",
+    "Housekeeping",
+    "SV",
+    "housekeeping"
+  ],
+  "client": "AMCO",
+  "commercialContract": "AMCO-2026-07",
+  "site": "AMCO-HK-SITE",
+  "departments": [
+    "AMCO-D-EXP",
+    "AMCO-D-HK",
+    "AMCO-D-SV",
+    "AMCO-D-HK-LC"
+  ],
+  "jobTitles": [
+    "AMCO-J-EXP",
+    "AMCO-J-HK",
+    "AMCO-J-SV",
+    "AMCO-J-HK-LC"
+  ],
+  "hireDateWorkaround": "2026-07-01",
+  "hireDateWorkaroundReason": "WORKAROUND: workbook has no hire dates; July period start entered only to complete required E-7 field registration.",
+  "employmentContractsCreated": 0
+}

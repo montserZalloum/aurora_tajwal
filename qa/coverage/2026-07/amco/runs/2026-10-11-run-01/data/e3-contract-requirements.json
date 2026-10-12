@@ -1,0 +1,156 @@
+{
+  "payModel": {
+    "labelAr": "نوع الدوام",
+    "requiredByLabel": true,
+    "required": false,
+    "disabled": false,
+    "value": "يوميات",
+    "type": "select",
+    "min": null,
+    "step": null,
+    "placeholder": null,
+    "selected": "يوميات",
+    "options": [
+      {
+        "value": "شهري",
+        "label": "شهري",
+        "disabled": false
+      },
+      {
+        "value": "شفتات",
+        "label": "شفتات",
+        "disabled": false
+      },
+      {
+        "value": "يوميات",
+        "label": "يوميات",
+        "disabled": false
+      },
+      {
+        "value": "مقطوع",
+        "label": "مقطوع",
+        "disabled": false
+      }
+    ],
+    "requirementsByModel": [
+      {
+        "value": "شهري",
+        "label": "شهري",
+        "rateLabel": "ريت أجر الموظف (JOD/شهر) *",
+        "rateUnit": {
+          "visible": false,
+          "label": "",
+          "requiredByLabel": false,
+          "required": false,
+          "disabled": false,
+          "value": "",
+          "type": "select",
+          "options": []
+        }
+      },
+      {
+        "value": "شفتات",
+        "label": "شفتات",
+        "rateLabel": "ريت أجر الموظف (JOD/شهر) *",
+        "rateUnit": {
+          "visible": false,
+          "label": "",
+          "requiredByLabel": false,
+          "required": false,
+          "disabled": false,
+          "value": "",
+          "type": "select",
+          "options": []
+        }
+      },
+      {
+        "value": "يوميات",
+        "label": "يوميات",
+        "rateLabel": "ريت أجر الموظف (JOD/يوم) *",
+        "rateUnit": {
+          "visible": false,
+          "label": "",
+          "requiredByLabel": false,
+          "required": false,
+          "disabled": false,
+          "value": "",
+          "type": "select",
+          "options": []
+        }
+      },
+      {
+        "value": "مقطوع",
+        "label": "مقطوع",
+        "rateLabel": "ريت أجر الموظف (JOD/شهر) *",
+        "rateUnit": {
+          "visible": true,
+          "label": "وحدة الأجر *",
+          "requiredByLabel": true,
+          "required": false,
+          "disabled": false,
+          "value": "monthly",
+          "type": "select",
+          "min": null,
+          "step": null,
+          "placeholder": null,
+          "options": [
+            {
+              "value": "monthly",
+              "label": "شهر",
+              "disabled": false
+            },
+            {
+              "value": "daily",
+              "label": "يوم",
+              "disabled": false
+            },
+            {
+              "value": "hourly",
+              "label": "ساعة",
+              "disabled": false
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "rate": {
+    "labelAr": "ريت أجر الموظف",
+    "visibleLabel": "ريت أجر الموظف (JOD/يوم) *",
+    "requiredByLabel": true,
+    "required": false,
+    "disabled": false,
+    "value": "",
+    "type": "text",
+    "min": null,
+    "step": null,
+    "placeholder": null
+  },
+  "rateUnit": {
+    "labelAr": "وحدة الأجر",
+    "selectedModel": "يوميات",
+    "visibleForSelectedModel": false,
+    "requiredByLabel": false,
+    "required": false,
+    "disabled": false,
+    "value": "",
+    "type": "select",
+    "options": [
+      {
+        "value": "monthly",
+        "label": "شهر",
+        "disabled": false
+      },
+      {
+        "value": "daily",
+        "label": "يوم",
+        "disabled": false
+      },
+      {
+        "value": "hourly",
+        "label": "ساعة",
+        "disabled": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "clientCode": "AMCO",
+  "siteCode": "AMCO-HK-SITE",
+  "sheetCount": 87,
+  "approvalChain": [
+    "U-121",
+    "U-112",
+    "U-133",
+    "qa-amco-july-client-rep"
+  ],
+  "sheets": [
+    {
+      "date": "2026-07-01",
+      "departmentCode": "AMCO-D-EXP",
+      "department": "Expact Housekeeping",
+      "stages": {
+        "materialise": "open",
+        "readiness": {
+          "ready": true,
+          "blockerCount": 0,
+          "blockers": []
+        },
+        "preparerSign": 200,
+        "departmentHead": 200,
+        "hr": 200,
+        "clientRepresentative": 200
+      },
+      "status": "approved"
+    },
+    {
+      "date": "2026-07-01",
+      "departmentCode": "AMCO-D-HK",
+      "department": "Housekeeping",
+      "stages": {
+        "materialise": "open",
+        "readiness": {
+          "ready": true,
+          "blockerCount": 0,
+          "blockers": []
+        },
+        "preparerSign": 200,
+        "departmentHead": 200,
+        "hr": 200,
+        "clientRepresentative": 200
+      },
+      "status": "approved"
+    },
+    {
+      "date": "2026-07-01",
+      "departmentCode": "AMCO-D-SV",
+      "department": "SV",
+      "stages": {
+        "materialise": "open",
+        "readiness": {
+          "ready": true,
+          "blockerCount": 0,
+          "blockers": []
+        },
+        "preparerSign": 200,
+        "departmentHead": 200,
+        "hr": 200,
+        "clientRepresentative": 200
+      },
+      "status": "approved"
+    },
+    {
+      "date": "2026-07-02",
+      "departmentCode": "AMCO-D-EXP",
+      "department": "Expact Housekeeping",
+      "stages": {},
+      "status": "failed",
+      "error": {
+        "class": "product",
+        "kind": "UI_FEEDBACK_MISMATCH",
+        "message": "T-2 sheet readiness blocks sign/send for Expact Housekeeping on 2026-07-02; blockers=unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime,unauthorised_overtime."
+      }
+    }
+  ]
+}

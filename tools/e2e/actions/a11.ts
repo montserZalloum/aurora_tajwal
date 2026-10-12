@@ -1,4 +1,4 @@
-import { clickAndWaitForApi } from '../index.js'
+import { clickAndWaitForApi, pressAndWaitForApi } from '../index.js'
 import { HarnessError } from '../errors.js'
 import { onScreen } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
@@ -23,12 +23,15 @@ async function profileRow(page: ActionPage, name: string) {
 export async function cloneProfile(page: ActionPage, input: { profile: string; name: string; note?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-11', 'cloneProfile', opts, async () => {
     const row = await profileRow(page, input.profile)
-    await row.getByTestId('a11-clone').click()
+    // The clone icon sits at the card's outer edge in the RTL grid. On narrower
+    // viewports the adjacent card can cover that edge, so activate the visible
+    // button through its keyboard contract instead of relying on pointer hit-testing.
+    await row.getByTestId('a11-clone').press('Enter')
     const dialog = page.getByTestId('dialog-clone-profile')
     await dialog.waitFor({ state: 'visible' })
     await dialog.getByTestId('a11-clone-name').fill(input.name)
     if (input.note) await dialog.getByTestId('a11-clone-reason').fill(input.note)
-    const result = await clickAndWaitForApi(dialog.getByTestId('a11-confirm-clone'), { page, method: 'POST', urlPattern: /\/api\/site-profiles\/[^/]+\/clone$/ })
+    const result = await pressAndWaitForApi(dialog.getByTestId('a11-confirm-clone'), 'Enter', { page, method: 'POST', urlPattern: /\/api\/site-profiles\/[^/]+\/clone$/ })
     await dialog.waitFor({ state: 'hidden' })
     return result
   })
@@ -38,14 +41,14 @@ export async function cloneProfile(page: ActionPage, input: { profile: string; n
 export async function cloneProfileUsingProposal(page: ActionPage, input: { profile: string; note?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-11', 'cloneProfileUsingProposal', opts, async () => {
     const row = await profileRow(page, input.profile)
-    await row.getByTestId('a11-clone').click()
+    await row.getByTestId('a11-clone').press('Enter')
     const dialog = page.getByTestId('dialog-clone-profile')
     await dialog.waitFor({ state: 'visible' })
     const name = dialog.getByTestId('a11-clone-name')
     const proposedName = (await name.inputValue()).trim()
     if (!proposedName) throw new HarnessError('SELECTOR_NOT_FOUND', 'A-11 clone dialog has no proposed name.')
     if (input.note) await dialog.getByTestId('a11-clone-reason').fill(input.note)
-    const result = await clickAndWaitForApi(dialog.getByTestId('a11-confirm-clone'), { page, method: 'POST', urlPattern: /\/api\/site-profiles\/[^/]+\/clone$/ })
+    const result = await pressAndWaitForApi(dialog.getByTestId('a11-confirm-clone'), 'Enter', { page, method: 'POST', urlPattern: /\/api\/site-profiles\/[^/]+\/clone$/ })
     await dialog.waitFor({ state: 'hidden' })
     await page.getByTestId('a11-row').filter({ hasText: proposedName }).waitFor({ state: 'visible' })
     return { proposedName, result }
@@ -56,12 +59,12 @@ export async function cloneProfileUsingProposal(page: ActionPage, input: { profi
 export async function probeCloneNameCollision(page: ActionPage, input: { profile: string; name: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-11', 'probeCloneNameCollision', opts, async () => {
     const row = await profileRow(page, input.profile)
-    await row.getByTestId('a11-clone').click()
+    await row.getByTestId('a11-clone').press('Enter')
     const dialog = page.getByTestId('dialog-clone-profile')
     await dialog.waitFor({ state: 'visible' })
     await dialog.getByTestId('a11-clone-name').fill(input.name)
     const responsePromise = page.waitForResponse((response) => response.request().method() === 'POST' && /\/api\/site-profiles\/[^/]+\/clone$/.test(new URL(response.url()).pathname))
-    await dialog.getByTestId('a11-confirm-clone').click()
+    await dialog.getByTestId('a11-confirm-clone').press('Enter')
     const response = await responsePromise
     const payload = await response.json().catch(() => null)
     await dialog.getByText('تعذّر الاستنساخ', { exact: true }).waitFor({ state: 'visible' })

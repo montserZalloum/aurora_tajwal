@@ -1,0 +1,312 @@
+{
+  "source": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.xlsx",
+  "alias_rule": "Workbook person order; row 9 is A01; one person per Regular/OT/OT Holiday 3-row block.",
+  "people": [
+    {
+      "alias": "A01",
+      "source_row": 9,
+      "name_ar": "احمد جمال جبريل حسن",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A02",
+      "source_row": 12,
+      "name_ar": "احمد حمدي نصر بكر",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A03",
+      "source_row": 15,
+      "name_ar": "احمد رمضان سعد عبدالقوي",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A04",
+      "source_row": 18,
+      "name_ar": "احمد صالح فرحان المعيش",
+      "category": "Housekeeping"
+    },
+    {
+      "alias": "A05",
+      "source_row": 21,
+      "name_ar": "احمد عاشور عواد احمد",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A06",
+      "source_row": 24,
+      "name_ar": "احمد عبدالعليم رضوان احمد",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A07",
+      "source_row": 27,
+      "name_ar": "احمد ناصر حسن محمد",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A08",
+      "source_row": 30,
+      "name_ar": "بشار عواد سالم الهقيش",
+      "category": "Housekeeping"
+    },
+    {
+      "alias": "A09",
+      "source_row": 33,
+      "name_ar": "جاد رضوان جاد رشوان",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A10",
+      "source_row": 36,
+      "name_ar": "جمال عوض جبريل حسن",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A11",
+      "source_row": 39,
+      "name_ar": "حجازي شاكر عبدالحليم حسين",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A12",
+      "source_row": 42,
+      "name_ar": "حسن تيسير حسن العزازمة",
+      "category": "Housekeeping"
+    },
+    {
+      "alias": "A13",
+      "source_row": 45,
+      "name_ar": "حسن جمال عطيه الصانع",
+      "category": "Housekeeping"
+    },
+    {
+      "alias": "A14",
+      "source_row": 48,
+      "name_ar": "حسن حمدي حسن نصر",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A15",
+      "source_row": 51,
+      "name_ar": "حماده سيد صالح بغدادي",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A16",
+      "source_row": 54,
+      "name_ar": "حمزه محمد عبدربه االشنون",
+      "category": "Housekeeping"
+    },
+    {
+      "alias": "A17",
+      "source_row": 57,
+      "name_ar": "حنا منير سمعان مينا",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A18",
+      "source_row": 60,
+      "name_ar": "راشد صالح خليف السعادنه",
+      "category": "Housekeeping"
+    },
+    {
+      "alias": "A19",
+      "source_row": 63,
+      "name_ar": "رمضان يحيى احمد صالحين",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A20",
+      "source_row": 66,
+      "name_ar": "سالم سيد عبدالعزيز عبدالرحمن",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A21",
+      "source_row": 69,
+      "name_ar": "سعد لفا سلامة الهقيش",
+      "category": "Housekeeping"
+    },
+    {
+      "alias": "A22",
+      "source_row": 72,
+      "name_ar": "سعدي احمد سعدي عيسى",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A23",
+      "source_row": 75,
+      "name_ar": "سيد ناصر سيد احمد",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A24",
+      "source_row": 78,
+      "name_ar": "صبحي نادر عزيز مقار",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A25",
+      "source_row": 81,
+      "name_ar": "عاطف علي خليل الكردي",
+      "category": "Housekeeping"
+    },
+    {
+      "alias": "A26",
+      "source_row": 84,
+      "name_ar": "عبدالرحمن يوسف عبدالرحمن المغاربه",
+      "category": "Housekeeping"
+    },
+    {
+      "alias": "A27",
+      "source_row": 87,
+      "name_ar": "عبدالعال سالم عبدالرحيم علي ",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A28",
+      "source_row": 90,
+      "name_ar": "عبدالعظيم بدوي زغلول عبدالعظيم",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A29",
+      "source_row": 93,
+      "name_ar": "عبدالله ابراهيم علي عبدالوهاب",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A30",
+      "source_row": 96,
+      "name_ar": "عصمت محمد علي نورالدين",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A31",
+      "source_row": 99,
+      "name_ar": "علاء احمد فتح الباب عبدالجواد",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A32",
+      "source_row": 102,
+      "name_ar": "علي عبدالموجود عبدالمعبود علي",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A33",
+      "source_row": 105,
+      "name_ar": "علي منصور احمد محمد",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A34",
+      "source_row": 108,
+      "name_ar": "عمر مرزوق معزي الصويدري",
+      "category": "Housekeeping"
+    },
+    {
+      "alias": "A35",
+      "source_row": 111,
+      "name_ar": "فهد رشاد جلال سليم",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A36",
+      "source_row": 114,
+      "name_ar": "ماجد عبدالكريم عبد ربه العبيسات",
+      "category": "SV"
+    },
+    {
+      "alias": "A37",
+      "source_row": 117,
+      "name_ar": "محمد رمضان جابر عبدالصمد",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A38",
+      "source_row": 120,
+      "name_ar": "محمد عبدالحميد عبدالمجيد احمد",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A39",
+      "source_row": 123,
+      "name_ar": "محمد عبدالله احمد احمد",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A40",
+      "source_row": 126,
+      "name_ar": "محمد فايق يوسف المواجده",
+      "category": "Housekeeping"
+    },
+    {
+      "alias": "A41",
+      "source_row": 129,
+      "name_ar": "محمد نواف عادل ابواسعيد",
+      "category": "Housekeeping"
+    },
+    {
+      "alias": "A42",
+      "source_row": 132,
+      "name_ar": "محمود احمد محمود محمود",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A43",
+      "source_row": 135,
+      "name_ar": "محمود عبدالله عبدالحميد فرج",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A44",
+      "source_row": 138,
+      "name_ar": "مصطفى احمد عبدالحميد محمد",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A45",
+      "source_row": 141,
+      "name_ar": "معاز شعبان سيد احمد",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A46",
+      "source_row": 144,
+      "name_ar": "ممدوح عيسى حسن عيسى",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A47",
+      "source_row": 147,
+      "name_ar": "نصر فوزي فليب طناس",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A48",
+      "source_row": 150,
+      "name_ar": "نور جبرئيل عبدالرحمن محمد",
+      "category": "Expact Housekeeping"
+    },
+    {
+      "alias": "A49",
+      "source_row": 153,
+      "name_ar": "هديان عادي حماد الهقيش",
+      "category": "Housekeeping"
+    },
+    {
+      "alias": "A50",
+      "source_row": 156,
+      "name_ar": "وسام عادل فلاح البريكات",
+      "category": "Housekeeping"
+    },
+    {
+      "alias": "A51",
+      "source_row": 159,
+      "name_ar": "يزيد عوده عايد العطوي",
+      "category": "Housekeeping"
+    }
+  ]
+}

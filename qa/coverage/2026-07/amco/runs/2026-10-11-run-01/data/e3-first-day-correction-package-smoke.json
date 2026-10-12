@@ -1,0 +1,36 @@
+{
+  "database": "tajwal_qa_amco_202607_r2b",
+  "actor": "U-133 / HR",
+  "form": {
+    "person": "90000",
+    "contract": "01M4NBHA030G7GD56WGVT7HKEX",
+    "originalStart": "2026-07-01",
+    "correctionChecked": true,
+    "effectiveFrom": "2026-07-01",
+    "payRateVisible": true,
+    "workPackageVisible": false,
+    "gradeVisible": false,
+    "modeText": "تعديل العقد: احمد جمال جبريل حسن · Expact Housekeeping · AMCO H.K. Housekeeping · Expact Housekeeping · 01/07/2026 N-6 / FR-EMP-6 تصحيح الأجر من اليوم الأول للعقد تصحيح موثّق من بداية العقد يُعدّل هذا الخيار الأجر في العقد نفسه من يوم بدايته الأصلي، ويُسجّل القيمة السابقة والجديدة وسبب التصحيح واسم منفّذه. لا يُقبل إذا كانت الفترة مطروحة للإقفال أو مقفلة؛ بعد الإقفال يُستخدم مسار الفروقات. أول يوم للتصحيح — بداية العقد الأصلية * الأجر الصحيح من بداية العقد * أدخل القيمة الصحيحة؛ السبب إلزامي وسيُسجّل في التدقيق سعر البيع ليس من هنا ريت الفوترة للعميل يُدار من العقد التجاري وقائمة الأسعار (A-1، A-4)، ولا يُعدَّل من ملف الموظف. التعديل هنا لا يمسّه. السبب * التعديل إجراء حسّاس يُسجَّل في محضر التدقيق (spec §7) إلغاء اعتماد التعديل"
+  },
+  "amendment": {
+    "outcome": "not_available_in_first_day_form",
+    "action_message": "E-3 first-day correction exposes pay rate only; it has no work-package control."
+  },
+  "contract_before": {
+    "id": "01M4NBHA030G7GD56WGVT7HKEX",
+    "effective_from": "2026-07-01",
+    "effective_to": "2026-07-02",
+    "pay_rate": "300.0000",
+    "work_package_id": null,
+    "grade_id": null
+  },
+  "contract_after": {
+    "id": "01M4NBHA030G7GD56WGVT7HKEX",
+    "effective_from": "2026-07-01",
+    "effective_to": "2026-07-02",
+    "pay_rate": "300.0000",
+    "work_package_id": null,
+    "grade_id": null
+  },
+  "saved": false
+}

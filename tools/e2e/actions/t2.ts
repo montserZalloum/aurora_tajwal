@@ -1,5 +1,6 @@
 import { clickAndWaitForApi } from '../act.js'
 import { HarnessError, ProductError } from '../errors.js'
+import { loadConfig } from '../config.js'
 import { gotoScreen } from '../nav.js'
 import { choose, chooseApprovalRoute, onScreen, readTable } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
@@ -10,7 +11,7 @@ import { acceptOutOfRosterViaDailySheet, matchingT2WorkerRows, type T2WorkerRefe
 /** Positive T-2 out-of-roster acceptance remains implemented by the existing shared action. */
 export { acceptOutOfRosterViaDailySheet }
 
-export type DailySheetScope = { date: string; site: string; department: string }
+export type DailySheetScope = { date: string; site: string; department: string; /** Legacy caller hint; the current T-2 picker exposes names only. */ departmentCode?: string }
 
 /** Edit the complete segment set of a T-2 cell that an internal returned station may edit. */
 export async function editReturnedCellSegments(page: ActionPage, input: DailySheetScope & T2WorkerReference & {
@@ -93,16 +94,23 @@ async function selectDailySheet(page: ActionPage, input: DailySheetScope): Promi
   await site.selectOption({ label: input.site }).catch(async () => site.selectOption(input.site))
   const department = page.getByTestId('t2-department')
   try {
-    await department.locator('option').filter({ hasText: input.department }).first().waitFor({ state: 'attached', timeout: 15_000 })
+    await page.waitForFunction(department => [...document.querySelectorAll('[data-testid="t2-department"] option')]
+      .some(option => option.textContent?.trim() === department || option.textContent?.includes(department)),
+    input.department, { timeout: 15_000 })
   } catch {
     throw new HarnessError('SELECTOR_NOT_FOUND', `T-2 department ${input.department} did not load after selecting its site.`)
   }
-  const departmentValue = await department.locator('option').evaluateAll((options, label) =>
-    options.find((option) => (option.textContent ?? '').includes(label as string))?.getAttribute('value') ?? '',
-    input.department,
-  )
-  if (!departmentValue) throw new HarnessError('SELECTOR_NOT_FOUND', `T-2 department ${input.department} is absent from the picker.`)
-  await department.selectOption(departmentValue)
+  const options = await department.locator('option').evaluateAll(nodes => nodes.map(node => ({
+    value: node.getAttribute('value') ?? '', text: (node.textContent ?? '').replace(/\s+/g, ' ').trim(),
+  })))
+  const byExact = options.filter(option => option.text === input.department)
+  const matches = byExact.length ? byExact : options.filter(option => option.text.includes(input.department))
+  if (matches.length !== 1) {
+    throw new HarnessError(matches.length ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND',
+      `T-2 department ${input.department} matched ${matches.length} options.`)
+  }
+  if (!matches[0]?.value) throw new HarnessError('SELECTOR_NOT_FOUND', `T-2 department ${input.department} has no selectable value.`)
+  await department.selectOption(matches[0].value)
   await page.getByTestId('t2-row').first().waitFor({ state: 'visible' })
 }
 
@@ -471,9 +479,22 @@ export async function materialiseDailySheetFromT2(page: ActionPage, input: Daily
         `T-2 did not show an open prepared sheet for ${input.department} on ${input.date}; status=${rendered || 'unavailable'}.`,
       )
     }
+    // The sign control is updated by the readiness request after the sheet list finishes
+    // rendering. Read that authoritative UI/API state before judging a disabled control;
+    // checking immediately after the status label can race the readiness response.
+    const readiness = await readDailySheetReadiness(page, input, {
+      config: opts.config ?? loadConfig(),
+      evidence: 'none',
+    })
+    if (!readiness.ready) {
+      throw new ProductError(
+        'UI_FEEDBACK_MISMATCH',
+        `T-2 sheet readiness blocks sign/send for ${input.department} on ${input.date}; blockers=${readiness.blockers.map((blocker) => blocker.kind).join(',') || 'unknown'}.`,
+      )
+    }
     const signButton = page.getByTestId('t2-sign-off')
-    if (await signButton.isDisabled()) {
-      throw new ProductError('UI_FEEDBACK_MISMATCH', `T-2 showed the ${input.date} sheet but sign/send was disabled for the preparer.`)
+    if (readiness.signDisabled || await signButton.isDisabled()) {
+      throw new ProductError('UI_FEEDBACK_MISMATCH', `T-2 readiness was clear but sign/send remained disabled for ${input.department} on ${input.date}.`)
     }
     return { date: input.date, status: 'open', rowCount: 1, signEnabled: true }
   })

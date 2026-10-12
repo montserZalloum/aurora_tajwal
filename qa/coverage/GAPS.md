@@ -2,7 +2,7 @@
 
 This is the cross-client list of every gap, defect, missing feature, client input and owner ruling found by Tajwal coverage testing. Each gap appears **once**, whatever client or month found it. A client-month run cites these G-ids and does not create its own copies. A new gap gets the next free G-number. When a later run sees the gap again, add that run to **Affects** and **Source**.
 
-Built 11 Oct 2026 from the Phosphate July 2026 runs: run-01, fix-retest, oc-s2, run-02 prep and the E20 July replay. Fix status comes from `docs/phases/DECISIONS.md` (PD-681…PD-723) and `git log main`.
+Built 11 Oct 2026 from the Phosphate July 2026 runs: run-01, fix-retest, oc-s2, run-02 prep and the E20 July replay. AMCO July 2026 run-01 (11 Oct) added G-40…G-47. Fix status comes from `docs/phases/DECISIONS.md` (PD-681…PD-723) and `git log main`.
 
 **Status legend**
 
@@ -52,8 +52,8 @@ Run short names: **run-01** = `2026-07/phosphate/runs/2026-10-04-run-01/` · **f
 | G-25 | Sign/readiness drain and settlement assembly were slow (assembly stalled for more than 600 s) | product | UX | FIXED-UNVERIFIED (PD-713) | 2026-07/phosphate | PD-713 row ("Run-01 open items", lane oc-perf); originating run file not found |
 | G-26 | `pnpm -C api build` failed with TS6059 because api/src imported db/seed | product | blocks case (QA build) | FIXED (commit a455ba4c, verified in prep checklist item A) | 2026-07/phosphate | fix-retest R2/R3 build notes; prep A |
 | G-27 | The first P-2 attempt returned 500 / SQLSTATE 40P01 (deadlock); the retry succeeded | product | blocks case (transient) | OPEN (unverified) | 2026-07/phosphate | run-01 F-06 (N-8) |
-| G-28 | Income-tax brackets are missing from the seed | seed-data | cosmetic (no tax lines by ruling) | OWNER-RULING (R-INCOME-TAX: income tax is out of scope) | 2026-07/phosphate | run-01 F-08; prep dry P-2 |
-| G-29 | The p0 seed has no `data_scope` rows, so staff scopes are granted by hand in A-13 | seed-data | blocks case (setup) | OPEN (labelled workaround; no ruling found) | 2026-07/phosphate | prep setup step 3 |
+| G-28 | Income-tax brackets are missing from the seed | seed-data | cosmetic (no tax lines by ruling) in Phosphate; **blocks P-2** in AMCO (active income-tax rule + no brackets halts every slip `tax_brackets_empty`) | OWNER-RULING (R-INCOME-TAX: income tax is out of scope) | 2026-07/phosphate, 2026-07/amco | run-01 F-08; prep dry P-2; amco run-01 delta 3 |
+| G-29 | The p0 seed has no `data_scope` rows, so staff scopes are granted by hand in A-13 | seed-data | blocks case (setup) | OPEN (labelled workaround; no ruling found) | 2026-07/phosphate, 2026-07/amco | prep setup step 3; amco run-01 stage 1 |
 | G-30 | C-1 on E20's 14 July: approval returned 200, but a later C-1 read still showed approval pending | product (uncertain) | UX | OPEN (unreviewed) | 2026-07/phosphate | e20 "Attendance and sheet decisions" |
 | G-31 | Typed-vs-punch day differences have no explanation (E04, E05, E12, E18; 262.28 JOD) | client-input | wrong money | CLIENT-INPUT | 2026-07/phosphate | run-01 F-11 |
 | G-32 | Real hire dates for E18, E20, E25 and E39 (C17 SS) | client-input | wrong money (provisional) | CLIENT-INPUT | 2026-07/phosphate | run-01 C17; prep §4 |
@@ -64,6 +64,14 @@ Run short names: **run-01** = `2026-07/phosphate/runs/2026-10-04-run-01/` · **f
 | G-37 | E18 rest-day amount: workbook 181.1129 vs written rule 220.1764 | owner_ruling_needed | wrong money | OWNER-RULING (PD-717: 220.1764) | 2026-07/phosphate | run-01 "E18 rest day" |
 | G-38 | Daily-wage rest-day work at ×1.0 (written rule) vs the workbook's ×1.5 (C25, E12, E16) | owner_ruling_needed | wrong money (E12 24.00) | OWNER-RULING (written rule; calc/owner-rulings-2026-10-05.md) | 2026-07/phosphate | run-01 "Rulings and input errors" |
 | G-39 | OT rate = salary ÷ required hours × 1.25 vs the workbook (E18 +21.5877) | owner_ruling_needed | wrong money | OWNER-RULING (PD-383/429) | 2026-07/phosphate | run-01 "Reconciled money evidence" |
+| G-40 | A-10 cannot save a scalar-array parameter (`weekday_as_holiday`): the form keeps a text box and sends `"[5]"`, the API answers 422 | product | blocks case (AMCO Friday billing class) | OPEN | 2026-07/amco | amco run-01 (A-10 refusal; `app/src/pages/admin/rule-editor/ParamsForm.tsx`) |
+| G-41 | Rule-set activation after client-final approval: the preview promises «سيُعاد احتساب», client-final days are skipped and stay stale, P-2 refuses (409) with no UI recovery; T-1 retry reports success with 0 rows | product (owner to confirm design) | blocks case | OPEN | 2026-07/amco | amco run-01 attempt 1 |
+| G-42 | A contract-scope `classification_source = checkout_threshold` also drives the PAYROLL face: Friday rest-day work is paid as `holiday_work` ×1.5 | owner_ruling_needed (product suspected) | wrong money (AMCO 1,759 Friday h/month) | OPEN | 2026-07/amco | amco run-01 delta 2/3 |
+| G-43 | The E-3 first-day correction carries the pay rate only; a work package (or grade) cannot be set from the contract's first day, so earlier records stay outside billing scope | missing-feature | wrong money (billing; AMCO 1 Jul −336 / −81 h) | OPEN | 2026-07/amco | amco run-01 delta 3 |
+| G-44 | No bulk path for month-scale decisions: rest-day acceptance (177), roster-mismatch acknowledgement (138), sheet actions (348) one by one | missing-feature | UX | OPEN | 2026-07/amco | amco run-01 delta 1/2 |
+| G-45 | AMCO pay model and rates, SS data, hire/leave dates, sale rates per title/class, A27 SV days, legal name, client-rep contact | client-input | blocks money | CLIENT-INPUT (CONVENTION 300 JOD monthly / 1.0000 JOD/h in use) | 2026-07/amco | amco run-01 needs-register C-1…C-6 |
+| G-46 | OT on a day ending before 19:00 (A25 4 Jul, 9 h): checkout bands give 9 + 0, the 8-hour roster threshold and the system give 8 + 1 (= workbook) | owner_ruling_needed | wrong hours (edge) | OPEN | 2026-07/amco | amco run-01 calc OR-AMCO-OT-THRESHOLD |
+| G-47 | Invoice basis: signed daily sheets 12,484.9 h vs the workbook 12,485.5 h (س61) | owner_ruling_needed | invoice total | OPEN | 2026-07/amco | amco run-01 reference AMCO-PAPER-04 |
 
 ## Notes per gap
 
@@ -82,6 +90,8 @@ Repro and evidence pointers only. The run file is the source of truth.
 - **G-27.** The server trace was not kept. Keep server logs if it happens again.
 - **G-30.** Evidence is in the e20 folder: `system/e20-july14-client-approval.json`, `e20-july14-client-read.json` and `e20-july14-inbox-read.json`. The lane classified it as uncertain. Nobody has reviewed it.
 - **G-31 – G-34.** Workarounds are listed in prep §4. Never edit inputs to match the workbook.
+- **G-41.** Attempt 1 activated the AMCO billing rules after all 87 sheets were client-final (our order). The redo (activation first) stayed fresh 1,265/1,265. The product question is the preview and the missing recovery, not the order.
+- **G-42.** Read-back: r2 `day_classification.classification_source = checkout_threshold` on all 1,265 rows, Friday hours in `holiday_seconds`; attempt 1 (`roster_comparison`) had them in `rest_day_seconds`. r2b payslips: `holiday_work` 1,759 h at ×1.5, `rest_day_work` 0. Sources: phase-7 spec §1.1 comment (PRD v1.1) vs §2.4.
 
 ## Overturned / not defects (do not re-file)
 

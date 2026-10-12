@@ -1,0 +1,782 @@
+{
+  "t6Sample": {
+    "alias": "A01",
+    "jobNumber": "90000",
+    "date": "2026-07-01",
+    "eventCount": 2,
+    "pairCount": 1,
+    "availableIn": 0,
+    "availableOut": 0,
+    "totals": {
+      "kept": 2,
+      "collapsed_duplicate": 0,
+      "discarded_noise": 0,
+      "unpaired": 0,
+      "device_time": {
+        "seconds": 36000
+      }
+    }
+  },
+  "t7": {
+    "kinds": [
+      {
+        "kind": "unpaired_punch",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "orphan_out",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "over_20h_span",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "over_16h_person_day",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "over_24h_person_day",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "attribution_ambiguous",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "unknown_badge",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "ambiguous_badge",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "foreign_candidate",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "department_string_mismatch",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "roster_mismatch",
+        "count": 46,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "punch_state_breach",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "geographic_implausibility",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "sync_conflict",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "stale_reference_disagreement",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "cross_statement_duplicate",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "negative_rest_gap",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "advance_recovery",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "negative_net",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "tax_brackets_missing",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "roster_exceeds_nominal",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": false
+      },
+      {
+        "kind": "cycle_window_breach",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "ss_pot_divergence",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": false
+      },
+      {
+        "kind": "advance_reconciliation_gap",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "billing_no_rate",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "billing_correction_choice",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "classification_missing",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "cross_contract_overlap",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      },
+      {
+        "kind": "segment_conflict",
+        "count": 0,
+        "overdue": 0,
+        "detectorShipped": true
+      }
+    ],
+    "uiKinds": [
+      {
+        "kind": "unpaired_punch",
+        "label": "بصمات غير مقترنة 0"
+      },
+      {
+        "kind": "orphan_out",
+        "label": "بصمة يتيمة 0"
+      },
+      {
+        "kind": "over_20h_span",
+        "label": "امتداد يتجاوز 20 ساعة 0"
+      },
+      {
+        "kind": "over_16h_person_day",
+        "label": "يوم شخص يتجاوز 16 ساعة 0"
+      },
+      {
+        "kind": "over_24h_person_day",
+        "label": "يوم شخص يتجاوز 24 ساعة 0"
+      },
+      {
+        "kind": "attribution_ambiguous",
+        "label": "إسناد ملتبس بين قسمين 0"
+      },
+      {
+        "kind": "unknown_badge",
+        "label": "بطاقة مجهولة 0"
+      },
+      {
+        "kind": "ambiguous_badge",
+        "label": "بطاقة ملتبسة 0"
+      },
+      {
+        "kind": "foreign_candidate",
+        "label": "مرشّح من موقع آخر 0"
+      },
+      {
+        "kind": "department_string_mismatch",
+        "label": "عدم تطابق اسم القسم 0"
+      },
+      {
+        "kind": "roster_mismatch",
+        "label": "عدم تطابق مع الروستر 46"
+      },
+      {
+        "kind": "punch_state_breach",
+        "label": "خرق تسلسل حالات البصمة 0"
+      },
+      {
+        "kind": "geographic_implausibility",
+        "label": "استحالة جغرافية 0"
+      },
+      {
+        "kind": "sync_conflict",
+        "label": "تعارض مزامنة 0"
+      },
+      {
+        "kind": "stale_reference_disagreement",
+        "label": "اختلاف بيانات مرجعية قديمة 0"
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "label": "اختيار منتصف الليل / العطلة 0"
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "label": "عمل إضافي غير مفوَّض 0"
+      },
+      {
+        "kind": "cross_statement_duplicate",
+        "label": "تكرار عبر الكشوف 0"
+      },
+      {
+        "kind": "negative_rest_gap",
+        "label": "فجوة راحة سالبة 0"
+      },
+      {
+        "kind": "advance_recovery",
+        "label": "استرداد سلفة معلّق 0"
+      },
+      {
+        "kind": "negative_net",
+        "label": "صافي سالب 0"
+      },
+      {
+        "kind": "tax_brackets_missing",
+        "label": "شرائح الضريبة مفقودة 0"
+      },
+      {
+        "kind": "roster_exceeds_nominal",
+        "label": "الروستر يتجاوز اليوم الاسمي 0"
+      },
+      {
+        "kind": "cycle_window_breach",
+        "label": "حضور خارج نافذة الدورة 0"
+      },
+      {
+        "kind": "ss_pot_divergence",
+        "label": "فارق وعاء الضمان عن الأجر 0"
+      },
+      {
+        "kind": "advance_reconciliation_gap",
+        "label": "فجوة مطابقة السلف 0"
+      },
+      {
+        "kind": "billing_no_rate",
+        "label": "بند بلا سعر بيع 0"
+      },
+      {
+        "kind": "billing_correction_choice",
+        "label": "تصحيح فاتورة بانتظار اختيار العميل 0"
+      },
+      {
+        "kind": "classification_missing",
+        "label": "تصنيف الشهر غير مكتمل 0"
+      },
+      {
+        "kind": "cross_contract_overlap",
+        "label": "تداخل حضور بين عقود الشخص 0"
+      },
+      {
+        "kind": "segment_conflict",
+        "label": "تعارض بين الحضور المعتمد وبصمة الجهاز 0"
+      }
+    ],
+    "selectedKind": "unpaired_punch",
+    "site": "01M4N7WK7ZQV1ZYK53F05RJKHW",
+    "listRowsReturned": 0,
+    "listTotalRowCount": 0,
+    "listTotals": {
+      "open": 0,
+      "overdue": 0,
+      "deferred": 0,
+      "escalated": 0,
+      "blocks_close": 0,
+      "unassigned": 0
+    },
+    "openRowsReturned": 0,
+    "openSqlRows": [
+      {
+        "id": "01M4NPP2JA0888FSXE9WS4WAAN",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NNBJEDCGRZKKFJB6Q5Y186"
+        }
+      },
+      {
+        "id": "01M4NPP2JA0KJ0BSC2DWNGR3MQ",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NNB5C5D82EH3RCQBHXYEDW"
+        }
+      },
+      {
+        "id": "01M4NPP2JA0VDY98XPSF7WCCZV",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NNADTMQ0CNMV5H6CNAME3Y"
+        }
+      },
+      {
+        "id": "01M4NPP2JA1CGQ3AFSR09QPS8N",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NNA8RJXSFK90SMA90JR56M"
+        }
+      },
+      {
+        "id": "01M4NPP2JA2507SXABGW69CGKB",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NN9KR4FJ2A8C1KQQ6D78RJ"
+        }
+      },
+      {
+        "id": "01M4NPP2JA2ZHJ8ES6BRZFV6C8",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NNAC842HAZYRVS3MGRYDJW"
+        }
+      },
+      {
+        "id": "01M4NPP2JA5DMRSWC30WJ7MRQC",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NN9746K8JZHP9Y4WE2QNFT"
+        }
+      },
+      {
+        "id": "01M4NPP2JA6D8GT1P9V1ZFPQBW",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NNAPWPPP4ZRA75CJN8TE45"
+        }
+      },
+      {
+        "id": "01M4NPP2JA6XKK99W8EHGXMW21",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NN8T2HDYD2QXBK25R9YB6S"
+        }
+      },
+      {
+        "id": "01M4NPP2JA7834FB68SJHYD0G9",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NN9HWE3Z3KEGFYGGGRMJDY"
+        }
+      },
+      {
+        "id": "01M4NPP2JA7NZ026SBJ35BWJW1",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NNBATK5MG1AFRA6J3770VA"
+        }
+      },
+      {
+        "id": "01M4NPP2JA8507GT85NG5WRSP1",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NNA78PQ3XHJHRYFRBTY06B"
+        }
+      },
+      {
+        "id": "01M4NPP2JA8R72FCQDJT6D6YPH",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NNAHHA1R7YKZ8MGVDQRX6F"
+        }
+      },
+      {
+        "id": "01M4NPP2JA8SWPYJREFWHCCZV1",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NN9TTT6HCN8VTK10M3YCRS"
+        }
+      },
+      {
+        "id": "01M4NPP2JAAEV7CZXB5ZWT9DTE",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NNAKC6DWXAW8R2Q8779V7Y"
+        }
+      },
+      {
+        "id": "01M4NPP2JAAT0TC57GZJ75MQFE",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NNB8ZX12V5QAHJ45SARS4E"
+        }
+      },
+      {
+        "id": "01M4NPP2JAC35X2KMPZYRWDRH9",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NNAFMYSQMM8BQ8EQMXD2DH"
+        }
+      },
+      {
+        "id": "01M4NPP2JADDRXKHYC3V3XDHDK",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NNBEMZN1CRT7XSEH9303XR"
+        }
+      },
+      {
+        "id": "01M4NPP2JAFBHAEB2P6JJCBFT5",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NN9NJGZQMXZ0BKSSV9DMQ0"
+        }
+      },
+      {
+        "id": "01M4NPP2JAFGZ0YJMH0SSFFE6S",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NN9S1E8TY3Z9YYKDXKXCWA"
+        }
+      },
+      {
+        "id": "01M4NPP2JAFVVTRB6BA7A83XEJ",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NNARS5YBE78EYVRVD6Y73P"
+        }
+      },
+      {
+        "id": "01M4NPP2JAGDWBKRTWWQ98M4R5",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NNAWD69DA6RTFW7B3HX1RF"
+        }
+      },
+      {
+        "id": "01M4NPP2JAGKHT94SHRJJCEK16",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NNAAKHY0WF3DT4PNXM6WKG"
+        }
+      },
+      {
+        "id": "01M4NPP2JAH9HFATMZ91BHPKF9",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NN8XTSQ223MB4MYRQ65WXH"
+        }
+      },
+      {
+        "id": "01M4NPP2JAHJE5TXKNDNYXRBQ1",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NN9G3NVJ6D596D3ASS1YSM"
+        }
+      },
+      {
+        "id": "01M4NPP2JAHS27RZAJP5HYNZQJ",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NNB3HAP8WY8M67R9DZ92V8"
+        }
+      },
+      {
+        "id": "01M4NPP2JAHZEP8MJZ4AG2WEWC",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NNA3R5SRE4AC99A60FRAVA"
+        }
+      },
+      {
+        "id": "01M4NPP2JAKGKTQN97YH336XKT",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NNBCQ502TKWHWPCC11TTXC"
+        }
+      },
+      {
+        "id": "01M4NPP2JAP7V8HEQZKQB67J3X",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NN91GEP3E5VRWFN71QYZ3T"
+        }
+      },
+      {
+        "id": "01M4NPP2JAPS4A6H2M7DR790K9",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NNA0766B8G5GD880WXBBR4"
+        }
+      },
+      {
+        "id": "01M4NPP2JAPSZ7YZ60K76R99V8",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NNATGWGR7STN497MY4PHFT"
+        }
+      },
+      {
+        "id": "01M4NPP2JAPY3P4CWZ53P11RZ4",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NN9ECEZY67QEJXC5FPFQNK"
+        }
+      },
+      {
+        "id": "01M4NPP2JAQR4230H6PX52BAG0",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NNAY83J5DJNCK5S7K8X8B6"
+        }
+      },
+      {
+        "id": "01M4NPP2JAVXQDZAAAERKGZ77S",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NNB1S5FGKHX5JKV0Z2GVJ0"
+        }
+      },
+      {
+        "id": "01M4NPP2JAWN7DYT6X05WBY2R5",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NN9Q6BS6BYWC0ANVWCQ3GF"
+        }
+      },
+      {
+        "id": "01M4NPP2JAXS755KR61E7YX1Q3",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NNBGRBZ6V1Y5KFZ76JAMF3"
+        }
+      },
+      {
+        "id": "01M4NPP2JAZ4A5JS72GMESD8V3",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NN93CVZHDBGAJ74JASMKN0"
+        }
+      },
+      {
+        "id": "01M4NPP2JAZ9JPCQ8XRVFR8GW7",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NNB760P4CJFQS68MJ29T7W"
+        }
+      },
+      {
+        "id": "01M4NPPA9PGKZAKEH1ERV84ZP6",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NN8W0FRCN71SWJTR6PT4YM"
+        }
+      },
+      {
+        "id": "01M4NPPW4S3A9HX1EPW5CRWX9J",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NN8ZP5JP51Y9FAQ8XMC3HH"
+        }
+      },
+      {
+        "id": "01M4NPQDSGRWE14NZJXFGYR9R9",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NN958746H5WG2PHPHT5NMJ"
+        }
+      },
+      {
+        "id": "01M4NPQNV3WV2B6G36RW2X2M84",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NN98Q6MPRXV5Y9CVHWKMA0"
+        }
+      },
+      {
+        "id": "01M4NPQZMTVV3ZTDV2DE71E4EA",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NN9AJ1Y0VT4M5BWCRBTJX9"
+        }
+      },
+      {
+        "id": "01M4NPR6627HFSYM9NWCBJH0FM",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NN9CEEDTMDQ11G8YH9W78P"
+        }
+      },
+      {
+        "id": "01M4NPS5K2MQDP8E3YSV8252M5",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NN9WPRBXK9HBMG4STNYYYT"
+        }
+      },
+      {
+        "id": "01M4NPYJAH4RK9D2V7JBCWR0N5",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4NNBKYDZFYW62R3P73T8TSB"
+        }
+      }
+    ]
+  },
+  "databaseReadback": {
+    "events": 2530,
+    "paired_events": 2530,
+    "quarantined_events": 0,
+    "unresolved_sightings": 0
+  },
+  "attendanceRecords": {
+    "records": 1265,
+    "pair_linked_records": 0,
+    "friday_records": 177,
+    "friday_out_of_roster": 177,
+    "friday_unaccepted": 0,
+    "out_of_roster_unaccepted": 0,
+    "source_counts": {
+      "آلي": 1265
+    }
+  }
+}

@@ -1,0 +1,147 @@
+{
+  "database": "tajwal_qa_amco_202607",
+  "windows": [
+    {
+      "id": "bb972d7eb886d0b68320bf2da8",
+      "legal_entity_id": "00000000000000000000000000",
+      "name": "Tajwal — system rule set v1",
+      "status": "superseded",
+      "version": 1,
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-07-01",
+      "forked_from_id": null,
+      "superseded_by": "01M4NGMJ4P3KRZN2XVHY77G838",
+      "governs_july_start": false,
+      "governs_july_end": false
+    },
+    {
+      "id": "01M4NGMJ4P3KRZN2XVHY77G838",
+      "legal_entity_id": "00000000000000000000000000",
+      "name": "Tajwal — system rule set v1",
+      "status": "active",
+      "version": 2,
+      "effective_from": "2026-07-01",
+      "effective_to": null,
+      "forked_from_id": "bb972d7eb886d0b68320bf2da8",
+      "superseded_by": null,
+      "governs_july_start": true,
+      "governs_july_end": true
+    }
+  ],
+  "effective_july_1": [
+    {
+      "id": "01M4NGMJ4P3KRZN2XVHY77G838",
+      "status": "active",
+      "version": 2,
+      "effective_from": "2026-07-01",
+      "effective_to": null
+    }
+  ],
+  "effective_july_31": [
+    {
+      "id": "01M4NGMJ4P3KRZN2XVHY77G838",
+      "status": "active",
+      "version": 2,
+      "effective_from": "2026-07-01",
+      "effective_to": null
+    }
+  ],
+  "classifier_run_rule_ids": [
+    {
+      "run_id": "01M4NHJFTCWYWV5WMBABJ6G50G",
+      "trigger_kind": "sweep",
+      "rule_set_id": "01M4NGMJ4P3KRZN2XVHY77G838",
+      "status": "complete",
+      "records": 0,
+      "changed": 0
+    },
+    {
+      "run_id": "01M4NHJFPVYQF9M3RC0DSEDACV",
+      "trigger_kind": "sweep",
+      "rule_set_id": "01M4NGMJ4P3KRZN2XVHY77G838",
+      "status": "complete",
+      "records": 0,
+      "changed": 0
+    },
+    {
+      "run_id": "01M4NHGN9W34EQ7TNGEB8Y3Y5H",
+      "trigger_kind": "sweep",
+      "rule_set_id": "01M4NGMJ4P3KRZN2XVHY77G838",
+      "status": "complete",
+      "records": 0,
+      "changed": 0
+    },
+    {
+      "run_id": "01M4NHGN7MT3ADFVFCGRPGCEHY",
+      "trigger_kind": "sweep",
+      "rule_set_id": "01M4NGMJ4P3KRZN2XVHY77G838",
+      "status": "complete",
+      "records": 0,
+      "changed": 0
+    },
+    {
+      "run_id": "01M4NHGN3Q2ENM4DDC1KJM20PN",
+      "trigger_kind": "sweep",
+      "rule_set_id": "01M4NGMJ4P3KRZN2XVHY77G838",
+      "status": "complete",
+      "records": 0,
+      "changed": 0
+    },
+    {
+      "run_id": "01M4NHETNW04AZHV319H2TWD78",
+      "trigger_kind": "sweep",
+      "rule_set_id": "01M4NGMJ4P3KRZN2XVHY77G838",
+      "status": "complete",
+      "records": 0,
+      "changed": 0
+    },
+    {
+      "run_id": "01M4NHETM4BQHMV01R3537P99H",
+      "trigger_kind": "sweep",
+      "rule_set_id": "01M4NGMJ4P3KRZN2XVHY77G838",
+      "status": "complete",
+      "records": 0,
+      "changed": 0
+    },
+    {
+      "run_id": "01M4NHETGW14N6ZR34X08D8BVY",
+      "trigger_kind": "sweep",
+      "rule_set_id": "01M4NGMJ4P3KRZN2XVHY77G838",
+      "status": "complete",
+      "records": 0,
+      "changed": 0
+    },
+    {
+      "run_id": "01M4NHDDD6K97V0S8HVQHEA6DN",
+      "trigger_kind": "rule_activation",
+      "rule_set_id": "01M4NGMJ4P3KRZN2XVHY77G838",
+      "status": "complete",
+      "records": 0,
+      "changed": 0
+    },
+    {
+      "run_id": "01M4NHDDB83CSDTH54BZF1ZA5A",
+      "trigger_kind": "rule_activation",
+      "rule_set_id": "01M4NGMJ4P3KRZN2XVHY77G838",
+      "status": "complete",
+      "records": 0,
+      "changed": 0
+    },
+    {
+      "run_id": "01M4NHDD79BQRPWBBK563VJS2C",
+      "trigger_kind": "rule_activation",
+      "rule_set_id": "01M4NGMJ4P3KRZN2XVHY77G838",
+      "status": "complete",
+      "records": 0,
+      "changed": 0
+    },
+    {
+      "run_id": "01M4NE6MF1EZSDGBMYCWD9M7FV",
+      "trigger_kind": "attendance_change",
+      "rule_set_id": "bb972d7eb886d0b68320bf2da8",
+      "status": "complete",
+      "records": 1,
+      "changed": 1
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import { clickAndWaitForApi, gotoScreen } from '../index.js'
 import { HarnessError } from '../errors.js'
 import type { ActionOptions, ActionPage } from './types.js'
+import { COMPLETENESS_PARAMETER_LABEL_AR, RULE_FIELD_LABEL_AR } from '@tajwal/contracts'
 import { choose, onScreen } from './_ui.js'
 
 export type RuleDraft = { kind: string; template: string; ruleSetId: string; priority: number; targeting: Record<string, unknown>; parameters: Record<string, unknown>; notes?: string }
@@ -10,6 +11,8 @@ export type RulePickerEvidence = {
   expectedGradeLabel: string
   escalationRole: { controlTagName: string; selectedValue: string; options: Array<{ value: string; label: string }> }
 }
+type RuleSaveResponse = Awaited<ReturnType<typeof clickAndWaitForApi>>
+type RuleSaveWithPickerEvidence = { response: RuleSaveResponse; pickerEvidence: RulePickerEvidence }
 
 export async function readRuleEditor(page: ActionPage, input: { ruleSetId: string; ruleId?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-10', 'readRuleEditor', opts, async () => {
@@ -24,7 +27,9 @@ export async function readRuleEditor(page: ActionPage, input: { ruleSetId: strin
   })
 }
 
-async function fillAndSave(page: ActionPage, input: RuleDraft, existingId?: string, expectedGradeLabel?: string) {
+function fillAndSave(page: ActionPage, input: RuleDraft, existingId?: string): Promise<RuleSaveResponse>
+function fillAndSave(page: ActionPage, input: RuleDraft, existingId: undefined, expectedGradeLabel: string): Promise<RuleSaveWithPickerEvidence>
+async function fillAndSave(page: ActionPage, input: RuleDraft, existingId?: string, expectedGradeLabel?: string): Promise<RuleSaveResponse | RuleSaveWithPickerEvidence> {
   await gotoScreen(page, 'A-10', { set: input.ruleSetId, ...(existingId ? { rule: existingId } : {}) })
   const kind = page.getByTestId('a10-rule-kind')
   await kind.selectOption(input.kind)
@@ -50,14 +55,57 @@ async function fillAndSave(page: ActionPage, input: RuleDraft, existingId?: stri
       else await value.fill(targeting.value)
     }
   }
+  const fallbackParameterLabel = (key: string) =>
+    RULE_FIELD_LABEL_AR[key as keyof typeof RULE_FIELD_LABEL_AR]
+    ?? COMPLETENESS_PARAMETER_LABEL_AR[key as keyof typeof COMPLETENESS_PARAMETER_LABEL_AR]
+  const parameterField = (key: string) => {
+    const named = page.locator(`[name="parameters.${key}"]`)
+    const label = fallbackParameterLabel(key)
+    return label ? named.or(page.getByLabel(label, { exact: true })).first() : named.first()
+  }
   for (const [key, value] of Object.entries(input.parameters)) {
-    const field = page.getByLabel(key, { exact: true }).first()
-    if (await field.count()) {
-      const tagName = await field.evaluate((node) => node.tagName.toLowerCase())
-      if (tagName === 'select') {
-        await field.selectOption(String(value)).catch(() => field.selectOption({ label: String(value) }))
-      } else await field.fill(String(value))
+    const tableByTestId = page.getByTestId(`a10-parameter-table-${key.replaceAll('_', '-')}`)
+    const arabicLabel = fallbackParameterLabel(key)
+    const parameterTable = await tableByTestId.count()
+      ? tableByTestId.first()
+      : arabicLabel ? page.getByRole('table', { name: arabicLabel, exact: true }) : tableByTestId
+    const rowValues = Array.isArray(value) && value.every(item => item !== null && typeof item === 'object' && !Array.isArray(item))
+      ? value as Array<Record<string, unknown>>
+      : null
+    if (await parameterTable.count() && rowValues) {
+      const rows = parameterTable.getByTestId('a10-row')
+      let rowCount = await rows.count()
+      while (rowCount < rowValues.length) {
+        await parameterTable.getByTestId('a10-add-parameter-row').click()
+        rowCount = await rows.count()
+      }
+      while (rowCount > rowValues.length) {
+        await rows.last().getByTestId('a10-remove-parameter-row').click()
+        rowCount = await rows.count()
+      }
+      for (let rowIndex = 0; rowIndex < rowValues.length; rowIndex++) {
+        for (const [column, cellValue] of Object.entries(rowValues[rowIndex] ?? {})) {
+          const cell = parameterTable.locator(`[name="parameters.${key}.${rowIndex}.${column}"]`).first()
+          await cell.waitFor({ state: 'visible' })
+          const tag = await cell.evaluate(node => node.tagName.toLowerCase())
+          if (tag === 'select') await cell.selectOption(String(cellValue))
+          else if (await cell.getAttribute('type') === 'checkbox') {
+            if (cellValue === true) await cell.check()
+            else await cell.uncheck()
+          } else await cell.fill(String(cellValue))
+        }
+      }
+      continue
     }
+
+    const field = parameterField(key)
+    await field.waitFor({ state: 'visible' })
+    const tag = await field.evaluate(node => node.tagName.toLowerCase())
+    if (tag === 'select') await field.selectOption(String(value))
+    else if (await field.getAttribute('type') === 'checkbox') {
+      if (value === true) await field.check()
+      else await field.uncheck()
+    } else await field.fill(Array.isArray(value) ? JSON.stringify(value) : String(value))
   }
   let pickerEvidence: RulePickerEvidence | undefined
   if (expectedGradeLabel) {
@@ -125,13 +173,10 @@ export async function createRuleWithPickerEvidence(
   page: ActionPage,
   input: RuleDraft & { expectedGradeLabel: string },
   opts: ActionOptions = {},
-): Promise<{ response: Awaited<ReturnType<typeof clickAndWaitForApi>>; pickerEvidence: RulePickerEvidence }> {
+): Promise<RuleSaveWithPickerEvidence> {
   return onScreen(page, 'A-10', 'createRuleWithPickerEvidence', opts, async () => {
     const { expectedGradeLabel, ...draft } = input
-    return fillAndSave(page, draft, undefined, expectedGradeLabel) as Promise<{
-      response: Awaited<ReturnType<typeof clickAndWaitForApi>>
-      pickerEvidence: RulePickerEvidence
-    }>
+    return fillAndSave(page, draft, undefined, expectedGradeLabel)
   })
 }
 export async function editRule(page: ActionPage, input: RuleDraft & { ruleId: string }, opts: ActionOptions = {}) {

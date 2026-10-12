@@ -1,0 +1,28 @@
+{
+  "database": "tajwal_qa_amco_202607",
+  "by_department": [
+    {
+      "department_code": "AMCO-D-EXP",
+      "mutable_records": 0,
+      "attendance_records": 974,
+      "client_final_records": 974
+    },
+    {
+      "department_code": "AMCO-D-HK",
+      "mutable_records": 0,
+      "attendance_records": 266,
+      "client_final_records": 266
+    },
+    {
+      "department_code": "AMCO-D-SV",
+      "mutable_records": 0,
+      "attendance_records": 25,
+      "client_final_records": 25
+    }
+  ],
+  "total": {
+    "attendance_records": 1265,
+    "client_final_records": 1265,
+    "mutable_records": 0
+  }
+}

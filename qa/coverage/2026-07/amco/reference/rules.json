@@ -1,0 +1,233 @@
+{
+  "meta": {
+    "cohort": "amco-2026-07",
+    "period": "2026-07",
+    "sheet": "7-2026",
+    "workbook": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.xlsx",
+    "business_timezone": "Asia/Amman",
+    "authority": "source workbook and written requirements; no implementation code or system output"
+  },
+  "rules": [
+    {
+      "id": "R-AMCO-ROW-LAYOUT",
+      "flag": "reference",
+      "statement": "Each employee is represented by three adjacent rows labelled Regular, OT, and OT Holiday; the name is in column B and category is in column C.",
+      "source": [
+        {
+          "file": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.xlsx",
+          "sheet": "7-2026",
+          "rows": "9–161",
+          "columns": "B:D"
+        }
+      ]
+    },
+    {
+      "id": "R-AMCO-DAY-COLUMNS",
+      "flag": "reference",
+      "statement": "Row 7 maps the daily columns to days in the month; column AJ is Actual Working Hours. Rows 162–165 contain the all-class and per-class totals.",
+      "source": [
+        {
+          "file": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.xlsx",
+          "sheet": "7-2026",
+          "cells": "E7:AJ8; E162:AJ165"
+        }
+      ]
+    },
+    {
+      "id": "R-AMCO-ROW-TOTAL",
+      "flag": "reference",
+      "statement": "Each employee class-row total in AJ is the sum of that row's daily cells; cached formula results are preserved in row_totals.",
+      "source": [
+        {
+          "file": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.xlsx",
+          "sheet": "7-2026",
+          "formula": "AJ employee rows sum E:AI"
+        }
+      ]
+    },
+    {
+      "id": "R-AMCO-FRIDAY-CLASS",
+      "flag": "derived",
+      "statement": "All recorded hours on Friday are in OT Holiday; Friday Regular and OT cells are blank, and OT Holiday is blank on non-Fridays.",
+      "source": [
+        {
+          "file": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.xlsx",
+          "sheet": "7-2026",
+          "cells": "E9:AI161; totals rows 163–165"
+        },
+        {
+          "file": "docs/requirements.md",
+          "section": "FR-BIL-6"
+        },
+        {
+          "file": "docs/phases/phase-7-billing/spec.md",
+          "section": "§2.4 checkout_threshold; weekday_as_holiday=[friday]"
+        }
+      ],
+      "evidence": {
+        "fridays": [
+          "2026-07-03",
+          "2026-07-10",
+          "2026-07-17",
+          "2026-07-24",
+          "2026-07-31"
+        ],
+        "non_friday_ot_holiday_cells": 0,
+        "friday_regular_or_ot_cells": 0
+      }
+    },
+    {
+      "id": "R-AMCO-OT-CHECKOUT",
+      "flag": "reference",
+      "statement": "AMCO OT is documented as checkout-time based: day checkout 19:00 gives 2 hours, 20:00 gives 3; the night section is 20:00 to 07:00 or 08:00 for 2 or 3 hours. A standard 10-hour day is 8 Regular + 2 OT.",
+      "source": [
+        {
+          "file": "docs/requirements.md",
+          "section": "FR-BIL-6"
+        },
+        {
+          "file": "docs/phases/phase-7-billing/spec.md",
+          "section": "§2.4 checkout_threshold"
+        },
+        {
+          "file": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.pdf",
+          "page": 3,
+          "date": "2026-07-01",
+          "note": "Daily sheet shows 08:00 day In, 20:00 night In, and checkout examples."
+        }
+      ]
+    },
+    {
+      "id": "R-AMCO-PARTIAL-HOURS",
+      "flag": "reference",
+      "statement": "The written AMCO billing rule parses partial durations as hh:mm and quantises to 0.1 hour. For this July source, the signed-paper 4.3/6.3 spellings are clock-style notation while the workbook stores 4.5/6.5 decimal hours.",
+      "source": [
+        {
+          "file": "docs/phases/phase-7-billing/spec.md",
+          "section": "§2.4 partial_hour_unit; time_parsing=hh:mm"
+        },
+        {
+          "file": "verification-scripts/07/amco-housekeeping/تحقق برمجي.md",
+          "section": "§1"
+        }
+      ]
+    },
+    {
+      "id": "R-AMCO-HOURS-ONLY-INVOICE",
+      "flag": "reference",
+      "statement": "This is the hours side of an AMCO invoice. It contains no pay rate, allowance, advance, deduction, social-security amount, or net-pay value.",
+      "source": [
+        {
+          "file": "tools/corpus/units/07-amco-housekeeping.py",
+          "section": "module documentation"
+        },
+        {
+          "file": "docs/requirements.md",
+          "section": "FR-BIL-6"
+        },
+        {
+          "file": "docs/PRD.md",
+          "section": "§3.2.7 Billing"
+        }
+      ]
+    },
+    {
+      "id": "R-AMCO-CATEGORY-VALUES",
+      "flag": "reference",
+      "statement": "The 51 workbook blocks use the observed categories Expact Housekeeping, Housekeeping, SV. Category totals retain exact raw spelling. 1 block(s) have differing category strings across their three rows.",
+      "source": [
+        {
+          "file": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.xlsx",
+          "sheet": "7-2026",
+          "cells": "C9:C161"
+        }
+      ],
+      "observed_counts": {
+        "Expact Housekeeping": 35,
+        "Housekeeping": 15,
+        "SV": 1
+      }
+    },
+    {
+      "id": "R-AMCO-EMPLOYEE-COUNT",
+      "flag": "derived",
+      "statement": "The workbook contains 51 employee blocks. The extra name in the signed-sheet audit is OFF-only and has no workbook block; it is not a 52nd workbook employee.",
+      "source": [
+        {
+          "file": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.xlsx",
+          "sheet": "7-2026",
+          "rows": "9–161"
+        },
+        {
+          "file": "verification-scripts/07/amco-housekeeping/تحقق برمجي.md",
+          "section": "§3"
+        }
+      ]
+    },
+    {
+      "id": "R-AMCO-MISSING-COMPENSATION-INPUTS",
+      "flag": "reference",
+      "statement": "No payroll model, worker pay rates, social-security enrolment or wage, or AMCO billing sale rates are present; no money output is derivable from this workbook.",
+      "source": [
+        {
+          "file": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.xlsx",
+          "sheet": "7-2026",
+          "range": "all"
+        },
+        {
+          "file": "tools/corpus/units/07-amco-housekeeping.py",
+          "section": "module documentation"
+        }
+      ]
+    },
+    {
+      "id": "OR-AMCO-FRIDAY-SEMANTICS",
+      "flag": "reference",
+      "status": "owner_ruling_needed",
+      "statement": "The AMCO billing sheet calls every Friday hour OT Holiday, but the general terms distinguish weekly-rest entitlement from public-holiday work and contract-specific billing recognition. Do not interpret the label as a statutory holiday without a ruling.",
+      "source": [
+        {
+          "file": "docs/requirements.md",
+          "section": "FR-BIL-6"
+        },
+        {
+          "file": "docs/requirements.md",
+          "section": "FR-BIL-3"
+        },
+        {
+          "file": "docs/requirements.md",
+          "section": "§3.2 Glossary: Friday ratio and PH"
+        },
+        {
+          "file": "docs/phases/DECISIONS.md",
+          "section": "DD-8, open"
+        }
+      ]
+    },
+    {
+      "id": "OR-AMCO-INVOICE-BASIS",
+      "flag": "reference",
+      "status": "owner_ruling_needed",
+      "statement": "The signed sheets total 12484.9 hours while Excel totals 12485.5. FR-BIL-6 still says invoice basis is to be confirmed (س61); the decision summary says س61 dropped under manual migration. Keep both source statements visible and do not choose an invoice basis here.",
+      "source": [
+        {
+          "file": "docs/requirements.md",
+          "section": "FR-BIL-6"
+        },
+        {
+          "file": "docs/phases/DECISIONS.md",
+          "section": "§4.10 summary, manual-migration ruling"
+        },
+        {
+          "file": "verification-scripts/07/amco-housekeeping/تحقق برمجي.md",
+          "section": "§1 and open questions"
+        }
+      ]
+    }
+  ],
+  "open_rulings": [
+    "Friday OT Holiday class versus weekly-rest/public-holiday meaning and contract-specific billability.",
+    "Signed-paper total versus workbook total as the invoice basis; FR-BIL-6 and the DECISIONS summary disagree on whether س61 remains open.",
+    "On 2026-07-04, the 18:00 synthetic checkout has no 19:00/20:00 checkout band; the workbook has 8 Regular + 1 OT. The general 8-hour daily threshold and AMCO checkout-band rule produce different classes."
+  ]
+}

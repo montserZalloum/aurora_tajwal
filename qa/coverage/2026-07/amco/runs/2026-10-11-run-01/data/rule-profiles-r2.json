@@ -1,0 +1,84 @@
+{
+  "database": "tajwal_qa_amco_202607_r2",
+  "actor": "U-104/payroll_accountant",
+  "uiProfiles": [
+    {
+      "code": "GOLDEN",
+      "text": "المثلث الذهبي — يومياتالمعاملاتتطبيق على موقعاستنساخGOLDENيوميات — (الأساسي ÷ 12) × (الراتب ÷ 27)، كما في موقع GLD (المثلث الذهبي، requirements.md §9.1). بلا علاوة عطلة رسمية في العيّنة المرصودة (PH multiplier معطّل).مجموعة القواعدSite profile — GOLDENلم يُفعَّلبروفايل أصليأُنشئ 11/10/2026"
+    },
+    {
+      "code": "MAINT",
+      "text": "الصيانة — يومياتالمعاملاتتطبيق على موقعاستنساخMAINTيوميات — الأجر بالساعة على نسبة ثابتة 18/16 (requirements.md §9.1، \"hardcoded ratio\"). بلا علاوة عطلة رسمية في العيّنة المرصودة (PH multiplier معطّل).مجموعة القواعدSite profile — MAINTلم يُفعَّلبروفايل أصليأُنشئ 11/10/2026"
+    },
+    {
+      "code": "PHOSPHATE",
+      "text": "الفوسفات — شفتاتالمعاملاتتطبيق على موقعاستنساخPHOSPHATEشفتات دوّارة — الأجر ÷ المطلوب، العلاوات ÷ 248 (كما في موقع الفوسفات — الشيدية / JPMC، requirements.md §9.1). نموذج الأجر الفعلي \"shifts\" لم يُسجَّل بعد كقالب (يصل في المرحلة 5)؛ قاعدة pay_model هنا تستخدم قالب monthly الوحيد المتاح في المرحلة 0.مجموعة القواعدSite profile — PHOSPHATEلم يُفعَّلبروفايل أصليأُنشئ 11/10/2026"
+    },
+    {
+      "code": "SHUTDOWN",
+      "text": "الشت داون — دورة مقطوعةالمعاملاتتطبيق على موقعاستنساخSHUTDOWNدورة مقطوعة، 12 ساعة، ÷12 (كما في موقع SHD، requirements.md §9.1، \"shutdown flat ÷12\"). حشد موسمي — عمالة الشت داون.مجموعة القواعدSite profile — SHUTDOWNلم يُفعَّلبروفايل أصليأُنشئ 11/10/2026"
+    }
+  ],
+  "dbProfiles": [
+    {
+      "id": "491cf339709f3b37b0561e979a",
+      "code": "GOLDEN",
+      "name_ar": "المثلث الذهبي — يوميات",
+      "description": "يوميات — (الأساسي ÷ 12) × (الراتب ÷ 27)، كما في موقع GLD (المثلث الذهبي، requirements.md §9.1). بلا علاوة عطلة رسمية في العيّنة المرصودة (PH multiplier معطّل).",
+      "rule_set_id": "d67d9a35c3bb6f7757a9fa69e8",
+      "rule_set_kind": "site_profile",
+      "rule_set_status": "draft",
+      "rule_set_name": "Site profile — GOLDEN",
+      "rule_count": 26,
+      "billing_rule_kinds": [
+        "billing_ot",
+        "classification_source"
+      ]
+    },
+    {
+      "id": "08edb1b33a84d3a654c1ae749b",
+      "code": "MAINT",
+      "name_ar": "الصيانة — يوميات",
+      "description": "يوميات — الأجر بالساعة على نسبة ثابتة 18/16 (requirements.md §9.1، \"hardcoded ratio\"). بلا علاوة عطلة رسمية في العيّنة المرصودة (PH multiplier معطّل).",
+      "rule_set_id": "ec2e75169f212117d9a8ef5686",
+      "rule_set_kind": "site_profile",
+      "rule_set_status": "draft",
+      "rule_set_name": "Site profile — MAINT",
+      "rule_count": 26,
+      "billing_rule_kinds": [
+        "billing_ot",
+        "classification_source"
+      ]
+    },
+    {
+      "id": "a4d4009368bca08af5d6ad0054",
+      "code": "PHOSPHATE",
+      "name_ar": "الفوسفات — شفتات",
+      "description": "شفتات دوّارة — الأجر ÷ المطلوب، العلاوات ÷ 248 (كما في موقع الفوسفات — الشيدية / JPMC، requirements.md §9.1). نموذج الأجر الفعلي \"shifts\" لم يُسجَّل بعد كقالب (يصل في المرحلة 5)؛ قاعدة pay_model هنا تستخدم قالب monthly الوحيد المتاح في المرحلة 0.",
+      "rule_set_id": "b7d7f850109012822f26ef0535",
+      "rule_set_kind": "site_profile",
+      "rule_set_status": "draft",
+      "rule_set_name": "Site profile — PHOSPHATE",
+      "rule_count": 26,
+      "billing_rule_kinds": [
+        "billing_ot",
+        "classification_source"
+      ]
+    },
+    {
+      "id": "1359444acb798cda44770253fd",
+      "code": "SHUTDOWN",
+      "name_ar": "الشت داون — دورة مقطوعة",
+      "description": "دورة مقطوعة، 12 ساعة، ÷12 (كما في موقع SHD، requirements.md §9.1، \"shutdown flat ÷12\"). حشد موسمي — عمالة الشت داون.",
+      "rule_set_id": "d54cfaabee5e8023f8f74009dc",
+      "rule_set_kind": "site_profile",
+      "rule_set_status": "draft",
+      "rule_set_name": "Site profile — SHUTDOWN",
+      "rule_count": 26,
+      "billing_rule_kinds": [
+        "billing_ot",
+        "classification_source"
+      ]
+    }
+  ]
+}
