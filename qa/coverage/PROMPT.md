@@ -1,10 +1,31 @@
 # Brief for one client-month coverage run
 
-Give a new session this, with `<MONTH>` and `<CLIENT>` filled in from `COVERAGE.md`:
+Give a new session this — nothing to fill in:
 
-> Run the coverage test for **`qa/coverage/<MONTH>/<CLIENT>/`** following `qa/coverage/PROMPT.md`.
+> Run the next coverage test following `qa/coverage/PROMPT.md`.
+
+(A specific client-month still works: «Run the coverage test for `qa/coverage/<MONTH>/<CLIENT>/` following
+`qa/coverage/PROMPT.md`» skips the selection below.)
 
 ---
+
+## Pick the client-month yourself
+
+Coverage runs are committed to unmerged `qa/coverage-<month>-<client>` branches, so `main`'s `COVERAGE.md` can be behind.
+
+1. List the run branches: `git branch --list 'qa/coverage-*'` and `git log --oneline main..<branch>` for each. A branch with commits
+   not on main holds a client-month that is already run (its `COVERAGE.md` row says so).
+2. **Base:** the newest unmerged coverage branch (by commit date) if any, otherwise `main`. Create the new branch from `main` and
+   `git merge` that base branch into it, so the product under test is current `main` and the G-/K-id numbering and this prompt's
+   lessons carry forward. Resolve conflicts in `tools/e2e/` by keeping both sides' capabilities (main wins on identifiers).
+3. **Pick:** in the base's `COVERAGE.md`, the first row in table order whose Status is NOT STARTED. Skip a row that is IN PROGRESS
+   (another session owns it) unless the owner says to resume it. Rows are ordered most-recent month first, then by workbook
+   similarity; do not reorder them.
+4. Set that row to IN PROGRESS in your first commit on the new branch, and say in your first message which client-month you
+   picked and why (e.g. «2026-07/tadamon — first NOT STARTED row; AMCO done on `qa/coverage-2026-07-amco`»).
+5. If no row is NOT STARTED, say so and stop; ask whether to retest a DONE row after fixes.
+
+The run folder date is today's date; the run number is the next free `run-NN` for that client-month.
 
 ## Task
 
@@ -27,7 +48,7 @@ month from its workbook. Record every gap so the owner can fix it. You never fix
 - **Source** = the workbook in `source.md`. **Cohort/reference** goes in `qa/coverage/<MONTH>/<CLIENT>/reference/`
   (not `docs/self-learning/`). Write its `cases.md` first: the distinct situations in this workbook, each
   mapped to an existing K-id in `CASE-CATALOGUE.md` or proposed as a new K-id, with the rows that show it.
-- **Run folder** = `qa/coverage/<MONTH>/<CLIENT>/runs/<YYYY-MM-DD>-run-01/`.
+- **Run folder** = `qa/coverage/<MONTH>/<CLIENT>/runs/<YYYY-MM-DD>-run-NN/` (next free NN).
 - **Punches:** if `source.md` says SYNTHETIC, generate them with the shared generator under
   `qa/coverage/tools/` (write it there if it does not exist yet, following the synthetic punch rules in
   `tools/README.md`), save to `<CLIENT>/punches/`, and import them through the normal import screen.
