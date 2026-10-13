@@ -1,0 +1,13 @@
+{
+  "buildCommit": "e7e1553b2e5ee84eb25a416c66c032cddc9b4f65",
+  "database": "tajwal_qa_gx_b2",
+  "actorRole": "test_harness",
+  "token": "t7-pending-detail-waiter",
+  "status": "PASS",
+  "result": {
+    "failureKind": "TIMEOUT",
+    "clickCause": "TimeoutError",
+    "pendingWaiterRejections": 0,
+    "originalFailurePreserved": true
+  }
+}

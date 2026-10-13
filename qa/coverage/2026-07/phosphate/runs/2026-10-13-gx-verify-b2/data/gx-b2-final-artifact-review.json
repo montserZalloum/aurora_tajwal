@@ -1,0 +1,13 @@
+{
+  "capturedAt": "2026-10-13T19:02:24.072317+00:00",
+  "textFilesScanned": 143,
+  "rawOpaqueIdFindings": [],
+  "over1MBImagesOrTraces": [],
+  "missingMarkdownFileLinks": [],
+  "privateOrgManifestRemoved": true,
+  "authCachesRemoved": true,
+  "pidFilesRemoved": true,
+  "retainedScreenshots": "19 native captures; raw-looking/superseded captures archived privately, final T6/T7 native masks and A14/T16 dialog crops visually reviewed",
+  "traces": "3 opt-in sanitized private archives; network/resources/images/identifiers/credential patterns validated before retention",
+  "jsonParsing": "PASS"
+}

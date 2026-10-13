@@ -1,0 +1,34 @@
+{
+  "branch": "qa/gx-verify-b2",
+  "integrationBuild": "e7e1553b",
+  "database": "tajwal_qa_gx_b2",
+  "apiPort": 3622,
+  "appPort": 4622,
+  "migrationHead": 1281,
+  "sourceSnapshot": "tajwal_qa_gx_a_snap_sheets",
+  "clientInputGaps": [
+    "G-31",
+    "G-32",
+    "G-33",
+    "G-34",
+    "G-35"
+  ],
+  "openOwnerQuestions": [
+    "G-36",
+    "G-37",
+    "G-38",
+    "G-39"
+  ],
+  "sharedIndex": "Own worktree index at integration build; earlier main-index impacts are supplemented with own graph and current-source checks",
+  "indexBehindCommits": 0,
+  "sharedIndexEarlierUsed": {
+    "status": "stale",
+    "commitsBehind": 62
+  },
+  "finalReviewIndex": {
+    "repoPath": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gx-qb2",
+    "lastCommit": "e7e1553b2e5ee84eb25a416c66c032cddc9b4f65",
+    "branch": "qa/gx-verify-b2",
+    "indexedAt": "2026-10-13T13:23:03.700Z"
+  }
+}

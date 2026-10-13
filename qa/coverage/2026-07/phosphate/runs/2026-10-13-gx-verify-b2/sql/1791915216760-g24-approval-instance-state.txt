@@ -1,0 +1,1 @@
+{"cycle": 1, "state": "at_station", "chainHash": "a6f70e8f0b08c574", "completed": false, "instanceHash": "0304dac3badf2f2c", "currentStation": "external_client_rep"}

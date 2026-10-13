@@ -1,0 +1,269 @@
+{
+  "case": "G-16/G-03 returned DERIVED July dual-access journey",
+  "database": "tajwal_qa_gx_b2",
+  "fixture": {
+    "source": "DERIVED",
+    "site": "PHOS-SHD",
+    "department": "DERIVED-GX-B2",
+    "date": "2026-07-07",
+    "aliases": [
+      "QA-D01",
+      "QA-D02"
+    ]
+  },
+  "classification": "product",
+  "privacy": {
+    "rawPersonIds": false,
+    "jobNumbers": false,
+    "draftIds": false,
+    "nationalIds": false,
+    "rawClientRows": false,
+    "rawReturnedKeys": false
+  },
+  "steps": {
+    "preflight": {
+      "pass": true,
+      "d01DeviceRowPresent": true,
+      "d02TypedFixturePresent": true,
+      "routeIsFourStation": true,
+      "activeReasonsPresent": true
+    },
+    "readiness": {
+      "expected": "ready with both derived workers visible",
+      "actual": {
+        "ready": true,
+        "visibleWorkerRows": 2,
+        "blockers": [],
+        "panelBlockerCount": 0
+      },
+      "verdict": "PASS"
+    },
+    "signSend": {
+      "expected": "one active sheet at department_head",
+      "actual": {
+        "state": "at_station",
+        "currentStation": "department_head"
+      },
+      "disposition": "reused-existing-live-state"
+    },
+    "departmentHead": {
+      "auth": {
+        "httpStatus": 200,
+        "expectedRolePresent": true,
+        "siteSupervisorRolePresent": false,
+        "t2Manage": true,
+        "t6Manage": false,
+        "exactDepartmentScope": true,
+        "exactEntityScope": false
+      },
+      "httpStatus": 200,
+      "expectedNextStation": "hr",
+      "actualNextStation": "hr",
+      "verdict": "PASS"
+    },
+    "hrForward": {
+      "auth": {
+        "httpStatus": 200,
+        "expectedRolePresent": true,
+        "siteSupervisorRolePresent": true,
+        "t2Manage": true,
+        "t6Manage": true,
+        "exactDepartmentScope": true,
+        "exactEntityScope": true
+      },
+      "httpStatus": 200,
+      "expectedNextStation": "external_client_rep",
+      "actualNextStation": "external_client_rep",
+      "verdict": "PASS"
+    },
+    "clientReturn": {
+      "pendingSheetCount": 1,
+      "matchingDateRows": 1,
+      "rejectionReasonSelected": true,
+      "returnsToHr": true,
+      "httpStatus": 200,
+      "expectedState": "returned",
+      "expectedHolder": "hr",
+      "actual": {
+        "state": "returned",
+        "currentStation": "hr"
+      },
+      "verdict": "PASS"
+    },
+    "deviceGuidanceWithoutT6": {
+      "returnedInboxCount": 1,
+      "matchingReturnedSheetCount": 1,
+      "guidanceVisible": true,
+      "linkVisible": false,
+      "followed": false,
+      "linkedPersonMatchesExpected": false,
+      "verdict": "PASS"
+    },
+    "deviceGuidanceWithT6": {
+      "guidanceVisible": true,
+      "linkVisible": true,
+      "followed": true,
+      "selectedPersonMatchesExpected": true,
+      "selectedDateMatchesLink": true,
+      "verdict": "PASS"
+    },
+    "typedReturnedEditor": {
+      "expectedOrigin": "supervisor_typed",
+      "editorOpened": true,
+      "initialSegments": [
+        {
+          "in_at": "06:02",
+          "out_at": "12:18",
+          "ends_next_day": false,
+          "starts_next_day": false
+        }
+      ],
+      "sourcePairMatches": true,
+      "verdict": "PASS"
+    },
+    "g03T2Edit": {
+      "defectId": "GX-B2-N02",
+      "severity": "Medium",
+      "expected": "HR returned holder with attendance.manage can edit the typed cell from T-2",
+      "oracle": {
+        "decision": "PD-684",
+        "source": "docs/phases/DECISIONS.md:952",
+        "rule": "Internal returned stations may unlock permitted cells; client/external, ordinary in-path, and final sheets stay locked; PD-654 still controls writer authorization."
+      },
+      "classification": "product",
+      "auth": {
+        "httpStatus": 200,
+        "hrRole": true,
+        "siteSupervisorRole": true,
+        "t2Manage": true,
+        "t6Manage": true,
+        "exactDepartmentScope": true,
+        "exactEntityScope": true
+      },
+      "workflow": {
+        "state": "returned",
+        "station": "hr"
+      },
+      "actual": {
+        "date": "2026-07-07",
+        "d01Visible": true,
+        "d02Visible": true,
+        "d01": {
+          "recordPresent": true,
+          "segmentCount": 1,
+          "origins": [
+            "device"
+          ]
+        },
+        "d02": {
+          "recordPresent": true,
+          "cellLocked": false,
+          "origin": "supervisor_typed",
+          "segmentCount": 1
+        },
+        "returnedEditorControlCount": 0,
+        "genericEditControlCount": 1,
+        "genericEditDisabled": true,
+        "screenStatus": "مقفل",
+        "screenshot": "screenshots/scopeux-g03-t2-locked-returned.png",
+        "initialTypedClocksMatch": true
+      },
+      "sharedActionObservation": {
+        "matchingWorkerRows": 1,
+        "segmentEditControls": 0,
+        "enabledSegmentEditors": 0,
+        "errorKind": "SELECTOR_NOT_FOUND"
+      },
+      "verdict": "FAIL",
+      "reason": "T-2 locks a non-preparer returned sheet. The HR holder has T-2/T-6 permissions and exact entity+department scope, and the D02 row is purely supervisor-typed; the screen exposes no typed-segment editor. The holder must fall back to T-16 despite dual access.",
+      "downstreamImpact": "A returned sheet held at HR cannot be corrected through T-2 by the dual-authorized HR persona; the user must switch to T-16, so the requested two-surface G-03 correction path is unavailable."
+    },
+    "g03T16Edit": {
+      "httpStatus": 200,
+      "expectedSegments": [
+        {
+          "in_at": "06:03",
+          "out_at": "12:17"
+        }
+      ],
+      "actualSegments": [
+        {
+          "in_at": "06:03",
+          "out_at": "12:17",
+          "ends_next_day": false,
+          "starts_next_day": false
+        }
+      ],
+      "verdict": "PASS"
+    },
+    "g03Resubmit": {
+      "httpStatus": 200,
+      "expectedWorkflow": {
+        "state": "at_station",
+        "currentStation": "external_client_rep"
+      },
+      "actualWorkflow": {
+        "state": "at_station",
+        "station": "external_client_rep"
+      },
+      "deviceBaseline": {
+        "unchanged": true,
+        "before": {
+          "rawEventCount": 2,
+          "rawEventClockDigest": "571d5968054d46405a017dbe035792ce",
+          "pairCount": 1,
+          "pairClockDigest": "ba2a28d9fc1477586e8e9fae0928fd49",
+          "automaticAttendanceRows": 1
+        },
+        "after": {
+          "rawEventCount": 2,
+          "rawEventClockDigest": "571d5968054d46405a017dbe035792ce",
+          "pairCount": 1,
+          "pairClockDigest": "ba2a28d9fc1477586e8e9fae0928fd49",
+          "automaticAttendanceRows": 1
+        }
+      },
+      "verdict": "PASS"
+    }
+  },
+  "startedAt": "2026-10-13T16:40:42.869Z",
+  "source": {
+    "sourceClockPairSeconds": 22560,
+    "julyDay": "2026-07-07",
+    "activeRouteCodes": [
+      "site_supervisor",
+      "department_head",
+      "hr",
+      "external_client_rep"
+    ],
+    "d01RawEventCount": 2,
+    "d01RawEventClockDigest": "571d5968054d46405a017dbe035792ce",
+    "d01PairCount": 1,
+    "d01PairClockDigest": "ba2a28d9fc1477586e8e9fae0928fd49"
+  },
+  "failedAtStep": "g03-t2-returned-typed-edit",
+  "failure": {
+    "classification": "product",
+    "kind": "t2_returned_internal_lock",
+    "status": 200
+  },
+  "failureObservation": {
+    "sharedAction": "SELECTOR_NOT_FOUND",
+    "reason": "No T-2 segment editor was rendered for the matching row; source gate and PD-684 confirm this is the product lock behavior under test."
+  },
+  "result": "G16_PASS_G03_T2_PRODUCT_FAILURE_T16_PASS",
+  "finishedAt": "2026-10-13T16:45:09.026Z",
+  "finalFailure": {
+    "classification": "product",
+    "step": "G03 T-2 returned typed edit",
+    "details": "T-2 exposes the sheet lock because the returned holder is HR rather than the preparer; the dual-authorized HR actor receives no returned segment editor."
+  },
+  "defectId": "GX-B2-N02",
+  "severity": "Medium",
+  "trace": {
+    "clientReturn": "traces/scopeux-gx-b2-n02-client-return.zip",
+    "hrT2Lock": "traces/scopeux-gx-b2-n02-hr-t2-lock.zip",
+    "privacyValidated": true,
+    "privateIdentifierListSaved": false
+  }
+}

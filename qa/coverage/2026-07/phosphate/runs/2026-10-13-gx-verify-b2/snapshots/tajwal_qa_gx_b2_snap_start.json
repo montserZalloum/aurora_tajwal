@@ -1,0 +1,27 @@
+{
+  "database": "tajwal_qa_gx_b2_snap_start",
+  "capturedAt": "2026-10-13T13:20:13.522839+00:00",
+  "punchPairs": 164,
+  "payrollRuns": 0,
+  "punchEvents": 347,
+  "migrationHead": "1281",
+  "julyDailySheets": 31,
+  "attendanceRecords": 160,
+  "completedInstances": 31,
+  "openUnauthorisedOT": 0,
+  "openJulyRosterMismatch": 9,
+  "sourceDatabase": "tajwal_qa_gx_b2",
+  "creationRoute": "CREATE DATABASE tajwal_qa_gx_b2_snap_start TEMPLATE tajwal_qa_gx_b2",
+  "sourceConnectionsAtCreation": 0,
+  "createdBeforeStackStartup": true,
+  "sourceSnapshot": "tajwal_qa_gx_a_snap_sheets",
+  "excludedFromExcelEquality": [
+    "E04",
+    "E05",
+    "E20",
+    "E25",
+    "E37",
+    "E39"
+  ],
+  "dispositionProvenance": "ORCHESTRATOR QA fixture ruling; not owner/source evidence"
+}

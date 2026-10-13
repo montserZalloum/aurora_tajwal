@@ -1,0 +1,32 @@
+{
+  "case": "D01 approved-person resume",
+  "alias": "QA-D01",
+  "date": "2026-07-07",
+  "privacy": {
+    "rawPersonId": false,
+    "jobNumber": false,
+    "draftId": false
+  },
+  "existingApprovedDraft": true,
+  "nameMatchedBeforeCorrection": true,
+  "nameCorrection": {
+    "notNeeded": true,
+    "nameMatches": true,
+    "priorEnglishNamePreservationVerified": true
+  },
+  "contract": {
+    "created": false,
+    "existingContractReused": true
+  },
+  "rosterActorAuthMe": {
+    "status": 200,
+    "rolePresent": true,
+    "assignmentWrite": true
+  },
+  "roster": {
+    "assigned": true,
+    "httpStatus": 200,
+    "pattern": "B1-2026-07"
+  },
+  "fixtureStatus": "ready-for-attendance"
+}

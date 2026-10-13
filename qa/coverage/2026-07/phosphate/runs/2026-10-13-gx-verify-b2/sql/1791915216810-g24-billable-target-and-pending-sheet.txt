@@ -1,0 +1,1 @@
+{"approvalState": "at_station", "candidateRows": 1, "attendanceRows": 1, "dailySheetStatus": "supervisor_signed", "pendingStationCode": "external_client_rep", "sourceWorkPackageRows": 1, "billableAttendanceRows": 1, "selectedCommercialContractRows": 1}

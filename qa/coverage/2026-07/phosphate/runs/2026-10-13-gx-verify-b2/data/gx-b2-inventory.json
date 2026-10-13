@@ -1,0 +1,303 @@
+{
+  "sheets": {
+    "client": "CL-02",
+    "byMonth": [
+      {
+        "count": 31,
+        "month": "2026-07",
+        "status": "supervisor_signed"
+      },
+      {
+        "count": 1,
+        "month": "2026-10",
+        "status": "open"
+      }
+    ],
+    "instances": [
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      },
+      {
+        "count": 1,
+        "month": "2026-07",
+        "state": "completed",
+        "lastStationKind": "client_rep"
+      }
+    ],
+    "attendanceDays": {
+      "max": "2026-07-31",
+      "min": "2026-07-01",
+      "dayCount": 31
+    },
+    "julyDepartments": [
+      {
+        "days": 1,
+        "statuses": {
+          "supervisor_signed": 31
+        },
+        "department": "الفوسفات"
+      }
+    ]
+  },
+  "chains": [
+    {
+      "status": "current",
+      "validTo": null,
+      "stations": [
+        {
+          "kind": "preparer",
+          "role": "site_supervisor",
+          "required": true,
+          "sequence": 1
+        },
+        {
+          "kind": "supervisor",
+          "role": "department_head",
+          "required": true,
+          "sequence": 2
+        },
+        {
+          "kind": "hr",
+          "role": "hr",
+          "required": true,
+          "sequence": 3
+        },
+        {
+          "kind": "client_rep",
+          "role": "external_client_rep",
+          "required": true,
+          "sequence": 4
+        }
+      ],
+      "validFrom": "2026-07-01"
+    }
+  ],
+  "roleCandidates": [
+    {
+      "role": "department_head",
+      "login": "U-112",
+      "permission": "attendance.attendance_record.manage",
+      "grantActive": true
+    },
+    {
+      "role": "site_supervisor",
+      "login": "U-121",
+      "permission": "attendance.attendance_record.manage",
+      "grantActive": true
+    },
+    {
+      "role": "project_manager",
+      "login": "U-140",
+      "permission": "attendance.attendance_record.manage",
+      "grantActive": true
+    },
+    {
+      "role": "project_manager",
+      "login": "U-140",
+      "permission": "workflow.approval_chain.update",
+      "grantActive": true
+    },
+    {
+      "role": "project_manager",
+      "login": "U-140",
+      "permission": "org.department.create",
+      "grantActive": true
+    },
+    {
+      "role": "super_admin",
+      "login": "U-152",
+      "permission": "workflow.approval_chain.update",
+      "grantActive": true
+    },
+    {
+      "role": "super_admin",
+      "login": "U-152",
+      "permission": "attendance.attendance_record.manage",
+      "grantActive": true
+    },
+    {
+      "role": "super_admin",
+      "login": "U-152",
+      "permission": "org.department.create",
+      "grantActive": true
+    }
+  ],
+  "c01OpenDays": []
+}

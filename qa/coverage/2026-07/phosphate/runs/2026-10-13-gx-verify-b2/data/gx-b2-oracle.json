@@ -1,0 +1,48 @@
+{
+  "classification": "CONVENTION",
+  "source": "docs/requirements.md:176-185 written pay multiplier matrix",
+  "rest_day_work": {
+    "شهري": "1.50",
+    "شفتات": "1.25",
+    "يوميات": "1.00"
+  },
+  "requiredTargeting": [
+    "Phosphate site",
+    "attendance type"
+  ],
+  "sourceClientInputsChanged": false,
+  "openOwnerQuestions": [
+    "G-36",
+    "G-37",
+    "G-38",
+    "G-39"
+  ],
+  "noWorkbookVerdictFor": [
+    "C24",
+    "E18",
+    "E12"
+  ],
+  "fixtureExcludedFromExcelEquality": [
+    "E04",
+    "E05",
+    "E20",
+    "E25",
+    "E37",
+    "E39"
+  ],
+  "independentDerivedRestDayExpectation": {
+    "fixture": "QA-D01 July7 device-only accepted rest-day row",
+    "sourceClockInterval": "06:02:00–12:18:00",
+    "exactSeconds": 22560,
+    "attendanceType": "شفتات",
+    "writtenMultiplier": "1.25",
+    "weightedPaySeconds": 28200,
+    "arithmetic": "22560 × 1.25 = 28200",
+    "moneyVerdict": "unavailable: no completed original payroll run; no net inferred from queue evidence"
+  },
+  "additionalOracleSources": [
+    "docs/PRD.md",
+    "docs/phases/DECISIONS.md: PD-654, PD-684, PD-697, PD-714",
+    "Run-01 calc/expected.json and expected-table.md; common Stage-B override keeps G-36–G-39 OPEN"
+  ]
+}

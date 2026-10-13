@@ -1,0 +1,36 @@
+{
+  "database": "tajwal_qa_gx_b2",
+  "scope": "department",
+  "period": "2026-07",
+  "actionSmoke": {
+    "result": "PASS",
+    "runStatus": "complete",
+    "recordCount": 0,
+    "changedCount": 0,
+    "unchangedCount": 0,
+    "haltedCount": 0,
+    "lockedSkipped": 0,
+    "clientFinalSkipped": 160,
+    "queueItemsOpened": 0,
+    "queueItemsClosed": 0,
+    "coverageStatus": "stale",
+    "coverageRecords": 160,
+    "coverageClassified": 160,
+    "coverageMissing": 0,
+    "coverageStale": 160,
+    "coverageHalted": 0
+  },
+  "classificationReadiness": {
+    "result": "BLOCKED",
+    "class": "environment-setup",
+    "reason": "All 160 July records were skipped because they are client-final; coverage remains stale for those skipped records. The action smoke does not establish payroll readiness."
+  },
+  "sourceAndSheetInvariants": {
+    "readback": "SQL read-only aggregate captured after the action smoke",
+    "originalPunchEvents": 347,
+    "originalPunchClockDigest": "a070399e3df5a2789cb237a64e8afbeb",
+    "originalPunchPairs": 164,
+    "originalPairClockDigest": "996bf53a4371524f5e65eb4bae7d7cac",
+    "completedOriginalJulyInstances": 31
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "database": "tajwal_qa_gx_b2",
+  "optionalPersonaScopes": {
+    "QA-B2-HR-SUPERVISOR": {
+      "httpStatus": 200,
+      "roles": [
+        "hr",
+        "site_supervisor"
+      ],
+      "permissions": [
+        "attendance.attendance_record.manage",
+        "attendance.punch.manage",
+        "workflow.approval.act"
+      ],
+      "scopeCount": 1,
+      "departmentScopeCount": 1,
+      "exactDepartmentScope": true,
+      "legalEntityScope": false,
+      "otherScope": false
+    },
+    "QA-B2-DEPARTMENT-HEAD": {
+      "httpStatus": 200,
+      "roles": [
+        "department_head"
+      ],
+      "permissions": [
+        "attendance.attendance_record.manage",
+        "workflow.approval.act"
+      ],
+      "scopeCount": 1,
+      "departmentScopeCount": 1,
+      "exactDepartmentScope": true,
+      "legalEntityScope": false,
+      "otherScope": false
+    }
+  }
+}

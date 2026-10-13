@@ -1,0 +1,2477 @@
+{
+  "summary": {
+    "changed_count": 323,
+    "affected_count": 15,
+    "changed_files": 207,
+    "risk_level": "high"
+  },
+  "changed_symbols": [
+    {
+      "id": "Section:tools/e2e/ACTIONS.md:L1:`@tajwal/e2e/actions` — business actions per screen",
+      "name": "`@tajwal/e2e/actions` — business actions per screen",
+      "type": "Section",
+      "filePath": "tools/e2e/ACTIONS.md",
+      "change_type": "touched"
+    },
+    {
+      "id": "Section:tools/e2e/ACTIONS.md:L17:Catalogue",
+      "name": "Catalogue",
+      "type": "Section",
+      "filePath": "tools/e2e/ACTIONS.md",
+      "change_type": "touched"
+    },
+    {
+      "id": "Section:tools/e2e/README.md:L1:`@tajwal/e2e`",
+      "name": "`@tajwal/e2e`",
+      "type": "Section",
+      "filePath": "tools/e2e/README.md",
+      "change_type": "touched"
+    },
+    {
+      "id": "Section:tools/e2e/README.md:L87:QA accounts and data scopes (G-29)",
+      "name": "QA accounts and data scopes (G-29)",
+      "type": "Section",
+      "filePath": "tools/e2e/README.md",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/a10.ts:RuleConditionDraft.attribute",
+      "name": "attribute",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/a10.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/a10.ts:RuleConditionDraft.from",
+      "name": "from",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/a10.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/a10.ts:RuleConditionDraft.operator",
+      "name": "operator",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/a10.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/a10.ts:RuleConditionDraft.to",
+      "name": "to",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/a10.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/a10.ts:RuleConditionDraft.value",
+      "name": "value",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/a10.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "TypeAlias:tools/e2e/actions/a10.ts:RuleConditionDraft",
+      "name": "RuleConditionDraft",
+      "type": "TypeAlias",
+      "filePath": "tools/e2e/actions/a10.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/a10.ts:fillAndSave",
+      "name": "fillAndSave",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/a10.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/a13.ts:deactivateUser",
+      "name": "deactivateUser",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/a13.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/a14.ts:stationRoles",
+      "name": "stationRoles",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/a14.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/a14.ts:reorderStations",
+      "name": "reorderStations",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/a14.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/a14.ts:forkWithChange",
+      "name": "forkWithChange",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/a14.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/a14.ts:probeForkWithoutReason",
+      "name": "probeForkWithoutReason",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/a14.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/a14.ts:probeForkWithoutReason.fn@218:64.fn@243:39.code@245:56",
+      "name": "code",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/a14.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/a14.ts:probeForkWithoutReason.fn@218:64.fn@243:39.field@245:83",
+      "name": "field",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/a14.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/a14.ts:probeForkWithoutReason.fn@218:64.fn@243:39.status@245:32",
+      "name": "status",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/a14.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/a14.ts:probeForkWithoutReason.fn@218:64.fn@243:39.code@260:40",
+      "name": "code",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/a14.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/a14.ts:probeForkWithoutReason.fn@218:64.fn@243:39.field@260:66",
+      "name": "field",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/a14.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/a14.ts:probeForkWithoutReason.fn@218:64.fn@243:39.status@260:15",
+      "name": "status",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/a14.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/a14.ts:probeForkWithoutReason.fn@218:64.dialogScreenshot@267:116",
+      "name": "dialogScreenshot",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/a14.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/a14.ts:probeForkWithoutReason.fn@218:64.directCode@267:64",
+      "name": "directCode",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/a14.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/a14.ts:probeForkWithoutReason.fn@218:64.directField@267:89",
+      "name": "directField",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/a14.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/a14.ts:probeForkWithoutReason.fn@218:64.directStatus@267:35",
+      "name": "directStatus",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/a14.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/a14.ts:probeForkWithoutReason.fn@218:64.uiSaveDisabled@267:13",
+      "name": "uiSaveDisabled",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/a14.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/a18.ts:offboardClientRepresentative",
+      "name": "offboardClientRepresentative",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/a18.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/a18.ts:offboardClientRepresentative.fn@40:70.json@61:76",
+      "name": "json",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/a18.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/a18.ts:offboardClientRepresentative.fn@40:70.method@61:53",
+      "name": "method",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/a18.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/a18.ts:offboardClientRepresentative.fn@40:70.status@61:13",
+      "name": "status",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/a18.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/a18.ts:offboardClientRepresentative.fn@40:70.url@61:36",
+      "name": "url",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/a18.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/a3.ts:openCommercialContractPicker",
+      "name": "openCommercialContractPicker",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/a3.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/a3.ts:openCommercialContractPicker.contract@42:19",
+      "name": "contract",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/a3.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/a3.ts:openCommercialContractPicker.contractOptions@42:29",
+      "name": "contractOptions",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/a3.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/a3.ts:openCommercialContractPicker.contractRows@42:55",
+      "name": "contractRows",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/a3.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/a3.ts:openCommercialContractPicker.dialog@42:11",
+      "name": "dialog",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/a3.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/a3.ts:openCommercialContractPicker.responseStatus@42:90",
+      "name": "responseStatus",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/a3.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/a3.ts:createWorkPackage",
+      "name": "createWorkPackage",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/a3.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/a9.ts:forkRuleSet",
+      "name": "forkRuleSet",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/a9.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/c1.ts:probeCrossClientReadScope",
+      "name": "probeCrossClientReadScope",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/c1.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/c1.ts:probeCrossClientReadScope.fn@71:66.fn@72:41.disposition@90:42",
+      "name": "disposition",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/c1.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/c1.ts:probeCrossClientReadScope.fn@71:66.fn@72:41.httpStatus@90:15",
+      "name": "httpStatus",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/c1.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/c1.ts:probeCrossClientReadScope.fn@71:66.fn@72:41.rowCount@90:55",
+      "name": "rowCount",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/c1.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/c1.ts:probeCrossClientReadScope.fn@71:66.fn@72:41.sheetCount@90:65",
+      "name": "sheetCount",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/c1.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/c1.ts:probeCrossClientReadScope.fn@71:66.fn@72:41.totalRowCount@90:77",
+      "name": "totalRowCount",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/c1.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/c1.ts:probeCrossClientReadScope.fn@71:66.date@92:26",
+      "name": "date",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/c1.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/c1.ts:approveSheet",
+      "name": "approveSheet",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/c1.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/c1.ts:approveSheet.fn@97:66.documentTimeOriginBeforeMutation@110:49",
+      "name": "documentTimeOriginBeforeMutation",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/c1.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/c1.ts:approveSheet.fn@97:66.pageUrlBeforeMutation@110:26",
+      "name": "pageUrlBeforeMutation",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/c1.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/c1.ts:assertCompletedInPlace",
+      "name": "assertCompletedInPlace",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/c1.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/c1.ts:assertCompletedInPlace.fn@122:163.sheetKey@159:6",
+      "name": "sheetKey",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/c1.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/c1.ts:assertCompletedInPlace.fn@122:163.date@160:6",
+      "name": "date",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/c1.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/c1.ts:assertCompletedInPlace.fn@122:163.department@161:6",
+      "name": "department",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/c1.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/c1.ts:assertCompletedInPlace.fn@122:163.completedVisible@162:6",
+      "name": "completedVisible",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/c1.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/c1.ts:assertCompletedInPlace.fn@122:163.approveControlCount@163:6",
+      "name": "approveControlCount",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/c1.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/c1.ts:assertCompletedInPlace.fn@122:163.rejectControlCount@164:6",
+      "name": "rejectControlCount",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/c1.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/c1.ts:assertCompletedInPlace.fn@122:163.sameDocument@165:6",
+      "name": "sameDocument",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/c1.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/c1.ts:assertCompletedInPlace.fn@122:163.capturedAt@166:6",
+      "name": "capturedAt",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/c1.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "TypeAlias:tools/e2e/actions/classification.ts:JsonRecord",
+      "name": "JsonRecord",
+      "type": "TypeAlias",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "TypeAlias:tools/e2e/actions/classification.ts:DepartmentListRow",
+      "name": "DepartmentListRow",
+      "type": "TypeAlias",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:DepartmentListRow.id",
+      "name": "id",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:DepartmentListRow.name_ar",
+      "name": "name_ar",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:DepartmentListRow.opened_on",
+      "name": "opened_on",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:DepartmentListRow.closed_on",
+      "name": "closed_on",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "TypeAlias:tools/e2e/actions/classification.ts:ClassificationScopeRunResult",
+      "name": "ClassificationScopeRunResult",
+      "type": "TypeAlias",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:ClassificationScopeRunResult.scope",
+      "name": "scope",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:ClassificationScopeRunResult.period",
+      "name": "period",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:ClassificationScopeRunResult.permissionVerified",
+      "name": "permissionVerified",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:ClassificationScopeRunResult.runStatus",
+      "name": "runStatus",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:ClassificationScopeRunResult.recordCount",
+      "name": "recordCount",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:ClassificationScopeRunResult.changedCount",
+      "name": "changedCount",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:ClassificationScopeRunResult.unchangedCount",
+      "name": "unchangedCount",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:ClassificationScopeRunResult.haltedCount",
+      "name": "haltedCount",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:ClassificationScopeRunResult.lockedSkipped",
+      "name": "lockedSkipped",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:ClassificationScopeRunResult.clientFinalSkipped",
+      "name": "clientFinalSkipped",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:ClassificationScopeRunResult.queueItemsOpened",
+      "name": "queueItemsOpened",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:ClassificationScopeRunResult.queueItemsClosed",
+      "name": "queueItemsClosed",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:ClassificationScopeRunResult.coverageStatus",
+      "name": "coverageStatus",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:ClassificationScopeRunResult.coverageRecords",
+      "name": "coverageRecords",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:ClassificationScopeRunResult.coverageClassified",
+      "name": "coverageClassified",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:ClassificationScopeRunResult.coverageMissing",
+      "name": "coverageMissing",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:ClassificationScopeRunResult.coverageStale",
+      "name": "coverageStale",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:ClassificationScopeRunResult.coverageHalted",
+      "name": "coverageHalted",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/classification.ts:isRecord",
+      "name": "isRecord",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/classification.ts:apiUrl",
+      "name": "apiUrl",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/classification.ts:safeErrorCode",
+      "name": "safeErrorCode",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/classification.ts:responseJson",
+      "name": "responseJson",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Method:tools/e2e/actions/classification.ts:responseJson.json@49:40#0",
+      "name": "json",
+      "type": "Method",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/classification.ts:throwApiError",
+      "name": "throwApiError",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Method:tools/e2e/actions/classification.ts:throwApiError.status@57:35#0",
+      "name": "status",
+      "type": "Method",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/classification.ts:recoverExpiredSession",
+      "name": "recoverExpiredSession",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/classification.ts:requireCount",
+      "name": "requireCount",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/classification.ts:periodBounds",
+      "name": "periodBounds",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:periodBounds.start@91:4",
+      "name": "start",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:periodBounds.end@92:4",
+      "name": "end",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/classification.ts:readFreshAuthorization",
+      "name": "readFreshAuthorization",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/classification.ts:resolveDepartmentId",
+      "name": "resolveDepartmentId",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/classification.ts:readRunSummary",
+      "name": "readRunSummary",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/classification.ts:runClassificationScope",
+      "name": "runClassificationScope",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:runClassificationScope.scope@267:4",
+      "name": "scope",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:runClassificationScope.period@268:4",
+      "name": "period",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:runClassificationScope.permissionVerified@269:4",
+      "name": "permissionVerified",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:runClassificationScope.runStatus@270:4",
+      "name": "runStatus",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:runClassificationScope.recordCount@271:4",
+      "name": "recordCount",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:runClassificationScope.changedCount@272:4",
+      "name": "changedCount",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:runClassificationScope.unchangedCount@273:4",
+      "name": "unchangedCount",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:runClassificationScope.haltedCount@274:4",
+      "name": "haltedCount",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:runClassificationScope.lockedSkipped@275:4",
+      "name": "lockedSkipped",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:runClassificationScope.clientFinalSkipped@276:4",
+      "name": "clientFinalSkipped",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:runClassificationScope.queueItemsOpened@277:4",
+      "name": "queueItemsOpened",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:runClassificationScope.queueItemsClosed@278:4",
+      "name": "queueItemsClosed",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:runClassificationScope.coverageStatus@279:4",
+      "name": "coverageStatus",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:runClassificationScope.coverageRecords@280:4",
+      "name": "coverageRecords",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:runClassificationScope.coverageClassified@281:4",
+      "name": "coverageClassified",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:runClassificationScope.coverageMissing@282:4",
+      "name": "coverageMissing",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:runClassificationScope.coverageStale@283:4",
+      "name": "coverageStale",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/classification.ts:runClassificationScope.coverageHalted@284:4",
+      "name": "coverageHalted",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/classification.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/e2.ts:readPersonFile",
+      "name": "readPersonFile",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/e2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/e2.ts:readPersonFile.fn@42:46.detailRead@43:4",
+      "name": "detailRead",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/e2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/e2.ts:readPersonFile.fn@42:46.personDetailStatus@55:13",
+      "name": "personDetailStatus",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/e2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/e2.ts:readPersonFile.fn@42:46.profileVisible@55:33",
+      "name": "profileVisible",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/e2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/e2.ts:readPersonFile.fn@42:46.sectionCount@55:49",
+      "name": "sectionCount",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/e2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/e2.ts:setDisplayName",
+      "name": "setDisplayName",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/e2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/e2.ts:setDisplayName.fn@94:46.status@111:6",
+      "name": "status",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/e2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/e2.ts:setDisplayName.fn@94:46.nameMatches@112:6",
+      "name": "nameMatches",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/e2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/e2.ts:setDisplayName.fn@94:46.englishNamePreserved@113:6",
+      "name": "englishNamePreserved",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/e2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/e3.ts:chooseSearchableField",
+      "name": "chooseSearchableField",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/e3.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/e3.ts:chooseSearchableField.waitForFilterResult@17:2",
+      "name": "waitForFilterResult",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/e3.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "TypeAlias:tools/e2e/actions/e7.ts:Draft",
+      "name": "Draft",
+      "type": "TypeAlias",
+      "filePath": "tools/e2e/actions/e7.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/e7.ts:Draft.id",
+      "name": "id",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/e7.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/e7.ts:Draft.person_id",
+      "name": "person_id",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/e7.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/e7.ts:Draft.status",
+      "name": "status",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/e7.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/e7.ts:Draft.ocr_suggestions",
+      "name": "ocr_suggestions",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/e7.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/e7.ts:enterDraft",
+      "name": "enterDraft",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/e7.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/e7.ts:enterDraft.draftRead@49:2",
+      "name": "draftRead",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/e7.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/e7.ts:OcrReviewState.fields",
+      "name": "fields",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/e7.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/e7.ts:OcrReviewState.source",
+      "name": "source",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/e7.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "TypeAlias:tools/e2e/actions/e7.ts:OcrReviewState",
+      "name": "OcrReviewState",
+      "type": "TypeAlias",
+      "filePath": "tools/e2e/actions/e7.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/e7.ts:ID_DOCUMENT_ROW",
+      "name": "ID_DOCUMENT_ROW",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/e7.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/e7.ts:hasUploadedIdDocument",
+      "name": "hasUploadedIdDocument",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/e7.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/e7.ts:advanceToOcrReview",
+      "name": "advanceToOcrReview",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/e7.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/e7.ts:advanceToOcrReview.fields@116:11",
+      "name": "fields",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/e7.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/e7.ts:advanceToOcrReview.source@116:19",
+      "name": "source",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/e7.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/e7.ts:resumeToOcrReview",
+      "name": "resumeToOcrReview",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/e7.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/e7.ts:correctOcrField",
+      "name": "correctOcrField",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/e7.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/e7.ts:persistOcrReview",
+      "name": "persistOcrReview",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/e7.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/e7.ts:persistOcrReview.correctionResponse@142:2",
+      "name": "correctionResponse",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/e7.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/e7.ts:submit",
+      "name": "submit",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/e7.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/p2.ts:readRuns",
+      "name": "readRuns",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/p2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/r5.ts:choosePatternOption",
+      "name": "choosePatternOption",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/r5.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/r5.ts:assign",
+      "name": "assign",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/r5.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/r5.ts:splitAssignment",
+      "name": "splitAssignment",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/r5.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-a10-targeting.ts:runA10TargetingSmoke",
+      "name": "runA10TargetingSmoke",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-a10-targeting.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-a10-targeting.ts:runA10TargetingSmoke.read@20:2",
+      "name": "read",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-a10-targeting.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-a10-targeting.ts:runA10TargetingSmoke.kind@29:19",
+      "name": "kind",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-a10-targeting.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-a10-targeting.ts:runA10TargetingSmoke.priority@29:100",
+      "name": "priority",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-a10-targeting.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-a10-targeting.ts:runA10TargetingSmoke.ruleSetId@29:72",
+      "name": "ruleSetId",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-a10-targeting.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-a10-targeting.ts:runA10TargetingSmoke.template@29:46",
+      "name": "template",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-a10-targeting.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-a10-targeting.ts:runA10TargetingSmoke.targeting@30:6",
+      "name": "targeting",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-a10-targeting.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-a10-targeting.ts:runA10TargetingSmoke.notes@31:52",
+      "name": "notes",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-a10-targeting.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-a10-targeting.ts:runA10TargetingSmoke.parameters@31:6",
+      "name": "parameters",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-a10-targeting.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-a14-missing-reason.ts:CLIENT",
+      "name": "CLIENT",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-a14-missing-reason.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-a14-missing-reason.ts:CURRENT_CHAIN_VALID_FROM",
+      "name": "CURRENT_CHAIN_VALID_FROM",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-a14-missing-reason.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-a14-missing-reason.ts:PROBE_VALID_FROM",
+      "name": "PROBE_VALID_FROM",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-a14-missing-reason.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-a14-missing-reason.ts:OWNER",
+      "name": "OWNER",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-a14-missing-reason.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-a14-missing-reason.ts:ChainSnapshot.count",
+      "name": "count",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-a14-missing-reason.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-a14-missing-reason.ts:ChainSnapshot.digest",
+      "name": "digest",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-a14-missing-reason.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "TypeAlias:tools/e2e/actions/smoke-a14-missing-reason.ts:ChainSnapshot",
+      "name": "ChainSnapshot",
+      "type": "TypeAlias",
+      "filePath": "tools/e2e/actions/smoke-a14-missing-reason.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-a14-missing-reason.ts:activeChainSnapshot",
+      "name": "activeChainSnapshot",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-a14-missing-reason.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-a14-missing-reason.ts:runA14MissingReasonSmoke",
+      "name": "runA14MissingReasonSmoke",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-a14-missing-reason.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-a14-missing-reason.ts:runA14MissingReasonSmoke.case@86:6",
+      "name": "case",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-a14-missing-reason.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-a14-missing-reason.ts:runA14MissingReasonSmoke.database@87:6",
+      "name": "database",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-a14-missing-reason.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-a14-missing-reason.ts:runA14MissingReasonSmoke.actor@88:6",
+      "name": "actor",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-a14-missing-reason.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-a14-missing-reason.ts:runA14MissingReasonSmoke.sourceValidFrom@89:6",
+      "name": "sourceValidFrom",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-a14-missing-reason.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-a14-missing-reason.ts:runA14MissingReasonSmoke.uiSaveDisabled@90:6",
+      "name": "uiSaveDisabled",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-a14-missing-reason.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-a14-missing-reason.ts:runA14MissingReasonSmoke.directStatus@91:6",
+      "name": "directStatus",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-a14-missing-reason.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-a14-missing-reason.ts:runA14MissingReasonSmoke.directCode@92:6",
+      "name": "directCode",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-a14-missing-reason.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-a14-missing-reason.ts:runA14MissingReasonSmoke.reasonField@93:6",
+      "name": "reasonField",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-a14-missing-reason.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-a14-missing-reason.ts:runA14MissingReasonSmoke.dialogScreenshot@94:6",
+      "name": "dialogScreenshot",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-a14-missing-reason.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-a14-missing-reason.ts:runA14MissingReasonSmoke.activeChainCountBefore@95:6",
+      "name": "activeChainCountBefore",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-a14-missing-reason.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-a14-missing-reason.ts:runA14MissingReasonSmoke.activeChainDigestBefore@96:6",
+      "name": "activeChainDigestBefore",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-a14-missing-reason.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-a14-missing-reason.ts:runA14MissingReasonSmoke.activeChainCountAfter@97:6",
+      "name": "activeChainCountAfter",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-a14-missing-reason.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-a14-missing-reason.ts:runA14MissingReasonSmoke.activeChainDigestAfter@98:6",
+      "name": "activeChainDigestAfter",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-a14-missing-reason.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-a14-missing-reason.ts:runA14MissingReasonSmoke.unchanged@99:6",
+      "name": "unchanged",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-a14-missing-reason.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-a3-contract-picker-dom.ts:CLIENT_ID",
+      "name": "CLIENT_ID",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-a3-contract-picker-dom.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-a3-contract-picker-dom.ts:CONTRACT_ID",
+      "name": "CONTRACT_ID",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-a3-contract-picker-dom.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-a3-contract-picker-dom.ts:CLIENT_NAME",
+      "name": "CLIENT_NAME",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-a3-contract-picker-dom.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-a3-contract-picker-dom.ts:CONTRACT_NUMBER",
+      "name": "CONTRACT_NUMBER",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-a3-contract-picker-dom.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-a3-contract-picker-dom.ts:VALID_FROM",
+      "name": "VALID_FROM",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-a3-contract-picker-dom.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-a3-contract-picker-dom.ts:markup",
+      "name": "markup",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-a3-contract-picker-dom.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-a3-contract-picker-dom.ts:runA3ContractPickerDomSmoke",
+      "name": "runA3ContractPickerDomSmoke",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-a3-contract-picker-dom.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-a9-fork-id.ts:TARGET",
+      "name": "TARGET",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-a9-fork-id.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-a9-fork-id.ts:TARGET_FORK",
+      "name": "TARGET_FORK",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-a9-fork-id.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-a9-fork-id.ts:runA9ForkIdSmoke",
+      "name": "runA9ForkIdSmoke",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-a9-fork-id.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-c1-completed-in-place.ts:DATE",
+      "name": "DATE",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-c1-completed-in-place.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-c1-completed-in-place.ts:DATE_LABEL",
+      "name": "DATE_LABEL",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-c1-completed-in-place.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-c1-completed-in-place.ts:DEPARTMENT",
+      "name": "DEPARTMENT",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-c1-completed-in-place.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-c1-completed-in-place.ts:runC1CompletedInPlaceSmoke",
+      "name": "runC1CompletedInPlaceSmoke",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-c1-completed-in-place.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-c1-cross-client-scope.ts:FOREIGN_DEPARTMENT",
+      "name": "FOREIGN_DEPARTMENT",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-c1-cross-client-scope.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-c1-cross-client-scope.ts:DATE",
+      "name": "DATE",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-c1-cross-client-scope.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-c1-cross-client-scope.ts:runC1CrossClientScopeSmoke",
+      "name": "runC1CrossClientScopeSmoke",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-c1-cross-client-scope.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-classification-run.ts:runClassificationRunSmoke",
+      "name": "runClassificationRunSmoke",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-classification-run.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-e2-display-name.ts:PERSON",
+      "name": "PERSON",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-e2-display-name.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-e2-display-name.ts:INITIAL_ENGLISH_NAME",
+      "name": "INITIAL_ENGLISH_NAME",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-e2-display-name.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-e2-display-name.ts:runE2DisplayNameSmoke",
+      "name": "runE2DisplayNameSmoke",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-e2-display-name.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-e2-person-read.ts:PERSON",
+      "name": "PERSON",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-e2-person-read.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-e2-person-read.ts:runE2PersonReadSmoke",
+      "name": "runE2PersonReadSmoke",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-e2-person-read.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-e3-job-title-code-fallback.ts:runE3JobTitleCodeFallbackSmoke",
+      "name": "runE3JobTitleCodeFallbackSmoke",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-e3-job-title-code-fallback.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-e7-ocr-settlement.ts:EMPTY_HINT",
+      "name": "EMPTY_HINT",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-e7-ocr-settlement.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-e7-ocr-settlement.ts:OCR_HEADING",
+      "name": "OCR_HEADING",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-e7-ocr-settlement.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "TypeAlias:tools/e2e/actions/smoke-e7-ocr-settlement.ts:Fixture",
+      "name": "Fixture",
+      "type": "TypeAlias",
+      "filePath": "tools/e2e/actions/smoke-e7-ocr-settlement.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-e7-ocr-settlement.ts:Fixture.id",
+      "name": "id",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-e7-ocr-settlement.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-e7-ocr-settlement.ts:Fixture.hasDocument",
+      "name": "hasDocument",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-e7-ocr-settlement.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-e7-ocr-settlement.ts:Fixture.storedFields",
+      "name": "storedFields",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-e7-ocr-settlement.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-e7-ocr-settlement.ts:markup",
+      "name": "markup",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-e7-ocr-settlement.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-e7-ocr-settlement.ts:openFixture",
+      "name": "openFixture",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-e7-ocr-settlement.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-e7-ocr-settlement.ts:openFixture.emptyWasVisibleWhilePending@102:50",
+      "name": "emptyWasVisibleWhilePending",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-e7-ocr-settlement.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-e7-ocr-settlement.ts:openFixture.ocrPosts@102:18",
+      "name": "ocrPosts",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-e7-ocr-settlement.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-e7-ocr-settlement.ts:openFixture.ocrSettled@102:31",
+      "name": "ocrSettled",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-e7-ocr-settlement.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-e7-ocr-settlement.ts:openFixture.persistedName@102:86",
+      "name": "persistedName",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-e7-ocr-settlement.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-e7-ocr-settlement.ts:openFixture.events@140:17",
+      "name": "events",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-e7-ocr-settlement.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-e7-ocr-settlement.ts:openFixture.page@140:11",
+      "name": "page",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-e7-ocr-settlement.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-e7-ocr-settlement.ts:openFixture.state@140:25",
+      "name": "state",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-e7-ocr-settlement.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-e7-ocr-settlement.ts:runE7OcrSettlementSmoke",
+      "name": "runE7OcrSettlementSmoke",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-e7-ocr-settlement.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-e7-ocr-settlement.ts:runE7OcrSettlementSmoke.submitted@159:4",
+      "name": "submitted",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-e7-ocr-settlement.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-e7-ocr-settlement.ts:runE7OcrSettlementSmoke.approved@162:4",
+      "name": "approved",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-e7-ocr-settlement.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "TypeAlias:tools/e2e/actions/smoke-fix-retest.ts:FixRetestSmokeToken",
+      "name": "FixRetestSmokeToken",
+      "type": "TypeAlias",
+      "filePath": "tools/e2e/actions/smoke-fix-retest.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-fix-retest.ts:runFixRetestActionSmoke",
+      "name": "runFixRetestActionSmoke",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-fix-retest.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-fix-retest.ts:runFixRetestActionSmoke.onUnhandledRejection@32:6",
+      "name": "onUnhandledRejection",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-fix-retest.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-gx-b2-chain-readback.ts:CLIENT",
+      "name": "CLIENT",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-gx-b2-chain-readback.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-gx-b2-chain-readback.ts:SITE",
+      "name": "SITE",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-gx-b2-chain-readback.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-gx-b2-chain-readback.ts:DEPARTMENT",
+      "name": "DEPARTMENT",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-gx-b2-chain-readback.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-gx-b2-chain-readback.ts:CLIENT_REP",
+      "name": "CLIENT_REP",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-gx-b2-chain-readback.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-gx-b2-chain-readback.ts:JULY_02",
+      "name": "JULY_02",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-gx-b2-chain-readback.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-gx-b2-chain-readback.ts:JULY_06",
+      "name": "JULY_06",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-gx-b2-chain-readback.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-gx-b2-chain-readback.ts:digest",
+      "name": "digest",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-gx-b2-chain-readback.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-gx-b2-chain-readback.ts:runGxB2ChainReadbackSmoke",
+      "name": "runGxB2ChainReadbackSmoke",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-gx-b2-chain-readback.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-gx-b2-chain-readback.ts:runGxB2ChainReadbackSmoke.openAs@46:2",
+      "name": "openAs",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-gx-b2-chain-readback.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-gx-b2-chain-readback.ts:runGxB2ChainReadbackSmoke.database@101:6",
+      "name": "database",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-gx-b2-chain-readback.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-gx-b2-chain-readback.ts:runGxB2ChainReadbackSmoke.fixture@102:6",
+      "name": "fixture",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-gx-b2-chain-readback.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-gx-b2-chain-readback.ts:runGxB2ChainReadbackSmoke.a14@103:6",
+      "name": "a14",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-gx-b2-chain-readback.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-gx-b2-chain-readback.ts:runGxB2ChainReadbackSmoke.t2@104:6",
+      "name": "t2",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-gx-b2-chain-readback.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-gx-b2-chain-readback.ts:runGxB2ChainReadbackSmoke.c1@105:6",
+      "name": "c1",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-gx-b2-chain-readback.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-gx-b2-chain-readback.ts:runGxB2ChainReadbackSmoke.c1SameDocument@106:6",
+      "name": "c1SameDocument",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-gx-b2-chain-readback.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-gx-b2-chain-readback.ts:runGxB2ChainReadbackSmoke.c2@107:6",
+      "name": "c2",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-gx-b2-chain-readback.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-p2-read-runs.ts:runP2ReadRunsSmoke",
+      "name": "runP2ReadRunsSmoke",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-p2-read-runs.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-r5-pattern-period-fallback.ts:runR5PatternPeriodFallbackSmoke",
+      "name": "runR5PatternPeriodFallbackSmoke",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-r5-pattern-period-fallback.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-t16-device-guidance.ts:DATE",
+      "name": "DATE",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-t16-device-guidance.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-t16-device-guidance.ts:PERSON",
+      "name": "PERSON",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-t16-device-guidance.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-t16-device-guidance.ts:sheetMarkup",
+      "name": "sheetMarkup",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-t16-device-guidance.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-t16-device-guidance.ts:runT16DeviceGuidanceSmoke",
+      "name": "runT16DeviceGuidanceSmoke",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-t16-device-guidance.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-t16-returned-segment-editor-shot.ts:worker",
+      "name": "worker",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-t16-returned-segment-editor-shot.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-t16-returned-segment-editor-shot.ts:date",
+      "name": "date",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-t16-returned-segment-editor-shot.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-t16-returned-segment-editor-shot.ts:sheetMarkup",
+      "name": "sheetMarkup",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-t16-returned-segment-editor-shot.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-t16-returned-segment-editor-shot.ts:runT16ReturnedSegmentEditorShotSmoke",
+      "name": "runT16ReturnedSegmentEditorShotSmoke",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-t16-returned-segment-editor-shot.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-t16-returned-segment-editor-shot.ts:runT16ReturnedSegmentEditorShotSmoke.runDir@38:34",
+      "name": "runDir",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-t16-returned-segment-editor-shot.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke-t2-read-empty.ts:SCOPE",
+      "name": "SCOPE",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke-t2-read-empty.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-t2-read-empty.ts:SCOPE.date",
+      "name": "date",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-t2-read-empty.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-t2-read-empty.ts:SCOPE.department",
+      "name": "department",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-t2-read-empty.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-t2-read-empty.ts:SCOPE.site",
+      "name": "site",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-t2-read-empty.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-t2-read-empty.ts:sheetMarkup",
+      "name": "sheetMarkup",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-t2-read-empty.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-t2-read-empty.ts:runT2ReadEmptySmoke",
+      "name": "runT2ReadEmptySmoke",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-t2-read-empty.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke.ts:fixRetestActionTokens",
+      "name": "fixRetestActionTokens",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke.ts:needsLegacyFixture",
+      "name": "needsLegacyFixture",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke.ts:cases",
+      "name": "cases",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke.ts:cases.a13-deactivate-user",
+      "name": "a13-deactivate-user",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke.ts:cases.a18-offboard-client-representative",
+      "name": "a18-offboard-client-representative",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke.ts:cases.t2-noholder-warning",
+      "name": "t2-noholder-warning",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/t16.ts:returnedEditorCheckpointSequence",
+      "name": "returnedEditorCheckpointSequence",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/t16.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/t16.ts:inspectDeviceGuidance",
+      "name": "inspectDeviceGuidance",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/t16.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t16.ts:inspectDeviceGuidance.fn@101:63.date@131:30",
+      "name": "date",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t16.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t16.ts:inspectDeviceGuidance.fn@101:63.guidanceText@131:65",
+      "name": "guidanceText",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t16.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t16.ts:inspectDeviceGuidance.fn@101:63.guidanceVisible@131:48",
+      "name": "guidanceVisible",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t16.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t16.ts:inspectDeviceGuidance.fn@101:63.linkVisible@131:79",
+      "name": "linkVisible",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t16.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t16.ts:inspectDeviceGuidance.fn@101:63.worker@131:8",
+      "name": "worker",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t16.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t16.ts:inspectDeviceGuidance.fn@101:63.followed@132:103",
+      "name": "followed",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t16.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t16.ts:inspectDeviceGuidance.fn@101:63.linkDateMatchesSheet@132:54",
+      "name": "linkDateMatchesSheet",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t16.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t16.ts:inspectDeviceGuidance.fn@101:63.linkPersonIdPresent@132:8",
+      "name": "linkPersonIdPresent",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t16.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t16.ts:inspectDeviceGuidance.fn@101:63.destination@133:8",
+      "name": "destination",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t16.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t16.ts:inspectDeviceGuidance.fn@101:63.selectedDateMatchesLink@133:61",
+      "name": "selectedDateMatchesLink",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t16.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t16.ts:inspectDeviceGuidance.fn@101:63.selectedPersonMatchesLink@133:27",
+      "name": "selectedPersonMatchesLink",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t16.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t16.ts:inspectDeviceGuidance.fn@101:63.date@158:28",
+      "name": "date",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t16.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t16.ts:inspectDeviceGuidance.fn@101:63.guidanceText@158:63",
+      "name": "guidanceText",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t16.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t16.ts:inspectDeviceGuidance.fn@101:63.guidanceVisible@158:46",
+      "name": "guidanceVisible",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t16.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t16.ts:inspectDeviceGuidance.fn@101:63.linkVisible@158:77",
+      "name": "linkVisible",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t16.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t16.ts:inspectDeviceGuidance.fn@101:63.worker@158:6",
+      "name": "worker",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t16.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t16.ts:inspectDeviceGuidance.fn@101:63.linkDateMatchesSheet@159:52",
+      "name": "linkDateMatchesSheet",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t16.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t16.ts:inspectDeviceGuidance.fn@101:63.linkPersonIdPresent@159:6",
+      "name": "linkPersonIdPresent",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t16.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t16.ts:inspectDeviceGuidance.fn@101:63.destination@160:22",
+      "name": "destination",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t16.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t16.ts:inspectDeviceGuidance.fn@101:63.followed@160:6",
+      "name": "followed",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t16.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t16.ts:inspectDeviceGuidance.fn@101:63.selectedDateMatchesLink@160:69",
+      "name": "selectedDateMatchesLink",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t16.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t16.ts:inspectDeviceGuidance.fn@101:63.selectedPersonMatchesLink@160:42",
+      "name": "selectedPersonMatchesLink",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t16.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/t16.ts:captureReturnedEditorCheckpoint",
+      "name": "captureReturnedEditorCheckpoint",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/t16.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/t16.ts:readReturnedSegments",
+      "name": "readReturnedSegments",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/t16.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t2.ts:DailySheetSelectionOptions.allowEmpty",
+      "name": "allowEmpty",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "TypeAlias:tools/e2e/actions/t2.ts:DailySheetSelectionOptions",
+      "name": "DailySheetSelectionOptions",
+      "type": "TypeAlias",
+      "filePath": "tools/e2e/actions/t2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/t2.ts:selectDailySheet",
+      "name": "selectDailySheet",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/t2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/t2.ts:readDailySheet",
+      "name": "readDailySheet",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/t2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/t2.ts:inspectUnstaffedClientStationWarning",
+      "name": "inspectUnstaffedClientStationWarning",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/t2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/t2.ts:inspectUnstaffedClientStationWarning.fn@133:77.captureDialog@136:4",
+      "name": "captureDialog",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/t2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t2.ts:inspectUnstaffedClientStationWarning.fn@133:77.dialogWarningText@177:74",
+      "name": "dialogWarningText",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t2.ts:inspectUnstaffedClientStationWarning.fn@133:77.dialogWarningVisible@177:52",
+      "name": "dialogWarningVisible",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t2.ts:inspectUnstaffedClientStationWarning.fn@133:77.pageWarningText@177:35",
+      "name": "pageWarningText",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t2.ts:inspectUnstaffedClientStationWarning.fn@133:77.pageWarningVisible@177:15",
+      "name": "pageWarningVisible",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t2.ts:inspectUnstaffedClientStationWarning.fn@133:77.sendEnabled@177:93",
+      "name": "sendEnabled",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/t2.ts:readDailySheetReadiness",
+      "name": "readDailySheetReadiness",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/t2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/t2.ts:signSheet",
+      "name": "signSheet",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/t2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/t2.ts:signAndSend",
+      "name": "signAndSend",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/t2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/t7.ts:openItem",
+      "name": "openItem",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/t7.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/t7.ts:openDeepLinkedItemOnPage",
+      "name": "openDeepLinkedItemOnPage",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/t7.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/t7.ts:openDeepLinkedItem",
+      "name": "openDeepLinkedItem",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/t7.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/evidence.ts:PYTHON_TRACE_SANITIZER",
+      "name": "PYTHON_TRACE_SANITIZER",
+      "type": "Const",
+      "filePath": "tools/e2e/evidence.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/evidence.ts:sanitizeTraceArchive",
+      "name": "sanitizeTraceArchive",
+      "type": "Function",
+      "filePath": "tools/e2e/evidence.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/smoke-trace-sanitizer.ts:CREATE_FIXTURE",
+      "name": "CREATE_FIXTURE",
+      "type": "Const",
+      "filePath": "tools/e2e/smoke-trace-sanitizer.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/smoke-trace-sanitizer.ts:INSPECT_FIXTURE",
+      "name": "INSPECT_FIXTURE",
+      "type": "Const",
+      "filePath": "tools/e2e/smoke-trace-sanitizer.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/smoke-trace-sanitizer.ts:createArchive",
+      "name": "createArchive",
+      "type": "Function",
+      "filePath": "tools/e2e/smoke-trace-sanitizer.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/smoke-trace-sanitizer.ts:inspectArchive",
+      "name": "inspectArchive",
+      "type": "Function",
+      "filePath": "tools/e2e/smoke-trace-sanitizer.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/smoke-trace-sanitizer.ts:scratch",
+      "name": "scratch",
+      "type": "Const",
+      "filePath": "tools/e2e/smoke-trace-sanitizer.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/smoke-trace-sanitizer.ts:defaultArchive",
+      "name": "defaultArchive",
+      "type": "Const",
+      "filePath": "tools/e2e/smoke-trace-sanitizer.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/smoke-trace-sanitizer.ts:legacy",
+      "name": "legacy",
+      "type": "Const",
+      "filePath": "tools/e2e/smoke-trace-sanitizer.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/smoke-trace-sanitizer.ts:privacyArchive",
+      "name": "privacyArchive",
+      "type": "Const",
+      "filePath": "tools/e2e/smoke-trace-sanitizer.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/smoke-trace-sanitizer.ts:privacy",
+      "name": "privacy",
+      "type": "Const",
+      "filePath": "tools/e2e/smoke-trace-sanitizer.ts",
+      "change_type": "touched"
+    }
+  ],
+  "affected_processes": [
+    {
+      "id": "proc_11_runa10targetingsmoke",
+      "name": "RunA10TargetingSmoke → ArrayValue",
+      "process_type": "cross_community",
+      "step_count": 9,
+      "changed_steps": [
+        {
+          "symbol": "runA10TargetingSmoke",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_13_runa10targetingsmoke",
+      "name": "RunA10TargetingSmoke → HarnessError",
+      "process_type": "cross_community",
+      "step_count": 8,
+      "changed_steps": [
+        {
+          "symbol": "runA10TargetingSmoke",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_20_runa10targetingsmoke",
+      "name": "RunA10TargetingSmoke → FirstSet",
+      "process_type": "cross_community",
+      "step_count": 7,
+      "changed_steps": [
+        {
+          "symbol": "runA10TargetingSmoke",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_21_runa10targetingsmoke",
+      "name": "RunA10TargetingSmoke → RepoRoot",
+      "process_type": "cross_community",
+      "step_count": 7,
+      "changed_steps": [
+        {
+          "symbol": "runA10TargetingSmoke",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_27_runa10targetingsmoke",
+      "name": "RunA10TargetingSmoke → AmmanTimestamp",
+      "process_type": "cross_community",
+      "step_count": 6,
+      "changed_steps": [
+        {
+          "symbol": "runA10TargetingSmoke",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_28_runa10targetingsmoke",
+      "name": "RunA10TargetingSmoke → SafeSegment",
+      "process_type": "cross_community",
+      "step_count": 6,
+      "changed_steps": [
+        {
+          "symbol": "runA10TargetingSmoke",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_29_runa10targetingsmoke",
+      "name": "RunA10TargetingSmoke → ScreenshotPath",
+      "process_type": "cross_community",
+      "step_count": 6,
+      "changed_steps": [
+        {
+          "symbol": "runA10TargetingSmoke",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_241_runa10targetingsmoke",
+      "name": "RunA10TargetingSmoke → Required",
+      "process_type": "cross_community",
+      "step_count": 9,
+      "changed_steps": [
+        {
+          "symbol": "runA10TargetingSmoke",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_248_runfixretestactionsm",
+      "name": "RunFixRetestActionSmoke → HarnessError",
+      "process_type": "cross_community",
+      "step_count": 7,
+      "changed_steps": [
+        {
+          "symbol": "openItem",
+          "step": 2
+        },
+        {
+          "symbol": "runFixRetestActionSmoke",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_255_runfixretestactionsm",
+      "name": "RunFixRetestActionSmoke → FirstSet",
+      "process_type": "cross_community",
+      "step_count": 6,
+      "changed_steps": [
+        {
+          "symbol": "openItem",
+          "step": 2
+        },
+        {
+          "symbol": "runFixRetestActionSmoke",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_256_runfixretestactionsm",
+      "name": "RunFixRetestActionSmoke → RepoRoot",
+      "process_type": "cross_community",
+      "step_count": 6,
+      "changed_steps": [
+        {
+          "symbol": "openItem",
+          "step": 2
+        },
+        {
+          "symbol": "runFixRetestActionSmoke",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_261_runfixretestactionsm",
+      "name": "RunFixRetestActionSmoke → AmmanTimestamp",
+      "process_type": "cross_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "openItem",
+          "step": 2
+        },
+        {
+          "symbol": "runFixRetestActionSmoke",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_262_runfixretestactionsm",
+      "name": "RunFixRetestActionSmoke → SafeSegment",
+      "process_type": "cross_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "openItem",
+          "step": 2
+        },
+        {
+          "symbol": "runFixRetestActionSmoke",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_263_runfixretestactionsm",
+      "name": "RunFixRetestActionSmoke → ScreenshotPath",
+      "process_type": "cross_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "openItem",
+          "step": 2
+        },
+        {
+          "symbol": "runFixRetestActionSmoke",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_795_runa10targetingsmoke",
+      "name": "RunA10TargetingSmoke → IsoInstant",
+      "process_type": "cross_community",
+      "step_count": 9,
+      "changed_steps": [
+        {
+          "symbol": "runA10TargetingSmoke",
+          "step": 1
+        }
+      ]
+    }
+  ]
+}

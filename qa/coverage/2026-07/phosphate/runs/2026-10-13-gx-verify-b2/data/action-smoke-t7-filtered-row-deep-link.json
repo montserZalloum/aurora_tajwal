@@ -1,0 +1,15 @@
+{
+  "buildCommit": "e7e1553b2e5ee84eb25a416c66c032cddc9b4f65",
+  "database": "tajwal_qa_gx_b2",
+  "actorRole": "project_manager",
+  "token": "t7-filtered-row-deep-link",
+  "status": "PASS",
+  "result": {
+    "initialKind": "roster_mismatch",
+    "currentFilter": "unpaired_punch",
+    "currentFilterCount": 0,
+    "detailKind": "roster_mismatch",
+    "detailStatus": "open",
+    "rendered": true
+  }
+}

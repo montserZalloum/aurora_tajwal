@@ -1,0 +1,1 @@
+[{"id" : "ref_f32ff866b66cce38", "targeting" : {"all": [{"op": "eq", "attr": "site", "value": "ref_27258301340cb0df"}, {"op": "eq", "attr": "attendance_type", "value": "شهري"}]}, "parameters" : {"enabled": false, "multiplier": "1.5000"}, "archived" : true}]

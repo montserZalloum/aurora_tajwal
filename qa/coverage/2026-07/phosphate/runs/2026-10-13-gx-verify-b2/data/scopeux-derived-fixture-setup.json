@@ -1,0 +1,155 @@
+{
+  "case": "DERIVED July dual-access attendance fixture setup",
+  "date": "2026-07-07",
+  "site": "الفوسفات — الشيدية",
+  "department": "قسم QA مشتق GX-B2",
+  "sourceClockPair": {
+    "entryDate": "2026-07-07",
+    "inAt": "06:02:00",
+    "outAt": "12:18:00",
+    "durationSeconds": 22560,
+    "sourceEventsPresent": true,
+    "copiedWithoutClockChanges": true
+  },
+  "privacy": {
+    "rawPersonIds": false,
+    "jobNumbers": false,
+    "draftIds": false,
+    "nationalIds": false,
+    "sourceNames": false
+  },
+  "workers": {
+    "QA-D01": {
+      "existingApprovedPersonReused": true,
+      "contractReused": true,
+      "rosterAssignmentReused": true
+    },
+    "QA-D02": {
+      "onboardingHttpStatus": null,
+      "contractHttpStatus": null,
+      "rosterHttpStatus": null,
+      "onboardingReused": true,
+      "contractReused": true,
+      "rosterReused": true,
+      "acceptedByReadback": true,
+      "approvedDraftCount": 1,
+      "contractCount": 1,
+      "rosterAssignmentCount": 1,
+      "exactJulySliceSuppliedToR5": true,
+      "assignmentStoredAsCanonicalCycleCache": true,
+      "sourceContractTerms": {
+        "jobTitleCode": "PH-JT-05",
+        "attendanceType": "شفتات",
+        "payRate": "945.6000",
+        "grade": "none",
+        "workPackage": "none",
+        "rosterPatternRequest": "B1-2026-07",
+        "derivedRosterPattern": "B1"
+      }
+    }
+  },
+  "device": {
+    "registered": true,
+    "reused": true,
+    "source": "BioTime",
+    "syntheticSerial": true
+  },
+  "deviceImportReadbackCounts": {
+    "rawEvents": 2,
+    "resolvedEvents": 2,
+    "deviceScopedBadgeMappings": 1,
+    "exactPairs": 1,
+    "automaticAttendanceRows": 1
+  },
+  "deviceImport": {
+    "reusedExistingImport": true,
+    "resolvedDeviceEvents": 2,
+    "pairDurationSeconds": 22560,
+    "sourceExactAttendanceRows": 1
+  },
+  "badgeMapping": {
+    "scope": "device",
+    "deviceScopedMappingReadback": true,
+    "reprocessedResolvedEvents": 2
+  },
+  "d02ContractScopeReadback": [
+    1,
+    1,
+    1
+  ],
+  "d02LegalEntityReadback": [
+    1,
+    1
+  ],
+  "t1ScopeComparison": {
+    "scope": "same exact July period and derived department; read-only before the typed write",
+    "QA-B2-HR-SUPERVISOR": {
+      "auth": {
+        "httpStatus": 200,
+        "attendanceRead": true,
+        "attendanceManage": true,
+        "scopeCount": 2,
+        "departmentScopeCount": 1,
+        "exactDepartmentScope": true,
+        "legalEntityScope": true
+      },
+      "grid": {
+        "captured": true,
+        "httpStatus": 200,
+        "periodMatches": true,
+        "departmentNameMatches": true,
+        "selectedSiteMatches": true,
+        "selectedDepartmentMatches": true,
+        "groupCount": 2,
+        "targetAliasGroupCount": 1,
+        "targetContractRowCount": 1
+      },
+      "actionResolved": true,
+      "actionErrorKind": null
+    },
+    "QA-B2-SUPERVISOR": {
+      "auth": {
+        "httpStatus": 200,
+        "attendanceRead": true,
+        "attendanceManage": true,
+        "scopeCount": 2,
+        "departmentScopeCount": 1,
+        "exactDepartmentScope": true,
+        "legalEntityScope": true
+      },
+      "grid": {
+        "captured": true,
+        "httpStatus": 200,
+        "periodMatches": true,
+        "departmentNameMatches": true,
+        "selectedSiteMatches": true,
+        "selectedDepartmentMatches": true,
+        "groupCount": 2,
+        "targetAliasGroupCount": 1,
+        "targetContractRowCount": 1
+      },
+      "actionResolved": true,
+      "actionErrorKind": null
+    }
+  },
+  "typedEntry": {
+    "httpStatus": 201,
+    "accepted": true,
+    "cellTextVisible": false,
+    "origin": "supervisor_typed",
+    "sourceClockPairPreserved": true
+  },
+  "attendanceReadback": {
+    "QA-D01": {
+      "july7Rows": 1,
+      "automaticDeviceRows": 1,
+      "typedRows": 0
+    },
+    "QA-D02": {
+      "july7Rows": 1,
+      "automaticDeviceRows": 0,
+      "typedRows": 1
+    }
+  },
+  "fixtureStatus": "ready-for-G16-G03"
+}

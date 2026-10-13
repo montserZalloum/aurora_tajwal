@@ -1,0 +1,78 @@
+{
+  "database": "tajwal_qa_gx_b2_noholder",
+  "status": "PASS",
+  "basis": "CONVENTION",
+  "site": "Phosphate/Shidiya",
+  "effectiveFrom": "2026-07-01",
+  "matrix": [
+    {
+      "attendanceType": "شهري",
+      "multiplier": "1.5000"
+    },
+    {
+      "attendanceType": "شفتات",
+      "multiplier": "1.2500"
+    },
+    {
+      "attendanceType": "يوميات",
+      "multiplier": "1.0000"
+    }
+  ],
+  "actor": "U-104 payroll-approver / U-140 project-manager",
+  "activation": {
+    "status": 201,
+    "effectiveFrom": "2026-07-01",
+    "effectiveDateReadback": true,
+    "actorRole": "project_manager"
+  },
+  "childDiagnostic": {
+    "exitCode": 0,
+    "exceptionClass": null,
+    "errorKind": null,
+    "reportAvailable": true,
+    "reportStatus": "PASS",
+    "reportBlock": null,
+    "preActivation": {
+      "completenessStatus": 201,
+      "dryRunStatus": 202,
+      "period": "2026-07"
+    },
+    "draftReadback": [
+      {
+        "attendanceType": "شهري",
+        "multiplier": "1.5000",
+        "created": false,
+        "readback": true
+      },
+      {
+        "attendanceType": "شفتات",
+        "multiplier": "1.2500",
+        "created": false,
+        "readback": true
+      },
+      {
+        "attendanceType": "يوميات",
+        "multiplier": "1.0000",
+        "created": false,
+        "readback": true
+      }
+    ]
+  },
+  "activeReadback": [
+    {
+      "attendanceType": "شهري",
+      "multiplier": "1.5000",
+      "readback": true
+    },
+    {
+      "attendanceType": "شفتات",
+      "multiplier": "1.2500",
+      "readback": true
+    },
+    {
+      "attendanceType": "يوميات",
+      "multiplier": "1.0000",
+      "readback": true
+    }
+  ]
+}

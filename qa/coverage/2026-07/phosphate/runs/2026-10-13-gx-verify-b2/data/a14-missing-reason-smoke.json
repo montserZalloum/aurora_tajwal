@@ -1,0 +1,16 @@
+{
+  "case": "a14-missing-reason",
+  "database": "tajwal_qa_gx_b2",
+  "actor": "U-140/project-manager-owner",
+  "sourceValidFrom": "2026-07-05",
+  "uiSaveDisabled": true,
+  "directStatus": 422,
+  "directCode": "ValidationFailed",
+  "reasonField": "reason",
+  "dialogScreenshot": "screenshots/a14-missing-reason-dialog.png",
+  "activeChainCountBefore": 1,
+  "activeChainDigestBefore": "c62fff8ddc9df7ca08c3833f437d15d1",
+  "activeChainCountAfter": 1,
+  "activeChainDigestAfter": "c62fff8ddc9df7ca08c3833f437d15d1",
+  "unchanged": true
+}

@@ -1,0 +1,1 @@
+{"acceptedRows": 1, "deviceSeconds": 22560, "attendanceRows": 1, "payableSeconds": 22560, "unacceptedRows": 0, "outOfRosterRows": 1}

@@ -1,0 +1,116 @@
+{
+  "database": "tajwal_qa_gx_b2",
+  "capturedAt": "2026-10-13T13:37:21.093Z",
+  "principals": [
+    {
+      "login": "gx-a-u171a3",
+      "roles": [
+        "external_client_rep"
+      ],
+      "scopes": [
+        {
+          "kind": "client",
+          "name": "شركة مناجم الفوسفات الأردنية"
+        }
+      ]
+    },
+    {
+      "login": "U-112",
+      "roles": [
+        "department_head"
+      ],
+      "scopes": [
+        {
+          "kind": "department",
+          "name": "الفوسفات"
+        },
+        {
+          "kind": "legal_entity",
+          "name": "تجوال"
+        }
+      ]
+    },
+    {
+      "login": "U-121",
+      "roles": [
+        "site_supervisor"
+      ],
+      "scopes": [
+        {
+          "kind": "legal_entity",
+          "name": "تجوال"
+        },
+        {
+          "kind": "site",
+          "name": "الفوسفات — الشيدية"
+        }
+      ]
+    },
+    {
+      "login": "U-133",
+      "roles": [
+        "hr"
+      ],
+      "scopes": [
+        {
+          "kind": "legal_entity",
+          "name": "تجوال"
+        },
+        {
+          "kind": "site",
+          "name": "الفوسفات — الشيدية"
+        }
+      ]
+    },
+    {
+      "login": "U-140",
+      "roles": [
+        "project_manager"
+      ],
+      "scopes": [
+        {
+          "kind": "legal_entity",
+          "name": "تجوال"
+        },
+        {
+          "kind": "site",
+          "name": "الفوسفات — الشيدية"
+        }
+      ]
+    }
+  ],
+  "chains": [
+    {
+      "validTo": null,
+      "stations": [
+        {
+          "kind": "preparer",
+          "role": "site_supervisor",
+          "required": true,
+          "sequence": 1
+        },
+        {
+          "kind": "supervisor",
+          "role": "department_head",
+          "required": true,
+          "sequence": 2
+        },
+        {
+          "kind": "hr",
+          "role": "hr",
+          "required": true,
+          "sequence": 3
+        },
+        {
+          "kind": "client_rep",
+          "role": "external_client_rep",
+          "required": true,
+          "sequence": 4
+        }
+      ],
+      "scopeKind": "client",
+      "validFrom": "2026-07-01",
+      "chainKey": "a36c0c98f701053f"
+    }
+  ]
+}

@@ -1,0 +1,422 @@
+{
+  "database": "tajwal_qa_gx_b2_noholder",
+  "scenario": "G24 PD-714 no-holder journey",
+  "fixture": {
+    "client": "CL-02",
+    "site": "PHOS-SHD",
+    "department": "GX-B2-NOHOLDER-ATTENDANCE",
+    "workerAlias": "D-NH",
+    "date": "2026-07-07"
+  },
+  "classification": "environment-setup",
+  "result": "blocked",
+  "cases": [
+    {
+      "key": "G24-1",
+      "result": "pass",
+      "classification": "none",
+      "evidence": {
+        "seededClientRepDeactivated": true,
+        "freshRepDeactivated": true,
+        "oldLinkOffboarded": true,
+        "matchedNoHolderReadback": true,
+        "eligibleLinkedCount": 0,
+        "accountReadback": {
+          "oldAccountStillActive": false,
+          "oldLinkOffboarded": true,
+          "freshSourceHelperDeactivated": true,
+          "seededClientHelperDeactivated": true
+        },
+        "a14RoleVisible": true,
+        "a14UnstaffedMarkerRecognized": true,
+        "saveStatus": 200,
+        "savedNoOpActionReused": true,
+        "topologyDigestBefore": "303a7e6f4747db6a",
+        "topologyDigestAfter": "303a7e6f4747db6a"
+      }
+    },
+    {
+      "key": "G24-2",
+      "result": "pass",
+      "classification": "none",
+      "evidence": {
+        "t2": {
+          "warningDialogCheckpoint": true,
+          "signSendCheckpoint": true
+        },
+        "t16": {
+          "departmentHeadWarningAndForwardCheckpoint": true,
+          "hrWarningAndClientForwardCheckpoint": true
+        },
+        "zeroEligibleLinkedRepresentativesBeforeFreshInvite": true,
+        "waitingAtClientStation": true,
+        "state": "at_station",
+        "currentStation": "external_client_rep",
+        "cycle": 1,
+        "instanceHash": "ce29fa68b107aa18",
+        "chainHash": "a6f70e8f0b08c574"
+      }
+    },
+    {
+      "key": "G24-3",
+      "result": "partial",
+      "classification": "environment-setup",
+      "evidence": {
+        "conventionVerifiedBeforeFirstP2": true,
+        "conventionArtifact": "data/gx-b2-noholder-a10-convention.json",
+        "pendingSheetReadbackBeforeP2": {
+          "approvalState": "at_station",
+          "candidateRows": 0,
+          "attendanceRows": 1,
+          "dailySheetStatus": "supervisor_signed",
+          "pendingStationCode": "external_client_rep",
+          "sourceWorkPackageRows": 0,
+          "billableAttendanceRows": 1,
+          "selectedCommercialContractRows": 0
+        },
+        "pendingSheetReadbackBeforeB1": {
+          "approvalState": "at_station",
+          "candidateRows": 1,
+          "attendanceRows": 1,
+          "dailySheetStatus": "supervisor_signed",
+          "pendingStationCode": "external_client_rep",
+          "sourceWorkPackageRows": 1,
+          "billableAttendanceRows": 1,
+          "selectedCommercialContractRows": 1
+        },
+        "dnhWorkPackageAssociation": {
+          "attempted": false,
+          "existingPackageAttached": false,
+          "result": "separate-D-NH-BILL-witness-required",
+          "classification": "environment-setup",
+          "priorSameDayAttempt": {
+            "status": 422,
+            "code": "ValidationFailed",
+            "validationFieldNames": [
+              "effective_from"
+            ],
+            "screenshotAvailable": true,
+            "retrySkipped": true
+          }
+        },
+        "dnhBillingWitnessDay8": {
+          "alias": "D-NH-BILL",
+          "classification": "DERIVED setup using source-backed commercial terms and copied July 7 interval; no source device event is claimed for July 8.",
+          "sourceTerms": {
+            "attendanceType": "شفتات",
+            "payRate": "945.6000",
+            "packageAttachedAtContractCreation": true
+          },
+          "interval": {
+            "copiedFromDate": "2026-07-07",
+            "clockIn": "06:02:00",
+            "clockOut": "12:18:00",
+            "seconds": 22560,
+            "sourceEventsPresentForWitnessDate": false
+          },
+          "actions": {
+            "onboardingStatus": 201,
+            "contractStatus": 201,
+            "rosterStatus": 200,
+            "attendanceStatus": 201,
+            "t2OutOfRosterAcceptance": {
+              "attempted": true,
+              "status": 200,
+              "before": {
+                "acceptedRows": 0,
+                "deviceSeconds": 22560,
+                "attendanceRows": 1,
+                "payableSeconds": 0,
+                "unacceptedRows": 1,
+                "outOfRosterRows": 1
+              },
+              "after": {
+                "acceptedRows": 1,
+                "deviceSeconds": 22560,
+                "attendanceRows": 1,
+                "payableSeconds": 22560,
+                "unacceptedRows": 0,
+                "outOfRosterRows": 1
+              }
+            },
+            "t2Warning": {
+              "pageVisible": true,
+              "dialogVisible": true,
+              "sendEnabled": true
+            },
+            "registeredWarningSmoke": {
+              "exitStatus": 0,
+              "passed": true
+            },
+            "signStatus": 200,
+            "t16HeadWarning": true,
+            "t16HrWarning": true,
+            "headForwardStatus": 200,
+            "hrForwardStatus": 200
+          },
+          "pendingAtClient": {
+            "state": "at_station",
+            "station": "external_client_rep",
+            "instanceHash": "0304dac3badf2f2c",
+            "chainHash": "a6f70e8f0b08c574"
+          },
+          "contractIdPersisted": false
+        },
+        "p2": {
+          "result": "pass",
+          "class": "none",
+          "stage": "payment",
+          "unapprovedDaysVisible": true,
+          "expectedBlockingItemsRefusalBeforeRun": true,
+          "classificationCoverageMissing": false,
+          "unrelatedBlockingItems": false,
+          "blockerKinds": [
+            "unapproved_days"
+          ],
+          "error": {
+            "kind": "API_NON_2XX",
+            "status": 409,
+            "code": "BlockingItems"
+          },
+          "matrixVerifiedBeforeFirstRun": true,
+          "pendingSheetReady": true,
+          "billableTargetCandidateReady": false,
+          "auditRunCountBefore": 1,
+          "auditRunCountAfter": 1,
+          "paymentRunCountBefore": 0,
+          "paymentRunCountAfter": 0,
+          "paymentRunCreated": false,
+          "screenshotCaptured": true,
+          "classification": "none"
+        },
+        "b1": {
+          "result": "pass",
+          "classification": "none",
+          "runStatus": "complete",
+          "approvalIncomplete": 1,
+          "records": 1,
+          "billingLineRows": 0,
+          "lineAmountTotal": "0",
+          "safeExclusion": true,
+          "evidence": "run/sql/g24-final-readback-after-smokes.txt"
+        },
+        "pendingAtClientStation": true,
+        "derivedAttendanceRows": 1,
+        "b2Preview": {
+          "result": "pass",
+          "blockerKinds": [
+            "approval_chain_incomplete",
+            "no_lines"
+          ],
+          "approvalChainIncompleteCount": 1,
+          "previewLineCount": 0,
+          "actorPermissionToIssue": true,
+          "actionStoppedAtPreview": true,
+          "issueApiCalled": false,
+          "evidence": "data/gx-b2-g24-b2-invoice-guard-probe.json"
+        },
+        "exactIssueHttpBranch": {
+          "result": "blocked",
+          "classification": "environment-setup",
+          "observedHttpCode": null,
+          "reason": "Preview had no billable lines and no source-backed draft invoice; the issue API was not called. No ApprovalChainIncomplete HTTP code is claimed."
+        }
+      },
+      "reason": "P-2 safely refused unapproved days before creating a payment run; B-1 completed with one approval-incomplete record and zero billing lines; B-2 preview showed approval_chain_incomplete plus no_lines and stopped safely before issue."
+    },
+    {
+      "key": "G24-4",
+      "result": "pass",
+      "classification": "none",
+      "evidence": {
+        "freshClientInviteAndAcceptance": "completed",
+        "completedInPlace": true,
+        "historyEntryCount": 4,
+        "postApprovalRead": {
+          "completed": true,
+          "approveControl": false,
+          "returnControl": false
+        },
+        "july7ApprovalState": "completed",
+        "july7CurrentStation": null,
+        "readbackArtifact": "data/gx-b2-g24-c1-recovery-readback.json",
+        "finalSql": "run/sql/g24-final-readback-after-smokes.txt"
+      }
+    },
+    {
+      "key": "G24-5",
+      "result": "not-applicable",
+      "classification": "none",
+      "evidence": {
+        "alternativeEligibleHolderRoleCount": 0,
+        "optionalLiveRoleAlternative": "not run because no linked representative held an alternative role",
+        "evidence": "run/sql/g24-final-readback-after-smokes.txt"
+      }
+    }
+  ],
+  "startedAt": "2026-10-13T18:12:59.720Z",
+  "priorFreshRepresentativeCleanup": {
+    "matchedSyntheticAccountCount": 1,
+    "deactivatedWithA13Count": 1,
+    "noLoginOrUserIdPersisted": true
+  },
+  "attendanceFixture": {
+    "alias": "D-NH",
+    "sourcePair": {
+      "entryDate": "2026-07-07",
+      "inAt": "06:02:00",
+      "outAt": "12:18:00",
+      "durationSeconds": 22560,
+      "sourceEventsPresent": true,
+      "copiedWithoutClockChanges": true
+    },
+    "sourceContract": {
+      "sourceAlias": "E18",
+      "sourceAttendanceType": "شفتات",
+      "sourcePayRate": "945.6000",
+      "sourceGradePresent": false,
+      "originalSourceWorkPackagePresent": false,
+      "sourceAttendanceBillable": true,
+      "derivedWorkPackageNameUniqueInE3Options": true
+    },
+    "derivedWorkPackage": {
+      "name": "GX-B2-NOHOLDER-DERIVED-PD714",
+      "result": "reused",
+      "status": "active",
+      "validFrom": "2026-07-07",
+      "validTo": null,
+      "budgetConfigured": false,
+      "structuralOrderIdentifier": "QA-GX-B2-NH",
+      "isClientPurchaseOrder": false,
+      "sourceCommercialContractValidityMatched": true,
+      "uniqueE3Option": true,
+      "associatedWithDnhContract": false,
+      "sourcePackageWasAbsent": true,
+      "facts": {
+        "activeCount": 1,
+        "packageCount": 1,
+        "noBudgetCount": 1,
+        "openEndedCount": 1,
+        "exactStartCount": 1,
+        "matchedCommercialContractCount": 1,
+        "structuralOrderIdentifierCount": 1
+      }
+    },
+    "sourceScope": {
+      "commercialContractAvailableForClient": true,
+      "sourceWorkPackageAvailable": false,
+      "privateContractAndPackageKeysPersisted": false
+    },
+    "derivedRoster": {
+      "code": "B1",
+      "exactJulySliceSelected": true
+    },
+    "statuses": {
+      "onboarding": 200,
+      "contract": 200,
+      "roster": 200,
+      "attendance": 200
+    },
+    "supervisorRolePresent": true,
+    "supervisorTargetDepartmentScopePresent": true,
+    "supervisorScopeCount": 2
+  },
+  "dnhWorkPackageAssociation": {
+    "attempted": false,
+    "existingPackageAttached": false,
+    "result": "separate-D-NH-BILL-witness-required",
+    "classification": "environment-setup",
+    "priorSameDayAttempt": {
+      "status": 422,
+      "code": "ValidationFailed",
+      "validationFieldNames": [
+        "effective_from"
+      ],
+      "screenshotAvailable": true,
+      "retrySkipped": true
+    }
+  },
+  "dnhBillingWitnessDay8": {
+    "alias": "D-NH-BILL",
+    "classification": "DERIVED setup using source-backed commercial terms and copied July 7 interval; no source device event is claimed for July 8.",
+    "sourceTerms": {
+      "attendanceType": "شفتات",
+      "payRate": "945.6000",
+      "packageAttachedAtContractCreation": true
+    },
+    "interval": {
+      "copiedFromDate": "2026-07-07",
+      "clockIn": "06:02:00",
+      "clockOut": "12:18:00",
+      "seconds": 22560,
+      "sourceEventsPresentForWitnessDate": false
+    },
+    "actions": {
+      "onboardingStatus": 201,
+      "contractStatus": 201,
+      "rosterStatus": 200,
+      "attendanceStatus": 201,
+      "t2OutOfRosterAcceptance": {
+        "attempted": true,
+        "status": 200,
+        "before": {
+          "acceptedRows": 0,
+          "deviceSeconds": 22560,
+          "attendanceRows": 1,
+          "payableSeconds": 0,
+          "unacceptedRows": 1,
+          "outOfRosterRows": 1
+        },
+        "after": {
+          "acceptedRows": 1,
+          "deviceSeconds": 22560,
+          "attendanceRows": 1,
+          "payableSeconds": 22560,
+          "unacceptedRows": 0,
+          "outOfRosterRows": 1
+        }
+      },
+      "t2Warning": {
+        "pageVisible": true,
+        "dialogVisible": true,
+        "sendEnabled": true
+      },
+      "registeredWarningSmoke": {
+        "exitStatus": 0,
+        "passed": true
+      },
+      "signStatus": 200,
+      "t16HeadWarning": true,
+      "t16HrWarning": true,
+      "headForwardStatus": 200,
+      "hrForwardStatus": 200
+    },
+    "pendingAtClient": {
+      "state": "at_station",
+      "station": "external_client_rep",
+      "instanceHash": "0304dac3badf2f2c",
+      "chainHash": "a6f70e8f0b08c574"
+    },
+    "contractIdPersisted": false
+  },
+  "billingCandidateReadbackBeforeB1": {
+    "approvalState": "at_station",
+    "candidateRows": 1,
+    "attendanceRows": 1,
+    "dailySheetStatus": "supervisor_signed",
+    "pendingStationCode": "external_client_rep",
+    "sourceWorkPackageRows": 1,
+    "billableAttendanceRows": 1,
+    "selectedCommercialContractRows": 1
+  },
+  "finishedAt": "2026-10-13T18:36:48Z",
+  "supersededFailure": {
+    "superseded": true,
+    "finalReviewedClass": "harness",
+    "case": "G24-4",
+    "kind": "SELECTOR_NOT_FOUND",
+    "resolution": "The client approval transition had already completed; the readHistory selector failure was recovered by a fresh C-1 read/history sequence."
+  },
+  "actionSmokes": "data/gx-b2-g24-action-smokes.json",
+  "finalReadback": "run/sql/g24-final-readback-after-smokes.txt"
+}

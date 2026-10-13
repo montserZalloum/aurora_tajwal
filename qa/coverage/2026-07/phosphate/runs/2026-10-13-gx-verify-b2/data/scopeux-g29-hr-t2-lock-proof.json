@@ -1,0 +1,39 @@
+{
+  "case": "G-29 HR inside-entity T-2 read and UI permission gate witness",
+  "database": "tajwal_qa_gx_b2",
+  "auth": {
+    "httpStatus": 200,
+    "hrRolePresent": true,
+    "attendanceRead": true,
+    "attendanceManage": false
+  },
+  "ui": {
+    "screenRootVisible": true,
+    "lockedTextVisible": true,
+    "controls": {
+      "date": 0,
+      "site": 0,
+      "department": 0
+    },
+    "disposition": "locked-by-screen-permission",
+    "screenshot": "screenshots/scopeux-g29-hr-t2-locked.png",
+    "sourceGate": {
+      "screenPermission": "app/src/nav/screens.ts:126 — T-2 requires attendance.attendance_record.manage",
+      "routeCheck": "app/src/shell/ScreenGate.tsx — LockedScreen renders when the current permission is absent"
+    }
+  },
+  "scopedGridApi": {
+    "httpStatus": 200,
+    "groupCount": 2,
+    "contractRowCount": 2,
+    "july7CellCount": 2,
+    "disposition": "inside-read-pass"
+  },
+  "interpretation": "T-2 grid API is readable for this in-scope HR identity; the interactive T-2 screen is role-locked by its existing manage-screen permission. This is a documented permission-model limitation/owner question, not a data-scope refusal or product defect finding.",
+  "privacy": {
+    "personValues": false,
+    "personIds": false,
+    "scopeIds": false,
+    "nationalIds": false
+  }
+}

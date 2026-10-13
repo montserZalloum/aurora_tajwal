@@ -1,0 +1,1 @@
+{"days": [{"date": "2026-07-07", "outOfRoster": true, "actualSeconds": 0, "deviceSeconds": 22560, "payableSeconds": 0, "punchEventCount": 2, "punchEventDigest": "ffbf211eea3ed7f8c5eea5e1fdeb9b00", "outOfRosterAccepted": false, "unauthorisedSeconds": 0}], "alias": "QA-D01", "monthActualSeconds": 0, "monthPayableSeconds": 0, "monthUnauthorisedSeconds": 0}

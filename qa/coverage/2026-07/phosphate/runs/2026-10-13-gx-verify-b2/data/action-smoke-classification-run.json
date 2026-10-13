@@ -1,0 +1,20 @@
+{
+  "scope": "department",
+  "period": "2026-07",
+  "permissionVerified": true,
+  "runStatus": "complete",
+  "recordCount": 0,
+  "changedCount": 0,
+  "unchangedCount": 0,
+  "haltedCount": 0,
+  "lockedSkipped": 0,
+  "clientFinalSkipped": 160,
+  "queueItemsOpened": 0,
+  "queueItemsClosed": 0,
+  "coverageStatus": "stale",
+  "coverageRecords": 160,
+  "coverageClassified": 160,
+  "coverageMissing": 0,
+  "coverageStale": 160,
+  "coverageHalted": 0
+}

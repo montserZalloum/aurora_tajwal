@@ -1,0 +1,63 @@
+{
+  "case": "derived department-scoped July B1 pattern",
+  "sourceScope": "الفوسفات",
+  "targetScope": "قسم QA مشتق GX-B2",
+  "site": "الفوسفات — الشيدية",
+  "sourceCycle": {
+    "code": "B1",
+    "cycleLengthDays": 14,
+    "boundaryDay": null,
+    "anchorDate": "2026-06-28",
+    "transitionRule": "split_at_handover",
+    "sequence": [
+      {
+        "shift": "نصف مسائي",
+        "days": 1,
+        "nominalSeconds": 21600
+      },
+      {
+        "shift": "صباحي 12 ساعة",
+        "days": 6,
+        "nominalSeconds": 43200
+      },
+      {
+        "shift": "نصف صباحي",
+        "days": 1,
+        "nominalSeconds": 21600
+      },
+      {
+        "shift": "rest",
+        "days": 6,
+        "nominalSeconds": 0
+      }
+    ]
+  },
+  "pattern": {
+    "sourceCode": "B1-2026-07",
+    "derivedCode": "B1",
+    "assignmentRequest": "B1-2026-07",
+    "from": "2026-07-01",
+    "to": "2026-07-31",
+    "periodKind": "monthly_slice",
+    "crewOffset": 0
+  },
+  "roleBoundary": {
+    "qaHrCycleWriteRefusedHttpStatus": 403,
+    "cycleWriterRole": "project_manager"
+  },
+  "privacy": {
+    "rawIds": false,
+    "employeeNames": false,
+    "nationalIds": false
+  },
+  "sourcePatternFound": true,
+  "existingTargetCycleReused": true,
+  "existingTargetPatternReused": true,
+  "patternDaysMatchSource": true,
+  "patternReadback": {
+    "days": 31,
+    "totalSeconds": 734400,
+    "sourceAndDerivedDayDigestEqual": true
+  },
+  "status": "ready-for-R5"
+}
