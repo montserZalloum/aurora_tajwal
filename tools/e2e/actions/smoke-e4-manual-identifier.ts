@@ -20,7 +20,7 @@ function sql(value: string): string {
 }
 
 export async function runE4ManualIdentifierSmoke(config: E2EConfig): Promise<void> {
-  if (config.expectedDb !== EXPECTED_DB) throw new HarnessError('DATABASE_GUARD', `E-4 manual-identifier smoke requires ${EXPECTED_DB}.`)
+  if (config.expectedDb !== EXPECTED_DB) throw new HarnessError('DATABASE', `E-4 manual-identifier smoke requires ${EXPECTED_DB}.`)
   const personId = required('CEMO_E4_PERSON_ID', /^[A-Za-z0-9_-]+$/)
   const personAlias = required('CEMO_E4_PERSON_ALIAS', /^C\d{2}$/)
   const personJobNumber = required('CEMO_E4_PERSON_JOB', /^\d{5,}$/)

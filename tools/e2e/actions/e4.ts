@@ -123,7 +123,7 @@ export async function createManualBadgeIdentifier(page:ActionPage,input:{personI
   const siteOption=site.locator(`option[value="${input.siteId}"]`)
   if(await siteOption.count()!==1)throw new HarnessError('SELECTOR_NOT_FOUND',`E-4 site picker did not offer the requested site ${input.siteName}.`)
   const selectedSite=(await siteOption.innerText()).trim()
-  if(selectedSite!==input.siteName)throw new HarnessError('UI_FEEDBACK_MISMATCH',`E-4 site ${input.siteId} rendered as ${selectedSite}, expected ${input.siteName}.`)
+  if(selectedSite!==input.siteName)throw new ProductError('UI_FEEDBACK_MISMATCH',`E-4 site ${input.siteId} rendered as ${selectedSite}, expected ${input.siteName}.`)
   await site.selectOption(input.siteId)
   await modal.getByLabel('سريان من للربط الجديد').fill(input.validFrom)
   const result=await clickAndWaitForApi(modal.getByRole('button',{name:'حفظ الربط',exact:true}),{page,method:'POST',urlPattern:new RegExp(`/persons/${input.personId}/identifiers$`)})

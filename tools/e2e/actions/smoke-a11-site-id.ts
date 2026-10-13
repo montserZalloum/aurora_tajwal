@@ -43,10 +43,10 @@ export async function runA11SiteIdSmoke(config: E2EConfig): Promise<void> {
       FROM site s JOIN client c ON c.id=s.client_id JOIN site_profile sp ON sp.id=s.profile_id
       WHERE c.name_ar='شركة سمنترا (Cementra)' AND s.id='${site.siteId.replaceAll("'", "''")}'
     `, { name: 'a11-site-id-smoke-readback', config }).result.trim()
-    if (!afterRaw) throw new HarnessError('DATABASE_GUARD', 'A-11 site-ID application did not persist a site profile link.')
+    if (!afterRaw) throw new HarnessError('DATABASE', 'A-11 site-ID application did not persist a site profile link.')
     const after = JSON.parse(afterRaw) as { siteId: string; profileId: string; profileName: string }
     if (after.siteId !== site.siteId || after.profileId !== profile.id || after.profileName !== profileName) {
-      throw new HarnessError('DATABASE_GUARD', `A-11 exact site-ID readback differs: ${JSON.stringify(after)}.`)
+      throw new HarnessError('DATABASE', `A-11 exact site-ID readback differs: ${JSON.stringify(after)}.`)
     }
     const evidence = {
       database: config.expectedDb,

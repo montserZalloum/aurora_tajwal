@@ -336,7 +336,7 @@ export async function assignAttributionCandidate(
     await picker.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
     await picker.selectOption(String(candidateIndex))
     if (await picker.inputValue() !== String(candidateIndex)) {
-      throw new HarnessError('UI_FEEDBACK_MISMATCH', `T-7 did not select the candidate ${input.contractLabel}.`)
+      throw new ProductError('UI_FEEDBACK_MISMATCH', `T-7 did not select the candidate ${input.contractLabel}.`)
     }
     const result = await clickAndWaitForApi(page.getByTestId('t7-assigned-contract-confirm'), {
       page, method: 'POST', urlPattern: /\/review-queue\/[^/]+\/resolve$/,

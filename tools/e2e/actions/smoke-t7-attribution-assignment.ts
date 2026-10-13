@@ -3,7 +3,7 @@ import path from 'node:path'
 import { closeContext, createContext, launchBrowser } from '../browser.js'
 import { loginAs } from '../auth.js'
 import { readonlyQuery } from '../sql.js'
-import { HarnessError } from '../errors.js'
+import { HarnessError, ProductError } from '../errors.js'
 import { t7 } from './index.js'
 import type { E2EConfig } from '../config.js'
 
@@ -52,7 +52,7 @@ export async function runT7AttributionAssignmentSmoke(config: E2EConfig): Promis
       ? detail.contract_candidates as Array<{ employment_contract_id: string; label_ar: string }>
       : []
     if (!candidates.some((candidate) => candidate.employment_contract_id === contractId && candidate.label_ar === contractLabel)) {
-      throw new HarnessError('UI_FEEDBACK_MISMATCH', `T-7 did not render the exact candidate label expected by the smoke: ${JSON.stringify(candidates)}.`)
+      throw new ProductError('UI_FEEDBACK_MISMATCH', `T-7 did not render the exact candidate label expected by the smoke: ${JSON.stringify(candidates)}.`)
     }
     action = await t7.assignAttributionCandidate(page, { itemId, contractLabel }, {
       config, evidence: 'shot', evidenceKey: 'stage2-smoke-t7-attribution-assigned',

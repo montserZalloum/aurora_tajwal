@@ -74,7 +74,7 @@ export async function runR5ExactPatternSmoke(config: E2EConfig): Promise<void> {
     const readback = JSON.parse(readbackRaw) as { assignmentCount: string; assignmentId: string; patternId: string; patternCode: string; periodKind: string; validFrom: string }
     if (Number(readback.assignmentCount) !== 1 || readback.patternId !== fixture.patternId
       || readback.patternCode !== fixture.patternCode || readback.periodKind !== 'cycle' || readback.validFrom !== '2026-07-01') {
-      throw new HarnessError('DATABASE_GUARD', `R-5 did not persist the exact continuous pattern selected by ID: ${JSON.stringify(readback)}.`)
+      throw new HarnessError('DATABASE', `R-5 did not persist the exact continuous pattern selected by ID: ${JSON.stringify(readback)}.`)
     }
     const evidence = {
       database: config.expectedDb,
