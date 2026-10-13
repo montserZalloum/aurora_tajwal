@@ -118,4 +118,12 @@ Lane reports: [code-lane.md](code-lane.md), [setup.md](setup.md), [journey-log.m
 
 **First rerun checks:** after the July import, P-2 must offer July and list `unapproved_days`; C16 is entered on P-7 after the first P-2 and must survive every later P-2 version; C24 expects net 0.
 
+**Added 13 Oct 2026: no-holder client-station check (the PD-714 warning path, never run so far; former G-24).** Run it on a **disposable clone** of `tajwal_qa_phos_run02_setup`, never on the main run DB, because it changes the client-rep set-up. It is a behaviour check, not a money case.
+1. *No holder.* In A-18, offboard U-171b with the reason «QA no-holder check». An offboarded link is not eligible (`recipient-eligibility.ts`), so the client-rep station has no eligible linked holder. **Expect:** A-14 marks the client-rep station as having no eligible representative (`ChainDetail.tsx`), and saving the chain is still allowed.
+2. *Send while unstaffed.* Sign one July daily sheet in T-2 and open the send dialog. **Expect:** the warning shows on the T-2 page and in the send dialog, and sending is still allowed. In T-16, the internal approver sees the warning for the client station ahead of them, and forwarding is still allowed.
+3. *No silent bypass.* After the internal approvals, the sheet waits at the client-rep station: the instance is `at_station` and the station is the client one. It is not completed. P-2 lists the day under `unapproved_days`, and billing refuses with `ApprovalChainIncomplete`.
+4. *Fix by configuration, chain unchanged.* In A-18, invite a fresh representative (U-171c) for PHOSPHATE and accept the invitation. **Expect:** on a fresh read, C-1 shows the waiting sheet to U-171c as actionable. U-171c approves it, and the instance completes. Known and accepted: no arrival notice is sent retroactively (`approval.service.ts:368`), and T-16 warns only about stations *after* the current one.
+5. *Optional, the alternative fix.* On a second sheet left waiting at the unstaffed station, change the live station's role in A-14 (save station) to a role an eligible representative holds. **Expect:** the waiting sheet becomes actionable for that holder, and an `audit_event` row (`entity_type = 'approval_station'`, action `update`) exists.
+Record PASS/FAIL per step in the run report. A FAIL on steps 1–4 is a product defect against PD-714. It gets a new G-number, not G-24.
+
 The rerun was not started.
