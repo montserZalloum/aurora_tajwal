@@ -1080,7 +1080,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             activationPreview.data.allowed ? (
               <div className="text-[11px] text-slate-600" data-testid={TESTIDS.a9.recomputePreview}>
                 {activationPreview.data.recomputeMonths.length > 0 ? (
-                  <>سيُعاد احتساب: {activationPreview.data.recomputeMonths.map(monthLabelAr).join('، ')}</>
+                  <>سيُعاد احتساب: {activationPreview.data.recomputeMonths.map((month) => {
+                    const preserved = activationPreview.data.clientFinalPreservedByMonth?.[month] ?? 0
+                    return <span key={month} className="block">
+                      {monthLabelAr(month)}
+                      {preserved > 0 && <> — <Num value={preserved} kind="int" /> يوماً معتمداً من العميل تبقى على تصنيفها المعتمد</>}
+                    </span>
+                  })}</>
                 ) : (
                   'لا توجد أشهر مفتوحة عليها سجلات حضور لإعادة احتسابها من هذا التاريخ'
                 )}

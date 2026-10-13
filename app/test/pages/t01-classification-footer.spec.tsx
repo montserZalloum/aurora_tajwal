@@ -392,6 +392,45 @@ function gridFooter(): HTMLElement {
 }
 
 describe('P4-FIX-09 · the classification footer names classified day rows, never contracts', () => {
+  it('explains complete coverage with preserved client-approved days instead of an unexplained zero', async () => {
+    mount({ coverage: { ...coverageState('complete'), client_final_preserved: 160 } })
+    await chooseDepartment(DEPARTMENT_NAME)
+
+    const coverage = await screen.findByTestId(TESTIDS.t1.classificationCoverage)
+    expect(coverage.textContent).toContain('160 يوماً معتمداً من العميل تبقى على تصنيفها المعتمد')
+    expect(within(coverage).queryByRole('button')).toBeNull()
+  })
+
+  it('keeps the preserved count visible through a manual retry and the refreshed coverage', async () => {
+    mount({
+      coverage: {
+        ...coverageState('none'), client_final_preserved: 2,
+        refresh_state: 'attention', refresh_reason_code: 'request_failed',
+        refresh_reason: 'تعذّر التحديث.',
+      },
+      permissions: ['classification.run.execute'],
+    })
+    await chooseDepartment(DEPARTMENT_NAME)
+    const retry = await screen.findByTestId(TESTIDS.t1.classificationAction)
+    serve('GET', /^\/api\/attendance\/grid/, {
+      body: buildGridResponse({ ...coverageState('complete'), client_final_preserved: 2 }),
+    })
+    fireEvent.click(retry)
+    await waitFor(() => expect(callsTo('POST', /^\/api\/classification\/requests\?/)).toHaveLength(1))
+    await waitFor(() => {
+      const coverage = screen.getByTestId(TESTIDS.t1.classificationCoverage)
+      expect(coverage.textContent).toContain('2 يوماً معتمداً من العميل تبقى على تصنيفها المعتمد')
+      expect(within(coverage).queryByRole('button')).toBeNull()
+    })
+  })
+
+  it('does not show a preserved-days message when the count is zero', async () => {
+    mount({ coverage: { ...coverageState('complete'), client_final_preserved: 0 } })
+    await chooseDepartment(DEPARTMENT_NAME)
+    await screen.findByTestId(TESTIDS.t1.classificationTotals)
+    expect(screen.queryByTestId(TESTIDS.t1.classificationCoverage)).toBeNull()
+  })
+
   it('negative control: the attendance-grid footer still declares the CONTRACT count with «عقد»', async () => {
     mount()
     await chooseDepartment(DEPARTMENT_NAME)

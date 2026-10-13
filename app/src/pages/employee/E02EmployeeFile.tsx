@@ -16,7 +16,7 @@ import { Button } from '../../ui/Button'
 import { SideTabs, type TabDef } from '../../ui/Tabs'
 import { Num, Code } from '../../ui/Num'
 import { fmtDate } from '../../lib/format'
-import { DOCUMENT_KINDS, SS_EMPLOYEE_RATE, SS_EMPLOYER_RATE, type DocumentKind } from '@tajwal/contracts'
+import { DOCUMENT_KINDS, SS_EMPLOYEE_RATE, SS_EMPLOYER_RATE, upsertDisbursementProfileSchema, type DocumentKind } from '@tajwal/contracts'
 import {
   DISBURSEMENT_CHANNEL_AR, DOCUMENT_KIND_AR, IDENTIFIER_KIND_AR, PAY_RATE_KIND_AR,
   PERSON_STATUS_AR, isMasked,
@@ -26,7 +26,7 @@ import {
   type PersonStatus,
 } from '../../api/identity'
 import { useMe } from '../../api/auth'
-import { messageOf } from '../../lib/api-errors'
+import { fieldErrorsOf, messageOf, type FieldError } from '../../lib/api-errors'
 import { exemptRefusalAr } from '../../lib/exempt-conflicts'
 import { todayIso } from '../../lib/iso-date'
 import { saveFile } from '../../lib/save-file'
@@ -75,6 +75,18 @@ const STATUS_TONE: Record<PersonStatus, Tone> = {
   draft: 'slate', probation: 'amber', active: 'emerald', suspended: 'red', archived: 'slate',
 }
 
+const DISBURSEMENT_FIELD_AR: Record<string, string> = {
+  channel: 'قناة الصرف', bank_id: 'البنك', iban: 'رقم الآيبان',
+  account_name_en: 'اسم المستفيد كما لدى البنك', exchange_house_id: 'شركة الصرافة',
+  wallet_provider: 'مزود المحفظة الإلكترونية', wallet_phone: 'رقم هاتف المحفظة',
+  valid_from: 'تاريخ سريان قناة الصرف',
+}
+
+const DISBURSEMENT_FIELD_REMEDY_AR: Record<string, string> = {
+  bank_id: 'اختر بنكاً صالحاً من القائمة',
+  iban: 'أدخل رقم آيبان صالحاً',
+}
+
 /**
  * How a sensitive field renders. Three states and three renders, because they are three
  * different facts: a value, a value withheld, and a key that never arrived.
@@ -121,6 +133,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const updatePerson = useUpdatePerson(personId)
   const saveDisbursement = useUpsertDisbursement(personId)
+  const [channelValidation, setChannelValidation] = useState<{ personId?: string; paths: string[] }>({ paths: [] })
+  const channelFieldErrors: FieldError[] = channelValidation.personId === personId && channelValidation.paths.length > 0
+    ? channelValidation.paths.map((path) => ({ path }))
+    : fieldErrorsOf(saveDisbursement.error)
   const uploadDocument = useUploadDocument(personId)
   const downloadDocument = useDocumentDownload()
 
@@ -222,8 +238,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const set = <K extends keyof PersonForm>(key: K, value: PersonForm[K]) =>
     setEdits({ personId, person: { ...personEdits, [key]: value }, channel: channelEdits })
 
-  const setChannelField = <K extends keyof DisbursementForm>(key: K, value: DisbursementForm[K]) =>
+  const setChannelField = <K extends keyof DisbursementForm>(key: K, value: DisbursementForm[K]) => {
+    setChannelValidation({ paths: [] })
+    saveDisbursement.reset()
     setEdits({ personId, person: personEdits, channel: { ...channelEdits, [key]: value } })
+  }
 
   const siteNames = useMemo(() => {
     const byId = new Map<string, string>()
@@ -273,8 +292,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     setSaved(false)
     if (activeTab === 'disbursement') {
       if (!profile.channel) return
+      const body = toDisbursementBody(profile, todayIso())
+      // Use the server's schema so required fields and IBAN validation stay aligned.
+      const parsed = upsertDisbursementProfileSchema.safeParse(body)
+      saveDisbursement.reset()
+      if (!parsed.success) {
+        setChannelValidation({ personId, paths: [...new Set(parsed.error.issues.map((issue) => issue.path.join('.')))] })
+        return
+      }
+      setChannelValidation({ paths: [] })
       saveDisbursement.mutate(
-        toDisbursementBody(profile, todayIso()),
+        parsed.data,
         {
           onSuccess: () => {
             setEdits({ personId, person: personEdits, channel: {} })
@@ -643,9 +671,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </Field>
             </Callout>
           )}
-          {saveDisbursement.isError && (
-            <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم تعديل قناة الصرف">
-              {messageOf(saveDisbursement.error)}
+          {activeTab === 'disbursement' && (saveDisbursement.isError || channelFieldErrors.length > 0) && (
+            <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title={saveDisbursement.isError ? 'رفض الخادم تعديل قناة الصرف' : 'راجع بيانات قناة الصرف'}>
+              {saveDisbursement.isError && messageOf(saveDisbursement.error)}
+              {channelFieldErrors.map((entry, index) => {
+                const field = typeof entry.path === 'string' ? entry.path.split('.').at(-1) ?? '' : ''
+                return <div key={`${entry.path}:${index}`}>
+                  {DISBURSEMENT_FIELD_AR[field] ?? 'بيانات قناة الصرف'} — {entry.message_ar || DISBURSEMENT_FIELD_REMEDY_AR[field] || 'الحقل مطلوب أو غير صالح'}
+                </div>
+              })}
             </Callout>
           )}
 
@@ -926,7 +960,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       <Field
                         label="البنك"
                         required
-                        hint="من القائمة المرجعية (A-6) — لا يُقبل اسم بنك مكتوباً بنص حر"
+                        hint="من القائمة المرجعية — لا يُقبل اسم بنك مكتوباً بنص حر"
                       >
                         <Select
                           data-testid={TESTIDS.e2.bank}
@@ -940,7 +974,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                           ))}
                         </Select>
                         {banks.truncated && (
-                          <span className="mt-1 block text-[10px] text-amber-700">القائمة مقتطعة — راجع دليل البنوك في A-6</span>
+                          <span className="mt-1 block text-[10px] text-amber-700">القائمة مقتطعة — راجع دليل البنوك</span>
                         )}
                         {banks.error && (
                           <span className="mt-1 block text-[10px] text-red-700">تعذّر تحميل دليل البنوك — لا تحفظ تحويلاً بنكياً قبل ظهور القائمة</span>

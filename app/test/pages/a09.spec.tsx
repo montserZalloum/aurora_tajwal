@@ -1678,6 +1678,7 @@ describe('E2E-R02-006 — the activation dialog backdates inside an open month',
     refusalCondition: null,
     blockingMonth: null,
     recomputeMonths: ['2026-05', '2026-06'],
+    clientFinalPreservedByMonth: { '2026-05': 160, '2026-06': 0 },
   }
 
   function serveReadyV2() {
@@ -1722,6 +1723,10 @@ describe('E2E-R02-006 — the activation dialog backdates inside an open month',
       ).toContain('أيار ٢٠٢٦'),
     )
     expect(screen.getByTestId(TESTIDS.a9.recomputePreview).textContent).toContain('حزيران ٢٠٢٦')
+    expect(screen.getByTestId(TESTIDS.a9.recomputePreview).textContent).toContain(
+      'أيار ٢٠٢٦ — 160 يوماً معتمداً من العميل تبقى على تصنيفها المعتمد',
+    )
+    expect(screen.getByTestId(TESTIDS.a9.recomputePreview).textContent).not.toContain('حزيران ٢٠٢٦ —')
 
     fireEvent.change(screen.getByTestId(TESTIDS.a9.activationReason), {
       target: { value: 'تصحيح قواعد موقع لشهر أيار بعد مراجعة البروفايل' },

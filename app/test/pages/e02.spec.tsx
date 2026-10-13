@@ -10,6 +10,7 @@ import type {
   PersonRow,
 } from '@tajwal/contracts'
 import E02EmployeeFile from '../../src/pages/employee/E02EmployeeFile'
+import { TESTIDS } from '../../src/testids'
 import { todayIso } from '../../src/lib/iso-date'
 import { FEATURED } from '@tajwal/seed-data'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
@@ -1440,6 +1441,61 @@ describe('the bank and the exchange house come from the reference lists', () => 
     openTab('disbursement')
     await waitFor(() => expect(callsTo('GET', DISBURSEMENT).length).toBeGreaterThan(0))
   }
+
+  it('names the missing bank and IBAN in Arabic before submitting, then saves after correction', async () => {
+    serveAsHr()
+    serve('GET', DISBURSEMENT, { body: { ...disbursementForHr, channel: 'cash', bank_id: null, iban: null } })
+    serve('PUT', DISBURSEMENT, { body: disbursementForHr })
+    await openDisbursement()
+    fireEvent.change(screen.getByTestId(TESTIDS.e2.channel), { target: { value: 'bank' } })
+    save()
+
+    expect(await screen.findByText('البنك — اختر بنكاً صالحاً من القائمة')).toBeTruthy()
+    expect(screen.getByText('رقم الآيبان — أدخل رقم آيبان صالحاً')).toBeTruthy()
+    expect(callsTo('PUT', DISBURSEMENT)).toHaveLength(0)
+
+    fireEvent.change(screen.getByTestId(TESTIDS.e2.bank), { target: { value: BANK_AHLI } })
+    fireEvent.change(screen.getByTestId(TESTIDS.e2.iban), { target: { value: disbursementForHr.iban } })
+    save()
+    await waitFor(() => expect(callsTo('PUT', DISBURSEMENT)).toHaveLength(1))
+    expect(screen.queryByText('رقم الآيبان — أدخل رقم آيبان صالحاً')).toBeNull()
+  })
+
+  it('rejects an invalid IBAN locally and names the field in Arabic', async () => {
+    serveAsHr()
+    await openDisbursement()
+    fireEvent.change(screen.getByTestId(TESTIDS.e2.iban), { target: { value: 'invalid' } })
+    save()
+    expect(await screen.findByText('رقم الآيبان — أدخل رقم آيبان صالحاً')).toBeTruthy()
+    expect(callsTo('PUT', DISBURSEMENT)).toHaveLength(0)
+  })
+
+  it('maps the server validation paths to Arabic fields without exposing paths or English messages', async () => {
+    serveAsHr()
+    serve('PUT', DISBURSEMENT, { status: 422, body: {
+      code: 'ValidationFailed', message_ar: 'فشل التحقق من صحة الطلب', message_en: 'Validation failed',
+      details: { fields: [
+        { path: 'bank_id', message_en: 'Invalid bank' },
+        { path: 'iban', message_en: 'Invalid IBAN' },
+      ] },
+    } })
+    await openDisbursement()
+    save()
+    expect(await screen.findByText('البنك — اختر بنكاً صالحاً من القائمة')).toBeTruthy()
+    expect(screen.getByText('رقم الآيبان — أدخل رقم آيبان صالحاً')).toBeTruthy()
+    expect(callsTo('PUT', DISBURSEMENT)).toHaveLength(1)
+    expect(screen.queryByText(/bank_id|Invalid bank|Invalid IBAN/)).toBeNull()
+  })
+
+  it('retains the server Arabic refusal when no field details are supplied', async () => {
+    serveAsHr()
+    serve('PUT', DISBURSEMENT, { status: 409, body: {
+      code: 'Conflict', message_ar: 'تعذّر حفظ قناة الصرف بسبب تعديل متزامن', message_en: 'Conflict',
+    } })
+    await openDisbursement()
+    save()
+    expect(await screen.findByText('تعذّر حفظ قناة الصرف بسبب تعديل متزامن')).toBeTruthy()
+  })
 
   it('offers the banks the catalogue holds, and saves the chosen one as bank_id', async () => {
     serveAsHr()

@@ -228,18 +228,28 @@ async function recomputeMonthsInScope(
   legalEntityId: string,
   effectiveFrom: string,
   todayMonth: string,
-): Promise<string[]> {
-  const { rows } = await tx.query<{ year_month: string }>(
-    `SELECT DISTINCT to_char(entry_date, 'YYYY-MM') AS year_month
-       FROM attendance_record
-      WHERE legal_entity_id = $1
-        AND entry_date >= $2::date
-        AND to_char(entry_date, 'YYYY-MM') <= $3
-      ORDER BY 1`,
+): Promise<Pick<ActivationPreviewRow, 'recomputeMonths' | 'clientFinalPreservedByMonth'>> {
+  const { rows } = await tx.query<{ year_month: string; preserved: number }>(
+    `WITH day_counts AS MATERIALIZED (
+       SELECT ar.legal_entity_id, ar.department_id, ar.entry_date,
+              count(dc.id)::integer AS classified
+         FROM attendance_record ar
+         LEFT JOIN day_classification dc ON dc.attendance_record_id = ar.id
+        WHERE ar.legal_entity_id = $1
+          AND ar.entry_date >= $2::date
+          AND to_char(ar.entry_date, 'YYYY-MM') <= $3
+        GROUP BY ar.legal_entity_id, ar.department_id, ar.entry_date
+     )
+     SELECT to_char(entry_date, 'YYYY-MM') AS year_month,
+            sum(CASE WHEN classified > 0 AND public.client_final_attendance_day(
+              legal_entity_id, department_id, entry_date
+            ) THEN classified ELSE 0 END)::integer AS preserved
+       FROM day_counts
+      GROUP BY 1 ORDER BY 1`,
     [legalEntityId, effectiveFrom, todayMonth],
   )
   const months = rows.map((row) => row.year_month)
-  if (months.length === 0) return []
+  if (months.length === 0) return { recomputeMonths: [], clientFinalPreservedByMonth: {} }
   const { rows: blocked } = await tx.query<{ year_month: string }>(
     `SELECT DISTINCT trim(year_month) AS year_month FROM accounting_period
       WHERE legal_entity_id = $1 AND year_month = ANY($2::text[])
@@ -247,7 +257,11 @@ async function recomputeMonthsInScope(
     [legalEntityId, months],
   )
   const blockedMonths = new Set(blocked.map((row) => row.year_month))
-  return months.filter((month) => !blockedMonths.has(month))
+  const openRows = rows.filter((row) => !blockedMonths.has(row.year_month))
+  return {
+    recomputeMonths: openRows.map((row) => row.year_month),
+    clientFinalPreservedByMonth: Object.fromEntries(openRows.map((row) => [row.year_month, row.preserved])),
+  }
 }
 
 export function createPgActivationService(): ActivationService {
@@ -681,7 +695,7 @@ export function createPgActivationService(): ActivationService {
           blockingMonth: evaluation.ok
             ? null
             : ((evaluation.details['blockingMonth'] as string | undefined) ?? null),
-          recomputeMonths: await recomputeMonthsInScope(
+          ...await recomputeMonthsInScope(
             tx,
             set.legalEntityId,
             effectiveFrom,
