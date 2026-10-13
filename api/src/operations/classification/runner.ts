@@ -31,6 +31,7 @@ import {
   type TargetingSubject,
 } from '@tajwal/contracts'
 import { ulid } from 'ulid'
+import { lockClassificationPeople } from './subject-lock.js'
 import type { ExplainableResolution, ExplainableResolver, TraceInsert } from '../../kernel/rules/index.js'
 import { recordSubject, recordSubjects } from '../../kernel/identity/index.js'
 import { assertAttendanceDayNotClientFinal, clientFinalAttendanceRecordIds } from '../../kernel/approval/index.js'
@@ -813,6 +814,7 @@ export function buildClassificationRunner(
     classifierVersion: number,
     ctx: WriteContext,
   ): Promise<ClassifyOutcome> {
+    await lockClassificationPeople(tx, legalEntityId, [record.person_id])
     // P4-FIX-15: the SAME plan + batched writer the multi-record run uses, with a chunk of
     // one — there is no second persist path to drift. The run-scoped cached resolver is used
     // here too (guardrail: the single-record path must not resolve rules differently).
@@ -864,6 +866,7 @@ export function buildClassificationRunner(
     classifierVersion: number,
     options: { haltByContract?: boolean } = {},
   ): Promise<{ counters: RunCounters; halts: unknown[] }> {
+    await lockClassificationPeople(tx, legalEntityId, records.map((record) => record.person_id))
     const counters: RunCounters = {
       recordCount: 0,
       changedCount: 0,

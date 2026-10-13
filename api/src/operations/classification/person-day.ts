@@ -3,6 +3,7 @@ import {
   type PersonDayClassificationRow,
 } from '@tajwal/contracts'
 import { ulid } from 'ulid'
+import { lockClassificationPeople } from './subject-lock.js'
 import { createAuditWriter } from '../../kernel/audit/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
@@ -142,6 +143,7 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
 
       return inTransaction(async (tx) => {
         const legalEntityId = await resolveCallerLegalEntity(tx, ctx)
+        await lockClassificationPeople(tx, legalEntityId, [personId])
 
         // §2.7: the CURRENT day_classification rows for this person-day, across
         // contracts/sites/statements — both sides bound to the CALLER's entity so a
@@ -331,6 +333,7 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
       return inTransaction(async (tx) => {
         const legalEntityId = await resolveCallerLegalEntity(tx, ctx)
         const personIds = [...new Set(ordered.map((group) => group.personId))]
+        await lockClassificationPeople(tx, legalEntityId, personIds)
         const inputDates = [...new Set(ordered.map((group) => group.entryDate))]
         const dates = [...new Set(inputDates.flatMap(adjacentEntryDates))]
 

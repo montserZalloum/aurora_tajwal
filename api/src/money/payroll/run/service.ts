@@ -24,13 +24,14 @@ import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
 import { createAuditWriter, createOverrideService } from '../../../kernel/audit/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { pageOf, pagedList } from '../../../platform/http/pagination.js'
-import { currentTx, withTransaction, type Tx } from '../../../platform/db/tx.js'
+import { currentTx, requireTx, withTransaction, type Tx } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { PeriodClosed } from '../index.js'
 import { releaseAdvanceRepaymentPostingsForRun } from '../advances/service.js'
 import {
   capturePayrollClassificationRefreshPairs,
   createClassificationRunnerPort,
+  lockClassificationContracts,
   markPayrollClassificationRefreshPairsConsumed,
   reconcileClassificationCoverage,
   readClassificationCoverage,
@@ -264,6 +265,10 @@ async function classifyAndReadPayrollCoverage(
 }> {
   const payrollScope = await readPayrollClassificationScope(runId)
   const { window, contractIds, departmentMismatchContractIds } = payrollScope
+  await lockClassificationContracts(requireTx(), window.legalEntityId, contractIds,
+    window.departmentId === null ? undefined : {
+      departmentId: window.departmentId, from: window.periodStart, to: window.periodEnd,
+    })
   const periods = calendarMonths(window.periodStart, window.periodEnd)
   let departmentIds: string[]
   const contractIdsByDepartment = new Map<string, string[]>()
@@ -606,6 +611,44 @@ async function readPayrollClassificationGapPeople(
   }]))
 }
 
+/** One slot allocator for all version kinds, including the first run of a month. */
+async function lockPayrollStartSubject(tx: Tx, input: StartPayrollRunInput): Promise<void> {
+  let key: string
+  if (input.pay_cycle_id) {
+    key = JSON.stringify(['payroll_start', 'cycle', input.pay_cycle_id])
+  } else {
+    let departmentId = input.department_id
+    let yearMonth = input.year_month
+    if (input.accounting_period_id) {
+      const { rows } = await tx.query<{ department_id: string; year_month: string }>(
+        'SELECT department_id, trim(year_month) AS year_month FROM accounting_period WHERE id = $1',
+        [input.accounting_period_id],
+      )
+      departmentId = rows[0]?.department_id
+      yearMonth = rows[0]?.year_month
+    }
+    key = JSON.stringify(['payroll_start', 'month', departmentId, yearMonth])
+  }
+  // Taken before creating the period or reading MAX(sequence). Locking a previous run
+  // cannot protect an empty slot, and both forms of a monthly request need the same key.
+  await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [key])
+}
+
+function payrollTransactionError(error: unknown, failedRunId?: string): unknown {
+  const code = error && typeof error === 'object' && 'code' in error ? error.code : null
+  if (code !== '40P01' && code !== '40001') return error
+  // Keep the PostgreSQL detail in server logs. Only called after rollback (and, for
+  // compute, after the committed run is marked failed); no money can survive this abort.
+  console.error('payroll transaction aborted', error)
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 503,
+    messageAr: 'تعذر إكمال احتساب الرواتب بسبب تعارض مؤقت. أعد المحاولة.',
+    messageEn: 'Payroll calculation could not finish because of a temporary conflict. Retry the request.',
+    details: { retryable: true, ...(failedRunId ? { failed_run_id: failedRunId } : {}) },
+  })
+}
+
 export function createPayrollRunService() {
   return {
     async start(
@@ -623,6 +666,7 @@ export function createPayrollRunService() {
       } = { value: null }
       try {
         await withTransaction(async (tx) => {
+          await lockPayrollStartSubject(tx, input)
           const scope = await resolveSubjectScope(input, tx)
           const ruleSet = await resolveRuleSnapshot(scope, tx)
           const slot = await tx.query<{
@@ -877,14 +921,14 @@ export function createPayrollRunService() {
             })
           }
         }
-        throw error
+        throw payrollTransactionError(error)
       }
 
       try {
         await computeRun(runId, ctx, inputs)
       } catch (error) {
         await markRunFailed(runId)
-        throw error
+        throw payrollTransactionError(error, runId)
       }
 
       return { run_id: runId, job_id: runId }
