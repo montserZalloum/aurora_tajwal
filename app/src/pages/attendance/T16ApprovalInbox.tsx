@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { CheckCheck, Inbox, MoonStar, Pencil, Plus, Send, Trash2, XCircle } from 'lucide-react'
 import { Hours, putRecordSegmentsSchema } from '@tajwal/contracts'
 import type { ApprovalInboxRow, DailySheetWorkerApprovalRow } from '@tajwal/contracts'
@@ -132,6 +132,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const canAct = permissions.includes('workflow.approval.act')
   const canReject = permissions.includes('workflow.approval.reject')
   const canBatch = permissions.includes('workflow.approval.batch')
+  const canManagePunches = permissions.includes('attendance.punch.manage')
 
   const [clientId, setClientId] = useState('')
   const [siteId, setSiteId] = useState('')
@@ -212,8 +213,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
    * corrected as SEGMENTS — a clock pair per period — because a correction of what happened is a
    * change of times and a decimal-hours box cannot say WHICH time moved (R8).
    *
-   * R9 is the one row that opens NOTHING: an exempt contract-day is not measured by the clock, so
-   * a clock pair on it would be a claim the contract cannot make.
+   * R9: an exempt contract-day has no clock editor. Device-only attendance is corrected
+   * through the punch inspector (R7), before the user can open this editor.
    */
   const editingExempt = editingWorker?.contract_exempt === true
   const canSaveSegments = editReasonId !== '' && editSegments.some(isDraftComplete)
@@ -311,7 +312,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     // R9: an exempt contract-day has no attendance to correct, so it is not offered an editor.
     if (row.contract_exempt) return
     // R1: only segment-backed attendance can be edited or signed as attendance.
-    if (row.segments.length === 0) return
+    if (row.segments.length === 0 || row.segments.every((segment) => segment.origin === 'device' || segment.origin === 'device_repaired')) return
     setEditingWorker(row)
     setEditSegments(row.segments.map(draftOfSegment))
     setEditReasonId('')
@@ -389,7 +390,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     { key: 'source', header: 'مصدر الساعات', render: (row) => row.source_flag === 'manual' ? 'إدخال يدوي' : row.source_flag === 'suggested' ? 'مقترح' : 'مسجّل' },
     // R9: an exempt contract-day is corrected by nobody — «قراءة فقط» says so, exactly as the
     // «تعديل» button already does for a sheet this station may not edit.
-    { key: 'edit', header: 'التصحيح', align: 'center', render: (row) => detailData?.state === 'returned' && detailData.can_edit_returned && actionStation?.station_kind !== 'client_rep' && !row.contract_exempt && row.segments.length > 0 ? <Button data-testid={TESTIDS.t16.editWorker} variant="secondary" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => openWorkerEdit(row)}>تعديل</Button> : 'قراءة فقط' },
+    { key: 'edit', header: 'التصحيح', align: 'center', render: (row) => {
+      if (detailData?.state !== 'returned' || !detailData.can_edit_returned || actionStation?.station_kind === 'client_rep' || row.contract_exempt || row.segments.length === 0) return 'قراءة فقط'
+      if (row.segments.every((segment) => segment.origin === 'device' || segment.origin === 'device_repaired')) {
+        return <div data-testid={TESTIDS.t16.deviceGuidance} className="space-y-1 text-start text-xs">
+          <p>هذا الحضور مستند إلى بصمات الجهاز. تُصحَّح أدلة الجهاز في «فاحص البصمات».</p>
+          {canManagePunches
+            ? <Link data-testid={TESTIDS.t16.punchInspectorLink} className="text-blue-700 underline" to={`/attendance/punch-inspector?${new URLSearchParams({ person_id: row.person_id, date: detailData.sheet_date })}`}>فتح فاحص البصمات لهذا العامل واليوم</Link>
+            : <p>اطلب التصحيح من مشرف الموقع المخوّل باستخدام فاحص البصمات.</p>}
+        </div>
+      }
+      return <Button data-testid={TESTIDS.t16.editWorker} variant="secondary" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => openWorkerEdit(row)}>تعديل</Button>
+    } },
   ]
 
   return (

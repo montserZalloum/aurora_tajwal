@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Fingerprint, CalendarDays, Clock3, ArrowLeftRight, HelpCircle, Wrench, History as HistoryIcon, CheckCircle2, AlertTriangle, MoonStar, GitCompareArrows, Scale, RefreshCw } from 'lucide-react'
 import { Page, Control, Timeline } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
@@ -17,7 +17,7 @@ import { SEGMENT_ORIGIN_AR, segmentOriginLabel } from '../../lib/segment-origin'
 import { usePunches, useUnresolvedPunches, useManualPair, useResolveSegmentConflict, useReplacePunchPair, type PunchEventRow } from '../../api/punches'
 import { useReviewQueue } from '../../api/queues'
 import { useSuggest } from '../../api/attendance'
-import { usePersons } from '../../api/identity'
+import { usePerson, usePersons } from '../../api/identity'
 import { ApiError } from '../../api/client'
 import type { ScreenDef } from '../../nav/screens'
 import { useReasonCatalogue } from './useReasonCatalogue'
@@ -275,8 +275,18 @@ const REASON_DOMAIN = 'attendance_correction'
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [search, setSearch] = useState('')
-  const [personId, setPersonId] = useState('')
-  const [date, setDate] = useRememberedDay('tajwal.t6.date') // G-12: last day chosen, else today
+  const [searchParams] = useSearchParams()
+  const [personId, setPersonId] = useState(() => searchParams.get('person_id') ?? '')
+  const [rememberedDate, setRememberedDate] = useRememberedDay('tajwal.t6.date') // G-12: last day chosen, else today
+  const [linkedDate, setLinkedDate] = useState(() => {
+    const day = searchParams.get('date')
+    return day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null
+  })
+  const date = linkedDate ?? rememberedDate
+  function setDate(day: string) {
+    setLinkedDate(null)
+    setRememberedDate(day)
+  }
   const [openTrace, setOpenTrace] = useState<string | null>(null)
 
   const [repairMode, setRepairMode] = useState<'existing' | 'complete-out' | 'complete-in'>('existing')
@@ -322,6 +332,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // ── the wired toolbar catalogues ─────────────────────────────────────────
   const personsQuery = usePersons({ q: search || undefined })
   const persons = useMemo(() => personsQuery.data?.rows ?? [], [personsQuery.data])
+  const linkedPerson = usePerson(personId && !persons.some((person) => person.id === personId) ? personId : undefined)
   const effectivePersonId = personId || persons[0]?.id || ''
   const { rows: reasonRows, error: reasonCodesError } = useReasonCatalogue(REASON_DOMAIN)
   const catalogueError: ApiError | null = personsQuery.error ?? null
@@ -612,6 +623,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               onChange={(e) => { resetPage(); setPersonId(e.target.value) }}
               className="text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0 cursor-pointer max-w-[220px]"
             >
+              {personId && !persons.some((person) => person.id === personId) && <option value={personId}>{linkedPerson.data?.name_ar ?? 'العامل المحدد'}</option>}
               {persons.map((p) => (
                 <option key={p.id} value={p.id}>{p.master_job_number ?? '—'} — {p.name_ar}</option>
               ))}

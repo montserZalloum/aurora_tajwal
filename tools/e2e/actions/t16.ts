@@ -147,6 +147,8 @@ async function openReturnedWorkerEditor(page: ActionPage, key: ApprovalSheetKey,
   const worker = sheet.getByTestId('t16-worker').filter({ hasText: workerName })
   const count = await worker.count()
   if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify worker ${workerName} in the returned sheet.`)
+  const deviceGuidance = worker.getByTestId('t16-device-guidance').or(worker.getByText('هذا الحضور مستند إلى بصمات الجهاز.', { exact: false }))
+  if (await deviceGuidance.count()) throw new HarnessError('CONFIGURATION', 'Device-only attendance is corrected in فاحص البصمات by an authorized site supervisor; this row does not offer the returned-segment editor.')
   const editButton = worker.getByTestId('t16-edit-worker')
   if (!await editButton.count()) throw new HarnessError('SELECTOR_NOT_FOUND', `Worker ${workerName} has no returned-sheet edit control at this station.`)
   await editButton.click()

@@ -405,7 +405,7 @@ export const TESTIDS = {
     routeDestinationNext: 't16-route-destination-2-input',
     history: 't16-history', historyRow: 't16-history-row', historyPrevious: 't16-history-previous', historyNext: 't16-history-next', batch: 't16-batch', batchRoute: 't16-batch-route',
     batchReason: 't16-batch-reason', batchDialog: 'dialog-t16-batch', approveDialog: 'dialog-t16-approve',
-    rejectDialog: 'dialog-t16-reject', editWorker: 't16-edit-worker', editDialog: 'dialog-t16-edit',
+    rejectDialog: 'dialog-t16-reject', editWorker: 't16-edit-worker', deviceGuidance: 't16-device-guidance', punchInspectorLink: 't16-punch-inspector-link', editDialog: 'dialog-t16-edit',
     editHours: 't16-edit-hours', editReason: 't16-edit-reason', editNote: 't16-edit-note', previous: 't16-previous', next: 't16-next',
     // PD-673 R1, study §20 (T-16): the returned-sheet segment editor's own selectors, one id
     // per period so a split day (n segments on one day, §16) has a row to hang each pair on.
