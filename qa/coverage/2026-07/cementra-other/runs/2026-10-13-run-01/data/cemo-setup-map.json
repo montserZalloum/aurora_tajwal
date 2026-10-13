@@ -1,0 +1,386 @@
+{
+  "database": "tajwal_qa_cemo_202607",
+  "conventions": {
+    "client": "شركة سمنترا (Cementra)",
+    "site": "سمنترا — الأقسام الأخرى",
+    "department": "الراجحي-اقسام",
+    "billing": "Payroll only; no work package, sale rate, price list, invoice, or B-1 billing input.",
+    "peopleAndContracts": "14 aliases / 20 SALARY rows. The six later rows are concurrent second contracts per the CEMO ruling.",
+    "hourlyRate": "Each row SALARY C is entered as a personal JOD/hour rate through E-3.",
+    "allowance": "SALARY D is general allowance per contract; blank D creates no allowance. BB and BC are blank.",
+    "ss": "CONVENTION SS-LIST: C01, C04, C06, C07, C11 enrolled once per person at registered wage 290 JOD; all others off.",
+    "hireDate": "Contract starts 2026-07-01. E-2 placeholder hire date 2026-01-01 for C01, C06, C07 only."
+  },
+  "people": [
+    {
+      "alias": "C01",
+      "contracts": [
+        {
+          "contractKey": "C01-R28",
+          "alias": "C01",
+          "salaryRow": 28,
+          "employeeNumber": "1",
+          "role": "primary",
+          "rawJobTitle": "سلامه عامه  صباحي ",
+          "jobTitle": "سلامه عامه  صباحي",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.125",
+          "payRateSource": "C28",
+          "allowanceGeneralJod": "25",
+          "allowanceSource": "D28"
+        },
+        {
+          "contractKey": "C01-R29",
+          "alias": "C01",
+          "salaryRow": 29,
+          "employeeNumber": "2",
+          "role": "second",
+          "rawJobTitle": "سلامه عامه  مسائي ",
+          "jobTitle": "سلامه عامه  مسائي",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.125",
+          "payRateSource": "C29",
+          "allowanceGeneralJod": "25",
+          "allowanceSource": "D29"
+        }
+      ]
+    },
+    {
+      "alias": "C02",
+      "contracts": [
+        {
+          "contractKey": "C02-R30",
+          "alias": "C02",
+          "salaryRow": 30,
+          "employeeNumber": "3",
+          "role": "primary",
+          "rawJobTitle": "التشدير",
+          "jobTitle": "التشدير",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.125",
+          "payRateSource": "C30",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D30"
+        }
+      ]
+    },
+    {
+      "alias": "C03",
+      "contracts": [
+        {
+          "contractKey": "C03-R31",
+          "alias": "C03",
+          "salaryRow": 31,
+          "employeeNumber": "4",
+          "role": "primary",
+          "rawJobTitle": "صيانه الاليات - غسيل  ",
+          "jobTitle": "صيانه الاليات - غسيل",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.25",
+          "payRateSource": "C31",
+          "allowanceGeneralJod": "25",
+          "allowanceSource": "D31"
+        },
+        {
+          "contractKey": "C03-R44",
+          "alias": "C03",
+          "salaryRow": 44,
+          "employeeNumber": "17",
+          "role": "second",
+          "rawJobTitle": "الشافطه",
+          "jobTitle": "الشافطه",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.125",
+          "payRateSource": "C44",
+          "allowanceGeneralJod": "25",
+          "allowanceSource": "D44"
+        }
+      ]
+    },
+    {
+      "alias": "C04",
+      "contracts": [
+        {
+          "contractKey": "C04-R32",
+          "alias": "C04",
+          "salaryRow": 32,
+          "employeeNumber": "5",
+          "role": "primary",
+          "rawJobTitle": "التشدير",
+          "jobTitle": "التشدير",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.125",
+          "payRateSource": "C32",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D32"
+        }
+      ]
+    },
+    {
+      "alias": "C05",
+      "contracts": [
+        {
+          "contractKey": "C05-R33",
+          "alias": "C05",
+          "salaryRow": 33,
+          "employeeNumber": "6",
+          "role": "primary",
+          "rawJobTitle": "التشدير",
+          "jobTitle": "التشدير",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.125",
+          "payRateSource": "C33",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D33"
+        }
+      ]
+    },
+    {
+      "alias": "C06",
+      "contracts": [
+        {
+          "contractKey": "C06-R34",
+          "alias": "C06",
+          "salaryRow": 34,
+          "employeeNumber": "7",
+          "role": "primary",
+          "rawJobTitle": "التشدير",
+          "jobTitle": "التشدير",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.125",
+          "payRateSource": "C34",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D34"
+        },
+        {
+          "contractKey": "C06-R41",
+          "alias": "C06",
+          "salaryRow": 41,
+          "employeeNumber": "14",
+          "role": "second",
+          "rawJobTitle": "الشافطه",
+          "jobTitle": "الشافطه",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.125",
+          "payRateSource": "C41",
+          "allowanceGeneralJod": "25",
+          "allowanceSource": "D41"
+        }
+      ]
+    },
+    {
+      "alias": "C07",
+      "contracts": [
+        {
+          "contractKey": "C07-R35",
+          "alias": "C07",
+          "salaryRow": 35,
+          "employeeNumber": "8",
+          "role": "primary",
+          "rawJobTitle": "صيانه الاليات -بناشر",
+          "jobTitle": "صيانه الاليات -بناشر",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "2.25",
+          "payRateSource": "C35",
+          "allowanceGeneralJod": "25",
+          "allowanceSource": "D35"
+        },
+        {
+          "contractKey": "C07-R36",
+          "alias": "C07",
+          "salaryRow": 36,
+          "employeeNumber": "9",
+          "role": "second",
+          "rawJobTitle": "صيانه الاليات غسيل تشحيم",
+          "jobTitle": "صيانه الاليات غسيل تشحيم",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.25",
+          "payRateSource": "C36",
+          "allowanceGeneralJod": "25",
+          "allowanceSource": "D36"
+        }
+      ]
+    },
+    {
+      "alias": "C08",
+      "contracts": [
+        {
+          "contractKey": "C08-R37",
+          "alias": "C08",
+          "salaryRow": 37,
+          "employeeNumber": "10",
+          "role": "primary",
+          "rawJobTitle": "تركيب شوادر",
+          "jobTitle": "تركيب شوادر",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.125",
+          "payRateSource": "C37",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D37"
+        },
+        {
+          "contractKey": "C08-R43",
+          "alias": "C08",
+          "salaryRow": 43,
+          "employeeNumber": "16",
+          "role": "second",
+          "rawJobTitle": "الشافطه",
+          "jobTitle": "الشافطه",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.125",
+          "payRateSource": "C43",
+          "allowanceGeneralJod": "25",
+          "allowanceSource": "D43"
+        }
+      ]
+    },
+    {
+      "alias": "C09",
+      "contracts": [
+        {
+          "contractKey": "C09-R38",
+          "alias": "C09",
+          "salaryRow": 38,
+          "employeeNumber": "11",
+          "role": "primary",
+          "rawJobTitle": "تركيب شوادر",
+          "jobTitle": "تركيب شوادر",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.125",
+          "payRateSource": "C38",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D38"
+        }
+      ]
+    },
+    {
+      "alias": "C10",
+      "contracts": [
+        {
+          "contractKey": "C10-R39",
+          "alias": "C10",
+          "salaryRow": 39,
+          "employeeNumber": "12",
+          "role": "primary",
+          "rawJobTitle": "تركيب شوادر",
+          "jobTitle": "تركيب شوادر",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.125",
+          "payRateSource": "C39",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D39"
+        }
+      ]
+    },
+    {
+      "alias": "C11",
+      "contracts": [
+        {
+          "contractKey": "C11-R40",
+          "alias": "C11",
+          "salaryRow": 40,
+          "employeeNumber": "13",
+          "role": "primary",
+          "rawJobTitle": "التشدير",
+          "jobTitle": "التشدير",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.125",
+          "payRateSource": "C40",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D40"
+        }
+      ]
+    },
+    {
+      "alias": "C12",
+      "contracts": [
+        {
+          "contractKey": "C12-R42",
+          "alias": "C12",
+          "salaryRow": 42,
+          "employeeNumber": "15",
+          "role": "primary",
+          "rawJobTitle": "الشافطه",
+          "jobTitle": "الشافطه",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.125",
+          "payRateSource": "C42",
+          "allowanceGeneralJod": "25",
+          "allowanceSource": "D42"
+        },
+        {
+          "contractKey": "C12-R47",
+          "alias": "C12",
+          "salaryRow": 47,
+          "employeeNumber": "20",
+          "role": "second",
+          "rawJobTitle": "الشافطه",
+          "jobTitle": "الشافطه",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.125",
+          "payRateSource": "C47",
+          "allowanceGeneralJod": "25",
+          "allowanceSource": "D47"
+        }
+      ]
+    },
+    {
+      "alias": "C13",
+      "contracts": [
+        {
+          "contractKey": "C13-R45",
+          "alias": "C13",
+          "salaryRow": 45,
+          "employeeNumber": "18",
+          "role": "primary",
+          "rawJobTitle": "الشافطه",
+          "jobTitle": "الشافطه",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.125",
+          "payRateSource": "C45",
+          "allowanceGeneralJod": "25",
+          "allowanceSource": "D45"
+        }
+      ]
+    },
+    {
+      "alias": "C14",
+      "contracts": [
+        {
+          "contractKey": "C14-R46",
+          "alias": "C14",
+          "salaryRow": 46,
+          "employeeNumber": "19",
+          "role": "primary",
+          "rawJobTitle": "الشافطه",
+          "jobTitle": "الشافطه",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.125",
+          "payRateSource": "C46",
+          "allowanceGeneralJod": "25",
+          "allowanceSource": "D46"
+        }
+      ]
+    }
+  ]
+}

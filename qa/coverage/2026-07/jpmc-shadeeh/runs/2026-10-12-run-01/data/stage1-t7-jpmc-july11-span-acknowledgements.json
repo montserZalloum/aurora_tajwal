@@ -1,0 +1,119 @@
+{
+  "database": "tajwal_qa_jpmc_202607",
+  "actor": "U-112/department head; A-19 escalation role",
+  "decision": "Acknowledged only the six REF-defined synthetic July 11 22-hour spans. No punch segments or entry dates were changed. The UI acknowledgement resolved immediately and did not expose a resolution-reference field.",
+  "resolutionNote": "CONVENTION: synthetic workbook-derived 22-hour shift; punches/README.md specifies entry_date 2026-07-11 and end 2026-07-12 04:00 Asia/Amman; retain July 11 attribution. Synthetic QA evidence, not independent client/device proof.",
+  "expectedCount": 6,
+  "resolvedCount": 6,
+  "outcomes": [
+    {
+      "alias": "J13",
+      "id": "01M4R6F72B8ZT75B6CWTQG5Y1G",
+      "entryDate": "2026-07-11",
+      "durationSeconds": 79200,
+      "actor": "U-112 / department head",
+      "status": "already_resolved_acknowledged",
+      "resolutionRefPersisted": false
+    },
+    {
+      "alias": "J24",
+      "id": "01M4R6F72BCAR73PSGV1Q5BVPH",
+      "entryDate": "2026-07-11",
+      "durationSeconds": 79200,
+      "actor": "U-112 / department head",
+      "status": 201,
+      "resolutionRefPersisted": false,
+      "readback": {
+        "id": "01M4R6F72BCAR73PSGV1Q5BVPH",
+        "kind": "over_20h_span",
+        "status": "resolved",
+        "resolution_kind": "acknowledged",
+        "resolution_ref": null,
+        "evidence": {
+          "entry_date": "2026-07-11",
+          "duration_seconds": 79200
+        }
+      }
+    },
+    {
+      "alias": "J16",
+      "id": "01M4R6F72BMSSX5T2R29PW3CDZ",
+      "entryDate": "2026-07-11",
+      "durationSeconds": 79200,
+      "actor": "U-112 / department head",
+      "status": 201,
+      "resolutionRefPersisted": false,
+      "readback": {
+        "id": "01M4R6F72BMSSX5T2R29PW3CDZ",
+        "kind": "over_20h_span",
+        "status": "resolved",
+        "resolution_kind": "acknowledged",
+        "resolution_ref": null,
+        "evidence": {
+          "entry_date": "2026-07-11",
+          "duration_seconds": 79200
+        }
+      }
+    },
+    {
+      "alias": "J12",
+      "id": "01M4R6F72BTRPM4JKT4KSABPBY",
+      "entryDate": "2026-07-11",
+      "durationSeconds": 79200,
+      "actor": "U-112 / department head",
+      "status": 201,
+      "resolutionRefPersisted": false,
+      "readback": {
+        "id": "01M4R6F72BTRPM4JKT4KSABPBY",
+        "kind": "over_20h_span",
+        "status": "resolved",
+        "resolution_kind": "acknowledged",
+        "resolution_ref": null,
+        "evidence": {
+          "entry_date": "2026-07-11",
+          "duration_seconds": 79200
+        }
+      }
+    },
+    {
+      "alias": "J23",
+      "id": "01M4R6F72BV4WJYVEWZD83K46W",
+      "entryDate": "2026-07-11",
+      "durationSeconds": 79200,
+      "actor": "U-112 / department head",
+      "status": 201,
+      "resolutionRefPersisted": false,
+      "readback": {
+        "id": "01M4R6F72BV4WJYVEWZD83K46W",
+        "kind": "over_20h_span",
+        "status": "resolved",
+        "resolution_kind": "acknowledged",
+        "resolution_ref": null,
+        "evidence": {
+          "entry_date": "2026-07-11",
+          "duration_seconds": 79200
+        }
+      }
+    },
+    {
+      "alias": "J19",
+      "id": "01M4R6F72BV5HNPR8J2ANHRHJX",
+      "entryDate": "2026-07-11",
+      "durationSeconds": 79200,
+      "actor": "U-112 / department head",
+      "status": 201,
+      "resolutionRefPersisted": false,
+      "readback": {
+        "id": "01M4R6F72BV5HNPR8J2ANHRHJX",
+        "kind": "over_20h_span",
+        "status": "resolved",
+        "resolution_kind": "acknowledged",
+        "resolution_ref": null,
+        "evidence": {
+          "entry_date": "2026-07-11",
+          "duration_seconds": 79200
+        }
+      }
+    }
+  ]
+}

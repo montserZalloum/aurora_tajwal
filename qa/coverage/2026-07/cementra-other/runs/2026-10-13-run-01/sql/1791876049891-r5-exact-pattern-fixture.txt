@@ -1,0 +1,1 @@
+{"jobNumber" : "90001", "contractId" : "01M4T1MBFW4VZPJ0QG4NPSRANG", "patternId" : "07352BB1947F3D6445E98FA6D0", "patternCode" : "CEMO-KK-DAY-2026-07", "optionCount" : "2"}

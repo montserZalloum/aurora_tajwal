@@ -1,0 +1,7 @@
+{
+  "snapshot": "tajwal_qa_cemo_202607_snap_smoke_actions",
+  "stage": "disposable-action-smoke",
+  "source_database": "tajwal_qa_cemo_202607_snap_p0",
+  "git_rev": "ee9a0978c15aaf436638064dca03783c28be3e5e",
+  "created_at_utc": "2026-10-13T05:59:30.134639+00:00"
+}

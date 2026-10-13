@@ -1,0 +1,611 @@
+{
+  "clientCode": "AMCO",
+  "siteCode": "AMCO-HK-SITE",
+  "sheetCount": 87,
+  "approvalChain": [
+    "U-121",
+    "U-112",
+    "U-133",
+    "qa-amco-july-client-rep"
+  ],
+  "sheets": [
+    {
+      "date": "2026-07-01",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-01",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-01",
+      "departmentCode": "AMCO-D-SV",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-02",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-02",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-02",
+      "departmentCode": "AMCO-D-SV",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-03",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-03",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-04",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-04",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-04",
+      "departmentCode": "AMCO-D-SV",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-05",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-05",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-05",
+      "departmentCode": "AMCO-D-SV",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-06",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-06",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-06",
+      "departmentCode": "AMCO-D-SV",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-07",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-07",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-07",
+      "departmentCode": "AMCO-D-SV",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-08",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-08",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-08",
+      "departmentCode": "AMCO-D-SV",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-09",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-09",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-09",
+      "departmentCode": "AMCO-D-SV",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-10",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-10",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-11",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-11",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-11",
+      "departmentCode": "AMCO-D-SV",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-12",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-12",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-12",
+      "departmentCode": "AMCO-D-SV",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-13",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-13",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-14",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-14",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-14",
+      "departmentCode": "AMCO-D-SV",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-15",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-15",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-15",
+      "departmentCode": "AMCO-D-SV",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-16",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-16",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-16",
+      "departmentCode": "AMCO-D-SV",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-17",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-17",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-18",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-18",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-18",
+      "departmentCode": "AMCO-D-SV",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-19",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-19",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-19",
+      "departmentCode": "AMCO-D-SV",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-20",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-20",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-20",
+      "departmentCode": "AMCO-D-SV",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-21",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-21",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-21",
+      "departmentCode": "AMCO-D-SV",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-22",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-22",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-22",
+      "departmentCode": "AMCO-D-SV",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-23",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-23",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-23",
+      "departmentCode": "AMCO-D-SV",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-24",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-24",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-25",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-25",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-25",
+      "departmentCode": "AMCO-D-SV",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-26",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-26",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-26",
+      "departmentCode": "AMCO-D-SV",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-27",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-27",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-27",
+      "departmentCode": "AMCO-D-SV",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-28",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-28",
+      "departmentCode": "AMCO-D-HK",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-28",
+      "departmentCode": "AMCO-D-SV",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-29",
+      "departmentCode": "AMCO-D-EXP",
+      "status": "approved",
+      "priorChainReadback": "4 approval_action rows including external client_rep; approval_instance.state=completed"
+    },
+    {
+      "date": "2026-07-29",
+      "departmentCode": "AMCO-D-HK",
+      "department": "Housekeeping",
+      "stages": {
+        "priorChainActionCount": 3,
+        "clientRepresentative": 200
+      },
+      "status": "approved"
+    },
+    {
+      "date": "2026-07-29",
+      "departmentCode": "AMCO-D-SV",
+      "department": "SV",
+      "stages": {
+        "materialise": "open",
+        "readiness": {
+          "ready": true,
+          "blockerCount": 0,
+          "blockers": []
+        },
+        "preparerSign": 200,
+        "departmentHead": 200,
+        "hr": 200,
+        "clientRepresentative": 200
+      },
+      "status": "approved"
+    },
+    {
+      "date": "2026-07-30",
+      "departmentCode": "AMCO-D-EXP",
+      "department": "Expact Housekeeping",
+      "stages": {
+        "materialise": "open",
+        "readiness": {
+          "ready": true,
+          "blockerCount": 0,
+          "blockers": []
+        },
+        "preparerSign": 200,
+        "departmentHead": 200,
+        "hr": 200,
+        "clientRepresentative": 200
+      },
+      "status": "approved"
+    },
+    {
+      "date": "2026-07-30",
+      "departmentCode": "AMCO-D-HK",
+      "department": "Housekeeping",
+      "stages": {
+        "materialise": "open",
+        "readiness": {
+          "ready": true,
+          "blockerCount": 0,
+          "blockers": []
+        },
+        "preparerSign": 200,
+        "departmentHead": 200,
+        "hr": 200,
+        "clientRepresentative": 200
+      },
+      "status": "approved"
+    },
+    {
+      "date": "2026-07-30",
+      "departmentCode": "AMCO-D-SV",
+      "department": "SV",
+      "stages": {
+        "materialise": "open",
+        "readiness": {
+          "ready": true,
+          "blockerCount": 0,
+          "blockers": []
+        },
+        "preparerSign": 200,
+        "departmentHead": 200,
+        "hr": 200,
+        "clientRepresentative": 200
+      },
+      "status": "approved"
+    },
+    {
+      "date": "2026-07-31",
+      "departmentCode": "AMCO-D-EXP",
+      "department": "Expact Housekeeping",
+      "stages": {
+        "materialise": "open",
+        "readiness": {
+          "ready": true,
+          "blockerCount": 0,
+          "blockers": []
+        },
+        "preparerSign": 200,
+        "departmentHead": 200,
+        "hr": 200,
+        "clientRepresentative": 200
+      },
+      "status": "approved"
+    },
+    {
+      "date": "2026-07-31",
+      "departmentCode": "AMCO-D-HK",
+      "department": "Housekeeping",
+      "stages": {
+        "materialise": "open",
+        "readiness": {
+          "ready": true,
+          "blockerCount": 0,
+          "blockers": []
+        },
+        "preparerSign": 200,
+        "departmentHead": 200,
+        "hr": 200,
+        "clientRepresentative": 200
+      },
+      "status": "approved"
+    }
+  ]
+}

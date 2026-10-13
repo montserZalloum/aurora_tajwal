@@ -1,0 +1,89 @@
+{
+  "database": "tajwal_qa_jpmc_202607",
+  "actor": "U-112/department head authoriser; owning role with the two JPMC site and department scopes",
+  "requester": "U-140/project manager; distinct from authoriser",
+  "convention": "OT-AUTH: one person-day A-17 authorization for each non-zero workbook-derived system overtime amount; no other hours authorized.",
+  "attachment": "data/stage1-jpmc-overtime-qa-authorization.pdf (synthetic QA fixture; not customer evidence)",
+  "reasonCode": {
+    "id": "01M4R79ZRC06YK6BS6VD7EX7C1",
+    "domain": "overtime_authorization",
+    "nameAr": "تفويض ساعات إضافية حسب قاعدة OT-AUTH (JPMC QA)",
+    "nameEn": "JPMC QA workbook-derived OT authorization",
+    "requiresNote": true,
+    "requiresApproval": false
+  },
+  "expected": {
+    "personDays": 649,
+    "totalHours": 2031.5,
+    "histogram": {
+      "1.50": 1,
+      "2.00": 3,
+      "3.00": 634,
+      "7.00": 3,
+      "8.00": 1,
+      "9.00": 1,
+      "14.00": 6
+    }
+  },
+  "processedLimit": 1,
+  "createdCount": 1,
+  "skippedMatchingCount": 0,
+  "authorizations": [
+    {
+      "alias": "J01",
+      "jobNumber": "90000",
+      "personName": "موظف ضمان J01",
+      "siteName": "الأبيض",
+      "departmentName": "Belt JPMC",
+      "date": "2026-07-02",
+      "hours": "3.00",
+      "sourceCell": "G28",
+      "status": 201,
+      "id": "01M4R7PA49T9GYGN3V75ZW0K26",
+      "scopeKind": "person_day",
+      "fromDate": "2026-07-02",
+      "toDate": "2026-07-02",
+      "hoursCeiling": "3.00",
+      "requestedBy": "8818d448799e42f594562a6219",
+      "authorisedBy": "bd8c445f67c908a3a050612b93",
+      "requesterId": "8818d448799e42f594562a6219",
+      "requester": "U-140",
+      "authorizer": "U-112"
+    }
+  ],
+  "skipped": [],
+  "firstQueueCheck": {
+    "alias": "J01",
+    "date": "2026-07-02",
+    "hours": "3.00",
+    "rows": [
+      {
+        "id": "01M4R6FN52YR8Q7JAXXZ3JZ8NV",
+        "kind": "unauthorised_overtime",
+        "status": "resolved",
+        "resolution_kind": "authorisation_attached",
+        "resolution_ref": {
+          "overtime_authorization_id": "01M4R7PA49T9GYGN3V75ZW0K26"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M4R6FM2J06FXC59309S1NFXQ",
+          "unauthorised_seconds": 10800
+        }
+      }
+    ]
+  },
+  "databaseReadback": {
+    "count": 1,
+    "totalHours": "3.00",
+    "distinctPeople": 1,
+    "allPersonDays": true,
+    "allAuthorized": true,
+    "allDistinctRequesterAuthoriser": true,
+    "firstDate": "2026-07-02",
+    "lastDate": "2026-07-02"
+  }
+}

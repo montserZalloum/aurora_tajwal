@@ -1,0 +1,1 @@
+[{"id" : "01M4T10Q6SJQWKD66WD9Y888CC", "jobTitle" : "سلامه عامه  صباحي", "payRate" : "1.1250", "payRateKind" : "daily", "attendanceType" : "يوميات", "isPrimary" : true, "effectiveFrom" : "2026-07-01"}]

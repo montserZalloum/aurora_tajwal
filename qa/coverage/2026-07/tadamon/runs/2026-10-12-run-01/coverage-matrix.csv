@@ -1,0 +1,31 @@
+case,K-id,verdict,class,evidence
+fixed 10-hour shift,K-001,COV,input,data/stage1-r2-t2-daily-sheet-preparation.json; calc/expected.json; data/stage1-r2-t7-roster-deviation-readback.json
+rostered shortfall without leave,K-009,COV,input,data/stage1-r2-t7-roster-deviation-readback.json; reference/cases.md
+current recovery of older advance,K-015,GAP,product,data/stage1-r2-e9-advances.json; data/stage1-r2-ss-assessment-and-bounds-final.json; compare/comparison.md
+7.5% SS formula with 8-day threshold,K-017,PART,product,"data/stage1-r2-ss-assessment-and-bounds-final.json; compare/comparison.md | orchestrator: G-48: pot = earned pay, not person.ss_registered_wage (PRD §1820); 8 of 9 SS lines wrong; no pot_warning (PRD §1842)"
+cash vs bank disbursement,K-018,PART,environment,data/world-setup-readback.json; no close/payment action
+zero hours all month,K-023,COV,input,data/stage1-r2-t7-roster-deviation-readback.json; calc/expected.json
+SS count range ends at day 30,K-027,N-E,workbook-only,"data/stage1-r2-ss-assessment-and-bounds-final.json; compare/comparison.md | orchestrator: workbook quirk (day-30 count range); all nine exceed every threshold, so not exercised"
+remaining advance uses future instalments,K-028,PART,product,data/stage1-r2-ss-assessment-and-bounds-final.json; compare/comparison.md
+first/last appearance without employment dates,K-032,PART,client-input,needs-register.md N-01; actual hire dates unconfirmed
+blank person-days with no reason,K-033,COV,input,data/stage1-r2-t7-roster-deviation-readback.json; calc/expected.json
+text normalization and trailing spaces,K-035,COV,input,data/world-setup-readback.json; reference/self-check.json
+SALARY vs SITE roster conflict,K-037,N-E,workbook-only,data/stage1-r2-t7-roster-deviation-readback.json; reference/self-check.json | orchestrator: SITE vs SALARY roster conflict is workbook-internal; the run used the SALARY roster (CONVENTION)
+manual OT money without hours,K-038,PART,owner_ruling_needed,calc/expected.json; needs-register.md N-03
+missing registered SS base,K-039,COV,input,data/stage1-r2-ss-assessment-and-bounds-final.json; compare/comparison.md
+wrong-person payroll formula links,K-040,N-E,workbook-only,reference/self-check.json; reference/cases.md | orchestrator: wrong-person formula links are workbook-internal; all July targets are zero
+blank attendance type,K-041,COV,input,data/world-setup-readback.json; reference/self-check.json
+duplicate employee number,K-042,COV,input,data/world-setup-readback.json; reference/self-check.json
+annual pay omitted from gross,K-043,N-E,workbook-only,calc/expected.json; July BH values are zero | orchestrator: annual pay omitted from gross is a workbook defect; July BH is zero
+BB rest eligibility and completion,K-044,PART,owner_ruling_needed,data/stage1-r2-site-rules.json; needs-register.md N-04
+public-holiday work,K-201,N-E,environment,reference/cases.md; no July 2026 public holiday
+site allowance,K-202,N-E,input,calc/expected.json; allowance sources are zero | orchestrator: every allowance source is zero — nothing exercised
+synthetic device-only case,K-101,N-E,environment,punches/README.md
+synthetic device-only case,K-102,N-E,environment,punches/README.md
+synthetic device-only case,K-103,N-E,environment,punches/README.md
+synthetic device-only case,K-104,N-E,environment,punches/README.md
+synthetic device-only case,K-105,N-E,environment,punches/README.md
+synthetic device-only case,K-106,N-E,environment,punches/README.md
+July advance grant absent,K-014,N-E,input,reference/cases.md
+fingerprint vs sheet unavailable,K-019,N-E,environment,reference/cases.md; no device export
+attendance type / Friday AU unobserved,K-020,N-E,source_inconsistency,reference/cases.md; reference/self-check.json

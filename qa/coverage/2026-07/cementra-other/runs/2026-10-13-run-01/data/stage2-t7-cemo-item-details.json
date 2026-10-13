@@ -1,0 +1,132 @@
+{
+  "database": "tajwal_qa_cemo_202607",
+  "actor": "U-140/project_manager; T-7 item inspector",
+  "details": [
+    {
+      "listed": {
+        "id": "01M4T736FP6NFGN046RBBMDBS5",
+        "kind": "attribution_ambiguous",
+        "status": "open",
+        "period": "2026-07",
+        "subject": "موظف سمنترا C07",
+        "subjectRef": {
+          "person_id": "01M4T0N2BPKH91BJB3V8CAEE71",
+          "entry_date": "2026-07-10"
+        },
+        "evidence": {
+          "candidate_contract_ids": [
+            "01M4T1MKQS759RG6W6SQ26PCJ0",
+            "01M4T1MMTRCHRMN5Z5C103ACE6"
+          ]
+        },
+        "candidates": null,
+        "personId": "01M4T0N2BPKH91BJB3V8CAEE71",
+        "personName": "موظف سمنترا C07",
+        "jobNumber": "90006",
+        "siteId": null,
+        "departmentId": null,
+        "resolutionKind": null,
+        "resolutionNote": null,
+        "resolutionRef": null,
+        "createdAt": "2026-10-13T08:47:02.642104+00:00",
+        "alias": "C07",
+        "contractId": null,
+        "contractKey": null,
+        "contractRole": null,
+        "jobTitle": null,
+        "personalHourlyRate": null,
+        "entryDate": "2026-07-10"
+      },
+      "detail": {
+        "id": "01M4T736FP6NFGN046RBBMDBS5",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "attribution_ambiguous",
+        "severity": "normal",
+        "subject_ref": {
+          "person_id": "01M4T0N2BPKH91BJB3V8CAEE71",
+          "entry_date": "2026-07-10"
+        },
+        "subject": "موظف سمنترا C07 · 90006 · 10/07/2026",
+        "subject_key": "a06832286a4ead15fff617f2fb56682a",
+        "evidence": {
+          "candidate_contract_ids": [
+            "01M4T1MKQS759RG6W6SQ26PCJ0",
+            "01M4T1MMTRCHRMN5Z5C103ACE6"
+          ]
+        },
+        "candidates": null,
+        "site_id": null,
+        "site_name_ar": null,
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4T0N2BPKH91BJB3V8CAEE71",
+        "person_name_ar": "موظف سمنترا C07",
+        "job_no": "90006",
+        "entry_date_label": "10/07/2026",
+        "import_batch_id": null,
+        "detected_at": "2026-10-13T08:47:02.642Z",
+        "aged_since": "2026-10-13T08:47:02.642Z",
+        "due_at": "2026-10-15T08:47:02.642Z",
+        "age": {
+          "seconds": 1485
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4T32R3QFJJNWAG0GSVRJHTT",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T08:47:02.642Z",
+        "updated_at": "2026-10-13T08:47:02.642Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "assigned_contract"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "contract_candidates": [
+          {
+            "employment_contract_id": "01M4T1MKQS759RG6W6SQ26PCJ0",
+            "label_ar": "صيانه الاليات -بناشر — الراجحي-اقسام — سمنترا — الأقسام الأخرى — من 01/07/2026"
+          },
+          {
+            "employment_contract_id": "01M4T1MMTRCHRMN5Z5C103ACE6",
+            "label_ar": "صيانه الاليات غسيل تشحيم — الراجحي-اقسام — سمنترا — الأقسام الأخرى — من 01/07/2026"
+          }
+        ],
+        "renderedText": "إسناد ملتبس بين قسمين\nموظف سمنترا C07 · 90006 · 10/07/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90006\nالاسم\nموظف سمنترا C07\nالموقع\n—\nالقسم\n—\nالتاريخ\n10/07/2026\nالعمر\n0.4\nموعد الاستحقاق\n15/10/2026 11:47\nالأدلة\n\nلا أدلة مرفقة\n\nإسناد العقد ينشئ الحضور\nاختر عقداً من المرشحين الساريين في هذا اليوم؛ عند التأكيد تُنشأ سجلات الحضور من البصمات، ثم تُحتسب وتُصنّف.\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nالعقد المراد إسناد اليوم إليه\n— اختر عقداً —\nصيانه الاليات -بناشر — الراجحي-اقسام — سمنترا — الأقسام الأخرى — من 01/07/2026\nصيانه الاليات غسيل تشحيم — الراجحي-اقسام — سمنترا — الأقسام الأخرى — من 01/07/2026\nإسناد وإنشاء الحضور\nتأجيل مع سبب\nتصعيد"
+      }
+    }
+  ]
+}

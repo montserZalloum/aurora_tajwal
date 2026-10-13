@@ -1,0 +1,391 @@
+{
+  "actor": "U-121/site supervisor / field preparer",
+  "database": "tajwal_qa_tadamon_202607_r2",
+  "scope": {
+    "site": "تضامن",
+    "department": "تضامن"
+  },
+  "outcomes": [
+    {
+      "date": "2026-07-01",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-02",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-03",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-04",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-05",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-06",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-07",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-08",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-09",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-10",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-11",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-12",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-13",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-14",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-15",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-16",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-17",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-18",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-19",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-20",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-21",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-22",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-23",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-24",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-25",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-26",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-27",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-28",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-29",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-30",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-31",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    }
+  ],
+  "uiPasses": 31,
+  "uiFailures": 0,
+  "readback": {
+    "database": "tajwal_qa_tadamon_202607_r2",
+    "count": 31,
+    "statuses": [
+      {
+        "date": "2026-07-01",
+        "status": "open",
+        "attendance_records": 34
+      },
+      {
+        "date": "2026-07-02",
+        "status": "open",
+        "attendance_records": 34
+      },
+      {
+        "date": "2026-07-03",
+        "status": "open",
+        "attendance_records": 21
+      },
+      {
+        "date": "2026-07-04",
+        "status": "open",
+        "attendance_records": 35
+      },
+      {
+        "date": "2026-07-05",
+        "status": "open",
+        "attendance_records": 35
+      },
+      {
+        "date": "2026-07-06",
+        "status": "open",
+        "attendance_records": 35
+      },
+      {
+        "date": "2026-07-07",
+        "status": "open",
+        "attendance_records": 35
+      },
+      {
+        "date": "2026-07-08",
+        "status": "open",
+        "attendance_records": 34
+      },
+      {
+        "date": "2026-07-09",
+        "status": "open",
+        "attendance_records": 34
+      },
+      {
+        "date": "2026-07-10",
+        "status": "open",
+        "attendance_records": 21
+      },
+      {
+        "date": "2026-07-11",
+        "status": "open",
+        "attendance_records": 35
+      },
+      {
+        "date": "2026-07-12",
+        "status": "open",
+        "attendance_records": 35
+      },
+      {
+        "date": "2026-07-13",
+        "status": "open",
+        "attendance_records": 35
+      },
+      {
+        "date": "2026-07-14",
+        "status": "open",
+        "attendance_records": 35
+      },
+      {
+        "date": "2026-07-15",
+        "status": "open",
+        "attendance_records": 34
+      },
+      {
+        "date": "2026-07-16",
+        "status": "open",
+        "attendance_records": 34
+      },
+      {
+        "date": "2026-07-17",
+        "status": "open",
+        "attendance_records": 21
+      },
+      {
+        "date": "2026-07-18",
+        "status": "open",
+        "attendance_records": 35
+      },
+      {
+        "date": "2026-07-19",
+        "status": "open",
+        "attendance_records": 35
+      },
+      {
+        "date": "2026-07-20",
+        "status": "open",
+        "attendance_records": 35
+      },
+      {
+        "date": "2026-07-21",
+        "status": "open",
+        "attendance_records": 35
+      },
+      {
+        "date": "2026-07-22",
+        "status": "open",
+        "attendance_records": 34
+      },
+      {
+        "date": "2026-07-23",
+        "status": "open",
+        "attendance_records": 34
+      },
+      {
+        "date": "2026-07-24",
+        "status": "open",
+        "attendance_records": 21
+      },
+      {
+        "date": "2026-07-25",
+        "status": "open",
+        "attendance_records": 35
+      },
+      {
+        "date": "2026-07-26",
+        "status": "open",
+        "attendance_records": 35
+      },
+      {
+        "date": "2026-07-27",
+        "status": "open",
+        "attendance_records": 35
+      },
+      {
+        "date": "2026-07-28",
+        "status": "open",
+        "attendance_records": 35
+      },
+      {
+        "date": "2026-07-29",
+        "status": "open",
+        "attendance_records": 34
+      },
+      {
+        "date": "2026-07-30",
+        "status": "open",
+        "attendance_records": 34
+      },
+      {
+        "date": "2026-07-31",
+        "status": "open",
+        "attendance_records": 21
+      }
+    ]
+  },
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-tadamon/qa/coverage/2026-07/tadamon/runs/2026-10-12-run-01/sql/1791796226406-stage1-r2-t2-daily-sheet-preparation-readback.txt"
+}

@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_cemo_202607", "client_count" : 1, "site_count" : 1, "department_count" : 1, "job_title_count" : 8, "people_count" : 14, "chain_count" : 1, "chain_stations" : 4, "sheets_before_chain" : 0}

@@ -1,0 +1,1 @@
+[{"id" : "01M4T1372S1J1TJRKJXG6E9Z8K", "jobTitle" : "الشافطه", "payRate" : "1.1250", "payRateKind" : "daily", "attendanceType" : "يوميات", "isPrimary" : true, "effectiveFrom" : "2026-07-01", "siteId" : "01M4T0F87N2160BGS7HJHT908X", "departmentId" : "01M4T0F98MD8Y4A56QQR1TNARG"}]

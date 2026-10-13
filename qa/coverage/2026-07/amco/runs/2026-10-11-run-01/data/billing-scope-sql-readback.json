@@ -1,0 +1,46 @@
+{
+  "database": "tajwal_qa_amco_202607",
+  "contract": {
+    "id": "01M4N7WJKKG1N060PNM7GNZ0V2",
+    "code": "AMCO-2026-07",
+    "status": "active",
+    "currency": "JOD",
+    "tax_rate": 0.16,
+    "valid_to": null,
+    "client_id": "01M4N7WHT87CCX7EBZXMAER2AQ",
+    "cost_basis": "gross_plus_employer_ss",
+    "created_at": "2026-10-11T10:24:42.096925+00:00",
+    "created_by": "e51d1bddc5f511ad5b96fae0c3",
+    "valid_from": "2026-07-01",
+    "quotation_id": null,
+    "price_list_id": null,
+    "bills_rest_pay": false,
+    "legal_entity_id": "00000000000000000000000000",
+    "billable_default": true,
+    "correction_policy": null,
+    "invoice_template_id": null,
+    "billing_invoice_basis": "computed",
+    "external_reverify_days": 90,
+    "billing_class_multipliers": {},
+    "billing_terms_unconfirmed": true,
+    "special_month_billing_face": "value",
+    "special_period_billing_face": "accept_adjustment",
+    "holiday_recognition_policy_id": null,
+    "supersedes_commercial_contract_id": null
+  },
+  "work_packages": [],
+  "contract_linkage": [
+    {
+      "work_package_id": null,
+      "commercial_contract_code": null,
+      "count": 51
+    }
+  ],
+  "attendance_linkage": {
+    "records": 1265,
+    "with_work_package": 0,
+    "with_amco_work_package": 0,
+    "day_classified": 1265
+  },
+  "candidates": 0
+}

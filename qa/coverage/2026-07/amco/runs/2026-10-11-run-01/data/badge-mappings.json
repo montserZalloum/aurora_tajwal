@@ -1,0 +1,827 @@
+{
+  "deviceSerial": "AMCO-SYNTH-01",
+  "openBefore": 49,
+  "mappedThisPass": 49,
+  "mappedTotalForDevice": 51,
+  "openAfter": 0,
+  "mappings": [
+    {
+      "alias": "A01",
+      "sighting_id": "01M4NB7C9Y16XNR62BQCYAW3RX",
+      "raw_badge": "AMCO-A01",
+      "punch_count": 60,
+      "person_id": "01M4N8494T4AS9GJSGQ0A7CAWZ",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A02",
+      "sighting_id": "01M4NBN1MZX25G3CCK40NN3M6K",
+      "raw_badge": "AMCO-A02",
+      "punch_count": 54,
+      "person_id": "01M4N84DN9N5V28B9AE8E7Y114",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A03",
+      "sighting_id": "01M4NBPQNHCJT71H5AKYBTYS6S",
+      "raw_badge": "AMCO-A03",
+      "punch_count": 62,
+      "person_id": "01M4N84J6ZSE0WYWTZF0RNN9Y5",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A04",
+      "sighting_id": "01M4NBPQNHGVGES7JZ8BY12AKG",
+      "raw_badge": "AMCO-A04",
+      "punch_count": 54,
+      "person_id": "01M4N84PRR14RHY28PQB07C2DG",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A05",
+      "sighting_id": "01M4NBPQNHV1FMP850N9519XAQ",
+      "raw_badge": "AMCO-A05",
+      "punch_count": 62,
+      "person_id": "01M4N84VAQ0GFDDDP2CF3PRAP5",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A06",
+      "sighting_id": "01M4NBPQNHHV5GV1Y6QADBQ5YM",
+      "raw_badge": "AMCO-A06",
+      "punch_count": 62,
+      "person_id": "01M4N84ZTWMBFRHCJ6JHAZQXF9",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A07",
+      "sighting_id": "01M4NBPQNHS697NDWW3Z0C8DHZ",
+      "raw_badge": "AMCO-A07",
+      "punch_count": 56,
+      "person_id": "01M4N854DMCEYBQZ9KV0M878W9",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A08",
+      "sighting_id": "01M4NBPQNH0YRMP2WB0KM6JGBX",
+      "raw_badge": "AMCO-A08",
+      "punch_count": 12,
+      "person_id": "01M4N858WX5CJ5QTKB24X93YEH",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A09",
+      "sighting_id": "01M4NBPQNHRHKHACA20P57N8XW",
+      "raw_badge": "AMCO-A09",
+      "punch_count": 56,
+      "person_id": "01M4N85DFPCAGA4AH4X30AC9ZD",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A10",
+      "sighting_id": "01M4NBPQNH3CX1GB413NMXSH2Y",
+      "raw_badge": "AMCO-A10",
+      "punch_count": 52,
+      "person_id": "01M4N85HZ44NDHV6Y6WBCY4X7M",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A11",
+      "sighting_id": "01M4NBPQNHEEJAR9ZQZ0GMW9TR",
+      "raw_badge": "AMCO-A11",
+      "punch_count": 46,
+      "person_id": "01M4N85PEQX1SGNJWH1DKE3X59",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A12",
+      "sighting_id": "01M4NBPQNH9AEV9QKQ9GXC4HAS",
+      "raw_badge": "AMCO-A12",
+      "punch_count": 38,
+      "person_id": "01M4N85V17TGCDKZ9KM6VKFSNE",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A13",
+      "sighting_id": "01M4NBPQNHW7HD4PXPT1WXJVFD",
+      "raw_badge": "AMCO-A13",
+      "punch_count": 34,
+      "person_id": "01M4N85ZGKQNS00FX9RNNJ1H8M",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A14",
+      "sighting_id": "01M4NBPQNH4CVW9CEVPA6J8QDN",
+      "raw_badge": "AMCO-A14",
+      "punch_count": 62,
+      "person_id": "01M4N863ZYX017EB5PWBV1C76D",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A15",
+      "sighting_id": "01M4NBPQNHRK81HA8T5MK70MFG",
+      "raw_badge": "AMCO-A15",
+      "punch_count": 12,
+      "person_id": "01M4N868HZ77VPVCGGA9MYP9C3",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A16",
+      "sighting_id": "01M4NBPQNHMGEEW2GN06DY1B3B",
+      "raw_badge": "AMCO-A16",
+      "punch_count": 28,
+      "person_id": "01M4N86D43VTQDS5FWWT07KZX8",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A17",
+      "sighting_id": "01M4NBPQNH1F8SR17KT4SWDFX8",
+      "raw_badge": "AMCO-A17",
+      "punch_count": 62,
+      "person_id": "01M4N86HMJ08R8QQZFHTSM9K39",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A18",
+      "sighting_id": "01M4NBPQNHFF7ENTM048MDQXKW",
+      "raw_badge": "AMCO-A18",
+      "punch_count": 36,
+      "person_id": "01M4N86P4C3H6K9A9V4G8A802M",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A19",
+      "sighting_id": "01M4NBPQNH3Y79VHVKNPNX3Z1Q",
+      "raw_badge": "AMCO-A19",
+      "punch_count": 60,
+      "person_id": "01M4N86TNPGXC1ZTWF73MCKJB2",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A20",
+      "sighting_id": "01M4NBPQNHDVMP5D620VHAFBWE",
+      "raw_badge": "AMCO-A20",
+      "punch_count": 52,
+      "person_id": "01M4N86Z6ZAC3PJSWYK7K9ZY9X",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A21",
+      "sighting_id": "01M4NBPQNHF4SPTMA3Y0QZW9DV",
+      "raw_badge": "AMCO-A21",
+      "punch_count": 40,
+      "person_id": "01M4N873NV0ZSSZ8BH18QK71HG",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A22",
+      "sighting_id": "01M4NBPQNHGSVG10KE8N4H8946",
+      "raw_badge": "AMCO-A22",
+      "punch_count": 62,
+      "person_id": "01M4N8785MX0HC7RPN6M38EVAN",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A23",
+      "sighting_id": "01M4NBPQNHZ1KPHEJ0HWSNYZXQ",
+      "raw_badge": "AMCO-A23",
+      "punch_count": 46,
+      "person_id": "01M4N87CNCCN9M5NTWG2WM1P4P",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A24",
+      "sighting_id": "01M4NBPQNHFK5VR027CK3ZPN4Y",
+      "raw_badge": "AMCO-A24",
+      "punch_count": 62,
+      "person_id": "01M4N87H6BYK4670XBM5FJ48YY",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A25",
+      "sighting_id": "01M4NBPQNH67485FSSQ9F7X5C6",
+      "raw_badge": "AMCO-A25",
+      "punch_count": 40,
+      "person_id": "01M4N87NKJ1ME71DZHXTSXRGZ9",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A26",
+      "sighting_id": "01M4NBPQNHX4PM3NMKS6Y9VE1M",
+      "raw_badge": "AMCO-A26",
+      "punch_count": 10,
+      "person_id": "01M4N87T53VMXBEC06KNW7VKHB",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A27",
+      "sighting_id": "01M4NBPQNHP815DAX0KQDJYHNK",
+      "raw_badge": "AMCO-A27",
+      "punch_count": 62,
+      "person_id": "01M4N87YPVK5E952PSAM65GTAG",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A28",
+      "sighting_id": "01M4NBPQNHA29HJYKGTCZ6N0J3",
+      "raw_badge": "AMCO-A28",
+      "punch_count": 28,
+      "person_id": "01M4N8835YQGKPZPG7QSGYQ3FK",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A29",
+      "sighting_id": "01M4NBPQNHVB2C5ZRF7EDQ6Z3Q",
+      "raw_badge": "AMCO-A29",
+      "punch_count": 16,
+      "person_id": "01M4N887Q23DPB36Y51HYBK4F2",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A30",
+      "sighting_id": "01M4NBPQNHCB4RGXGXXR1BAGXV",
+      "raw_badge": "AMCO-A30",
+      "punch_count": 62,
+      "person_id": "01M4N88C6G7EY3KSRFWMFNN9F9",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A31",
+      "sighting_id": "01M4NBPQNHBBGT3DMWT04C4QGT",
+      "raw_badge": "AMCO-A31",
+      "punch_count": 62,
+      "person_id": "01M4N88GS5P8JECJ4B9E2MHBNY",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A32",
+      "sighting_id": "01M4NBPQNHDWQP30FKZKEFNKTX",
+      "raw_badge": "AMCO-A32",
+      "punch_count": 60,
+      "person_id": "01M4N88NB2QZ1PD2K9X2WG17YF",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A33",
+      "sighting_id": "01M4NBPQNHZVWZNYBEG4KBH75M",
+      "raw_badge": "AMCO-A33",
+      "punch_count": 60,
+      "person_id": "01M4N88SW19XT8NSHJZ6VJ1XWD",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A34",
+      "sighting_id": "01M4NBPQNHWNZRWFS3TK2KE8TS",
+      "raw_badge": "AMCO-A34",
+      "punch_count": 46,
+      "person_id": "01M4N88YEKJA2XRZ3JFRWQVEPE",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A35",
+      "sighting_id": "01M4NBPQNH8461A8RJFSF1RAJE",
+      "raw_badge": "AMCO-A35",
+      "punch_count": 62,
+      "person_id": "01M4N892YFQYXXPWZ1FH03S0EY",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A36",
+      "sighting_id": "01M4NBPQNH7P4GJ6N117JHRKHJ",
+      "raw_badge": "AMCO-A36",
+      "punch_count": 50,
+      "person_id": "01M4N897FKQZH1Q8EKMXGCCVHZ",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A37",
+      "sighting_id": "01M4NBPQNHQ4SJ3RX0YGKWC3GF",
+      "raw_badge": "AMCO-A37",
+      "punch_count": 62,
+      "person_id": "01M4N89BZDMAZPG5YK844PJ1BR",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A38",
+      "sighting_id": "01M4NBPQNHAXHST5G2ZKZQQ133",
+      "raw_badge": "AMCO-A38",
+      "punch_count": 60,
+      "person_id": "01M4N89GDJDMY1FGEQF0SNGTK9",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A39",
+      "sighting_id": "01M4NBPQNHZ12D92M193XKWJS0",
+      "raw_badge": "AMCO-A39",
+      "punch_count": 62,
+      "person_id": "01M4N89MX4KJ5VQQ63RP5A2WW8",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A40",
+      "sighting_id": "01M4NBPQNHBXPWZQ2HBPXM9950",
+      "raw_badge": "AMCO-A40",
+      "punch_count": 48,
+      "person_id": "01M4N89SFQ0DA2F7S9FMJ7Y6ST",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A41",
+      "sighting_id": "01M4NBPQNH2ZFQ78PFC4AQ7M42",
+      "raw_badge": "AMCO-A41",
+      "punch_count": 60,
+      "person_id": "01M4N89Y28TY09JMC25PMAS1HH",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A42",
+      "sighting_id": "01M4NBPQNH1QAR5KCM695KXD0E",
+      "raw_badge": "AMCO-A42",
+      "punch_count": 62,
+      "person_id": "01M4N8A2HSA8HY9Q2XFAYMW56C",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A43",
+      "sighting_id": "01M4NBPQNH91NYXNPCWJ3AWFWG",
+      "raw_badge": "AMCO-A43",
+      "punch_count": 60,
+      "person_id": "01M4N8A72XH3E7Q8ZF73D3SP3J",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A44",
+      "sighting_id": "01M4NBPQNHMXZVHPCZSQKW1PQM",
+      "raw_badge": "AMCO-A44",
+      "punch_count": 58,
+      "person_id": "01M4N8ABKQ3K48K9CDV9NEZS7E",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A45",
+      "sighting_id": "01M4NBPQNHYGEYV32VK0DWN825",
+      "raw_badge": "AMCO-A45",
+      "punch_count": 62,
+      "person_id": "01M4N8AG6MWK1TYKWH8D02ZA6Q",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A46",
+      "sighting_id": "01M4NBPQNHNMPNAE25JQ33SMSZ",
+      "raw_badge": "AMCO-A46",
+      "punch_count": 60,
+      "person_id": "01M4N8AMSAYDK62ZRC879YQT36",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A47",
+      "sighting_id": "01M4NBPQNHQNBPZC2ZEASZA3WJ",
+      "raw_badge": "AMCO-A47",
+      "punch_count": 62,
+      "person_id": "01M4N8AS977SB2YZBSM7DH3KGN",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A48",
+      "sighting_id": "01M4NBPQNH257V5NDYWWV9RBM1",
+      "raw_badge": "AMCO-A48",
+      "punch_count": 60,
+      "person_id": "01M4N8AXW09NP8B7PQEYNN84BM",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A49",
+      "sighting_id": "01M4NBPQNHHCWH4YHZGFTG6M99",
+      "raw_badge": "AMCO-A49",
+      "punch_count": 28,
+      "person_id": "01M4N8B29ZGYH15SWR7AFEFTSE",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A50",
+      "sighting_id": "01M4NBPQNHPR0AQY6GS40JWREH",
+      "raw_badge": "AMCO-A50",
+      "punch_count": 4,
+      "person_id": "01M4N8B6SXJ5NM991PXM4QF1FY",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "A51",
+      "sighting_id": "01M4NBPQNHMZ7R4JEHNPQ6CC2S",
+      "raw_badge": "AMCO-A51",
+      "punch_count": 54,
+      "person_id": "01M4N8BB9GQ1AK2PHX7XAHT7TE",
+      "status": "mapped",
+      "scope": "site"
+    }
+  ],
+  "databaseReadback": [
+    {
+      "raw_badge": "AMCO-A01",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 60,
+      "status": "mapped",
+      "resolved_person_id": "01M4N8494T4AS9GJSGQ0A7CAWZ"
+    },
+    {
+      "raw_badge": "AMCO-A02",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 54,
+      "status": "mapped",
+      "resolved_person_id": "01M4N84DN9N5V28B9AE8E7Y114"
+    },
+    {
+      "raw_badge": "AMCO-A03",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4N84J6ZSE0WYWTZF0RNN9Y5"
+    },
+    {
+      "raw_badge": "AMCO-A04",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 54,
+      "status": "mapped",
+      "resolved_person_id": "01M4N84PRR14RHY28PQB07C2DG"
+    },
+    {
+      "raw_badge": "AMCO-A05",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4N84VAQ0GFDDDP2CF3PRAP5"
+    },
+    {
+      "raw_badge": "AMCO-A06",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4N84ZTWMBFRHCJ6JHAZQXF9"
+    },
+    {
+      "raw_badge": "AMCO-A07",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 56,
+      "status": "mapped",
+      "resolved_person_id": "01M4N854DMCEYBQZ9KV0M878W9"
+    },
+    {
+      "raw_badge": "AMCO-A08",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 12,
+      "status": "mapped",
+      "resolved_person_id": "01M4N858WX5CJ5QTKB24X93YEH"
+    },
+    {
+      "raw_badge": "AMCO-A09",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 56,
+      "status": "mapped",
+      "resolved_person_id": "01M4N85DFPCAGA4AH4X30AC9ZD"
+    },
+    {
+      "raw_badge": "AMCO-A10",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 52,
+      "status": "mapped",
+      "resolved_person_id": "01M4N85HZ44NDHV6Y6WBCY4X7M"
+    },
+    {
+      "raw_badge": "AMCO-A11",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 46,
+      "status": "mapped",
+      "resolved_person_id": "01M4N85PEQX1SGNJWH1DKE3X59"
+    },
+    {
+      "raw_badge": "AMCO-A12",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 38,
+      "status": "mapped",
+      "resolved_person_id": "01M4N85V17TGCDKZ9KM6VKFSNE"
+    },
+    {
+      "raw_badge": "AMCO-A13",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 34,
+      "status": "mapped",
+      "resolved_person_id": "01M4N85ZGKQNS00FX9RNNJ1H8M"
+    },
+    {
+      "raw_badge": "AMCO-A14",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4N863ZYX017EB5PWBV1C76D"
+    },
+    {
+      "raw_badge": "AMCO-A15",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 12,
+      "status": "mapped",
+      "resolved_person_id": "01M4N868HZ77VPVCGGA9MYP9C3"
+    },
+    {
+      "raw_badge": "AMCO-A16",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 28,
+      "status": "mapped",
+      "resolved_person_id": "01M4N86D43VTQDS5FWWT07KZX8"
+    },
+    {
+      "raw_badge": "AMCO-A17",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4N86HMJ08R8QQZFHTSM9K39"
+    },
+    {
+      "raw_badge": "AMCO-A18",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 36,
+      "status": "mapped",
+      "resolved_person_id": "01M4N86P4C3H6K9A9V4G8A802M"
+    },
+    {
+      "raw_badge": "AMCO-A19",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 60,
+      "status": "mapped",
+      "resolved_person_id": "01M4N86TNPGXC1ZTWF73MCKJB2"
+    },
+    {
+      "raw_badge": "AMCO-A20",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 52,
+      "status": "mapped",
+      "resolved_person_id": "01M4N86Z6ZAC3PJSWYK7K9ZY9X"
+    },
+    {
+      "raw_badge": "AMCO-A21",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 40,
+      "status": "mapped",
+      "resolved_person_id": "01M4N873NV0ZSSZ8BH18QK71HG"
+    },
+    {
+      "raw_badge": "AMCO-A22",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4N8785MX0HC7RPN6M38EVAN"
+    },
+    {
+      "raw_badge": "AMCO-A23",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 46,
+      "status": "mapped",
+      "resolved_person_id": "01M4N87CNCCN9M5NTWG2WM1P4P"
+    },
+    {
+      "raw_badge": "AMCO-A24",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4N87H6BYK4670XBM5FJ48YY"
+    },
+    {
+      "raw_badge": "AMCO-A25",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 40,
+      "status": "mapped",
+      "resolved_person_id": "01M4N87NKJ1ME71DZHXTSXRGZ9"
+    },
+    {
+      "raw_badge": "AMCO-A26",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 10,
+      "status": "mapped",
+      "resolved_person_id": "01M4N87T53VMXBEC06KNW7VKHB"
+    },
+    {
+      "raw_badge": "AMCO-A27",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4N87YPVK5E952PSAM65GTAG"
+    },
+    {
+      "raw_badge": "AMCO-A28",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 28,
+      "status": "mapped",
+      "resolved_person_id": "01M4N8835YQGKPZPG7QSGYQ3FK"
+    },
+    {
+      "raw_badge": "AMCO-A29",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 16,
+      "status": "mapped",
+      "resolved_person_id": "01M4N887Q23DPB36Y51HYBK4F2"
+    },
+    {
+      "raw_badge": "AMCO-A30",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4N88C6G7EY3KSRFWMFNN9F9"
+    },
+    {
+      "raw_badge": "AMCO-A31",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4N88GS5P8JECJ4B9E2MHBNY"
+    },
+    {
+      "raw_badge": "AMCO-A32",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 60,
+      "status": "mapped",
+      "resolved_person_id": "01M4N88NB2QZ1PD2K9X2WG17YF"
+    },
+    {
+      "raw_badge": "AMCO-A33",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 60,
+      "status": "mapped",
+      "resolved_person_id": "01M4N88SW19XT8NSHJZ6VJ1XWD"
+    },
+    {
+      "raw_badge": "AMCO-A34",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 46,
+      "status": "mapped",
+      "resolved_person_id": "01M4N88YEKJA2XRZ3JFRWQVEPE"
+    },
+    {
+      "raw_badge": "AMCO-A35",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4N892YFQYXXPWZ1FH03S0EY"
+    },
+    {
+      "raw_badge": "AMCO-A36",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 50,
+      "status": "mapped",
+      "resolved_person_id": "01M4N897FKQZH1Q8EKMXGCCVHZ"
+    },
+    {
+      "raw_badge": "AMCO-A37",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4N89BZDMAZPG5YK844PJ1BR"
+    },
+    {
+      "raw_badge": "AMCO-A38",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 60,
+      "status": "mapped",
+      "resolved_person_id": "01M4N89GDJDMY1FGEQF0SNGTK9"
+    },
+    {
+      "raw_badge": "AMCO-A39",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4N89MX4KJ5VQQ63RP5A2WW8"
+    },
+    {
+      "raw_badge": "AMCO-A40",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 48,
+      "status": "mapped",
+      "resolved_person_id": "01M4N89SFQ0DA2F7S9FMJ7Y6ST"
+    },
+    {
+      "raw_badge": "AMCO-A41",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 60,
+      "status": "mapped",
+      "resolved_person_id": "01M4N89Y28TY09JMC25PMAS1HH"
+    },
+    {
+      "raw_badge": "AMCO-A42",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4N8A2HSA8HY9Q2XFAYMW56C"
+    },
+    {
+      "raw_badge": "AMCO-A43",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 60,
+      "status": "mapped",
+      "resolved_person_id": "01M4N8A72XH3E7Q8ZF73D3SP3J"
+    },
+    {
+      "raw_badge": "AMCO-A44",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 58,
+      "status": "mapped",
+      "resolved_person_id": "01M4N8ABKQ3K48K9CDV9NEZS7E"
+    },
+    {
+      "raw_badge": "AMCO-A45",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4N8AG6MWK1TYKWH8D02ZA6Q"
+    },
+    {
+      "raw_badge": "AMCO-A46",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 60,
+      "status": "mapped",
+      "resolved_person_id": "01M4N8AMSAYDK62ZRC879YQT36"
+    },
+    {
+      "raw_badge": "AMCO-A47",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4N8AS977SB2YZBSM7DH3KGN"
+    },
+    {
+      "raw_badge": "AMCO-A48",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 60,
+      "status": "mapped",
+      "resolved_person_id": "01M4N8AXW09NP8B7PQEYNN84BM"
+    },
+    {
+      "raw_badge": "AMCO-A49",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 28,
+      "status": "mapped",
+      "resolved_person_id": "01M4N8B29ZGYH15SWR7AFEFTSE"
+    },
+    {
+      "raw_badge": "AMCO-A50",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 4,
+      "status": "mapped",
+      "resolved_person_id": "01M4N8B6SXJ5NM991PXM4QF1FY"
+    },
+    {
+      "raw_badge": "AMCO-A51",
+      "device_serial": "AMCO-SYNTH-01",
+      "punch_count": 54,
+      "status": "mapped",
+      "resolved_person_id": "01M4N8BB9GQ1AK2PHX7XAHT7TE"
+    }
+  ]
+}

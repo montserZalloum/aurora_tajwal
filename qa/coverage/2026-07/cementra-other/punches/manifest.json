@@ -1,0 +1,175 @@
+{
+  "client": "cementra-other",
+  "period": "2026-07",
+  "business_timezone": "Asia/Amman",
+  "source_workbook": "docs/files-sent-from-them/Cementra Other Salary_7_2026.xlsx",
+  "source_reference_json": "qa/coverage/2026-07/cementra-other/reference/employees.json",
+  "source_sheet": "SALARY F:AJ joined by row to الدوام and 7_2026",
+  "source_employee_count": 14,
+  "source_person_day_count": 434,
+  "start_table": {
+    "kk-day-8h": {
+      "start": "08:00",
+      "end": "16:00",
+      "break": "00:00",
+      "paid_hours": "8",
+      "basis": "Synthetic P-contract window; SALARY provides 8 hours/day but no clock times. UI lane creates 08:00–16:00, no break."
+    },
+    "kk-eve-8h": {
+      "start": "16:00",
+      "end": "00:00",
+      "break": "00:00",
+      "paid_hours": "8",
+      "basis": "Synthetic S-contract window; UI lane creates 16:00–00:00, no break; checkout is on the next date."
+    }
+  },
+  "pattern_shift_codes": {
+    "KK": "kk-day-8h",
+    "M": "kk-day-8h"
+  },
+  "shift_code_by_alias": {
+    "C01": "kk-day-8h",
+    "C02": "kk-day-8h",
+    "C03": "kk-day-8h",
+    "C04": "kk-day-8h",
+    "C05": "kk-day-8h",
+    "C06": "kk-day-8h",
+    "C07": "kk-day-8h",
+    "C08": "kk-day-8h",
+    "C09": "kk-day-8h",
+    "C10": "kk-day-8h",
+    "C11": "kk-day-8h",
+    "C12": "kk-day-8h",
+    "C13": "kk-day-8h",
+    "C14": "kk-day-8h"
+  },
+  "alias_to_synthetic_badge": {
+    "C01": "CEMO-OTHER-C01",
+    "C02": "CEMO-OTHER-C02",
+    "C03": "CEMO-OTHER-C03",
+    "C04": "CEMO-OTHER-C04",
+    "C05": "CEMO-OTHER-C05",
+    "C06": "CEMO-OTHER-C06",
+    "C07": "CEMO-OTHER-C07",
+    "C08": "CEMO-OTHER-C08",
+    "C09": "CEMO-OTHER-C09",
+    "C10": "CEMO-OTHER-C10",
+    "C11": "CEMO-OTHER-C11",
+    "C12": "CEMO-OTHER-C12",
+    "C13": "CEMO-OTHER-C13",
+    "C14": "CEMO-OTHER-C14"
+  },
+  "synthetic_badge_rule": "CEMO-OTHER-<alias> is generated from the coverage alias; no real badge is copied.",
+  "bio_time_layout": {
+    "title_row": "Transaction",
+    "worksheet_title": "Cementra Other Synthetic",
+    "date_window": "2026-07-01 through the first day of the next month 23:59:59, matching the declared window convention",
+    "employee_header": "Employee: <alias> [<synthetic badge>] Position: [] Department: الراجحي-اقسام[1]",
+    "columns": [
+      "Date",
+      "Time",
+      "Punch State",
+      "Mask",
+      "Temperature",
+      "Work Code",
+      "Work Code Alias",
+      "Serial Number",
+      "Device Name",
+      "Data Sources"
+    ],
+    "punch_states": [
+      "Check In",
+      "Check Out"
+    ]
+  },
+  "generator_git_revision": "ee9a0978c15aaf436638064dca03783c28be3e5e",
+  "generator_source_sha256": "036375bfba2f43784e2199e0cb37d62affdeaac3708e5505d1d9b732a2e04102",
+  "generator_worktree_dirty_at_generation": true,
+  "outputs": {
+    "CEMENTRA-OTHER-2026-07-SYNTHETIC.xlsx": {
+      "sheet": "Cementra Other Synthetic",
+      "physical_rows": 680,
+      "event_count": 650,
+      "self_test": {
+        "file": "CEMENTRA-OTHER-2026-07-SYNTHETIC.xlsx",
+        "employees_checked": 14,
+        "employee_days_checked": 620,
+        "contracts_checked": 20,
+        "person_days_checked": 434,
+        "contract_days_checked": 620,
+        "nonzero_contract_days_with_pair": 325,
+        "zero_contract_days_without_punches": 295,
+        "overlapping_segments": [],
+        "person_days_over_24_hours": [],
+        "span_mismatches": [],
+        "passed": true
+      }
+    },
+    "CEMENTRA-OTHER-2026-07-SYNTHETIC-2p.xlsx": {
+      "sheet": "Cementra Other Synthetic",
+      "physical_rows": 164,
+      "event_count": 158,
+      "self_test": {
+        "file": "CEMENTRA-OTHER-2026-07-SYNTHETIC-2p.xlsx",
+        "employees_checked": 2,
+        "employee_days_checked": 93,
+        "contracts_checked": 3,
+        "person_days_checked": 62,
+        "contract_days_checked": 93,
+        "nonzero_contract_days_with_pair": 79,
+        "zero_contract_days_without_punches": 14,
+        "overlapping_segments": [],
+        "person_days_over_24_hours": [],
+        "span_mismatches": [],
+        "passed": true
+      }
+    }
+  },
+  "source_contract_count": 20,
+  "source_contract_day_count": 620,
+  "shift_code_by_alias_contract": {
+    "C01:P": "kk-day-8h",
+    "C01:S": "kk-eve-8h",
+    "C02:P": "kk-day-8h",
+    "C03:P": "kk-day-8h",
+    "C03:S": "kk-eve-8h",
+    "C04:P": "kk-day-8h",
+    "C05:P": "kk-day-8h",
+    "C06:P": "kk-day-8h",
+    "C06:S": "kk-eve-8h",
+    "C07:P": "kk-day-8h",
+    "C07:S": "kk-eve-8h",
+    "C08:P": "kk-day-8h",
+    "C08:S": "kk-eve-8h",
+    "C09:P": "kk-day-8h",
+    "C10:P": "kk-day-8h",
+    "C11:P": "kk-day-8h",
+    "C12:P": "kk-day-8h",
+    "C12:S": "kk-eve-8h",
+    "C13:P": "kk-day-8h",
+    "C14:P": "kk-day-8h"
+  },
+  "work_code_by_alias_contract": {
+    "C01:P": "CEMO-P",
+    "C01:S": "CEMO-S",
+    "C02:P": "CEMO-P",
+    "C03:P": "CEMO-P",
+    "C03:S": "CEMO-S",
+    "C04:P": "CEMO-P",
+    "C05:P": "CEMO-P",
+    "C06:P": "CEMO-P",
+    "C06:S": "CEMO-S",
+    "C07:P": "CEMO-P",
+    "C07:S": "CEMO-S",
+    "C08:P": "CEMO-P",
+    "C08:S": "CEMO-S",
+    "C09:P": "CEMO-P",
+    "C10:P": "CEMO-P",
+    "C11:P": "CEMO-P",
+    "C12:P": "CEMO-P",
+    "C12:S": "CEMO-S",
+    "C13:P": "CEMO-P",
+    "C14:P": "CEMO-P"
+  },
+  "badge_scope": "one badge per person alias. FR-EMP-1 maps badge × device/site to the master person; the requirements do not map a badge to each contract."
+}

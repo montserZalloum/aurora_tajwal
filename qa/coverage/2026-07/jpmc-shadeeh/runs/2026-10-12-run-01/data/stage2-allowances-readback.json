@@ -1,0 +1,203 @@
+{
+  "database": "tajwal_qa_jpmc_202607",
+  "actor": "qa-jpmc-contract-hr (HR, owning role)",
+  "path": "E-3 contract → recurring allowances → add allowance",
+  "inputConvention": "D general, BB personal, BC purpose if nonzero; valid from 2026-07-01; amounts copied from source cells.",
+  "entered": [
+    {
+      "alias": "J02",
+      "sourceCell": "SALARY!D29",
+      "scope": "general",
+      "amount": "100",
+      "validFrom": "2026-07-01",
+      "status": 201
+    },
+    {
+      "alias": "J03",
+      "sourceCell": "SALARY!D30",
+      "scope": "general",
+      "amount": "50",
+      "validFrom": "2026-07-01",
+      "status": 201
+    },
+    {
+      "alias": "J07",
+      "sourceCell": "SALARY!D34",
+      "scope": "general",
+      "amount": "100",
+      "validFrom": "2026-07-01",
+      "status": 201
+    },
+    {
+      "alias": "J08",
+      "sourceCell": "SALARY!D35",
+      "scope": "general",
+      "amount": "284",
+      "validFrom": "2026-07-01",
+      "status": 201
+    },
+    {
+      "alias": "J09",
+      "sourceCell": "SALARY!D36",
+      "scope": "general",
+      "amount": "200",
+      "validFrom": "2026-07-01",
+      "status": 201
+    },
+    {
+      "alias": "J10",
+      "sourceCell": "SALARY!D37",
+      "scope": "general",
+      "amount": "100",
+      "validFrom": "2026-07-01",
+      "status": 201
+    },
+    {
+      "alias": "J14",
+      "sourceCell": "SALARY!D41",
+      "scope": "general",
+      "amount": "100",
+      "validFrom": "2026-07-01",
+      "status": 201
+    },
+    {
+      "alias": "J21",
+      "sourceCell": "SALARY!D48",
+      "scope": "general",
+      "amount": "200",
+      "validFrom": "2026-07-01",
+      "status": 201
+    },
+    {
+      "alias": "J21",
+      "sourceCell": "SALARY!BB48",
+      "scope": "personal",
+      "amount": "250",
+      "validFrom": "2026-07-01",
+      "status": 201
+    },
+    {
+      "alias": "J27",
+      "sourceCell": "SALARY!D54",
+      "scope": "general",
+      "amount": "100",
+      "validFrom": "2026-07-01",
+      "status": 201
+    }
+  ],
+  "countBefore": 0,
+  "countAfter": 10,
+  "readback": [
+    {
+      "jobNumber": "90001",
+      "contractId": "01M4R3TRW2HBFP1MBSJGECREDK",
+      "scope": "general",
+      "amount": "100.0000",
+      "validFrom": "2026-07-01",
+      "validTo": null,
+      "note": "SALARY!D29; source input, not a product adjustment.",
+      "createdBy": "01M4R364BVERCRWBECH6BSA309",
+      "alias": "J02"
+    },
+    {
+      "jobNumber": "90002",
+      "contractId": "01M4R3TX42B87PZH2MYT9BYT87",
+      "scope": "general",
+      "amount": "50.0000",
+      "validFrom": "2026-07-01",
+      "validTo": null,
+      "note": "SALARY!D30; source input, not a product adjustment.",
+      "createdBy": "01M4R364BVERCRWBECH6BSA309",
+      "alias": "J03"
+    },
+    {
+      "jobNumber": "90006",
+      "contractId": "01M4R3VDJ35JCDATY02NY9RS18",
+      "scope": "general",
+      "amount": "100.0000",
+      "validFrom": "2026-07-01",
+      "validTo": null,
+      "note": "SALARY!D34; source input, not a product adjustment.",
+      "createdBy": "01M4R364BVERCRWBECH6BSA309",
+      "alias": "J07"
+    },
+    {
+      "jobNumber": "90007",
+      "contractId": "01M4R3VHP6BWKZRS1JMRKPQ06W",
+      "scope": "general",
+      "amount": "284.0000",
+      "validFrom": "2026-07-01",
+      "validTo": null,
+      "note": "SALARY!D35; source input, not a product adjustment.",
+      "createdBy": "01M4R364BVERCRWBECH6BSA309",
+      "alias": "J08"
+    },
+    {
+      "jobNumber": "90008",
+      "contractId": "01M4R3VNTG8MQZT6320R7RQA4V",
+      "scope": "general",
+      "amount": "200.0000",
+      "validFrom": "2026-07-01",
+      "validTo": null,
+      "note": "SALARY!D36; source input, not a product adjustment.",
+      "createdBy": "01M4R364BVERCRWBECH6BSA309",
+      "alias": "J09"
+    },
+    {
+      "jobNumber": "90009",
+      "contractId": "01M4R3VSXWSEMGBWTJFZ42WVRZ",
+      "scope": "general",
+      "amount": "100.0000",
+      "validFrom": "2026-07-01",
+      "validTo": null,
+      "note": "SALARY!D37; source input, not a product adjustment.",
+      "createdBy": "01M4R364BVERCRWBECH6BSA309",
+      "alias": "J10"
+    },
+    {
+      "jobNumber": "90013",
+      "contractId": "01M4R3WAGH6MDAR8W4G2K8SFFJ",
+      "scope": "general",
+      "amount": "100.0000",
+      "validFrom": "2026-07-01",
+      "validTo": null,
+      "note": "SALARY!D41; source input, not a product adjustment.",
+      "createdBy": "01M4R364BVERCRWBECH6BSA309",
+      "alias": "J14"
+    },
+    {
+      "jobNumber": "90020",
+      "contractId": "01M4R3X7CZMGP36SNZ99KFJ1B4",
+      "scope": "general",
+      "amount": "200.0000",
+      "validFrom": "2026-07-01",
+      "validTo": null,
+      "note": "SALARY!D48; source input, not a product adjustment.",
+      "createdBy": "01M4R364BVERCRWBECH6BSA309",
+      "alias": "J21"
+    },
+    {
+      "jobNumber": "90020",
+      "contractId": "01M4R3X7CZMGP36SNZ99KFJ1B4",
+      "scope": "personal",
+      "amount": "250.0000",
+      "validFrom": "2026-07-01",
+      "validTo": null,
+      "note": "SALARY!BB48; source input, not a product adjustment.",
+      "createdBy": "01M4R364BVERCRWBECH6BSA309",
+      "alias": "J21"
+    },
+    {
+      "jobNumber": "90026",
+      "contractId": "01M4R3XZW8CJBYR4Q2YFG8SCS1",
+      "scope": "general",
+      "amount": "100.0000",
+      "validFrom": "2026-07-01",
+      "validTo": null,
+      "note": "SALARY!D54; source input, not a product adjustment.",
+      "createdBy": "01M4R364BVERCRWBECH6BSA309",
+      "alias": "J27"
+    }
+  ],
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-jpmc/qa/coverage/2026-07/jpmc-shadeeh/runs/2026-10-12-run-01/sql/1791824050683-jpmc-stage2-allowance-readback.txt"
+}

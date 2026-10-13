@@ -1,0 +1,15 @@
+{
+  "database": "tajwal_qa_cemo_202607",
+  "actor": "U-140 / project manager roster owner",
+  "action": "r5.assign with exact patternId while two visible patterns share one code",
+  "alias": "C02 primary",
+  "duplicateOptionCount": 2,
+  "selectedPattern": {
+    "code": "CEMO-KK-DAY-2026-07",
+    "id": "07352BB1947F3D6445E98FA6D0",
+    "periodKind": "cycle"
+  },
+  "assignmentId": "01M4T25CH0PFKEEB6RJB5XQRVY",
+  "validFrom": "2026-07-01",
+  "status": 200
+}

@@ -1,0 +1,28 @@
+case,K-id,verdict,class,evidence
+Overtime on a rostered day,K-006,COV,source_inconsistency,compare/comparison.md; compare/hours/comparison.json; data/stage1-jpmc-overtime-qa-authorization.pdf
+Work on a rest day,K-008,COV,input,data/stage1-t2-jpmc-rest-day-acceptances.json; system/payslips.json
+Rostered shortfall,K-009,PART,product; input; source_inconsistency,data/stage1-roster-mismatch-detail-readback.json; data/stage1-roster-mismatch-adjudication.csv
+Annual leave within balance,K-010,PART,owner_ruling_needed,compare/comparison.md; needs-register.md
+Sick leave,K-012,N-E,uncertain,../../reference/cases.md; ../../reference/setup-inputs.md
+Personal allowance entered by hand,K-013,COV,input corrected; harness 4dp persisted precision,data/stage2-allowances-readback.json; system/payslips.json; compare/comparison.md
+Current advance/recovery,K-014,PART,product (G-49 completed-run variant); input convention,data/stage3-p2-advance-binding.json; system/payslips.json; compare/comparison.md
+Older advance only,K-015,PART,product (G-49 completed-run variant),data/stage3-p2-advance-binding.json; system/payslips.json; compare/comparison.md
+Social-security contribution,K-017,PART,source_inconsistency; owner_ruling_needed,data/stage1-p2-money-audit-readback.json; compare/comparison.md; needs-register.md
+Fingerprint and sheet disagree on a day,K-019,N-E,uncertain,../../punches/README.md; ../../reference/cases.md
+Monthly pay with Friday ratio,K-020,PART,product (G-55); owner_ruling_needed (Friday scope),data/stage2-br6a-readback-adjudication.json; compare/comparison.md; needs-register.md
+Daily pay on fixed non-crew patterns,K-021,COV,owner_ruling_needed (J04 PAY-J04); source_inconsistency (OT rows),data/stage1-site-rules.json; system/payslips.json; needs-register.md; compare/comparison.md
+First/last attendance day inside month; dates unstated,K-032,PART,owner_ruling_needed,data/stage1-payroll-setup-readback.json; needs-register.md
+Blank rostered person-day with no reason,K-033,PART,input,system/attendance.json; calc/expected.json; compare/hours/comparison.md
+Name/category text variation,K-035,COV,harness,data/world-setup-readback.json; data/stage1-full-import.json
+Qualifying SS person with no registered wage,K-039,N-E,owner_ruling_needed,data/stage1-p2-money-audit-readback.json; needs-register.md
+Personal five-on/two-off pattern under all-or-prorate,K-044,N-E,uncertain,../../reference/cases.md; ../../punches/README.md
+Work on a public holiday,K-201,N-E,uncertain,../../reference/cases.md; compare/comparison.md
+General/site allowance,K-202,COV,input corrected; harness 4dp persisted precision,data/stage2-allowances-readback.json; system/payslips.json; compare/comparison.md
+Daily fixed site rate 14 JOD/8h and OT 1 JOD/h,K-045,PART,product (G-54 flat rest rate approximated); input,data/stage1-site-rules.json; compare/comparison.md
+Monthly M1 pattern with paired rest and weekly paid rest,K-046,PART,"product (J21, G-55); owner_ruling_needed (Friday scope)",data/stage2-br6a-readback-adjudication.json; compare/comparison.md; needs-register.md
+Missing punch edge behavior,K-101,N-E,uncertain,../../punches/README.md
+Reversed punch edge behavior,K-102,N-E,uncertain,../../punches/README.md
+Unknown badge edge behavior,K-103,N-E,uncertain,../../punches/README.md; data/stage1-full-import.json
+Duplicate-device edge behavior,K-104,N-E,uncertain,../../punches/README.md
+Over-20-hour edge behavior,K-105,N-E,uncertain,data/stage1-t7-jpmc-july11-span-acknowledgements.json; ../../punches/README.md
+Sub-quarter-hour edge behavior,K-106,N-E,uncertain,../../punches/README.md

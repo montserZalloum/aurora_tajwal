@@ -1,0 +1,1 @@
+{"id" : "01M4T7YTH8Z9DD8TCVM6XXM10J", "status" : "completed", "rowCount" : 650, "insertedCount" : 492, "quarantinedCount" : 0, "sourceFileName" : "CEMENTRA-OTHER-2026-07-SYNTHETIC.xlsx", "deviceSerial" : "CEMO-OTHER-SYNTH-01", "siteName" : "سمنترا — الأقسام الأخرى", "eventRowsInBatch" : 492, "uniqueDeviceEvents" : 650, "activePairs" : 325}

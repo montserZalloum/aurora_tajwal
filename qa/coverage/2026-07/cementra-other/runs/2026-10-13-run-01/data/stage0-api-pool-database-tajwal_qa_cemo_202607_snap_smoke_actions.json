@@ -1,0 +1,5 @@
+{
+  "database": "tajwal_qa_cemo_202607_snap_smoke_actions",
+  "check": "SELECT current_database() through apiPool()",
+  "apiPort": 3590
+}

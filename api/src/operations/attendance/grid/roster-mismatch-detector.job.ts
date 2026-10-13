@@ -6,6 +6,7 @@ import { closeClearedQueueItems, excludedFromRecheckSql } from '../queues/auto-c
 import { legalEntityCodeById, queueItemSlaFor } from '../records/records-support.js'
 import { fixedPayExemptVerdicts } from '../facts/fixed-pay-exempt.js'
 import { computeMismatchRows, type ComputedMismatchRow } from './comparison.service.js'
+import { periodBounds } from './grid-support.js'
 
 /** Inclusive `from`…`to`, the same day walk `day-facts.ts` uses. */
 function eachDate(from: string, to: string): string[] {
@@ -85,6 +86,7 @@ export async function measureRosterMismatchMonth(
  * contract-month that is no longer measured at all (out of scope, gone from the population)
  * is NOT closed — a missing measurement is not a settled one — and neither is a fixed-pay
  * exempt month, which is excluded from the comparison rather than measured within band.
+ * The one exception is a contract that no longer EXISTS in that month (`orphanedRosterMismatches`).
  *
  * Returns the number of items raised (0 on a rerun).
  */
@@ -96,6 +98,7 @@ export async function detectRosterMismatches(
   const { beyond, settled } = await measureRosterMismatchMonth(ctx, period)
 
   await closeSettledRosterMismatches(legalEntityId, period, settled)
+  await closeOrphanedRosterMismatches(legalEntityId, period)
 
   if (beyond.length === 0) return 0
   const reviewed = await resolvedEvidenceBySubject(
@@ -222,4 +225,59 @@ async function closeSettledRosterMismatches(
       rows.map((row) => ({ id: row.id, note: settledRosterMismatchNote(byContract.get(row.employment_contract_id)!) })),
     )
   })
+}
+
+/**
+ * G-59 (Cementra Other July 2026) — an open item whose contract is no longer employed in the
+ * item's month at all. The item was a true finding when raised; then an amendment or a close
+ * ended the contract before the month (C01–C14: September items raised at 07:38 on
+ * open-ended contracts, which a 2 Jul amendment ended at 10:51 — the successors carry their
+ * own September items). The contract-month leaves the measured population (`fetchContracts`'
+ * live-window predicate), so the settled-month closer never sees it, and by the rule above a
+ * missing measurement stays open — forever, naming 208 h of roster the contract can no
+ * longer have.
+ *
+ * This is not a missing measurement: outside its window a contract has no roster
+ * (`rostering_day` clips to it), and when it also has NO attendance record in the month its
+ * actual is 0 by construction, so the month is measured empty. Only then is the item closed,
+ * with a note naming the contract's window. A record still on the ended contract in that month
+ * is a different problem (attendance outside employment) and the item stays open. A frozen
+ * month or a migrated finding is never touched (`excludedFromRecheckSql`). Nothing about the
+ * contract's dates is inferred: an open-ended contract is live, and its item stays.
+ */
+export async function orphanedRosterMismatches(
+  legalEntityId: string,
+  period: string,
+  itemIds?: readonly string[],
+): Promise<{ id: string; note: string }[]> {
+  const { start, end } = periodBounds(period)
+  const { rows } = await appPool().query<{ id: string; effective_from: string; effective_to: string | null }>(
+    `SELECT q.id, ec.effective_from::text AS effective_from, ec.effective_to::text AS effective_to
+       FROM review_queue_item q
+       JOIN employment_contract ec
+         ON ec.id = q.subject_ref->>'employment_contract_id' AND ec.legal_entity_id = q.legal_entity_id
+      WHERE q.legal_entity_id = $1 AND q.kind = 'roster_mismatch' AND q.status <> 'resolved'
+        AND q.subject_ref->>'period' = $2
+        AND NOT (ec.effective_from < $4::date AND (ec.effective_to IS NULL OR ec.effective_to > $3::date))
+        AND NOT EXISTS (
+              SELECT 1 FROM attendance_record ar
+               WHERE ar.employment_contract_id = ec.id
+                 AND ar.entry_date >= $3::date AND ar.entry_date < $4::date)
+        AND ($5::text[] IS NULL OR q.id = ANY($5::text[]))
+        AND NOT ${excludedFromRecheckSql('q')}`,
+    [legalEntityId, period, start, end, itemIds ? [...itemIds] : null],
+  )
+  return rows.map((row) => ({
+    id: row.id,
+    note:
+      `أُغلق تلقائياً — العقد غير سارٍ في ${period} ` +
+      `(سريانه من ${row.effective_from}${row.effective_to ? ` حتى ${row.effective_to}` : ''}): ` +
+      'لا روستر ولا حضور عليه في هذا الشهر',
+  }))
+}
+
+async function closeOrphanedRosterMismatches(legalEntityId: string, period: string): Promise<void> {
+  const orphaned = await orphanedRosterMismatches(legalEntityId, period)
+  if (orphaned.length === 0) return
+  await inTransaction((tx) => closeClearedQueueItems(tx, 'roster_mismatch', orphaned))
 }

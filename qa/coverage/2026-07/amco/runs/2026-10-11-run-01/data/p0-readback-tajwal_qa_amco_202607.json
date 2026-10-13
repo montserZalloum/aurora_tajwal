@@ -1,0 +1,19 @@
+{
+  "database": "tajwal_qa_amco_202607",
+  "migrationHead": 1192,
+  "rowCounts": {
+    "legal_entity": 1,
+    "role": 12,
+    "permission": 263,
+    "role_permission": 969,
+    "user_account": 9,
+    "tag": 8,
+    "reason_code": 15,
+    "rule_template": 51,
+    "rule_set": 5,
+    "site_profile": 4,
+    "data_scope": 0,
+    "client": 0,
+    "person": 0
+  }
+}

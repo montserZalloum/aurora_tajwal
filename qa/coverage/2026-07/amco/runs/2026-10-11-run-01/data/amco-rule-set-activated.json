@@ -1,0 +1,59 @@
+{
+  "author": "U-104",
+  "activationActor": "U-140",
+  "ruleSetId": "01M4NGMJ4P3KRZN2XVHY77G838",
+  "completeness": {
+    "id": "01M4NHDA5MANXJBMEBCQYT9R5M",
+    "ruleSetId": "01M4NGMJ4P3KRZN2XVHY77G838",
+    "versionHash": "f7f403b18e5191d274294e0979f09e3fbbe95a384d9301fa19d2cd035a0fbefc",
+    "cohortCount": 51,
+    "errorCount": 0,
+    "warningCount": 0,
+    "rows": [],
+    "acknowledgedWarnings": [],
+    "acknowledgedBy": null,
+    "acknowledgedAt": null
+  },
+  "dryRun": {
+    "job_id": "01M4NHDAVR5NM2CTD3XS0739ND",
+    "status": "queued"
+  },
+  "preview": {
+    "ruleSet": "01M4NGMJ4P3KRZN2XVHY77G838",
+    "effectiveFrom": "2026-07-01",
+    "allowed": true,
+    "confirmDisabled": false,
+    "message": "سيُعاد احتساب: تموز ٢٠٢٦"
+  },
+  "activation": {
+    "id": "01M4NGMJ4P3KRZN2XVHY77G838",
+    "legalEntityId": "00000000000000000000000000",
+    "name": "Tajwal — system rule set v1",
+    "kind": "system",
+    "status": "active",
+    "version": 2,
+    "versionHash": "f7f403b18e5191d274294e0979f09e3fbbe95a384d9301fa19d2cd035a0fbefc",
+    "effectiveFrom": "2026-07-01",
+    "forkedFromId": "bb972d7eb886d0b68320bf2da8",
+    "supersededBy": null,
+    "createdBy": "1c180ed42d873195aa3da1b65a",
+    "createdByDisplayName": "أحمد الرياحي",
+    "activatedBy": "8818d448799e42f594562a6219",
+    "activatedByDisplayName": "فادي النسور",
+    "dryRunReportId": "01M4NHDAVR5NM2CTD3XS0739ND",
+    "completenessReportId": "01M4NHDA5MANXJBMEBCQYT9R5M",
+    "reprocessing": {
+      "departmentMonthsQueued": 3,
+      "contractMonthsQueued": 0,
+      "proposedPeriodsSkipped": 0,
+      "closedPeriodsSkipped": 0
+    }
+  },
+  "readback": {
+    "id": "01M4NGMJ4P3KRZN2XVHY77G838",
+    "status": "active",
+    "effective_from": "2026-07-01",
+    "version": 2,
+    "version_hash": "f7f403b18e5191d274294e0979f09e3fbbe95a384d9301fa19d2cd035a0fbefc"
+  }
+}

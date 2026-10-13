@@ -1,0 +1,36 @@
+{
+  "database": "tajwal_qa_cemo_202607",
+  "actor": "U-140 / project manager roster owner",
+  "created": true,
+  "device": {
+    "id": "01M4T3HV1165BPNBK6ZW6AHBHH",
+    "serial": "CEMO-OTHER-SYNTH-01",
+    "name": "Cementra Other Synthetic",
+    "model": "BioTime",
+    "siteId": "01M4T0F87N2160BGS7HJHT908X",
+    "siteName": "سمنترا — الأقسام الأخرى",
+    "clientName": "شركة سمنترا (Cementra)",
+    "badgeSource": "device",
+    "connection": "pull",
+    "retired": false
+  },
+  "uiRowCount": 1,
+  "manifestBadgeCount": 14,
+  "manifestBadgesByAlias": {
+    "C01": "CEMO-OTHER-C01",
+    "C02": "CEMO-OTHER-C02",
+    "C03": "CEMO-OTHER-C03",
+    "C04": "CEMO-OTHER-C04",
+    "C05": "CEMO-OTHER-C05",
+    "C06": "CEMO-OTHER-C06",
+    "C07": "CEMO-OTHER-C07",
+    "C08": "CEMO-OTHER-C08",
+    "C09": "CEMO-OTHER-C09",
+    "C10": "CEMO-OTHER-C10",
+    "C11": "CEMO-OTHER-C11",
+    "C12": "CEMO-OTHER-C12",
+    "C13": "CEMO-OTHER-C13",
+    "C14": "CEMO-OTHER-C14"
+  },
+  "badgeMappingStatus": "pending until import: shared E-4 maps an unresolved badge sighting created by the importer; stage 1 stops before import."
+}

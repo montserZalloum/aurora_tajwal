@@ -2,11 +2,15 @@ import { Decimal } from 'decimal.js'
 import {
   Dec,
   allowanceProrationParameters,
+  type DecimalValue,
+  type ResolutionTraceStep,
 } from '@tajwal/contracts'
 import { contractSubject } from '../../../kernel/identity/index.js'
 import { createResolver } from '../../../kernel/rules/index.js'
+import { fixedPayExemptVerdict } from '../../../operations/attendance/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import type { AllowanceCalculator, EvaluatedLine } from '../index.js'
+import { toPayslipLine } from '../templates/line-builder.js'
 import { countPatternAndWorked, loadContract, periodBounds, queryable } from './support.js'
 
 /**
@@ -32,6 +36,11 @@ import { countPatternAndWorked, loadContract, periodBounds, queryable } from './
  * MONEY is `amount × ratio` at full precision — the spec's own 150 × 25/26 = 144.2307
  * proves the ratio is NOT cut before multiplying; T06's line builder cuts the amount
  * once at 4 dp (INV-6's first site). No truncation call lives in this file (INV-6).
+ *
+ * SPLIT FIGURES (G-58). A window an amendment split is one figure priced in parts (PD-594);
+ * the last part is the whole figure less what the earlier parts store, so the parts' stored
+ * amounts sum to the figure cut once (`splitCarry`). Still no truncation call in this file:
+ * the earlier parts' stored amounts are read through the line builder, INV-6's own site.
  *
  * DD-10 CAP. The general ratio is capped at the resolved `cap_percent` (100 %); an amount
  * above the cap needs a reasoned override, which is T16's path and not this calculator's.
@@ -108,24 +117,49 @@ export function createAllowanceCalculator(): AllowanceCalculator {
               : undefined,
           )
           let patternDays = own.patternDays
+          const workedBySegment = new Map<string, number>([[row.id, own.workedDays]])
           if (split) {
             patternDays = 0
             for (const segment of segments) {
-              patternDays +=
-                segment.id === row.id
-                  ? own.patternDays
-                  : (
-                      await countPatternAndWorked(
-                        q,
-                        segment.contractId,
-                        segment.windowFrom,
-                        segment.windowTo,
-                      )
-                    ).patternDays
+              if (segment.id === row.id) {
+                patternDays += own.patternDays
+                continue
+              }
+              const counted = await countPatternAndWorked(
+                q,
+                segment.contractId,
+                segment.windowFrom,
+                segment.windowTo,
+              )
+              patternDays += counted.patternDays
+              workedBySegment.set(segment.id, counted.workedDays)
             }
           }
-          const ratioExact = patternDays === 0 ? new Dec(0) : new Dec(own.workedDays).div(patternDays)
-          const ratio = ratioExact.greaterThan(capRatio) ? capRatio : ratioExact
+          const ratioOf = (workedDays: number) => {
+            const exact = patternDays === 0 ? new Dec(0) : new Dec(workedDays).div(patternDays)
+            return exact.greaterThan(capRatio) ? capRatio : exact
+          }
+          const ratio = ratioOf(own.workedDays)
+          const exactAmount = amount.mul(ratio)
+          // G-58: the segment that closes a split is the whole figure less the earlier parts' stored amounts.
+          const capDays = capRatio.mul(patternDays)
+          const carry = split
+            ? await splitCarry(row, segments, {
+                ownExempt: input.fixedPayExempt === true,
+                periodEnd: to,
+                partExact: (segment) => new Dec(segment.amount).mul(ratioOf(workedBySegment.get(segment.id) ?? 0)),
+                // ONE division over the whole split: Σ amount × min(worked, cap × pattern) ÷ pattern.
+                total: () =>
+                  patternDays === 0
+                    ? new Dec(0)
+                    : segments
+                        .reduce((sum, segment) => {
+                          const worked = new Dec(workedBySegment.get(segment.id) ?? 0)
+                          return sum.add(new Dec(segment.amount).mul(Dec.min(worked, capDays)))
+                        }, new Dec(0))
+                        .div(patternDays),
+              })
+            : null
           lines.push({
             lineType: 'allowance_general',
             hourClass: null,
@@ -134,7 +168,7 @@ export function createAllowanceCalculator(): AllowanceCalculator {
               .toDecimalPlaces(parameters.rounding_dp, Decimal.ROUND_DOWN)
               .toString(),
             unitRate: amount.toString(),
-            exactAmount: amount.mul(ratio).toString(),
+            exactAmount: (carry?.exact ?? exactAmount).toString(),
             ruleId: resolution.rule.id,
             sequence: lines.length + 1,
             trace: [
@@ -143,6 +177,7 @@ export function createAllowanceCalculator(): AllowanceCalculator {
               { kind: 'parameter', label: 'pattern_days', value: String(patternDays), from: 'allowance_proration: contiguous allowance windows' },
               { kind: 'parameter', label: 'cap_percent', value: parameters.cap_percent, from: `allowance_proration#${resolution.rule.id}` },
               { kind: 'formula', label: 'allowance_share', expr: patternDays === 0 ? `${amount} * 0 (no pattern days)` : `${amount} * min(${own.workedDays}/${patternDays}, ${parameters.cap_percent}/100)`, value: amount.mul(ratio).toString(), from: 'PD-594: general allowance uses worked days over combined pattern days with the resolved cap', unit: 'money' },
+              ...carryTrace(carry),
             ],
           })
           continue
@@ -155,8 +190,19 @@ export function createAllowanceCalculator(): AllowanceCalculator {
               : 'bonus'
         // A flat allowance is never prorated by attendance — but the ONE figure a split
         // window carries is shared between its parts by the calendar days each covers.
-        const share = split
-          ? new Dec(calendarDays(row)).div(segments.reduce((sum, segment) => sum + calendarDays(segment), 0))
+        const segmentDays = segments.reduce((sum, segment) => sum + calendarDays(segment), 0)
+        const share = split ? new Dec(calendarDays(row)).div(segmentDays) : null
+        const flatExact = share === null ? amount : amount.mul(share)
+        const carry = split
+          ? await splitCarry(row, segments, {
+              ownExempt: input.fixedPayExempt === true,
+              periodEnd: to,
+              partExact: (segment) => new Dec(segment.amount).mul(new Dec(calendarDays(segment)).div(segmentDays)),
+              total: () =>
+                segments
+                  .reduce((sum, segment) => sum.add(new Dec(segment.amount).mul(calendarDays(segment))), new Dec(0))
+                  .div(segmentDays),
+            })
           : null
         lines.push({
           lineType,
@@ -167,7 +213,7 @@ export function createAllowanceCalculator(): AllowanceCalculator {
               ? null
               : share.toDecimalPlaces(parameters.rounding_dp, Decimal.ROUND_DOWN).toString(),
           unitRate: amount.toString(),
-          exactAmount: share === null ? amount.toString() : amount.mul(share).toString(),
+          exactAmount: (carry?.exact ?? flatExact).toString(),
           ruleId: resolution.rule.id,
           sequence: lines.length + 1,
           trace: [
@@ -178,12 +224,91 @@ export function createAllowanceCalculator(): AllowanceCalculator {
               { kind: 'parameter' as const, label: 'segment_days', value: String(segments.reduce((sum, segment) => sum + calendarDays(segment), 0)), from: 'PD-594: calendar days across contiguous allowance segments' },
             ]),
             { kind: 'formula', label: 'allowance_share', expr: share === null ? `${amount}` : `${amount} * ${calendarDays(row)}/${segments.reduce((sum, segment) => sum + calendarDays(segment), 0)}`, value: share === null ? amount.toString() : amount.mul(share).toString(), from: 'PD-594: flat allowance or calendar-day share', unit: 'money' },
+            ...carryTrace(carry),
           ],
         })
       }
       return lines
     },
   }
+}
+
+/**
+ * G-58 — ONE figure, ONE 4-dp cut. PD-594 prices a split allowance (an amendment, or an E-3
+ * allowance amendment inside the month) as segments of one figure, but each segment is its
+ * own `payslip_line`, and INV-6's first site cuts every line to 4 dp. Cut part by part, the
+ * figure lost up to 0.0001 per part: 25 × 1/26 + 25 × 25/26 stored 0.9615 + 24.0384 =
+ * 24.9999, and `TRUNC(net, 2)` then paid the person 0.01 short (Cementra Other C01: 486.24
+ * against the workbook's 486.25). The same month unsplit stores 25.0000.
+ *
+ * The cut stays where INV-6 puts it — every line, through the line builder, and nowhere
+ * else. What changes is the LAST segment of the split (by window start): its exact amount is
+ * the split's whole figure, priced with ONE division as BR-7 prices a monthly salary (a sum
+ * of per-part quotients, each cut toward zero at 40 digits, lands a hair under 25 and would
+ * cut to 24.9999 again), less what the earlier segments' lines store. The stored parts then
+ * sum to the whole figure cut once. An earlier segment prices exactly as before; a lone
+ * window is not touched.
+ *
+ * A general (attendance-ratio) part on a fixed-pay exempt contract counts entitled days from
+ * its own unpaid leave (PD-673 §12.2 item 4), which this calculator cannot see for another
+ * contract; such a group keeps the per-part cut rather than guess.
+ */
+async function splitCarry(
+  row: AllowanceWindow,
+  segments: readonly AllowanceWindow[],
+  pricing: {
+    ownExempt: boolean
+    periodEnd: string
+    /** A segment's own line's exact amount, by the same expression its own line uses. */
+    partExact: (segment: AllowanceWindow) => DecimalValue
+    /** The whole split figure, at full precision, with one division. */
+    total: () => DecimalValue
+  },
+): Promise<{ exact: DecimalValue; ownExact: DecimalValue; parts: number } | null> {
+  const ordered = [...segments].sort(
+    (a, b) => a.windowFrom.localeCompare(b.windowFrom) || a.validFrom.localeCompare(b.validFrom) || a.id.localeCompare(b.id),
+  )
+  if (ordered.at(-1)?.id !== row.id) return null
+  const earlier = ordered.slice(0, -1)
+  if (row.scope === 'general') {
+    if (pricing.ownExempt) return null
+    for (const segment of earlier) {
+      if (segment.contractId === row.contractId) continue
+      if ((await fixedPayExemptVerdict(segment.contractId, pricing.periodEnd)).exempt) return null
+    }
+  }
+  let storedEarlier: DecimalValue = new Dec(0)
+  for (const segment of earlier) {
+    const stored = toPayslipLine({
+      lineType: row.scope,
+      hourClass: null,
+      quantitySeconds: null,
+      quantity: null,
+      unitRate: null,
+      exactAmount: pricing.partExact(segment).toString(),
+      ruleId: null,
+      sequence: 1,
+    })
+    storedEarlier = storedEarlier.add(stored.amount)
+  }
+  const ownExact = pricing.partExact(row)
+  return { exact: pricing.total().sub(storedEarlier), ownExact, parts: earlier.length }
+}
+
+function carryTrace(
+  carry: { exact: DecimalValue; ownExact: DecimalValue; parts: number } | null,
+): ResolutionTraceStep[] {
+  if (carry === null) return []
+  return [
+    {
+      kind: 'formula',
+      label: 'split_truncation_carry',
+      expr: `${carry.ownExact.toString()} + ${carry.exact.sub(carry.ownExact).toString()}`,
+      value: carry.exact.toString(),
+      from: `G-58: the last of ${carry.parts + 1} split segments is the whole figure less the earlier segments' stored amounts, so the split is cut to 4 dp once`,
+      unit: 'money',
+    },
+  ]
 }
 
 type AllowanceWindow = {

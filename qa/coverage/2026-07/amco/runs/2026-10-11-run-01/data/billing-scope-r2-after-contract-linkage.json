@@ -1,0 +1,50 @@
+{
+  "database": "tajwal_qa_amco_202607_r2",
+  "stage": "after-contract-linkage",
+  "contract": {
+    "id": "01M4N7WJKKG1N060PNM7GNZ0V2",
+    "code": "AMCO-2026-07",
+    "client_id": "01M4N7WHT87CCX7EBZXMAER2AQ",
+    "valid_from": "2026-07-01",
+    "valid_to": null,
+    "price_list_id": null,
+    "currency": "JOD"
+  },
+  "workPackages": [
+    {
+      "id": "01M4NMX3KZTQEQGM46EDGG1NB5",
+      "client_id": "01M4N7WHT87CCX7EBZXMAER2AQ",
+      "commercial_contract_id": "01M4N7WJKKG1N060PNM7GNZ0V2",
+      "name": "AMCO Housekeeping July 2026 — QA billing package",
+      "po_number": null,
+      "valid_from": "2026-07-01",
+      "valid_to": "2026-08-01",
+      "status": "active"
+    }
+  ],
+  "contractLinkage": [
+    {
+      "work_package_id": "01M4NMX3KZTQEQGM46EDGG1NB5",
+      "package_name": "AMCO Housekeeping July 2026 — QA billing package",
+      "commercial_contract_id": "01M4N7WJKKG1N060PNM7GNZ0V2",
+      "contract_count": 51
+    },
+    {
+      "work_package_id": null,
+      "package_name": null,
+      "commercial_contract_id": null,
+      "contract_count": 51
+    }
+  ],
+  "attendanceLinkage": {
+    "records": 1265,
+    "with_attendance_package": 0,
+    "with_contract_package": 1223,
+    "with_resolved_package": 1223,
+    "with_amco_contract_package": 1223,
+    "billable": 1265
+  },
+  "candidates": {
+    "candidates": 1223
+  }
+}

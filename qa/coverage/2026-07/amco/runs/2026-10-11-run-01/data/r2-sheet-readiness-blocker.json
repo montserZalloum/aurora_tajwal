@@ -1,0 +1,495 @@
+{
+  "database": "tajwal_qa_amco_202607_r2",
+  "actor": "U-121/site_supervisor",
+  "date": "2026-07-02",
+  "departmentCode": "AMCO-D-EXP",
+  "readiness": {
+    "ready": false,
+    "date": "2026-07-02",
+    "blockers": [
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N8494T4AS9GJSGQ0A7CAWZ",
+          "employment_contract_id": "01M4NN8T2HDYD2QXBK25R9YB6S",
+          "display_name": "احمد جمال جبريل حسن",
+          "employee_number": "90000"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBP4AKWHE0851CMXSSH14M"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N84DN9N5V28B9AE8E7Y114",
+          "employment_contract_id": "01M4NN8W0FRCN71SWJTR6PT4YM",
+          "display_name": "احمد حمدي نصر بكر",
+          "employee_number": "90001"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBPARTYSEJZYB9928ZQR3K"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N84J6ZSE0WYWTZF0RNN9Y5",
+          "employment_contract_id": "01M4NN8XTSQ223MB4MYRQ65WXH",
+          "display_name": "احمد رمضان سعد عبدالقوي",
+          "employee_number": "90002"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBQ7R5K1V5KT5Q409Y8484"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N84VAQ0GFDDDP2CF3PRAP5",
+          "employment_contract_id": "01M4NN91GEP3E5VRWFN71QYZ3T",
+          "display_name": "احمد عاشور عواد احمد",
+          "employee_number": "90004"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBQBGZGYQT09Z5YPG01F40"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N84ZTWMBFRHCJ6JHAZQXF9",
+          "employment_contract_id": "01M4NN93CVZHDBGAJ74JASMKN0",
+          "display_name": "احمد عبدالعليم رضوان احمد",
+          "employee_number": "90005"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBQDHZG1PYZ7CNVKDHEFTX"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N854DMCEYBQZ9KV0M878W9",
+          "employment_contract_id": "01M4NN958746H5WG2PHPHT5NMJ",
+          "display_name": "احمد ناصر حسن محمد",
+          "employee_number": "90006"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBQFDPQ6A7R9RXNPK59MVV"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N85DFPCAGA4AH4X30AC9ZD",
+          "employment_contract_id": "01M4NN98Q6MPRXV5Y9CVHWKMA0",
+          "display_name": "جاد رضوان جاد رشوان",
+          "employee_number": "90008"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBQJFD3P7YPPX7GHSQ4Y2V"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N85HZ44NDHV6Y6WBCY4X7M",
+          "employment_contract_id": "01M4NN9AJ1Y0VT4M5BWCRBTJX9",
+          "display_name": "جمال عوض جبريل حسن",
+          "employee_number": "90009"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBQMCA6T8GFHX6XT8CD36P"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N85PEQX1SGNJWH1DKE3X59",
+          "employment_contract_id": "01M4NN9CEEDTMDQ11G8YH9W78P",
+          "display_name": "حجازي شاكر عبدالحليم حسين",
+          "employee_number": "90010"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBQP1TV1HEXTHKKNE2NW5M"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N863ZYX017EB5PWBV1C76D",
+          "employment_contract_id": "01M4NN9HWE3Z3KEGFYGGGRMJDY",
+          "display_name": "حسن حمدي حسن نصر",
+          "employee_number": "90013"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBQV39ZTDT4RFPHD52BRYA"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N86HMJ08R8QQZFHTSM9K39",
+          "employment_contract_id": "01M4NN9Q6BS6BYWC0ANVWCQ3GF",
+          "display_name": "حنا منير سمعان مينا",
+          "employee_number": "90016"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBQZFZG8Y60C5Q6MVTT1W0"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N86TNPGXC1ZTWF73MCKJB2",
+          "employment_contract_id": "01M4NN9TTT6HCN8VTK10M3YCRS",
+          "display_name": "رمضان يحيى احمد صالحين",
+          "employee_number": "90018"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBR2YSQVH546B43WXQRJA6"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N86Z6ZAC3PJSWYK7K9ZY9X",
+          "employment_contract_id": "01M4NN9WPRBXK9HBMG4STNYYYT",
+          "display_name": "سالم سيد عبدالعزيز عبدالرحمن",
+          "employee_number": "90019"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBR4S12A0TQNFP3QB836PV"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N8785MX0HC7RPN6M38EVAN",
+          "employment_contract_id": "01M4NNA0766B8G5GD880WXBBR4",
+          "display_name": "سعدي احمد سعدي عيسى",
+          "employee_number": "90021"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBR8AAKRMQKQZRG3HPN4YK"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N87CNCCN9M5NTWG2WM1P4P",
+          "employment_contract_id": "01M4NNA21MXZJMAMXC986M6TCA",
+          "display_name": "سيد ناصر سيد احمد",
+          "employee_number": "90022"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBRA0Q4PKQN4X2MFTRWZE1"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N87H6BYK4670XBM5FJ48YY",
+          "employment_contract_id": "01M4NNA3R5SRE4AC99A60FRAVA",
+          "display_name": "صبحي نادر عزيز مقار",
+          "employee_number": "90023"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBRC108W6ZWNWQA5KRSTXX"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N87YPVK5E952PSAM65GTAG",
+          "employment_contract_id": "01M4NNA8RJXSFK90SMA90JR56M",
+          "display_name": "عبدالعال سالم عبدالرحيم علي ",
+          "employee_number": "90026"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBRGN254TR5FYA3FZRJ4JY"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N88C6G7EY3KSRFWMFNN9F9",
+          "employment_contract_id": "01M4NNADTMQ0CNMV5H6CNAME3Y",
+          "display_name": "عصمت محمد علي نورالدين",
+          "employee_number": "90029"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBRN42PHWX33WKR3PHSWVP"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N88GS5P8JECJ4B9E2MHBNY",
+          "employment_contract_id": "01M4NNAFMYSQMM8BQ8EQMXD2DH",
+          "display_name": "علاء احمد فتح الباب عبدالجواد",
+          "employee_number": "90030"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBRQ2KE1WW7RCGVHVZFY46"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N88NB2QZ1PD2K9X2WG17YF",
+          "employment_contract_id": "01M4NNAHHA1R7YKZ8MGVDQRX6F",
+          "display_name": "علي عبدالموجود عبدالمعبود علي",
+          "employee_number": "90031"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBRRZM7TK9CZSN7ARD0Z9P"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N88SW19XT8NSHJZ6VJ1XWD",
+          "employment_contract_id": "01M4NNAKC6DWXAW8R2Q8779V7Y",
+          "display_name": "علي منصور احمد محمد",
+          "employee_number": "90032"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBRV0NAMCR2YPZ4FVVP2QN"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N892YFQYXXPWZ1FH03S0EY",
+          "employment_contract_id": "01M4NNAPWPPP4ZRA75CJN8TE45",
+          "display_name": "فهد رشاد جلال سليم",
+          "employee_number": "90034"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBRYPJ33VDXW89FSY3KVFV"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N89BZDMAZPG5YK844PJ1BR",
+          "employment_contract_id": "01M4NNATGWGR7STN497MY4PHFT",
+          "display_name": "محمد رمضان جابر عبدالصمد",
+          "employee_number": "90036"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBS2E43KE6F1HF54WFRME7"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N89GDJDMY1FGEQF0SNGTK9",
+          "employment_contract_id": "01M4NNAWD69DA6RTFW7B3HX1RF",
+          "display_name": "محمد عبدالحميد عبدالمجيد احمد",
+          "employee_number": "90037"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBS4DNGMQGT22E0SS6APAA"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N89MX4KJ5VQQ63RP5A2WW8",
+          "employment_contract_id": "01M4NNAY83J5DJNCK5S7K8X8B6",
+          "display_name": "محمد عبدالله احمد احمد",
+          "employee_number": "90038"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBS6F52X8WCCDQSDG1HM9J"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N8A2HSA8HY9Q2XFAYMW56C",
+          "employment_contract_id": "01M4NNB3HAP8WY8M67R9DZ92V8",
+          "display_name": "محمود احمد محمود محمود",
+          "employee_number": "90041"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBSC62DX8HQZ59VH0NZ4Q2"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N8A72XH3E7Q8ZF73D3SP3J",
+          "employment_contract_id": "01M4NNB5C5D82EH3RCQBHXYEDW",
+          "display_name": "محمود عبدالله عبدالحميد فرج",
+          "employee_number": "90042"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBSE53XDGPG0B3XCG81QZP"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N8ABKQ3K48K9CDV9NEZS7E",
+          "employment_contract_id": "01M4NNB760P4CJFQS68MJ29T7W",
+          "display_name": "مصطفى احمد عبدالحميد محمد",
+          "employee_number": "90043"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBSG0GZMRAXHJ4GVA991AN"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N8AG6MWK1TYKWH8D02ZA6Q",
+          "employment_contract_id": "01M4NNB8ZX12V5QAHJ45SARS4E",
+          "display_name": "معاز شعبان سيد احمد",
+          "employee_number": "90044"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBSJ3KG09C5C2DR16CWEG1"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N8AMSAYDK62ZRC879YQT36",
+          "employment_contract_id": "01M4NNBATK5MG1AFRA6J3770VA",
+          "display_name": "ممدوح عيسى حسن عيسى",
+          "employee_number": "90045"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBSKZEV2TC89AJ68YGXFD5"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N8AS977SB2YZBSM7DH3KGN",
+          "employment_contract_id": "01M4NNBCQ502TKWHWPCC11TTXC",
+          "display_name": "نصر فوزي فليب طناس",
+          "employee_number": "90046"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBSP4SKM6YFHNS9JXBJ928"
+        }
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "employee": {
+          "id": "01M4N8AXW09NP8B7PQEYNN84BM",
+          "employment_contract_id": "01M4NNBEMZN1CRT7XSEH9303XR",
+          "display_name": "نور جبرئيل عبدالرحمن محمد",
+          "employee_number": "90047"
+        },
+        "day": "2026-07-02",
+        "description": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+        "resolution": {
+          "label": "فتح قرار الإضافي",
+          "href": "/attendance/queues?item=01M4NBSQZRFW2Z0XR3950K4RVD"
+        }
+      }
+    ],
+    "signDisabled": true,
+    "signReason": "التوقيع متوقف: ٣٢ قرارات حضور معلّقة",
+    "panelBlockerCount": 32
+  }
+}

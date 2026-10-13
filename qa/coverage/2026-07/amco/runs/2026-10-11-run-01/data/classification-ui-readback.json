@@ -1,0 +1,11 @@
+{
+  "database": "tajwal_qa_amco_202607",
+  "actor": "U-140",
+  "screen": "T-1",
+  "month": "2026-07",
+  "reference": "A01 / job 90000",
+  "contract_id": "01M4NBHA030G7GD56WGVT7HKEX",
+  "record_id": "01M4NBP3B6TPN76AR1V10VTHSE",
+  "cell_text": "10",
+  "screenshot": "screenshots/amco-t1-classification-stale.png"
+}

@@ -64,7 +64,7 @@ function ArrayObjectParam({ name, property, disabled, control, register, setValu
   return (
     <div className="col-span-2 min-w-0 md:col-span-3">
       <div className="lbl mb-1">{fieldLabel(name, property)}</div>
-      <div className="w-full overflow-auto border border-slate-200 rounded">
+      <div data-testid={TESTIDS.a10.parameterTable(name)} className="w-full overflow-auto border border-slate-200 rounded">
         <table data-testid={TESTIDS.a10.parameters} aria-label={fieldLabel(name, property)} className="w-full border-collapse text-xs">
           <thead>
             <tr className="bg-slate-50 border-b border-slate-200">

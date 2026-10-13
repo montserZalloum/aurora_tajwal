@@ -1,0 +1,6 @@
+approval_actor_decision	qa-cemo-clientrep:approve	26
+approval_actor_decision	U-112:approve	26
+approval_actor_decision	U-121:submit	26
+approval_actor_decision	U-133:approve	26
+sheet_status	open	5
+sheet_status	supervisor_signed	26

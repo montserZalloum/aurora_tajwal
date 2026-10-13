@@ -1,0 +1,1 @@
+{"id" : "01M4T3HV1165BPNBK6ZW6AHBHH", "serial" : "CEMO-OTHER-SYNTH-01", "name" : "Cementra Other Synthetic", "model" : "BioTime", "siteId" : "01M4T0F87N2160BGS7HJHT908X", "siteName" : "سمنترا — الأقسام الأخرى", "clientName" : "شركة سمنترا (Cementra)", "badgeSource" : "device", "connection" : "pull", "retired" : false}

@@ -1,0 +1,9 @@
+{
+  "snapshot": "tajwal_qa_cemo_202607_snap_world",
+  "stage": "world",
+  "source_database": "tajwal_qa_cemo_202607",
+  "git_rev": "ee9a0978c15aaf436638064dca03783c28be3e5e",
+  "created_at_utc": "2026-10-13T08:15:07.003930+00:00",
+  "world_readback": "system/world.json",
+  "readback_recovery": "Snapshot was cloned by snapshot-stage-cemo.sh. Its first read-back assertion expected the site-profile source rule set itself to be active; the product keeps that source as draft and activates a separate A-11 site-targeted copy. The final read-back reran as one read-only snapshot query and verified the active copy plus unchanged p0 baseline digest."
+}

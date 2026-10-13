@@ -1,0 +1,34 @@
+{
+  "database": "tajwal_qa_tadamon_202607_snap_world",
+  "stage": "world",
+  "migrationHead": 1280,
+  "seeds": {
+    "users": 11,
+    "roles": 12,
+    "profiles": 5
+  },
+  "counts": {
+    "client": 1,
+    "site": 1,
+    "department": 1,
+    "job_title": 20,
+    "person": 36,
+    "employment_contract": 36,
+    "shift_type": 1,
+    "cycle_definition": 3,
+    "roster_pattern": 6,
+    "pattern_assignment": 36,
+    "punch_event": 0,
+    "review_queue_item": 0,
+    "attendance_record": 0,
+    "payroll_run": 0,
+    "payslip": 0,
+    "payslip_line": 0,
+    "advance": 0,
+    "opening_balance_batch": 0,
+    "opening_balance_plan": 0,
+    "income_tax_bracket": 6,
+    "rule_set": 7,
+    "rule": 214
+  }
+}

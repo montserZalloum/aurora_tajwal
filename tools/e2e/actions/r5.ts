@@ -25,7 +25,7 @@ async function choosePatternOption(control: Locator, requested: string): Promise
   await control.selectOption(matches[0]!.value)
 }
 
-export async function assign(page: ActionPage, input: { person: string; validFrom: string; contract?: string; pattern: string }, opts: ActionOptions = {}) {
+export async function assign(page: ActionPage, input: { person: string; validFrom: string; contract?: string; pattern: string; patternId?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'R-5', 'assign', opts, async () => {
     await page.getByTestId('r5-add-assignment').click()
     const dialog = page.getByTestId('dialog-new-assignment')
@@ -43,11 +43,19 @@ export async function assign(page: ActionPage, input: { person: string; validFro
     // a one-contract person has only option index 0.
     if (input.contract) await contract.selectOption(input.contract)
     const pattern = dialog.getByTestId('r5-new-pattern')
-    await page.waitForFunction(({ id, requested }) => {
-      const select = document.querySelector<HTMLSelectElement>(`[data-testid="${id}"]`)
-      return Array.from(select?.options ?? []).some((option) => option.value === requested || option.textContent?.trim() === requested || option.textContent?.trim().endsWith(`— ${requested}`))
-    }, { id: 'r5-new-pattern', requested: input.pattern })
-    await choosePatternOption(pattern, input.pattern)
+    if (input.patternId) {
+      await page.waitForFunction(({ id, requestedId }) => {
+        const select = document.querySelector<HTMLSelectElement>(`[data-testid="${id}"]`)
+        return Array.from(select?.options ?? []).some((option) => option.value === requestedId)
+      }, { id: 'r5-new-pattern', requestedId: input.patternId })
+      await pattern.selectOption(input.patternId)
+    } else {
+      await page.waitForFunction(({ id, requested }) => {
+        const select = document.querySelector<HTMLSelectElement>(`[data-testid="${id}"]`)
+        return Array.from(select?.options ?? []).some((option) => option.value === requested || option.textContent?.trim() === requested || option.textContent?.trim().endsWith(`— ${requested}`))
+      }, { id: 'r5-new-pattern', requested: input.pattern })
+      await choosePatternOption(pattern, input.pattern)
+    }
     return clickAndWaitForApi(dialog.getByTestId('r5-save'), { page, method: 'PUT', urlPattern: '/api/assignments' })
   })
 }

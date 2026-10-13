@@ -1,0 +1,22 @@
+{
+  "invite_status": 201,
+  "activation": {
+    "status": 201,
+    "url": "http://localhost:4733/api/users/01M4NCR63HTR12QGC4YRZYTW4N/accept-invitation",
+    "method": "POST",
+    "json": {
+      "id": "01M4NCR63HTR12QGC4YRZYTW4N",
+      "login": "qa-amco-july-client-rep",
+      "status": "active"
+    }
+  },
+  "readback": {
+    "login": "qa-amco-july-client-rep",
+    "status": "active",
+    "realm": "external",
+    "client_id": "01M4N7WHT87CCX7EBZXMAER2AQ",
+    "contact_email": "qa-amco-july-client-rep@qa.invalid",
+    "client_scope": true,
+    "external_role": true
+  }
+}

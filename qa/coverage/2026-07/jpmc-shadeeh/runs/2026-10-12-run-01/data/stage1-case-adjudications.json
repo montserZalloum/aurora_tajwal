@@ -1,0 +1,326 @@
+[
+  {
+    "k_id": "K-006",
+    "case": "Overtime on a rostered day",
+    "aliases": "J01–J27",
+    "verdict": "COV",
+    "class": "source_inconsistency",
+    "rationale": "All 837×4 hour cells and all 27 overtime line quantities match workbook/written classification; SALARY!AN omissions remain source quirks.",
+    "evidence": [
+      "compare/comparison.md",
+      "compare/hours/comparison.json",
+      "data/stage1-jpmc-overtime-qa-authorization.pdf"
+    ]
+  },
+  {
+    "k_id": "K-008",
+    "case": "Work on a rest day",
+    "aliases": "J02, J07–J10, J21",
+    "verdict": "COV",
+    "class": "input",
+    "rationale": "21 listed off-pattern days (225h) were accepted; monthly work on rest dates is classified and priced at ×1.5.",
+    "evidence": [
+      "data/stage1-t2-jpmc-rest-day-acceptances.json",
+      "system/payslips.json"
+    ]
+  },
+  {
+    "k_id": "K-009",
+    "case": "Rostered shortfall",
+    "aliases": "J01, J03, J05–J07, J10–J11, J14–J17, J20–J21, J26–J27",
+    "verdict": "PART",
+    "class": "product; input; source_inconsistency",
+    "rationale": "The month detector opens valid deviations, but 23/24 July items retain stale actual_seconds; September items are zero because only July synthetic punches were supplied. No queue row stores a single date.",
+    "evidence": [
+      "data/stage1-roster-mismatch-detail-readback.json",
+      "data/stage1-roster-mismatch-adjudication.csv"
+    ]
+  },
+  {
+    "k_id": "K-010",
+    "case": "Annual leave within balance",
+    "aliases": "J05",
+    "verdict": "PART",
+    "class": "owner_ruling_needed",
+    "rationale": "LEAVE-J05: 72 hours were deliberately not entered pending approval, balance, dates and tier.",
+    "evidence": [
+      "compare/comparison.md",
+      "needs-register.md"
+    ]
+  },
+  {
+    "k_id": "K-012",
+    "case": "Sick leave",
+    "aliases": "None",
+    "verdict": "N-E",
+    "class": "uncertain",
+    "rationale": "No populated Sick records and no sick-leave case exists in the fixture.",
+    "evidence": [
+      "../../reference/cases.md",
+      "../../reference/setup-inputs.md"
+    ]
+  },
+  {
+    "k_id": "K-013",
+    "case": "Personal allowance entered by hand",
+    "aliases": "J21",
+    "verdict": "PART",
+    "class": "input",
+    "rationale": "SALARY!BB48=250 is not configured as a contract allowance; no contract_allowance rows exist.",
+    "evidence": [
+      "data/stage1-p2-money-audit-readback.json",
+      "compare/comparison.md"
+    ]
+  },
+  {
+    "k_id": "K-014",
+    "case": "Current advance/recovery",
+    "aliases": "J02, J03, J05, J06, J11, J14, J15, J26",
+    "verdict": "PART",
+    "class": "owner_ruling_needed",
+    "rationale": "Seven installments posted to completed slips; J14’s 200 JOD installment exceeds pre-advance net 188.6729 and stays unposted/deferred under BR-9e.",
+    "evidence": [
+      "data/stage1-p2-money-audit-readback.json",
+      "system/payslips.json"
+    ]
+  },
+  {
+    "k_id": "K-015",
+    "case": "Older advance only",
+    "aliases": "J09, J17",
+    "verdict": "COV",
+    "class": "input",
+    "rationale": "Both 200 JOD July installments posted under the instructed advance convention.",
+    "evidence": [
+      "data/stage1-p2-money-audit-readback.json",
+      "system/payslips.json"
+    ]
+  },
+  {
+    "k_id": "K-017",
+    "case": "Social-security contribution",
+    "aliases": "J02–J06, J08–J09, J11, J14–J15, J17, J20–J21, J26–J27",
+    "verdict": "PART",
+    "class": "source_inconsistency; owner_ruling_needed",
+    "rationale": "G-48 pot matches registered wage; J27 has 14 days and manual BK54=45, below instructed >16 threshold. Actual SS registration remains client input.",
+    "evidence": [
+      "data/stage1-p2-money-audit-readback.json",
+      "compare/comparison.md",
+      "needs-register.md"
+    ]
+  },
+  {
+    "k_id": "K-019",
+    "case": "Fingerprint and sheet disagree on a day",
+    "aliases": "N-E",
+    "verdict": "N-E",
+    "class": "uncertain",
+    "rationale": "Punches are generated from the SALARY grid; no independent device disagreement exists.",
+    "evidence": [
+      "../../punches/README.md",
+      "../../reference/cases.md"
+    ]
+  },
+  {
+    "k_id": "K-020",
+    "case": "Monthly pay with Friday ratio",
+    "aliases": "J02, J07–J10, J14, J20–J21, J27",
+    "verdict": "PART",
+    "class": "source_inconsistency; owner_ruling_needed",
+    "rationale": "Weekly BR-6a resolved in both profiles. P-2 rest_entitlement readback differs from the REF candidate for J07/J10/J21/J27.",
+    "evidence": [
+      "data/stage1-p2-rest-entitlements-readback.json",
+      "compare/comparison.md"
+    ]
+  },
+  {
+    "k_id": "K-021",
+    "case": "Daily pay on fixed non-crew patterns",
+    "aliases": "J01, J03–J06, J11–J13, J15–J19, J22–J26",
+    "verdict": "COV",
+    "class": "source_inconsistency",
+    "rationale": "All 18 contracts resolve daily-wage; hourly classifications match written rules. J04 AV31 workbook override is not the instructed site rate.",
+    "evidence": [
+      "data/stage1-site-rules.json",
+      "system/payslips.json",
+      "compare/comparison.md"
+    ]
+  },
+  {
+    "k_id": "K-032",
+    "case": "First/last attendance day inside month; dates unstated",
+    "aliases": "J01, J05, J10–J11, J14, J20–J21, J27",
+    "verdict": "PART",
+    "class": "owner_ruling_needed",
+    "rationale": "Placeholder contract starts are not actual hire/termination dates.",
+    "evidence": [
+      "data/stage1-payroll-setup-readback.json",
+      "needs-register.md"
+    ]
+  },
+  {
+    "k_id": "K-033",
+    "case": "Blank rostered person-day with no reason",
+    "aliases": "J01, J03, J05–J07, J10–J11, J14–J17, J20–J21, J26–J27",
+    "verdict": "PART",
+    "class": "input",
+    "rationale": "106 blank/zero expected cells have no punches or attendance rows; reason is unknown. All positive-hour days matched.",
+    "evidence": [
+      "system/attendance.json",
+      "calc/expected.json",
+      "compare/hours/comparison.md"
+    ]
+  },
+  {
+    "k_id": "K-035",
+    "case": "Name/category text variation",
+    "aliases": "J01, J02, J05, J07–J09, J14, J17–J18, J20, J22–J26",
+    "verdict": "COV",
+    "class": "harness",
+    "rationale": "All 27 employees matched by aliases/job numbers and synthetic badge mapping, not display-name equality.",
+    "evidence": [
+      "data/world-setup-readback.json",
+      "data/stage1-full-import.json"
+    ]
+  },
+  {
+    "k_id": "K-039",
+    "case": "Qualifying SS person with no registered wage",
+    "aliases": "Client input required",
+    "verdict": "N-E",
+    "class": "owner_ruling_needed",
+    "rationale": "Workbook contribution/BK values do not confirm enrollment or registered wage. The explicit BK÷7.5% convention was used for setup; client confirmation remains needed.",
+    "evidence": [
+      "data/stage1-p2-money-audit-readback.json",
+      "needs-register.md"
+    ]
+  },
+  {
+    "k_id": "K-044",
+    "case": "Personal five-on/two-off pattern under all-or-prorate",
+    "aliases": "None",
+    "verdict": "N-E",
+    "class": "uncertain",
+    "rationale": "JPMC has M1, not the personal 5-on/2-off pattern.",
+    "evidence": [
+      "../../reference/cases.md",
+      "../../punches/README.md"
+    ]
+  },
+  {
+    "k_id": "K-201",
+    "case": "Work on a public holiday",
+    "aliases": "None",
+    "verdict": "N-E",
+    "class": "uncertain",
+    "rationale": "No July PH marker or hours exist in this fixture.",
+    "evidence": [
+      "../../reference/cases.md",
+      "compare/comparison.md"
+    ]
+  },
+  {
+    "k_id": "K-202",
+    "case": "General/site allowance",
+    "aliases": "J02, J03, J07–J10, J14, J21, J27",
+    "verdict": "PART",
+    "class": "input",
+    "rationale": "Expected SALARY D/BA/site allowances were not entered as contract allowances; all nine expected rows are 0 JOD in system.",
+    "evidence": [
+      "data/stage1-p2-money-audit-readback.json",
+      "compare/comparison.md"
+    ]
+  },
+  {
+    "k_id": "K-045",
+    "case": "Daily fixed site rate 14 JOD/8h and OT 1 JOD/h",
+    "aliases": "J01, J03–J06, J11–J13, J15–J19, J22–J26",
+    "verdict": "COV",
+    "class": "input",
+    "rationale": "Basic hourly rate and flat OT match the daily model for 18 people. Daily rest rate is not exercised by these punches.",
+    "evidence": [
+      "data/stage1-site-rules.json",
+      "compare/comparison.md"
+    ]
+  },
+  {
+    "k_id": "K-046",
+    "case": "Monthly M1 pattern with paired rest and weekly paid rest",
+    "aliases": "J14, J20, J21",
+    "verdict": "PART",
+    "class": "source_inconsistency; owner_ruling_needed",
+    "rationale": "M1 classification matches; J21’s three off-pattern Saturdays raise system weekly ratio to 1.0000 vs REF’s 20/22 candidate.",
+    "evidence": [
+      "data/stage1-p2-rest-entitlements-readback.json",
+      "compare/hours/comparison.md"
+    ]
+  },
+  {
+    "k_id": "K-101",
+    "case": "Missing punch edge behavior",
+    "aliases": "None",
+    "verdict": "N-E",
+    "class": "uncertain",
+    "rationale": "Synthetic files contain complete check-in/check-out pairs only.",
+    "evidence": [
+      "../../punches/README.md"
+    ]
+  },
+  {
+    "k_id": "K-102",
+    "case": "Reversed punch edge behavior",
+    "aliases": "None",
+    "verdict": "N-E",
+    "class": "uncertain",
+    "rationale": "No reversed punch pair is represented.",
+    "evidence": [
+      "../../punches/README.md"
+    ]
+  },
+  {
+    "k_id": "K-103",
+    "case": "Unknown badge edge behavior",
+    "aliases": "None",
+    "verdict": "N-E",
+    "class": "uncertain",
+    "rationale": "All 27 synthetic badges are mapped.",
+    "evidence": [
+      "../../punches/README.md",
+      "data/stage1-full-import.json"
+    ]
+  },
+  {
+    "k_id": "K-104",
+    "case": "Duplicate-device edge behavior",
+    "aliases": "None",
+    "verdict": "N-E",
+    "class": "uncertain",
+    "rationale": "One shared synthetic device is used as the fixture directs.",
+    "evidence": [
+      "../../punches/README.md"
+    ]
+  },
+  {
+    "k_id": "K-105",
+    "case": "Over-20-hour edge behavior",
+    "aliases": "None",
+    "verdict": "N-E",
+    "class": "uncertain",
+    "rationale": "Six 22-hour July 11 workbook spans were acknowledged; no artificial >20h case exists.",
+    "evidence": [
+      "data/stage1-t7-jpmc-july11-span-acknowledgements.json",
+      "../../punches/README.md"
+    ]
+  },
+  {
+    "k_id": "K-106",
+    "case": "Sub-quarter-hour edge behavior",
+    "aliases": "None",
+    "verdict": "N-E",
+    "class": "uncertain",
+    "rationale": "Synthetic duration values reproduce workbook hours; sub-quarter-hour noise is absent.",
+    "evidence": [
+      "../../punches/README.md"
+    ]
+  }
+]

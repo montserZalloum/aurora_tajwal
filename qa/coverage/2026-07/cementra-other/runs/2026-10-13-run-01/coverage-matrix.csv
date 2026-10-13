@@ -1,0 +1,16 @@
+case,K-id,verdict,class,evidence
+Personal-hourly daily wage,K-047 (proposed),COV,verified,system/world-wc.json;system/payslips.json;compare/comparison.md
+Rostered excess / long day,K-006,COV,verified,data/stage3-cemo-ot-authorizations.json;compare/stage3-hours-per-contract/comparison.json
+Concurrent second contract / same-day double shift,K-007,PART,product (G-57 UI limitation),data/stage3-c07-attribution-gate.json;data/stage3-c07-full-import-segments.json;data/stage2-t7-cemo-item-details.json;data/stage3-work-code-api.json
+Friday work on KK rest day,K-008 / K-030,COV,verified,data/stage3-cemo-rest-day-acceptances.json;compare/stage3-hours-per-contract/comparison.json
+Short or absent roster day without reason,K-009 / K-036 / K-033,PART,our input,data/stage3-queue-classification.csv;system/attendance.json
+Allowance proration,K-048 (proposed),COV,verified; sub-cent precision noted,system/world-wc.json;system/payslips.json;compare/comparison.md
+Manual social-security list,K-017 / K-049 (proposed),COV,verified; G-48 not reproduced,system/payslips.json;data/stage1-p8-2026-ss-wage-bound.json
+Advances / recovery,K-014 / K-015 / K-051 (proposed workbook-only N-E),PART,owner_ruling_needed,system/payslips.json;data/stage1-e9-cemo-advances.json;compare/comparison.md
+Sick/annual leave and other deductions,K-012 / K-016,N-E,N-E (no named leave or deduction records),calc/expected.json;reference/cases.md
+Hire/employment boundary,K-032,PART,client-input (G-59; placeholder hire dates),system/world-wc.json;data/stage1-e2-hire-dates.json
+Attendance ghosts,K-052 (proposed),N-E,N-E (workbook-only rows),reference/self-check.md;punches/README.md
+Salary/daily-source mirror disagreement,K-053 (proposed),N-E,N-E (source metadata only),reference/self-check.md
+Allowance precision metadata,K-054 (proposed),N-E,N-E (workbook-only metadata),reference/self-check.md
+Public holiday/site allowance,K-201 / K-202,N-E,N-E (no July holiday marker/hours),reference/rules.json;calc/expected.json
+Synthetic-only device behaviors,K-101–K-106,N-E,N-E (synthetic fixtures exclude anomalies),punches/manifest.json;punches/README.md
