@@ -1,0 +1,80 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "actorRole": "authorized-scoped-role",
+  "action": "t2.readDailySheetGridCell",
+  "observations": [
+    {
+      "alias": "E04",
+      "date": "2026-07-16",
+      "outcome": "observed",
+      "recordPresent": true,
+      "displayedHours": "9.8",
+      "segmentCount": 1,
+      "segments": [
+        {
+          "inAmman": "20:13",
+          "outAmman": "06:02",
+          "inAtUtc": "2026-07-16T17:13:00.000Z",
+          "outAtUtc": "2026-07-17T03:02:00.000Z",
+          "durationSeconds": 35340,
+          "origin": "device"
+        }
+      ]
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-06",
+      "outcome": "observed",
+      "recordPresent": true,
+      "displayedHours": "14",
+      "segmentCount": 1,
+      "segments": [
+        {
+          "inAmman": "05:59",
+          "outAmman": "19:58",
+          "inAtUtc": "2026-07-06T02:59:00.000Z",
+          "outAtUtc": "2026-07-06T16:58:00.000Z",
+          "durationSeconds": 50340,
+          "origin": "device"
+        }
+      ]
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-29",
+      "outcome": "observed",
+      "recordPresent": true,
+      "displayedHours": "13.1",
+      "segmentCount": 1,
+      "segments": [
+        {
+          "inAmman": "05:31",
+          "outAmman": "18:38",
+          "inAtUtc": "2026-07-29T02:31:00.000Z",
+          "outAtUtc": "2026-07-29T15:38:00.000Z",
+          "durationSeconds": 47220,
+          "origin": "device"
+        }
+      ]
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-05",
+      "outcome": "observed",
+      "recordPresent": true,
+      "displayedHours": "11.9",
+      "segmentCount": 1,
+      "segments": [
+        {
+          "inAmman": "06:06",
+          "outAmman": "18:00",
+          "inAtUtc": "2026-07-05T03:06:00.000Z",
+          "outAtUtc": "2026-07-05T15:00:00.000Z",
+          "durationSeconds": 42840,
+          "origin": "device"
+        }
+      ]
+    }
+  ],
+  "interpretation": "The UI shows punch-derived seconds/origins. The client-side typed-hour explanation remains unresolved under G-31; preserve the source inputs and do not use this readback to select a workbook authority."
+}

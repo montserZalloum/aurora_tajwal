@@ -1,0 +1,72 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "case": "G34 missing bank IBAN safety refusal",
+  "actor": "QA-GX-QB1-HR",
+  "alias": "E25",
+  "actionUsed": "e2.setDisbursement",
+  "submitted": {
+    "channel": "bank",
+    "validFrom": "2026-07-01",
+    "bankProvided": false,
+    "ibanProvided": false,
+    "accountNameProvided": false
+  },
+  "response": {
+    "class": "expected-refusal",
+    "status": 422,
+    "kind": "API_NON_2XX",
+    "code": "ValidationFailed",
+    "serverMessageAr": "فشل التحقق من صحة الطلب",
+    "payloadKeys": [
+      "code",
+      "details",
+      "message_ar",
+      "message_en",
+      "trace_id"
+    ],
+    "validationFieldPaths": [
+      "bank_id",
+      "iban"
+    ],
+    "validationFieldMessages": [
+      {
+        "path": "bank_id",
+        "messageAr": "فشل التحقق من صحة الحقل"
+      },
+      {
+        "path": "iban",
+        "messageAr": "فشل التحقق من صحة الحقل"
+      }
+    ]
+  },
+  "visibleError": null,
+  "visibleRefusalText": "رفض الخادم تعديل قناة الصرف فشل التحقق من صحة الطلب",
+  "visibleRefusalHeading": true,
+  "baselineFromPriorSql": {
+    "alias": "E25",
+    "channel": "cash",
+    "bankLookupPresent": false,
+    "ibanPresent": false,
+    "accountNamePresent": false,
+    "walletProviderPresent": false,
+    "walletPhonePresent": false,
+    "validFrom": "2026-07-01",
+    "validTo": null
+  },
+  "afterSqlReadback": {
+    "personMatches": 1,
+    "profileRows": 1,
+    "channels": [
+      "cash"
+    ],
+    "cashProfileRows": 1,
+    "bankProfileRows": 0,
+    "bankReferencePresent": false,
+    "ibanPresent": false,
+    "validFrom": "2026-07-01",
+    "validTo": null
+  },
+  "profileUnchanged": true,
+  "screenshot": "screenshots/gx-b1-r2-g34-bank-missing-iban-refusal.png",
+  "capturedAt": "2026-10-13T17:49:32.784Z"
+}

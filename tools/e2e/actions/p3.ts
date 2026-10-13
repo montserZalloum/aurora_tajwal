@@ -3,7 +3,7 @@ import { onScreen, readTable } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
 
 type VersionKind = 'audit' | 'post_audit' | 'payment'
-type VersionKey = { kind: VersionKind; sequence: number }
+type VersionKey = { kind: VersionKind; sequence: number; runId?: string }
 const VERSION_LABEL: Record<VersionKind, string> = {
   audit: 'تدقيق',
   post_audit: 'ما بعد التدقيق',
@@ -18,14 +18,17 @@ async function versionOption(page: ActionPage, testId: string, key: VersionKey) 
     label: (item.textContent ?? '').replace(/\s+/g, ' ').trim(),
   })))
   const expectedLabel = `${VERSION_LABEL[key.kind]} · #${key.sequence}`
-  const matches = options.filter((option) => option.label === expectedLabel)
+  if (key.runId && !/^[A-Za-z0-9_-]{8,64}$/.test(key.runId)) {
+    throw new HarnessError('CONFIGURATION', 'P-3 runId must be an ID returned by the product.')
+  }
+  const matches = options.filter((option) => option.label === expectedLabel && (!key.runId || option.value === key.runId))
   if (matches.length !== 1) {
     throw new HarnessError(matches.length ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `P-3 expected one ${key.kind} run #${key.sequence}; found ${matches.length}.`)
   }
   return { picker, value: matches[0]!.value, label: matches[0]!.label }
 }
 
-/** Compare two payroll versions by the visible version kind and sequence business keys. */
+/** Compare by visible kind/sequence; an optional returned run ID disambiguates periods sharing those labels. */
 export async function readComparison(page: ActionPage, input: { before: VersionKey; after: VersionKey }, opts: ActionOptions = {}) {
   const responses: import('playwright-core').Response[] = []
   const captureDiff = (response: import('playwright-core').Response) => {
@@ -69,8 +72,8 @@ export async function readComparison(page: ActionPage, input: { before: VersionK
       }
       const rows = await readTable(page.locator('table').first())
       return {
-        before: { kind: input.before.kind, sequence: input.before.sequence, label: before.label },
-        after: { kind: input.after.kind, sequence: input.after.sequence, label: after.label },
+        before: { kind: input.before.kind, sequence: input.before.sequence, runId: before.value, label: before.label },
+        after: { kind: input.after.kind, sequence: input.after.sequence, runId: after.value, label: after.label },
         totalRowCount: Number(diff.total_row_count ?? 0),
         totals: diff.totals ?? {},
         rows,

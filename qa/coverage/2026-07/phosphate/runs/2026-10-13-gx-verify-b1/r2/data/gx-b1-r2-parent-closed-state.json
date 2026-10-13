@@ -1,0 +1,226 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "closedJulyFinancialFingerprints": {
+    "runId": "01M4V4X1JR3CQ85A155BFNQ49X",
+    "slips": "5017a8981c32063cf5c3dce008c42be8",
+    "lines": "79c522cafef1baccae1d735c9e1d8b93",
+    "paymentInstructions": "4a5a67c5b4bdfc94dbc0f4accea7d3d8",
+    "cashFile": "f323fb95ac523de418c9ff070ed15597"
+  },
+  "julyCoverage": {
+    "contracts": 11,
+    "records": 160,
+    "classified": 160,
+    "missing": 0,
+    "stale": 0,
+    "halted": 0,
+    "clientFinalPreserved": 160
+  },
+  "periods": [
+    {
+      "month": "2026-07",
+      "status": "closed",
+      "snapshotRunId": "01M4V4X1JR3CQ85A155BFNQ49X",
+      "reopenedCount": 0
+    }
+  ],
+  "runs": [
+    {
+      "month": "2026-07",
+      "sequence": 1,
+      "kind": "payment",
+      "status": "completed",
+      "frozen": false,
+      "slips": 11,
+      "net": "6894.2958"
+    },
+    {
+      "month": "2026-07",
+      "sequence": 1,
+      "kind": "audit",
+      "status": "frozen",
+      "frozen": true,
+      "slips": 11,
+      "net": "6894.2958"
+    },
+    {
+      "month": "2026-07",
+      "sequence": 1,
+      "kind": "post_audit",
+      "status": "frozen",
+      "frozen": true,
+      "slips": 11,
+      "net": "6894.2958"
+    },
+    {
+      "month": "2026-07",
+      "sequence": 2,
+      "kind": "payment",
+      "status": "completed",
+      "frozen": false,
+      "slips": 11,
+      "net": "6894.2958"
+    },
+    {
+      "month": "2026-07",
+      "sequence": 2,
+      "kind": "audit",
+      "status": "frozen",
+      "frozen": true,
+      "slips": 11,
+      "net": "6894.2958"
+    },
+    {
+      "month": "2026-07",
+      "sequence": 3,
+      "kind": "payment",
+      "status": "completed",
+      "frozen": false,
+      "slips": 11,
+      "net": "6894.2958"
+    },
+    {
+      "month": "2026-07",
+      "sequence": 4,
+      "kind": "payment",
+      "status": "completed",
+      "frozen": false,
+      "slips": 11,
+      "net": "6894.2958"
+    },
+    {
+      "month": "2026-07",
+      "sequence": 5,
+      "kind": "payment",
+      "status": "completed",
+      "frozen": false,
+      "slips": 11,
+      "net": "6894.2958"
+    },
+    {
+      "month": "2026-07",
+      "sequence": 6,
+      "kind": "payment",
+      "status": "completed",
+      "frozen": false,
+      "slips": 11,
+      "net": "6894.2958"
+    },
+    {
+      "month": "2026-07",
+      "sequence": 7,
+      "kind": "payment",
+      "status": "frozen",
+      "frozen": true,
+      "slips": 11,
+      "net": "6894.2958"
+    }
+  ],
+  "duplicateRunSequences": 0,
+  "duplicateSlipRunContracts": 0,
+  "duplicateActiveRecoveryOwners": 0,
+  "pendingAdjustmentRows": 0,
+  "allPayslipLines": 451,
+  "julySettlements": 11,
+  "julyPaymentInstructions": 9,
+  "recoveryOwnerStatuses": [
+    {
+      "month": "2026-07",
+      "lineType": "advance_repayment",
+      "status": "posted",
+      "rows": 1
+    },
+    {
+      "month": "2026-07",
+      "lineType": "ss_employee",
+      "status": "posted",
+      "rows": 8
+    }
+  ],
+  "postedAdvanceInstallments": 1,
+  "advanceLinesByRun": [
+    {
+      "lineId": "01M4V1KBFDR2JKYQDMJE7VWSQT",
+      "runId": "01M4V1KAYVYZVQ0VGSF9YRNE3B",
+      "kind": "audit",
+      "sequence": 1,
+      "amount": "400.0000",
+      "isCurrentInstallmentPointer": false
+    },
+    {
+      "lineId": "01M4V3WQW5XTET3Y4DTJ3EPCHD",
+      "runId": "01M4V3WQC6TY3XXV45BDN0BM6N",
+      "kind": "audit",
+      "sequence": 2,
+      "amount": "400.0000",
+      "isCurrentInstallmentPointer": false
+    },
+    {
+      "lineId": "01M4V3WS2YP98W81ENGGDM53WF",
+      "runId": "01M4V3WRMTZ7F38S7JE71H4F5A",
+      "kind": "post_audit",
+      "sequence": 1,
+      "amount": "400.0000",
+      "isCurrentInstallmentPointer": false
+    },
+    {
+      "lineId": "01M4V3WT96Z2SYRXVGHF2AB6PJ",
+      "runId": "01M4V3WSTMWHAG5EQTJF3YXAEX",
+      "kind": "payment",
+      "sequence": 1,
+      "amount": "400.0000",
+      "isCurrentInstallmentPointer": false
+    },
+    {
+      "lineId": "01M4V3WVF565YA91QMPP0DSGVP",
+      "runId": "01M4V3WTZG85RK011GKZTFY6FP",
+      "kind": "payment",
+      "sequence": 2,
+      "amount": "400.0000",
+      "isCurrentInstallmentPointer": false
+    },
+    {
+      "lineId": "01M4V42ASD647E6XRX5Y24KKG5",
+      "runId": "01M4V4293XDY9E5BQ9YB3M93YA",
+      "kind": "payment",
+      "sequence": 4,
+      "amount": "400.0000",
+      "isCurrentInstallmentPointer": false
+    },
+    {
+      "lineId": "01M4V42AB2KCKVNYKR2V71205S",
+      "runId": "01M4V4293X68J7XY6TZDSBCR2G",
+      "kind": "payment",
+      "sequence": 3,
+      "amount": "400.0000",
+      "isCurrentInstallmentPointer": false
+    },
+    {
+      "lineId": "01M4V46XTKSZXZZGMA16AN0D08",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "kind": "payment",
+      "sequence": 6,
+      "amount": "400.0000",
+      "isCurrentInstallmentPointer": false
+    },
+    {
+      "lineId": "01M4V46X92YS7TWPCWVNZFT0X1",
+      "runId": "01M4V46W5FBCZCTHYVJS4TM74V",
+      "kind": "payment",
+      "sequence": 5,
+      "amount": "400.0000",
+      "isCurrentInstallmentPointer": false
+    },
+    {
+      "lineId": "01M4V4X2GJVR3CPSBE6BXBNGJS",
+      "runId": "01M4V4X1JR3CQ85A155BFNQ49X",
+      "kind": "payment",
+      "sequence": 7,
+      "amount": "400.0000",
+      "isCurrentInstallmentPointer": true
+    }
+  ],
+  "invalidPostedAdvancePointers": 0,
+  "julyBillingRuns": 1,
+  "julyBillingLines": 0
+}

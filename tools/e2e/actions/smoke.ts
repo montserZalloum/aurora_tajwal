@@ -99,6 +99,36 @@ if (only === 'p7-edit-adjustment') {
   await runP7EditAdjustmentSmoke()
   process.exit(0)
 }
+if (only === 'p7-same-actor-refusal') {
+  const { runP7SameActorRefusalSmoke } = await import('./smoke-p7-direct-probes.js')
+  await runP7SameActorRefusalSmoke()
+  process.exit(0)
+}
+if (only === 'p7-post-close-refusal') {
+  const { runP7PostCloseRefusalSmoke } = await import('./smoke-p7-direct-probes.js')
+  await runP7PostCloseRefusalSmoke()
+  process.exit(0)
+}
+if (only === 'e2-hire-date-read') {
+  const { runE2HireDateReadSmoke } = await import('./smoke-e2-hire-date-read.js')
+  await runE2HireDateReadSmoke()
+  process.exit(0)
+}
+if (only === 'p2-existing-run-summary') {
+  const { runP2ExistingRunSummarySmoke } = await import('./smoke-p2-existing-run-summary.js')
+  await runP2ExistingRunSummarySmoke()
+  process.exit(0)
+}
+if (only === 'p7-adjustment-action-state') {
+  const { runP7AdjustmentActionStateSmoke } = await import('./smoke-p7-adjustment-action-state.js')
+  await runP7AdjustmentActionStateSmoke()
+  process.exit(0)
+}
+if (only === 'p3-version-ids') {
+  const { runP3VersionIdsSmoke } = await import('./smoke-p3-version-ids.js')
+  await runP3VersionIdsSmoke()
+  process.exit(0)
+}
 if (only === 'p12-assembly') {
   const { runP12AssemblySmoke } = await import('./smoke-p12-assembly.js')
   await runP12AssemblySmoke()

@@ -1,0 +1,32 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "alias": "E40",
+  "installments": [
+    {
+      "advanceId": "01M4KNHSM5A3ZCGS5FR8VE488C",
+      "sequence": 6,
+      "duePeriod": "2026-07",
+      "amount": "400.0000",
+      "migrationPosted": false,
+      "postedLineId": "01M4V4X2GJVR3CPSBE6BXBNGJS",
+      "pointedRunId": "01M4V4X1JR3CQ85A155BFNQ49X",
+      "pointedRunKind": "payment",
+      "pointedRunSequence": 7,
+      "pointedRunFrozen": true,
+      "pointedPeriod": "2026-07"
+    },
+    {
+      "advanceId": "01M4KNHSM5A3ZCGS5FR8VE488C",
+      "sequence": 7,
+      "duePeriod": "2026-08",
+      "amount": "400.0000",
+      "migrationPosted": false,
+      "postedLineId": "01M4V83F3T8D5CE35WJVC52K2X",
+      "pointedRunId": "01M4V83ERVB15YXGP4BVMM052D",
+      "pointedRunKind": "audit",
+      "pointedRunSequence": 2,
+      "pointedRunFrozen": false,
+      "pointedPeriod": "2026-08"
+    }
+  ]
+}

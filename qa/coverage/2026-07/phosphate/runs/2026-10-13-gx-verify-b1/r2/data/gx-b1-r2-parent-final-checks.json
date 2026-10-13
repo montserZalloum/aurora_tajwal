@@ -1,0 +1,43 @@
+{
+  "releasedBuild": "cc8255e4f818cdf2891aec765e8f67bb8d3d58c6",
+  "toolsE2eTypecheckExitCode": 0,
+  "rootTscBuildExitCode": 0,
+  "changedWhitespaceExitCode": 0,
+  "mergeBuildProof": "../../delta2/merge-smokes/data/gx-b1-r2-merge-checks.json",
+  "ports": [
+    {
+      "port": 3621,
+      "listeners": 0,
+      "method": "lsof TCP LISTEN"
+    },
+    {
+      "port": 4621,
+      "listeners": 0,
+      "method": "lsof TCP LISTEN"
+    }
+  ],
+  "forbiddenOutdirResultJsonExists": false,
+  "productCodeEditedDuringDelta2": false,
+  "finalEvidenceRecapture": {
+    "role": "QA-GX-QB1-PAYROLL",
+    "action": "p2.readExistingRunSummary",
+    "registeredSmoke": "p2-existing-run-summary",
+    "result": "PASS harness; confirmed F02 UI/API undefined rows",
+    "change": "Scroll first money row into view for actual defect screenshot; full trace explicitly requested",
+    "financialWrites": 0,
+    "ownedRuntimeRestartedForReadOnlyRecaptureThenStopped": true,
+    "finalPortsClear": [
+      3621,
+      4621
+    ]
+  },
+  "repeatedAfterFinalReaderScrollAndEvidenceOptionChange": {
+    "toolsE2eTypecheckExitCode": 0,
+    "rootTscBuildExitCode": 0,
+    "changedWhitespaceExitCode": 0,
+    "portsClear": [
+      3621,
+      4621
+    ]
+  }
+}

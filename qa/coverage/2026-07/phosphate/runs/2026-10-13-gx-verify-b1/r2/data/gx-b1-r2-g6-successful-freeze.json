@@ -1,0 +1,26 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "actor": "QA-GX-QB1-PAYROLL",
+  "result": {
+    "status": "frozen",
+    "response": {
+      "run_id": "01M4V4X1JR3CQ85A155BFNQ49X",
+      "frozen": true,
+      "status": "frozen"
+    }
+  },
+  "readback": {
+    "database": "tajwal_qa_gx_b1r2",
+    "run": {
+      "id": "01M4V4X1JR3CQ85A155BFNQ49X",
+      "kind": "payment",
+      "sequence": 7,
+      "status": "frozen",
+      "frozen": true
+    },
+    "pendingAdjustmentLines": 0
+  },
+  "evidence": "screenshots/gx-b1-r2-g6-successful-freeze.png",
+  "actionUsed": "p2.freezeRun",
+  "capturedAt": "2026-10-13T17:35:41.822Z"
+}

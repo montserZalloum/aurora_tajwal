@@ -250,6 +250,163 @@ export async function readRuns(page: ActionPage, _input: object = {}, opts: Acti
   return onScreen(page, 'P-2', 'readRuns', opts, async () => readTable(page.locator('table').first()))
 }
 
+/** Open one existing payroll run by its visible period/kind/sequence and read the rendered payslip summary. */
+export async function readExistingRunSummary(
+  page: ActionPage,
+  input: PayrollScope & { versionKind: 'audit' | 'post_audit' | 'payment'; sequence: number; returnedRunId?: string },
+  opts: ActionOptions = {},
+) {
+  return onScreen(page, 'P-2', 'readExistingRunSummary', opts, async () => {
+    if (!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(input.month) || !input.scope.trim() || !Number.isSafeInteger(input.sequence) || input.sequence < 1) {
+      throw new HarnessError('CONFIGURATION', 'P-2 summary read needs a month, department scope, version kind, and positive run sequence.')
+    }
+    if (input.returnedRunId && !/^[A-Za-z0-9_-]{8,64}$/.test(input.returnedRunId)) {
+      throw new HarnessError('CONFIGURATION', 'P-2 summary returned run id has an invalid shape.')
+    }
+    const selected = await selectPeriod(page, input, { ...opts, evidence: 'none' })
+    const [selectedDepartmentId, selectedMonth, ...extra] = selected.value.split('|')
+    if (!selectedDepartmentId || !/^[A-Za-z0-9_-]{8,64}$/.test(selectedDepartmentId)
+      || selectedMonth !== input.month || extra.length) {
+      throw new HarnessError('AUTOMATION', 'P-2 did not resolve the selected department/month to a valid period key.')
+    }
+    if (input.scope !== selectedDepartmentId) {
+      const selectedLabel = (await page.getByTestId('p2-period').locator('option:checked').innerText()).trim()
+      const suffix = ` · ${input.month}`
+      const visibleDepartment = selectedLabel.endsWith(suffix) ? selectedLabel.slice(0, -suffix.length).trim() : ''
+      if (visibleDepartment !== input.scope) {
+        throw new HarnessError('AUTOMATION', 'P-2 selected a different department than the requested business scope.')
+      }
+    }
+
+    const versionLabel: Record<typeof input.versionKind, string> = {
+      audit: 'تدقيق',
+      post_audit: 'ما بعد التدقيق',
+      payment: 'الصرف',
+    }
+    const tables = page.locator('table')
+    let runTable: Locator | null = null
+    for (let index = 0; index < await tables.count(); index += 1) {
+      const candidate = tables.nth(index)
+      if (await candidate.locator('tbody td[data-col-key="version"]').count()) {
+        runTable = candidate
+        break
+      }
+    }
+    if (!runTable) throw new HarnessError('SELECTOR_NOT_FOUND', 'P-2 did not render a payroll-run table after period selection.')
+    const visibleRows = runTable.locator('tbody tr[data-testid="p2-row"]')
+    await visibleRows.first().waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    const matches: Locator[] = []
+    for (let index = 0; index < await visibleRows.count(); index += 1) {
+      const row = visibleRows.nth(index)
+      const sequence = (await row.locator('td[data-col-key="sequence"]').innerText()).trim()
+      const version = (await row.locator('td[data-col-key="version"]').innerText()).trim()
+      if (sequence === String(input.sequence) && version === versionLabel[input.versionKind]) {
+        const rowRunId = await row.getAttribute('data-row-key')
+        if (!input.returnedRunId || rowRunId === input.returnedRunId) matches.push(row)
+      }
+    }
+    if (matches.length !== 1) {
+      const reason = matches.length
+        ? 'Several runs share the visible kind and sequence; supply the run id returned by the product.'
+        : input.returnedRunId
+          ? 'The supplied run id did not match the requested exact kind and sequence in P-2.'
+          : 'No run matched the requested exact kind and sequence.'
+      throw new HarnessError(matches.length ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `P-2 ${reason}`)
+    }
+    const selectedRunId = await matches[0]!.getAttribute('data-row-key')
+    if (!selectedRunId || !/^[A-Za-z0-9_-]{8,64}$/.test(selectedRunId)) {
+      throw new HarnessError('AUTOMATION', 'P-2 selected run row did not expose its business record key.')
+    }
+    const payslipsResponsePromise = page.waitForResponse((response) => {
+      if (response.request().method() !== 'GET') return false
+      try { return new URL(response.url()).pathname === `/api/payroll/runs/${selectedRunId}/payslips` } catch { return false }
+    }, { timeout: opts.config?.timeoutMs ?? 30_000 })
+    await matches[0]!.click()
+    const payslipsResponse = await payslipsResponsePromise
+    if (!payslipsResponse.ok()) {
+      throw new ProductError('API_NON_2XX', `P-2 payslip list returned HTTP ${payslipsResponse.status()}.`, { status: payslipsResponse.status() })
+    }
+    const apiPayload = await payslipsResponse.json() as {
+      rows?: Array<Record<string, unknown>>
+      total_row_count?: number
+      totals?: Record<string, unknown>
+    }
+    const apiRows = (apiPayload.rows ?? []).map((row) => {
+      const personName = typeof row.person_name_ar === 'string' ? row.person_name_ar : ''
+      return {
+        alias: personName.match(/\bE\d{2}\b/)?.[0] ?? null,
+        gross: typeof row.gross === 'string' ? row.gross : null,
+        deductions: typeof row.deductions === 'string' ? row.deductions : null,
+        net: typeof row.net === 'string' ? row.net : null,
+        status: typeof row.status === 'string' ? row.status : null,
+      }
+    })
+    const apiTotals = apiPayload.totals ?? {}
+    const status = page.getByTestId('p2-run-status')
+    await status.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    await page.waitForFunction(() => [...document.querySelectorAll('table')].some((table) =>
+      table.querySelector('tbody td[data-col-key="gross"]')
+      && table.querySelector('tbody td[data-col-key="deductions"]')
+      && table.querySelector('tbody td[data-col-key="net"]')),
+    undefined, { timeout: opts.config?.timeoutMs ?? 30_000 })
+    await page.waitForLoadState('networkidle', { timeout: opts.config?.timeoutMs ?? 30_000 }).catch(() => undefined)
+
+    let slipsTable: Locator | null = null
+    for (let index = 0; index < await tables.count(); index += 1) {
+      const candidate = tables.nth(index)
+      if (await candidate.locator('tbody td[data-col-key="gross"]').count()
+        && await candidate.locator('tbody td[data-col-key="deductions"]').count()
+        && await candidate.locator('tbody td[data-col-key="net"]').count()) {
+        slipsTable = candidate
+        break
+      }
+    }
+    if (!slipsTable) throw new HarnessError('SELECTOR_NOT_FOUND', 'P-2 did not render the selected run’s gross, deductions, and net columns.')
+
+    const slipRows = slipsTable.locator('tbody tr[data-testid="p2-row"]')
+    const rows: Array<{ alias: string | null; gross: string; deductions: string; net: string; status: string }> = []
+    for (let index = 0; index < await slipRows.count(); index += 1) {
+      const row = slipRows.nth(index)
+      const person = await row.locator('td[data-col-key="person"]').innerText().catch(() => '')
+      const alias = person.match(/\bE\d{2}\b/)?.[0] ?? null
+      rows.push({
+        alias,
+        gross: (await row.locator('td[data-col-key="gross"]').innerText()).trim(),
+        deductions: (await row.locator('td[data-col-key="deductions"]').innerText()).trim(),
+        net: (await row.locator('td[data-col-key="net"]').innerText()).trim(),
+        status: (await row.locator('td[data-col-key="status"]').innerText()).trim(),
+      })
+    }
+    const footerCells = await slipsTable.locator('tfoot tr').last().locator('td').evaluateAll((cells) => cells.map((cell) => (cell.textContent ?? '').trim()))
+    // The run history can fill the viewport. Keep the actual money rows visible
+    // for the action's after-screenshot rather than capturing only the run list.
+    if (rows.length) await slipRows.first().scrollIntoViewIfNeeded()
+    return {
+      month: input.month,
+      departmentId: selectedDepartmentId,
+      selectedRunId,
+      versionKind: input.versionKind,
+      sequence: input.sequence,
+      payslipApi: {
+        status: payslipsResponse.status(),
+        totalRowCount: apiPayload.total_row_count ?? null,
+        rows: apiRows,
+        totals: {
+          gross: typeof apiTotals.gross === 'string' ? apiTotals.gross : null,
+          deductions: typeof apiTotals.deductions === 'string' ? apiTotals.deductions : null,
+          net: typeof apiTotals.net === 'string' ? apiTotals.net : null,
+        },
+      },
+      statusText: (await status.innerText()).trim(),
+      visibleRows: rows.length,
+      rows,
+      visibleTotals: { gross: footerCells[2] ?? '', deductions: footerCells[3] ?? '', net: footerCells[4] ?? '' },
+      undefinedDisplayFields: rows.filter((row) => [row.gross, row.deductions, row.net].some((value) => /undefined/i.test(value)))
+        .map((row) => ({ alias: row.alias, gross: row.gross, deductions: row.deductions, net: row.net })),
+    }
+  })
+}
+
 export async function readBlockers(page: ActionPage, _input: object = {}, opts: ActionOptions = {}): Promise<Array<Record<string, string>>> {
   // A run may have no blockers and therefore no blocker table.
   if (!page.url().includes('/payroll/run')) return onScreen(page, 'P-2', 'readBlockers', opts, async () => readBlockers(page))

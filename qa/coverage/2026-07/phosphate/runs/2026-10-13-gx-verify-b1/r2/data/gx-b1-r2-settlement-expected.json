@@ -1,0 +1,62 @@
+{
+  "basis": "First audit written-rule inputs plus approved E25 DERIVED+35; cancelled E20 deduction contributes zero",
+  "people": [
+    {
+      "alias": "E04",
+      "net": "1304.6283",
+      "payable": "1304.62"
+    },
+    {
+      "alias": "E05",
+      "net": "1019.8149",
+      "payable": "1019.81"
+    },
+    {
+      "alias": "E12",
+      "net": "795.5858",
+      "payable": "795.58"
+    },
+    {
+      "alias": "E16",
+      "net": "0.0000",
+      "payable": "0.00"
+    },
+    {
+      "alias": "E18",
+      "net": "1089.3906",
+      "payable": "1089.39"
+    },
+    {
+      "alias": "E20",
+      "net": "598.1540",
+      "payable": "598.15"
+    },
+    {
+      "alias": "E25",
+      "net": "563.8428",
+      "payable": "563.84"
+    },
+    {
+      "alias": "E27",
+      "net": "0.0000",
+      "payable": "0.00"
+    },
+    {
+      "alias": "E37",
+      "net": "767.2383",
+      "payable": "767.23"
+    },
+    {
+      "alias": "E39",
+      "net": "670.6411",
+      "payable": "670.64"
+    },
+    {
+      "alias": "E40",
+      "net": "85.0000",
+      "payable": "85.00"
+    }
+  ],
+  "fourDpNetTotal": "6894.2958",
+  "personTruncatedSettlementTotal": "6894.26"
+}

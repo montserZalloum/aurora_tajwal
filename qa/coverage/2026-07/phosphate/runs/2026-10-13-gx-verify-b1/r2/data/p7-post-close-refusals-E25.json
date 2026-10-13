@@ -1,0 +1,44 @@
+{
+  "alias": "E25",
+  "period": "2026-07",
+  "results": {
+    "create": {
+      "method": "POST",
+      "operation": "create",
+      "status": 409,
+      "code": "PeriodClosed",
+      "retryable": false,
+      "accepted": false
+    },
+    "edit": {
+      "method": "PUT",
+      "operation": "edit",
+      "status": 409,
+      "code": "PeriodClosed",
+      "retryable": false,
+      "accepted": false
+    },
+    "approve": {
+      "method": "POST",
+      "operation": "approve",
+      "status": 409,
+      "code": "PeriodClosed",
+      "retryable": false,
+      "accepted": false
+    },
+    "cancel": {
+      "method": "POST",
+      "operation": "cancel",
+      "status": 409,
+      "code": "PeriodClosed",
+      "retryable": false,
+      "accepted": false
+    }
+  },
+  "checks": {
+    "create": true,
+    "edit": true,
+    "approve": true,
+    "cancel": true
+  }
+}

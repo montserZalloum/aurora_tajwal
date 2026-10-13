@@ -1,0 +1,273 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "actorRole": "authorized-hr-role",
+  "alias": "E25",
+  "categoryLabel": "QA مكافأة مشتقة GX-B1 R2",
+  "targetPeriod": "2026-07",
+  "expectedReadonly": true,
+  "target": {
+    "personSearch": "E25",
+    "categoryLabel": "QA مكافأة مشتقة GX-B1 R2",
+    "period": "2026-07"
+  },
+  "matchingRows": 10,
+  "rows": [
+    {
+      "alias": "E25",
+      "category": "QA مكافأة مشتقة GX-B1 R2",
+      "amount": "35.0000",
+      "period": "2026-07",
+      "status": "معتمد",
+      "readOnlyBadgeVisible": true,
+      "controls": {
+        "edit": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        },
+        "approve": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        },
+        "cancel": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        }
+      }
+    },
+    {
+      "alias": "E25",
+      "category": "QA مكافأة مشتقة GX-B1 R2",
+      "amount": "35.0000",
+      "period": "2026-07",
+      "status": "معتمد",
+      "readOnlyBadgeVisible": true,
+      "controls": {
+        "edit": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        },
+        "approve": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        },
+        "cancel": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        }
+      }
+    },
+    {
+      "alias": "E25",
+      "category": "QA مكافأة مشتقة GX-B1 R2",
+      "amount": "35.0000",
+      "period": "2026-07",
+      "status": "معتمد",
+      "readOnlyBadgeVisible": true,
+      "controls": {
+        "edit": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        },
+        "approve": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        },
+        "cancel": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        }
+      }
+    },
+    {
+      "alias": "E25",
+      "category": "QA مكافأة مشتقة GX-B1 R2",
+      "amount": "35.0000",
+      "period": "2026-07",
+      "status": "معتمد",
+      "readOnlyBadgeVisible": true,
+      "controls": {
+        "edit": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        },
+        "approve": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        },
+        "cancel": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        }
+      }
+    },
+    {
+      "alias": "E25",
+      "category": "QA مكافأة مشتقة GX-B1 R2",
+      "amount": "35.0000",
+      "period": "2026-07",
+      "status": "معتمد",
+      "readOnlyBadgeVisible": true,
+      "controls": {
+        "edit": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        },
+        "approve": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        },
+        "cancel": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        }
+      }
+    },
+    {
+      "alias": "E25",
+      "category": "QA مكافأة مشتقة GX-B1 R2",
+      "amount": "35.0000",
+      "period": "2026-07",
+      "status": "معتمد",
+      "readOnlyBadgeVisible": true,
+      "controls": {
+        "edit": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        },
+        "approve": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        },
+        "cancel": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        }
+      }
+    },
+    {
+      "alias": "E25",
+      "category": "QA مكافأة مشتقة GX-B1 R2",
+      "amount": "35.0000",
+      "period": "2026-07",
+      "status": "معتمد",
+      "readOnlyBadgeVisible": true,
+      "controls": {
+        "edit": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        },
+        "approve": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        },
+        "cancel": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        }
+      }
+    },
+    {
+      "alias": "E25",
+      "category": "QA مكافأة مشتقة GX-B1 R2",
+      "amount": "35.0000",
+      "period": "2026-07",
+      "status": "معتمد",
+      "readOnlyBadgeVisible": true,
+      "controls": {
+        "edit": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        },
+        "approve": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        },
+        "cancel": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        }
+      }
+    },
+    {
+      "alias": "E25",
+      "category": "QA مكافأة مشتقة GX-B1 R2",
+      "amount": "35.0000",
+      "period": "2026-07",
+      "status": "معتمد",
+      "readOnlyBadgeVisible": true,
+      "controls": {
+        "edit": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        },
+        "approve": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        },
+        "cancel": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        }
+      }
+    },
+    {
+      "alias": "E25",
+      "category": "QA مكافأة مشتقة GX-B1 R2",
+      "amount": "35.0000",
+      "period": "2026-07",
+      "status": "معتمد",
+      "readOnlyBadgeVisible": true,
+      "controls": {
+        "edit": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        },
+        "approve": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        },
+        "cancel": {
+          "count": 0,
+          "visible": 0,
+          "enabled": 0
+        }
+      }
+    }
+  ],
+  "createControl": {
+    "visible": true,
+    "enabled": true
+  },
+  "fetchErrorVisible": false,
+  "screenshot": "screenshots/p7-adjustment-action-state.png",
+  "interpretation": "Read-only gate capture; no P-7 mutation was attempted by this smoke."
+}

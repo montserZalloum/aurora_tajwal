@@ -1,0 +1,32 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "actor": "QA-GX-QB1-PAYROLL",
+  "alias": "E25",
+  "period": "2026-07",
+  "uiActionOutcomes": {
+    "create": {
+      "outcome": "product-refusal",
+      "httpStatus": 409,
+      "code": "PeriodClosed"
+    },
+    "edit": {
+      "outcome": "ui-action-did-not-reach-api",
+      "harnessKind": "TIMEOUT"
+    },
+    "approve": {
+      "outcome": "ui-action-did-not-reach-api",
+      "harnessKind": "TIMEOUT"
+    },
+    "cancel": {
+      "outcome": "ui-action-did-not-reach-api",
+      "harnessKind": "TIMEOUT"
+    }
+  },
+  "actionsUsed": [
+    "p7.addComponent",
+    "p7.editComponent",
+    "p7.approveAdjustment",
+    "p7.cancelAdjustment"
+  ],
+  "capturedAt": "2026-10-13T18:16:01.395Z"
+}

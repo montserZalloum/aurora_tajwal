@@ -1,0 +1,16 @@
+{
+  "database": "tajwal_qa_gx_b1r2_snap_pre_p2",
+  "template": "tajwal_qa_gx_b1r2",
+  "stage": "post-migration-1282, pre-first-July-P-2",
+  "created_on": "2026-10-13",
+  "migration_head": 1282,
+  "migration_commit": "cc8255e4f818cdf2891aec765e8f67bb8d3d58c6",
+  "source_snapshot": "tajwal_qa_gx_b1_snap_final",
+  "source_is_stage_a_snapshot": false,
+  "ancestor_stage_a_snapshot": "tajwal_qa_gx_a_snap_sheets",
+  "ancestor_manifest": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gx-qa/qa/coverage/2026-07/phosphate/runs/2026-10-13-gx-verify-a/snapshots/tajwal_qa_gx_a_snap_sheets.json",
+  "stack_stopped_during_snapshot": true,
+  "july_payroll_run": "none; this snapshot precedes the first P-2 start",
+  "pre_p2_coverage_readback": "../data/gx-b1-r2-pre-p2-readback.json",
+  "snapshot_is_read_only": true
+}

@@ -1,0 +1,315 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "actor": "U-104/payroll_accountant",
+  "request": {
+    "month": "2026-07",
+    "versionKind": "payment",
+    "distinctIdempotencyKeys": true
+  },
+  "probe": {
+    "month": "2026-07",
+    "scope": "01M4KNA61R4N7B0VN7WQBJ37ZX",
+    "versionKind": "payment",
+    "distinctIdempotencyKeys": true,
+    "outcome": "two-distinct-sequences",
+    "attempts": [
+      {
+        "httpStatus": 201,
+        "errorCode": null,
+        "retryable": false,
+        "runId": "01M4V46W5FBCZCTHYVJS4TM74V",
+        "sequence": 5,
+        "runStatus": "completed",
+        "terminal": true,
+        "readStatus": 200
+      },
+      {
+        "httpStatus": 201,
+        "errorCode": null,
+        "retryable": false,
+        "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+        "sequence": 6,
+        "runStatus": "completed",
+        "terminal": true,
+        "readStatus": 200
+      }
+    ]
+  },
+  "actionsUsed": [
+    "p2.probeDirectConcurrentStarts"
+  ],
+  "capturedAt": "2026-10-13T17:15:54.072Z",
+  "readback": {
+    "database": "tajwal_qa_gx_b1r2",
+    "julyRuns": [
+      {
+        "id": "01M4V1KAYVYZVQ0VGSF9YRNE3B",
+        "kind": "audit",
+        "sequence": 1,
+        "status": "frozen",
+        "slipCount": 11,
+        "distinctAliasCount": 11,
+        "duplicateContractSlipRows": 0,
+        "lineCount": 45,
+        "duplicateAdjustmentLineGroups": 0,
+        "E25AdjustmentLines": [
+          {
+            "status": "approved",
+            "amount": "35.0000"
+          }
+        ],
+        "E40AdvanceLines": [
+          {
+            "amount": "400.0000"
+          }
+        ]
+      },
+      {
+        "id": "01M4V3WQC6TY3XXV45BDN0BM6N",
+        "kind": "audit",
+        "sequence": 2,
+        "status": "frozen",
+        "slipCount": 11,
+        "distinctAliasCount": 11,
+        "duplicateContractSlipRows": 0,
+        "lineCount": 45,
+        "duplicateAdjustmentLineGroups": 0,
+        "E25AdjustmentLines": [
+          {
+            "status": "approved",
+            "amount": "35.0000"
+          }
+        ],
+        "E40AdvanceLines": [
+          {
+            "amount": "400.0000"
+          }
+        ]
+      },
+      {
+        "id": "01M4V3WRMTZ7F38S7JE71H4F5A",
+        "kind": "post_audit",
+        "sequence": 1,
+        "status": "frozen",
+        "slipCount": 11,
+        "distinctAliasCount": 11,
+        "duplicateContractSlipRows": 0,
+        "lineCount": 45,
+        "duplicateAdjustmentLineGroups": 0,
+        "E25AdjustmentLines": [
+          {
+            "status": "approved",
+            "amount": "35.0000"
+          }
+        ],
+        "E40AdvanceLines": [
+          {
+            "amount": "400.0000"
+          }
+        ]
+      },
+      {
+        "id": "01M4V3WSTMWHAG5EQTJF3YXAEX",
+        "kind": "payment",
+        "sequence": 1,
+        "status": "completed",
+        "slipCount": 11,
+        "distinctAliasCount": 11,
+        "duplicateContractSlipRows": 0,
+        "lineCount": 45,
+        "duplicateAdjustmentLineGroups": 0,
+        "E25AdjustmentLines": [
+          {
+            "status": "approved",
+            "amount": "35.0000"
+          }
+        ],
+        "E40AdvanceLines": [
+          {
+            "amount": "400.0000"
+          }
+        ]
+      },
+      {
+        "id": "01M4V3WTZG85RK011GKZTFY6FP",
+        "kind": "payment",
+        "sequence": 2,
+        "status": "completed",
+        "slipCount": 11,
+        "distinctAliasCount": 11,
+        "duplicateContractSlipRows": 0,
+        "lineCount": 45,
+        "duplicateAdjustmentLineGroups": 0,
+        "E25AdjustmentLines": [
+          {
+            "status": "approved",
+            "amount": "35.0000"
+          }
+        ],
+        "E40AdvanceLines": [
+          {
+            "amount": "400.0000"
+          }
+        ]
+      },
+      {
+        "id": "01M4V4293XDY9E5BQ9YB3M93YA",
+        "kind": "payment",
+        "sequence": 4,
+        "status": "completed",
+        "slipCount": 11,
+        "distinctAliasCount": 11,
+        "duplicateContractSlipRows": 0,
+        "lineCount": 45,
+        "duplicateAdjustmentLineGroups": 0,
+        "E25AdjustmentLines": [
+          {
+            "status": "approved",
+            "amount": "35.0000"
+          }
+        ],
+        "E40AdvanceLines": [
+          {
+            "amount": "400.0000"
+          }
+        ]
+      },
+      {
+        "id": "01M4V4293X68J7XY6TZDSBCR2G",
+        "kind": "payment",
+        "sequence": 3,
+        "status": "completed",
+        "slipCount": 11,
+        "distinctAliasCount": 11,
+        "duplicateContractSlipRows": 0,
+        "lineCount": 45,
+        "duplicateAdjustmentLineGroups": 0,
+        "E25AdjustmentLines": [
+          {
+            "status": "approved",
+            "amount": "35.0000"
+          }
+        ],
+        "E40AdvanceLines": [
+          {
+            "amount": "400.0000"
+          }
+        ]
+      },
+      {
+        "id": "01M4V46W5FQ2F81JFPH33REFVW",
+        "kind": "payment",
+        "sequence": 6,
+        "status": "completed",
+        "slipCount": 11,
+        "distinctAliasCount": 11,
+        "duplicateContractSlipRows": 0,
+        "lineCount": 45,
+        "duplicateAdjustmentLineGroups": 0,
+        "E25AdjustmentLines": [
+          {
+            "status": "approved",
+            "amount": "35.0000"
+          }
+        ],
+        "E40AdvanceLines": [
+          {
+            "amount": "400.0000"
+          }
+        ]
+      },
+      {
+        "id": "01M4V46W5FBCZCTHYVJS4TM74V",
+        "kind": "payment",
+        "sequence": 5,
+        "status": "completed",
+        "slipCount": 11,
+        "distinctAliasCount": 11,
+        "duplicateContractSlipRows": 0,
+        "lineCount": 45,
+        "duplicateAdjustmentLineGroups": 0,
+        "E25AdjustmentLines": [
+          {
+            "status": "approved",
+            "amount": "35.0000"
+          }
+        ],
+        "E40AdvanceLines": [
+          {
+            "amount": "400.0000"
+          }
+        ]
+      }
+    ],
+    "E40JulyInstallments": [
+      {
+        "sequence": 6,
+        "amount": "400.0000",
+        "postedLineId": "01M4V46XTKSZXZZGMA16AN0D08",
+        "migrationPosted": false,
+        "pointedRunId": "01M4V46W5FQ2F81JFPH33REFVW",
+        "pointedRunKind": "payment",
+        "pointedRunSequence": 6,
+        "pointedRunStatus": "completed",
+        "pointedLineAmount": "400.0000",
+        "pointedAlias": "E40"
+      }
+    ],
+    "duplicateRunSequences": 0
+  },
+  "concurrentRunRows": [
+    {
+      "id": "01M4V46W5FQ2F81JFPH33REFVW",
+      "kind": "payment",
+      "sequence": 6,
+      "status": "completed",
+      "slipCount": 11,
+      "distinctAliasCount": 11,
+      "duplicateContractSlipRows": 0,
+      "lineCount": 45,
+      "duplicateAdjustmentLineGroups": 0,
+      "E25AdjustmentLines": [
+        {
+          "status": "approved",
+          "amount": "35.0000"
+        }
+      ],
+      "E40AdvanceLines": [
+        {
+          "amount": "400.0000"
+        }
+      ]
+    },
+    {
+      "id": "01M4V46W5FBCZCTHYVJS4TM74V",
+      "kind": "payment",
+      "sequence": 5,
+      "status": "completed",
+      "slipCount": 11,
+      "distinctAliasCount": 11,
+      "duplicateContractSlipRows": 0,
+      "lineCount": 45,
+      "duplicateAdjustmentLineGroups": 0,
+      "E25AdjustmentLines": [
+        {
+          "status": "approved",
+          "amount": "35.0000"
+        }
+      ],
+      "E40AdvanceLines": [
+        {
+          "amount": "400.0000"
+        }
+      ]
+    }
+  ],
+  "criteria": {
+    "no500": true,
+    "twoAcceptedRunsHaveDistinctSequences": true,
+    "acceptedRunsCoverElevenAliases": true,
+    "noDuplicateContractSlips": true,
+    "noDuplicateAdjustmentLinesWithinRun": true,
+    "oneJulyE40InstallmentRecord": true,
+    "E40InstallmentPointerTargetsOneOfTheseAcceptedRuns": true
+  }
+}

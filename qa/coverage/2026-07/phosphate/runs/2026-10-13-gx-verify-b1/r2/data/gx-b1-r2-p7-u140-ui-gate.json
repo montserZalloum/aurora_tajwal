@@ -1,0 +1,17 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "actor": "U-140/project_manager",
+  "outcome": "ui-blocked-before-approval",
+  "verdict": "BLOCKED",
+  "class": "uncertain",
+  "harnessKind": "TIMEOUT",
+  "expected": "The written P-7 screen/persona inventory assigns the screen to HR/payroll. Approval permission alone does not establish project-manager UI entitlement; the API/UI policy pairing needs owner clarification.",
+  "actual": "P-7 renders its locked-screen state for U-140 before any adjustment row or decision control is available; no approve/cancel request was issued.",
+  "impact": "The project-manager auxiliary checker route is unavailable in the UI; the required distinct scoped HR checker path passed. This is not a confirmed product defect.",
+  "note": "U-140 has payroll.override.approve and matching legal-entity/site scope, but lacks payroll.settlement_component.write required by P-7 ScreenDef/list. SCREEN-INVENTORY.md:112,1232-1239 and PERSONAS.md:40-45,72-83 assign P-7 to HR/payroll; catalogue payroll-manager wording is ambiguous. The initial positive-action timeout was harness evidence only; the fresh trace separately shows the locked screen.",
+  "evidence": {
+    "beforeScreenshot": "screenshots/gx-b1-r2-p7-u140-approval-screen-gate-before.png",
+    "afterScreenshot": "screenshots/gx-b1-r2-p7-u140-approval-screen-gate-after.png",
+    "fullTrace": "traces/gx-b1-r2-p7-u140-approval-screen-gate.zip"
+  }
+}

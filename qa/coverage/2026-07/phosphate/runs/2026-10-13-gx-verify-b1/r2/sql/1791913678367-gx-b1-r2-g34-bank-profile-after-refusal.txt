@@ -1,0 +1,1 @@
+{"personMatches" : 1, "profileRows" : 1, "channels" : ["cash"], "cashProfileRows" : 1, "bankProfileRows" : 0, "bankReferencePresent" : false, "ibanPresent" : false, "validFrom" : "2026-07-01", "validTo" : null}

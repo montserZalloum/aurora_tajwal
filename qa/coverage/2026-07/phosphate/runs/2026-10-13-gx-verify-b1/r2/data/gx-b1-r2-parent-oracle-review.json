@@ -1,0 +1,21 @@
+{
+  "parentReexecutionMatchesSaved": true,
+  "comparedAliases": 11,
+  "comparedComponents": 88,
+  "differences": [],
+  "ownerOpenAliases": [
+    "E12",
+    "E18",
+    "E27/C24"
+  ],
+  "fixtureExcludedAliases": [
+    "E04",
+    "E05",
+    "E20",
+    "E25",
+    "E37",
+    "E39"
+  ],
+  "comparisonBasis": "Written-rule pricing of preserved source inputs; no workbook verdict for fixture-excluded or owner-open aliases",
+  "sourceSha256": "3afe18e65adb070299b03ef6d4059f9cac1a6a834b0b502173bd899bd0eab6f5"
+}

@@ -1,0 +1,34 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "actors": [
+    {
+      "actor": "QA-GX-QB1-HR",
+      "active": true,
+      "role": "hr",
+      "matchingLegalEntityScope": true,
+      "cohortSiteScope": false,
+      "componentWrite": true,
+      "overrideApprove": true
+    },
+    {
+      "actor": "U-133",
+      "active": true,
+      "role": "hr",
+      "matchingLegalEntityScope": true,
+      "cohortSiteScope": true,
+      "componentWrite": true,
+      "overrideApprove": true
+    },
+    {
+      "actor": "U-140",
+      "active": true,
+      "role": "project_manager",
+      "matchingLegalEntityScope": true,
+      "cohortSiteScope": true,
+      "componentWrite": false,
+      "overrideApprove": true
+    }
+  ],
+  "sqlReadbackArtifact": "sql/1791910983101-gx-b1-r2-checker-scope-readback.txt",
+  "capturedAt": "2026-10-13T17:03:03.102Z"
+}

@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gx_b1r2", "run" : {"id" : "01M4V4X1JR3CQ85A155BFNQ49X", "kind" : "payment", "sequence" : 7, "status" : "completed", "frozen" : false}, "pendingAdjustmentLines" : 1, "pendingE25" : {"alias" : "E25", "amount" : "35.0000", "status" : "pending"}}

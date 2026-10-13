@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gx_b1r2", "periodStatus" : "closed", "snapshotRunId" : "01M4V4X1JR3CQ85A155BFNQ49X", "snapshotMatchesFrozen" : true, "frozenSlipCount" : 11, "instructionCount" : 9, "cashFileCount" : 1}

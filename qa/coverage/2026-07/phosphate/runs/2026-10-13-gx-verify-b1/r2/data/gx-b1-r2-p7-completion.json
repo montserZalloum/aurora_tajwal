@@ -1,0 +1,103 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "period": "2026-07",
+  "checkerScopeReadback": "gx-b1-r2-checker-scope-readback.json",
+  "actors": {
+    "maker": "payroll_accountant",
+    "approvalCapableMaker": "hr",
+    "independentChecker": "hr U-133"
+  },
+  "e25": {
+    "alias": "E25",
+    "amount": "+35.0000",
+    "approvalStatus": 201,
+    "nets": {
+      "baseline": "528.8428",
+      "pending": "صافي الشخص (المُجمَّع) 528.8428",
+      "approved": "صافي الشخص (المُجمَّع) 563.8428"
+    }
+  },
+  "e20": {
+    "alias": "E20/C16",
+    "createAndInitialApproval": "saved in the earlier lifecycle checkpoint",
+    "editStatus": 200,
+    "reapprovalStatus": 201,
+    "cancelStatus": 201,
+    "nets": {
+      "baseline": "598.1540",
+      "approvedMinus102": "صافي الشخص (المُجمَّع) 496.1540",
+      "editPending": "صافي الشخص (المُجمَّع) 496.1540",
+      "reapprovedMinus80": "صافي الشخص (المُجمَّع) 518.1540",
+      "cancelled": "صافي الشخص (المُجمَّع) 598.1540"
+    }
+  },
+  "audit": {
+    "database": "tajwal_qa_gx_b1r2",
+    "records": [
+      {
+        "alias": "E20",
+        "action": "create",
+        "actor": "QA-GX-QB1-PAYROLL",
+        "beforePresent": false,
+        "afterPresent": true,
+        "reasonPresent": true
+      },
+      {
+        "alias": "E20",
+        "action": "approve",
+        "actor": "QA-GX-QB1-HR",
+        "beforePresent": true,
+        "afterPresent": true,
+        "reasonPresent": true
+      },
+      {
+        "alias": "E20",
+        "action": "update",
+        "actor": "QA-GX-QB1-PAYROLL",
+        "beforePresent": true,
+        "afterPresent": true,
+        "reasonPresent": true
+      },
+      {
+        "alias": "E20",
+        "action": "approve",
+        "actor": "QA-GX-QB1-HR",
+        "beforePresent": true,
+        "afterPresent": true,
+        "reasonPresent": true
+      },
+      {
+        "alias": "E20",
+        "action": "void",
+        "actor": "QA-GX-QB1-HR",
+        "beforePresent": true,
+        "afterPresent": true,
+        "reasonPresent": true
+      },
+      {
+        "alias": "E25",
+        "action": "create",
+        "actor": "QA-GX-QB1-HR",
+        "beforePresent": false,
+        "afterPresent": true,
+        "reasonPresent": true
+      },
+      {
+        "alias": "E25",
+        "action": "approve",
+        "actor": "U-133",
+        "beforePresent": true,
+        "afterPresent": true,
+        "reasonPresent": true
+      }
+    ]
+  },
+  "sqlReadbackArtifact": "sql/1791910780086-gx-b1-r2-p7-complete-lifecycle-audit.txt",
+  "actionsUsed": [
+    "p4.readPayslip",
+    "p7.approveAdjustment",
+    "p7.editComponent",
+    "p7.cancelAdjustment"
+  ],
+  "capturedAt": "2026-10-13T16:59:40.087Z"
+}
