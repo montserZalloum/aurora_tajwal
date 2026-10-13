@@ -1,0 +1,26 @@
+{
+  "actor": "U-104",
+  "action": "a10.createRule expected refusal",
+  "ruleSetId": "01M4NGMJ4P3KRZN2XVHY77G838",
+  "contractCode": "AMCO-2026-07",
+  "inputValue": "[5]",
+  "status": 422,
+  "payload": {
+    "code": "ValidationFailed",
+    "message_ar": "فشل التحقق من صحة القاعدة: المعامل «أيام الأسبوع كعطلات»",
+    "message_en": "rule failed validation: parameters.weekday_as_holiday: parameter \"weekday_as_holiday\" must be of type array; got \"[5]\"",
+    "details": {
+      "fields": [
+        {
+          "path": "parameters.weekday_as_holiday",
+          "code": "invalid_type",
+          "message_en": "parameter \"weekday_as_holiday\" must be of type array; got \"[5]\"",
+          "message_ar": "المعامل «أيام الأسبوع كعطلات» يجب أن يكون من نوع قائمة"
+        }
+      ]
+    },
+    "trace_id": "01M4NGSP43B99MRXAKD6QPTJDN"
+  },
+  "persistedRules": 0,
+  "classification": "product"
+}

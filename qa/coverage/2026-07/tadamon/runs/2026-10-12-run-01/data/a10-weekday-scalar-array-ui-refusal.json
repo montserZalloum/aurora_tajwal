@@ -1,0 +1,20 @@
+{
+  "actor": "U-104",
+  "action": "a10.createRule expected refusal",
+  "ruleSetId": "01M4QF7R82251VWH2ZAJ3K5K90",
+  "site": {
+    "id": "01M4QCH27Y9FZ0R9ZE97NZ34H6",
+    "name": "تضامن"
+  },
+  "inputValue": "[]",
+  "status": 422,
+  "rejectedFields": [
+    {
+      "path": "parameters.weekday_as_holiday",
+      "code": "invalid_type",
+      "message_en": "parameter \"weekday_as_holiday\" must be of type array; got \"[]\""
+    }
+  ],
+  "persistedRules": 0,
+  "classification": "product"
+}

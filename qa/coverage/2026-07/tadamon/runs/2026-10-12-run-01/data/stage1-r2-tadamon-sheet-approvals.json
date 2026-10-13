@@ -1,0 +1,705 @@
+{
+  "database": "tajwal_qa_tadamon_202607_r2",
+  "actors": [
+    "U-121/site supervisor / field preparer",
+    "U-112/department head",
+    "U-133/HR",
+    "qa-tadamon-clientrep/client representative"
+  ],
+  "completedInThisBatch": 30,
+  "failure": null,
+  "outcomes": [
+    {
+      "date": "2026-07-02",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-03",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-04",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-05",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-06",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-07",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-08",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-09",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-10",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-11",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-12",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-13",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-14",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-15",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-16",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-17",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-18",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-19",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-20",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-21",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-22",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-23",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-24",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-25",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-26",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-27",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-28",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-29",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-30",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    },
+    {
+      "date": "2026-07-31",
+      "preparer": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4QCJ243FHH0XNJSDZMEG0S8"
+      },
+      "clientRepresentative": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      }
+    }
+  ],
+  "readback": "approval_instance_state\tcompleted\t31\ndaily_sheet_status\tsupervisor_signed\t31\nlast_approval_actor_decision\tqa-tadamon-clientrep:approve\t31\nlast_approval_actor_decision\tU-112:approve\t31\nlast_approval_actor_decision\tU-121:submit\t31\nlast_approval_actor_decision\tU-133:approve\t31",
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-tadamon/qa/coverage/2026-07/tadamon/runs/2026-10-12-run-01/sql/1791796551972-stage1-r2-all-daily-sheet-approval-readback.txt"
+}

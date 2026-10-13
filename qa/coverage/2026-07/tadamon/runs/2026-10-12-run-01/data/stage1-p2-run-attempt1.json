@@ -1,0 +1,245 @@
+{
+  "database": "tajwal_qa_tadamon_202607",
+  "actor": "U-104/payroll_accountant",
+  "site": "تضامن",
+  "department": "تضامن",
+  "department_id": "01M4QCH35EEMAPAMGME3Q74TCG",
+  "period": "2026-07",
+  "stage": "audit",
+  "action_result": {
+    "actor": "U-104/payroll_accountant",
+    "site": "تضامن",
+    "department": "تضامن",
+    "month": "2026-07",
+    "stage": "audit",
+    "id": "01M4QHZFJ22Z7XK9EPKT5HC6Y6",
+    "status": "محجوب",
+    "halts": [
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "احمد ناصر عمار على9000001M4QDMTFDF7M4ERNMCH6DNNW5",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "اسعد معمر شوقي صالح 9000101M4QDN09RC98Y2HGK153FBD6B",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "بشير خلف الحربي9000201M4QDN5Z1PJJ2TA4C0VRR5PF8",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "جابر عبد الحفيظ عبد القادر9000301M4QDNBNTRJGTEHS1M4GN0MYR",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "جبران ناجي حسين الديفاني9000401M4QDNHC3SNAD1Y3YGA3BKC9H",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "جمعه عبدالحميد حسن سالم9000501M4QDNQ2DJ1VP8CRF5M6SKCES",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "خلدون عبد الرحمن قاسم 9000601M4QDNWSQCC4B00Z43NSBJTM8",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "رجب عبد الحميد سليمان9000701M4QDP2HZ8S32JVR1FV11RS1V",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "رواد بلال حسن أبو ثابت9000801M4QDP8AZX2TD434DZQ257YV4",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "سعد حمد جريذي العمامره9000901M4QDQSZMJDYA7V2EBZVW59YD",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "سعد يحيى محمد علي 9001001M4QDQY4EEX1B64715BY7JNQ6",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "عبدالرحمن فايز الطراونة9001101M4QDR3XAZVBERDNTHNDA05M7",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "عزمي نزلاوي9001201M4QDR802RNM4P01DM4QQK7W1",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "علي راجح محسن9001301M4QDRDSG8VWXNXZZYG1FT8YS",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "رمضان محمد الكردي 9001401M4QDRKGS8ATWX6GBFX371CZP",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "عماد رياض يحيى9001501M4QDRS96HD4Q91B8VNWRF6JP",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "عمار محمد حميد9001601M4QDRZ2JVK77WW24EPK5EC07",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "فايز سلامة على الملطعه9001801M4QDS91Q5MDWJ7B278V74G96",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "قاسم صالح العر 9001901M4QDSD4HWAC5VZWW37TDBQWM",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "قصي محمد عبد الله علي9002001M4QDSJYEKR50XZV1QZ5YS38G",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "كريم عبد الكريم أبو عرار9002101M4QDSRRE09E7B0NBFQKYB7E9",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "مبروك علي الفقيه9002201M4QDSWYR3DYY79M1N1DPQY0Y",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "محمد توفيق سالم السويطي 9002301M4QDT2JPRS2A98BMK0JDE6Y3",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "محمد سالم خليل جودالحق9002401M4QDT6RAZSQS6WAD3KDS0BP7",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "محمد على حسن على9002501M4QDTAYQ3RZHTX61CQDJTAJ1",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "محمد محمود احمد الشلبي 9002601M4QDTGQ2MD6HDDSTMHC5N0G0",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "منصور يحيى صالح العبدي 9002701M4QDTMXZGY3CS8H5DSVKS8MB",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "معتز محمد حسين الكوز9002801M4QDTTPBTRS3TNKDJHJK5GN0",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "نصير حسين هادي9002901M4QDTYW5AFCY63CHGSHB8K2M",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "أسامة عبدالله القيسي 9003001M4QDV4HB4Y9KY0969QAP592C",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "حسام جمال هاشم سليمان9003101M4QDVA875N41QCND0EG2QDKC",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "احمد حسن حسن خليفه 9003201M4QDVFZHHMP4AMREEHSJVK2M",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "محمد مقبل امين9003301M4QDVNRESF2C70D9DXV28173",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "صفوان معمر شوقي 9003401M4QDVVJVTAYFFVP066DJ1VRH",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "الروستر يتجاوز اليوم الاسمي",
+        "rule": "§2.5 · BR-6a",
+        "person": "عبد الكريم سلامة مرعي الشلوح9003501M4QDW1CCWSHHTCN9EBC135WZ",
+        "queue": "بلا عنصر طابور"
+      }
+    ],
+    "response": {
+      "run_id": "01M4QHZFJ22Z7XK9EPKT5HC6Y6",
+      "job_id": "01M4QHZFJ22Z7XK9EPKT5HC6Y6"
+    }
+  },
+  "action_error": null,
+  "persisted_runs": [
+    {
+      "id": "01M4QHZFJ22Z7XK9EPKT5HC6Y6",
+      "version_kind": "audit",
+      "sequence": 1,
+      "status": "halted",
+      "computed_at": "2026-10-12T07:59:32.368054+00:00"
+    }
+  ],
+  "close_or_payment_actions": 0
+}

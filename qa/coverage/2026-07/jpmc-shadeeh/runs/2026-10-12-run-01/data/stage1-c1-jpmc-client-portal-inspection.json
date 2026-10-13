@@ -1,0 +1,79 @@
+{
+  "database": "tajwal_qa_jpmc_202607",
+  "actor": "qa-jpmc-clientrep",
+  "currentPath": "/portal/client-daily?date=2026-07-01",
+  "rows": {
+    "period": "2026-07-01",
+    "kind": "daily",
+    "rows": [
+      {
+        "key": "01M4R95AHX5M94SAQ6FMJ7T84Z",
+        "text": "كشف 01/07/2026 العمال / الساعات: 15 / 155.0 المحطة: ممثل العميل مشرف الموقع ← رئيس القسم ← الموارد البشرية ← ممثل العميل بانتظار منذ ٤ دقيقة اعتماد الكشف إرجاع مع سبب سجل الاعتماد صفوف العاملين — 15",
+        "hasApprove": true,
+        "hasReject": true
+      }
+    ],
+    "count": 1
+  },
+  "filters": [
+    {
+      "text": "Belt JPMC",
+      "selected": null,
+      "rowKey": "01M4R2PRP6WY1881PFJSMCN04R",
+      "attributes": [
+        [
+          "data-testid",
+          "c1-department-option-01M4R2PRP6WY1881PFJSMCN04R"
+        ],
+        [
+          "data-row-key",
+          "01M4R2PRP6WY1881PFJSMCN04R"
+        ],
+        [
+          "class",
+          "flex items-center gap-1 rounded transition whitespace-nowrap px-4 min-h-[44px] text-sm bg-white text-blue-700 font-bold shadow-sm border border-slate-200"
+        ]
+      ],
+      "outerHtml": "<button data-testid=\"c1-department-option-01M4R2PRP6WY1881PFJSMCN04R\" data-row-key=\"01M4R2PRP6WY1881PFJSMCN04R\" class=\"flex items-center gap-1 rounded transition whitespace-nowrap px-4 min-h-[44px] text-sm bg-white text-blue-700 font-bold shadow-sm border border-slate-200\">Belt JPMC</button>"
+    },
+    {
+      "text": "Belt JPMC",
+      "selected": null,
+      "rowKey": "01M4R2PTAAFZ555YG1C3K7YMPV",
+      "attributes": [
+        [
+          "data-testid",
+          "c1-department-option-01M4R2PTAAFZ555YG1C3K7YMPV"
+        ],
+        [
+          "data-row-key",
+          "01M4R2PTAAFZ555YG1C3K7YMPV"
+        ],
+        [
+          "class",
+          "flex items-center gap-1 rounded transition whitespace-nowrap px-4 min-h-[44px] text-sm text-slate-600 hover:text-slate-900 font-semibold"
+        ]
+      ],
+      "outerHtml": "<button data-testid=\"c1-department-option-01M4R2PTAAFZ555YG1C3K7YMPV\" data-row-key=\"01M4R2PTAAFZ555YG1C3K7YMPV\" class=\"flex items-center gap-1 rounded transition whitespace-nowrap px-4 min-h-[44px] text-sm text-slate-600 hover:text-slate-900 font-semibold\">Belt JPMC</button>"
+    }
+  ],
+  "cards": [
+    {
+      "rowKey": "01M4R95AHX5M94SAQ6FMJ7T84Z",
+      "text": "كشف 01/07/2026 العمال / الساعات: 15 / 155.0 المحطة: ممثل العميل مشرف الموقع ← رئيس القسم ← الموارد البشرية ← ممثل العميل بانتظار منذ ٤ دقيقة اعتماد الكشف إرجاع مع سبب سجل الاعتماد صفوف العاملين — 15",
+      "outerHtml": "<section data-testid=\"c1-sheet\" data-row-key=\"01M4R95AHX5M94SAQ6FMJ7T84Z\" class=\"card flex flex-col shrink-0\"><header class=\"flex items-center justify-between gap-2 px-3 py-2 border-b border-slate-200 shrink-0\"><span class=\"flex items-center gap-1.5 text-[11px] font-bold text-slate-700\"><span class=\"flex items-center gap-2\">كشف 01/07/2026 </span></span><span class=\"flex items-center gap-2\"></span></header><div class=\"p-3 flex-1 min-h-0 flex flex-col space-y-3\"><div class=\"flex flex-wrap items-center justify-between gap-2 text-sm\"><span>العمال / الساعات: <strong><span class=\"num\">15</span> / <span class=\"num\">155.0</span></strong></span><span class=\"font-semibold\">المحطة: ممثل العميل</span></div><section data-testid=\"c1-approval-path\" aria-label=\"مسار الاعتماد\" class=\"rounded border border-slate-200 bg-white p-3\"><ol class=\"flex flex-wrap items-center gap-1.5\" aria-label=\"تسلسل محطات الاعتماد\"><li class=\"inline-flex items-center gap-1.5\"><span class=\"inline-flex flex-wrap items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold border-emerald-200 bg-emerald-50 text-emerald-800\"><span>مشرف الموقع</span></span></li><li class=\"inline-flex items-center gap-1.5\"><span class=\"text-slate-300\" aria-hidden=\"true\">←</span><span class=\"inline-flex flex-wrap items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold border-emerald-200 bg-emerald-50 text-emerald-800\"><span>رئيس القسم</span></span></li><li class=\"inline-flex items-center gap-1.5\"><span class=\"text-slate-300\" aria-hidden=\"true\">←</span><span class=\"inline-flex flex-wrap items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold border-emerald-200 bg-emerald-50 text-emerald-800\"><span>الموارد البشرية</span></span></li><li class=\"inline-flex items-center gap-1.5\"><span class=\"text-slate-300\" aria-hidden=\"true\">←</span><span class=\"inline-flex flex-wrap items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold border-blue-300 bg-blue-50 text-blue-900\"><span>ممثل العميل</span><span class=\"inline-flex items-center gap-1 border rounded-full px-2 py-0.5 text-[9px] font-bold whitespace-nowrap bg-amber-100 text-amber-800 border-amber-300\">بانتظار منذ ٤ دقيقة</span></span></li></ol></section><div class=\"flex flex-wrap gap-2\"><button data-testid=\"c1-approve-open\" class=\"inline-flex items-center justify-center gap-1.5 rounded border text-xs transition select-none disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px] px-4 text-sm bg-blue-600 hov"
+    }
+  ],
+  "text": "نطاقك في بوابة العميل\nالأقسام المعروضة هي نطاقك المصرّح به كما يحدّده الخادم.\nصفوف اليوم\n15\nكشوف بانتظارك\n1\nكشوف مؤشّرة\n0\nقابلة للاعتماد\n1\nكشف 01/07/2026\nالعمال / الساعات: 15 / 155.0\nالمحطة: ممثل العميل\nمشرف الموقع\n←\nرئيس القسم\n←\nالموارد البشرية\n←\nممثل العميل\nبانتظار منذ ٤ دقيقة\nاعتماد الكشف\nإرجاع مع سبب\nسجل الاعتماد\nصفوف العاملين — 15",
+  "approvalReadback": [
+    {
+      "date": "2026-07-01",
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "status": "supervisor_signed",
+      "currentStation": "01M4R2ZB1GX39HM6BSB0ZRQ7Y1",
+      "clientLogin": "qa-jpmc-clientrep"
+    }
+  ],
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-jpmc/qa/coverage/2026-07/jpmc-shadeeh/runs/2026-10-12-run-01/sql/1791817110761-stage1-c1-jpmc-client-portal-july01-readback.txt"
+}

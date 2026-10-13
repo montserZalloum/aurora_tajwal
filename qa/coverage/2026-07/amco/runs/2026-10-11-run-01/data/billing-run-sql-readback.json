@@ -1,0 +1,31 @@
+{
+  "database": "tajwal_qa_amco_202607",
+  "run": {
+    "id": "01M4NJBY37B5VVT5JCPG6SZA94",
+    "counts": {
+      "held": 0,
+      "no_rate": 0,
+      "records": 0,
+      "approval_incomplete": 0,
+      "lines_by_hour_class": {},
+      "approval_incomplete_by_reason": {},
+      "approval_no_chain_departments": []
+    },
+    "job_id": "01M4NJBY37B5VVT5JCPG6SZA94",
+    "period": "2026-07",
+    "status": "complete",
+    "trace_id": "01M4NJBY3X61SJJNNPFJ2ZMY81",
+    "scope_ref": "01M4N7WJKKG1N060PNM7GNZ0V2",
+    "created_by": "1c180ed42d873195aa3da1b65a",
+    "scope_kind": "commercial_contract",
+    "started_at": "2026-10-11T13:27:51.1407+00:00",
+    "finished_at": "2026-10-11T13:27:51.1407+00:00",
+    "input_snapshot": "1e6dcb13c8ba265de1fb600b902f0ac1c7223c57d45fe553b2005ac485fa5d0c",
+    "legal_entity_id": "00000000000000000000000000"
+  },
+  "line_count": 0,
+  "lines_by_class": [],
+  "amco_attendance_records": 1265,
+  "current_billing_classifications": 0,
+  "classification_totals": []
+}

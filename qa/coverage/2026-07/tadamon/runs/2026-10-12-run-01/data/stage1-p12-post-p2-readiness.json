@@ -1,0 +1,13 @@
+{
+  "database": "tajwal_qa_tadamon_202607",
+  "alias": "T01",
+  "period": "2026-07",
+  "actor": "U-104/payroll_accountant",
+  "readinessVisible": true,
+  "readinessText": "التسوية بانتظار تجميد نسخة الدفع لا توجد نسخة دفع حديثة لقسائم الشخص المختار. راجع P-2 قبل التسوية.",
+  "assembleControlPresent": true,
+  "settleControlPresent": false,
+  "assembleEnabled": false,
+  "settleEnabled": false,
+  "close_or_payment_actions": 0
+}

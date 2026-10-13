@@ -1,0 +1,29 @@
+{
+  "result": "PASS",
+  "action": "a11.cloneProfile",
+  "database": "tajwal_qa_tadamon_202607_snap_smoke_actions",
+  "actor": "U-104/payroll_accountant",
+  "source": "الفوسفات — شفتات",
+  "response": {
+    "status": 201,
+    "json": {
+      "id": "01M4QBCXAN1EA0J43N6AVNNH1M",
+      "name_ar": "A-11 clone smoke 2026-10-12T06:04:30.194Z",
+      "description": "Shared A-11 keyboard activation smoke; clone remains an inactive site-profile draft.",
+      "rule_set_id": "01M4QBCXANY506WZQ564DF6X2X",
+      "cloned_from_id": "a4d4009368bca08af5d6ad0054",
+      "created_at": "2026-10-12 06:04:31.95467+00"
+    },
+    "url": "http://localhost:4743/api/site-profiles/a4d4009368bca08af5d6ad0054/clone",
+    "method": "POST"
+  },
+  "profileReadback": {
+    "id": "01M4QBCXAN1EA0J43N6AVNNH1M",
+    "name_ar": "A-11 clone smoke 2026-10-12T06:04:30.194Z",
+    "cloned_from_id": "a4d4009368bca08af5d6ad0054",
+    "rule_set_id": "01M4QBCXANY506WZQ564DF6X2X",
+    "rule_set_kind": "site_profile",
+    "rule_set_status": "draft",
+    "rule_count": 26
+  }
+}

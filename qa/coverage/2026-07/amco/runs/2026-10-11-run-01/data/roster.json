@@ -1,0 +1,575 @@
+{
+  "site": "AMCO-HK-SITE",
+  "holidayCheck": {
+    "calendarRows2026": 0,
+    "holidaysInJuly": []
+  },
+  "shifts": [
+    {
+      "code": "AMCO-DAY-8",
+      "start": "09:00",
+      "end": "17:00"
+    },
+    {
+      "code": "AMCO-NIGHT-8",
+      "start": "21:00",
+      "end": "05:00"
+    }
+  ],
+  "cycles": [
+    "AMCO-WEEK-DAY",
+    "AMCO-WEEK-NIGHT"
+  ],
+  "patterns": [
+    {
+      "pattern_code": "AMCO-DAY-2026-07",
+      "cycle_code": "AMCO-WEEK-DAY",
+      "period_start": "2026-07-01",
+      "period_end": "2026-07-31",
+      "work_days": 26,
+      "rest_days": 5,
+      "shift_codes": [
+        "AMCO-DAY-8"
+      ]
+    },
+    {
+      "pattern_code": "AMCO-NIGHT-2026-07",
+      "cycle_code": "AMCO-WEEK-NIGHT",
+      "period_start": "2026-07-01",
+      "period_end": "2026-07-31",
+      "work_days": 26,
+      "rest_days": 5,
+      "shift_codes": [
+        "AMCO-NIGHT-8"
+      ]
+    }
+  ],
+  "assignments": [
+    {
+      "person_id": "01M4N8494T4AS9GJSGQ0A7CAWZ",
+      "assignment_id": "01M4NBKEJ0RY7R516CZ171M1AG",
+      "contract_id": "01M4NBHA030G7GD56WGVT7HKEX",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A01"
+    },
+    {
+      "person_id": "01M4N84DN9N5V28B9AE8E7Y114",
+      "assignment_id": "01M4NBKFCGM48DZEVYPMY4M943",
+      "contract_id": "01M4NBHB6H8YP0SA0TS3C818JF",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-NIGHT",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A02"
+    },
+    {
+      "person_id": "01M4N84J6ZSE0WYWTZF0RNN9Y5",
+      "assignment_id": "01M4NBKG6J31T1A99KX672393W",
+      "contract_id": "01M4NBHCC1H3R9BG22M0NJ2TMA",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A03"
+    },
+    {
+      "person_id": "01M4N84PRR14RHY28PQB07C2DG",
+      "assignment_id": "01M4NBKH14R7RF8RCYQD04J1BF",
+      "contract_id": "01M4NBHDHK09PMJAQ4KRP979WQ",
+      "department_code": "AMCO-D-HK",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A04"
+    },
+    {
+      "person_id": "01M4N84VAQ0GFDDDP2CF3PRAP5",
+      "assignment_id": "01M4NBKHS1SBN32A70D9PGS27Y",
+      "contract_id": "01M4NBHEMF7QVTM7HTAR16SYGR",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A05"
+    },
+    {
+      "person_id": "01M4N84ZTWMBFRHCJ6JHAZQXF9",
+      "assignment_id": "01M4NBKJJJHYEJYYNQF8QD3AM2",
+      "contract_id": "01M4NBHFT1SNZFQHGGDBTPPB5C",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A06"
+    },
+    {
+      "person_id": "01M4N854DMCEYBQZ9KV0M878W9",
+      "assignment_id": "01M4NBKKC5R4Q1Q20JRX5MC9SH",
+      "contract_id": "01M4NBHGZF1MQXT9JPF26SMJTJ",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A07"
+    },
+    {
+      "person_id": "01M4N858WX5CJ5QTKB24X93YEH",
+      "assignment_id": "01M4NBKM6MKSAWC0MFWT5RG4ZR",
+      "contract_id": "01M4NBHJ4ZZH3S4QKNM2CQYK3A",
+      "department_code": "AMCO-D-HK",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A08"
+    },
+    {
+      "person_id": "01M4N85DFPCAGA4AH4X30AC9ZD",
+      "assignment_id": "01M4NBKN188F8KWQ4QS1Q3EPA7",
+      "contract_id": "01M4NBHKAH2ZFJXB2R5FKB5H1V",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A09"
+    },
+    {
+      "person_id": "01M4N85HZ44NDHV6Y6WBCY4X7M",
+      "assignment_id": "01M4NBKNVPPS5EHQXS0M0HCD7S",
+      "contract_id": "01M4NBHMFF9GRBZKDNPP994T6H",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A10"
+    },
+    {
+      "person_id": "01M4N85PEQX1SGNJWH1DKE3X59",
+      "assignment_id": "01M4NBKPMAGANGVNDQACFBDX7D",
+      "contract_id": "01M4NBHNKXVP4QPHSWRDNF5X3N",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A11"
+    },
+    {
+      "person_id": "01M4N85V17TGCDKZ9KM6VKFSNE",
+      "assignment_id": "01M4NBKQF9V98VE1FD99XFCRDB",
+      "contract_id": "01M4NBHPSZVGS77F57J85Q9JHY",
+      "department_code": "AMCO-D-HK",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A12"
+    },
+    {
+      "person_id": "01M4N85ZGKQNS00FX9RNNJ1H8M",
+      "assignment_id": "01M4NBKR9BYYEHQ37J92GFPV6S",
+      "contract_id": "01M4NBHR007RWWTGW1B9C4DC47",
+      "department_code": "AMCO-D-HK",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A13"
+    },
+    {
+      "person_id": "01M4N863ZYX017EB5PWBV1C76D",
+      "assignment_id": "01M4NBKS4D4JDSYMSJWBM0F3RX",
+      "contract_id": "01M4NBHS5ESVGR4QVMZ9W8Z9GA",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A14"
+    },
+    {
+      "person_id": "01M4N868HZ77VPVCGGA9MYP9C3",
+      "assignment_id": "01M4NBKSYZKCFXQRPD6XC9Z541",
+      "contract_id": "01M4NBHTAYTYHWPF678J8K0P8J",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A15"
+    },
+    {
+      "person_id": "01M4N86D43VTQDS5FWWT07KZX8",
+      "assignment_id": "01M4NBKTR3EQRV88B1JZ2NWEPW",
+      "contract_id": "01M4NBHVGGB921EDB2NS305TNE",
+      "department_code": "AMCO-D-HK",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A16"
+    },
+    {
+      "person_id": "01M4N86HMJ08R8QQZFHTSM9K39",
+      "assignment_id": "01M4NBKVJHRQBD4VTA162YC7AG",
+      "contract_id": "01M4NBHWNZGYKMK1M44TMH5HWD",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A17"
+    },
+    {
+      "person_id": "01M4N86P4C3H6K9A9V4G8A802M",
+      "assignment_id": "01M4NBKWCKDWYWX9N3TG10AE28",
+      "contract_id": "01M4NBHXW0K43YQC6RQC9MXGRD",
+      "department_code": "AMCO-D-HK",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A18"
+    },
+    {
+      "person_id": "01M4N86TNPGXC1ZTWF73MCKJB2",
+      "assignment_id": "01M4NBKX7QX1DFVYCBFS0WCYVP",
+      "contract_id": "01M4NBHZ1FVYNSDKQSXJ5EFQXA",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A19"
+    },
+    {
+      "person_id": "01M4N86Z6ZAC3PJSWYK7K9ZY9X",
+      "assignment_id": "01M4NBKY27G4ZJFA5W9429ZKV4",
+      "contract_id": "01M4NBJ06Z4W72XNV0RPJME76Z",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A20"
+    },
+    {
+      "person_id": "01M4N873NV0ZSSZ8BH18QK71HG",
+      "assignment_id": "01M4NBKYWT3P5ZR02TR8AE82SR",
+      "contract_id": "01M4NBJ1CFR2QSAHCHH4C20T90",
+      "department_code": "AMCO-D-HK",
+      "pattern_code": "AMCO-WEEK-NIGHT",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A21"
+    },
+    {
+      "person_id": "01M4N8785MX0HC7RPN6M38EVAN",
+      "assignment_id": "01M4NBKZPWMSFTFCG9ABF5Y73K",
+      "contract_id": "01M4NBJ2JF59NHCZKTT9Q3VA90",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-NIGHT",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A22"
+    },
+    {
+      "person_id": "01M4N87CNCCN9M5NTWG2WM1P4P",
+      "assignment_id": "01M4NBM0GBAGZM2AE8MAHDZXW3",
+      "contract_id": "01M4NBJ3RH92VRC35JTMJGD8ET",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A23"
+    },
+    {
+      "person_id": "01M4N87H6BYK4670XBM5FJ48YY",
+      "assignment_id": "01M4NBM1AYRHAK1PGRZRC1SGBB",
+      "contract_id": "01M4NBJ4SK18FYRW403W2FM1XS",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A24"
+    },
+    {
+      "person_id": "01M4N87NKJ1ME71DZHXTSXRGZ9",
+      "assignment_id": "01M4NBM25GY8HVN7ZG0D1FVDP8",
+      "contract_id": "01M4NBJ5YM6JVAFWE15XP689A9",
+      "department_code": "AMCO-D-HK",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A25"
+    },
+    {
+      "person_id": "01M4N87T53VMXBEC06KNW7VKHB",
+      "assignment_id": "01M4NBM302HEJWFB96VGZTDFM4",
+      "contract_id": "01M4NBJ73VCMRBBC4D3GJ991EP",
+      "department_code": "AMCO-D-HK",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A26"
+    },
+    {
+      "person_id": "01M4N87YPVK5E952PSAM65GTAG",
+      "assignment_id": "01M4NBM3TNM9JYEABXGCDGHZTH",
+      "contract_id": "01M4NBJ89T7ARMZ3N1C18A5C9Z",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A27"
+    },
+    {
+      "person_id": "01M4N8835YQGKPZPG7QSGYQ3FK",
+      "assignment_id": "01M4NBM4MQSJ8QF7Z9BVJ935NS",
+      "contract_id": "01M4NBJ9FYDGESEJRMJQDH06RH",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A28"
+    },
+    {
+      "person_id": "01M4N887Q23DPB36Y51HYBK4F2",
+      "assignment_id": "01M4NBM5FRN0VQM6D53C3H44JR",
+      "contract_id": "01M4NBJANAVDADW14JA1WETQVR",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A29"
+    },
+    {
+      "person_id": "01M4N88C6G7EY3KSRFWMFNN9F9",
+      "assignment_id": "01M4NBM6BK43QPKJR31ZVR3AE1",
+      "contract_id": "01M4NBJBVXZ4FXDBDMPNHPTDGX",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A30"
+    },
+    {
+      "person_id": "01M4N88GS5P8JECJ4B9E2MHBNY",
+      "assignment_id": "01M4NBM76DCA2KRWESP715FGSN",
+      "contract_id": "01M4NBJD2EZDB7YW4WRF8MRK9A",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-NIGHT",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A31"
+    },
+    {
+      "person_id": "01M4N88NB2QZ1PD2K9X2WG17YF",
+      "assignment_id": "01M4NBM80JRVVD9886EV2SXRW7",
+      "contract_id": "01M4NBJE7ZDB5Q5CQKR5NKN0AT",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-NIGHT",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A32"
+    },
+    {
+      "person_id": "01M4N88SW19XT8NSHJZ6VJ1XWD",
+      "assignment_id": "01M4NBM8TF7SNHRNQ9JP496XA2",
+      "contract_id": "01M4NBJFDD52WVTYDM6D6AXR95",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A33"
+    },
+    {
+      "person_id": "01M4N88YEKJA2XRZ3JFRWQVEPE",
+      "assignment_id": "01M4NBM9N1T4EF7F4YRW51ZESE",
+      "contract_id": "01M4NBJGJYXZ9XQZMGZP999WM5",
+      "department_code": "AMCO-D-HK",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A34"
+    },
+    {
+      "person_id": "01M4N892YFQYXXPWZ1FH03S0EY",
+      "assignment_id": "01M4NBMAF3PRCJGCA03XX5AEST",
+      "contract_id": "01M4NBJHRX4S34BZ7XFP3GHR2X",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-NIGHT",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A35"
+    },
+    {
+      "person_id": "01M4N897FKQZH1Q8EKMXGCCVHZ",
+      "assignment_id": "01M4NBMB95AERPNZG4D93F6T6G",
+      "contract_id": "01M4NBJJYV30QHM014DBX529QQ",
+      "department_code": "AMCO-D-SV",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A36"
+    },
+    {
+      "person_id": "01M4N89BZDMAZPG5YK844PJ1BR",
+      "assignment_id": "01M4NBMC361VH8XBMQ58V1TE96",
+      "contract_id": "01M4NBJM4HMQJG2A50S7PQ0VXR",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A37"
+    },
+    {
+      "person_id": "01M4N89GDJDMY1FGEQF0SNGTK9",
+      "assignment_id": "01M4NBMCXQJ3D16NCTMQYX1V5M",
+      "contract_id": "01M4NBJNAE084BNZT7J2BFSNAQ",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A38"
+    },
+    {
+      "person_id": "01M4N89MX4KJ5VQQ63RP5A2WW8",
+      "assignment_id": "01M4NBMDSAYW47BJVAQGHXN850",
+      "contract_id": "01M4NBJPFDHM4NFC77D61K3307",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A39"
+    },
+    {
+      "person_id": "01M4N89SFQ0DA2F7S9FMJ7Y6ST",
+      "assignment_id": "01M4NBMEKDPTWERKK7877XWYRT",
+      "contract_id": "01M4NBJQMEYDFF7QM6WA5GBFGC",
+      "department_code": "AMCO-D-HK",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A40"
+    },
+    {
+      "person_id": "01M4N89Y28TY09JMC25PMAS1HH",
+      "assignment_id": "01M4NBMFDZXTQBJ53WHER2HBJ2",
+      "contract_id": "01M4NBJRSV5GTMT6K4M90VT83J",
+      "department_code": "AMCO-D-HK",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A41"
+    },
+    {
+      "person_id": "01M4N8A2HSA8HY9Q2XFAYMW56C",
+      "assignment_id": "01M4NBMG8G133B2KDT4J3S6D0K",
+      "contract_id": "01M4NBJSYZWX2EWVYQ8ZXHKEH6",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A42"
+    },
+    {
+      "person_id": "01M4N8A72XH3E7Q8ZF73D3SP3J",
+      "assignment_id": "01M4NBMH2P6D9XDQB1J9WT2QCH",
+      "contract_id": "01M4NBJV2V3GC6NYPR99DG7Y1M",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A43"
+    },
+    {
+      "person_id": "01M4N8ABKQ3K48K9CDV9NEZS7E",
+      "assignment_id": "01M4NBMHX39BW1FDS04VRZHWYF",
+      "contract_id": "01M4NBJW8A4T2BA7RJZ9BX3KK4",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A44"
+    },
+    {
+      "person_id": "01M4N8AG6MWK1TYKWH8D02ZA6Q",
+      "assignment_id": "01M4NBMJQSC023337RGPWS8DSC",
+      "contract_id": "01M4NBJXDW91DWKTD05Y3CKG9B",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A45"
+    },
+    {
+      "person_id": "01M4N8AMSAYDK62ZRC879YQT36",
+      "assignment_id": "01M4NBMKK96SFZNN701ZC9MKPX",
+      "contract_id": "01M4NBJYK9YAAJ6QAD679HE7K8",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-NIGHT",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A46"
+    },
+    {
+      "person_id": "01M4N8AS977SB2YZBSM7DH3KGN",
+      "assignment_id": "01M4NBMMDZBGMHJS3W38H6M6BX",
+      "contract_id": "01M4NBJZRAAMRTW10HGPJH5TFJ",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A47"
+    },
+    {
+      "person_id": "01M4N8AXW09NP8B7PQEYNN84BM",
+      "assignment_id": "01M4NBMN8F0KDKX2X9TQAFGSQ6",
+      "contract_id": "01M4NBK0YBREMSTH98MVB0F3GM",
+      "department_code": "AMCO-D-EXP",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A48"
+    },
+    {
+      "person_id": "01M4N8B29ZGYH15SWR7AFEFTSE",
+      "assignment_id": "01M4NBMP2G68MFA4NF1BT89MSD",
+      "contract_id": "01M4NBK23T3FE4XSN09SD452Y4",
+      "department_code": "AMCO-D-HK",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A49"
+    },
+    {
+      "person_id": "01M4N8B6SXJ5NM991PXM4QF1FY",
+      "assignment_id": "01M4NBMPX3Q1TKK991YHRN51SR",
+      "contract_id": "01M4NBK39BEETWSFJYMFGY0R8F",
+      "department_code": "AMCO-D-HK",
+      "pattern_code": "AMCO-WEEK-DAY",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A50"
+    },
+    {
+      "person_id": "01M4N8BB9GQ1AK2PHX7XAHT7TE",
+      "assignment_id": "01M4NBMQQ11FM4NJTDFV02J0M7",
+      "contract_id": "01M4NBK4FAVKP8VW8NKVWCRGZM",
+      "department_code": "AMCO-D-HK",
+      "pattern_code": "AMCO-WEEK-NIGHT",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "alias": "A51"
+    }
+  ],
+  "counts": {
+    "day": 43,
+    "night": 8,
+    "total": 51
+  },
+  "created": {
+    "shifts": [
+      "AMCO-DAY-8",
+      "AMCO-NIGHT-8"
+    ],
+    "cycles": [
+      "AMCO-WEEK-DAY",
+      "AMCO-WEEK-NIGHT"
+    ],
+    "assignments": 51
+  }
+}

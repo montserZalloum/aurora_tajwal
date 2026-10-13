@@ -1,0 +1,66 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { assertGuardedDatabase, loadConfig } from '../../../../../../../tools/e2e/config.js'
+import { readonlyQuery } from '../../../../../../../tools/e2e/sql.js'
+import { HarnessError } from '../../../../../../../tools/e2e/errors.js'
+
+const config = loadConfig()
+assertGuardedDatabase(config)
+if (config.expectedDb !== 'tajwal_qa_cemo_202607' || config.apiPort !== 3590 || config.appPort !== 4763) {
+  throw new HarnessError('CONFIGURATION', 'CEMO queue readback requires the guarded working DB and 3590/4763 stack.')
+}
+const world = JSON.parse(readFileSync(path.join(config.runDir, 'system/world.json'), 'utf8')) as {
+  contracts: Array<{ id: string; contractKey: string; alias: string; contractRole: string; jobTitle: string; payRate: string }>
+  persons: Array<{ id: string; alias: string; jobNumber: string; name: string }>
+}
+const siteId = String(world.contracts[0]?.siteId ?? '')
+if (!siteId) throw new HarnessError('CONFIGURATION', 'Stage-1 world readback has no site ID.')
+const raw = readonlyQuery(`
+  SELECT COALESCE(json_agg(json_build_object(
+    'id',qi.id,'kind',qi.kind,'status',qi.status,'period',qi.period,'subject',COALESCE(p.name_ar,''),
+    'subjectRef',qi.subject_ref,'evidence',qi.evidence,'candidates',qi.candidates,
+    'personId',qi.person_id,'personName',p.name_ar,'jobNumber',p.master_job_number,
+    'siteId',qi.site_id,'departmentId',qi.department_id,
+    'resolutionKind',qi.resolution_kind,'resolutionNote',qi.resolution_note,
+    'resolutionRef',qi.resolution_ref,'createdAt',qi.created_at
+  ) ORDER BY qi.kind,qi.subject_ref->>'entry_date',qi.id),'[]'::json)::text
+  FROM review_queue_item qi
+  LEFT JOIN person p ON p.id=qi.person_id
+  WHERE qi.period IN ('2026-07','2026-09')
+    AND qi.status='open'
+    AND qi.kind IN ('over_16h_person_day','attribution_ambiguous','roster_mismatch','unauthorised_overtime')
+`, { name: 'stage2-cemo-queue-detail-readback', config }).result.trim()
+const items = JSON.parse(raw) as Array<Record<string, unknown> & { personId?: string; subjectRef?: Record<string, unknown>; kind: string }>
+const personById = new Map(world.persons.map(person => [person.id, person]))
+const contractById = new Map(world.contracts.map(contract => [contract.id, contract]))
+const rows = items.map(item => {
+  const person = personById.get(String(item.personId ?? item.subjectRef?.person_id ?? ''))
+  const evidence = item.evidence && typeof item.evidence === 'object' ? item.evidence as Record<string, unknown> : {}
+  const contractId = String(item.subjectRef?.employment_contract_id ?? item.subjectRef?.contract_id ?? evidence.employment_contract_id ?? '')
+  const contract = contractById.get(contractId)
+  return {
+    ...item,
+    alias: person?.alias ?? null,
+    contractId: contractId || null,
+    contractKey: contract?.contractKey ?? null,
+    contractRole: contract?.contractRole ?? null,
+    jobTitle: contract?.jobTitle ?? null,
+    personalHourlyRate: contract?.payRate ?? null,
+    entryDate: String(item.subjectRef?.entry_date ?? item.subjectRef?.date ?? item.period ?? '2026-07'),
+  }
+})
+const byKind = Object.fromEntries([...new Set(rows.map(row => row.kind))].sort().map(kind => [kind, {
+  count: rows.filter(row => row.kind === kind).length,
+  items: rows.filter(row => row.kind === kind),
+}]))
+const report = {
+  database: config.expectedDb,
+  siteId,
+  source: 'Post-import, pre-decision read-only review_queue_item joined to site/person/department and reconciled to stage1 world.json for contract identifiers.',
+  totalOpenItems: rows.length,
+  byKind,
+  items: rows,
+}
+mkdirSync(path.join(config.runDir, 'data'), { recursive: true, mode: 0o700 })
+writeFileSync(path.join(config.runDir, 'data/stage2-cemo-queue-details.json'), `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 })
+process.stdout.write(`${JSON.stringify({ database: report.database, totalOpenItems: report.totalOpenItems, byKind: Object.fromEntries(Object.entries(byKind).map(([kind, value]) => [kind, value.count])) })}\n`)

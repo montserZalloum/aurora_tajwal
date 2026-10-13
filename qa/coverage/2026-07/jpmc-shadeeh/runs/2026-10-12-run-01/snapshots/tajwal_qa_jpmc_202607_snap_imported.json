@@ -1,0 +1,7 @@
+{
+  "snapshot": "tajwal_qa_jpmc_202607_snap_imported",
+  "stage": "imported",
+  "source_database": "tajwal_qa_jpmc_202607",
+  "git_rev": "fcbb4fefaeed4320b91632e3da530264a7f46ed7",
+  "created_at_utc": "2026-10-12T14:00:03.850598+00:00"
+}

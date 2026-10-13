@@ -1,0 +1,1 @@
+[{"id" : "01M4T1MG7XNRZYAQH9ZCQ5KXKB", "jobTitle" : "التشدير", "payRate" : "1.1250", "payRateKind" : "daily", "attendanceType" : "يوميات", "isPrimary" : true, "effectiveFrom" : "2026-07-01", "siteId" : "01M4T0F87N2160BGS7HJHT908X", "departmentId" : "01M4T0F98MD8Y4A56QQR1TNARG"}]

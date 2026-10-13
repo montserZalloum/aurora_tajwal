@@ -1,0 +1,28 @@
+{
+  "database": "tajwal_qa_tadamon_202607_r2",
+  "date": "2026-07-01",
+  "chainBeforeSign": {
+    "chain_count": 1,
+    "station_count": 4,
+    "evidence": "../sql/1791796230470-stage1-r2-first-sheet-chain-before-sign.txt"
+  },
+  "result": "PASS",
+  "approvalInstanceState": "completed",
+  "dailySheetStatus": "supervisor_signed",
+  "approvalActionCount": 4,
+  "actions": [
+    { "actor": "U-121", "role": "site supervisor / preparer", "decision": "submit", "at": "2026-10-12T09:10:32.652333+00:00" },
+    { "actor": "U-112", "role": "department head", "decision": "approve", "at": "2026-10-12T09:10:35.607901+00:00" },
+    { "actor": "U-133", "role": "HR", "decision": "approve", "at": "2026-10-12T09:10:38.206156+00:00" },
+    { "actor": "qa-tadamon-clientrep", "role": "client representative", "decision": "approve", "at": "2026-10-12T09:10:40.454592+00:00" }
+  ],
+  "readback": {
+    "sheetId": "01M4QNZZ46WXBA7QQZ9ETEZJKE",
+    "clientSignedAt": null,
+    "clientSigner": null,
+    "approvalState": "completed",
+    "evidence": "../sql/1791796240735-stage1-r2-first-sheet-approval-readback.txt"
+  },
+  "readbackNote": "The approval_action ledger is the completed four-stage trail. The legacy daily_sheet client signature columns remain null after the C-1 approval, matching the accepted attempt-1 readback; no product defect is inferred from those columns alone.",
+  "harnessNote": "The initial run-script assertion incorrectly expected client_signed_at and client_signer to be populated. It failed after all four actions had completed; the database readback above confirms the chain result."
+}

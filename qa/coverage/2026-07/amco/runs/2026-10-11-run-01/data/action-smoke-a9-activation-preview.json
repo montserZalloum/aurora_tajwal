@@ -1,0 +1,12 @@
+{
+  "actor": "U-140",
+  "action": "a9.previewActivation",
+  "ruleSetId": "01M4NGMJ4P3KRZN2XVHY77G838",
+  "preview": {
+    "ruleSet": "01M4NGMJ4P3KRZN2XVHY77G838",
+    "effectiveFrom": "2026-07-01",
+    "allowed": true,
+    "confirmDisabled": false,
+    "message": "سيُعاد احتساب: تموز ٢٠٢٦"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "actor": "U-140",
+  "action": "a9.previewActivation",
+  "ruleSetId": "01M4QB4X51TN7F7FV88R9ZWAFP",
+  "preview": {
+    "ruleSet": "01M4QB4X51TN7F7FV88R9ZWAFP",
+    "effectiveFrom": "2026-07-01",
+    "allowed": true,
+    "confirmDisabled": false,
+    "message": "لا توجد أشهر مفتوحة عليها سجلات حضور لإعادة احتسابها من هذا التاريخ"
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "database": "tajwal_qa_tadamon_202607",
+  "actor": "U-112/department head",
+  "nextOwner": "U-133/HR",
+  "approval": {
+    "status": 200,
+    "json": {
+      "subject": {
+        "kind": "daily_sheet",
+        "ref": "01M4QGRR7QE4X6M0ZGDT1RCTNN",
+        "status": "at_station",
+        "current_station_id": "01M4QCJ2423V66R1ZA60AJ1Q16"
+      },
+      "moved_to_station": {
+        "id": "01M4QCJ2423V66R1ZA60AJ1Q16",
+        "legal_entity_id": "00000000000000000000000000",
+        "chain_id": "01M4QCJ240NCBHM0EQ5M08T7WX",
+        "sequence": 3,
+        "role_id": "233c6eb6a6c4ed4e60c980ba30",
+        "is_external": false,
+        "allows_dual": false,
+        "rotating": false,
+        "turnaround_sla_hours": 24,
+        "escalates_to_role_id": null,
+        "station_kind": "hr",
+        "holds_subject": true,
+        "required": true,
+        "gates": [
+          "payroll",
+          "invoice"
+        ]
+      },
+      "dual_progress": null
+    },
+    "url": "http://localhost:4743/api/approvals/01M4QCJ242RF1JP7AKJ4CTFQTY/act",
+    "method": "POST"
+  },
+  "nextInbox": {
+    "returned": [],
+    "pending": [
+      {
+        "client": "شركة مناجم الفوسفات الأردنية",
+        "site": "تضامن",
+        "department": "تضامن",
+        "date": "01/07/2026",
+        "workers": "34 / 340.0",
+        "submitted": "سامي العبادي",
+        "station": "الموارد البشرية",
+        "waiting": "٠ دقيقة",
+        "flags": "—",
+        "delegate": "—",
+        "open": "عرض الكشف"
+      }
+    ],
+    "returnedCount": 0,
+    "pendingCount": 1
+  },
+  "readback": "2026-07-01\tsupervisor_signed\tat_station\tالموارد البشرية\tU-121\tsubmit\n2026-07-01\tsupervisor_signed\tat_station\tالموارد البشرية\tU-112\tapprove",
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-tadamon/qa/coverage/2026-07/tadamon/runs/2026-10-12-run-01/sql/1791790917720-stage1-dept-head-first-sheet-readback.txt"
+}

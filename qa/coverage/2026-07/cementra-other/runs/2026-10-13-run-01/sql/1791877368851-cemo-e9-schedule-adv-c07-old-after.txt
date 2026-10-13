@@ -1,0 +1,1 @@
+[{"amount" : "100.0000", "due_period" : "2026-07", "sequence" : 1}, {"amount" : "100.0000", "due_period" : "2026-08", "sequence" : 2}, {"amount" : "25.0000", "due_period" : "2026-09", "sequence" : 3}]

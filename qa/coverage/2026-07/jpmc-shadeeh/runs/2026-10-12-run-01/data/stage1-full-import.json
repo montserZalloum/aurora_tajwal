@@ -1,0 +1,99 @@
+{
+  "fileName": "JPMC-SHADEEH-2026-07-SYNTHETIC.xlsx",
+  "expectedEventRows": 1462,
+  "accepted": true,
+  "preview": {
+    "fileName": "JPMC-SHADEEH-2026-07-SYNTHETIC.xlsx",
+    "templateName": "BioTime export — نظامي · XLSX",
+    "deviceSerial": "JPMC-SHADEEH-SYNTH-01",
+    "httpStatus": 200,
+    "previewId": "01M4R6F5G95AA1W7NWA2GYYKK2",
+    "summary": {
+      "rows": 1462,
+      "valid": 1462,
+      "invalid": 0,
+      "canConfirm": true,
+      "errors": []
+    },
+    "visiblePreviewRows": 10,
+    "duplicateWarning": false,
+    "duplicateOfBatchId": null
+  },
+  "confirmation": {
+    "httpStatus": 200,
+    "result": "accepted",
+    "batchId": "01M4R6F5RFMBZ7QNR4XC8CQEJ7",
+    "batchStatus": "completed",
+    "sourceFileName": "JPMC-SHADEEH-2026-07-SYNTHETIC.xlsx",
+    "rowCount": 1462,
+    "insertedCount": 1340,
+    "quarantinedCount": 1340,
+    "visibleAfterConfirm": true
+  },
+  "cleaning": {
+    "sourceFileName": "JPMC-SHADEEH-2026-07-SYNTHETIC.xlsx",
+    "batchId": "01M4R6F5RFMBZ7QNR4XC8CQEJ7",
+    "status": "completed",
+    "totals": {
+      "parsed_rows": 1462,
+      "physical_rows": 1518,
+      "rows_rejected": 0,
+      "punch_events_inserted": 1340,
+      "punch_events_already_present": 122,
+      "kept": 1340,
+      "duplicates_collapsed": 0,
+      "noise_punches_discarded": 0,
+      "noise_pairs_discarded": 0,
+      "pairs_created": 670,
+      "unpaired_punches_queued": 0,
+      "orphan_outs_queued": 0,
+      "over_20h_spans_flagged": 6,
+      "punch_state_breaches_monitored": 0,
+      "filo_night_repairs": 0,
+      "punches_quarantined": 1340,
+      "foreign_candidates": 0,
+      "department_string_mismatches": 0,
+      "parse_warnings": 0
+    },
+    "ruleGroups": [
+      {
+        "rule": "over_20h_span",
+        "action": "flagged",
+        "actionCount": 1,
+        "punchCount": 12
+      }
+    ],
+    "visibleTiles": {
+      "تكرارات مطوية": "تكرارات مطوية\n0",
+      "أزواج ضوضاء مستبعدة": "أزواج ضوضاء مستبعدة\n0",
+      "بصمات موجودة مسبقاً": "بصمات موجودة مسبقاً\n122",
+      "أزواج مكوَّنة": "أزواج مكوَّنة\n670",
+      "بصمات غير مقترنة (طابور)": "بصمات غير مقترنة (طابور)\n0",
+      "خروج يتيم (طابور)": "خروج يتيم (طابور)\n0",
+      "بصمات محجوزة": "بصمات محجوزة\n1,340",
+      "شفتات ليلية أُعيد اقترانها (FILO)": "شفتات ليلية أُعيد اقترانها (FILO)\n0"
+    },
+    "quarantineRowsVisible": 1340,
+    "downloadControlVisible": true,
+    "classificationStatusText": "التصنيف: لم يُطلب بعد"
+  },
+  "batchReadback": {
+    "id": "01M4R6F5RFMBZ7QNR4XC8CQEJ7",
+    "status": "completed",
+    "row_count": 1462,
+    "inserted_count": 1340,
+    "quarantined_count": 1340,
+    "source_file_name": "JPMC-SHADEEH-2026-07-SYNTHETIC.xlsx",
+    "device_serial": "JPMC-SHADEEH-SYNTH-01",
+    "unique_events_for_device": 1462
+  },
+  "existingBatch": null,
+  "twoPersonBatch": {
+    "id": "01M4R6EXJ4A04EWFTTJM453D76",
+    "status": "completed",
+    "row_count": 122,
+    "inserted_count": 122,
+    "quarantined_count": 122,
+    "source_file_name": "JPMC-SHADEEH-2026-07-SYNTHETIC-2p.xlsx"
+  }
+}

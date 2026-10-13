@@ -1,0 +1,1 @@
+{"assignmentCount" : "1", "assignmentId" : "01M4T25CH0PFKEEB6RJB5XQRVY", "patternId" : "07352BB1947F3D6445E98FA6D0", "patternCode" : "CEMO-KK-DAY-2026-07", "periodKind" : "cycle", "validFrom" : "2026-07-01"}

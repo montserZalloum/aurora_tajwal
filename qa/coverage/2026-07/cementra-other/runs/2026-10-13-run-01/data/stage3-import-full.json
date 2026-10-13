@@ -1,0 +1,101 @@
+{
+  "database": "tajwal_qa_cemo_202607",
+  "actor": "U-140/project_manager",
+  "fileName": "CEMENTRA-OTHER-2026-07-SYNTHETIC.xlsx",
+  "expectedEvents": 650,
+  "fixtureSelfCheckPassed": true,
+  "preflight": {
+    "database": "tajwal_qa_cemo_202607",
+    "site": "سمنترا — الأقسام الأخرى",
+    "twoPersonBatch": {
+      "id": "01M4TEDPYA1SANXKQWWNQXNN02",
+      "status": "completed",
+      "rowCount": 158
+    },
+    "fullBatchCount": 0,
+    "deviceEventCount": 158,
+    "devicePairCount": 79
+  },
+  "preview": {
+    "fileName": "CEMENTRA-OTHER-2026-07-SYNTHETIC.xlsx",
+    "templateName": "BioTime export — نظامي · XLSX",
+    "deviceSerial": "CEMO-OTHER-SYNTH-01",
+    "httpStatus": 200,
+    "previewId": "01M4TEERTA2HYW3G60SK78CYBA",
+    "summary": {
+      "rows": 650,
+      "valid": 650,
+      "invalid": 0,
+      "canConfirm": true,
+      "errors": []
+    },
+    "visiblePreviewRows": 10,
+    "duplicateWarning": false,
+    "duplicateOfBatchId": null
+  },
+  "confirmation": {
+    "httpStatus": 200,
+    "result": "accepted",
+    "batchId": "01M4TEES1F22Z79D6NN2FXEAW3",
+    "batchStatus": "completed",
+    "sourceFileName": "CEMENTRA-OTHER-2026-07-SYNTHETIC.xlsx",
+    "rowCount": 650,
+    "insertedCount": 492,
+    "quarantinedCount": 0,
+    "visibleAfterConfirm": true
+  },
+  "cleaning": {
+    "sourceFileName": "CEMENTRA-OTHER-2026-07-SYNTHETIC.xlsx",
+    "batchId": "01M4TEES1F22Z79D6NN2FXEAW3",
+    "status": "completed",
+    "totals": {
+      "parsed_rows": 650,
+      "physical_rows": 680,
+      "rows_rejected": 0,
+      "punch_events_inserted": 492,
+      "punch_events_already_present": 158,
+      "kept": 492,
+      "duplicates_collapsed": 0,
+      "noise_punches_discarded": 0,
+      "noise_pairs_discarded": 0,
+      "pairs_created": 246,
+      "unpaired_punches_queued": 0,
+      "orphan_outs_queued": 0,
+      "over_20h_spans_flagged": 0,
+      "punch_state_breaches_monitored": 0,
+      "filo_night_repairs": 0,
+      "punches_quarantined": 0,
+      "foreign_candidates": 0,
+      "department_string_mismatches": 0,
+      "parse_warnings": 0
+    },
+    "ruleGroups": [],
+    "visibleTiles": {
+      "تكرارات مطوية": "تكرارات مطوية\n0",
+      "أزواج ضوضاء مستبعدة": "أزواج ضوضاء مستبعدة\n0",
+      "بصمات موجودة مسبقاً": "بصمات موجودة مسبقاً\n158",
+      "أزواج مكوَّنة": "أزواج مكوَّنة\n246",
+      "بصمات غير مقترنة (طابور)": "بصمات غير مقترنة (طابور)\n0",
+      "خروج يتيم (طابور)": "خروج يتيم (طابور)\n0",
+      "بصمات محجوزة": "بصمات محجوزة\n0",
+      "شفتات ليلية أُعيد اقترانها (FILO)": "شفتات ليلية أُعيد اقترانها (FILO)\n0"
+    },
+    "quarantineRowsVisible": 0,
+    "downloadControlVisible": true,
+    "classificationStatusText": "التصنيف: مكتمل"
+  },
+  "batchReadback": {
+    "id": "01M4TEES1F22Z79D6NN2FXEAW3",
+    "status": "completed",
+    "rowCount": 650,
+    "insertedCount": 492,
+    "quarantinedCount": 0,
+    "sourceFileName": "CEMENTRA-OTHER-2026-07-SYNTHETIC.xlsx",
+    "deviceSerial": "CEMO-OTHER-SYNTH-01",
+    "siteName": "سمنترا — الأقسام الأخرى",
+    "eventRowsInBatch": 492,
+    "uniqueDeviceEvents": 650,
+    "activePairs": 325
+  },
+  "note": "The 158 two-person event rows were imported first; the full-file batch reports its own newly inserted event rows separately from all unique device events."
+}

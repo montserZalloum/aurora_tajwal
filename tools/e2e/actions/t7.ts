@@ -16,7 +16,41 @@ function apiResponse(page: ActionPage, suffix: string, predicate: (url: URL) => 
   return page.waitForResponse(r => r.request().method() === 'GET' && new URL(r.url()).pathname.endsWith(suffix) && predicate(new URL(r.url())), { timeout: 30000 })
 }
 
+async function resolveSiteOption(page: ActionPage, input: { siteId?: string; siteName?: string }, opts: ActionOptions): Promise<string> {
+  const select = page.getByTestId('t7-site-filter')
+  await select.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+  const findMatches = () => select.locator('option').evaluateAll((nodes, target) => {
+    const options = nodes.map(node => ({
+      value: (node as HTMLOptionElement).value,
+      text: (node.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    }))
+    if (target.siteId) return options.filter(option => option.value === target.siteId)
+    return target.siteName ? options.filter(option => option.text.includes(target.siteName!)) : []
+  }, { siteId: input.siteId, siteName: input.siteName })
+  let matches = await findMatches()
+  if (!matches.length) {
+    try {
+      await page.waitForFunction(({ siteId, siteName }) => [...document.querySelectorAll('[data-testid="t7-site-filter"] option')]
+        .some(option => siteId ? (option as HTMLOptionElement).value === siteId : !!siteName && option.textContent?.includes(siteName)),
+      { siteId: input.siteId, siteName: input.siteName }, { timeout: opts.config?.timeoutMs ?? 15_000 })
+    } catch (cause) {
+      throw new HarnessError('SELECTOR_NOT_FOUND', `T-7 site ${input.siteName ?? input.siteId} absent`, { cause })
+    }
+    matches = await findMatches()
+  }
+  if (matches.length !== 1) {
+    throw new HarnessError(matches.length ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `T-7 site ${input.siteName ?? input.siteId} matched ${matches.length} options.`)
+  }
+  return matches[0]!.value
+}
+
 type QueueListResponse = { rows?: QueueItem[]; kinds?: unknown[]; total_row_count?: number }
+type QueueOverviewResponse = {
+  rows?: QueueItem[]
+  kinds?: Array<{ kind: string; open_count?: number; overdue_count?: number; detector_shipped?: boolean; [key: string]: unknown }>
+  total_row_count?: number
+  totals?: { open?: number; overdue?: number; deferred?: number; escalated?: number; blocks_close?: number; unassigned?: number }
+}
 const itemResponses = new WeakMap<ActionPage, Map<string, QueueItem>>()
 
 function rememberItemResponse(page: ActionPage, id: string, response: QueueItem): void {
@@ -56,32 +90,90 @@ async function collectQueuePages(
   return { rows, kinds, site }
 }
 
-export async function listQueueByKind(page: ActionPage, input: { kind: string; siteName?: string }, opts: ActionOptions = {}): Promise<{ rows: QueueItem[]; kinds: unknown[]; site: string | null }> {
+/** Read the T-7 no-kind overview. The response includes the all-kind rail and the
+ * current unfiltered item page/totals. The screen auto-selects the first rail entry
+ * after the initial no-kind response; that automatic selection is not an explicit
+ * kind selection and must not be reported as selectedList. */
+export async function readQueueOverview(
+  page: ActionPage,
+  input: { siteId?: string; siteName?: string } = {},
+  opts: ActionOptions = {},
+): Promise<{
+  kinds: NonNullable<QueueOverviewResponse['kinds']>
+  uiKinds: Array<{ kind: string; label: string }>
+  rows: QueueItem[]
+  total_row_count: number
+  totals: NonNullable<QueueOverviewResponse['totals']>
+  requestKind: string | null
+  selectedKind: string | null
+  listScope: 'overview-only' | 'selected-kind'
+  selectedList: { kind: string; rows: QueueItem[]; totalRowCount: number } | null
+  site: string | null
+}> {
+  return evidence(page, opts, 'T-7 queue overview', async () => {
+    const unfilteredResponse = apiResponse(page, '/review-queue', url => !url.searchParams.has('kind') && !url.searchParams.has('site'))
+    await gotoScreen(page, 'T-7', {}, { config: opts.config })
+    const first = await unfilteredResponse
+    if (first.status() !== 200) throw new ProductError('API_NON_2XX', `T-7 overview HTTP ${first.status()}`)
+    const initial = await first.json() as QueueOverviewResponse
+    await page.getByTestId('t7-site-filter').waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    await page.getByTestId('t7-kind').first().waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+
+    let site: string | null = null
+    let response = first
+    let result = initial
+    if (input.siteId || input.siteName) {
+      const option = await resolveSiteOption(page, input, opts)
+      site = option
+      const filteredResponse = apiResponse(page, '/review-queue', url => url.searchParams.get('site') === option)
+      const select = page.getByTestId('t7-site-filter')
+      await select.selectOption(option)
+      response = await filteredResponse
+      if (response.status() !== 200) throw new ProductError('API_NON_2XX', `T-7 site overview HTTP ${response.status()}`)
+      result = await response.json() as QueueOverviewResponse
+    }
+
+    const kinds = result.kinds ?? initial.kinds ?? []
+    const uiKinds = await page.getByTestId('t7-kind').evaluateAll(nodes => nodes.map(node => ({
+      kind: (node as HTMLElement).dataset.rowKey ?? '',
+      label: (node as HTMLElement).innerText.replace(/\s+/g, ' ').trim(),
+    })))
+    // Preserve the exact response page. The T-7 screen auto-selects the first rail
+    // entry after the initial answer, so a site refresh can carry that implicit kind
+    // in its URL; expose it as requestKind without calling it an explicit selection.
+    const selectedKind = null
+    const rows = result.rows ?? []
+    const totalRowCount = result.total_row_count ?? rows.length
+    const requestKind = new URL(response.url()).searchParams.get('kind')
+    return {
+      kinds,
+      uiKinds,
+      rows,
+      total_row_count: totalRowCount,
+      totals: result.totals ?? {},
+      requestKind,
+      selectedKind,
+      listScope: selectedKind ? 'selected-kind' : 'overview-only',
+      selectedList: selectedKind ? { kind: selectedKind, rows, totalRowCount } : null,
+      site,
+    }
+  })
+}
+
+export async function listQueueByKind(page: ActionPage, input: { kind: string; siteId?: string; siteName?: string }, opts: ActionOptions = {}): Promise<{ rows: QueueItem[]; kinds: unknown[]; site: string | null }> {
   return evidence(page, opts, `T-7 list ${input.kind}`, async () => {
     await gotoScreen(page, 'T-7', {}, { config: opts.config })
     await page.getByTestId('t7-kind').first().waitFor({ state: 'visible', timeout: 30_000 })
     await page.waitForFunction(kind => [...document.querySelectorAll('[data-testid="t7-kind"]')]
       .some(element => element.getAttribute('data-row-key') === kind), input.kind, { timeout: 30_000 })
     let site: string | null = null
-    if (input.siteName) {
+    if (input.siteId || input.siteName) {
       const select = page.getByTestId('t7-site-filter')
       await select.waitFor({ state: 'visible' })
-      const option = await select.locator('option').evaluateAll((nodes, target) => {
-        const match = nodes.find(node => node.textContent?.trim() === target)
-        return match?.getAttribute('value') ?? null
-      }, input.siteName)
-      if (!option) {
-        await page.waitForFunction(siteName => [...document.querySelectorAll('[data-testid="t7-site-filter"] option')]
-          .some(item => item.textContent?.trim() === siteName), input.siteName)
-      }
-      const resolvedOption = option ?? await select.locator('option').evaluateAll((nodes, target) => {
-        const match = nodes.find(node => node.textContent?.trim() === target)
-        return match?.getAttribute('value') ?? null
-      }, input.siteName)
-      if (!resolvedOption) throw new HarnessError('SELECTOR_NOT_FOUND', `T-7 site ${input.siteName} absent`)
-      site = resolvedOption
-      const p = apiResponse(page, '/review-queue', u => u.searchParams.get('site') === resolvedOption)
-      await select.selectOption(resolvedOption)
+      const siteOption = await resolveSiteOption(page, input, opts)
+      site = siteOption
+      const p = apiResponse(page, '/review-queue', u => u.searchParams.get('site') === siteOption)
+      await select.selectOption(siteOption)
       await p
     }
     const rail = page.getByTestId('t7-kind').and(page.locator(`[data-row-key="${input.kind}"]`))
@@ -188,9 +280,12 @@ async function openDeepLinkedItemOnPage(page: ActionPage, id: string, opts: Acti
   const panel = page.locator(`[data-testid="t7-detail"][data-item-id="${id}"]`)
   try {
     await panel.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
-    await page.getByTestId('t7-resolve').first().waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    await Promise.any([
+      page.getByTestId('t7-resolve').first().waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 }),
+      page.getByTestId('t7-assigned-contract-confirm').waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 }),
+    ])
   } catch (cause) {
-    throw new HarnessError('TIMEOUT', `T-7 deep-linked item ${id} detail and resolution controls did not load.`, { cause })
+    throw new HarnessError('TIMEOUT', `T-7 deep-linked item ${id} detail and decision controls did not load.`, { cause })
   }
   const response = await responsePromise
   if (response.status() !== 200) {
@@ -213,6 +308,41 @@ export async function readResolutionControls(page: ActionPage, _input: Record<st
   return evidence(page, opts, 'T-7 resolution controls', async () =>
     (await page.getByTestId('t7-resolve').allTextContents()).map((label) => label.replace(/\s+/g, ' ').trim()),
   )
+}
+
+/** Assigns one explicitly selected active contract to an attribution-ambiguous person-day. */
+export async function assignAttributionCandidate(
+  page: ActionPage,
+  input: { itemId: string; contractLabel: string },
+  opts: ActionOptions = {},
+): Promise<{ status: number; itemId: string; contractId: string; contractLabel: string; json: unknown }> {
+  return evidence(page, opts, 'T-7 assign attribution candidate', async () => {
+    const detail = await openDeepLinkedItemOnPage(page, input.itemId, opts)
+    if (detail.id !== input.itemId || detail.kind !== 'attribution_ambiguous') {
+      throw new HarnessError('CONFIGURATION', `T-7 item ${input.itemId} is not an attribution_ambiguous item.`)
+    }
+    const candidates = Array.isArray(detail.contract_candidates)
+      ? detail.contract_candidates as Array<{ employment_contract_id?: string; label_ar?: string }>
+      : []
+    const matches = candidates.filter((candidate) => candidate.label_ar === input.contractLabel && candidate.employment_contract_id)
+    if (matches.length !== 1) {
+      throw new HarnessError(matches.length ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND',
+        `T-7 contract label ${input.contractLabel} matched ${matches.length} active candidates for ${input.itemId}.`)
+    }
+    const selected = matches[0]!
+    const contractId = selected.employment_contract_id!
+    const candidateIndex = candidates.findIndex((candidate) => candidate.employment_contract_id === contractId)
+    const picker = page.getByTestId('t7-contract-candidate')
+    await picker.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    await picker.selectOption(String(candidateIndex))
+    if (await picker.inputValue() !== String(candidateIndex)) {
+      throw new HarnessError('UI_FEEDBACK_MISMATCH', `T-7 did not select the candidate ${input.contractLabel}.`)
+    }
+    const result = await clickAndWaitForApi(page.getByTestId('t7-assigned-contract-confirm'), {
+      page, method: 'POST', urlPattern: /\/review-queue\/[^/]+\/resolve$/,
+    })
+    return { status: result.status, itemId: input.itemId, contractId, contractLabel: input.contractLabel, json: result.json }
+  })
 }
 
 export async function decideMidnightPh(page: ActionPage, input: { source: 'overtime_first' | 'basic_first'; reasonCode: string }, opts: ActionOptions = {}): Promise<{ status: number; json: unknown }> {

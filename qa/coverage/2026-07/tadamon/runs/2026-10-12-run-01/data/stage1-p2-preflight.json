@@ -1,0 +1,15 @@
+{
+  "database": "tajwal_qa_tadamon_202607",
+  "target": {
+    "department_id": "01M4QCH35EEMAPAMGME3Q74TCG",
+    "department_name": "تضامن",
+    "site_id": "01M4QCH27Y9FZ0R9ZE97NZ34H6",
+    "site_name": "تضامن"
+  },
+  "period": null,
+  "july_runs": [],
+  "july_payslips": 0,
+  "attendance_records": 1005,
+  "daily_sheets_approved": 31,
+  "tax_brackets": 6
+}

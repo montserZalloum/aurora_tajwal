@@ -1,0 +1,107 @@
+{
+  "database": "tajwal_qa_cemo_202607",
+  "item": "01M4T737M6PA056ZNM723Z0XJ9",
+  "kind": "roster_mismatch",
+  "alias": "C12",
+  "period": "2026-07",
+  "actor": "U-112/department head; owning T-7 resolution role",
+  "action": {
+    "status": 201,
+    "json": {
+      "item": {
+        "id": "01M4T737M6PA056ZNM723Z0XJ9",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "roster_mismatch",
+        "severity": "normal",
+        "subject_ref": {
+          "period": "2026-07",
+          "employment_contract_id": "01M4T1372S1J1TJRKJXG6E9Z8K"
+        },
+        "subject": "موظف سمنترا C12 · 90011 · 2026-07 · الراجحي-اقسام",
+        "subject_key": "6eeb4f088efacc658a37cabdba493760",
+        "evidence": {
+          "actual_seconds": 0,
+          "roster_seconds": 748800,
+          "declared_seconds": null,
+          "tolerance_seconds": 86400,
+          "deviation_vs_roster": -748800,
+          "deviation_vs_declared": null
+        },
+        "candidates": null,
+        "site_id": "01M4T0F87N2160BGS7HJHT908X",
+        "site_name_ar": "سمنترا — الأقسام الأخرى",
+        "department_id": "01M4T0F98MD8Y4A56QQR1TNARG",
+        "department_name_ar": "الراجحي-اقسام",
+        "person_id": "01M4T0NS64JWRNH9GQFKPZ09B4",
+        "person_name_ar": "موظف سمنترا C12",
+        "job_no": "90011",
+        "entry_date_label": null,
+        "import_batch_id": null,
+        "detected_at": "2026-10-13T08:47:03.811Z",
+        "aged_since": "2026-10-13T08:47:03.811Z",
+        "due_at": "2026-10-15T08:47:03.811Z",
+        "age": {
+          "seconds": 2476
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4T32R3QFJJNWAG0GSVRJHTT",
+        "status": "resolved",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": "acknowledged",
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": "bd8c445f67c908a3a050612b93",
+        "resolved_by_name_ar": null,
+        "resolved_at": "2026-10-13T09:28:20.738Z",
+        "reason_code_id": null,
+        "created_at": "2026-10-13T08:47:03.811Z",
+        "updated_at": "2026-10-13T09:28:20.738Z",
+        "period_closed": false
+      },
+      "audit_event_id": "01M4T9ETG9FZ65KK8GS4XMV6QH"
+    }
+  },
+  "before": {
+    "id": "01M4T737M6PA056ZNM723Z0XJ9",
+    "kind": "roster_mismatch",
+    "period": "2026-07",
+    "status": "open",
+    "evidence": {
+      "actual_seconds": 0,
+      "roster_seconds": 748800,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -748800,
+      "deviation_vs_declared": null
+    }
+  },
+  "after": {
+    "id": "01M4T737M6PA056ZNM723Z0XJ9",
+    "kind": "roster_mismatch",
+    "period": "2026-07",
+    "status": "resolved",
+    "resolutionKind": "acknowledged",
+    "resolutionRef": null,
+    "resolutionNote": null,
+    "resolvedBy": "U-112",
+    "evidence": {
+      "actual_seconds": 0,
+      "roster_seconds": 748800,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -748800,
+      "deviation_vs_declared": null
+    }
+  },
+  "cause": "C12 single contract (input)",
+  "classification": "our_input",
+  "source": "C12 has one E-3 contract after the source-inconsistency second-row refusal. Current attendance_record readback attributes Jul 23 4h and Jul 27 8h to C12 primary at 1.125 JOD/h; the paired Jul 27 evening segment is 16:00–00:00 and remains on that sole contract. This July month-level mismatch was acknowledged per the orchestrator instruction. T-7 has no resolution-note field, so the cause is preserved in this run record."
+}

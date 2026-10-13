@@ -1,0 +1,52 @@
+{
+  "actor": "U-152",
+  "target": "U-140",
+  "role": "project_manager",
+  "created": 6,
+  "expected": [
+    "legal_entity|00000000000000000000000000",
+    "site|01M4N7WK7ZQV1ZYK53F05RJKHW",
+    "department|01M4N7WM2V0DKW8N7N0VANWFVK",
+    "department|01M4N7WMWB2D5H71KDXVF97SPV",
+    "department|01M4N7WPFFQQVY4ZYHYW15J6N7",
+    "department|01M4N7WNNZJZ1XKB679TJSJ9FS"
+  ],
+  "readback": [
+    {
+      "scope_kind": "department",
+      "scope_ref": "01M4N7WM2V0DKW8N7N0VANWFVK",
+      "valid_from": "2026-07-01",
+      "valid_to": null
+    },
+    {
+      "scope_kind": "department",
+      "scope_ref": "01M4N7WMWB2D5H71KDXVF97SPV",
+      "valid_from": "2026-07-01",
+      "valid_to": null
+    },
+    {
+      "scope_kind": "department",
+      "scope_ref": "01M4N7WNNZJZ1XKB679TJSJ9FS",
+      "valid_from": "2026-07-01",
+      "valid_to": null
+    },
+    {
+      "scope_kind": "department",
+      "scope_ref": "01M4N7WPFFQQVY4ZYHYW15J6N7",
+      "valid_from": "2026-07-01",
+      "valid_to": null
+    },
+    {
+      "scope_kind": "legal_entity",
+      "scope_ref": "00000000000000000000000000",
+      "valid_from": "2026-07-01",
+      "valid_to": null
+    },
+    {
+      "scope_kind": "site",
+      "scope_ref": "01M4N7WK7ZQV1ZYK53F05RJKHW",
+      "valid_from": "2026-07-01",
+      "valid_to": null
+    }
+  ]
+}

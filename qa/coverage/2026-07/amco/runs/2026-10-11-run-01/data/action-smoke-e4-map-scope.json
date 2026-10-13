@@ -1,0 +1,13 @@
+{
+  "buildCommit": "1edb58dafa29bcbbebea9e5001f1f5ffb290e24b",
+  "database": "tajwal_qa_amco_202607",
+  "actorRole": "HR",
+  "token": "e4-map-scope",
+  "status": "PASS",
+  "result": {
+    "openSightingCount": 2,
+    "siteScopeDefault": true,
+    "deviceScopeOption": "هذا الجهاز فقط (استثناء)",
+    "deviceScopeExplicit": true
+  }
+}

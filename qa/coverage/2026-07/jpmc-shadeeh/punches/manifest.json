@@ -1,0 +1,142 @@
+{
+  "client": "jpmc-shadeeh",
+  "period": "2026-07",
+  "business_timezone": "Asia/Amman",
+  "source_workbook": "docs/files-sent-from-them/JPMC & Shadeeh Salary_7_2026.xlsx",
+  "source_reference_json": "qa/coverage/2026-07/jpmc-shadeeh/reference/employees.json",
+  "source_sheet": "SALARY F:AJ daily grid",
+  "source_employee_count": 27,
+  "source_person_day_count": 837,
+  "start_table": {
+    "day-8h": {
+      "start": "06:00",
+      "end": "14:00",
+      "break": "00:00",
+      "paid_hours": "8",
+      "basis": "Synthetic standard shift aligned to SALARY pattern workdays; punch OUT extends by the recorded hours, including workbook OT/rest work."
+    }
+  },
+  "pattern_shift_codes": {
+    "M": "day-8h",
+    "K": "day-8h",
+    "M1": "day-8h",
+    "M2": "day-8h",
+    "M3": "day-8h",
+    "M4": "day-8h",
+    "M5": "day-8h"
+  },
+  "shift_code_by_alias": {
+    "J01": "day-8h",
+    "J02": "day-8h",
+    "J03": "day-8h",
+    "J04": "day-8h",
+    "J05": "day-8h",
+    "J06": "day-8h",
+    "J07": "day-8h",
+    "J08": "day-8h",
+    "J09": "day-8h",
+    "J10": "day-8h",
+    "J11": "day-8h",
+    "J12": "day-8h",
+    "J13": "day-8h",
+    "J14": "day-8h",
+    "J15": "day-8h",
+    "J16": "day-8h",
+    "J17": "day-8h",
+    "J18": "day-8h",
+    "J19": "day-8h",
+    "J20": "day-8h",
+    "J21": "day-8h",
+    "J22": "day-8h",
+    "J23": "day-8h",
+    "J24": "day-8h",
+    "J25": "day-8h",
+    "J26": "day-8h",
+    "J27": "day-8h"
+  },
+  "alias_to_synthetic_badge": {
+    "J01": "JPMC-SHADEEH-J01",
+    "J02": "JPMC-SHADEEH-J02",
+    "J03": "JPMC-SHADEEH-J03",
+    "J04": "JPMC-SHADEEH-J04",
+    "J05": "JPMC-SHADEEH-J05",
+    "J06": "JPMC-SHADEEH-J06",
+    "J07": "JPMC-SHADEEH-J07",
+    "J08": "JPMC-SHADEEH-J08",
+    "J09": "JPMC-SHADEEH-J09",
+    "J10": "JPMC-SHADEEH-J10",
+    "J11": "JPMC-SHADEEH-J11",
+    "J12": "JPMC-SHADEEH-J12",
+    "J13": "JPMC-SHADEEH-J13",
+    "J14": "JPMC-SHADEEH-J14",
+    "J15": "JPMC-SHADEEH-J15",
+    "J16": "JPMC-SHADEEH-J16",
+    "J17": "JPMC-SHADEEH-J17",
+    "J18": "JPMC-SHADEEH-J18",
+    "J19": "JPMC-SHADEEH-J19",
+    "J20": "JPMC-SHADEEH-J20",
+    "J21": "JPMC-SHADEEH-J21",
+    "J22": "JPMC-SHADEEH-J22",
+    "J23": "JPMC-SHADEEH-J23",
+    "J24": "JPMC-SHADEEH-J24",
+    "J25": "JPMC-SHADEEH-J25",
+    "J26": "JPMC-SHADEEH-J26",
+    "J27": "JPMC-SHADEEH-J27"
+  },
+  "synthetic_badge_rule": "JPMC-SHADEEH-<alias> is generated from the coverage alias; no real badge is copied.",
+  "bio_time_layout": {
+    "title_row": "Transaction",
+    "worksheet_title": "JPMC Shadeeh Synthetic",
+    "date_window": "2026-07-01 through the first day of the next month 23:59:59, matching the declared window convention",
+    "employee_header": "Employee: <alias> [<synthetic badge>] Position: [] Department: Belt JPMC[1]",
+    "columns": [
+      "Date",
+      "Time",
+      "Punch State",
+      "Mask",
+      "Temperature",
+      "Work Code",
+      "Work Code Alias",
+      "Serial Number",
+      "Device Name",
+      "Data Sources"
+    ],
+    "punch_states": [
+      "Check In",
+      "Check Out"
+    ]
+  },
+  "generator_git_revision": "fcbb4fefaeed4320b91632e3da530264a7f46ed7",
+  "generator_source_sha256": "f495fb16f78fce32c052ff9ac2d90962e4e1ac52602d8b5b4144ad2a7e3412bb",
+  "generator_worktree_dirty_at_generation": true,
+  "outputs": {
+    "JPMC-SHADEEH-2026-07-SYNTHETIC.xlsx": {
+      "sheet": "JPMC Shadeeh Synthetic",
+      "physical_rows": 1518,
+      "event_count": 1462,
+      "self_test": {
+        "file": "JPMC-SHADEEH-2026-07-SYNTHETIC.xlsx",
+        "employees_checked": 27,
+        "employee_days_checked": 837,
+        "nonzero_days_with_pair": 731,
+        "zero_days_without_punches": 106,
+        "span_mismatches": [],
+        "passed": true
+      }
+    },
+    "JPMC-SHADEEH-2026-07-SYNTHETIC-2p.xlsx": {
+      "sheet": "JPMC Shadeeh Synthetic",
+      "physical_rows": 128,
+      "event_count": 122,
+      "self_test": {
+        "file": "JPMC-SHADEEH-2026-07-SYNTHETIC-2p.xlsx",
+        "employees_checked": 2,
+        "employee_days_checked": 62,
+        "nonzero_days_with_pair": 61,
+        "zero_days_without_punches": 1,
+        "span_mismatches": [],
+        "passed": true
+      }
+    }
+  }
+}

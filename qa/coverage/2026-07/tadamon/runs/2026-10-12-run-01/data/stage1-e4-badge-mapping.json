@@ -1,0 +1,678 @@
+{
+  "deviceSerial": "TADAMON-SYNTH-01",
+  "sightingCount": 35,
+  "mappedBefore": 0,
+  "openBefore": 35,
+  "mappedThisPass": 35,
+  "mappedTotal": 35,
+  "openAfter": 0,
+  "mappings": [
+    {
+      "alias": "T01",
+      "sightingId": "01M4QN9MVC0BC9TENYJ8F7RV5Z",
+      "rawBadge": "TADAMON-T01",
+      "punchCount": 62,
+      "jobNumber": "90000",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T02",
+      "sightingId": "01M4QN9MVCQF47NV3EJH7CBF5B",
+      "rawBadge": "TADAMON-T02",
+      "punchCount": 52,
+      "jobNumber": "90001",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T03",
+      "sightingId": "01M4QN9X9D2ZX1KE7XZQ6A4P01",
+      "rawBadge": "TADAMON-T03",
+      "punchCount": 52,
+      "jobNumber": "90002",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T04",
+      "sightingId": "01M4QN9X9DS2E02BDW6YES7JA3",
+      "rawBadge": "TADAMON-T04",
+      "punchCount": 62,
+      "jobNumber": "90003",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T05",
+      "sightingId": "01M4QN9X9DMPB8AMFEG5AG5D4W",
+      "rawBadge": "TADAMON-T05",
+      "punchCount": 62,
+      "jobNumber": "90004",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T06",
+      "sightingId": "01M4QN9X9DFNEB5T7ZMZ2YN1VN",
+      "rawBadge": "TADAMON-T06",
+      "punchCount": 62,
+      "jobNumber": "90005",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T07",
+      "sightingId": "01M4QN9X9DA5JP0DHMVD4S6WG7",
+      "rawBadge": "TADAMON-T07",
+      "punchCount": 52,
+      "jobNumber": "90006",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T08",
+      "sightingId": "01M4QN9X9DFF4SY9RR5KKBNMEW",
+      "rawBadge": "TADAMON-T08",
+      "punchCount": 62,
+      "jobNumber": "90007",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T09",
+      "sightingId": "01M4QN9X9DKW1KH4DHNGPE0S0J",
+      "rawBadge": "TADAMON-T09",
+      "punchCount": 52,
+      "jobNumber": "90008",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T10",
+      "sightingId": "01M4QN9X9DX4P4GS2R7KQ02RQA",
+      "rawBadge": "TADAMON-T10",
+      "punchCount": 52,
+      "jobNumber": "90009",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T11",
+      "sightingId": "01M4QN9X9DVTKTEKNY41TG2MCE",
+      "rawBadge": "TADAMON-T11",
+      "punchCount": 62,
+      "jobNumber": "90010",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T12",
+      "sightingId": "01M4QN9X9DDZ8GX4Z21BPTJ5Z3",
+      "rawBadge": "TADAMON-T12",
+      "punchCount": 52,
+      "jobNumber": "90011",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T14",
+      "sightingId": "01M4QN9X9ECXJK62AEGQY44Q0J",
+      "rawBadge": "TADAMON-T14",
+      "punchCount": 62,
+      "jobNumber": "90013",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T15",
+      "sightingId": "01M4QN9X9EVVW0PFAE0KNREYB7",
+      "rawBadge": "TADAMON-T15",
+      "punchCount": 62,
+      "jobNumber": "90014",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T16",
+      "sightingId": "01M4QN9X9E4N2SEHBJVDPDFZ0T",
+      "rawBadge": "TADAMON-T16",
+      "punchCount": 62,
+      "jobNumber": "90015",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T17",
+      "sightingId": "01M4QN9X9E9AGH904ZMCG75A9T",
+      "rawBadge": "TADAMON-T17",
+      "punchCount": 62,
+      "jobNumber": "90016",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T18",
+      "sightingId": "01M4QN9X9EB9J31DDXBCZTKDQ3",
+      "rawBadge": "TADAMON-T18",
+      "punchCount": 42,
+      "jobNumber": "90017",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T19",
+      "sightingId": "01M4QN9X9E5JQPCQKB3JS1EVS6",
+      "rawBadge": "TADAMON-T19",
+      "punchCount": 52,
+      "jobNumber": "90018",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T20",
+      "sightingId": "01M4QN9X9E672MRMW13D5DFCZP",
+      "rawBadge": "TADAMON-T20",
+      "punchCount": 62,
+      "jobNumber": "90019",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T21",
+      "sightingId": "01M4QN9X9EAFQE4THDTF8C00A3",
+      "rawBadge": "TADAMON-T21",
+      "punchCount": 62,
+      "jobNumber": "90020",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T22",
+      "sightingId": "01M4QN9X9E74KEN2ZPJE6RJCV8",
+      "rawBadge": "TADAMON-T22",
+      "punchCount": 52,
+      "jobNumber": "90021",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T23",
+      "sightingId": "01M4QN9X9EYEE1VGDXJYZKVHR1",
+      "rawBadge": "TADAMON-T23",
+      "punchCount": 62,
+      "jobNumber": "90022",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T24",
+      "sightingId": "01M4QN9X9E7FWEJ1ZE1017VFH2",
+      "rawBadge": "TADAMON-T24",
+      "punchCount": 52,
+      "jobNumber": "90023",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T25",
+      "sightingId": "01M4QN9X9EXP662RG32Y7PPCKV",
+      "rawBadge": "TADAMON-T25",
+      "punchCount": 52,
+      "jobNumber": "90024",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T26",
+      "sightingId": "01M4QN9X9EBSE4B3BWP7P981A3",
+      "rawBadge": "TADAMON-T26",
+      "punchCount": 62,
+      "jobNumber": "90025",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T27",
+      "sightingId": "01M4QN9X9E9JM2V830QZ5FKMCC",
+      "rawBadge": "TADAMON-T27",
+      "punchCount": 52,
+      "jobNumber": "90026",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T28",
+      "sightingId": "01M4QN9X9E79BZPX4552X28MY3",
+      "rawBadge": "TADAMON-T28",
+      "punchCount": 62,
+      "jobNumber": "90027",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T29",
+      "sightingId": "01M4QN9X9EK2S4YRJY1P5TVBZT",
+      "rawBadge": "TADAMON-T29",
+      "punchCount": 52,
+      "jobNumber": "90028",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T30",
+      "sightingId": "01M4QN9X9E4FAFK6RZ2KZ5EYYB",
+      "rawBadge": "TADAMON-T30",
+      "punchCount": 62,
+      "jobNumber": "90029",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T31",
+      "sightingId": "01M4QN9X9EWPWJWMABFMXAH0KN",
+      "rawBadge": "TADAMON-T31",
+      "punchCount": 52,
+      "jobNumber": "90030",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T32",
+      "sightingId": "01M4QN9X9E3VTAB1QYN18QR6PM",
+      "rawBadge": "TADAMON-T32",
+      "punchCount": 62,
+      "jobNumber": "90031",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T33",
+      "sightingId": "01M4QN9X9ECE4W3X79T6AA8HDJ",
+      "rawBadge": "TADAMON-T33",
+      "punchCount": 62,
+      "jobNumber": "90032",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T34",
+      "sightingId": "01M4QN9X9E3ERQG6JKP3AWXJSS",
+      "rawBadge": "TADAMON-T34",
+      "punchCount": 62,
+      "jobNumber": "90033",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T35",
+      "sightingId": "01M4QN9X9E98PTMVCP7F339F6Y",
+      "rawBadge": "TADAMON-T35",
+      "punchCount": 62,
+      "jobNumber": "90034",
+      "status": "mapped",
+      "scope": "site"
+    },
+    {
+      "alias": "T36",
+      "sightingId": "01M4QN9X9ERT8ZNVSBYQNBA2N8",
+      "rawBadge": "TADAMON-T36",
+      "punchCount": 52,
+      "jobNumber": "90035",
+      "status": "mapped",
+      "scope": "site"
+    }
+  ],
+  "databaseReadback": [
+    {
+      "person_name": "احمد ناصر عمار على",
+      "job_number": "90000",
+      "raw_badge": "TADAMON-T01",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCJ3ZJ90AVW5AJ4M7FCQXD",
+      "alias": "T01"
+    },
+    {
+      "person_name": "اسعد معمر شوقي صالح ",
+      "job_number": "90001",
+      "raw_badge": "TADAMON-T02",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 52,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCJ8HDG9WSA1CEVPKPKG47",
+      "alias": "T02"
+    },
+    {
+      "person_name": "بشير خلف الحربي",
+      "job_number": "90002",
+      "raw_badge": "TADAMON-T03",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 52,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCJCZHBWB3VN3QQN0VV66D",
+      "alias": "T03"
+    },
+    {
+      "person_name": "جابر عبد الحفيظ عبد القادر",
+      "job_number": "90003",
+      "raw_badge": "TADAMON-T04",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCJHDXHEJ5GA4A7TZ1MSZE",
+      "alias": "T04"
+    },
+    {
+      "person_name": "جبران ناجي حسين الديفاني",
+      "job_number": "90004",
+      "raw_badge": "TADAMON-T05",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCJP0DHT1YG8M5JXR2A0CN",
+      "alias": "T05"
+    },
+    {
+      "person_name": "جمعه عبدالحميد حسن سالم",
+      "job_number": "90005",
+      "raw_badge": "TADAMON-T06",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCJTHV7SXANQEXSHGDST57",
+      "alias": "T06"
+    },
+    {
+      "person_name": "خلدون عبد الرحمن قاسم ",
+      "job_number": "90006",
+      "raw_badge": "TADAMON-T07",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 52,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCJZ2KYS5JWNVPME0GWZRQ",
+      "alias": "T07"
+    },
+    {
+      "person_name": "رجب عبد الحميد سليمان",
+      "job_number": "90007",
+      "raw_badge": "TADAMON-T08",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCK3M9Q4KGRJKRJC2KA7NC",
+      "alias": "T08"
+    },
+    {
+      "person_name": "رواد بلال حسن أبو ثابت",
+      "job_number": "90008",
+      "raw_badge": "TADAMON-T09",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 52,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCK87C7GJ6PDQCKQVMEE2K",
+      "alias": "T09"
+    },
+    {
+      "person_name": "سعد حمد جريذي العمامره",
+      "job_number": "90009",
+      "raw_badge": "TADAMON-T10",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 52,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCKCP6RM02E5Y10EBBNCFV",
+      "alias": "T10"
+    },
+    {
+      "person_name": "سعد يحيى محمد علي ",
+      "job_number": "90010",
+      "raw_badge": "TADAMON-T11",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCKH7W6837G5HF9DVK8471",
+      "alias": "T11"
+    },
+    {
+      "person_name": "عبدالرحمن فايز الطراونة",
+      "job_number": "90011",
+      "raw_badge": "TADAMON-T12",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 52,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCKNVKM3FPJMHMQYS9G2YE",
+      "alias": "T12"
+    },
+    {
+      "person_name": "علي راجح محسن",
+      "job_number": "90013",
+      "raw_badge": "TADAMON-T14",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCKYYACVYEB4D89MKPEJH7",
+      "alias": "T14"
+    },
+    {
+      "person_name": "رمضان محمد الكردي ",
+      "job_number": "90014",
+      "raw_badge": "TADAMON-T15",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCM3G716N84Z88CVDBBY6N",
+      "alias": "T15"
+    },
+    {
+      "person_name": "عماد رياض يحيى",
+      "job_number": "90015",
+      "raw_badge": "TADAMON-T16",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCM82451YP34M1FGWSV1Z5",
+      "alias": "T16"
+    },
+    {
+      "person_name": "عمار محمد حميد",
+      "job_number": "90016",
+      "raw_badge": "TADAMON-T17",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCMCGR78Z4SX4THV3H1PAA",
+      "alias": "T17"
+    },
+    {
+      "person_name": "عودة يوسف الذنيبات",
+      "job_number": "90017",
+      "raw_badge": "TADAMON-T18",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 42,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCMH1SJYXGY1T91B9MADJV",
+      "alias": "T18"
+    },
+    {
+      "person_name": "فايز سلامة على الملطعه",
+      "job_number": "90018",
+      "raw_badge": "TADAMON-T19",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 52,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCMNK53SSFQM6X55Z7JJR3",
+      "alias": "T19"
+    },
+    {
+      "person_name": "قاسم صالح العر ",
+      "job_number": "90019",
+      "raw_badge": "TADAMON-T20",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCMT38XNCT2A2DZ30BYQS0",
+      "alias": "T20"
+    },
+    {
+      "person_name": "قصي محمد عبد الله علي",
+      "job_number": "90020",
+      "raw_badge": "TADAMON-T21",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCMYMDM59N4V4ZX4TWNR7Y",
+      "alias": "T21"
+    },
+    {
+      "person_name": "كريم عبد الكريم أبو عرار",
+      "job_number": "90021",
+      "raw_badge": "TADAMON-T22",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 52,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCN373QZT72TE7MJ3J4SHR",
+      "alias": "T22"
+    },
+    {
+      "person_name": "مبروك علي الفقيه",
+      "job_number": "90022",
+      "raw_badge": "TADAMON-T23",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCN7MXJCNGMVMY9QQ7BR9P",
+      "alias": "T23"
+    },
+    {
+      "person_name": "محمد توفيق سالم السويطي ",
+      "job_number": "90023",
+      "raw_badge": "TADAMON-T24",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 52,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCNC70T4Z6170XT0C6CMQ7",
+      "alias": "T24"
+    },
+    {
+      "person_name": "محمد سالم خليل جودالحق",
+      "job_number": "90024",
+      "raw_badge": "TADAMON-T25",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 52,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCNGRTKQAYT13ZSWSG499K",
+      "alias": "T25"
+    },
+    {
+      "person_name": "محمد على حسن على",
+      "job_number": "90025",
+      "raw_badge": "TADAMON-T26",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCNN8BCDT2009ZPB3TD95C",
+      "alias": "T26"
+    },
+    {
+      "person_name": "محمد محمود احمد الشلبي ",
+      "job_number": "90026",
+      "raw_badge": "TADAMON-T27",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 52,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCNSSR9AN3EYNMNHDX87NJ",
+      "alias": "T27"
+    },
+    {
+      "person_name": "منصور يحيى صالح العبدي ",
+      "job_number": "90027",
+      "raw_badge": "TADAMON-T28",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCNYB9JWAVYEBCJ7JQASDW",
+      "alias": "T28"
+    },
+    {
+      "person_name": "معتز محمد حسين الكوز",
+      "job_number": "90028",
+      "raw_badge": "TADAMON-T29",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 52,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCP2VWDH03XTXC7AHRAP4J",
+      "alias": "T29"
+    },
+    {
+      "person_name": "نصير حسين هادي",
+      "job_number": "90029",
+      "raw_badge": "TADAMON-T30",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCP7CJPQRW8CMNN5RFXNXC",
+      "alias": "T30"
+    },
+    {
+      "person_name": "أسامة عبدالله القيسي ",
+      "job_number": "90030",
+      "raw_badge": "TADAMON-T31",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 52,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCPBXDP9AS4871BG9TCGAP",
+      "alias": "T31"
+    },
+    {
+      "person_name": "حسام جمال هاشم سليمان",
+      "job_number": "90031",
+      "raw_badge": "TADAMON-T32",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCPGEZKWFYJGKKA1KVT14B",
+      "alias": "T32"
+    },
+    {
+      "person_name": "احمد حسن حسن خليفه ",
+      "job_number": "90032",
+      "raw_badge": "TADAMON-T33",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCPMV9P8830ENPW1EBAH6T",
+      "alias": "T33"
+    },
+    {
+      "person_name": "محمد مقبل امين",
+      "job_number": "90033",
+      "raw_badge": "TADAMON-T34",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCPSCJF9EHP3VP4KF4P11E",
+      "alias": "T34"
+    },
+    {
+      "person_name": "صفوان معمر شوقي ",
+      "job_number": "90034",
+      "raw_badge": "TADAMON-T35",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 62,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCPXYJE3MNXHJ192W35GT2",
+      "alias": "T35"
+    },
+    {
+      "person_name": "عبد الكريم سلامة مرعي الشلوح",
+      "job_number": "90035",
+      "raw_badge": "TADAMON-T36",
+      "device_serial": "TADAMON-SYNTH-01",
+      "punch_count": 52,
+      "status": "mapped",
+      "resolved_person_id": "01M4QCQ2F41GQNYRS2PGCFYSXA",
+      "alias": "T36"
+    }
+  ]
+}

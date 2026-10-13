@@ -1,0 +1,270 @@
+{
+  "database": "tajwal_qa_cemo_202607",
+  "batch": {
+    "id": "01M4T3CSW5MW1NSTS59S1HEPSE",
+    "label": "CEMO-OTHER-JUL26-ADV",
+    "as_of": "2026-07-01",
+    "source": "customer",
+    "status": "posted"
+  },
+  "advance_plans": [
+    {
+      "alias": "C01",
+      "balance": "current",
+      "source_ref": "ADV-C01-CURRENT",
+      "voucher_no": "CEMO-ADV-C01-CURRENT",
+      "channel": "bank",
+      "principal": "100.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-07",
+          "amount": "100.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "C06",
+      "balance": "current",
+      "source_ref": "ADV-C06-CURRENT",
+      "voucher_no": "CEMO-ADV-C06-CURRENT",
+      "channel": "bank",
+      "principal": "50.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-07",
+          "amount": "50.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "C06",
+      "balance": "old",
+      "source_ref": "ADV-C06-OLD",
+      "voucher_no": "CEMO-ADV-C06-OLD",
+      "channel": "bank",
+      "principal": "225.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-07",
+          "amount": "100.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 2,
+          "due_period": "2026-08",
+          "amount": "100.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 3,
+          "due_period": "2026-09",
+          "amount": "25.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "C07",
+      "balance": "current",
+      "source_ref": "ADV-C07-CURRENT",
+      "voucher_no": "CEMO-ADV-C07-CURRENT",
+      "channel": "bank",
+      "principal": "300.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-07",
+          "amount": "300.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "C07",
+      "balance": "old",
+      "source_ref": "ADV-C07-OLD",
+      "voucher_no": "CEMO-ADV-C07-OLD",
+      "channel": "bank",
+      "principal": "225.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-07",
+          "amount": "100.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 2,
+          "due_period": "2026-08",
+          "amount": "100.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 3,
+          "due_period": "2026-09",
+          "amount": "25.0000",
+          "state": "scheduled"
+        }
+      ]
+    }
+  ],
+  "hire_date_plans": [
+    {
+      "alias": "C01",
+      "source_ref": "CEMO-HIRE-C01",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "C06",
+      "source_ref": "CEMO-HIRE-C06",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "C07",
+      "source_ref": "CEMO-HIRE-C07",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    }
+  ],
+  "controls": [
+    {
+      "key": "advances_outstanding_total",
+      "value": "900.0000",
+      "status": "match"
+    },
+    {
+      "key": "advances_total",
+      "value": "900.0000",
+      "status": "match"
+    },
+    {
+      "key": "advances_withheld_total",
+      "value": "0.0000",
+      "status": "match"
+    },
+    {
+      "key": "hire_date_verified_count",
+      "value": "3.0000",
+      "status": "match"
+    },
+    {
+      "key": "in_flight_transfer_count",
+      "value": "0.0000",
+      "status": "match"
+    },
+    {
+      "key": "open_review_item_count",
+      "value": "0.0000",
+      "status": "match"
+    },
+    {
+      "key": "persons_in_batch_count",
+      "value": "3.0000",
+      "status": "match"
+    },
+    {
+      "key": "ss_registered_wage_total",
+      "value": "0.0000",
+      "status": "match"
+    },
+    {
+      "key": "suspense_held_total",
+      "value": "0.0000",
+      "status": "match"
+    },
+    {
+      "key": "withheld_unvouchered_total",
+      "value": "0.0000",
+      "status": "match"
+    }
+  ],
+  "actorFlow": {
+    "createPlans": "U-133 / HR",
+    "verifyAndReconcileAndPost": "U-104 / payroll accountant"
+  },
+  "convention": {
+    "hireDate": "2026-01-01 is the exact labelled E-2 placeholder; actual client dates remain unconfirmed.",
+    "currentAndOldBalances": "C06 current 50 and old principal 225 are separate plans; C07 current 300 and old principal 225 are separate plans.",
+    "installments": "Current plans have one July installment matching their amount. Each old 225 JOD plan is scheduled as July 100, August 100, September 25.",
+    "advanceReferences": "CEMO-ADV-* is a QA source marker, not an external voucher.",
+    "controlTotals": "QA-derived from the explicit CONVENTION ADV and SALARY inputs; not an independent customer control total."
+  },
+  "inputPlans": [
+    {
+      "alias": "C01",
+      "balance": "current",
+      "jobNumber": "90000",
+      "sourceRef": "ADV-C01-CURRENT",
+      "voucherNo": "CEMO-ADV-C01-CURRENT",
+      "principal": "100.0000",
+      "amounts": [
+        "100.0000"
+      ],
+      "source": "BL28 (current balance and July installment)"
+    },
+    {
+      "alias": "C06",
+      "balance": "current",
+      "jobNumber": "90005",
+      "sourceRef": "ADV-C06-CURRENT",
+      "voucherNo": "CEMO-ADV-C06-CURRENT",
+      "principal": "50.0000",
+      "amounts": [
+        "50.0000"
+      ],
+      "source": "BL41 (current balance and July installment)"
+    },
+    {
+      "alias": "C07",
+      "balance": "current",
+      "jobNumber": "90006",
+      "sourceRef": "ADV-C07-CURRENT",
+      "voucherNo": "CEMO-ADV-C07-CURRENT",
+      "principal": "300.0000",
+      "amounts": [
+        "300.0000"
+      ],
+      "source": "BL35 (current balance and July installment)"
+    },
+    {
+      "alias": "C06",
+      "balance": "old",
+      "jobNumber": "90005",
+      "sourceRef": "ADV-C06-OLD",
+      "voucherNo": "CEMO-ADV-C06-OLD",
+      "principal": "225.0000",
+      "amounts": [
+        "100.0000",
+        "100.0000",
+        "25.0000"
+      ],
+      "source": "BM34 (July installment 100) + BQ34 (old principal 125)"
+    },
+    {
+      "alias": "C07",
+      "balance": "old",
+      "jobNumber": "90006",
+      "sourceRef": "ADV-C07-OLD",
+      "voucherNo": "CEMO-ADV-C07-OLD",
+      "principal": "225.0000",
+      "amounts": [
+        "100.0000",
+        "100.0000",
+        "25.0000"
+      ],
+      "source": "BM35 (July installment 100) + BQ35 (old principal 125)"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+{"patternId" : "01M4T1P606B1806B07SNJ55Q3D", "code" : "CEMO-KK-DAY-2026-07", "start" : "2026-07-01", "end" : "2026-07-31", "cycleId" : "01M4T1P53EFZWFHJF9RKF75SDR", "days" : 31, "workDays" : 26, "restDays" : 5, "workSeconds" : 748800, "wrongShiftDays" : 0, "fridayWorkDays" : 0, "restWithShift" : 0}

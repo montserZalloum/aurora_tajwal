@@ -1,0 +1,3403 @@
+{
+  "expectedSheets": 87,
+  "completedThroughUi": 87,
+  "pending": 0,
+  "databaseRows": 87,
+  "clientApprovedReadback": 87,
+  "firstBlocker": null,
+  "readback": [
+    {
+      "date": "2026-07-01",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:17:51.973+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:17:51.972859+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:17:54.231708+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:17:56.293378+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:17:57.593504+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:17:57.593504+00:00"
+    },
+    {
+      "date": "2026-07-01",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:18:00.546+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:18:00.545721+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:18:02.529054+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:18:04.511341+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:18:05.942426+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:18:05.942426+00:00"
+    },
+    {
+      "date": "2026-07-01",
+      "department_code": "AMCO-D-SV",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:20:46.925+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:20:46.924918+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:20:49.021809+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:20:51.003678+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:20:52.43047+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:20:52.43047+00:00"
+    },
+    {
+      "date": "2026-07-02",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:20:55.953+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:20:55.95294+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:20:58.036753+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:21:00.053972+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:21:01.498843+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:21:01.498843+00:00"
+    },
+    {
+      "date": "2026-07-02",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:21:05.243+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:21:05.24211+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:21:07.284227+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:21:09.269046+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:21:10.679348+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:21:10.679348+00:00"
+    },
+    {
+      "date": "2026-07-02",
+      "department_code": "AMCO-D-SV",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:21:14.154+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:21:14.153342+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:21:16.088745+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:21:18.118811+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:21:19.547223+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:21:19.547223+00:00"
+    },
+    {
+      "date": "2026-07-03",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:21:22.953+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:21:22.953117+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:21:24.88277+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:21:26.901081+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:21:28.230555+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:21:28.230555+00:00"
+    },
+    {
+      "date": "2026-07-03",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:21:31.858+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:21:31.857852+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:21:33.900249+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:21:35.916133+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:21:37.347521+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:21:37.347521+00:00"
+    },
+    {
+      "date": "2026-07-04",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:21:40.906+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:21:40.905446+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:21:42.949357+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:21:44.970825+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:21:46.296052+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:21:46.296052+00:00"
+    },
+    {
+      "date": "2026-07-04",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:21:49.975+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:21:49.975377+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:21:52.035711+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:21:53.95003+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:21:55.359976+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:21:55.359976+00:00"
+    },
+    {
+      "date": "2026-07-04",
+      "department_code": "AMCO-D-SV",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:21:58.783+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:21:58.782056+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:22:00.782195+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:22:02.781853+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:22:04.180504+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:22:04.180504+00:00"
+    },
+    {
+      "date": "2026-07-05",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:22:07.554+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:22:07.552584+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:22:09.499341+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:22:11.418405+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:22:12.859396+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:22:12.859396+00:00"
+    },
+    {
+      "date": "2026-07-05",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:22:16.524+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:22:16.522686+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:22:18.563701+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:22:20.58467+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:22:22.026688+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:22:22.026688+00:00"
+    },
+    {
+      "date": "2026-07-05",
+      "department_code": "AMCO-D-SV",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:22:25.468+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:22:25.467174+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:22:27.449415+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:22:29.46886+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:22:30.874303+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:22:30.874303+00:00"
+    },
+    {
+      "date": "2026-07-06",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:22:34.4+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:22:34.399296+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:22:36.414656+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:22:38.433764+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:22:39.741595+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:22:39.741595+00:00"
+    },
+    {
+      "date": "2026-07-06",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:22:43.219+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:22:43.218186+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:22:45.281123+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:22:47.264699+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:22:48.693149+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:22:48.693149+00:00"
+    },
+    {
+      "date": "2026-07-06",
+      "department_code": "AMCO-D-SV",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:22:52.066+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:22:52.071729+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:22:54.11679+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:22:56.11256+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:22:57.540174+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:22:57.540174+00:00"
+    },
+    {
+      "date": "2026-07-07",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:23:01.067+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:23:01.069857+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:23:03.117588+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:23:05.15172+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:23:06.479028+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:23:06.479028+00:00"
+    },
+    {
+      "date": "2026-07-07",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:23:10.115+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:23:10.122274+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:23:12.199507+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:23:14.183231+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:23:15.613265+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:23:15.613265+00:00"
+    },
+    {
+      "date": "2026-07-07",
+      "department_code": "AMCO-D-SV",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:23:19.06+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:23:19.070978+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:23:21.066465+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:23:23.108548+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:23:24.491908+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:23:24.491908+00:00"
+    },
+    {
+      "date": "2026-07-08",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:23:27.837+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:23:27.83641+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:23:29.817257+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:23:31.819+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:23:33.246294+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:23:33.246294+00:00"
+    },
+    {
+      "date": "2026-07-08",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:23:36.878+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:23:36.878426+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:23:38.9499+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:23:40.98984+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:23:42.414888+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:23:42.414888+00:00"
+    },
+    {
+      "date": "2026-07-08",
+      "department_code": "AMCO-D-SV",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:23:45.819+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:23:45.819962+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:23:47.833669+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:23:49.818536+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:23:51.210516+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:23:51.210516+00:00"
+    },
+    {
+      "date": "2026-07-09",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:23:54.685+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:23:54.687102+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:23:56.622302+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:23:58.61529+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:23:59.943866+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:23:59.943866+00:00"
+    },
+    {
+      "date": "2026-07-09",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:24:03.642+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:24:03.641323+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:24:05.730606+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:24:07.732767+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:24:09.176343+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:24:09.176343+00:00"
+    },
+    {
+      "date": "2026-07-09",
+      "department_code": "AMCO-D-SV",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:24:12.634+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:24:12.634439+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:24:14.563311+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:24:16.551688+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:24:17.976358+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:24:17.976358+00:00"
+    },
+    {
+      "date": "2026-07-10",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:24:21.522+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:24:21.522198+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:24:23.618435+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:24:25.567306+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:24:27.012328+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:24:27.012328+00:00"
+    },
+    {
+      "date": "2026-07-10",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:24:30.672+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:24:30.672203+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:24:32.712732+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:24:34.69797+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:24:36.109103+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:24:36.109103+00:00"
+    },
+    {
+      "date": "2026-07-11",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:24:39.356+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:24:39.355628+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:24:41.366049+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:24:43.283632+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:24:44.609648+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:24:44.609648+00:00"
+    },
+    {
+      "date": "2026-07-11",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:24:48.184+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:24:48.184323+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:24:50.213363+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:24:52.215305+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:24:53.657182+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:24:53.657182+00:00"
+    },
+    {
+      "date": "2026-07-11",
+      "department_code": "AMCO-D-SV",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:24:57.03+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:24:57.030379+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:24:59.063766+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:25:01.045637+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:25:02.476725+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:25:02.476725+00:00"
+    },
+    {
+      "date": "2026-07-12",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:25:05.814+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:25:05.814116+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:25:07.827799+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:25:09.745094+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:25:11.173239+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:25:11.173239+00:00"
+    },
+    {
+      "date": "2026-07-12",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:25:14.785+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:25:14.785108+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:25:16.727649+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:25:18.744555+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:25:20.153484+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:25:20.153484+00:00"
+    },
+    {
+      "date": "2026-07-12",
+      "department_code": "AMCO-D-SV",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:25:23.498+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:25:23.498267+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:25:25.514921+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:25:27.431443+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:25:28.873706+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:25:28.873706+00:00"
+    },
+    {
+      "date": "2026-07-13",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:25:32.197+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:25:32.196935+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:25:34.192736+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:25:36.228349+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:25:37.669771+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:25:37.669771+00:00"
+    },
+    {
+      "date": "2026-07-13",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:25:41.298+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:25:41.298296+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:25:43.359508+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:25:45.376971+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:25:46.806612+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:25:46.806612+00:00"
+    },
+    {
+      "date": "2026-07-14",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:25:50.261+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:25:50.261058+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:25:52.241526+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:25:54.277972+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:25:55.702721+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:25:55.702721+00:00"
+    },
+    {
+      "date": "2026-07-14",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:25:59.364+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:25:59.363223+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:26:01.339682+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:26:03.344753+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:26:04.771224+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:26:04.771224+00:00"
+    },
+    {
+      "date": "2026-07-14",
+      "department_code": "AMCO-D-SV",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:26:08.209+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:26:08.208582+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:26:10.225115+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:26:12.227446+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:26:13.654156+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:26:13.654156+00:00"
+    },
+    {
+      "date": "2026-07-15",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:26:17.109+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:26:17.108639+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:26:19.206937+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:26:21.157662+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:26:22.583793+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:26:22.583793+00:00"
+    },
+    {
+      "date": "2026-07-15",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:26:26.234+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:26:26.233608+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:26:28.254688+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:26:30.2237+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:26:31.636421+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:26:31.636421+00:00"
+    },
+    {
+      "date": "2026-07-15",
+      "department_code": "AMCO-D-SV",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:26:35.026+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:26:35.025489+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:26:37.026059+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:26:38.941171+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:26:40.37077+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:26:40.37077+00:00"
+    },
+    {
+      "date": "2026-07-16",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:26:43.79+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:26:43.79014+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:26:45.788361+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:26:47.843042+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:26:49.167067+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:26:49.167067+00:00"
+    },
+    {
+      "date": "2026-07-16",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:26:52.779+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:26:52.779585+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:26:54.872913+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:26:56.777331+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:26:58.203535+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:26:58.203535+00:00"
+    },
+    {
+      "date": "2026-07-16",
+      "department_code": "AMCO-D-SV",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:27:01.611+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:27:01.61096+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:27:03.657214+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:27:05.654755+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:27:07.047975+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:27:07.047975+00:00"
+    },
+    {
+      "date": "2026-07-17",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:27:10.543+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:27:10.542401+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:27:12.537214+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:27:14.571463+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:27:15.9025+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:27:15.9025+00:00"
+    },
+    {
+      "date": "2026-07-17",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:27:19.611+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:27:19.611299+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:27:21.660815+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:27:23.654092+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:27:25.080444+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:27:25.080444+00:00"
+    },
+    {
+      "date": "2026-07-18",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:27:28.541+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:27:28.539891+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:27:30.664641+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:27:32.686606+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:27:34.018159+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:27:34.018159+00:00"
+    },
+    {
+      "date": "2026-07-18",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:27:37.624+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:27:37.624218+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:27:39.653054+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:27:41.639284+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:27:43.06437+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:27:43.06437+00:00"
+    },
+    {
+      "date": "2026-07-18",
+      "department_code": "AMCO-D-SV",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:27:46.472+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:27:46.471779+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:27:48.467833+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:27:50.452905+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:27:51.88411+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:27:51.88411+00:00"
+    },
+    {
+      "date": "2026-07-19",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:27:55.323+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:27:55.323049+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:27:57.235862+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:27:59.272747+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:28:00.712989+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:28:00.712989+00:00"
+    },
+    {
+      "date": "2026-07-19",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:28:04.323+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:28:04.322518+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:28:06.298961+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:28:08.300716+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:28:09.69783+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:28:09.69783+00:00"
+    },
+    {
+      "date": "2026-07-19",
+      "department_code": "AMCO-D-SV",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:28:13.022+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:28:13.020162+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:28:15.019218+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:28:16.955782+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:28:18.378105+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:28:18.378105+00:00"
+    },
+    {
+      "date": "2026-07-20",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:28:21.87+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:28:21.869774+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:28:23.950859+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:28:25.967609+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:28:27.410609+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:28:27.410609+00:00"
+    },
+    {
+      "date": "2026-07-20",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:28:31.072+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:28:31.072009+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:28:33.14833+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:28:35.182349+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:28:36.592892+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:28:36.592892+00:00"
+    },
+    {
+      "date": "2026-07-20",
+      "department_code": "AMCO-D-SV",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:28:40.02+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:28:40.019993+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:28:42.0146+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:28:44.000571+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:28:45.409071+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:28:45.409071+00:00"
+    },
+    {
+      "date": "2026-07-21",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:28:48.931+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:28:48.931021+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:28:50.880689+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:28:52.89932+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:28:54.329263+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:28:54.329263+00:00"
+    },
+    {
+      "date": "2026-07-21",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:28:58.021+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:28:58.020817+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:29:00.067344+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:29:02.116998+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:29:03.542945+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:29:03.542945+00:00"
+    },
+    {
+      "date": "2026-07-21",
+      "department_code": "AMCO-D-SV",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:29:06.985+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:29:06.985135+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:29:09.001364+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:29:10.997654+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:29:12.39194+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:29:12.39194+00:00"
+    },
+    {
+      "date": "2026-07-22",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:29:15.916+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:29:15.916148+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:29:18.032802+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:29:19.998952+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:29:21.325852+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:29:21.325852+00:00"
+    },
+    {
+      "date": "2026-07-22",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:29:25.019+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:29:25.019487+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:29:27.099479+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:29:29.163054+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:29:30.592208+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:29:30.592208+00:00"
+    },
+    {
+      "date": "2026-07-22",
+      "department_code": "AMCO-D-SV",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:29:33.933+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:29:33.932709+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:29:35.8443+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:29:37.830588+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:29:39.244265+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:29:39.244265+00:00"
+    },
+    {
+      "date": "2026-07-23",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:29:42.812+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:29:42.81174+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:29:44.913544+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:29:46.962845+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:29:48.376906+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:29:48.376906+00:00"
+    },
+    {
+      "date": "2026-07-23",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:29:52.018+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:29:52.017783+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:29:54.077655+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:29:56.078249+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:29:57.509779+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:29:57.509779+00:00"
+    },
+    {
+      "date": "2026-07-23",
+      "department_code": "AMCO-D-SV",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:30:00.819+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:30:00.818242+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:30:02.875909+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:30:04.87913+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:30:06.304087+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:30:06.304087+00:00"
+    },
+    {
+      "date": "2026-07-24",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:30:09.687+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:30:09.686032+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:30:11.810434+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:30:13.861031+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:30:15.308738+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:30:15.308738+00:00"
+    },
+    {
+      "date": "2026-07-24",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:30:18.921+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:30:18.920733+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:30:20.993218+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:30:22.911413+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:30:24.322362+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:30:24.322362+00:00"
+    },
+    {
+      "date": "2026-07-25",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:30:27.729+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:30:27.728534+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:30:29.808218+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:30:31.876849+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:30:33.307836+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:30:33.307836+00:00"
+    },
+    {
+      "date": "2026-07-25",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:30:36.95+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:30:36.950231+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:30:39.024679+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:30:41.059445+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:30:42.501716+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:30:42.501716+00:00"
+    },
+    {
+      "date": "2026-07-25",
+      "department_code": "AMCO-D-SV",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:30:45.864+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:30:45.864108+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:30:47.873884+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:30:49.897352+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:30:51.319423+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:30:51.319423+00:00"
+    },
+    {
+      "date": "2026-07-26",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:30:54.813+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:30:54.812731+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:30:56.892075+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:30:58.841571+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:31:00.268273+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:31:00.268273+00:00"
+    },
+    {
+      "date": "2026-07-26",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:31:03.932+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:31:03.931979+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:31:06.007816+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:31:08.044425+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:31:09.469252+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:31:09.469252+00:00"
+    },
+    {
+      "date": "2026-07-26",
+      "department_code": "AMCO-D-SV",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:31:12.776+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:31:12.775573+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:31:14.79201+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:31:16.723792+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:31:18.099884+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:31:18.099884+00:00"
+    },
+    {
+      "date": "2026-07-27",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:31:21.608+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:31:21.608021+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:31:23.488586+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:31:25.546342+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:31:27.000042+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:31:27.000042+00:00"
+    },
+    {
+      "date": "2026-07-27",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:31:30.631+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:31:30.630731+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:31:32.705128+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:31:34.624016+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:31:36.050226+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:31:36.050226+00:00"
+    },
+    {
+      "date": "2026-07-27",
+      "department_code": "AMCO-D-SV",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:31:39.441+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:31:39.440938+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:31:41.473977+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:31:43.472317+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:31:44.851533+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:31:44.851533+00:00"
+    },
+    {
+      "date": "2026-07-28",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:31:48.372+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:31:48.372272+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:31:50.373381+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:31:52.307417+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:31:53.734162+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:31:53.734162+00:00"
+    },
+    {
+      "date": "2026-07-28",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:31:57.427+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:31:57.427517+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:31:59.491572+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:32:01.538104+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:32:02.96722+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:32:02.96722+00:00"
+    },
+    {
+      "date": "2026-07-28",
+      "department_code": "AMCO-D-SV",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:32:06.293+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:32:06.292362+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:32:08.320616+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:32:10.25686+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:32:11.666111+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:32:11.666111+00:00"
+    },
+    {
+      "date": "2026-07-29",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:32:15.058+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:32:15.057945+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:32:17.206499+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:32:19.24183+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:32:20.668894+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:32:20.668894+00:00"
+    },
+    {
+      "date": "2026-07-29",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:32:24.296+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:32:24.295973+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:32:26.353472+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:32:28.355692+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:36:07.003826+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:36:07.003826+00:00"
+    },
+    {
+      "date": "2026-07-29",
+      "department_code": "AMCO-D-SV",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:36:10.582+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:36:10.582237+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:36:12.639486+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:36:14.626453+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:36:15.970279+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:36:15.970279+00:00"
+    },
+    {
+      "date": "2026-07-30",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:36:19.346+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:36:19.346363+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:36:21.435395+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:36:23.406299+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:36:24.772284+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:36:24.772284+00:00"
+    },
+    {
+      "date": "2026-07-30",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:36:28.402+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:36:28.401991+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:36:30.40156+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:36:32.40643+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:36:33.771202+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:36:33.771202+00:00"
+    },
+    {
+      "date": "2026-07-30",
+      "department_code": "AMCO-D-SV",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:36:37.13+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:36:37.129386+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:36:39.070508+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:36:41.042984+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:36:42.419575+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:36:42.419575+00:00"
+    },
+    {
+      "date": "2026-07-31",
+      "department_code": "AMCO-D-EXP",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:36:45.829+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:36:45.829081+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:36:47.950131+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:36:49.990298+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:36:51.269193+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:36:51.269193+00:00"
+    },
+    {
+      "date": "2026-07-31",
+      "department_code": "AMCO-D-HK",
+      "status": "supervisor_signed",
+      "supervisor_signed_by": "U-121",
+      "supervisor_signed_at": "2026-10-11T12:36:54.95+00:00",
+      "client_signed_by": "qa-amco-july-client-rep",
+      "instance_state": "completed",
+      "approval_action_count": 4,
+      "client_action_count": 1,
+      "approval_actions": [
+        {
+          "decision": "submit",
+          "station": "preparer",
+          "actor": "U-121",
+          "at": "2026-10-11T12:36:54.9501+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "supervisor",
+          "actor": "U-112",
+          "at": "2026-10-11T12:36:57.03821+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "hr",
+          "actor": "U-133",
+          "at": "2026-10-11T12:36:59.060465+00:00"
+        },
+        {
+          "decision": "approve",
+          "station": "client_rep",
+          "actor": "qa-amco-july-client-rep",
+          "at": "2026-10-11T12:37:00.435876+00:00"
+        }
+      ],
+      "current_station": null,
+      "completed_at": "2026-10-11T12:37:00.435876+00:00"
+    }
+  ]
+}

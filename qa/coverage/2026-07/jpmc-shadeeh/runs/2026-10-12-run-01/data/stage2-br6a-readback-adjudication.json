@@ -1,0 +1,374 @@
+{
+  "database": "tajwal_qa_jpmc_202607",
+  "basis": {
+    "written_rule": "docs/requirements.md BR-6a: weekly (Sat–Thu, worked ÷ available); reference/setup-inputs.md: weighted worked roster days / available roster days in Saturday–Thursday weeks.",
+    "oracle_method": "calc/build_expected.py weekly_completion_ratio excludes Friday and non-roster days; numerator counts basic>0 on remaining roster days.",
+    "system_method": "api/src/money/payroll/templates/rest-proration.ts isAvailable counts employed work-kind pattern days but does not test weekday; isWorked also counts a rest/PH-kind day with an actual record. The persisted weeks are the readback.",
+    "classification": "For J07/J10/J27, the system includes rostered Fridays in the available denominator, and includes worked Fridays and accepted off-pattern rest work in the numerator. For J21 the denominator is 22 but the three accepted off-pattern Saturday rests enter worked (23/22, clamped to 1). The oracle follows the stated Sat–Thu roster-day convention. J14/J20 have no rostered Friday or off-pattern work and agree.",
+    "oracle_change": "Not changed: build_expected.py applies the written Sat–Thu roster-day wording for this scenario."
+  },
+  "rows": [
+    {
+      "alias": "J07",
+      "monthly_pattern": "M3",
+      "roster_hours": {
+        "system_readback": 216.0,
+        "oracle_source": "216"
+      },
+      "system_readback": {
+        "weeks": [
+          {
+            "worked": 3,
+            "available": 3
+          },
+          {
+            "worked": 7,
+            "available": 6
+          },
+          {
+            "worked": 1,
+            "available": 6
+          },
+          {
+            "worked": 6,
+            "available": 6
+          },
+          {
+            "worked": 7,
+            "available": 6
+          }
+        ],
+        "worked_days": 24,
+        "available_days": 27,
+        "completion_ratio": "0.888888888888",
+        "paid_rest_hours": "28.4441666666666667"
+      },
+      "oracle_build_expected_py": {
+        "worked_days": 18,
+        "available_sat_thu_roster_days": 24,
+        "completion_ratio": "0.75",
+        "paid_rest_hours": "24"
+      },
+      "attendance_detail": {
+        "sat_thu_rostered_days_with_basic": 18,
+        "rostered_fridays": [
+          "2026-07-03",
+          "2026-07-17",
+          "2026-07-31"
+        ],
+        "off_pattern_rest_work": [
+          {
+            "date": "2026-07-10",
+            "hours": "11.0",
+            "accepted": true
+          },
+          {
+            "date": "2026-07-11",
+            "hours": "11.0",
+            "accepted": true
+          },
+          {
+            "date": "2026-07-24",
+            "hours": "11.0",
+            "accepted": true
+          },
+          {
+            "date": "2026-07-25",
+            "hours": "11.0",
+            "accepted": true
+          }
+        ],
+        "accepted_rest_dates": [
+          "2026-07-10",
+          "2026-07-11",
+          "2026-07-24",
+          "2026-07-25"
+        ]
+      },
+      "adjudication": "product"
+    },
+    {
+      "alias": "J10",
+      "monthly_pattern": "M2",
+      "roster_hours": {
+        "system_readback": 216.0,
+        "oracle_source": "216"
+      },
+      "system_readback": {
+        "weeks": [
+          {
+            "worked": 3,
+            "available": 3
+          },
+          {
+            "worked": 5,
+            "available": 6
+          },
+          {
+            "worked": 5,
+            "available": 6
+          },
+          {
+            "worked": 6,
+            "available": 6
+          },
+          {
+            "worked": 5,
+            "available": 6
+          }
+        ],
+        "worked_days": 24,
+        "available_days": 27,
+        "completion_ratio": "0.888888888888",
+        "paid_rest_hours": "28.4441666666666667"
+      },
+      "oracle_build_expected_py": {
+        "worked_days": 20,
+        "available_sat_thu_roster_days": 22,
+        "completion_ratio": "0.9090909090909090909090909091",
+        "paid_rest_hours": "29.09090909090909090909090909"
+      },
+      "attendance_detail": {
+        "sat_thu_rostered_days_with_basic": 20,
+        "rostered_fridays": [
+          "2026-07-03",
+          "2026-07-10",
+          "2026-07-17",
+          "2026-07-24",
+          "2026-07-31"
+        ],
+        "off_pattern_rest_work": [
+          {
+            "date": "2026-07-20",
+            "hours": "11.0",
+            "accepted": true
+          }
+        ],
+        "accepted_rest_dates": [
+          "2026-07-20"
+        ]
+      },
+      "adjudication": "product"
+    },
+    {
+      "alias": "J21",
+      "monthly_pattern": "M1",
+      "roster_hours": {
+        "system_readback": 176.0,
+        "oracle_source": "176"
+      },
+      "system_readback": {
+        "weeks": [
+          {
+            "worked": 2,
+            "available": 2
+          },
+          {
+            "worked": 5,
+            "available": 5
+          },
+          {
+            "worked": 6,
+            "available": 5
+          },
+          {
+            "worked": 6,
+            "available": 5
+          },
+          {
+            "worked": 4,
+            "available": 5
+          }
+        ],
+        "worked_days": 23,
+        "available_days": 22,
+        "completion_ratio": "1.000000000000",
+        "paid_rest_hours": "72.0000000000000000"
+      },
+      "oracle_build_expected_py": {
+        "worked_days": 20,
+        "available_sat_thu_roster_days": 22,
+        "completion_ratio": "0.9090909090909090909090909091",
+        "paid_rest_hours": "65.45454545454545454545454546"
+      },
+      "attendance_detail": {
+        "sat_thu_rostered_days_with_basic": 20,
+        "rostered_fridays": [],
+        "off_pattern_rest_work": [
+          {
+            "date": "2026-07-11",
+            "hours": "8.0",
+            "accepted": true
+          },
+          {
+            "date": "2026-07-18",
+            "hours": "8.0",
+            "accepted": true
+          },
+          {
+            "date": "2026-07-25",
+            "hours": "11.0",
+            "accepted": true
+          }
+        ],
+        "accepted_rest_dates": [
+          "2026-07-11",
+          "2026-07-18",
+          "2026-07-25"
+        ]
+      },
+      "adjudication": "product"
+    },
+    {
+      "alias": "J27",
+      "monthly_pattern": "M3",
+      "roster_hours": {
+        "system_readback": 216.0,
+        "oracle_source": "216"
+      },
+      "system_readback": {
+        "weeks": [
+          {
+            "worked": 3,
+            "available": 3
+          },
+          {
+            "worked": 4,
+            "available": 6
+          },
+          {
+            "worked": 2,
+            "available": 6
+          },
+          {
+            "worked": 0,
+            "available": 6
+          },
+          {
+            "worked": 5,
+            "available": 6
+          }
+        ],
+        "worked_days": 14,
+        "available_days": 27,
+        "completion_ratio": "0.518518518518",
+        "paid_rest_hours": "16.5925000000000000"
+      },
+      "oracle_build_expected_py": {
+        "worked_days": 13,
+        "available_sat_thu_roster_days": 24,
+        "completion_ratio": "0.5416666666666666666666666667",
+        "paid_rest_hours": "17.33333333333333333333333333"
+      },
+      "attendance_detail": {
+        "sat_thu_rostered_days_with_basic": 13,
+        "rostered_fridays": [
+          "2026-07-03",
+          "2026-07-17",
+          "2026-07-31"
+        ],
+        "off_pattern_rest_work": [],
+        "accepted_rest_dates": []
+      },
+      "adjudication": "product"
+    },
+    {
+      "alias": "J14",
+      "monthly_pattern": "M1",
+      "roster_hours": {
+        "system_readback": 176.0,
+        "oracle_source": "176"
+      },
+      "system_readback": {
+        "weeks": [
+          {
+            "worked": 2,
+            "available": 2
+          },
+          {
+            "worked": 4,
+            "available": 5
+          },
+          {
+            "worked": 4,
+            "available": 5
+          },
+          {
+            "worked": 0,
+            "available": 5
+          },
+          {
+            "worked": 0,
+            "available": 5
+          }
+        ],
+        "worked_days": 10,
+        "available_days": 22,
+        "completion_ratio": "0.454545454545",
+        "paid_rest_hours": "32.7272222222222222"
+      },
+      "oracle_build_expected_py": {
+        "worked_days": 10,
+        "available_sat_thu_roster_days": 22,
+        "completion_ratio": "0.4545454545454545454545454545",
+        "paid_rest_hours": "32.72727272727272727272727272"
+      },
+      "attendance_detail": {
+        "sat_thu_rostered_days_with_basic": 10,
+        "rostered_fridays": [],
+        "off_pattern_rest_work": [],
+        "accepted_rest_dates": []
+      },
+      "adjudication": "match"
+    },
+    {
+      "alias": "J20",
+      "monthly_pattern": "M1",
+      "roster_hours": {
+        "system_readback": 176.0,
+        "oracle_source": "176"
+      },
+      "system_readback": {
+        "weeks": [
+          {
+            "worked": 2,
+            "available": 2
+          },
+          {
+            "worked": 5,
+            "available": 5
+          },
+          {
+            "worked": 5,
+            "available": 5
+          },
+          {
+            "worked": 5,
+            "available": 5
+          },
+          {
+            "worked": 1,
+            "available": 5
+          }
+        ],
+        "worked_days": 18,
+        "available_days": 22,
+        "completion_ratio": "0.818181818181",
+        "paid_rest_hours": "58.9088888888888889"
+      },
+      "oracle_build_expected_py": {
+        "worked_days": 18,
+        "available_sat_thu_roster_days": 22,
+        "completion_ratio": "0.8181818181818181818181818182",
+        "paid_rest_hours": "58.90909090909090909090909091"
+      },
+      "attendance_detail": {
+        "sat_thu_rostered_days_with_basic": 18,
+        "rostered_fridays": [],
+        "off_pattern_rest_work": [],
+        "accepted_rest_dates": []
+      },
+      "adjudication": "match"
+    }
+  ]
+}

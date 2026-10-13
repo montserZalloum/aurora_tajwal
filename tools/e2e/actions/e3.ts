@@ -18,7 +18,7 @@ async function chooseSearchableField(control: import('playwright-core').Locator,
   const options = control.getByTestId(optionTestId)
   await options.first().waitFor({ state: 'visible' })
   if (matchHint) {
-    const matches = options.filter({ hasText: matchHint })
+    const matches = options.filter({ hasText: new RegExp(`${escapeRegExp(matchHint)}$`) })
     const count = await matches.count()
     if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one E-3 option by its catalogue hint.`)
     await matches.click()
@@ -54,6 +54,71 @@ export async function readContracts(page: ActionPage, input: PersonKey & { asOf?
       table.locator('tbody tr').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-row-key') ?? '')),
     ])
     return { person: input.person, asOf: await page.getByTestId('e3-as-of').inputValue(), contracts: contracts.map((contract, index) => ({ ...contract, id: ids[index] ?? '' })) }
+  })
+}
+/** Opens E-3's create form and reads the visible pay-model, rate, and rate-unit requirements without saving. */
+export async function inspectCreateContractForm(page: ActionPage, input: PersonKey, opts: ActionOptions = {}) {
+  return action(page, 'inspectCreateContractForm', opts, async () => {
+    await enter(page, input, opts)
+    await page.getByTestId('e3-add-contract').click()
+    const form = page.getByTestId('dialog-add-contract')
+    await form.waitFor({ state: 'visible' })
+
+    const options = async (testId: string) => form.getByTestId(testId).locator('option').evaluateAll(rows => rows.map(option => ({
+      value: (option as HTMLOptionElement).value,
+      label: (option.textContent ?? '').trim(),
+      disabled: (option as HTMLOptionElement).disabled,
+    })))
+    const attributes = async (testId: string) => {
+      const control = form.getByTestId(testId)
+      return control.evaluate(element => ({
+        required: (element as HTMLInputElement).required,
+        disabled: (element as HTMLInputElement).disabled,
+        value: (element as HTMLInputElement).value,
+        type: element instanceof HTMLInputElement ? element.type : 'select',
+        min: element.getAttribute('min'),
+        step: element.getAttribute('step'),
+        placeholder: element.getAttribute('placeholder'),
+      }))
+    }
+    const modelControl = form.getByTestId('e3-attendance-type')
+    const defaultModel = await modelControl.inputValue()
+    const payModelOptions = await options('e3-attendance-type')
+    const payModelRequiredByLabel = (await form.locator('label').filter({ hasText: 'نوع الدوام' }).first().innerText()).includes('*')
+    const modelRequirements: Array<Record<string, unknown>> = []
+    let configurableUnitOptions: Array<{ value: string; label: string; disabled: boolean }> = []
+    for (const model of payModelOptions) {
+      await modelControl.selectOption(model.value)
+      const rateLabel = (await form.locator('label').filter({ hasText: 'ريت أجر الموظف' }).first().innerText()).trim()
+      const unitControl = form.getByTestId('e3-pay-rate-kind')
+      const unitVisible = (await unitControl.count()) > 0 && await unitControl.isVisible()
+      const unitLabel = unitVisible ? (await form.locator('label').filter({ hasText: 'وحدة الأجر' }).first().innerText()).trim() : ''
+      const unitAttributes = unitVisible
+        ? await attributes('e3-pay-rate-kind')
+        : { required: false, disabled: false, value: '', type: 'select' }
+      const unitOptions = unitVisible ? await options('e3-pay-rate-kind') : []
+      if (model.value === 'مقطوع') configurableUnitOptions = unitOptions
+      modelRequirements.push({
+        value: model.value,
+        label: model.label,
+        rateLabel,
+        rateUnit: { visible: unitVisible, label: unitLabel, requiredByLabel: unitLabel.includes('*'), ...unitAttributes, options: unitOptions },
+      })
+    }
+    await modelControl.selectOption(defaultModel)
+    const defaultUnitControl = form.getByTestId('e3-pay-rate-kind')
+    const defaultUnitVisible = (await defaultUnitControl.count()) > 0 && await defaultUnitControl.isVisible()
+    const rateLabel = (await form.locator('label').filter({ hasText: 'ريت أجر الموظف' }).first().innerText()).trim()
+    const defaultUnitLabel = defaultUnitVisible ? (await form.locator('label').filter({ hasText: 'وحدة الأجر' }).first().innerText()).trim() : ''
+    return {
+      payModel: { labelAr: 'نوع الدوام', requiredByLabel: payModelRequiredByLabel, ...(await attributes('e3-attendance-type')), selected: defaultModel, options: payModelOptions, requirementsByModel: modelRequirements },
+      rate: { labelAr: 'ريت أجر الموظف', visibleLabel: rateLabel, requiredByLabel: rateLabel.includes('*'), ...(await attributes('e3-pay-rate')) },
+      rateUnit: {
+        labelAr: 'وحدة الأجر', selectedModel: defaultModel, visibleForSelectedModel: defaultUnitVisible, requiredByLabel: defaultUnitLabel.includes('*'),
+        ...(defaultUnitVisible ? await attributes('e3-pay-rate-kind') : { required: false, disabled: false, value: '', type: 'select' }),
+        options: configurableUnitOptions,
+      },
+    }
   })
 }
 /** Opens E-3's create dialog and returns the package labels/hint without writing a contract. */
@@ -128,6 +193,44 @@ export async function inspectAmendWorkPackagePicker(page: ActionPage, input: Per
     }
   })
 }
+/** Reads the explicit N-6 first-day correction form without saving; reports which contract terms remain editable. */
+export async function inspectFirstDayCorrectionMode(page: ActionPage, input: PersonKey & { contract: string; originalStart: string; asOf?: string }, opts: ActionOptions = {}) {
+  return action(page, 'inspectFirstDayCorrectionMode', opts, async () => {
+    await enter(page, input, opts)
+    if (input.asOf) await page.getByTestId('e3-as-of').fill(input.asOf)
+    await page.getByTestId('e3-amend').and(page.locator(`[data-row-key="${input.contract}"]`)).click()
+    const form = page.getByTestId('dialog-amend-contract')
+    await form.waitFor({ state: 'visible' })
+    try {
+      const correction = form.getByTestId('e3-correct-rate-from-start')
+      await correction.setChecked(true)
+      const visible = async (testId: string) => {
+        const control = form.getByTestId(testId)
+        return await control.count() > 0 && await control.isVisible().catch(() => false)
+      }
+      const effectiveFrom = await form.getByTestId('e3-amend-effective-from').inputValue()
+      const dialogText = (await form.innerText()).replace(/\s+/g, ' ').trim()
+      const result = {
+        person: input.person,
+        contract: input.contract,
+        originalStart: input.originalStart,
+        correctionChecked: await correction.isChecked(),
+        effectiveFrom,
+        payRateVisible: await visible('e3-amend-pay-rate'),
+        workPackageVisible: await visible('e3-amend-work-package'),
+        gradeVisible: await visible('e3-amend-grade'),
+        modeText: dialogText,
+      }
+      return result
+    } finally {
+      const cancel = form.getByRole('button', { name: 'إلغاء', exact: true }).or(form.getByTestId('dialog-cancel')).last()
+      if (await form.isVisible().catch(() => false) && await cancel.count()) {
+        await cancel.click()
+        await form.waitFor({ state: 'hidden' })
+      }
+    }
+  })
+}
 async function selectGrade(form: import('playwright-core').Locator, testId: string, label: string, value: string | null): Promise<void> {
   const control = form.getByTestId(testId).or(form.getByLabel(label).first()).first()
   if (value === null) {
@@ -143,14 +246,14 @@ async function selectGrade(form: import('playwright-core').Locator, testId: stri
   if (!id) throw new HarnessError('SELECTOR_NOT_FOUND', `Could not identify E-3 grade ${value}.`)
   await control.selectOption(id)
 }
-export async function createContract(page: ActionPage, input: PersonKey & { site: string; department: string; jobTitle: string; jobTitleCode?: string; attendanceType: string; payRate: string; effectiveFrom: string; effectiveTo?: string; payRateKind?: string; isPrimary?: boolean; workPackage?: string; grade?: string | null }, opts: ActionOptions = {}) {
+export async function createContract(page: ActionPage, input: PersonKey & { site: string; department: string; jobTitle: string; /** Legacy caller hint; the current E-3 picker exposes job-title names only. */ jobTitleCode?: string; attendanceType: string; payRate: string; effectiveFrom: string; effectiveTo?: string; payRateKind?: string; isPrimary?: boolean; workPackage?: string; grade?: string | null }, opts: ActionOptions = {}) {
   return action(page, 'createContract', opts, async () => {
     await enter(page, input, opts)
     await page.getByTestId('e3-add-contract').click()
     const form = page.getByTestId('dialog-add-contract')
     await chooseSearchableField(form.getByTestId('e3-site'), input.site, 'e3-site-option')
     await chooseSearchableField(form.getByTestId('e3-department'), input.department, 'e3-department-option')
-    await chooseSearchableField(form.getByTestId('e3-job-title'), input.jobTitle, 'e3-job-title-option', input.jobTitleCode)
+    await chooseSearchableField(form.getByTestId('e3-job-title'), input.jobTitle, 'e3-job-title-option')
     if (input.grade !== undefined) await selectGrade(form, 'e3-grade', 'الدرجة', input.grade)
     await form.getByTestId('e3-attendance-type').selectOption({ label: input.attendanceType })
     await form.getByTestId('e3-pay-rate').fill(input.payRate)
@@ -189,6 +292,12 @@ export async function amendContract(page: ActionPage, input: PersonKey & { contr
     }
     await form.getByTestId('e3-amend-pay-rate').fill(input.newRate)
     if (input.workPackage !== undefined) {
+      if (input.correctionFromStart) {
+        const packageControl = form.getByTestId('e3-amend-work-package')
+        if (!await packageControl.count() || !await packageControl.isVisible().catch(() => false)) {
+          throw new HarnessError('CONFIGURATION', 'E-3 first-day correction exposes pay rate only; it has no work-package control.')
+        }
+      }
       if (!input.workPackage) await form.getByTestId('e3-amend-work-package').selectOption('')
       else {
         const option = form.getByTestId('e3-amend-work-package').locator('option').filter({ hasText: input.workPackage }).first()

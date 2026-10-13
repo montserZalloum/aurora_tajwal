@@ -1,0 +1,149 @@
+{
+  "database": "tajwal_qa_amco_202607_r2",
+  "actor": "U-104",
+  "departments": [
+    {
+      "id": "01M4N7WM2V0DKW8N7N0VANWFVK",
+      "code": "AMCO-D-EXP",
+      "name": "Expact Housekeeping"
+    },
+    {
+      "id": "01M4N7WMWB2D5H71KDXVF97SPV",
+      "code": "AMCO-D-HK",
+      "name": "Housekeeping"
+    },
+    {
+      "id": "01M4N7WNNZJZ1XKB679TJSJ9FS",
+      "code": "AMCO-D-SV",
+      "name": "SV"
+    }
+  ],
+  "selected": {
+    "month": "2026-07",
+    "scope": "01M4N7WM2V0DKW8N7N0VANWFVK",
+    "value": "01M4N7WM2V0DKW8N7N0VANWFVK|2026-07"
+  },
+  "actionError": null,
+  "periodResponses": [
+    {
+      "url": "http://localhost:4733/api/payroll/periods?from=2026-10&to=2026-10&page=1&limit=500",
+      "status": 200,
+      "body": {
+        "rows": [
+          {
+            "accounting_period_id": null,
+            "department_id": "01M4N7WM2V0DKW8N7N0VANWFVK",
+            "year_month": "2026-10",
+            "status": "open",
+            "blocking": [],
+            "target_day": 5,
+            "days_late": 0,
+            "alert": false,
+            "payment_run_status": null
+          },
+          {
+            "accounting_period_id": null,
+            "department_id": "01M4N7WMWB2D5H71KDXVF97SPV",
+            "year_month": "2026-10",
+            "status": "open",
+            "blocking": [],
+            "target_day": 5,
+            "days_late": 0,
+            "alert": false,
+            "payment_run_status": null
+          },
+          {
+            "accounting_period_id": null,
+            "department_id": "01M4N7WNNZJZ1XKB679TJSJ9FS",
+            "year_month": "2026-10",
+            "status": "open",
+            "blocking": [],
+            "target_day": 5,
+            "days_late": 0,
+            "alert": false,
+            "payment_run_status": null
+          },
+          {
+            "accounting_period_id": null,
+            "department_id": "01M4N7WPFFQQVY4ZYHYW15J6N7",
+            "year_month": "2026-10",
+            "status": "open",
+            "blocking": [],
+            "target_day": 5,
+            "days_late": 0,
+            "alert": false,
+            "payment_run_status": null
+          }
+        ],
+        "total_row_count": 4,
+        "totals": {
+          "closed_count": 0,
+          "proposed_count": 0,
+          "open_count": 4,
+          "late_count": 0
+        },
+        "earliest_year_month": "2026-07"
+      }
+    },
+    {
+      "url": "http://localhost:4733/api/payroll/periods?from=2026-07&to=2026-07&page=1&limit=500",
+      "status": 200,
+      "body": {
+        "rows": [
+          {
+            "accounting_period_id": null,
+            "department_id": "01M4N7WM2V0DKW8N7N0VANWFVK",
+            "year_month": "2026-07",
+            "status": "open",
+            "blocking": [],
+            "target_day": 5,
+            "days_late": 67,
+            "alert": true,
+            "payment_run_status": null
+          },
+          {
+            "accounting_period_id": null,
+            "department_id": "01M4N7WMWB2D5H71KDXVF97SPV",
+            "year_month": "2026-07",
+            "status": "open",
+            "blocking": [],
+            "target_day": 5,
+            "days_late": 67,
+            "alert": true,
+            "payment_run_status": null
+          },
+          {
+            "accounting_period_id": null,
+            "department_id": "01M4N7WNNZJZ1XKB679TJSJ9FS",
+            "year_month": "2026-07",
+            "status": "open",
+            "blocking": [],
+            "target_day": 5,
+            "days_late": 67,
+            "alert": true,
+            "payment_run_status": null
+          },
+          {
+            "accounting_period_id": null,
+            "department_id": "01M4N7WPFFQQVY4ZYHYW15J6N7",
+            "year_month": "2026-07",
+            "status": "open",
+            "blocking": [],
+            "target_day": 5,
+            "days_late": 67,
+            "alert": true,
+            "payment_run_status": null
+          }
+        ],
+        "total_row_count": 4,
+        "totals": {
+          "closed_count": 0,
+          "proposed_count": 0,
+          "open_count": 4,
+          "late_count": 4
+        },
+        "earliest_year_month": "2026-07"
+      }
+    }
+  ]
+}

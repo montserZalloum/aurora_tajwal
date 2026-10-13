@@ -1,0 +1,121 @@
+{
+  "action": "a17.createDepartmentPeriodAuthorization",
+  "authorizer": "U-112",
+  "requester": "U-121",
+  "reasonCode": "AMCO-JULY-OT-CLIENT",
+  "period": {
+    "from": "2026-07-01",
+    "to": "2026-07-31"
+  },
+  "conventionBasis": "Workbook OT plus Friday OT Holiday by department; signed AMCO workbook PDF attached.",
+  "requestedCeilings": [
+    {
+      "code": "AMCO-D-EXP",
+      "name": "Expact Housekeeping",
+      "ceiling": "3261.00"
+    },
+    {
+      "code": "AMCO-D-HK",
+      "name": "Housekeeping",
+      "ceiling": "497.00"
+    },
+    {
+      "code": "AMCO-D-SV",
+      "name": "SV",
+      "ceiling": "72.00"
+    }
+  ],
+  "runActions": [
+    {
+      "id": "01M4NDBWYPEZCNBRTHZ4N6QKEA",
+      "scope_kind": "department_period",
+      "scope_ref": "01M4N7WM2V0DKW8N7N0VANWFVK",
+      "department_id": "01M4N7WM2V0DKW8N7N0VANWFVK",
+      "department_code": "AMCO-D-EXP",
+      "from_date": "2026-07-01",
+      "to_date": "2026-07-31",
+      "hours_ceiling": "3261.00",
+      "status": "authorised",
+      "reason_code": "AMCO-JULY-OT-CLIENT",
+      "reason_text": "موافقة العميل على العمل الإضافي",
+      "requested_by": "U-121",
+      "authorised_by": "U-112",
+      "note": "AMCO July 2026 client-countersigned workbook OT and Friday hours — AMCO-D-EXP",
+      "has_document": true,
+      "result": "existing-covered"
+    },
+    {
+      "id": "01M4NDHYD7843KGS1APW404DCB",
+      "scope_kind": "department_period",
+      "scope_ref": "01M4N7WMWB2D5H71KDXVF97SPV",
+      "department_id": "01M4N7WMWB2D5H71KDXVF97SPV",
+      "department_code": "AMCO-D-HK",
+      "from_date": "2026-07-01",
+      "to_date": "2026-07-31",
+      "hours_ceiling": "497.00",
+      "status": "authorised",
+      "reason_code": "AMCO-JULY-OT-CLIENT",
+      "reason_text": "موافقة العميل على العمل الإضافي",
+      "requested_by": "U-121",
+      "authorised_by": "U-112",
+      "note": "AMCO July 2026 client-countersigned workbook OT and Friday hours — AMCO-D-HK",
+      "has_document": true,
+      "result": "a17-action-smoke-covered"
+    },
+    {
+      "id": "01M4NDJGXPX9FVPCZ84KF29PGH",
+      "department_code": "AMCO-D-SV",
+      "status": "authorised",
+      "from_date": "2026-07-01",
+      "to_date": "2026-07-31",
+      "hours_ceiling": "72.00",
+      "has_document": true,
+      "requested_by": "U-121",
+      "authorised_by": "U-112",
+      "reason_code": "AMCO-JULY-OT-CLIENT",
+      "reason_text": "موافقة العميل على العمل الإضافي",
+      "result": "created-through-a17-ui"
+    }
+  ],
+  "readback": [
+    {
+      "id": "01M4NDBWYPEZCNBRTHZ4N6QKEA",
+      "department_code": "AMCO-D-EXP",
+      "status": "authorised",
+      "from_date": "2026-07-01",
+      "to_date": "2026-07-31",
+      "hours_ceiling": "3261.00",
+      "has_document": true,
+      "requested_by": "U-121",
+      "authorised_by": "U-112",
+      "reason_code": "AMCO-JULY-OT-CLIENT"
+    },
+    {
+      "id": "01M4NDHYD7843KGS1APW404DCB",
+      "department_code": "AMCO-D-HK",
+      "status": "authorised",
+      "from_date": "2026-07-01",
+      "to_date": "2026-07-31",
+      "hours_ceiling": "497.00",
+      "has_document": true,
+      "requested_by": "U-121",
+      "authorised_by": "U-112",
+      "reason_code": "AMCO-JULY-OT-CLIENT"
+    },
+    {
+      "id": "01M4NDJGXPX9FVPCZ84KF29PGH",
+      "department_code": "AMCO-D-SV",
+      "status": "authorised",
+      "from_date": "2026-07-01",
+      "to_date": "2026-07-31",
+      "hours_ceiling": "72.00",
+      "has_document": true,
+      "requested_by": "U-121",
+      "authorised_by": "U-112",
+      "reason_code": "AMCO-JULY-OT-CLIENT"
+    }
+  ],
+  "openQueueCountsAfterAuthorization": {
+    "roster_mismatch": 91
+  }
+}

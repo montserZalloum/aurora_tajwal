@@ -1,0 +1,101 @@
+{
+  "device": {
+    "createdThisPass": true,
+    "readback": {
+      "id": "01M4QN9K651ZSTFD5ZVS1W8WVC",
+      "serial": "TADAMON-SYNTH-01",
+      "name": "Tadamon Synthetic",
+      "model": "BioTime",
+      "site_id": "01M4QCH27Y9FZ0R9ZE97NZ34H6",
+      "site_name": "تضامن",
+      "badge_source": "device",
+      "connection": "pull",
+      "retired": false
+    },
+    "uiRowCount": 1
+  },
+  "formatCheck": {
+    "fileName": "TADAMON-2026-07-SYNTHETIC-2p.xlsx",
+    "expectedEventRows": 114,
+    "accepted": true,
+    "preview": {
+      "fileName": "TADAMON-2026-07-SYNTHETIC-2p.xlsx",
+      "templateName": "BioTime export — نظامي · XLSX",
+      "deviceSerial": "TADAMON-SYNTH-01",
+      "httpStatus": 200,
+      "previewId": "01M4QN9MFSP8RXRYD2AH63RNW2",
+      "summary": {
+        "rows": 114,
+        "valid": 114,
+        "invalid": 0,
+        "canConfirm": true,
+        "errors": []
+      },
+      "visiblePreviewRows": 10,
+      "duplicateWarning": false,
+      "duplicateOfBatchId": null
+    },
+    "confirmation": {
+      "httpStatus": 200,
+      "result": "accepted",
+      "batchId": "01M4QN9MNKQ551P6MN004CW90V",
+      "batchStatus": "completed",
+      "sourceFileName": "TADAMON-2026-07-SYNTHETIC-2p.xlsx",
+      "rowCount": 114,
+      "insertedCount": 114,
+      "quarantinedCount": 114,
+      "visibleAfterConfirm": true
+    },
+    "cleaning": {
+      "sourceFileName": "TADAMON-2026-07-SYNTHETIC-2p.xlsx",
+      "batchId": "01M4QN9MNKQ551P6MN004CW90V",
+      "status": "completed",
+      "totals": {
+        "parsed_rows": 114,
+        "physical_rows": 120,
+        "rows_rejected": 0,
+        "punch_events_inserted": 114,
+        "punch_events_already_present": 0,
+        "kept": 114,
+        "duplicates_collapsed": 0,
+        "noise_punches_discarded": 0,
+        "noise_pairs_discarded": 0,
+        "pairs_created": 57,
+        "unpaired_punches_queued": 0,
+        "orphan_outs_queued": 0,
+        "over_20h_spans_flagged": 0,
+        "punch_state_breaches_monitored": 0,
+        "filo_night_repairs": 0,
+        "punches_quarantined": 114,
+        "foreign_candidates": 0,
+        "department_string_mismatches": 0,
+        "parse_warnings": 0
+      },
+      "ruleGroups": [],
+      "visibleTiles": {
+        "تكرارات مطوية": "تكرارات مطوية\n0",
+        "أزواج ضوضاء مستبعدة": "أزواج ضوضاء مستبعدة\n0",
+        "بصمات موجودة مسبقاً": "بصمات موجودة مسبقاً\n0",
+        "أزواج مكوَّنة": "أزواج مكوَّنة\n57",
+        "بصمات غير مقترنة (طابور)": "بصمات غير مقترنة (طابور)\n0",
+        "خروج يتيم (طابور)": "خروج يتيم (طابور)\n0",
+        "بصمات محجوزة": "بصمات محجوزة\n114",
+        "شفتات ليلية أُعيد اقترانها (FILO)": "شفتات ليلية أُعيد اقترانها (FILO)\n0"
+      },
+      "quarantineRowsVisible": 114,
+      "downloadControlVisible": true,
+      "classificationStatusText": "التصنيف: لم يُطلب بعد"
+    },
+    "batchReadback": {
+      "id": "01M4QN9MNKQ551P6MN004CW90V",
+      "status": "completed",
+      "row_count": 114,
+      "inserted_count": 114,
+      "quarantined_count": 114,
+      "source_file_name": "TADAMON-2026-07-SYNTHETIC-2p.xlsx",
+      "device_serial": "TADAMON-SYNTH-01"
+    },
+    "committed": true
+  },
+  "badgeManifestCount": 36
+}

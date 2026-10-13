@@ -1,0 +1,366 @@
+{
+  "label": "CONVENTION: client-supplied names and employee numbers are read from reference at runtime; only aliases and payroll/setup fields are retained here.",
+  "records": [
+    {
+      "alias": "T01",
+      "salaryRow": 27,
+      "sourceEmployeeNumber": "1",
+      "jobTitle": "عامل صيانة",
+      "patternCode": "TT",
+      "monthlySalaryJod": "350",
+      "registeredWageJod": null,
+      "paymentChannel": "cash"
+    },
+    {
+      "alias": "T02",
+      "salaryRow": 28,
+      "sourceEmployeeNumber": "2",
+      "jobTitle": "كهربائي وميكانيك",
+      "patternCode": "T",
+      "monthlySalaryJod": "600",
+      "registeredWageJod": null,
+      "paymentChannel": "cash"
+    },
+    {
+      "alias": "T03",
+      "salaryRow": 29,
+      "sourceEmployeeNumber": "4",
+      "jobTitle": "سائق لودر",
+      "patternCode": "T",
+      "monthlySalaryJod": "600",
+      "registeredWageJod": null,
+      "paymentChannel": "cash"
+    },
+    {
+      "alias": "T04",
+      "salaryRow": 30,
+      "sourceEmployeeNumber": "5",
+      "jobTitle": "سائق دنبر",
+      "patternCode": "TT",
+      "monthlySalaryJod": "500",
+      "registeredWageJod": null,
+      "paymentChannel": "cash"
+    },
+    {
+      "alias": "T05",
+      "salaryRow": 31,
+      "sourceEmployeeNumber": "6",
+      "jobTitle": "سائق دنبر",
+      "patternCode": "TT",
+      "monthlySalaryJod": "450",
+      "registeredWageJod": null,
+      "paymentChannel": "cash"
+    },
+    {
+      "alias": "T06",
+      "salaryRow": 32,
+      "sourceEmployeeNumber": "9",
+      "jobTitle": "مشغل وقن",
+      "patternCode": "TT",
+      "monthlySalaryJod": "650",
+      "registeredWageJod": null,
+      "paymentChannel": "cash"
+    },
+    {
+      "alias": "T07",
+      "salaryRow": 33,
+      "sourceEmployeeNumber": "11",
+      "jobTitle": "مراقب",
+      "patternCode": "T",
+      "monthlySalaryJod": "600",
+      "registeredWageJod": null,
+      "paymentChannel": "cash"
+    },
+    {
+      "alias": "T08",
+      "salaryRow": 34,
+      "sourceEmployeeNumber": "12",
+      "jobTitle": "سائق حفارة",
+      "patternCode": "TT",
+      "monthlySalaryJod": "600",
+      "registeredWageJod": null,
+      "paymentChannel": "cash"
+    },
+    {
+      "alias": "T09",
+      "salaryRow": 35,
+      "sourceEmployeeNumber": "13",
+      "jobTitle": "إداري",
+      "patternCode": "T",
+      "monthlySalaryJod": "650",
+      "registeredWageJod": "300",
+      "paymentChannel": "bank"
+    },
+    {
+      "alias": "T10",
+      "salaryRow": 36,
+      "sourceEmployeeNumber": "14",
+      "jobTitle": "مشحم",
+      "patternCode": "T",
+      "monthlySalaryJod": "350",
+      "registeredWageJod": "290",
+      "paymentChannel": "bank"
+    },
+    {
+      "alias": "T11",
+      "salaryRow": 37,
+      "sourceEmployeeNumber": "15",
+      "jobTitle": "سائق دنبر",
+      "patternCode": "TT",
+      "monthlySalaryJod": "450",
+      "registeredWageJod": null,
+      "paymentChannel": "cash"
+    },
+    {
+      "alias": "T12",
+      "salaryRow": 38,
+      "sourceEmployeeNumber": "16",
+      "jobTitle": "كهربائي",
+      "patternCode": "T",
+      "monthlySalaryJod": "450",
+      "registeredWageJod": "290",
+      "paymentChannel": "bank"
+    },
+    {
+      "alias": "T13",
+      "salaryRow": 39,
+      "sourceEmployeeNumber": "17",
+      "jobTitle": "مشغل غربال",
+      "patternCode": "TT",
+      "monthlySalaryJod": "650",
+      "registeredWageJod": null,
+      "paymentChannel": "cash"
+    },
+    {
+      "alias": "T14",
+      "salaryRow": 40,
+      "sourceEmployeeNumber": "18",
+      "jobTitle": "سائق دنبر",
+      "patternCode": "TT",
+      "monthlySalaryJod": "450",
+      "registeredWageJod": null,
+      "paymentChannel": "cash"
+    },
+    {
+      "alias": "T15",
+      "salaryRow": 41,
+      "sourceEmployeeNumber": "20",
+      "jobTitle": "عامل",
+      "patternCode": "TT",
+      "monthlySalaryJod": "400",
+      "registeredWageJod": null,
+      "paymentChannel": "cash"
+    },
+    {
+      "alias": "T16",
+      "salaryRow": 42,
+      "sourceEmployeeNumber": "21",
+      "jobTitle": "سائق دنبر",
+      "patternCode": "TT",
+      "monthlySalaryJod": "500",
+      "registeredWageJod": null,
+      "paymentChannel": "cash"
+    },
+    {
+      "alias": "T17",
+      "salaryRow": 43,
+      "sourceEmployeeNumber": "22",
+      "jobTitle": "سائق دنبر",
+      "patternCode": "TT",
+      "monthlySalaryJod": "450",
+      "registeredWageJod": null,
+      "paymentChannel": "cash"
+    },
+    {
+      "alias": "T18",
+      "salaryRow": 44,
+      "sourceEmployeeNumber": "23",
+      "jobTitle": "خبير تفجير",
+      "patternCode": "BB",
+      "monthlySalaryJod": "550",
+      "registeredWageJod": null,
+      "paymentChannel": "bank"
+    },
+    {
+      "alias": "T19",
+      "salaryRow": 45,
+      "sourceEmployeeNumber": "24",
+      "jobTitle": "صيانة",
+      "patternCode": "T",
+      "monthlySalaryJod": "600",
+      "registeredWageJod": "350",
+      "paymentChannel": "bank"
+    },
+    {
+      "alias": "T20",
+      "salaryRow": 46,
+      "sourceEmployeeNumber": "25",
+      "jobTitle": "سائق دنبر",
+      "patternCode": "TT",
+      "monthlySalaryJod": "450",
+      "registeredWageJod": null,
+      "paymentChannel": "cash"
+    },
+    {
+      "alias": "T21",
+      "salaryRow": 47,
+      "sourceEmployeeNumber": "26",
+      "jobTitle": "سائق دنبر",
+      "patternCode": "TT",
+      "monthlySalaryJod": "450",
+      "registeredWageJod": null,
+      "paymentChannel": "cash"
+    },
+    {
+      "alias": "T22",
+      "salaryRow": 48,
+      "sourceEmployeeNumber": "27",
+      "jobTitle": "سائق دنبر",
+      "patternCode": "T",
+      "monthlySalaryJod": "450",
+      "registeredWageJod": "300",
+      "paymentChannel": "bank"
+    },
+    {
+      "alias": "T23",
+      "salaryRow": 49,
+      "sourceEmployeeNumber": "28",
+      "jobTitle": "سائق دنبر",
+      "patternCode": "TT",
+      "monthlySalaryJod": "450",
+      "registeredWageJod": null,
+      "paymentChannel": "cash"
+    },
+    {
+      "alias": "T24",
+      "salaryRow": 50,
+      "sourceEmployeeNumber": "29",
+      "jobTitle": "مساح",
+      "patternCode": "T",
+      "monthlySalaryJod": "1300",
+      "registeredWageJod": "1000",
+      "paymentChannel": "bank"
+    },
+    {
+      "alias": "T25",
+      "salaryRow": 51,
+      "sourceEmployeeNumber": "30",
+      "jobTitle": "مشغل وجن درل",
+      "patternCode": "T",
+      "monthlySalaryJod": "650",
+      "registeredWageJod": "500",
+      "paymentChannel": "bank"
+    },
+    {
+      "alias": "T26",
+      "salaryRow": 52,
+      "sourceEmployeeNumber": "31",
+      "jobTitle": "مشحم",
+      "patternCode": "TT",
+      "monthlySalaryJod": "400",
+      "registeredWageJod": null,
+      "paymentChannel": "cash"
+    },
+    {
+      "alias": "T27",
+      "salaryRow": 53,
+      "sourceEmployeeNumber": "QA-T27-09",
+      "sourceEmployeeNumberNote": "CONVENTION: SALARY A duplicates 9 with T06; retained 9 for T06 and labelled T27 QA-T27-09.",
+      "jobTitle": "حارس",
+      "patternCode": "T",
+      "monthlySalaryJod": "350",
+      "registeredWageJod": "350",
+      "paymentChannel": "bank"
+    },
+    {
+      "alias": "T28",
+      "salaryRow": 54,
+      "sourceEmployeeNumber": "34",
+      "jobTitle": "سائق بلدوزر",
+      "patternCode": "TT",
+      "monthlySalaryJod": "600",
+      "registeredWageJod": null,
+      "paymentChannel": "cash"
+    },
+    {
+      "alias": "T29",
+      "salaryRow": 55,
+      "sourceEmployeeNumber": "35",
+      "jobTitle": "مراقب",
+      "patternCode": "T",
+      "monthlySalaryJod": "900",
+      "registeredWageJod": "1000",
+      "paymentChannel": "bank"
+    },
+    {
+      "alias": "T30",
+      "salaryRow": 56,
+      "sourceEmployeeNumber": "37",
+      "jobTitle": "سائق دنبر",
+      "patternCode": "TT",
+      "monthlySalaryJod": "450",
+      "registeredWageJod": null,
+      "paymentChannel": "cash"
+    },
+    {
+      "alias": "T31",
+      "salaryRow": 57,
+      "sourceEmployeeNumber": "38",
+      "jobTitle": "طاهي",
+      "patternCode": "T",
+      "monthlySalaryJod": "400",
+      "registeredWageJod": null,
+      "paymentChannel": "cash"
+    },
+    {
+      "alias": "T32",
+      "salaryRow": 58,
+      "sourceEmployeeNumber": "39",
+      "jobTitle": "سائق بلدوزر",
+      "patternCode": "TT",
+      "monthlySalaryJod": "600",
+      "registeredWageJod": null,
+      "paymentChannel": "cash"
+    },
+    {
+      "alias": "T33",
+      "salaryRow": 59,
+      "sourceEmployeeNumber": "40",
+      "jobTitle": "سائق لودر",
+      "patternCode": "TT",
+      "monthlySalaryJod": "600",
+      "registeredWageJod": null,
+      "paymentChannel": "cash"
+    },
+    {
+      "alias": "T34",
+      "salaryRow": 60,
+      "sourceEmployeeNumber": "41",
+      "jobTitle": "سائق حفارة",
+      "patternCode": "TT",
+      "monthlySalaryJod": "600",
+      "registeredWageJod": null,
+      "paymentChannel": "cash"
+    },
+    {
+      "alias": "T35",
+      "salaryRow": 61,
+      "sourceEmployeeNumber": "46",
+      "jobTitle": "سائق دنبر",
+      "patternCode": "TT",
+      "monthlySalaryJod": "450",
+      "registeredWageJod": null,
+      "paymentChannel": "cash"
+    },
+    {
+      "alias": "T36",
+      "salaryRow": 62,
+      "sourceEmployeeNumber": "48",
+      "jobTitle": "مندوب",
+      "patternCode": "T",
+      "monthlySalaryJod": "1000",
+      "registeredWageJod": null,
+      "paymentChannel": "cash"
+    }
+  ]
+}

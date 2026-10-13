@@ -1,0 +1,1 @@
+[{"id" : "01M4T4YNCKFV1F63NRGYCJMNXP", "personId" : "01M4T0M6Y402SB398QZMRHGY3F", "kind" : "client_badge", "value" : "CEMO-OTHER-C01", "scopeDeviceSerial" : null, "scopeSiteId" : "01M4T0F87N2160BGS7HJHT908X", "validFrom" : "2026-07-01", "validTo" : null, "source" : "e4_manual_mapping", "personJobNumber" : "90000", "personName" : "موظف سمنترا C01"}]

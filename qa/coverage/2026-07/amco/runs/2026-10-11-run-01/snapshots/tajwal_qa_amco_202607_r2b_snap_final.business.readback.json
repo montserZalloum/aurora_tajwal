@@ -1,0 +1,33 @@
+{
+  "database": "tajwal_qa_amco_202607_r2b_snap_final",
+  "july_tax_bracket_count": 6,
+  "payroll_runs": [
+    {
+      "id": "01M4NTQ64W7F2Q5K9W5DM74NNS",
+      "status": "completed",
+      "sequence": 2
+    },
+    {
+      "id": "01M4NTQ8AY0KJQZQG9JCKWG8ZQ",
+      "status": "completed",
+      "sequence": 2
+    },
+    {
+      "id": "01M4NTQ9NNM2A1HE4VQEVVWFB6",
+      "status": "completed",
+      "sequence": 2
+    }
+  ],
+  "payslip_count": 102,
+  "payslip_line_count": 489,
+  "billing_line_statuses": {
+    "invoiced": 2165
+  },
+  "invoice": {
+    "id": "01M4NVD1JBQ9A3ZR2KM7Q8HE28",
+    "number": "INV-2026-0001",
+    "status": "issued",
+    "period": "2026-07",
+    "line_row_count": 2165
+  }
+}

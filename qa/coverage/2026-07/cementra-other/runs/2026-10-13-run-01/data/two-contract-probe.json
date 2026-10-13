@@ -1,0 +1,80 @@
+{
+  "database": "tajwal_qa_cemo_202607",
+  "actor": "U-133 / HR owning role",
+  "path": "E-3 / e3.createContract on the same person, site, department, attendance type, and effective date; distinct source job titles; second marked non-primary.",
+  "sourceRows": {
+    "primary": 28,
+    "second": 29
+  },
+  "savedPrimary": {
+    "id": "01M4T10Q6SJQWKD66WD9Y888CC",
+    "jobTitle": "سلامه عامه  صباحي",
+    "payRate": "1.1250",
+    "payRateKind": "daily",
+    "attendanceType": "يوميات",
+    "isPrimary": true,
+    "effectiveFrom": "2026-07-01"
+  },
+  "secondAttempt": {
+    "status": 201,
+    "json": {
+      "contract": {
+        "id": "01M4T10RAECFA4YK8JK4F0N22W",
+        "legal_entity_id": "00000000000000000000000000",
+        "person_id": "01M4T0M6Y402SB398QZMRHGY3F",
+        "person_name_ar": "موظف سمنترا C01",
+        "site_id": "01M4T0F87N2160BGS7HJHT908X",
+        "site_name_ar": "سمنترا — الأقسام الأخرى",
+        "department_id": "01M4T0F98MD8Y4A56QQR1TNARG",
+        "department_name_ar": "الراجحي-اقسام",
+        "work_package_id": null,
+        "work_package_name_ar": null,
+        "work_package_client_name_ar": null,
+        "work_package_commercial_contract_name": null,
+        "job_title_id": "01M4T0FD1Y529PPHTPHSFW0JBW",
+        "job_title_ar": "سلامه عامه  مسائي",
+        "grade_id": null,
+        "contract_type_id": null,
+        "attendance_type": "يوميات",
+        "effective_from": "2026-07-01",
+        "effective_to": null,
+        "pay_rate_kind": "daily",
+        "pay_rate": "1.1250",
+        "billing_title_id": null,
+        "billing_rate": "•••",
+        "overtime_eligible": true,
+        "is_primary": false,
+        "pay_model_override_id": null,
+        "device_work_code": null,
+        "supersedes_contract_id": null,
+        "status": "active",
+        "closed_reason_code_id": null,
+        "tags": [],
+        "created_at": "2026-10-13T07:00:51.148Z",
+        "_masked": {
+          "billing_rate": true
+        }
+      },
+      "warnings": [
+        {
+          "code": "overlap_same_site",
+          "contract_id": "01M4T10Q6SJQWKD66WD9Y888CC",
+          "site_id": "01M4T0F87N2160BGS7HJHT908X",
+          "message_ar": "يوجد عقد آخر ساري لنفس الشخص على نفس الموقع في نفس الفترة"
+        }
+      ]
+    }
+  },
+  "secondSaved": {
+    "id": "01M4T10RAECFA4YK8JK4F0N22W",
+    "jobTitle": "سلامه عامه  مسائي",
+    "payRate": "1.1250",
+    "payRateKind": "daily",
+    "attendanceType": "يوميات",
+    "isPrimary": false,
+    "effectiveFrom": "2026-07-01"
+  },
+  "allowed": true,
+  "refusal": null,
+  "resolution": "Create all six source-designated secondary contracts and assign them to the evening KK pattern."
+}

@@ -1,0 +1,529 @@
+scope,alias,contract,salary_row,line,workbook_expected,written_rule_expected,system_actual,delta_vs_workbook,delta_vs_written_rule,comparison_status,class,reason,system_line_ids
+person,C01,,,basic,558,468,468.0000,-90.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJCZY5KWC9DRW5X67ZNJ;01M4TFAJPA74K7PWFFG8SWYVBH;01M4TFAJDNP9SRVXBKXKFJPY99;01M4TFAJQ1PEH39KSS3MSCRZZG
+person,C01,,,overtime,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C01,,,rest_day_friday,0,90,90.0000,90.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJPBXH39SXF3T95CRVSJ;01M4TFAJQ16Z5TWQXXS09W5DAC
+person,C01,,,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C01,,,allowances,50,50,49.9998,-0.0002,-0.0002,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,01M4TFAJD07RD54G11JBWN6GSG;01M4TFAJPBHXC3RBDH742YQCMK;01M4TFAJDPBQC6M97PWXDT8J94;01M4TFAJQ19XH32ATGN7981YT9
+person,C01,,,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C01,,,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C01,,,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C01,,,advance_recovery,100,100,100.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAJZVT0TRYQFA4GV1WMK2
+person,C01,,,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C01,,,social_security,21.75,21.75,21.7500,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAJZHHD1QDEZ6N2TPVR9S
+person,C01,,,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAJZPY8W2QH357K3D7JHX
+person,C01,,,gross,608,608,607.9998,-0.0002,-0.0002,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+person,C01,,,total_deductions,121.75,121.75,121.7500,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C01,,,net,486.25,486.25,486.2498,-0.0002,-0.0002,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+person,C01,,,bank_net,486.25,486.25,486.2498,-0.0002,-0.0002,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+person,C02,,,basic,171,153,153.0000,-18.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJEG5153K7P8FB5EYJM9;01M4TFAJQ7CPATKT33APVGYY94
+person,C02,,,overtime,0,18,18.0000,18.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJQ7ADN7AKHY4JZDDYAE
+person,C02,,,rest_day_friday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C02,,,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C02,,,allowances,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C02,,,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C02,,,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C02,,,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C02,,,advance_recovery,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C02,,,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C02,,,social_security,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C02,,,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK104YEHBG7RDCC0ZVPJ
+person,C02,,,gross,171,171,171.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C02,,,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C02,,,net,171,171,171.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C02,,,bank_net,171,171,171.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C03,,,basic,323,287,287.0000,-36.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJF65B29WBWPB7BK12NF;01M4TFAJQW8W5H1RN9WBJGFBSQ;01M4TFAJFXVXYMNEPRP8T4ME0D;01M4TFAJRGPFPC823Z4EMZCPJ2
+person,C03,,,overtime,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C03,,,rest_day_friday,0,36,36.0000,36.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJRH79MZRB243XCMXEGG
+person,C03,,,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C03,,,allowances,27.8846153846153846,27.88461538461538461538461538,27.8844,-0.0002153846153846,-0.00021538461538461538461538,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,01M4TFAJF82K33PB0ZS5JB1CEQ;01M4TFAJQWBVG5JCNESAD3X7AC;01M4TFAJFYS0F21VST851VJR0P;01M4TFAJRHNCAGSZ4C3C0ZP0EH
+person,C03,,,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C03,,,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C03,,,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C03,,,advance_recovery,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C03,,,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C03,,,social_security,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C03,,,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK1DH8NPTDK1H333VZGS
+person,C03,,,gross,350.88461538461539,350.8846153846153846153846154,350.8844,-0.00021538461539,-0.0002153846153846153846154,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+person,C03,,,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C03,,,net,350.88461538461539,350.8846153846153846153846154,350.8844,-0.00021538461539,-0.0002153846153846153846154,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+person,C03,,,bank_net,350.88,350.88,350.8844,0.0044,0.0044,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+person,C04,,,basic,396,234,234.0000,-162.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJG3C2RZY34S3DCE915J;01M4TFAJRPW9MV11T6NT82KK95
+person,C04,,,overtime,0,153,153.0000,153.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJRPRC2X68R2981NE7E0
+person,C04,,,rest_day_friday,0,9,9.0000,9.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJRQ1EDZA86J4Z78RGY6
+person,C04,,,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C04,,,allowances,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C04,,,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C04,,,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C04,,,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C04,,,advance_recovery,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C04,,,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C04,,,social_security,21.75,21.75,21.7500,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK1T8JT4KZ5G4YQK02J0
+person,C04,,,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK1XWN641V4KSSVD3G76
+person,C04,,,gross,396,396,396.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C04,,,total_deductions,21.75,21.75,21.7500,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C04,,,net,374.25,374.25,374.2500,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C04,,,bank_net,374.25,374.25,374.2500,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C05,,,basic,324,216,216.0000,-108.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJGA29YYE8BQBT1MBW02;01M4TFAJRVH7FPBEKZGN35T16D
+person,C05,,,overtime,0,90,90.0000,90.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJRVQ0TGFT40TR1M3A5N
+person,C05,,,rest_day_friday,0,18,18.0000,18.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJRWT9R85Y7G96YM17CD
+person,C05,,,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C05,,,allowances,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C05,,,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C05,,,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C05,,,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C05,,,advance_recovery,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C05,,,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C05,,,social_security,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C05,,,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK2AFKJ24EPC0Z2R9ZKY
+person,C05,,,gross,324,324,324.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C05,,,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C05,,,net,324,324,324.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C05,,,bank_net,324,324,324.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C06,,,basic,492.75,371.25,371.2500,-121.5000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJGFPW51YNDN6DEERRWE;01M4TFAJS1R91T836FT9TRPT7G;01M4TFAJH51JREYAGJZBDFX5YJ;01M4TFAJSMYT475RZW515E744Q
+person,C06,,,overtime,0,76.5,76.5000,76.5000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJH5TE0EMSGHCDW0QBFP;01M4TFAJSNGR3VQRX3WYXAYQAY
+person,C06,,,rest_day_friday,0,45,45.0000,45.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJS1RRWHQF501BBAAP14;01M4TFAJSN7BY30X27WKC70P7J
+person,C06,,,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C06,,,allowances,25,25,24.9999,-0.0001,-0.0001,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,01M4TFAJH6KR7PZGEDXB152AZ8;01M4TFAJSPYF07VMNP68X4DHA8
+person,C06,,,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C06,,,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C06,,,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C06,,,advance_recovery,150,150,150.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK2XZ159G0SSX305CBN4
+person,C06,,,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C06,,,social_security,21.75,21.75,21.7500,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK2Q4AB1FV1065SV2XQY
+person,C06,,,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK2TRNEKV21QBY8KJ1H7
+person,C06,,,gross,517.75,517.75,517.7499,-0.0001,-0.0001,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+person,C06,,,total_deductions,171.75,171.75,171.7500,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C06,,,net,346,346,345.9999,-0.0001,-0.0001,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+person,C06,,,bank_net,346,346,345.9999,-0.0001,-0.0001,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+person,C07,,,basic,868,728,728.0000,-140.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJHT54JTZVT7P1YECE7W;01M4TFAJT869TA5BPWDX1A3DFQ;01M4TFAJJE0B50GB9K4Z7Y7YPD;01M4TFAJTYPGKK2Q7F7ZF5H5PW
+person,C07,,,overtime,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C07,,,rest_day_friday,0,140,140.0000,140.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJT9XNY7VPXRAK08JNT9;01M4TFAJTYHZKTV9QQFABR22F6
+person,C07,,,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C07,,,allowances,50,50,49.9998,-0.0002,-0.0002,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,01M4TFAJHVTB0N4K13JYXX006Z;01M4TFAJT9ZSTFPPQAG37XHSF4;01M4TFAJJF5PMGW9VD2Z2ZQN3K;01M4TFAJTZX058S1K1TWVDD93E
+person,C07,,,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C07,,,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C07,,,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C07,,,advance_recovery,400,400,400.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK3HWFW01EEG5HKMJ0X6
+person,C07,,,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C07,,,social_security,21.75,21.75,21.7500,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK3B2FZA9DADWHZ8RDH9
+person,C07,,,income_tax,0,0,8.3999,8.3999,8.3999,differs,environment,Jordan-2026 tax workaround; combined person annualization is posted once on primary.,01M4TFAK3EJ21T562M92XQE3WC
+person,C07,,,gross,918,918,917.9998,-0.0002,-0.0002,differs,environment,Jordan-2026 tax workaround; combined person annualization is posted once on primary.,
+person,C07,,,total_deductions,421.75,421.75,430.1499,8.3999,8.3999,differs,environment,Jordan-2026 tax workaround; combined person annualization is posted once on primary.,
+person,C07,,,net,496.25,496.25,487.8499,-8.4001,-8.4001,differs,environment,Jordan-2026 tax workaround; combined person annualization is posted once on primary.,
+person,C07,,,bank_net,496.25,496.25,487.8499,-8.4001,-8.4001,differs,environment,Jordan-2026 tax workaround; combined person annualization is posted once on primary.,
+person,C08,,,basic,126,117,117.0000,-9.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJJMQ48V0EX11TW2GSNH;01M4TFAJV6QS28Y8GNRJM8GTTT;01M4TFAJKA4EZ3J9S97RWYVN81;01M4TFAJVX3D2ANPGTP20Z8K8X
+person,C08,,,overtime,0,9,9.0000,9.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJVYS36ARYB6NV7H9Q1R
+person,C08,,,rest_day_friday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C08,,,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C08,,,allowances,9.615384615384617,9.615384615384615384615384615,9.6153,-0.000084615384617,-0.000084615384615384615384615,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,01M4TFAJKAECWHC6C1QQHSBT90;01M4TFAJVZ5XPZ1ZFTJ40ZPRKA
+person,C08,,,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C08,,,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C08,,,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C08,,,advance_recovery,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C08,,,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C08,,,social_security,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C08,,,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK3ZNQ5KFFXVCCWVRCMC
+person,C08,,,gross,135.61538461538461,135.6153846153846153846153846,135.6153,-0.00008461538461,-0.0000846153846153846153846,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+person,C08,,,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C08,,,net,135.61538461538461,135.6153846153846153846153846,135.6153,-0.00008461538461,-0.0000846153846153846153846,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+person,C08,,,bank_net,135.61,135.61,135.6153,0.0053,0.0053,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+person,C09,,,basic,9,9,9.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAJKGJZ2BZQZPC55PMHCH;01M4TFAJWC74MM2MR4M9TD0RTX
+person,C09,,,overtime,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C09,,,rest_day_friday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C09,,,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C09,,,allowances,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C09,,,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C09,,,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C09,,,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C09,,,advance_recovery,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C09,,,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C09,,,social_security,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C09,,,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK4A1BE8PNWH8DPTKJB1
+person,C09,,,gross,9,9,9.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C09,,,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C09,,,net,9,9,9.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C09,,,bank_net,9,9,9.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C10,,,basic,36,36,36.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAJKM5FE1BQW4KT8SCRR4;01M4TFAJWKJECMHNMWD1W72E1F
+person,C10,,,overtime,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C10,,,rest_day_friday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C10,,,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C10,,,allowances,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C10,,,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C10,,,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C10,,,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C10,,,advance_recovery,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C10,,,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C10,,,social_security,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C10,,,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK4N6T6QZ7X4TZX2JZ42
+person,C10,,,gross,36,36,36.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C10,,,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C10,,,net,36,36,36.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C10,,,bank_net,36,36,36.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C11,,,basic,360,234,234.0000,-126.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJKSAR4F53SY031HWJ1S;01M4TFAJWRJSPQ4D2BF34KBTTM
+person,C11,,,overtime,0,126,126.0000,126.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJKSPMW143Z7MRD1ZFX7;01M4TFAJWRPX3EEXW4M9M5RQN6
+person,C11,,,rest_day_friday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C11,,,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C11,,,allowances,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C11,,,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C11,,,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C11,,,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C11,,,advance_recovery,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C11,,,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C11,,,social_security,21.75,21.75,21.7500,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK53PWEJT7CE1D1EC2XA
+person,C11,,,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK559TCKE4JXVV0V872R
+person,C11,,,gross,360,360,360.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C11,,,total_deductions,21.75,21.75,21.7500,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C11,,,net,338.25,338.25,338.2500,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C11,,,bank_net,338.25,338.25,338.2500,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C12,,,basic,13.5,13.5,13.5000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAJEAXHDTAZKQ609VHJ68;01M4TFAJXE84CJ66EYYKMDK6KX
+person,C12,,,overtime,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C12,,,rest_day_friday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C12,,,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C12,,,allowances,1.9230769230769232,1.923076923076923076923076923,1.9230,-0.0000769230769232,-0.000076923076923076923076923,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,01M4TFAJEBVMX009RRHWQSXJK5;01M4TFAJXEZP0EVJMW30WNNDXM
+person,C12,,,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C12,,,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C12,,,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C12,,,advance_recovery,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C12,,,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C12,,,social_security,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C12,,,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK0J845C8D7FAVJSXM88
+person,C12,,,gross,15.423076923076924,15.42307692307692307692307692,15.4230,-0.000076923076924,-0.00007692307692307692307692,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+person,C12,,,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C12,,,net,15.423076923076924,15.42307692307692307692307692,15.4230,-0.000076923076924,-0.00007692307692307692307692,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+person,C12,,,bank_net,15.42,15.42,15.4230,0.0030,0.0030,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+person,C13,,,basic,45,9,9.0000,-36.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJMEJQZ465KPHW6BHXC0;01M4TFAJY7GM8XY067N041FW1E
+person,C13,,,overtime,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C13,,,rest_day_friday,0,36,36.0000,36.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJY7XN01K39VTDMFZ9V4
+person,C13,,,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C13,,,allowances,0.9615384615384616,0.9615384615384615384615384615,0.9615,-0.0000384615384616,-0.0000384615384615384615384615,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,01M4TFAJMFHJ28PH5ZD2RT7J4K;01M4TFAJY8N5QKH2GV0PSW22AP
+person,C13,,,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C13,,,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C13,,,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C13,,,advance_recovery,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C13,,,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C13,,,social_security,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C13,,,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK5FC65XVS6M1V72V054
+person,C13,,,gross,45.96153846153846,45.96153846153846153846153846,45.9615,-0.00003846153846,-0.00003846153846153846153846,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+person,C13,,,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C13,,,net,45.96153846153846,45.96153846153846153846153846,45.9615,-0.00003846153846,-0.00003846153846153846153846,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+person,C13,,,bank_net,45.96,45.96,45.9615,0.0015,0.0015,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+person,C14,,,basic,18,18,18.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAJNM125A200JT1VFFG95;01M4TFAJYYH3F5CSQJQGT9YTWB
+person,C14,,,overtime,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C14,,,rest_day_friday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C14,,,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C14,,,allowances,1.9230769230769231,1.923076923076923076923076923,1.9230,-0.0000769230769231,-0.000076923076923076923076923,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,01M4TFAJNNRMP1J1ZX7AQGS58D;01M4TFAJYZ4BQ9ZWNV8JQZ057K
+person,C14,,,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C14,,,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C14,,,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C14,,,advance_recovery,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C14,,,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+person,C14,,,social_security,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C14,,,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK5S4JQ1FH9CEMFEYFVX
+person,C14,,,gross,19.923076923076923,19.92307692307692307692307692,19.9230,-0.000076923076923,-0.00007692307692307692307692,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+person,C14,,,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+person,C14,,,net,19.923076923076923,19.92307692307692307692307692,19.9230,-0.000076923076923,-0.00007692307692307692307692,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+person,C14,,,bank_net,19.92,19.92,19.9230,0.0030,0.0030,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+contract,C01,P,28,basic,279,234,234.0000,-45.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJCZY5KWC9DRW5X67ZNJ;01M4TFAJPA74K7PWFFG8SWYVBH
+contract,C01,P,28,overtime,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C01,P,28,rest_day_friday,0,45,45.0000,45.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJPBXH39SXF3T95CRVSJ
+contract,C01,P,28,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C01,P,28,allowances,25,25,24.9999,-0.0001,-0.0001,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,01M4TFAJD07RD54G11JBWN6GSG;01M4TFAJPBHXC3RBDH742YQCMK
+contract,C01,P,28,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C01,P,28,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C01,P,28,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C01,P,28,advance_recovery,100,100,100.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAJZVT0TRYQFA4GV1WMK2
+contract,C01,P,28,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C01,P,28,social_security,21.75,21.75,21.7500,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAJZHHD1QDEZ6N2TPVR9S
+contract,C01,P,28,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAJZPY8W2QH357K3D7JHX
+contract,C01,P,28,gross,304,304,303.9999,-0.0001,-0.0001,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+contract,C01,P,28,total_deductions,121.75,121.75,121.7500,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C01,P,28,net,182.25,182.25,182.2499,-0.0001,-0.0001,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+contract,C01,P,28,bank_net,182.25,182.25,182.2499,-0.0001,-0.0001,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+contract,C01,S,29,basic,279,234,234.0000,-45.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJDNP9SRVXBKXKFJPY99;01M4TFAJQ1PEH39KSS3MSCRZZG
+contract,C01,S,29,overtime,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C01,S,29,rest_day_friday,0,45,45.0000,45.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJQ16Z5TWQXXS09W5DAC
+contract,C01,S,29,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C01,S,29,allowances,25,25,24.9999,-0.0001,-0.0001,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,01M4TFAJDPBQC6M97PWXDT8J94;01M4TFAJQ19XH32ATGN7981YT9
+contract,C01,S,29,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C01,S,29,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C01,S,29,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C01,S,29,advance_recovery,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C01,S,29,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C01,S,29,social_security,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C01,S,29,income_tax,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C01,S,29,gross,304,304,303.9999,-0.0001,-0.0001,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+contract,C01,S,29,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C01,S,29,net,304,304,303.9999,-0.0001,-0.0001,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+contract,C01,S,29,bank_net,304,304,303.9999,-0.0001,-0.0001,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+contract,C02,P,30,basic,171,153,153.0000,-18.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJEG5153K7P8FB5EYJM9;01M4TFAJQ7CPATKT33APVGYY94
+contract,C02,P,30,overtime,0,18,18.0000,18.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJQ7ADN7AKHY4JZDDYAE
+contract,C02,P,30,rest_day_friday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C02,P,30,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C02,P,30,allowances,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C02,P,30,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C02,P,30,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C02,P,30,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C02,P,30,advance_recovery,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C02,P,30,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C02,P,30,social_security,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C02,P,30,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK104YEHBG7RDCC0ZVPJ
+contract,C02,P,30,gross,171,171,171.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C02,P,30,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C02,P,30,net,171,171,171.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C02,P,30,bank_net,171,171,171.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C03,P,31,basic,260,260,260.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAJF65B29WBWPB7BK12NF;01M4TFAJQW8W5H1RN9WBJGFBSQ
+contract,C03,P,31,overtime,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C03,P,31,rest_day_friday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C03,P,31,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C03,P,31,allowances,25,25,24.9999,-0.0001,-0.0001,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,01M4TFAJF82K33PB0ZS5JB1CEQ;01M4TFAJQWBVG5JCNESAD3X7AC
+contract,C03,P,31,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C03,P,31,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C03,P,31,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C03,P,31,advance_recovery,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C03,P,31,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C03,P,31,social_security,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C03,P,31,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK1DH8NPTDK1H333VZGS
+contract,C03,P,31,gross,285,285,284.9999,-0.0001,-0.0001,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+contract,C03,P,31,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C03,P,31,net,285,285,284.9999,-0.0001,-0.0001,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+contract,C03,P,31,bank_net,285,285,284.9999,-0.0001,-0.0001,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+contract,C03,S,44,basic,63,27,27.0000,-36.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJFXVXYMNEPRP8T4ME0D;01M4TFAJRGPFPC823Z4EMZCPJ2
+contract,C03,S,44,overtime,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C03,S,44,rest_day_friday,0,36,36.0000,36.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJRH79MZRB243XCMXEGG
+contract,C03,S,44,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C03,S,44,allowances,2.8846153846153846,2.884615384615384615384615385,2.8845,-0.0001153846153846,-0.000115384615384615384615385,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,01M4TFAJFYS0F21VST851VJR0P;01M4TFAJRHNCAGSZ4C3C0ZP0EH
+contract,C03,S,44,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C03,S,44,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C03,S,44,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C03,S,44,advance_recovery,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C03,S,44,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C03,S,44,social_security,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C03,S,44,income_tax,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C03,S,44,gross,65.88461538461539,65.88461538461538461538461538,65.8845,-0.00011538461539,-0.00011538461538461538461538,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+contract,C03,S,44,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C03,S,44,net,65.88461538461539,65.88461538461538461538461538,65.8845,-0.00011538461539,-0.00011538461538461538461538,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+contract,C03,S,44,bank_net,65.88,65.88,65.8845,0.0045,0.0045,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+contract,C04,P,32,basic,396,234,234.0000,-162.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJG3C2RZY34S3DCE915J;01M4TFAJRPW9MV11T6NT82KK95
+contract,C04,P,32,overtime,0,153,153.0000,153.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJRPRC2X68R2981NE7E0
+contract,C04,P,32,rest_day_friday,0,9,9.0000,9.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJRQ1EDZA86J4Z78RGY6
+contract,C04,P,32,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C04,P,32,allowances,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C04,P,32,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C04,P,32,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C04,P,32,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C04,P,32,advance_recovery,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C04,P,32,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C04,P,32,social_security,21.75,21.75,21.7500,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK1T8JT4KZ5G4YQK02J0
+contract,C04,P,32,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK1XWN641V4KSSVD3G76
+contract,C04,P,32,gross,396,396,396.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C04,P,32,total_deductions,21.75,21.75,21.7500,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C04,P,32,net,374.25,374.25,374.2500,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C04,P,32,bank_net,374.25,374.25,374.2500,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C05,P,33,basic,324,216,216.0000,-108.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJGA29YYE8BQBT1MBW02;01M4TFAJRVH7FPBEKZGN35T16D
+contract,C05,P,33,overtime,0,90,90.0000,90.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJRVQ0TGFT40TR1M3A5N
+contract,C05,P,33,rest_day_friday,0,18,18.0000,18.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJRWT9R85Y7G96YM17CD
+contract,C05,P,33,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C05,P,33,allowances,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C05,P,33,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C05,P,33,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C05,P,33,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C05,P,33,advance_recovery,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C05,P,33,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C05,P,33,social_security,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C05,P,33,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK2AFKJ24EPC0Z2R9ZKY
+contract,C05,P,33,gross,324,324,324.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C05,P,33,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C05,P,33,net,324,324,324.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C05,P,33,bank_net,324,324,324.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C06,P,34,basic,146.25,137.25,137.2500,-9.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJGFPW51YNDN6DEERRWE;01M4TFAJS1R91T836FT9TRPT7G
+contract,C06,P,34,overtime,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C06,P,34,rest_day_friday,0,9,9.0000,9.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJS1RRWHQF501BBAAP14
+contract,C06,P,34,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C06,P,34,allowances,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C06,P,34,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C06,P,34,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C06,P,34,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C06,P,34,advance_recovery,100,100,150.0000,50.0000,50.0000,differs,owner_ruling_needed,Person-level installment amount is correct but contract-level posting is primary-only; source-contract split is not ruled.,01M4TFAK2XZ159G0SSX305CBN4
+contract,C06,P,34,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C06,P,34,social_security,21.75,21.75,21.7500,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK2Q4AB1FV1065SV2XQY
+contract,C06,P,34,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK2TRNEKV21QBY8KJ1H7
+contract,C06,P,34,gross,146.25,146.25,146.2500,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C06,P,34,total_deductions,121.75,121.75,171.7500,50.0000,50.0000,differs,owner_ruling_needed,Person-level installment amount is correct but contract-level posting is primary-only; source-contract split is not ruled.,
+contract,C06,P,34,net,24.5,24.5,-25.5000,-50.0000,-50.0000,differs,owner_ruling_needed,Person-level installment amount is correct but contract-level posting is primary-only; source-contract split is not ruled.,
+contract,C06,P,34,bank_net,24.5,24.5,-25.5000,-50.0000,-50.0000,differs,owner_ruling_needed,Person-level installment amount is correct but contract-level posting is primary-only; source-contract split is not ruled.,
+contract,C06,S,41,basic,346.5,234,234.0000,-112.5000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJH51JREYAGJZBDFX5YJ;01M4TFAJSMYT475RZW515E744Q
+contract,C06,S,41,overtime,0,76.5,76.5000,76.5000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJH5TE0EMSGHCDW0QBFP;01M4TFAJSNGR3VQRX3WYXAYQAY
+contract,C06,S,41,rest_day_friday,0,36,36.0000,36.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJSN7BY30X27WKC70P7J
+contract,C06,S,41,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C06,S,41,allowances,25,25,24.9999,-0.0001,-0.0001,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,01M4TFAJH6KR7PZGEDXB152AZ8;01M4TFAJSPYF07VMNP68X4DHA8
+contract,C06,S,41,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C06,S,41,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C06,S,41,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C06,S,41,advance_recovery,50,50,0,-50,-50,differs,owner_ruling_needed,Person-level installment amount is correct but contract-level posting is primary-only; source-contract split is not ruled.,
+contract,C06,S,41,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C06,S,41,social_security,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C06,S,41,income_tax,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C06,S,41,gross,371.5,371.5,371.4999,-0.0001,-0.0001,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+contract,C06,S,41,total_deductions,50,50,0.0000,-50.0000,-50.0000,differs,owner_ruling_needed,Person-level installment amount is correct but contract-level posting is primary-only; source-contract split is not ruled.,
+contract,C06,S,41,net,321.5,321.5,371.4999,49.9999,49.9999,differs,owner_ruling_needed,Person-level installment amount is correct but contract-level posting is primary-only; source-contract split is not ruled.,
+contract,C06,S,41,bank_net,321.5,321.5,371.4999,49.9999,49.9999,differs,owner_ruling_needed,Person-level installment amount is correct but contract-level posting is primary-only; source-contract split is not ruled.,
+contract,C07,P,35,basic,558,468,468.0000,-90.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJHT54JTZVT7P1YECE7W;01M4TFAJT869TA5BPWDX1A3DFQ
+contract,C07,P,35,overtime,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C07,P,35,rest_day_friday,0,90,90.0000,90.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJT9XNY7VPXRAK08JNT9
+contract,C07,P,35,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C07,P,35,allowances,25,25,24.9999,-0.0001,-0.0001,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,01M4TFAJHVTB0N4K13JYXX006Z;01M4TFAJT9ZSTFPPQAG37XHSF4
+contract,C07,P,35,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C07,P,35,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C07,P,35,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C07,P,35,advance_recovery,400,400,400.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK3HWFW01EEG5HKMJ0X6
+contract,C07,P,35,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C07,P,35,social_security,21.75,21.75,21.7500,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK3B2FZA9DADWHZ8RDH9
+contract,C07,P,35,income_tax,0,0,8.3999,8.3999,8.3999,differs,environment,Jordan-2026 tax workaround; combined person annualization is posted once on primary.,01M4TFAK3EJ21T562M92XQE3WC
+contract,C07,P,35,gross,583,583,582.9999,-0.0001,-0.0001,differs,environment,Jordan-2026 tax workaround; combined person annualization is posted once on primary.,
+contract,C07,P,35,total_deductions,421.75,421.75,430.1499,8.3999,8.3999,differs,environment,Jordan-2026 tax workaround; combined person annualization is posted once on primary.,
+contract,C07,P,35,net,161.25,161.25,152.8500,-8.4000,-8.4000,differs,environment,Jordan-2026 tax workaround; combined person annualization is posted once on primary.,
+contract,C07,P,35,bank_net,161.25,161.25,152.8500,-8.4000,-8.4000,differs,environment,Jordan-2026 tax workaround; combined person annualization is posted once on primary.,
+contract,C07,S,36,basic,310,260,260.0000,-50.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJJE0B50GB9K4Z7Y7YPD;01M4TFAJTYPGKK2Q7F7ZF5H5PW
+contract,C07,S,36,overtime,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C07,S,36,rest_day_friday,0,50,50.0000,50.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJTYHZKTV9QQFABR22F6
+contract,C07,S,36,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C07,S,36,allowances,25,25,24.9999,-0.0001,-0.0001,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,01M4TFAJJF5PMGW9VD2Z2ZQN3K;01M4TFAJTZX058S1K1TWVDD93E
+contract,C07,S,36,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C07,S,36,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C07,S,36,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C07,S,36,advance_recovery,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C07,S,36,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C07,S,36,social_security,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C07,S,36,income_tax,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C07,S,36,gross,335,335,334.9999,-0.0001,-0.0001,differs,environment,Jordan-2026 tax workaround; combined person annualization is posted once on primary.,
+contract,C07,S,36,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C07,S,36,net,335,335,334.9999,-0.0001,-0.0001,differs,environment,Jordan-2026 tax workaround; combined person annualization is posted once on primary.,
+contract,C07,S,36,bank_net,335,335,334.9999,-0.0001,-0.0001,differs,environment,Jordan-2026 tax workaround; combined person annualization is posted once on primary.,
+contract,C08,P,37,basic,27,27,27.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAJJMQ48V0EX11TW2GSNH;01M4TFAJV6QS28Y8GNRJM8GTTT
+contract,C08,P,37,overtime,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C08,P,37,rest_day_friday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C08,P,37,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C08,P,37,allowances,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C08,P,37,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C08,P,37,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C08,P,37,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C08,P,37,advance_recovery,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C08,P,37,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C08,P,37,social_security,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C08,P,37,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK3ZNQ5KFFXVCCWVRCMC
+contract,C08,P,37,gross,27,27,27.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C08,P,37,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C08,P,37,net,27,27,27.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C08,P,37,bank_net,27,27,27.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C08,S,43,basic,99,90,90.0000,-9.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJKA4EZ3J9S97RWYVN81;01M4TFAJVX3D2ANPGTP20Z8K8X
+contract,C08,S,43,overtime,0,9,9.0000,9.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJVYS36ARYB6NV7H9Q1R
+contract,C08,S,43,rest_day_friday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C08,S,43,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C08,S,43,allowances,9.615384615384617,9.615384615384615384615384615,9.6153,-0.000084615384617,-0.000084615384615384615384615,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,01M4TFAJKAECWHC6C1QQHSBT90;01M4TFAJVZ5XPZ1ZFTJ40ZPRKA
+contract,C08,S,43,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C08,S,43,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C08,S,43,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C08,S,43,advance_recovery,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C08,S,43,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C08,S,43,social_security,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C08,S,43,income_tax,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C08,S,43,gross,108.61538461538461,108.6153846153846153846153846,108.6153,-0.00008461538461,-0.0000846153846153846153846,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+contract,C08,S,43,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C08,S,43,net,108.61538461538461,108.6153846153846153846153846,108.6153,-0.00008461538461,-0.0000846153846153846153846,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+contract,C08,S,43,bank_net,108.61,108.61,108.6153,0.0053,0.0053,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+contract,C09,P,38,basic,9,9,9.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAJKGJZ2BZQZPC55PMHCH;01M4TFAJWC74MM2MR4M9TD0RTX
+contract,C09,P,38,overtime,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C09,P,38,rest_day_friday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C09,P,38,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C09,P,38,allowances,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C09,P,38,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C09,P,38,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C09,P,38,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C09,P,38,advance_recovery,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C09,P,38,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C09,P,38,social_security,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C09,P,38,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK4A1BE8PNWH8DPTKJB1
+contract,C09,P,38,gross,9,9,9.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C09,P,38,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C09,P,38,net,9,9,9.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C09,P,38,bank_net,9,9,9.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C10,P,39,basic,36,36,36.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAJKM5FE1BQW4KT8SCRR4;01M4TFAJWKJECMHNMWD1W72E1F
+contract,C10,P,39,overtime,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C10,P,39,rest_day_friday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C10,P,39,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C10,P,39,allowances,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C10,P,39,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C10,P,39,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C10,P,39,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C10,P,39,advance_recovery,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C10,P,39,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C10,P,39,social_security,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C10,P,39,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK4N6T6QZ7X4TZX2JZ42
+contract,C10,P,39,gross,36,36,36.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C10,P,39,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C10,P,39,net,36,36,36.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C10,P,39,bank_net,36,36,36.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C11,P,40,basic,360,234,234.0000,-126.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJKSAR4F53SY031HWJ1S;01M4TFAJWRJSPQ4D2BF34KBTTM
+contract,C11,P,40,overtime,0,126,126.0000,126.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJKSPMW143Z7MRD1ZFX7;01M4TFAJWRPX3EEXW4M9M5RQN6
+contract,C11,P,40,rest_day_friday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C11,P,40,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C11,P,40,allowances,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C11,P,40,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C11,P,40,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C11,P,40,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C11,P,40,advance_recovery,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C11,P,40,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C11,P,40,social_security,21.75,21.75,21.7500,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK53PWEJT7CE1D1EC2XA
+contract,C11,P,40,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK559TCKE4JXVV0V872R
+contract,C11,P,40,gross,360,360,360.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C11,P,40,total_deductions,21.75,21.75,21.7500,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C11,P,40,net,338.25,338.25,338.2500,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C11,P,40,bank_net,338.25,338.25,338.2500,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C12,P,42,allowances,1.9230769230769232,1.923076923076923076923076923,1.9230,-0.0000769230769232,-0.000076923076923076923076923,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,01M4TFAJEBVMX009RRHWQSXJK5;01M4TFAJXEZP0EVJMW30WNNDXM
+contract,C12,P,42,bank_net,15.42,15.42,15.4230,0.0030,0.0030,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+contract,C12,P,42,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C12,P,42,gross,15.423076923076924,15.42307692307692307692307692,15.4230,-0.000076923076924,-0.00007692307692307692307692,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+contract,C12,P,42,basic,13.5,13.5,13.5000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAJEAXHDTAZKQ609VHJ68;01M4TFAJXE84CJ66EYYKMDK6KX
+contract,C12,P,42,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C12,P,42,rest_day_friday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C12,P,42,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C12,P,42,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK0J845C8D7FAVJSXM88
+contract,C12,P,42,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C12,P,42,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C12,P,42,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C12,P,42,social_security,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C12,P,42,overtime,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C12,P,42,advance_recovery,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C12,P,42,net,15.423076923076924,15.42307692307692307692307692,15.4230,-0.000076923076924,-0.00007692307692307692307692,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+contract,C13,P,45,basic,45,9,9.0000,-36.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJMEJQZ465KPHW6BHXC0;01M4TFAJY7GM8XY067N041FW1E
+contract,C13,P,45,overtime,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C13,P,45,rest_day_friday,0,36,36.0000,36.0000,0.0000,differs,source_inconsistency,System equals the written per-contract rule; workbook category/value differs.,01M4TFAJY7XN01K39VTDMFZ9V4
+contract,C13,P,45,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C13,P,45,allowances,0.9615384615384616,0.9615384615384615384615384615,0.9615,-0.0000384615384616,-0.0000384615384615384615384615,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,01M4TFAJMFHJ28PH5ZD2RT7J4K;01M4TFAJY8N5QKH2GV0PSW22AP
+contract,C13,P,45,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C13,P,45,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C13,P,45,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C13,P,45,advance_recovery,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C13,P,45,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C13,P,45,social_security,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C13,P,45,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK5FC65XVS6M1V72V054
+contract,C13,P,45,gross,45.96153846153846,45.96153846153846153846153846,45.9615,-0.00003846153846,-0.00003846153846153846153846,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+contract,C13,P,45,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C13,P,45,net,45.96153846153846,45.96153846153846153846153846,45.9615,-0.00003846153846,-0.00003846153846153846153846,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+contract,C13,P,45,bank_net,45.96,45.96,45.9615,0.0015,0.0015,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+contract,C14,P,46,basic,18,18,18.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAJNM125A200JT1VFFG95;01M4TFAJYYH3F5CSQJQGT9YTWB
+contract,C14,P,46,overtime,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C14,P,46,rest_day_friday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C14,P,46,holiday,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C14,P,46,allowances,1.9230769230769231,1.923076923076923076923076923,1.9230,-0.0000769230769231,-0.000076923076923076923076923,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,01M4TFAJNNRMP1J1ZX7AQGS58D;01M4TFAJYZ4BQ9ZWNV8JQZ057K
+contract,C14,P,46,salary_difference,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C14,P,46,sick_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C14,P,46,annual_leave_pay,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C14,P,46,advance_recovery,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C14,P,46,other_adjustments,0,0,0,0,0,match,verified,System amount equals the workbook and written-rule values.,
+contract,C14,P,46,social_security,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C14,P,46,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,01M4TFAK5S4JQ1FH9CEMFEYFVX
+contract,C14,P,46,gross,19.923076923076923,19.92307692307692307692307692,19.9230,-0.000076923076923,-0.00007692307692307692307692,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+contract,C14,P,46,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System amount equals the workbook and written-rule values.,
+contract,C14,P,46,net,19.923076923076923,19.92307692307692307692307692,19.9230,-0.000076923076923,-0.00007692307692307692307692,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
+contract,C14,P,46,bank_net,19.92,19.92,19.9230,0.0030,0.0030,differs,uncertain (synthetic),Sub-cent allowance/roll-up persistence at four decimals; displayed amount agrees at 2 dp.,
