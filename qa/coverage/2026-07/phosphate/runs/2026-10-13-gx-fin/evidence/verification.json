@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "checks": [
+    "40 source rows /240 classification and AW,AY,BJ arithmetic comparisons",
+    "9 financial/input exports identical across snapshots",
+    "original and copy SHA256 identical",
+    "12 quoted monetary arithmetic assertions",
+    "actual E18 posted OT and E18/E12 missing rest lines",
+    "no source employee names/English names/IBANs in JSON/Markdown",
+    "all cited generated DB IDs exist in supplied snapshot"
+  ],
+  "sql_mutations": 0,
+  "workbook_mutations": 0
+}
