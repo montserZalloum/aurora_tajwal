@@ -11,6 +11,8 @@ import type { RuleSpec } from '../../fixtures/p0/index.js'
 import { isClientFinalAttendanceDay, clientFinalAttendanceDates, clientFinalAttendanceRecordIds } from '../../../src/kernel/approval/client-final-attendance.js'
 import { readAttendanceClassificationCoverage } from '../../../src/operations/attendance/grid/classification-coverage-reader.js'
 import type { ScopeContext } from '../../../src/kernel/iam/index.js'
+import { seedContractFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
+import { seedAttendanceRecordFixture } from '../../fixtures/p3/index.js'
 
 const PERIOD = '2026-09'
 
@@ -39,6 +41,44 @@ describe('client-final payroll freshness (PD-702 / PD-631)', () => {
   let app: TestApp
   beforeAll(async () => { app = await createTestApp() })
   afterAll(async () => { await app?.close() })
+
+  it('bounds final-approval predicate evaluations by distinct day keys, not attendance rows', async () => {
+    const world = await seedRoutingWorld(app, [`${PERIOD}-01`, `${PERIOD}-02`], { clientFinal: true })
+    const person = await seedPersonFixture({ n: 99 })
+    const contract = await seedContractFixture({ n: 99, personId: person.id,
+      departmentId: world.org.openDepartmentId, siteId: world.org.siteId })
+    await seedAttendanceRecordFixture({ employmentContractId: contract.id,
+      departmentId: world.org.openDepartmentId, entryDate: `${PERIOD}-01`,
+      payableSeconds: 28_800, segmentSeconds: 28_800 })
+    const db = await ownerPool().connect()
+    try {
+      await db.query('BEGIN')
+      await db.query('CREATE TEMP SEQUENCE final_predicate_calls')
+      const { rows: definitions } = await db.query<{ source: string }>(`SELECT prosrc AS source
+        FROM pg_proc WHERE oid = 'public.client_final_attendance_day(text,text,date)'::regprocedure`)
+      const predicate = definitions[0]!.source.trim().replace(/^SELECT\s+/i, '').replace(/;$/, '')
+      // Count real evaluations without relying on noisy elapsed-time assertions.
+      // Rollback restores the original function even on a failed assertion.
+      await db.query(`CREATE OR REPLACE FUNCTION public.client_final_attendance_day(
+        p_legal_entity_id TEXT, p_department_id TEXT, p_date DATE
+      ) RETURNS BOOLEAN LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path = public AS $counter$
+      BEGIN
+        PERFORM nextval('pg_temp.final_predicate_calls');
+        RETURN (${predicate});
+      END
+      $counter$`)
+      const { rows: coverage } = await db.query(`SELECT sum(records)::int AS records FROM
+        classification_coverage($1::text[], $2::date, $3::date)`,
+        [[world.contract.id, contract.id], `${PERIOD}-01`, `${PERIOD}-30`])
+      expect(coverage[0].records).toBe(3)
+      const { rows: calls } = await db.query(`SELECT CASE WHEN is_called THEN last_value ELSE 0 END::int AS calls
+        FROM pg_temp.final_predicate_calls`)
+      expect(calls[0].calls).toBeLessThanOrEqual(2)
+    } finally {
+      await db.query('ROLLBACK')
+      db.release()
+    }
+  })
 
   it('starts payroll without an override after the effective rule version changes, preserving approved buckets', async () => {
     await seedPayrollRuleLayer()
@@ -127,6 +167,8 @@ describe('client-final payroll freshness (PD-702 / PD-631)', () => {
     const internal = await seedRoutingWorld(app, [`${PERIOD}-03`], { n: 2 })
     await finalize(client)
     await finalize(internal)
+    await ownerPool().query(`UPDATE day_classification SET classifier_version = 0
+      WHERE employment_contract_id = ANY($1::text[])`, [[client.contract.id, internal.contract.id]])
     const check = async (world: RoutingWorld, date: string, expected: boolean, departmentId = world.org.openDepartmentId) => {
       const day = { legalEntityId: world.org.legalEntityId, departmentId, date }
       const db = ownerPool()
@@ -134,6 +176,12 @@ describe('client-final payroll freshness (PD-702 / PD-631)', () => {
       const sql = await db.query('SELECT public.client_final_attendance_day($1, $2, $3::date) AS final',
         [day.legalEntityId, day.departmentId, date])
       expect(sql.rows[0].final).toBe(expected)
+      // Pin the materialized coverage path as well as the single-day SQL helper.
+      const { rows: facts } = await db.query(`SELECT f.attendance_record_id, f.client_final_preserved
+        FROM classification_coverage_facts($1::text[], $2::date, $2::date) f
+        JOIN attendance_record ar ON ar.id = f.attendance_record_id
+        WHERE ar.department_id = $3`, [[world.contract.id], date, departmentId])
+      expect(facts.every(row => row.client_final_preserved === expected)).toBe(true)
       expect((await clientFinalAttendanceDates(db, day, [date])).has(date)).toBe(expected)
       const record = world.records.find(r => r.entryDate === date)
       if (record && departmentId === world.org.openDepartmentId) {
