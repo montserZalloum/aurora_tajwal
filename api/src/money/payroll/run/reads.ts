@@ -1,3 +1,5 @@
+import { readPayslipMoney } from '../slip-totals.js'
+import { comparePayrollVersionsNewestFirst } from '../version-order.js'
 import { Dec, Money } from '@tajwal/contracts'
 import type {
   AssembledPayslipResponse,
@@ -92,9 +94,9 @@ function mapSlip(row: Record<string, unknown>): PayslipRow {
     person_id: String(row['person_id']),
     employment_contract_id: String(row['employment_contract_id']),
     is_person_primary: Boolean(row['is_person_primary']),
-    gross: String(row['gross']),
-    deductions: String(row['deductions']),
-    net: String(row['net']),
+    gross: readPayslipMoney(row, 'gross'),
+    deductions: readPayslipMoney(row, 'deductions'),
+    net: readPayslipMoney(row, 'net'),
     trace_id: (row['trace_id'] as string | null) ?? null,
     status: row['status'] as PayslipRow['status'],
     halt_reason: (row['halt_reason'] as PayslipRow['halt_reason']) ?? null,
@@ -148,7 +150,7 @@ async function loadLines(ctx: ScopeContext, payslipId: string): Promise<PayslipL
 
 /**
  * E2E-010 — the person's slips grouped into run versions, newest first. The current version of
- * each subject (period or cycle) is its latest started run; `started_at` ties break on id.
+ * each subject (period or cycle) uses kind priority, then allocated sequence, then id.
  */
 function runVersionsOf(rows: Record<string, unknown>[]): AssembledPayslipVersion[] {
   const byRun = new Map<string, { row: Record<string, unknown>; nets: string[]; halted: boolean }>()
@@ -161,7 +163,10 @@ function runVersionsOf(rows: Record<string, unknown>[]): AssembledPayslipVersion
   }
   const startedAt = (row: Record<string, unknown>) => (row['run_started_at'] as Date).toISOString()
   const ordered = [...byRun.entries()].toSorted(([aId, a], [bId, b]) =>
-    startedAt(b.row).localeCompare(startedAt(a.row)) || bId.localeCompare(aId),
+    comparePayrollVersionsNewestFirst(
+      { id: aId, version_kind: a.row['version_kind'] as AssembledPayslipVersion['version_kind'], sequence: Number(a.row['run_sequence']) },
+      { id: bId, version_kind: b.row['version_kind'] as AssembledPayslipVersion['version_kind'], sequence: Number(b.row['run_sequence']) },
+    ),
   )
   const seenSubjects = new Set<string>()
   return ordered.map(([runId, { row, nets, halted }]) => {
@@ -204,7 +209,7 @@ export function createPayrollSlipReadService() {
     /**
      * E2E-010: every run version keeps its own slips (audit → post_audit → payment, re-runs by
      * sequence), so the assembled السلب reads ONE version per subject (period or cycle): the
-     * CURRENT one — the latest started completed/halted/frozen run, compute.ts's sibling rule —
+     * CURRENT one — the highest kind/sequence completed/halted/frozen run —
      * or the `runId` the caller names. Summing every version multiplied the net and let a
      * superseded halted slip set the status. `includeVersions` lists every version for P-4's
      * history; the employee portal leaves it off.

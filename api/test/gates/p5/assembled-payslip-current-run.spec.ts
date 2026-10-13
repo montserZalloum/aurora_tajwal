@@ -19,7 +19,7 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  * showed QA-E01 a net of 5126.8434 (3 × 1003.8228 + 3 × 705.1250) instead of 705.1250, with
  * the status `halted` and the stale sequence-1 halted slip opened by default.
  *
- * The assembled payslip is the CURRENT run's: the latest started completed/halted/frozen run
+ * The assembled payslip is the CURRENT run's: the highest kind/sequence completed/halted/frozen run
  * of the period. A newer run still queued, running or failed is not the current one.
  */
 describe('p5 gate · the assembled payslip reads the current run version only (E2E-010)', () => {
@@ -118,15 +118,15 @@ describe('p5 gate · the assembled payslip reads the current run version only (E
     // History: every settled version, newest first; the running one is not a version yet.
     const versions = assembled.versions ?? []
     expect(versions.map((v) => `${v.version_kind}#${v.sequence}`)).toEqual([
-      'payment#2', 'post_audit#2', 'audit#2', 'payment#1', 'post_audit#1', 'audit#1',
+      'payment#2', 'payment#1', 'post_audit#2', 'post_audit#1', 'audit#2', 'audit#1',
     ])
     expect(versions.map((v) => v.is_current)).toEqual([true, false, false, false, false, false])
     expect(versions[0]?.started_at, 'an ISO instant on the wire').toMatch(/^2026-08-01T05:00:00(\.000)?Z$/)
-    expect(versions[3]).toMatchObject({ net: '1003.8228', halted: true, run_status: 'halted' })
+    expect(versions[1]).toMatchObject({ net: '1003.8228', halted: true, run_status: 'halted' })
     expect(assembled.run_id).toBe(versions[0]?.run_id)
 
     // An earlier version is reachable by run_id: its own slip, its own net and status.
-    const oldRunId = versions[3]!.run_id
+    const oldRunId = versions[1]!.run_id
     const old = await agent.get(`/api/persons/${month.person.id}/payslip?period=${P5_PERIOD_JULY}&run_id=${oldRunId}`)
     expect(old.status, old.text).toBe(200)
     const oldAssembled = assembledPayslipResponseSchema.parse(old.body)

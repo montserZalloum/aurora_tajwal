@@ -1,3 +1,5 @@
+import { readPayslipMoney } from '../slip-totals.js'
+import { payrollVersionOrder } from '../version-order.js'
 import { ulid } from 'ulid'
 import {
   BlockingItems,
@@ -680,7 +682,7 @@ export function createPayrollRunService() {
               WHERE accounting_period_id IS NOT DISTINCT FROM $1
                 AND pay_cycle_id IS NOT DISTINCT FROM $2
                 AND version_kind = $3
-              ORDER BY sequence DESC LIMIT 1 ${input.version_kind === 'payment' ? 'FOR UPDATE' : ''}`,
+              ORDER BY ${payrollVersionOrder()} LIMIT 1 ${input.version_kind === 'payment' ? 'FOR UPDATE' : ''}`,
             [scope.accountingPeriodId, scope.payCycleId, input.version_kind],
           )
           const previous = slot.rows[0]
@@ -872,9 +874,9 @@ export function createPayrollRunService() {
           }
 
           // G-49 / PD-670: an empty failed successor may sit between the posting owner
-          // and this recompute. Release all provisional owners, of any version kind,
+          // and this recompute. Release all preceding provisional owners, of any version kind,
           // stopping at a frozen payment boundary; historical slip lines stay intact.
-          await releaseProvisionalAdvancePostings(tx, runId, scope.legalEntityId, 'start')
+          await releaseProvisionalAdvancePostings(tx, runId, scope.legalEntityId)
 
           inputs = await readPayrollInputs(runId, ctx)
           const contentHash = computeInputsHash(inputs)
@@ -1022,9 +1024,9 @@ export function createPayrollRunService() {
           },
           mapRow: (raw) => mapPayslipRow(raw),
           mapTotals: (raw) => ({
-            gross: String(raw.gross ?? '0.0000'),
-            deductions: String(raw.deductions ?? '0.0000'),
-            net: String(raw.net ?? '0.0000'),
+            gross: readPayslipMoney(raw, 'gross'),
+            deductions: readPayslipMoney(raw, 'deductions'),
+            net: readPayslipMoney(raw, 'net'),
           }),
           page: pageOf(query),
         },
@@ -1082,7 +1084,7 @@ export function createPayrollRunService() {
               AND pay_cycle_id IS NOT DISTINCT FROM $2
               AND version_kind = 'payment'
               AND status <> 'failed'
-            ORDER BY sequence DESC LIMIT 1`,
+            ORDER BY ${payrollVersionOrder()} LIMIT 1`,
           [run.accounting_period_id, run.pay_cycle_id],
         )
         if (latestRuns[0]?.id !== run.id) {
@@ -1427,9 +1429,9 @@ function mapPayslipRow(row: Record<string, unknown>): PayrollRunPayslipsResponse
     person_id: String(row['person_id']),
     employment_contract_id: String(row['employment_contract_id']),
     is_person_primary: Boolean(row['is_person_primary']),
-    gross: String(row['gross']),
-    deductions: String(row['deductions']),
-    net: String(row['net']),
+    gross: readPayslipMoney(row, 'gross'),
+    deductions: readPayslipMoney(row, 'deductions'),
+    net: readPayslipMoney(row, 'net'),
     trace_id: (row['trace_id'] as string | null) ?? null,
     status: row['status'] as PayrollRunPayslipsResponse['rows'][number]['status'],
     halt_reason:

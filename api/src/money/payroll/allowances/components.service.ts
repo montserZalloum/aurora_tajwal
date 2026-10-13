@@ -1,3 +1,4 @@
+import { payrollVersionKey, payrollVersionOrder } from '../version-order.js'
 import { ulid } from 'ulid'
 import {
   DOMAIN_ERROR_CODES,
@@ -394,7 +395,7 @@ export function createSettlementComponentService(): SettlementComponentService {
                           SELECT 1 FROM payroll_run newer JOIN payslip np ON np.payroll_run_id=newer.id
                            WHERE newer.accounting_period_id IS NOT DISTINCT FROM r.accounting_period_id
                              AND newer.pay_cycle_id IS NOT DISTINCT FROM r.pay_cycle_id
-                             AND (newer.started_at,newer.id) > (r.started_at,r.id)
+                             AND ${payrollVersionKey('newer')} > ${payrollVersionKey('r')}
                              AND newer.status IN ('completed','halted','frozen')
                              AND np.person_id=p.person_id AND np.employment_contract_id=p.employment_contract_id
                              AND np.period_ref=p.period_ref
@@ -626,7 +627,7 @@ async function assertCurrentSlip(tx: Tx, slip: PayslipRow): Promise<void> {
         AND p.person_id = $2 AND p.employment_contract_id = $3 AND p.period_ref = $4
         AND r.status IN ('completed', 'halted', 'frozen')
         AND (p.status <> 'halted' OR EXISTS (SELECT 1 FROM payslip_line l WHERE l.payslip_id = p.id))
-      ORDER BY r.started_at DESC, r.id DESC LIMIT 1`,
+      ORDER BY ${payrollVersionOrder('r')} LIMIT 1`,
     [slip.payroll_run_id, slip.person_id, slip.employment_contract_id, slip.period_ref],
   )
   if (rows[0]?.id !== slip.id) throw new DomainError({ code: DOMAIN_ERROR_CODES.ValidationFailed, status: 409, messageAr: 'هذه قسيمة سابقة — افتح أحدث نسخة للتعديل', messageEn: 'adjustments must address the latest computed slip', details: { payslip_id: slip.id, latest_payslip_id: rows[0]?.id } })

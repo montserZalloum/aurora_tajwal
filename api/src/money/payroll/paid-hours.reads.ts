@@ -1,3 +1,4 @@
+import { payrollVersionOrder } from './version-order.js'
 import { Dec, type DecimalValue } from '@tajwal/contracts'
 import { appPool } from '../../platform/db/pool.js'
 
@@ -44,13 +45,7 @@ export async function readPaidSecondsByPerson(
                 AND r.pay_cycle_id IS NULL
                 AND r.status IN ('completed', 'frozen')
               ORDER BY r.accounting_period_id,
-                       CASE r.version_kind
-                         WHEN 'payment' THEN 3
-                         WHEN 'post_audit' THEN 2
-                         WHEN 'audit' THEN 1
-                       END DESC,
-                       r.sequence DESC,
-                       r.id DESC
+                       ${payrollVersionOrder('r')}
            )
      SELECT p.master_job_number AS person_ref,
             SUM(pl.quantity_seconds)::text AS paid_seconds

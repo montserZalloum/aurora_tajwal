@@ -1,3 +1,4 @@
+import { payrollVersionOrder } from '../version-order.js'
 import type {
   PayrollPeriodBlocking,
   PayrollPeriodListTotals,
@@ -169,7 +170,7 @@ export function createPeriodMatrixQuery(): PeriodMatrixQuery {
            FROM payroll_run
           WHERE accounting_period_id = ANY($1::text[])
             AND version_kind = 'payment' AND status <> 'failed'
-          ORDER BY accounting_period_id, sequence DESC`,
+          ORDER BY accounting_period_id, ${payrollVersionOrder()}`,
         [periodIds],
       )
       const paymentRunStatus = new Map(

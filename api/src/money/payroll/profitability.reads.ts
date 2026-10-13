@@ -1,3 +1,4 @@
+import { payrollVersionOrder } from './version-order.js'
 import { Dec } from '@tajwal/contracts'
 import type pg from 'pg'
 import { appPool } from '../../platform/db/pool.js'
@@ -67,13 +68,7 @@ export async function readProfitabilityPayrollCosts(
               AND ps.period_ref = $3
               AND ps.status <> 'halted'
             ORDER BY ps.employment_contract_id,
-                     CASE r.version_kind
-                       WHEN 'payment' THEN 3
-                       WHEN 'post_audit' THEN 2
-                       WHEN 'audit' THEN 1
-                     END DESC,
-                     r.sequence DESC,
-                     r.id DESC
+                     ${payrollVersionOrder('r')}
          ), payslip_totals AS (
            SELECT ps.id,
                   ps.employment_contract_id,
@@ -203,13 +198,7 @@ export async function readProfitabilityPayrollRates(
               AND ps.period_ref = $3
               AND ps.status <> 'halted'
             ORDER BY ps.employment_contract_id,
-                     CASE r.version_kind
-                       WHEN 'payment' THEN 3
-                       WHEN 'post_audit' THEN 2
-                       WHEN 'audit' THEN 1
-                     END DESC,
-                     r.sequence DESC,
-                     r.id DESC
+                     ${payrollVersionOrder('r')}
          ), employer_ss AS (
            SELECT payslip_id,
                   COALESCE(SUM(amount) FILTER (WHERE line_type = 'ss_employer_display'), 0)::text

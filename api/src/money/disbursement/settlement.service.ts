@@ -1,3 +1,4 @@
+import { payrollVersionKey, payrollVersionOrder } from '../payroll/version-order.js'
 import { ulid } from 'ulid'
 import {
   DOMAIN_ERROR_CODES,
@@ -195,7 +196,7 @@ export function createSettlementService(): SettlementService {
                     AND newer.pay_cycle_id IS NOT DISTINCT FROM r.pay_cycle_id
                     AND newer.version_kind = 'payment'
                     AND newer.status <> 'failed'
-                    AND newer.sequence > r.sequence
+                    AND ${payrollVersionKey('newer')} > ${payrollVersionKey('r')}
                )`,
           [current.payslip_ids, String(row['legal_entity_id'])],
         )
@@ -387,7 +388,7 @@ async function periodSlips(
                   AND r.pay_cycle_id IS NULL
                   AND r.version_kind = 'payment'
                   AND r.status <> 'failed'
-                ORDER BY r.accounting_period_id, r.sequence DESC
+                ORDER BY r.accounting_period_id, ${payrollVersionOrder('r')}
              ), target_runs AS (
                SELECT id FROM latest_runs WHERE status = 'frozen'
              )
@@ -417,7 +418,7 @@ async function cycleSlips(
                 WHERE r.pay_cycle_id = $1
                   AND r.version_kind = 'payment'
                   AND r.status <> 'failed'
-                ORDER BY COALESCE(r.accounting_period_id, r.pay_cycle_id), r.sequence DESC
+                ORDER BY COALESCE(r.accounting_period_id, r.pay_cycle_id), ${payrollVersionOrder('r')}
              ), target_runs AS (
                SELECT id FROM latest_runs WHERE status = 'frozen'
              )

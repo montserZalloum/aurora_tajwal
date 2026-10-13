@@ -49,6 +49,7 @@ export type PagedListOptions<Row, Totals = Record<string, unknown>> = {
 }
 
 const PAGE_ROW_MARKER = '__paged_list_row_present'
+const TOTAL_ROW_COUNT = '__paged_list_total_row_count'
 
 function orderClause(orderBy: string[]): string {
   if (orderBy.length === 0) {
@@ -70,11 +71,11 @@ function orderClause(orderBy: string[]): string {
   }).join(', ')
 }
 
-function defaultRow<Row>(raw: Record<string, unknown>, aggregateAliases: string[]): Row {
+function defaultRow<Row>(raw: Record<string, unknown>, aggregateColumns: string[]): Row {
   const row = { ...raw }
   delete row[PAGE_ROW_MARKER]
-  delete row.total_row_count
-  for (const alias of aggregateAliases) delete row[alias]
+  delete row[TOTAL_ROW_COUNT]
+  for (const column of aggregateColumns) delete row[column]
   return row as Row
 }
 
@@ -91,6 +92,9 @@ function defaultRow<Row>(raw: Record<string, unknown>, aggregateAliases: string[
  * parses caller SQL to recover aliases. JSONB aggregates remain valid in the record;
  * callers must keep any money values inside them as `to_char(..., 'FM…0.0000')`
  * strings, as the work-package `by_client` aggregate does.
+ * Transport columns use a private namespace, stripped only from page rows; public
+ * aliases are restored separately for mapTotals. Selecting a reserved transport
+ * column is rejected, so no duplicate PostgreSQL field can silently overwrite a row.
  */
 export async function pagedList<Row, Totals = Record<string, unknown>>(
   client: Queryable,
@@ -98,20 +102,21 @@ export async function pagedList<Row, Totals = Record<string, unknown>>(
 ): Promise<ListResponse<Row, Totals>> {
   const { select, from, values = [], where, orderBy, aggregates, page } = options
   const order = orderClause(orderBy)
-  const aggregateEntries = Object.entries(aggregates ?? {}).map(([alias, expression]) => {
+  const aggregateAliases = Object.keys(aggregates ?? {})
+  const transportColumns = aggregateAliases.map((_, index) => `__paged_list_aggregate_${index}`)
+  const aggregateEntries = Object.entries(aggregates ?? {}).map(([alias, expression], index) => {
     if (!/^[a-z_][a-z0-9_]*$/.test(alias)) {
       throw new Error(`pagedList aggregate alias must match /^[a-z_][a-z0-9_]*$/: ${alias}`)
     }
-    return `${expression} AS ${alias}`
+    return `${expression} AS ${transportColumns[index]}`
   })
-  const aggregateAliases = Object.keys(aggregates ?? {})
   const whereClause = where
     ? /^\s*where\b/i.test(where) ? where : `WHERE ${where}`
     : ''
   const aggregateSelect = aggregateEntries.length > 0 ? `, ${aggregateEntries.join(', ')}` : ''
   const limitParam = values.length + 1
   const offsetParam = values.length + 2
-  const aggregateColumns = aggregateAliases.map((alias) => `, aggregate.${alias}`).join('')
+  const aggregateColumns = transportColumns.map((column) => `, aggregate.${column}`).join('')
 
   const sql = `
     WITH filtered AS MATERIALIZED (
@@ -120,7 +125,7 @@ export async function pagedList<Row, Totals = Record<string, unknown>>(
       ${whereClause}
     ),
     aggregate AS (
-      SELECT count(*)::int AS total_row_count${aggregateSelect}
+      SELECT count(*)::int AS ${TOTAL_ROW_COUNT}${aggregateSelect}
       FROM filtered
     ),
     page AS (
@@ -130,27 +135,36 @@ export async function pagedList<Row, Totals = Record<string, unknown>>(
       LIMIT $${limitParam}
       OFFSET $${offsetParam}
     )
-    SELECT page.*, aggregate.total_row_count${aggregateColumns}
+    SELECT page.*, aggregate.${TOTAL_ROW_COUNT}${aggregateColumns}
     FROM aggregate
     LEFT JOIN page ON true
     ORDER BY ${order}
   `
 
   const result = await client.query<Record<string, unknown>>(sql, [...values, page.limit, page.offset])
+  for (const column of [PAGE_ROW_MARKER, TOTAL_ROW_COUNT, ...transportColumns]) {
+    if (result.fields.filter(field => field.name === column).length !== 1) {
+      throw new Error(`pagedList select collides with reserved transport column: ${column}`)
+    }
+  }
   const aggregateRow = result.rows[0] ?? {}
+  const totalsRow: Record<string, unknown> = {
+    total_row_count: aggregateRow[TOTAL_ROW_COUNT],
+    ...Object.fromEntries(aggregateAliases.map((alias, index) => [alias, aggregateRow[transportColumns[index]!]])),
+  }
   const rows = result.rows
     .filter((raw) => raw[PAGE_ROW_MARKER] === true)
     .map((raw) => {
-      const clean = defaultRow<Row>(raw, aggregateAliases)
+      const clean = defaultRow<Row>(raw, transportColumns)
       return options.mapRow ? options.mapRow(clean as Record<string, unknown>) : clean
     })
   const totals = options.mapTotals
-    ? options.mapTotals(aggregateRow)
-    : Object.fromEntries(aggregateAliases.map((alias) => [alias, aggregateRow[alias]])) as Totals
+    ? options.mapTotals(totalsRow)
+    : Object.fromEntries(aggregateAliases.map((alias) => [alias, totalsRow[alias]])) as Totals
 
   return {
     rows,
-    total_row_count: Number(aggregateRow.total_row_count ?? 0),
+    total_row_count: Number(aggregateRow[TOTAL_ROW_COUNT] ?? 0),
     totals,
   }
 }

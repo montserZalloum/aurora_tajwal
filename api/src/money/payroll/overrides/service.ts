@@ -1,3 +1,4 @@
+import { payrollVersionOrder } from '../version-order.js'
 import {
   DOMAIN_ERROR_CODES,
   Dec,
@@ -290,7 +291,7 @@ async function resolvePeriod(tx: Tx, override: OverrideRow, ctx: ActorCtx): Prom
          JOIN payroll_run r ON r.id = p.payroll_run_id
          JOIN accounting_period ap ON ap.id = r.accounting_period_id
         WHERE p.person_id = $1 AND trim(p.period_ref::text) = $2 AND ap.legal_entity_id = $3
-        ORDER BY r.sequence DESC, p.is_person_primary DESC, p.id LIMIT 1`,
+        ORDER BY ${payrollVersionOrder('r')}, p.is_person_primary DESC, p.id LIMIT 1`,
       [personId, periodRef, entity],
     )
     if (rows[0]) return rows[0]
@@ -473,8 +474,7 @@ async function readNegativeNetTarget(
              AND EXISTS (SELECT 1 FROM payslip p2
                           WHERE p2.payroll_run_id = r2.id AND p2.person_id = $1
                             AND trim(p2.period_ref::text) = $2)
-           ORDER BY CASE r2.version_kind WHEN 'payment' THEN 3 WHEN 'post_audit' THEN 2 ELSE 1 END DESC,
-                    r2.sequence DESC, r2.id DESC
+           ORDER BY ${payrollVersionOrder('r2')}
            LIMIT 1
         )
       GROUP BY ap.id, ap.status, ap.department_id, r.id
