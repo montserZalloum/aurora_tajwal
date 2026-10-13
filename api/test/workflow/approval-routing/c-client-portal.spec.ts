@@ -52,12 +52,44 @@ describe('C · external client portal acts on daily-sheet approvals', () => {
       route: [],
     })
     expect(act.status, act.text).toBe(200)
+    expect(act.body.subject).toMatchObject({
+      kind: 'daily_sheet', ref: sheet.id, status: 'completed', current_station_id: null,
+    })
+    expect(act.body.moved_to_station).toBeNull()
     const { rows: completed } = await ownerPool().query<{ state: string }>(
       `SELECT state FROM approval_instance WHERE daily_sheet_id = $1 AND state <> 'superseded'
         ORDER BY cycle DESC LIMIT 1`,
       [sheet.id],
     )
     expect(completed[0]?.state).toBe('completed')
+
+    // A successful final approval must survive fresh daily, monthly and detail reads.
+    for (const path of [
+      `/api/portal/client/sheets/daily?department_id=${world.org.openDepartmentId}&date=${sheet.entryDate}`,
+      `/api/portal/client/sheets/monthly?department_id=${world.org.openDepartmentId}&period=2026-09`,
+    ]) {
+      const fresh = await world.approver.agent.get(path)
+      expect(fresh.status, fresh.text).toBe(200)
+      const body = clientSheetResponseSchema.parse(fresh.body)
+      expect(body.pending_count).toBe(0)
+      expect(body.batch_options).toEqual([])
+      expect(body.sheets).toContainEqual(expect.objectContaining({
+        daily_sheet_id: sheet.id,
+        instance_id: portal.body.sheets[0].instance_id,
+        state: 'completed',
+        current_station_id: null,
+        client_station_id: null,
+        at_client_station: false,
+      }))
+    }
+    const detail = await world.preparer.agent.get(`/api/daily-sheets/${sheet.id}/approval`)
+    expect(detail.status, detail.text).toBe(200)
+    expect(detail.body).toMatchObject({ state: 'completed', current_station_id: null })
+    const history = await world.approver.agent.get(`/api/approvals/daily_sheet/${sheet.id}/history?page=1&limit=100`)
+    expect(history.status, history.text).toBe(200)
+    expect(history.body.rows).toContainEqual(expect.objectContaining({
+      subject_ref: sheet.id, station_id: world.final.id, actor_id: world.approver.userAccountId, decision: 'approve',
+    }))
   })
 
   it('serves the changed-sheet diff and client notification link at the receiving station', async () => {
