@@ -74,6 +74,59 @@ function validationFailed(fields: FieldError[]): DomainError {
   })
 }
 
+const STATION_CONTROL_FIELDS = ['role_id', 'station_kind', 'required', 'allows_dual', 'rotating', 'turnaround_sla_hours', 'escalates_to_role_id'] as const
+
+/** Match explicit predecessor ids first; older clients can match unchanged kind/role occurrences.
+ * Unmatched occurrences are additions/removals rather than a guessed identity change. */
+function stationDiff(before: ApprovalStationRow[], after: ApprovalStationRow[], drafts: UpdateApprovalChainInput['stations']) {
+  const available = new Map(before.map((station) => [station.id, station]))
+  const explicitSources = new Set(drafts.flatMap((station) => station.source_station_id ? [station.source_station_id] : []))
+  const pairs: Array<{ before: ApprovalStationRow; after: ApprovalStationRow }> = []
+  const added: ApprovalStationRow[] = []
+  for (const station of after) {
+    const draft = drafts.find((candidate) => candidate.sequence === station.sequence)
+    const previous = draft?.source_station_id
+      ? available.get(draft.source_station_id)
+      : [...available.values()].find((candidate) => !explicitSources.has(candidate.id) && candidate.role_id === station.role_id && candidate.station_kind === station.station_kind)
+    if (!previous) {
+      added.push(station)
+      continue
+    }
+    available.delete(previous.id)
+    pairs.push({ before: previous, after: station })
+  }
+  const previousOrder = [...pairs].sort((a, b) => a.before.sequence - b.before.sequence)
+  return {
+    added,
+    removed: [...available.values()],
+    // Relative order avoids labelling the shifts caused solely by insertion/deletion as reorders.
+    reordered: pairs.filter((pair, index) => previousOrder[index]?.before.id !== pair.before.id).map((pair) => ({ before: pair.before, after: pair.after })),
+    changed: pairs.flatMap((pair) => {
+      const fields = STATION_CONTROL_FIELDS.filter((field) => pair.before[field] !== pair.after[field])
+      return fields.length > 0 ? [{ ...pair, fields }] : []
+    }),
+  }
+}
+
+async function auditChainVersion(by: WriteContext, before: Record<string, unknown> | null, after: ApprovalChainWithStations, diff: ReturnType<typeof stationDiff>, reason: string) {
+  await createAuditWriter().write({
+    actorId: by.actorId,
+    legalEntityId: after.legal_entity_id,
+    actorRole: by.actorRole,
+    realm: by.realm,
+    entityType: 'approval_chain',
+    entityId: after.id,
+    action: 'create',
+    before,
+    after: { ...after, predecessor_chain_id: before?.['id'] ?? null, station_diff: diff },
+    reason,
+    reasonCodeId: null,
+    ip: by.ip ?? null,
+    station: by.station ?? null,
+    requestId: by.requestId,
+  })
+}
+
 // ------------------------------------------------------------------- rows
 
 type ChainDbRow = {
@@ -1000,19 +1053,16 @@ export function createPgChainService(): ChainService {
       return loadChainWithStations(appPool(), id)
     },
 
-    // `by` is unused: create() writes no audit_event of its own (only
-    // updateStation() does, per the brief) — named `_by` so `noUnusedParameters`
-    // does not fail a signature the `ChainService` interface fixes positionally.
-    async create(input: CreateApprovalChainInput, _by: WriteContext): Promise<ApprovalChainWithStations> {
+    async create(input: CreateApprovalChainInput, by: WriteContext): Promise<ApprovalChainWithStations> {
       const pool = appPool()
       // Resolved once, up front: needed both for the INSERT (explicit, never left
       // to the column DEFAULT, so this function and the 23P01 branch below always
       // agree on it) and for `findStandingChain` if the write collides. Routes
       // supply the caller's tenant; seed/system callers retain the DB default.
-      const entityRows = _by.legalEntityId
+      const entityRows = by.legalEntityId
         ? []
         : (await pool.query('SELECT default_legal_entity_id() AS id')).rows as Array<{ id: string }>
-      const legalEntityId = _by.legalEntityId ?? entityRows[0]?.id
+      const legalEntityId = by.legalEntityId ?? entityRows[0]?.id
       if (!legalEntityId) throw new Error('create: default_legal_entity_id() returned no row')
       const mismatches = await validateAttendanceChain(
         pool,
@@ -1029,8 +1079,8 @@ export function createPgChainService(): ChainService {
         try {
           await tx.query(
             `INSERT INTO approval_chain
-               (id, legal_entity_id, scope_kind, scope_ref, name_ar, valid_from)
-             VALUES ($1, $2, $3, $4, $5, $6::date)`,
+               (id, legal_entity_id, scope_kind, scope_ref, name_ar, valid_from, created_by)
+             VALUES ($1, $2, $3, $4, $5, $6::date, $7)`,
             [
               chainId,
               legalEntityId,
@@ -1038,6 +1088,7 @@ export function createPgChainService(): ChainService {
               input.scope_ref,
               input.name_ar,
               input.valid_from,
+              by.actorId,
             ],
           )
         } catch (error) {
@@ -1059,16 +1110,21 @@ export function createPgChainService(): ChainService {
         for (const station of input.stations) {
           stations.push(await insertStation(tx, chainId, legalEntityId, station))
         }
-        return loadChainWithStations(tx, chainId)
+        const after = await loadChainWithStations(tx, chainId)
+        await auditChainVersion(by, null, after, stationDiff([], after.stations, input.stations), by.reason?.trim() || 'إنشاء سلسلة اعتماد')
+        return after
       })
     },
 
-    // `by` unused for the same reason create()'s is — see that method's comment.
     async fork(
       id: string,
       input: UpdateApprovalChainInput,
-      _by: WriteContext,
+      by: WriteContext,
     ): Promise<ApprovalChainWithStations> {
+      const reason = input.reason?.trim()
+      if (!reason || reason.length < 3 || reason.length > 1000) {
+        throw validationFailed([fieldError('reason', 'reason_required', 'a chain version requires a reason of 3–1000 characters', 'اكتب سبب إنشاء الإصدار الجديد من ٣ إلى ١٠٠٠ حرف')])
+      }
       const pool = appPool()
       const oldChain = await loadChainDbRow(pool, id)
       if (!oldChain) throw new Error(`approval_chain ${id} does not exist`)
@@ -1089,6 +1145,15 @@ export function createPgChainService(): ChainService {
       if (stationErrors.length > 0) throw validationFailed(stationErrors)
 
       return inTransaction(async (tx) => {
+        const beforeStations = await loadStations(tx, id)
+        const sourceIds = new Set<string>()
+        for (const [index, station] of input.stations.entries()) {
+          if (!station.source_station_id) continue
+          if (sourceIds.has(station.source_station_id) || !beforeStations.some((candidate) => candidate.id === station.source_station_id)) {
+            throw validationFailed([fieldError(`stations.${index}.source_station_id`, 'invalid_source_station', 'source station must belong to the predecessor and may only be used once', 'المحطة الأصلية يجب أن تنتمي للسلسلة الحالية وألا تتكرر')])
+          }
+          sourceIds.add(station.source_station_id)
+        }
         // NEVER an in-place edit (0601's own comment): the OLD chain row ends at
         // the fork date; subjects already in flight keep `current_station_id`,
         // which still points at an OLD `approval_station` row — nothing to
@@ -1099,8 +1164,8 @@ export function createPgChainService(): ChainService {
         try {
           await tx.query(
             `INSERT INTO approval_chain
-               (id, legal_entity_id, scope_kind, scope_ref, name_ar, valid_from)
-             VALUES ($1, $2, $3, $4, $5, $6::date)`,
+               (id, legal_entity_id, scope_kind, scope_ref, name_ar, valid_from, created_by)
+             VALUES ($1, $2, $3, $4, $5, $6::date, $7)`,
             [
               newChainId,
               oldChain.legal_entity_id,
@@ -1108,6 +1173,7 @@ export function createPgChainService(): ChainService {
               oldChain.scope_ref,
               oldChain.name_ar,
               input.valid_from,
+              by.actorId,
             ],
           )
         } catch (error) {
@@ -1137,7 +1203,9 @@ export function createPgChainService(): ChainService {
               escalates_to_role_id: station.escalates_to_role_id,
           })
         }
-        return loadChainWithStations(tx, newChainId)
+        const after = await loadChainWithStations(tx, newChainId)
+        await auditChainVersion(by, { ...mapChainRow(oldChain), stations: beforeStations }, after, stationDiff(beforeStations, after.stations, input.stations), reason)
+        return after
       })
     },
 
