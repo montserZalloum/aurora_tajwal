@@ -1,3 +1,4 @@
+import { payrollVersionOrder } from '../version-order.js'
 import type { Tx } from '../../../platform/db/tx.js'
 
 /**
@@ -18,8 +19,6 @@ export type CurrentPersonMonthRuns = {
   measurable: boolean
   runIds: string[]
 }
-
-const VERSION_PRIORITY = `CASE r.version_kind WHEN 'payment' THEN 3 WHEN 'post_audit' THEN 2 ELSE 1 END`
 
 export async function currentRunsForPersonMonth(
   tx: Pick<Tx, 'query'>,
@@ -43,7 +42,7 @@ export async function currentRunsForPersonMonth(
                 AND EXISTS (SELECT 1 FROM payslip p
                              WHERE p.payroll_run_id = r.id AND p.person_id = $1
                                AND trim(p.period_ref) = $2)
-              ORDER BY ${VERSION_PRIORITY} DESC, r.sequence DESC, r.id DESC
+              ORDER BY ${payrollVersionOrder('r')}
               LIMIT 1) AS run_id,
             EXISTS (SELECT 1 FROM payroll_run r
                      WHERE r.accounting_period_id IS NOT DISTINCT FROM s.accounting_period_id

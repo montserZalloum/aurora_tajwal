@@ -1,3 +1,4 @@
+import { payrollVersionOrder } from '../version-order.js'
 import {
   queueSlaParameters,
   resolveQueueSla,
@@ -772,7 +773,7 @@ export async function collectBlockers(
     ? await tx.query<{ id: string; halt_reasons: unknown }>(
         `SELECT id, halt_reasons FROM payroll_run
           WHERE accounting_period_id = $1
-          ORDER BY sequence DESC, started_at DESC LIMIT 1`,
+          ORDER BY ${payrollVersionOrder()} LIMIT 1`,
         [period.id],
       )
     : { rows: [] as Array<{ id: string; halt_reasons: unknown }> }
@@ -864,7 +865,7 @@ export async function latestPaymentRun(
     `SELECT id, status FROM payroll_run
       WHERE accounting_period_id = $1 AND version_kind = 'payment'
         AND status <> 'failed'
-      ORDER BY sequence DESC LIMIT 1`,
+      ORDER BY ${payrollVersionOrder()} LIMIT 1`,
     [accountingPeriodId],
   )
   return rows[0] ?? null

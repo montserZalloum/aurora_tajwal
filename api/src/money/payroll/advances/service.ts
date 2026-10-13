@@ -1,3 +1,4 @@
+import { payrollVersionKey, payrollVersionOrder } from '../version-order.js'
 import { ulid } from 'ulid'
 import {
   DOMAIN_ERROR_CODES,
@@ -140,14 +141,13 @@ export async function releaseAdvanceRepaymentPostingsForRun(
 /**
  * G-49: reclaim every older provisional owner after the last frozen PAYMENT boundary.
  * Called under the subject lock both at start and at compute: an older queued run can
- * finish between those transactions. Start releases all existing owners in scope;
- * compute never reclaims a newer version during a late job.
+ * finish between those transactions. Both phases reclaim only preceding versions;
+ * a later timestamp or a new lower-kind start cannot steal the current owner.
  */
 export async function releaseProvisionalAdvancePostings(
   tx: Pick<Tx, 'query'>,
   successorRunId: string,
   legalEntityId: string,
-  phase: 'start' | 'compute',
 ): Promise<void> {
   const { rows: provisional } = await tx.query<{ id: string }>(
     `SELECT r.id FROM payroll_run r
@@ -156,12 +156,7 @@ export async function releaseProvisionalAdvancePostings(
        AND r.pay_cycle_id IS NOT DISTINCT FROM successor.pay_cycle_id
       WHERE r.legal_entity_id = $2
         AND r.id <> successor.id
-        AND (
-          $3 = 'start'
-          OR (r.version_kind = successor.version_kind AND r.sequence < successor.sequence)
-          OR (r.version_kind <> successor.version_kind
-              AND (r.started_at, r.id) < (successor.started_at, successor.id))
-        )
+        AND ${payrollVersionKey('r')} < ${payrollVersionKey('successor')}
         AND NOT (r.version_kind = 'payment' AND r.frozen)
         AND r.status IN ('failed', 'halted', 'completed', 'frozen')
         AND NOT EXISTS (
@@ -169,14 +164,10 @@ export async function releaseProvisionalAdvancePostings(
            WHERE boundary.accounting_period_id IS NOT DISTINCT FROM r.accounting_period_id
              AND boundary.pay_cycle_id IS NOT DISTINCT FROM r.pay_cycle_id
              AND boundary.version_kind = 'payment' AND boundary.frozen
-             AND (
-               (r.version_kind = 'payment' AND boundary.sequence >= r.sequence)
-               OR (r.version_kind <> 'payment'
-                   AND (boundary.started_at, boundary.id) >= (r.started_at, r.id))
-             )
+             AND ${payrollVersionKey('boundary')} >= ${payrollVersionKey('r')}
         )
-      ORDER BY r.started_at, r.id FOR UPDATE OF r`,
-    [successorRunId, legalEntityId, phase],
+      ORDER BY ${payrollVersionOrder('r', 'ASC')} FOR UPDATE OF r`,
+    [successorRunId, legalEntityId],
   )
   for (const owner of provisional) {
     await releaseAdvanceRepaymentPostingsForRun(tx, owner.id, successorRunId, legalEntityId)

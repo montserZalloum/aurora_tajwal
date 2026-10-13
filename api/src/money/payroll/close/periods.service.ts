@@ -1,3 +1,4 @@
+import { payrollVersionOrder } from '../version-order.js'
 import { ulid } from 'ulid'
 import {
   BlockingItems,
@@ -635,7 +636,7 @@ export async function closeWorkflowReadiness(
         AND r.legal_entity_id = $2
         AND r.version_kind = 'payment'
         AND r.status <> 'failed'
-      ORDER BY r.sequence DESC
+      ORDER BY ${payrollVersionOrder('r')}
       LIMIT 1`,
     [period.id, period.legal_entity_id],
   )

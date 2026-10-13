@@ -1,3 +1,4 @@
+import { payrollVersionOrder } from './version-order.js'
 import type { Tx } from '../../platform/db/tx.js'
 import { readUnworkedHolidayAllowances } from '../../operations/holiday/allowance.reads.js'
 
@@ -47,8 +48,6 @@ export type CurrentPayrollPeriodRead = {
   }): Promise<CurrentPayrollHolidayAllowance[]>
 }
 
-const VERSION_PRIORITY = `CASE pr.version_kind WHEN 'payment' THEN 3 WHEN 'post_audit' THEN 2 ELSE 1 END`
-
 /**
  * The last day of a `YYYY-MM` period, inclusive. The holiday computation reads a closed
  * window, so the end is inclusive here — `readUnworkedHolidayAllowances` takes `from`/`to`
@@ -77,7 +76,7 @@ async function currentRunId(
         AND trim(ps.period_ref) = $3
         AND pr.status IN ('completed', 'frozen')
         AND ps.status <> 'halted'
-      ORDER BY ${VERSION_PRIORITY} DESC, pr.sequence DESC, pr.id DESC
+      ORDER BY ${payrollVersionOrder('pr')}
       LIMIT 1`,
     [legalEntityId, employmentContractId, period],
   )
@@ -131,7 +130,7 @@ export function createCurrentPayrollPeriodRead(tx: Tx): CurrentPayrollPeriodRead
               AND pr.status IN ('completed', 'frozen')
               AND ps.status <> 'halted'
             ORDER BY ps.employment_contract_id,
-                     ${VERSION_PRIORITY} DESC, pr.sequence DESC, pr.id DESC`,
+                     ${payrollVersionOrder('pr')}`,
           [input.legalEntityId, missingContractIds, input.period],
         )
         const currentRuns = new Map(rows.map((row) => [row.employment_contract_id, row.id]))

@@ -1,3 +1,4 @@
+import { payrollVersionKey, payrollVersionOrder } from '../version-order.js'
 import { refreshMeasuredQueueEvidence } from '../../../operations/attendance/queues/evidence.js'
 import { ulid } from 'ulid'
 import { releaseProvisionalAdvancePostings } from '../advances/service.js'
@@ -186,7 +187,7 @@ type CarriedSettlementComponent = {
 }
 
 /**
- * P-7 writes a signed component onto the CURRENT version's payslip — the latest started
+ * P-7 writes a signed component onto the CURRENT version's payslip — the highest kind/sequence
  * completed/halted/frozen run of the subject, of any version kind (reads.ts `assembled`).
  * A replacement version (audit → post-audit → payment, or a re-run) writes new payslip
  * ids, so each new slip carries the P-7 lines of the most recent preceding version whose
@@ -215,7 +216,7 @@ async function carryForwardUnfrozenSettlementComponents(
     adjustmentSuspenseBalanceId: string | null
   }>(
     `WITH current_run AS (
-       SELECT id, accounting_period_id, pay_cycle_id, started_at FROM payroll_run WHERE id = $1
+       SELECT id, accounting_period_id, pay_cycle_id, version_kind, sequence FROM payroll_run WHERE id = $1
      ), source AS (
        SELECT DISTINCT ON (p.person_id, p.employment_contract_id, p.period_ref)
               p.id AS payslip_id, r.sequence, r.version_kind, r.status
@@ -225,10 +226,10 @@ async function carryForwardUnfrozenSettlementComponents(
           AND r.pay_cycle_id IS NOT DISTINCT FROM c.pay_cycle_id
           AND r.id <> c.id
           AND r.status IN ('completed', 'halted', 'frozen')
-          AND (r.started_at, r.id) < (c.started_at, c.id)
+          AND ${payrollVersionKey('r')} < ${payrollVersionKey('c')}
          JOIN payslip p ON p.payroll_run_id = r.id
         WHERE EXISTS (SELECT 1 FROM payslip_line computed WHERE computed.payslip_id = p.id)
-        ORDER BY p.person_id, p.employment_contract_id, p.period_ref, r.started_at DESC, r.id DESC
+        ORDER BY p.person_id, p.employment_contract_id, p.period_ref, ${payrollVersionOrder('r')}
      )
      SELECT l.id AS "sourceLineId", p.person_id AS "personId",
             p.employment_contract_id AS "contractId", trim(p.period_ref::text) AS "periodRef",
@@ -1392,7 +1393,7 @@ async function taxableBaseOf(
       WHERE p.person_id = $1 AND p.period_ref = $2 AND r.id <> $3
         AND r.status IN ('completed', 'frozen')
         AND (r.accounting_period_id IS DISTINCT FROM $4 OR r.pay_cycle_id IS DISTINCT FROM $5)
-      ORDER BY r.accounting_period_id, r.pay_cycle_id, r.started_at DESC`,
+      ORDER BY r.accounting_period_id, r.pay_cycle_id, ${payrollVersionOrder('r')}`,
     [personId, input.periodRef, scope.runId, scope.accountingPeriodId, scope.payCycleId],
   )
   const slipIds = [...personSlips.map((slip) => slip.payslipId), ...siblings.map((row) => row.id)]
@@ -1647,7 +1648,7 @@ export async function runComputeInline(
     // (runbook 1), so the old row is never recomputed in place.
     if (row.status === 'completed' || row.status === 'halted' || row.status === 'frozen') return
     const legalEntityId = row.legal_entity_id
-    await releaseProvisionalAdvancePostings(tx, runId, legalEntityId, 'compute')
+    await releaseProvisionalAdvancePostings(tx, runId, legalEntityId)
     await ensureActor(tx, ctx.actorId, ctx.realm)
     await tx.query(`UPDATE payroll_run SET status = 'running' WHERE id = $1`, [runId])
 
