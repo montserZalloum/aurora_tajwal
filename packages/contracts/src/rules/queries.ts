@@ -54,6 +54,8 @@ export type ActivationPreview = {
   blockingMonth: string | null
   /** Open `yyyy-MM` months with attendance records from `effectiveFrom` through today. */
   recomputeMonths: string[]
+  /** Classified employee-days kept as client-approved, keyed by affected open month. */
+  clientFinalPreservedByMonth: Record<string, number>
 }
 
 export const ruleSetListQuerySchema = z.strictObject({

@@ -7,6 +7,7 @@ import { useMe } from '../../api/auth'
 import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Callout } from '../../ui/Card'
+import { Num } from '../../ui/Num'
 
 /**
  * T-4/T-1's operator-facing explanation for the server's 0408 coverage (PD-542).
@@ -55,6 +56,7 @@ export function ClassificationCoverageCallout({
     ? coverage.refresh_state === 'attention'
     : coverage.in_flight === 'failed')
   const isForbidden = forbidden || enqueue.error?.status === 403
+  const preserved = coverage.client_final_preserved ?? 0
 
   const uniqueTargets = useMemo(() => {
     const unique = new Map<string, ClassificationRequestTarget>()
@@ -115,13 +117,18 @@ export function ClassificationCoverageCallout({
     ? enqueue.error.messageAr || enqueue.error.messageEn
     : null
 
-  if (!isForbidden && message === null) return null
+  if (!isForbidden && message === null && preserved === 0) return null
 
   return (
     <div className="space-y-1.5" data-testid={testIds.coverage}>
       {isForbidden && (
         <Callout tone="slate" title="تفاصيل التصنيف">
           لا تملك صلاحية عرض تفاصيل التصنيف.
+        </Callout>
+      )}
+      {preserved > 0 && (
+        <Callout tone="blue" title="أيام معتمدة من العميل">
+          <Num value={preserved} kind="int" /> يوماً معتمداً من العميل تبقى على تصنيفها المعتمد؛ لا تُعاد حسبة هذه الأيام عند تحديث التصنيف.
         </Callout>
       )}
       {message !== null && (

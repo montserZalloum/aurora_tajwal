@@ -148,6 +148,8 @@ export type ActivationPreview = {
   /** PD-582: the first affected month that is proposed/closed and blocks the date. */
   blockingMonth: string | null
   recomputeMonths: string[]
+  /** Classified employee-days kept as client-approved, keyed by affected open month. */
+  clientFinalPreservedByMonth: Record<string, number>
 }
 
 /** `GET /rule-sets/{a}/diff/{b}` — `RuleSetDiff` (kernel/rules/index.ts). */
