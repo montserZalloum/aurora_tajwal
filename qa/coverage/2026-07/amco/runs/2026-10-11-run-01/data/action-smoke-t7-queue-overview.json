@@ -1,0 +1,23 @@
+{
+  "buildCommit": "1edb58dafa29bcbbebea9e5001f1f5ffb290e24b",
+  "database": "tajwal_qa_amco_202607",
+  "actorRole": "project_manager",
+  "token": "t7-queue-overview",
+  "status": "PASS",
+  "result": {
+    "site": "01M4N7WK7ZQV1ZYK53F05RJKHW",
+    "selectedKind": "unpaired_punch",
+    "apiKindCount": 31,
+    "uiKindCount": 31,
+    "apiAndUiKindsMatch": true,
+    "selectedListRows": 0,
+    "totals": {
+      "open": 0,
+      "overdue": 0,
+      "deferred": 0,
+      "escalated": 0,
+      "blocks_close": 0,
+      "unassigned": 0
+    }
+  }
+}

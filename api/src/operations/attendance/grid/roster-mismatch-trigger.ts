@@ -7,6 +7,7 @@ import type { QueueRecheck } from '../queues/auto-close.js'
 import {
   detectRosterMismatches,
   measureRosterMismatchMonth,
+  orphanedRosterMismatches,
   settledRosterMismatchNote,
 } from './roster-mismatch-detector.job.js'
 
@@ -93,7 +94,8 @@ export async function sweepRosterMismatches(asOf: string = today()): Promise<num
 /**
  * `roster_mismatch`'s registered re-check (`queues/auto-close.ts`): the detector's own
  * measurement, one run per entity-month the items name. An item whose contract is not in the
- * month's measured population (out of scope, exempt) is left open.
+ * month's measured population (out of scope, exempt) is left open, unless its contract is not
+ * employed in that month at all and has no attendance there (`orphanedRosterMismatches`).
  */
 export const rosterMismatchRecheck: QueueRecheck = async (items, tx) => {
   const groups = new Map<string, { legalEntityId: string; period: string; ids: Map<string, string> }>()
@@ -130,6 +132,8 @@ export const rosterMismatchRecheck: QueueRecheck = async (items, tx) => {
       const entry = byContract.get(contractId)
       if (entry) cleared.push({ id, note: settledRosterMismatchNote(entry) })
     }
+    // G-59: a contract no longer employed in the month, with nothing recorded on it there.
+    cleared.push(...(await orphanedRosterMismatches(group.legalEntityId, group.period, [...group.ids.keys()])))
   }
   return cleared
 }

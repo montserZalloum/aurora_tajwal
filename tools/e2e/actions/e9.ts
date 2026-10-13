@@ -8,7 +8,9 @@ export type OpeningPlanKind = 'advance_plan' | 'withheld_unvouchered' | 'suspens
 type PlanResponse = { id?: string; plan?: { id?: string; kind?: string; status?: string } }
 
 function planActions(page: ActionPage, sourceRef: string): Locator {
-  return page.getByTestId('e9-plan-row').filter({ hasText: sourceRef }).first()
+  const escaped = sourceRef.replaceAll('\\', '\\\\').replaceAll('"', '\\"')
+  const sourceRefMarker = page.locator(`[data-testid="e9-plan-source-ref"][data-source-ref="${escaped}"]`)
+  return page.getByTestId('e9-plan-row').filter({ has: sourceRefMarker }).first()
 }
 
 function planForm(page: ActionPage): Locator {

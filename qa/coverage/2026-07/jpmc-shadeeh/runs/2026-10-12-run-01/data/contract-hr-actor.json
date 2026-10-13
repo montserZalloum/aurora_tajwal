@@ -1,0 +1,52 @@
+{
+  "login": "qa-jpmc-contract-hr",
+  "role": "الموارد البشرية",
+  "purpose": "E-3 contract creation before site contracts exist",
+  "scopeReadback": {
+    "legal_entity": 1,
+    "site": 0,
+    "department": 0
+  },
+  "invite": "A-13 invitation accepted through the public UI",
+  "apiObservations": [
+    {
+      "method": "POST",
+      "path": "/api/users/invite",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/api/users/01M4R364BVERCRWBECH6BSA309/accept-invitation",
+      "status": 201
+    },
+    {
+      "method": "PUT",
+      "path": "/api/users/01M4R364BVERCRWBECH6BSA309/scopes",
+      "status": 200
+    }
+  ],
+  "grantView": {
+    "login": "qa-jpmc-contract-hr",
+    "roleGrants": [
+      {
+        "role": "الموارد البشرية",
+        "code": "hr",
+        "from": "12/10/2026",
+        "to": "مفتوح",
+        "state": "سارٍ",
+        "act": "سحب"
+      }
+    ],
+    "scopeGrants": [
+      {
+        "kind": "كيان قانوني",
+        "ref": "تجوال",
+        "from": "01/07/2026",
+        "to": "مفتوح",
+        "state": "سارٍ",
+        "act": "سحب"
+      }
+    ],
+    "text": "الأدوار ونطاقات البيانات — JPMC July 2026 QA Contract HR\n§2.5 · §2.8\nالأدوار الممنوحة\nالدور\tالرمز\tمن تاريخ\tحتى تاريخ\tالحالة\t\nالموارد البشرية\thr\t12/10/2026\tمفتوح\t\nسارٍ\t\nسحب\nنطاقات البيانات\nالنوع\tالمرجع\tمن تاريخ\tحتى تاريخ\tالحالة\t\nكيان قانوني\tتجوال\t01/07/2026\tمفتوح\t\nسارٍ\t\nسحب\nالأدوار\nنطاقات البيانات\nالدور المضاف\n§2.5\nمن تاريخ *\nحتى تاريخ\nتغطية بلا تاريخ انتهاء هي منح دائم\nسبب التغيير *\n§5.8 · PD-44\n\nيُرسَل مجموع المنح كاملاً لا الفرق: الفترات المنتهية تبقى مع الجديد، لأن المنح المسحوب فترةٌ أُغلقت لا صفٌّ حُذف (INV-10).\n\nإلغاء\nحفظ"
+  }
+}

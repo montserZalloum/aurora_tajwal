@@ -1,0 +1,24 @@
+{
+  "database": "tajwal_qa_amco_202607",
+  "actor": "U-140",
+  "action": "t1.retryClassification",
+  "status": 200,
+  "target": {
+    "department_code": "AMCO-D-EXP",
+    "period": "2026-07",
+    "job_number": "90000",
+    "date": "2026-07-01"
+  },
+  "request": {
+    "id": "01M4NKJB6HPAWA36EFDWE5N03H",
+    "scope_kind": "department",
+    "scope_ref": "01M4N7WM2V0DKW8N7N0VANWFVK",
+    "period": "2026-07",
+    "status": "complete",
+    "source_kind": "manual",
+    "requested_by": "8818d448799e42f594562a6219",
+    "run_id": "01M4NKJB6MKGERF2S02VVTB82Q",
+    "last_error_code": null
+  },
+  "smoke": "PASS"
+}

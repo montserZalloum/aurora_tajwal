@@ -1,0 +1,1 @@
+{"id" : "01M4T737M6PA056ZNM723Z0XJ9", "kind" : "roster_mismatch", "period" : "2026-07", "status" : "open", "evidence" : {"actual_seconds": 0, "roster_seconds": 748800, "declared_seconds": null, "tolerance_seconds": 86400, "deviation_vs_roster": -748800, "deviation_vs_declared": null}}

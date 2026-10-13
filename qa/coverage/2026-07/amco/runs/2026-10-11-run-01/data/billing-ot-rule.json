@@ -1,0 +1,21 @@
+{
+  "actor": "U-104",
+  "decision": "CONVENTION",
+  "id": "01M4NGY47M3W5M8T738MH9P4WP",
+  "kind": "billing_ot",
+  "priority": 20,
+  "targeting": {
+    "all": [
+      {
+        "op": "eq",
+        "attr": "commercial_contract",
+        "value": "AMCO-2026-07"
+      }
+    ]
+  },
+  "parameters": {
+    "source": "by_checkout_time",
+    "enabled": true
+  },
+  "notes": "AMCO-UI stage 2 CONVENTION — billing_ot by_checkout_time"
+}

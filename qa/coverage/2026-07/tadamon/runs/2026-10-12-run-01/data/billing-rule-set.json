@@ -1,0 +1,9 @@
+{
+  "actor": "U-104",
+  "action": "a9.forkRuleSet",
+  "sourceRuleSetId": "01M4QEJRJVXM5SPNCERM99KWW7",
+  "id": "01M4QF7R82251VWH2ZAJ3K5K90",
+  "name": "Tajwal — system rule set v1",
+  "status": "draft",
+  "forkedFromId": "01M4QEJRJVXM5SPNCERM99KWW7"
+}

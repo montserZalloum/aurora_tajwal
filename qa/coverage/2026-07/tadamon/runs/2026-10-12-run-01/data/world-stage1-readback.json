@@ -1,0 +1,53 @@
+{
+  "database": "tajwal_qa_tadamon_202607",
+  "organizationReadback": {
+    "client_count": 1,
+    "site_count": 1,
+    "department_count": 1,
+    "job_title_count": 20,
+    "approval_chain_count": 1,
+    "approval_station_count": 4
+  },
+  "peopleReadback": {
+    "database": "tajwal_qa_tadamon_202607",
+    "people": 36,
+    "approved": 36,
+    "contracts": 0
+  },
+  "hireDateConvention": "WORKAROUND: E-7 requires a hire date; 2026-07-01 is a placeholder pending client-supplied hire dates.",
+  "employeeNumberConvention": "System Master IDs are assigned by E-7 HR approval. Source SALARY A is kept in the alias map; T06 retains 9 and T27 is labelled QA-T27-09 because its source number duplicates 9.",
+  "scopes": [
+    {
+      "login": "U-121",
+      "role": "site supervisor / field preparer",
+      "scopesGranted": 3
+    },
+    {
+      "login": "U-112",
+      "role": "department head / supervisor",
+      "scopesGranted": 3
+    },
+    {
+      "login": "U-133",
+      "role": "HR / onboarding approver",
+      "scopesGranted": 3
+    },
+    {
+      "login": "U-104",
+      "role": "Payroll accountant",
+      "scopesGranted": 3
+    }
+  ],
+  "titlesCreated": 20,
+  "clientRepresentative": {
+    "login": "qa-tadamon-clientrep",
+    "emailDomain": "example.test",
+    "role": "client representative",
+    "invitation": "accepted through A-13 public UI"
+  },
+  "onboarding": {
+    "fieldActor": "U-121",
+    "approver": "U-133",
+    "count": 36
+  }
+}

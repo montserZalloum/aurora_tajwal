@@ -1,0 +1,8 @@
+{
+  "snapshot": "tajwal_qa_cemo_202607_snap_computed_wc",
+  "stage": "computed_wc",
+  "source_database": "tajwal_qa_cemo_202607",
+  "git_rev": "ee9a0978c15aaf436638064dca03783c28be3e5e",
+  "created_at_utc": "2026-10-13T11:11:00.719293+00:00",
+  "readback": "snapshots/tajwal_qa_cemo_202607_snap_computed_wc.readback.json"
+}

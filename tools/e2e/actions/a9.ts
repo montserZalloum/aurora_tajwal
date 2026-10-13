@@ -10,11 +10,11 @@ export async function readRuleSets(page: ActionPage, input: { status?: string } 
   })
 }
 
-export async function forkRuleSet(page: ActionPage, input: { ruleSet: string }, opts: ActionOptions = {}) {
+export async function forkRuleSet(page: ActionPage, input: { ruleSet: string; ruleSetId?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-9', 'forkRuleSet', opts, async () => {
-    const row = await businessRow(page, 'a9-row', input.ruleSet)
+    const row = await businessRow(page, 'a9-row', input.ruleSetId ?? input.ruleSet)
     await row.click()
-    const fork = page.getByTestId('a9-fork')
+    const fork = page.getByTestId('a9-fork').or(page.getByRole('button', { name: 'تفريع', exact: true })).first()
     await fork.waitFor({ state: 'visible' })
     return clickAndWaitForApi(fork, { page, method: 'POST', urlPattern: /\/api\/rule-sets\/[^/]+\/fork$/ })
   })
@@ -55,7 +55,7 @@ export async function activateRuleSet(page: ActionPage, input: { ruleSet: string
 }
 
 /** Read A-9's own backdate preview; this never confirms/activates the draft. */
-export async function previewActivation(page: ActionPage, input: { ruleSet: string; ruleSetId?: string; effectiveFrom: string }, opts: ActionOptions = {}) {
+export async function previewActivation(page: ActionPage, input: { ruleSet: string; ruleSetId?: string; effectiveFrom: string; reason?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-9', 'previewActivation', opts, async () => {
     const row = await businessRow(page, 'a9-row', input.ruleSetId ?? input.ruleSet)
     await row.click()
@@ -66,6 +66,7 @@ export async function previewActivation(page: ActionPage, input: { ruleSet: stri
     const dialog = page.getByTestId('dialog-activate-rule-set')
     await dialog.waitFor({ state: 'visible' })
     await dialog.getByTestId('a9-effective-from').fill(input.effectiveFrom)
+    if (input.reason) await dialog.getByTestId('a9-activation-reason').fill(input.reason)
     await page.waitForFunction(() => {
       const refusal = document.querySelector('[data-testid="a9-activation-refusal"]')
       if (refusal) return true

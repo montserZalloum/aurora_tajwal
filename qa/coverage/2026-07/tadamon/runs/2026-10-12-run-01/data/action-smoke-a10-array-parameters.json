@@ -1,0 +1,49 @@
+{
+  "actor": "U-104",
+  "action": "a10.createRule",
+  "ruleSetId": "01M4QB4X51TN7F7FV88R9ZWAFP",
+  "contractCode": "QA-TADAMON-STAGE0-SMOKE",
+  "ruleId": "01M4QB5WCME2BQKMG952JZSWM1",
+  "parameters": {
+    "source": "checkout_threshold",
+    "enabled": true,
+    "night_bands": [
+      {
+        "to": "07:00",
+        "from": "20:00",
+        "ot_hours": "2"
+      },
+      {
+        "to": "08:00",
+        "from": "20:00",
+        "ot_hours": "3"
+      }
+    ],
+    "time_parsing": "hh:mm",
+    "calendar_base": "roster_comparison",
+    "regular_hours": "8",
+    "checkout_bands": [
+      {
+        "at": "19:00",
+        "ot_hours": "2"
+      },
+      {
+        "at": "20:00",
+        "ot_hours": "3"
+      }
+    ],
+    "date_overrides": [],
+    "partial_hour_unit": "0.1",
+    "standard_day_hours": "10",
+    "weekday_as_holiday": []
+  },
+  "targeting": {
+    "all": [
+      {
+        "op": "eq",
+        "attr": "commercial_contract",
+        "value": "QA-TADAMON-STAGE0-SMOKE"
+      }
+    ]
+  }
+}

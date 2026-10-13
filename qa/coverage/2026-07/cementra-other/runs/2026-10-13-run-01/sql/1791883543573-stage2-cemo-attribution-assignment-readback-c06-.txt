@@ -1,0 +1,1 @@
+{"item" : {"id" : "01M4T7YWHJFY0FY10Z26RJC7J9", "status" : "resolved", "resolutionKind" : "assigned_contract", "contractId" : "01M4T1MJGZBZBKKMS9XJ31SW94"}, "pairs" : [{"id" : "01M4T7YV2MQS51JZCYQXG6HCV4", "contractId" : "01M4T1MJGZBZBKKMS9XJ31SW94", "date" : "2026-07-17", "durationSeconds" : 57600, "inAt" : "2026-07-17 16:00:00", "outAt" : "2026-07-18 08:00:00"}]}

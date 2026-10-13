@@ -1,0 +1,84 @@
+{
+  "fileName": "TADAMON-2026-07-SYNTHETIC.xlsx",
+  "expectedEventRows": 2010,
+  "accepted": true,
+  "preview": {
+    "fileName": "TADAMON-2026-07-SYNTHETIC.xlsx",
+    "templateName": "BioTime export — نظامي · XLSX",
+    "deviceSerial": "TADAMON-SYNTH-01",
+    "httpStatus": 200,
+    "previewId": "01M4QN9VK50E3K95FYAVDWW74E",
+    "summary": {
+      "rows": 2010,
+      "valid": 2010,
+      "invalid": 0,
+      "canConfirm": true,
+      "errors": []
+    },
+    "visiblePreviewRows": 10,
+    "duplicateWarning": false,
+    "duplicateOfBatchId": null
+  },
+  "confirmation": {
+    "httpStatus": 200,
+    "result": "accepted",
+    "batchId": "01M4QN9VVGT3X1NZHPV9PSCB85",
+    "batchStatus": "completed",
+    "sourceFileName": "TADAMON-2026-07-SYNTHETIC.xlsx",
+    "rowCount": 2010,
+    "insertedCount": 1896,
+    "quarantinedCount": 1896,
+    "visibleAfterConfirm": true
+  },
+  "cleaning": {
+    "sourceFileName": "TADAMON-2026-07-SYNTHETIC.xlsx",
+    "batchId": "01M4QN9VVGT3X1NZHPV9PSCB85",
+    "status": "completed",
+    "totals": {
+      "parsed_rows": 2010,
+      "physical_rows": 2084,
+      "rows_rejected": 0,
+      "punch_events_inserted": 1896,
+      "punch_events_already_present": 114,
+      "kept": 1896,
+      "duplicates_collapsed": 0,
+      "noise_punches_discarded": 0,
+      "noise_pairs_discarded": 0,
+      "pairs_created": 948,
+      "unpaired_punches_queued": 0,
+      "orphan_outs_queued": 0,
+      "over_20h_spans_flagged": 0,
+      "punch_state_breaches_monitored": 0,
+      "filo_night_repairs": 0,
+      "punches_quarantined": 1896,
+      "foreign_candidates": 0,
+      "department_string_mismatches": 0,
+      "parse_warnings": 0
+    },
+    "ruleGroups": [],
+    "visibleTiles": {
+      "تكرارات مطوية": "تكرارات مطوية\n0",
+      "أزواج ضوضاء مستبعدة": "أزواج ضوضاء مستبعدة\n0",
+      "بصمات موجودة مسبقاً": "بصمات موجودة مسبقاً\n114",
+      "أزواج مكوَّنة": "أزواج مكوَّنة\n948",
+      "بصمات غير مقترنة (طابور)": "بصمات غير مقترنة (طابور)\n0",
+      "خروج يتيم (طابور)": "خروج يتيم (طابور)\n0",
+      "بصمات محجوزة": "بصمات محجوزة\n1,896",
+      "شفتات ليلية أُعيد اقترانها (FILO)": "شفتات ليلية أُعيد اقترانها (FILO)\n0"
+    },
+    "quarantineRowsVisible": 1896,
+    "downloadControlVisible": true,
+    "classificationStatusText": "التصنيف: لم يُطلب بعد"
+  },
+  "batchReadback": {
+    "id": "01M4QN9VVGT3X1NZHPV9PSCB85",
+    "status": "completed",
+    "row_count": 2010,
+    "inserted_count": 1896,
+    "quarantined_count": 1896,
+    "source_file_name": "TADAMON-2026-07-SYNTHETIC.xlsx",
+    "device_serial": "TADAMON-SYNTH-01",
+    "unique_events_for_device": 2010
+  },
+  "existingBatch": null
+}

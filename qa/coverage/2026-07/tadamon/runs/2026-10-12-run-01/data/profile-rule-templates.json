@@ -1,0 +1,4574 @@
+[
+  {
+    "profile": "الشت داون — دورة مقطوعة",
+    "profileId": "1359444acb798cda44770253fd",
+    "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+    "rules": [
+      {
+        "id": "968eb0f656e2fb9bc813b35e10",
+        "kind": "pay_model",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "monthly",
+        "templateVersion": 1,
+        "parameters": {
+          "salary": "600.0000",
+          "enabled": true,
+          "denominator_hours_per_day": 8
+        },
+        "notes": "phase 5 (PD-359): the five new pay-model codes (shifts, daily_wage, lump_sum, all_or_prorate, flat_cycle) are registered as templates with NotImplementedTemplate until T06 lands their evaluators, so every profile still authors the monthly rule. T06 re-points PHOSPHATE to shifts, MAINT and GOLDEN to daily_wage and SHUTDOWN to flat_cycle when the evaluators exist; the profile descriptions already record the real per-site formula."
+      },
+      {
+        "id": "5c3b3801ed6765b6bfc4ce3e6f",
+        "kind": "rest_proration",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": false,
+          "weighting": "weekly",
+          "nominal_day_hours": 8,
+          "min_qualifying_days": 0,
+          "partial_week_handling": "weighted"
+        },
+        "notes": null
+      },
+      {
+        "id": "a1cac58f0403fbbae7231fed9b",
+        "kind": "ph_multiplier",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "multiplier": "1.5000"
+        },
+        "notes": null
+      },
+      {
+        "id": "fc1a96b7d2a5a3430de2d67545",
+        "kind": "rest_day_multiplier",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "multiplier": "1.5000"
+        },
+        "notes": null
+      },
+      {
+        "id": "52081c6b2e48174421bfff389c",
+        "kind": "holiday_allowance",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "source": "roster_hours_of_day",
+          "enabled": false,
+          "denial_cutoff": 0,
+          "bonus_multiplier": "1.0000",
+          "fixed_hours_per_day": 8,
+          "requires_continuity": true
+        },
+        "notes": null
+      },
+      {
+        "id": "d5f1ba18622a708557cad69ea2",
+        "kind": "ot_rule",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "variant": "multiplier",
+          "multiplier": "1.2500",
+          "basic_hourly": "1.0000",
+          "base_override": null,
+          "basic_denominator": "1.0000",
+          "premium_denominator": "1.0000",
+          "premium_flat_hourly": "1.7500",
+          "ot_base_includes_allowances": false
+        },
+        "notes": "unconfirmed — DD-4: whether allowances enter the OT base has never been answered by customer finance; shipped default ot_base_includes_allowances=false. premium_denominator is held at basic_denominator (not the template default 1.7500) so the rule does not trip BR-3 / INV-16 denominator_inversion against itself."
+      },
+      {
+        "id": "06025bcf0d359df1483b4bcffa",
+        "kind": "ot_authorization",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "mode": "required",
+          "enabled": true,
+          "threshold_hours_per_period": "0.0000"
+        },
+        "notes": "unconfirmed — third meeting §1.2: the customer called a blanket authorisation requirement unworkable («أي واحد بطلع نص ساعة زيادة بصير بده إضافة، بصير معقّدة») and phase-3 spec §3 nevertheless names `required` as the default. The two disagree, and the seed ships the spec's value rather than inventing a threshold nobody has agreed. Whoever confirms it is choosing between `required` and `required_above_threshold` with a real threshold_hours_per_period."
+      },
+      {
+        "id": "30456f41b33c0279d36ec2c9b8",
+        "kind": "rounding",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "applied_at": "per_day",
+          "granularity": "exact_minutes"
+        },
+        "notes": "OD-6 owner decision (6 Oct 2026): do not round attendance or payroll time by default; actual punch-derived seconds are used. Configure a rounding rule explicitly for a customer/site/profile when required. Explicit rounding remains symmetric; there is no always_up or always_down mode."
+      },
+      {
+        "id": "26320be2a694ee79053326262a",
+        "kind": "allowance_proration",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "numerator": "worked_days",
+          "cap_percent": "100.0000",
+          "denominator": "pattern_days",
+          "rounding_dp": 2
+        },
+        "notes": "unconfirmed — DD-14: the general-allowance proration denominator is not evidenced in the corpus; shipped default: denominator=pattern_days, numerator=worked_days, pending BA + payroll accountant."
+      },
+      {
+        "id": "a9b6bf620cad30e05704876a87",
+        "kind": "ss_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "mode": "by_employment_type",
+          "enabled": true,
+          "pot_source": "registered_wage",
+          "day_threshold": 16,
+          "employee_rate": "0.0750",
+          "employer_rate": "0.1425",
+          "min_distinct_days": 16,
+          "threshold_operator": "gte",
+          "first_month_threshold": 16,
+          "counted_entitled_states": []
+        },
+        "notes": null
+      },
+      {
+        "id": "d11bb1ef3b785dfe1f5f13e637",
+        "kind": "ss_allocation",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "fallback": "earliest_active_contract",
+          "strategy": "primary_contract"
+        },
+        "notes": null
+      },
+      {
+        "id": "c2aac181419eca51f5d5f1025a",
+        "kind": "leave_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "sick_tiers": [
+            {
+              "to_day": 14,
+              "from_day": 1,
+              "sequence": 1,
+              "condition_kind": "none",
+              "pay_percentage": "100.00",
+              "evidence_required": false
+            },
+            {
+              "to_day": 28,
+              "from_day": 15,
+              "sequence": 2,
+              "condition_kind": "hospitalised",
+              "pay_percentage": "100.00",
+              "evidence_required": true
+            },
+            {
+              "to_day": 28,
+              "from_day": 15,
+              "sequence": 3,
+              "condition_kind": "medical_committee",
+              "pay_percentage": "50.00",
+              "evidence_required": true
+            }
+          ],
+          "annual_tiers": [
+            {
+              "days": 14,
+              "to_year": 5,
+              "from_year": 1
+            },
+            {
+              "days": 21,
+              "to_year": null,
+              "from_year": 6
+            }
+          ],
+          "accrual_window": "per_contract_year",
+          "cap_at_balance": true,
+          "sick_carries_over": false,
+          "counts_toward_rest_week_by_type": {
+            "sick": true,
+            "annual": true,
+            "unpaid": false,
+            "bereavement": true
+          }
+        },
+        "notes": "unconfirmed — DD-15: the leave-tier accrual window is open with legal counsel + HR; shipped default accrual_window=per_contract_year."
+      },
+      {
+        "id": "204b36a0dd0d5680a232626b5b",
+        "kind": "qualifying_day",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "rule": "any_basic_hours",
+          "enabled": true
+        },
+        "notes": "unconfirmed — DD-3: qualifying-day value per site is open (BA + payroll accountant to confirm); shipped default rule=any_basic_hours."
+      },
+      {
+        "id": "0f28ae53681499343764ccaebc",
+        "kind": "grace_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "max_span_hours": 20,
+          "split_break_max": 4,
+          "noise_pair_minutes": 5,
+          "pairing_window_hours": 20,
+          "lateness_grace_minutes": 15,
+          "discretion_ceiling_hours": "1.0000",
+          "duplicate_window_minutes": 3,
+          "shift_grouping_tolerance": 2,
+          "roster_mismatch_tolerance_hours": 24,
+          "first_day_back_allowance_enabled": false
+        },
+        "notes": null
+      },
+      {
+        "id": "0ceb87f724697a1d59e5ead329",
+        "kind": "transition_day",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "strategy": "split_at_handover"
+        },
+        "notes": null
+      },
+      {
+        "id": "6376583a3a8b8c90f681d7b58c",
+        "kind": "midnight_ph",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "split": "split_at_midnight",
+          "enabled": true,
+          "bucket_source": "overtime_first"
+        },
+        "notes": "unconfirmed — DD-17: the midnight/PH bucket_source is open with customer payroll; shipped default bucket_source=overtime_first, plus the mandatory per-occurrence choice at run time."
+      },
+      {
+        "id": "9010a8b02b7eb00f6621f29a0f",
+        "kind": "billing_recognition",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "work_class": null,
+          "bill_unworked": false,
+          "public_holiday": "recognised"
+        },
+        "notes": "unconfirmed — DD-8: the billing default when a contract is silent on Friday/PH recognition is open with customer commercial; shipped default public_holiday=recognised."
+      },
+      {
+        "id": "a3981c4fb91da9c236b739c7e6",
+        "kind": "billing_ot",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "source": "from_classification",
+          "enabled": true
+        },
+        "notes": null
+      },
+      {
+        "id": "4509d80cf11d24fbb546fdea7e",
+        "kind": "fingerprint_exempt_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "policy": "standard",
+          "enabled": true
+        },
+        "notes": null
+      },
+      {
+        "id": "6feee56099f31f7425d901ae96",
+        "kind": "queue_sla",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 4,
+        "parameters": {
+          "by_kind": {
+            "negative_net": {
+              "blocks_close": true
+            },
+            "negative_rest_gap": {
+              "blocks_close": true
+            },
+            "tax_brackets_missing": {
+              "blocks_close": true
+            },
+            "unauthorised_overtime": {
+              "blocks_close": true
+            },
+            "classification_missing": {
+              "notify_role": "project_manager",
+              "blocks_close": true,
+              "due_after_hours": 24,
+              "escalates_to_role": "payroll_accountant"
+            },
+            "cross_contract_overlap": {
+              "blocks_close": true
+            },
+            "roster_exceeds_nominal": {
+              "blocks_close": true
+            }
+          },
+          "enabled": true,
+          "blocks_close": false,
+          "due_after_hours": 48,
+          "escalates_to_role": "department_head"
+        },
+        "notes": null
+      },
+      {
+        "id": "dac4bd568d4250f21290ddc298",
+        "kind": "correction_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "policy": "next_period_adjustment",
+          "enabled": true
+        },
+        "notes": "unconfirmed — DD-18: invoice correction policy per contract is open with customer commercial; shipped default policy=next_period_adjustment."
+      },
+      {
+        "id": "d72d30e36b324f74d67787a4e9",
+        "kind": "income_tax",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "method": "annualised_monthly",
+          "applies": true,
+          "enabled": true,
+          "brackets": [],
+          "bracket_source": "table"
+        },
+        "notes": "unconfirmed — DD-5: income-tax brackets are not in the corpus; shipped default is the Jordan 2026 statutory brackets from public sources, pending the customer's accountant."
+      },
+      {
+        "id": "a76f1c41c9cc934943aabea03c",
+        "kind": "eos",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "wage_base": "last_basic_wage",
+          "year_basis": "365.2500",
+          "months_per_year": 1,
+          "enrolled_service_share": "0.0000",
+          "accrue_after_ssc_enrolment": false
+        },
+        "notes": "unconfirmed — DD-6: end-of-service formula and the SSC-enrolled share are open with legal counsel; shipped default: service years × last basic wage, one month per year; SSC-enrolled employees accrue only for pre-enrolment service."
+      },
+      {
+        "id": "ba95c0d3e90cdd5a02439bd111",
+        "kind": "classification_source",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 3,
+        "parameters": {
+          "source": "roster_comparison",
+          "enabled": true,
+          "night_bands": [],
+          "time_parsing": "hh:mm",
+          "calendar_base": "roster_comparison",
+          "regular_hours": null,
+          "checkout_bands": [],
+          "date_overrides": [],
+          "partial_hour_unit": "0.1",
+          "standard_day_hours": "12.0000",
+          "weekday_as_holiday": []
+        },
+        "notes": null
+      },
+      {
+        "id": "17e48ae7d09f4c7b35bfbb0808",
+        "kind": "lateness_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "count_mode": "from_shift_start"
+        },
+        "notes": null
+      },
+      {
+        "id": "e922028bcbe83208675e30f131",
+        "kind": "absence_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "incomplete_day": "pending"
+        },
+        "notes": null
+      }
+    ]
+  },
+  {
+    "profile": "الصيانة — يوميات",
+    "profileId": "08edb1b33a84d3a654c1ae749b",
+    "ruleSetId": "ec2e75169f212117d9a8ef5686",
+    "rules": [
+      {
+        "id": "5954e682923fde3dcc8a54eb97",
+        "kind": "pay_model",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "monthly",
+        "templateVersion": 1,
+        "parameters": {
+          "salary": "600.0000",
+          "enabled": true,
+          "denominator_hours_per_day": 8
+        },
+        "notes": "phase 5 (PD-359): the five new pay-model codes (shifts, daily_wage, lump_sum, all_or_prorate, flat_cycle) are registered as templates with NotImplementedTemplate until T06 lands their evaluators, so every profile still authors the monthly rule. T06 re-points PHOSPHATE to shifts, MAINT and GOLDEN to daily_wage and SHUTDOWN to flat_cycle when the evaluators exist; the profile descriptions already record the real per-site formula."
+      },
+      {
+        "id": "9d11ac15e8d9b4f0c9953f1d7f",
+        "kind": "rest_proration",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "weighting": "monthly",
+          "nominal_day_hours": 8,
+          "min_qualifying_days": 0,
+          "partial_week_handling": "weighted"
+        },
+        "notes": null
+      },
+      {
+        "id": "cd4cc4a47fc2c67caf355a7832",
+        "kind": "ph_multiplier",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": false,
+          "multiplier": "1.5000"
+        },
+        "notes": null
+      },
+      {
+        "id": "51bcf57a5fe307b90d48ed26a2",
+        "kind": "rest_day_multiplier",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "multiplier": "1.0000"
+        },
+        "notes": null
+      },
+      {
+        "id": "a9503fd060c493f6102a5d96bb",
+        "kind": "holiday_allowance",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "source": "roster_hours_of_day",
+          "enabled": true,
+          "denial_cutoff": 0,
+          "bonus_multiplier": "1.0000",
+          "fixed_hours_per_day": 8,
+          "requires_continuity": true
+        },
+        "notes": null
+      },
+      {
+        "id": "0b3402e1f571c2813471aae515",
+        "kind": "ot_rule",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "variant": "multiplier",
+          "multiplier": "1.2500",
+          "basic_hourly": "1.0000",
+          "base_override": null,
+          "basic_denominator": "1.0000",
+          "premium_denominator": "1.0000",
+          "premium_flat_hourly": "1.7500",
+          "ot_base_includes_allowances": false
+        },
+        "notes": "unconfirmed — DD-4: whether allowances enter the OT base has never been answered by customer finance; shipped default ot_base_includes_allowances=false. premium_denominator is held at basic_denominator (not the template default 1.7500) so the rule does not trip BR-3 / INV-16 denominator_inversion against itself."
+      },
+      {
+        "id": "62b3819b3a324d563ec74ce28d",
+        "kind": "ot_authorization",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "mode": "required",
+          "enabled": true,
+          "threshold_hours_per_period": "0.0000"
+        },
+        "notes": "unconfirmed — third meeting §1.2: the customer called a blanket authorisation requirement unworkable («أي واحد بطلع نص ساعة زيادة بصير بده إضافة، بصير معقّدة») and phase-3 spec §3 nevertheless names `required` as the default. The two disagree, and the seed ships the spec's value rather than inventing a threshold nobody has agreed. Whoever confirms it is choosing between `required` and `required_above_threshold` with a real threshold_hours_per_period."
+      },
+      {
+        "id": "e5d12ffc96afa0cbffc5faf834",
+        "kind": "rounding",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "applied_at": "per_day",
+          "granularity": "exact_minutes"
+        },
+        "notes": "OD-6 owner decision (6 Oct 2026): do not round attendance or payroll time by default; actual punch-derived seconds are used. Configure a rounding rule explicitly for a customer/site/profile when required. Explicit rounding remains symmetric; there is no always_up or always_down mode."
+      },
+      {
+        "id": "ea612fa57534a992a332b2de5d",
+        "kind": "allowance_proration",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "numerator": "worked_days",
+          "cap_percent": "100.0000",
+          "denominator": "pattern_days",
+          "rounding_dp": 2
+        },
+        "notes": "unconfirmed — DD-14: the general-allowance proration denominator is not evidenced in the corpus; shipped default: denominator=pattern_days, numerator=worked_days, pending BA + payroll accountant."
+      },
+      {
+        "id": "fb64bde48929eeada937e2d823",
+        "kind": "ss_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "mode": "by_employment_type",
+          "enabled": true,
+          "pot_source": "full_salary",
+          "day_threshold": 15,
+          "employee_rate": "0.0750",
+          "employer_rate": "0.1425",
+          "min_distinct_days": 16,
+          "threshold_operator": "gt",
+          "first_month_threshold": 16,
+          "counted_entitled_states": []
+        },
+        "notes": null
+      },
+      {
+        "id": "74b0e62b483805c835114514a2",
+        "kind": "ss_allocation",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "fallback": "earliest_active_contract",
+          "strategy": "primary_contract"
+        },
+        "notes": null
+      },
+      {
+        "id": "01e2fda148cb35f4616630fe04",
+        "kind": "leave_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "sick_tiers": [
+            {
+              "to_day": 14,
+              "from_day": 1,
+              "sequence": 1,
+              "condition_kind": "none",
+              "pay_percentage": "100.00",
+              "evidence_required": false
+            },
+            {
+              "to_day": 28,
+              "from_day": 15,
+              "sequence": 2,
+              "condition_kind": "hospitalised",
+              "pay_percentage": "100.00",
+              "evidence_required": true
+            },
+            {
+              "to_day": 28,
+              "from_day": 15,
+              "sequence": 3,
+              "condition_kind": "medical_committee",
+              "pay_percentage": "50.00",
+              "evidence_required": true
+            }
+          ],
+          "annual_tiers": [
+            {
+              "days": 14,
+              "to_year": 5,
+              "from_year": 1
+            },
+            {
+              "days": 21,
+              "to_year": null,
+              "from_year": 6
+            }
+          ],
+          "accrual_window": "per_contract_year",
+          "cap_at_balance": true,
+          "sick_carries_over": false,
+          "counts_toward_rest_week_by_type": {
+            "sick": true,
+            "annual": true,
+            "unpaid": false,
+            "bereavement": true
+          }
+        },
+        "notes": "unconfirmed — DD-15: the leave-tier accrual window is open with legal counsel + HR; shipped default accrual_window=per_contract_year."
+      },
+      {
+        "id": "ead10e0f6074fe225bf197801a",
+        "kind": "qualifying_day",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "rule": "any_basic_hours",
+          "enabled": true
+        },
+        "notes": "unconfirmed — DD-3: qualifying-day value per site is open (BA + payroll accountant to confirm); shipped default rule=any_basic_hours."
+      },
+      {
+        "id": "4e033ce9d4762512cfd01cde0c",
+        "kind": "grace_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "max_span_hours": 20,
+          "split_break_max": 4,
+          "noise_pair_minutes": 5,
+          "pairing_window_hours": 20,
+          "lateness_grace_minutes": 15,
+          "discretion_ceiling_hours": "1.0000",
+          "duplicate_window_minutes": 3,
+          "shift_grouping_tolerance": 2,
+          "roster_mismatch_tolerance_hours": 24,
+          "first_day_back_allowance_enabled": false
+        },
+        "notes": null
+      },
+      {
+        "id": "5c1d3615f43cccdbe6afb65935",
+        "kind": "transition_day",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "strategy": "split_at_handover"
+        },
+        "notes": null
+      },
+      {
+        "id": "91102ed697db845f56e25aeb4f",
+        "kind": "midnight_ph",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "split": "split_at_midnight",
+          "enabled": true,
+          "bucket_source": "overtime_first"
+        },
+        "notes": "unconfirmed — DD-17: the midnight/PH bucket_source is open with customer payroll; shipped default bucket_source=overtime_first, plus the mandatory per-occurrence choice at run time."
+      },
+      {
+        "id": "73e8d231b586878a911007e959",
+        "kind": "billing_recognition",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "work_class": null,
+          "bill_unworked": false,
+          "public_holiday": "recognised"
+        },
+        "notes": "unconfirmed — DD-8: the billing default when a contract is silent on Friday/PH recognition is open with customer commercial; shipped default public_holiday=recognised."
+      },
+      {
+        "id": "f3d4f476f0e2305252c36a9d2d",
+        "kind": "billing_ot",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "source": "from_classification",
+          "enabled": true
+        },
+        "notes": null
+      },
+      {
+        "id": "4356cedd6ceba8b3e71d15ecde",
+        "kind": "fingerprint_exempt_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "policy": "standard",
+          "enabled": true
+        },
+        "notes": null
+      },
+      {
+        "id": "b3def477a099e02b269d7b4720",
+        "kind": "queue_sla",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 4,
+        "parameters": {
+          "by_kind": {
+            "negative_net": {
+              "blocks_close": true
+            },
+            "negative_rest_gap": {
+              "blocks_close": true
+            },
+            "tax_brackets_missing": {
+              "blocks_close": true
+            },
+            "unauthorised_overtime": {
+              "blocks_close": true
+            },
+            "classification_missing": {
+              "notify_role": "project_manager",
+              "blocks_close": true,
+              "due_after_hours": 24,
+              "escalates_to_role": "payroll_accountant"
+            },
+            "cross_contract_overlap": {
+              "blocks_close": true
+            },
+            "roster_exceeds_nominal": {
+              "blocks_close": true
+            }
+          },
+          "enabled": true,
+          "blocks_close": false,
+          "due_after_hours": 48,
+          "escalates_to_role": "department_head"
+        },
+        "notes": null
+      },
+      {
+        "id": "d711fa3fece9a023c3f304fc79",
+        "kind": "correction_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "policy": "next_period_adjustment",
+          "enabled": true
+        },
+        "notes": "unconfirmed — DD-18: invoice correction policy per contract is open with customer commercial; shipped default policy=next_period_adjustment."
+      },
+      {
+        "id": "d35e6b927134a1bb5de77c4734",
+        "kind": "income_tax",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "method": "annualised_monthly",
+          "applies": true,
+          "enabled": true,
+          "brackets": [],
+          "bracket_source": "table"
+        },
+        "notes": "unconfirmed — DD-5: income-tax brackets are not in the corpus; shipped default is the Jordan 2026 statutory brackets from public sources, pending the customer's accountant."
+      },
+      {
+        "id": "409d452803249761e57a258add",
+        "kind": "eos",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "wage_base": "last_basic_wage",
+          "year_basis": "365.2500",
+          "months_per_year": 1,
+          "enrolled_service_share": "0.0000",
+          "accrue_after_ssc_enrolment": false
+        },
+        "notes": "unconfirmed — DD-6: end-of-service formula and the SSC-enrolled share are open with legal counsel; shipped default: service years × last basic wage, one month per year; SSC-enrolled employees accrue only for pre-enrolment service."
+      },
+      {
+        "id": "046afd32ffe193802acff82884",
+        "kind": "classification_source",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 3,
+        "parameters": {
+          "source": "roster_comparison",
+          "enabled": true,
+          "night_bands": [],
+          "time_parsing": "hh:mm",
+          "calendar_base": "roster_comparison",
+          "regular_hours": null,
+          "checkout_bands": [],
+          "date_overrides": [],
+          "partial_hour_unit": "0.1",
+          "standard_day_hours": null,
+          "weekday_as_holiday": []
+        },
+        "notes": null
+      },
+      {
+        "id": "838fc8374d885867480a055c3f",
+        "kind": "lateness_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "count_mode": "from_shift_start"
+        },
+        "notes": null
+      },
+      {
+        "id": "478ec78e54d9fbef82c7760614",
+        "kind": "absence_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "incomplete_day": "pending"
+        },
+        "notes": null
+      }
+    ]
+  },
+  {
+    "profile": "الفوسفات — شفتات",
+    "profileId": "a4d4009368bca08af5d6ad0054",
+    "ruleSetId": "b7d7f850109012822f26ef0535",
+    "rules": [
+      {
+        "id": "ed6dbecfac84b652a7ee4baf83",
+        "kind": "pay_model",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "monthly",
+        "templateVersion": 1,
+        "parameters": {
+          "salary": "600.0000",
+          "enabled": true,
+          "denominator_hours_per_day": 8
+        },
+        "notes": "phase 5 (PD-359): the five new pay-model codes (shifts, daily_wage, lump_sum, all_or_prorate, flat_cycle) are registered as templates with NotImplementedTemplate until T06 lands their evaluators, so every profile still authors the monthly rule. T06 re-points PHOSPHATE to shifts, MAINT and GOLDEN to daily_wage and SHUTDOWN to flat_cycle when the evaluators exist; the profile descriptions already record the real per-site formula."
+      },
+      {
+        "id": "73684422009dffc729db519aa0",
+        "kind": "rest_proration",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "weighting": "none",
+          "nominal_day_hours": 8,
+          "min_qualifying_days": 0,
+          "partial_week_handling": "weighted"
+        },
+        "notes": null
+      },
+      {
+        "id": "421adf10ec8d72ae9ab27626b7",
+        "kind": "ph_multiplier",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "multiplier": "1.5000"
+        },
+        "notes": null
+      },
+      {
+        "id": "742614cca44401e76e4ee9fb61",
+        "kind": "rest_day_multiplier",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "multiplier": "1.2500"
+        },
+        "notes": null
+      },
+      {
+        "id": "a916d81b8f044248f6b9844e7c",
+        "kind": "holiday_allowance",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "source": "roster_hours_of_day",
+          "enabled": true,
+          "denial_cutoff": 0,
+          "bonus_multiplier": "1.0000",
+          "fixed_hours_per_day": 8,
+          "requires_continuity": true
+        },
+        "notes": null
+      },
+      {
+        "id": "40898e05eed831d5c8c7716fe5",
+        "kind": "ot_rule",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "variant": "multiplier",
+          "multiplier": "1.2500",
+          "basic_hourly": "1.0000",
+          "base_override": null,
+          "basic_denominator": "1.0000",
+          "premium_denominator": "1.0000",
+          "premium_flat_hourly": "1.7500",
+          "ot_base_includes_allowances": false
+        },
+        "notes": "unconfirmed — DD-4: whether allowances enter the OT base has never been answered by customer finance; shipped default ot_base_includes_allowances=false. premium_denominator is held at basic_denominator (not the template default 1.7500) so the rule does not trip BR-3 / INV-16 denominator_inversion against itself."
+      },
+      {
+        "id": "6288b4e4ea2fa8ea11cff183b2",
+        "kind": "ot_authorization",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "mode": "required",
+          "enabled": true,
+          "threshold_hours_per_period": "0.0000"
+        },
+        "notes": "unconfirmed — third meeting §1.2: the customer called a blanket authorisation requirement unworkable («أي واحد بطلع نص ساعة زيادة بصير بده إضافة، بصير معقّدة») and phase-3 spec §3 nevertheless names `required` as the default. The two disagree, and the seed ships the spec's value rather than inventing a threshold nobody has agreed. Whoever confirms it is choosing between `required` and `required_above_threshold` with a real threshold_hours_per_period."
+      },
+      {
+        "id": "6af58d50539d95d5b38e2d61ae",
+        "kind": "rounding",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "applied_at": "per_day",
+          "granularity": "exact_minutes"
+        },
+        "notes": "OD-6 owner decision (6 Oct 2026): do not round attendance or payroll time by default; actual punch-derived seconds are used. Configure a rounding rule explicitly for a customer/site/profile when required. Explicit rounding remains symmetric; there is no always_up or always_down mode."
+      },
+      {
+        "id": "51b145ad6f9d9c5359c0177d53",
+        "kind": "allowance_proration",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "numerator": "worked_days",
+          "cap_percent": "100.0000",
+          "denominator": "pattern_days",
+          "rounding_dp": 2
+        },
+        "notes": "unconfirmed — DD-14: the general-allowance proration denominator is not evidenced in the corpus; shipped default: denominator=pattern_days, numerator=worked_days, pending BA + payroll accountant."
+      },
+      {
+        "id": "a35faa5f37cba780b83173d12a",
+        "kind": "ss_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "mode": "by_employment_type",
+          "enabled": true,
+          "pot_source": "full_salary",
+          "day_threshold": 8,
+          "employee_rate": "0.0750",
+          "employer_rate": "0.1425",
+          "min_distinct_days": 16,
+          "threshold_operator": "gte",
+          "first_month_threshold": 16,
+          "counted_entitled_states": []
+        },
+        "notes": null
+      },
+      {
+        "id": "100814252a3208c856297c4c3c",
+        "kind": "ss_allocation",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "fallback": "earliest_active_contract",
+          "strategy": "primary_contract"
+        },
+        "notes": null
+      },
+      {
+        "id": "59791ab433f4f66eea98813e74",
+        "kind": "leave_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "sick_tiers": [
+            {
+              "to_day": 14,
+              "from_day": 1,
+              "sequence": 1,
+              "condition_kind": "none",
+              "pay_percentage": "100.00",
+              "evidence_required": false
+            },
+            {
+              "to_day": 28,
+              "from_day": 15,
+              "sequence": 2,
+              "condition_kind": "hospitalised",
+              "pay_percentage": "100.00",
+              "evidence_required": true
+            },
+            {
+              "to_day": 28,
+              "from_day": 15,
+              "sequence": 3,
+              "condition_kind": "medical_committee",
+              "pay_percentage": "50.00",
+              "evidence_required": true
+            }
+          ],
+          "annual_tiers": [
+            {
+              "days": 14,
+              "to_year": 5,
+              "from_year": 1
+            },
+            {
+              "days": 21,
+              "to_year": null,
+              "from_year": 6
+            }
+          ],
+          "accrual_window": "per_contract_year",
+          "cap_at_balance": true,
+          "sick_carries_over": false,
+          "counts_toward_rest_week_by_type": {
+            "sick": true,
+            "annual": true,
+            "unpaid": false,
+            "bereavement": true
+          }
+        },
+        "notes": "unconfirmed — DD-15: the leave-tier accrual window is open with legal counsel + HR; shipped default accrual_window=per_contract_year."
+      },
+      {
+        "id": "cbbb7f582c91a20cf0fc8db823",
+        "kind": "qualifying_day",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "rule": "any_basic_hours",
+          "enabled": true
+        },
+        "notes": "unconfirmed — DD-3: qualifying-day value per site is open (BA + payroll accountant to confirm); shipped default rule=any_basic_hours."
+      },
+      {
+        "id": "5d4115c47fd3130a4b5fd3966a",
+        "kind": "grace_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "max_span_hours": 20,
+          "split_break_max": 4,
+          "noise_pair_minutes": 5,
+          "pairing_window_hours": 20,
+          "lateness_grace_minutes": 15,
+          "discretion_ceiling_hours": "1.0000",
+          "duplicate_window_minutes": 3,
+          "shift_grouping_tolerance": 2,
+          "roster_mismatch_tolerance_hours": 24,
+          "first_day_back_allowance_enabled": false
+        },
+        "notes": null
+      },
+      {
+        "id": "5391ce7db86507e4775294bd04",
+        "kind": "transition_day",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "strategy": "split_at_handover"
+        },
+        "notes": null
+      },
+      {
+        "id": "41f81fdb545ce76d1fef6eae29",
+        "kind": "midnight_ph",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "split": "split_at_midnight",
+          "enabled": true,
+          "bucket_source": "overtime_first"
+        },
+        "notes": "unconfirmed — DD-17: the midnight/PH bucket_source is open with customer payroll; shipped default bucket_source=overtime_first, plus the mandatory per-occurrence choice at run time."
+      },
+      {
+        "id": "852887e7d45c656d4c5521affe",
+        "kind": "billing_recognition",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "work_class": null,
+          "bill_unworked": false,
+          "public_holiday": "recognised"
+        },
+        "notes": "unconfirmed — DD-8: the billing default when a contract is silent on Friday/PH recognition is open with customer commercial; shipped default public_holiday=recognised."
+      },
+      {
+        "id": "e85e38f92202801f65b3cdf064",
+        "kind": "billing_ot",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "source": "from_classification",
+          "enabled": true
+        },
+        "notes": null
+      },
+      {
+        "id": "e2e215cb0b7cc21bce8a4797ae",
+        "kind": "fingerprint_exempt_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "policy": "standard",
+          "enabled": true
+        },
+        "notes": null
+      },
+      {
+        "id": "878b9dffbaec31b0e9194be387",
+        "kind": "queue_sla",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 4,
+        "parameters": {
+          "by_kind": {
+            "negative_net": {
+              "blocks_close": true
+            },
+            "negative_rest_gap": {
+              "blocks_close": true
+            },
+            "tax_brackets_missing": {
+              "blocks_close": true
+            },
+            "unauthorised_overtime": {
+              "blocks_close": true
+            },
+            "classification_missing": {
+              "notify_role": "project_manager",
+              "blocks_close": true,
+              "due_after_hours": 24,
+              "escalates_to_role": "payroll_accountant"
+            },
+            "cross_contract_overlap": {
+              "blocks_close": true
+            },
+            "roster_exceeds_nominal": {
+              "blocks_close": true
+            }
+          },
+          "enabled": true,
+          "blocks_close": false,
+          "due_after_hours": 48,
+          "escalates_to_role": "department_head"
+        },
+        "notes": null
+      },
+      {
+        "id": "e67f2e4fc164cbb46420a749ad",
+        "kind": "correction_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "policy": "next_period_adjustment",
+          "enabled": true
+        },
+        "notes": "unconfirmed — DD-18: invoice correction policy per contract is open with customer commercial; shipped default policy=next_period_adjustment."
+      },
+      {
+        "id": "db92226c13ede7806de9001552",
+        "kind": "income_tax",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "method": "annualised_monthly",
+          "applies": true,
+          "enabled": true,
+          "brackets": [],
+          "bracket_source": "table"
+        },
+        "notes": "unconfirmed — DD-5: income-tax brackets are not in the corpus; shipped default is the Jordan 2026 statutory brackets from public sources, pending the customer's accountant."
+      },
+      {
+        "id": "3066402854968942caf95e308c",
+        "kind": "eos",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "wage_base": "last_basic_wage",
+          "year_basis": "365.2500",
+          "months_per_year": 1,
+          "enrolled_service_share": "0.0000",
+          "accrue_after_ssc_enrolment": false
+        },
+        "notes": "unconfirmed — DD-6: end-of-service formula and the SSC-enrolled share are open with legal counsel; shipped default: service years × last basic wage, one month per year; SSC-enrolled employees accrue only for pre-enrolment service."
+      },
+      {
+        "id": "85fd334deeccb3cd8c045b97e2",
+        "kind": "classification_source",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 3,
+        "parameters": {
+          "source": "roster_comparison",
+          "enabled": true,
+          "night_bands": [],
+          "time_parsing": "hh:mm",
+          "calendar_base": "roster_comparison",
+          "regular_hours": null,
+          "checkout_bands": [],
+          "date_overrides": [],
+          "partial_hour_unit": "0.1",
+          "standard_day_hours": null,
+          "weekday_as_holiday": []
+        },
+        "notes": null
+      },
+      {
+        "id": "6dc6424e32de4581b46d081dc2",
+        "kind": "lateness_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "count_mode": "from_shift_start"
+        },
+        "notes": null
+      },
+      {
+        "id": "bb72288d1449166a138001fbc3",
+        "kind": "absence_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "incomplete_day": "pending"
+        },
+        "notes": null
+      }
+    ]
+  },
+  {
+    "profile": "المثلث الذهبي — يوميات",
+    "profileId": "491cf339709f3b37b0561e979a",
+    "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+    "rules": [
+      {
+        "id": "1c8585465edc30b8f45b9c8272",
+        "kind": "lateness_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "count_mode": "from_shift_start"
+        },
+        "notes": null
+      },
+      {
+        "id": "87798771d3c1cb08c60b9db331",
+        "kind": "absence_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "incomplete_day": "pending"
+        },
+        "notes": null
+      },
+      {
+        "id": "d1a9737b4c9d37bf44484a5b27",
+        "kind": "allowance_proration",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "numerator": "worked_days",
+          "cap_percent": "100.0000",
+          "denominator": "pattern_days",
+          "rounding_dp": 2
+        },
+        "notes": "unconfirmed — DD-14: the general-allowance proration denominator is not evidenced in the corpus; shipped default: denominator=pattern_days, numerator=worked_days, pending BA + payroll accountant."
+      },
+      {
+        "id": "b1034027466341acb245f82c2e",
+        "kind": "pay_model",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "monthly",
+        "templateVersion": 1,
+        "parameters": {
+          "salary": "600.0000",
+          "enabled": true,
+          "denominator_hours_per_day": 8
+        },
+        "notes": "phase 5 (PD-359): the five new pay-model codes (shifts, daily_wage, lump_sum, all_or_prorate, flat_cycle) are registered as templates with NotImplementedTemplate until T06 lands their evaluators, so every profile still authors the monthly rule. T06 re-points PHOSPHATE to shifts, MAINT and GOLDEN to daily_wage and SHUTDOWN to flat_cycle when the evaluators exist; the profile descriptions already record the real per-site formula."
+      },
+      {
+        "id": "02166e9c89f70e4c1a5da62af0",
+        "kind": "rest_proration",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "weighting": "weekly",
+          "nominal_day_hours": 8,
+          "min_qualifying_days": 0,
+          "partial_week_handling": "weighted"
+        },
+        "notes": null
+      },
+      {
+        "id": "7faa9a0f359ad2123dc7b983e9",
+        "kind": "ph_multiplier",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": false,
+          "multiplier": "1.5000"
+        },
+        "notes": null
+      },
+      {
+        "id": "a10b5e62a77913b58305d3bd85",
+        "kind": "rest_day_multiplier",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "multiplier": "1.0000"
+        },
+        "notes": null
+      },
+      {
+        "id": "1a18acf4a1c77e728d043ca5d7",
+        "kind": "holiday_allowance",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "source": "roster_hours_of_day",
+          "enabled": true,
+          "denial_cutoff": 0,
+          "bonus_multiplier": "1.0000",
+          "fixed_hours_per_day": 8,
+          "requires_continuity": true
+        },
+        "notes": null
+      },
+      {
+        "id": "7282473902707ac136eaba22c3",
+        "kind": "ot_rule",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "variant": "multiplier",
+          "multiplier": "1.2500",
+          "basic_hourly": "1.0000",
+          "base_override": "290.0000",
+          "basic_denominator": "1.0000",
+          "premium_denominator": "1.0000",
+          "premium_flat_hourly": "1.7500",
+          "ot_base_includes_allowances": false
+        },
+        "notes": "unconfirmed — DD-4: whether allowances enter the OT base has never been answered by customer finance; shipped default ot_base_includes_allowances=false. premium_denominator is held at basic_denominator (not the template default 1.7500) so the rule does not trip BR-3 / INV-16 denominator_inversion against itself."
+      },
+      {
+        "id": "0b57e58bbc0f3f071e6c3703a7",
+        "kind": "ot_authorization",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "mode": "required",
+          "enabled": true,
+          "threshold_hours_per_period": "0.0000"
+        },
+        "notes": "unconfirmed — third meeting §1.2: the customer called a blanket authorisation requirement unworkable («أي واحد بطلع نص ساعة زيادة بصير بده إضافة، بصير معقّدة») and phase-3 spec §3 nevertheless names `required` as the default. The two disagree, and the seed ships the spec's value rather than inventing a threshold nobody has agreed. Whoever confirms it is choosing between `required` and `required_above_threshold` with a real threshold_hours_per_period."
+      },
+      {
+        "id": "1cece43a0ea7ba2904592230b6",
+        "kind": "rounding",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "applied_at": "per_day",
+          "granularity": "exact_minutes"
+        },
+        "notes": "OD-6 owner decision (6 Oct 2026): do not round attendance or payroll time by default; actual punch-derived seconds are used. Configure a rounding rule explicitly for a customer/site/profile when required. Explicit rounding remains symmetric; there is no always_up or always_down mode."
+      },
+      {
+        "id": "214f66e75c745bc4725a153a46",
+        "kind": "ss_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "mode": "by_employment_type",
+          "enabled": true,
+          "pot_source": "registered_wage",
+          "day_threshold": 16,
+          "employee_rate": "0.0750",
+          "employer_rate": "0.1425",
+          "min_distinct_days": 16,
+          "threshold_operator": "gte",
+          "first_month_threshold": 16,
+          "counted_entitled_states": []
+        },
+        "notes": null
+      },
+      {
+        "id": "19f2c5b3fbf73a86450ef8338c",
+        "kind": "ss_allocation",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "fallback": "earliest_active_contract",
+          "strategy": "primary_contract"
+        },
+        "notes": null
+      },
+      {
+        "id": "0520a7f89b78ea4909f558c0c2",
+        "kind": "leave_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "sick_tiers": [
+            {
+              "to_day": 14,
+              "from_day": 1,
+              "sequence": 1,
+              "condition_kind": "none",
+              "pay_percentage": "100.00",
+              "evidence_required": false
+            },
+            {
+              "to_day": 28,
+              "from_day": 15,
+              "sequence": 2,
+              "condition_kind": "hospitalised",
+              "pay_percentage": "100.00",
+              "evidence_required": true
+            },
+            {
+              "to_day": 28,
+              "from_day": 15,
+              "sequence": 3,
+              "condition_kind": "medical_committee",
+              "pay_percentage": "50.00",
+              "evidence_required": true
+            }
+          ],
+          "annual_tiers": [
+            {
+              "days": 14,
+              "to_year": 5,
+              "from_year": 1
+            },
+            {
+              "days": 21,
+              "to_year": null,
+              "from_year": 6
+            }
+          ],
+          "accrual_window": "per_contract_year",
+          "cap_at_balance": true,
+          "sick_carries_over": false,
+          "counts_toward_rest_week_by_type": {
+            "sick": true,
+            "annual": true,
+            "unpaid": false,
+            "bereavement": true
+          }
+        },
+        "notes": "unconfirmed — DD-15: the leave-tier accrual window is open with legal counsel + HR; shipped default accrual_window=per_contract_year."
+      },
+      {
+        "id": "62fd01e6bfd0e451d436bde34f",
+        "kind": "qualifying_day",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "rule": "any_basic_hours",
+          "enabled": true
+        },
+        "notes": "unconfirmed — DD-3: qualifying-day value per site is open (BA + payroll accountant to confirm); shipped default rule=any_basic_hours."
+      },
+      {
+        "id": "561b24ecfbb62ee7993cf504c9",
+        "kind": "grace_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "max_span_hours": 20,
+          "split_break_max": 4,
+          "noise_pair_minutes": 5,
+          "pairing_window_hours": 20,
+          "lateness_grace_minutes": 15,
+          "discretion_ceiling_hours": "1.0000",
+          "duplicate_window_minutes": 3,
+          "shift_grouping_tolerance": 2,
+          "roster_mismatch_tolerance_hours": 24,
+          "first_day_back_allowance_enabled": false
+        },
+        "notes": null
+      },
+      {
+        "id": "c17302b0db8d9b04e5af711183",
+        "kind": "transition_day",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "strategy": "split_at_handover"
+        },
+        "notes": null
+      },
+      {
+        "id": "366501fc54374c5f5a371951ca",
+        "kind": "midnight_ph",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "split": "split_at_midnight",
+          "enabled": true,
+          "bucket_source": "overtime_first"
+        },
+        "notes": "unconfirmed — DD-17: the midnight/PH bucket_source is open with customer payroll; shipped default bucket_source=overtime_first, plus the mandatory per-occurrence choice at run time."
+      },
+      {
+        "id": "6e5590df529d7df32e64647692",
+        "kind": "billing_recognition",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "work_class": null,
+          "bill_unworked": false,
+          "public_holiday": "recognised"
+        },
+        "notes": "unconfirmed — DD-8: the billing default when a contract is silent on Friday/PH recognition is open with customer commercial; shipped default public_holiday=recognised."
+      },
+      {
+        "id": "52d7e45ef1638f450fb6f8b3ef",
+        "kind": "billing_ot",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "source": "from_classification",
+          "enabled": true
+        },
+        "notes": null
+      },
+      {
+        "id": "be34009bc1873ee0a60b3b160e",
+        "kind": "fingerprint_exempt_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "policy": "standard",
+          "enabled": true
+        },
+        "notes": null
+      },
+      {
+        "id": "712e8f67e37aa7744414f3f40d",
+        "kind": "queue_sla",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 4,
+        "parameters": {
+          "by_kind": {
+            "negative_net": {
+              "blocks_close": true
+            },
+            "negative_rest_gap": {
+              "blocks_close": true
+            },
+            "tax_brackets_missing": {
+              "blocks_close": true
+            },
+            "unauthorised_overtime": {
+              "blocks_close": true
+            },
+            "classification_missing": {
+              "notify_role": "project_manager",
+              "blocks_close": true,
+              "due_after_hours": 24,
+              "escalates_to_role": "payroll_accountant"
+            },
+            "cross_contract_overlap": {
+              "blocks_close": true
+            },
+            "roster_exceeds_nominal": {
+              "blocks_close": true
+            }
+          },
+          "enabled": true,
+          "blocks_close": false,
+          "due_after_hours": 48,
+          "escalates_to_role": "department_head"
+        },
+        "notes": null
+      },
+      {
+        "id": "8a7242c39e28887fd9a06e0570",
+        "kind": "correction_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "policy": "next_period_adjustment",
+          "enabled": true
+        },
+        "notes": "unconfirmed — DD-18: invoice correction policy per contract is open with customer commercial; shipped default policy=next_period_adjustment."
+      },
+      {
+        "id": "d669f47305b5475a3498c22e2f",
+        "kind": "income_tax",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "method": "annualised_monthly",
+          "applies": true,
+          "enabled": true,
+          "brackets": [],
+          "bracket_source": "table"
+        },
+        "notes": "unconfirmed — DD-5: income-tax brackets are not in the corpus; shipped default is the Jordan 2026 statutory brackets from public sources, pending the customer's accountant."
+      },
+      {
+        "id": "3d5a54c5a566a56027260fca45",
+        "kind": "eos",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "wage_base": "last_basic_wage",
+          "year_basis": "365.2500",
+          "months_per_year": 1,
+          "enrolled_service_share": "0.0000",
+          "accrue_after_ssc_enrolment": false
+        },
+        "notes": "unconfirmed — DD-6: end-of-service formula and the SSC-enrolled share are open with legal counsel; shipped default: service years × last basic wage, one month per year; SSC-enrolled employees accrue only for pre-enrolment service."
+      },
+      {
+        "id": "2e25eaa43a823595b3b5c7736b",
+        "kind": "classification_source",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 3,
+        "parameters": {
+          "source": "roster_comparison",
+          "enabled": true,
+          "night_bands": [],
+          "time_parsing": "hh:mm",
+          "calendar_base": "roster_comparison",
+          "regular_hours": null,
+          "checkout_bands": [],
+          "date_overrides": [],
+          "partial_hour_unit": "0.1",
+          "standard_day_hours": null,
+          "weekday_as_holiday": []
+        },
+        "notes": null
+      }
+    ]
+  },
+  {
+    "profile": "تضامن — رواتب تموز 2026",
+    "profileId": "01M4QEDX7WXS6WF0KWHSE9525A",
+    "ruleSetId": "01M4QEDX7WWY49XV26KSFSDF7A",
+    "rules": [
+      {
+        "id": "01M4QEDX821FHJMKY4208QQA96",
+        "kind": "midnight_ph",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "split": "split_at_midnight",
+          "enabled": true,
+          "bucket_source": "overtime_first"
+        },
+        "notes": "unconfirmed — DD-17: the midnight/PH bucket_source is open with customer payroll; shipped default bucket_source=overtime_first, plus the mandatory per-occurrence choice at run time."
+      },
+      {
+        "id": "01M4QEDX7Y0H09BVT86V12S2XV",
+        "kind": "ss_allocation",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "fallback": "earliest_active_contract",
+          "strategy": "primary_contract"
+        },
+        "notes": null
+      },
+      {
+        "id": "01M4QEDX805KR475YWA0MSA61R",
+        "kind": "eos",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "wage_base": "last_basic_wage",
+          "year_basis": "365.2500",
+          "months_per_year": 1,
+          "enrolled_service_share": "0.0000",
+          "accrue_after_ssc_enrolment": false
+        },
+        "notes": "unconfirmed — DD-6: end-of-service formula and the SSC-enrolled share are open with legal counsel; shipped default: service years × last basic wage, one month per year; SSC-enrolled employees accrue only for pre-enrolment service."
+      },
+      {
+        "id": "01M4QEDX83M0GCDDQC8B714MQY",
+        "kind": "ph_multiplier",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "multiplier": "1.5000"
+        },
+        "notes": null
+      },
+      {
+        "id": "01M4QEDX835EXJXEXEQVVN8YNG",
+        "kind": "allowance_proration",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "numerator": "worked_days",
+          "cap_percent": "100.0000",
+          "denominator": "pattern_days",
+          "rounding_dp": 2
+        },
+        "notes": "unconfirmed — DD-14: the general-allowance proration denominator is not evidenced in the corpus; shipped default: denominator=pattern_days, numerator=worked_days, pending BA + payroll accountant."
+      },
+      {
+        "id": "01M4QEDX83VWM1790935E9C4AK",
+        "kind": "transition_day",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "strategy": "split_at_handover"
+        },
+        "notes": null
+      },
+      {
+        "id": "01M4QEDX84NBT66NAMS3WHS48C",
+        "kind": "leave_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "sick_tiers": [
+            {
+              "to_day": 14,
+              "from_day": 1,
+              "sequence": 1,
+              "condition_kind": "none",
+              "pay_percentage": "100.00",
+              "evidence_required": false
+            },
+            {
+              "to_day": 28,
+              "from_day": 15,
+              "sequence": 2,
+              "condition_kind": "hospitalised",
+              "pay_percentage": "100.00",
+              "evidence_required": true
+            },
+            {
+              "to_day": 28,
+              "from_day": 15,
+              "sequence": 3,
+              "condition_kind": "medical_committee",
+              "pay_percentage": "50.00",
+              "evidence_required": true
+            }
+          ],
+          "annual_tiers": [
+            {
+              "days": 14,
+              "to_year": 5,
+              "from_year": 1
+            },
+            {
+              "days": 21,
+              "to_year": null,
+              "from_year": 6
+            }
+          ],
+          "accrual_window": "per_contract_year",
+          "cap_at_balance": true,
+          "sick_carries_over": false,
+          "counts_toward_rest_week_by_type": {
+            "sick": true,
+            "annual": true,
+            "unpaid": false,
+            "bereavement": true
+          }
+        },
+        "notes": "unconfirmed — DD-15: the leave-tier accrual window is open with legal counsel + HR; shipped default accrual_window=per_contract_year."
+      },
+      {
+        "id": "01M4QEDX84E1Z1YRRB73XHB3NW",
+        "kind": "grace_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "max_span_hours": 20,
+          "split_break_max": 4,
+          "noise_pair_minutes": 5,
+          "pairing_window_hours": 20,
+          "lateness_grace_minutes": 15,
+          "discretion_ceiling_hours": "1.0000",
+          "duplicate_window_minutes": 3,
+          "shift_grouping_tolerance": 2,
+          "roster_mismatch_tolerance_hours": 24,
+          "first_day_back_allowance_enabled": false
+        },
+        "notes": null
+      },
+      {
+        "id": "01M4QEDX85HNRH69WVA8YP1XE9",
+        "kind": "ot_authorization",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "mode": "required",
+          "enabled": true,
+          "threshold_hours_per_period": "0.0000"
+        },
+        "notes": "unconfirmed — third meeting §1.2: the customer called a blanket authorisation requirement unworkable («أي واحد بطلع نص ساعة زيادة بصير بده إضافة، بصير معقّدة») and phase-3 spec §3 nevertheless names `required` as the default. The two disagree, and the seed ships the spec's value rather than inventing a threshold nobody has agreed. Whoever confirms it is choosing between `required` and `required_above_threshold` with a real threshold_hours_per_period."
+      },
+      {
+        "id": "01M4QEDX85A42T9G2CB9XEXR00",
+        "kind": "rounding",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "applied_at": "per_day",
+          "granularity": "exact_minutes"
+        },
+        "notes": "OD-6 owner decision (6 Oct 2026): do not round attendance or payroll time by default; actual punch-derived seconds are used. Configure a rounding rule explicitly for a customer/site/profile when required. Explicit rounding remains symmetric; there is no always_up or always_down mode."
+      },
+      {
+        "id": "01M4QEDX862WJ86087EACMWRKX",
+        "kind": "lateness_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "count_mode": "from_shift_start"
+        },
+        "notes": null
+      },
+      {
+        "id": "01M4QEDX86YQB6YXAQCWNB0RTJ",
+        "kind": "rest_proration",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "weighting": "none",
+          "nominal_day_hours": 8,
+          "min_qualifying_days": 0,
+          "partial_week_handling": "weighted"
+        },
+        "notes": null
+      },
+      {
+        "id": "01M4QEDX863FQK7HX86RG8300E",
+        "kind": "rest_day_multiplier",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "multiplier": "1.2500"
+        },
+        "notes": null
+      },
+      {
+        "id": "01M4QEDX87S9PVT8CR1CD4P6AN",
+        "kind": "billing_recognition",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "work_class": null,
+          "bill_unworked": false,
+          "public_holiday": "recognised"
+        },
+        "notes": "unconfirmed — DD-8: the billing default when a contract is silent on Friday/PH recognition is open with customer commercial; shipped default public_holiday=recognised."
+      },
+      {
+        "id": "01M4QEDX87GZH0ZZZWV8ARH8BZ",
+        "kind": "queue_sla",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 4,
+        "parameters": {
+          "by_kind": {
+            "negative_net": {
+              "blocks_close": true
+            },
+            "negative_rest_gap": {
+              "blocks_close": true
+            },
+            "tax_brackets_missing": {
+              "blocks_close": true
+            },
+            "unauthorised_overtime": {
+              "blocks_close": true
+            },
+            "classification_missing": {
+              "notify_role": "project_manager",
+              "blocks_close": true,
+              "due_after_hours": 24,
+              "escalates_to_role": "payroll_accountant"
+            },
+            "cross_contract_overlap": {
+              "blocks_close": true
+            },
+            "roster_exceeds_nominal": {
+              "blocks_close": true
+            }
+          },
+          "enabled": true,
+          "blocks_close": false,
+          "due_after_hours": 48,
+          "escalates_to_role": "department_head"
+        },
+        "notes": null
+      },
+      {
+        "id": "01M4QEDX889P7XT08PGR9NYZCT",
+        "kind": "ss_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "mode": "by_employment_type",
+          "enabled": true,
+          "pot_source": "full_salary",
+          "day_threshold": 8,
+          "employee_rate": "0.0750",
+          "employer_rate": "0.1425",
+          "min_distinct_days": 16,
+          "threshold_operator": "gte",
+          "first_month_threshold": 16,
+          "counted_entitled_states": []
+        },
+        "notes": null
+      },
+      {
+        "id": "01M4QEDX88M2ARFREA4VW8BQ7S",
+        "kind": "holiday_allowance",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "source": "roster_hours_of_day",
+          "enabled": true,
+          "denial_cutoff": 0,
+          "bonus_multiplier": "1.0000",
+          "fixed_hours_per_day": 8,
+          "requires_continuity": true
+        },
+        "notes": null
+      },
+      {
+        "id": "01M4QEDX8862V133Y199JMW18Y",
+        "kind": "absence_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "incomplete_day": "pending"
+        },
+        "notes": null
+      },
+      {
+        "id": "01M4QEDX88Q2A0V8H8EE1HV0KB",
+        "kind": "qualifying_day",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "rule": "any_basic_hours",
+          "enabled": true
+        },
+        "notes": "unconfirmed — DD-3: qualifying-day value per site is open (BA + payroll accountant to confirm); shipped default rule=any_basic_hours."
+      },
+      {
+        "id": "01M4QEDX89NAQEDQ8VZW4SFAXW",
+        "kind": "income_tax",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "method": "annualised_monthly",
+          "applies": true,
+          "enabled": true,
+          "brackets": [],
+          "bracket_source": "table"
+        },
+        "notes": "unconfirmed — DD-5: income-tax brackets are not in the corpus; shipped default is the Jordan 2026 statutory brackets from public sources, pending the customer's accountant."
+      },
+      {
+        "id": "01M4QEDX8978VHMNEMNMYVQ6PH",
+        "kind": "fingerprint_exempt_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "policy": "standard",
+          "enabled": true
+        },
+        "notes": null
+      },
+      {
+        "id": "01M4QEDX89PN0KGPV71ZNN0DGG",
+        "kind": "correction_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "policy": "next_period_adjustment",
+          "enabled": true
+        },
+        "notes": "unconfirmed — DD-18: invoice correction policy per contract is open with customer commercial; shipped default policy=next_period_adjustment."
+      },
+      {
+        "id": "01M4QEDX8A4DZAPXZCQXZEBHE1",
+        "kind": "billing_ot",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "source": "from_classification",
+          "enabled": true
+        },
+        "notes": null
+      },
+      {
+        "id": "01M4QEDX81ZXQYQVWZAWRM9977",
+        "kind": "ot_rule",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "variant": "multiplier",
+          "multiplier": "1.2500",
+          "basic_hourly": "1.0000",
+          "base_override": null,
+          "basic_denominator": "1.0000",
+          "premium_denominator": "1.0000",
+          "premium_flat_hourly": "1.7500",
+          "ot_base_includes_allowances": false
+        },
+        "notes": "Tadamon July 2026 CONVENTION: retain the seeded multiplier OT rule at 1.25; no roster excess is expected and no manual JOD OT amounts are imported."
+      },
+      {
+        "id": "01M4QEDX8AX4KTJ94VTSVJNKWS",
+        "kind": "pay_model",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "all_or_prorate",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "threshold_hours": "0.0000",
+          "threshold_source": "pattern"
+        },
+        "notes": "Tadamon July 2026 CONVENTION PD-432: all-or-prorate threshold comes from each assigned pattern (T 260 h, TT 310 h, T18 BB personal 5-on/2-off)."
+      },
+      {
+        "id": "01M4QEDX8761AY6XZJ3CJ5KHCY",
+        "kind": "classification_source",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 3,
+        "parameters": {
+          "source": "roster_comparison",
+          "enabled": true,
+          "night_bands": [],
+          "time_parsing": "hh:mm",
+          "calendar_base": "roster_comparison",
+          "regular_hours": null,
+          "checkout_bands": [],
+          "date_overrides": [],
+          "partial_hour_unit": "0.1",
+          "standard_day_hours": "10.0000",
+          "weekday_as_holiday": []
+        },
+        "notes": "Tadamon July 2026 CONVENTION: classify by the assigned roster and paired attendance; no public holidays in July, no holiday weekdays, no checkout or night bands."
+      }
+    ]
+  },
+  {
+    "profile": "تضامن — رواتب تموز 2026 — delta 2",
+    "profileId": "01M4QMD9GDYBJPND03J5GPNG3R",
+    "ruleSetId": "01M4QMD9GDC7AFVCJ2RDBFC5QM",
+    "rules": [
+      {
+        "id": "01M4QMD9GFJQP11DJJ4BTKX3CN",
+        "kind": "ss_allocation",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "fallback": "earliest_active_contract",
+          "strategy": "primary_contract"
+        },
+        "notes": null
+      },
+      {
+        "id": "01M4QMD9GHQZCJG4D7198AQTC3",
+        "kind": "eos",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "wage_base": "last_basic_wage",
+          "year_basis": "365.2500",
+          "months_per_year": 1,
+          "enrolled_service_share": "0.0000",
+          "accrue_after_ssc_enrolment": false
+        },
+        "notes": "unconfirmed — DD-6: end-of-service formula and the SSC-enrolled share are open with legal counsel; shipped default: service years × last basic wage, one month per year; SSC-enrolled employees accrue only for pre-enrolment service."
+      },
+      {
+        "id": "01M4QMD9GJP71SS7GC6Z649A83",
+        "kind": "midnight_ph",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "split": "split_at_midnight",
+          "enabled": true,
+          "bucket_source": "overtime_first"
+        },
+        "notes": "unconfirmed — DD-17: the midnight/PH bucket_source is open with customer payroll; shipped default bucket_source=overtime_first, plus the mandatory per-occurrence choice at run time."
+      },
+      {
+        "id": "01M4QMD9GKE1HDFHY5S9T8KMK2",
+        "kind": "ph_multiplier",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "multiplier": "1.5000"
+        },
+        "notes": null
+      },
+      {
+        "id": "01M4QMD9GKWWXWFQ78TPYTY40P",
+        "kind": "allowance_proration",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "numerator": "worked_days",
+          "cap_percent": "100.0000",
+          "denominator": "pattern_days",
+          "rounding_dp": 2
+        },
+        "notes": "unconfirmed — DD-14: the general-allowance proration denominator is not evidenced in the corpus; shipped default: denominator=pattern_days, numerator=worked_days, pending BA + payroll accountant."
+      },
+      {
+        "id": "01M4QMD9GK0R26PW85KSDM2S6V",
+        "kind": "transition_day",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "strategy": "split_at_handover"
+        },
+        "notes": null
+      },
+      {
+        "id": "01M4QMD9GMGQN88CD0TP5HV3WB",
+        "kind": "leave_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "sick_tiers": [
+            {
+              "to_day": 14,
+              "from_day": 1,
+              "sequence": 1,
+              "condition_kind": "none",
+              "pay_percentage": "100.00",
+              "evidence_required": false
+            },
+            {
+              "to_day": 28,
+              "from_day": 15,
+              "sequence": 2,
+              "condition_kind": "hospitalised",
+              "pay_percentage": "100.00",
+              "evidence_required": true
+            },
+            {
+              "to_day": 28,
+              "from_day": 15,
+              "sequence": 3,
+              "condition_kind": "medical_committee",
+              "pay_percentage": "50.00",
+              "evidence_required": true
+            }
+          ],
+          "annual_tiers": [
+            {
+              "days": 14,
+              "to_year": 5,
+              "from_year": 1
+            },
+            {
+              "days": 21,
+              "to_year": null,
+              "from_year": 6
+            }
+          ],
+          "accrual_window": "per_contract_year",
+          "cap_at_balance": true,
+          "sick_carries_over": false,
+          "counts_toward_rest_week_by_type": {
+            "sick": true,
+            "annual": true,
+            "unpaid": false,
+            "bereavement": true
+          }
+        },
+        "notes": "unconfirmed — DD-15: the leave-tier accrual window is open with legal counsel + HR; shipped default accrual_window=per_contract_year."
+      },
+      {
+        "id": "01M4QMD9GM7HWCKEYP1RH1Q5PJ",
+        "kind": "grace_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "max_span_hours": 20,
+          "split_break_max": 4,
+          "noise_pair_minutes": 5,
+          "pairing_window_hours": 20,
+          "lateness_grace_minutes": 15,
+          "discretion_ceiling_hours": "1.0000",
+          "duplicate_window_minutes": 3,
+          "shift_grouping_tolerance": 2,
+          "roster_mismatch_tolerance_hours": 24,
+          "first_day_back_allowance_enabled": false
+        },
+        "notes": null
+      },
+      {
+        "id": "01M4QMD9GN4S01199409CAPK9K",
+        "kind": "ot_authorization",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "mode": "required",
+          "enabled": true,
+          "threshold_hours_per_period": "0.0000"
+        },
+        "notes": "unconfirmed — third meeting §1.2: the customer called a blanket authorisation requirement unworkable («أي واحد بطلع نص ساعة زيادة بصير بده إضافة، بصير معقّدة») and phase-3 spec §3 nevertheless names `required` as the default. The two disagree, and the seed ships the spec's value rather than inventing a threshold nobody has agreed. Whoever confirms it is choosing between `required` and `required_above_threshold` with a real threshold_hours_per_period."
+      },
+      {
+        "id": "01M4QMD9GN5MARMQWMQ10B4ZFP",
+        "kind": "rounding",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "applied_at": "per_day",
+          "granularity": "exact_minutes"
+        },
+        "notes": "OD-6 owner decision (6 Oct 2026): do not round attendance or payroll time by default; actual punch-derived seconds are used. Configure a rounding rule explicitly for a customer/site/profile when required. Explicit rounding remains symmetric; there is no always_up or always_down mode."
+      },
+      {
+        "id": "01M4QMD9GNBZC1PZY519MTT41Z",
+        "kind": "lateness_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "count_mode": "from_shift_start"
+        },
+        "notes": null
+      },
+      {
+        "id": "01M4QMD9GPXMTYJTGH42AS535K",
+        "kind": "rest_day_multiplier",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "multiplier": "1.2500"
+        },
+        "notes": null
+      },
+      {
+        "id": "01M4QMD9GQ1ES67NTFNX19DKZD",
+        "kind": "billing_recognition",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "work_class": null,
+          "bill_unworked": false,
+          "public_holiday": "recognised"
+        },
+        "notes": "unconfirmed — DD-8: the billing default when a contract is silent on Friday/PH recognition is open with customer commercial; shipped default public_holiday=recognised."
+      },
+      {
+        "id": "01M4QMD9GQXYF51B80834FD2VR",
+        "kind": "classification_source",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 3,
+        "parameters": {
+          "source": "roster_comparison",
+          "enabled": true,
+          "night_bands": [],
+          "time_parsing": "hh:mm",
+          "calendar_base": "roster_comparison",
+          "regular_hours": null,
+          "checkout_bands": [],
+          "date_overrides": [],
+          "partial_hour_unit": "0.1",
+          "standard_day_hours": null,
+          "weekday_as_holiday": []
+        },
+        "notes": null
+      },
+      {
+        "id": "01M4QMD9GRSVQJ53W4K5JFRJZF",
+        "kind": "queue_sla",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 4,
+        "parameters": {
+          "by_kind": {
+            "negative_net": {
+              "blocks_close": true
+            },
+            "negative_rest_gap": {
+              "blocks_close": true
+            },
+            "tax_brackets_missing": {
+              "blocks_close": true
+            },
+            "unauthorised_overtime": {
+              "blocks_close": true
+            },
+            "classification_missing": {
+              "notify_role": "project_manager",
+              "blocks_close": true,
+              "due_after_hours": 24,
+              "escalates_to_role": "payroll_accountant"
+            },
+            "cross_contract_overlap": {
+              "blocks_close": true
+            },
+            "roster_exceeds_nominal": {
+              "blocks_close": true
+            }
+          },
+          "enabled": true,
+          "blocks_close": false,
+          "due_after_hours": 48,
+          "escalates_to_role": "department_head"
+        },
+        "notes": null
+      },
+      {
+        "id": "01M4QMD9GRJES63RZXX05P79Z0",
+        "kind": "ss_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "mode": "by_employment_type",
+          "enabled": true,
+          "pot_source": "full_salary",
+          "day_threshold": 8,
+          "employee_rate": "0.0750",
+          "employer_rate": "0.1425",
+          "min_distinct_days": 16,
+          "threshold_operator": "gte",
+          "first_month_threshold": 16,
+          "counted_entitled_states": []
+        },
+        "notes": null
+      },
+      {
+        "id": "01M4QMD9GS7WCAGCP81T6AERYN",
+        "kind": "absence_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "incomplete_day": "pending"
+        },
+        "notes": null
+      },
+      {
+        "id": "01M4QMD9GS6APM1AKBSJ0DKMWR",
+        "kind": "qualifying_day",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 1,
+        "parameters": {
+          "rule": "any_basic_hours",
+          "enabled": true
+        },
+        "notes": "unconfirmed — DD-3: qualifying-day value per site is open (BA + payroll accountant to confirm); shipped default rule=any_basic_hours."
+      },
+      {
+        "id": "01M4QMD9GS859WTEJ0DE4SAMRG",
+        "kind": "income_tax",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "method": "annualised_monthly",
+          "applies": true,
+          "enabled": true,
+          "brackets": [],
+          "bracket_source": "table"
+        },
+        "notes": "unconfirmed — DD-5: income-tax brackets are not in the corpus; shipped default is the Jordan 2026 statutory brackets from public sources, pending the customer's accountant."
+      },
+      {
+        "id": "01M4QMD9GT2CR2PJYJ5P33RD0V",
+        "kind": "fingerprint_exempt_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "policy": "standard",
+          "enabled": true
+        },
+        "notes": null
+      },
+      {
+        "id": "01M4QMD9GTT8H7VGFQK99B3GQR",
+        "kind": "correction_policy",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "policy": "next_period_adjustment",
+          "enabled": true
+        },
+        "notes": "unconfirmed — DD-18: invoice correction policy per contract is open with customer commercial; shipped default policy=next_period_adjustment."
+      },
+      {
+        "id": "01M4QMD9GTEDG7C8MRA0M4GX23",
+        "kind": "billing_ot",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "source": "from_classification",
+          "enabled": true
+        },
+        "notes": null
+      },
+      {
+        "id": "01M4QMD9GRBEFXJE5KW7N1RTA6",
+        "kind": "holiday_allowance",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "source": "none",
+          "enabled": false,
+          "denial_cutoff": 0,
+          "bonus_multiplier": "1.0000",
+          "fixed_hours_per_day": 8,
+          "requires_continuity": true
+        },
+        "notes": "Tadamon July 2026 CONVENTION: holiday allowance is none; July has no public holiday and the workbook has no holiday allowance (tools/corpus/units/07-tadamon.py; PRD §4.3)."
+      },
+      {
+        "id": "01M4QMD9GVP6DFHX8BCAPNVBTX",
+        "kind": "pay_model",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "all_or_prorate",
+        "templateVersion": 1,
+        "parameters": {
+          "enabled": true,
+          "threshold_hours": "0.0000",
+          "threshold_source": "pattern"
+        },
+        "notes": "Tadamon July 2026 CONVENTION PD-432: all-or-prorate threshold comes from each assigned pattern (T 260 h, TT 310 h, T18 BB personal 5-on/2-off)."
+      },
+      {
+        "id": "01M4QMD9GJ0VHH4WTEH9J3Z4WA",
+        "kind": "ot_rule",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": true,
+          "variant": "multiplier",
+          "multiplier": "1.2500",
+          "basic_hourly": "1.0000",
+          "base_override": null,
+          "basic_denominator": "1.0000",
+          "premium_denominator": "1.0000",
+          "premium_flat_hourly": "1.7500",
+          "ot_base_includes_allowances": false
+        },
+        "notes": "Tadamon July 2026 CONVENTION: retain the seeded multiplier OT rule at 1.25; no roster excess is expected and no manual JOD OT amounts are imported."
+      },
+      {
+        "id": "01M4QMD9GP6SKWQ4XZJ5K96PA2",
+        "kind": "rest_proration",
+        "priority": 0,
+        "scopeLevel": 3,
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "templateCode": "default",
+        "templateVersion": 2,
+        "parameters": {
+          "enabled": false,
+          "weighting": "none",
+          "nominal_day_hours": 10,
+          "min_qualifying_days": 0,
+          "partial_week_handling": "weighted"
+        },
+        "notes": "Tadamon July 2026 CONVENTION: rest proration is none (tools/corpus/units/07-tadamon.py; Friday slots are empty in all 36 rows). Nominal day is 10 h to match TAD-10H; the disabled rule does not create rest entitlement or a BR-6a nominal-hours halt. T18 paid-rest eligibility remains OR-02."
+      }
+    ]
+  }
+]

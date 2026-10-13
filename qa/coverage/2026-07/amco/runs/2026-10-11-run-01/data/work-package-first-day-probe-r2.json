@@ -1,0 +1,32 @@
+{
+  "database": "tajwal_qa_amco_202607_r2",
+  "actor": "U-133/HR",
+  "action": "@tajwal/e2e/actions e3.amendContract",
+  "contract_alias": "A01",
+  "contract_effective_from": "2026-07-01",
+  "package_name": "AMCO Housekeeping July 2026 — QA billing package",
+  "expected": "E-3 assigns the package from 2026-07-01 without changing the convention pay rate.",
+  "outcome": {
+    "status": "refused",
+    "class": "product",
+    "http_status": 422,
+    "message": "The POST request returned HTTP 422.",
+    "payload": {
+      "code": "ValidationFailed",
+      "message_ar": "فشل التحقق من صحة الطلب",
+      "message_en": "changing the contract rate from its original first day requires the explicit correction option",
+      "details": {
+        "fields": [
+          {
+            "path": "effective_from",
+            "code": "first_day_correction_required",
+            "message_ar": "لتصحيح الأجر من اليوم الأول اختر تصحيح الأجر من بداية العقد",
+            "message_en": "use the explicit first-day correction option to change the rate from this date"
+          }
+        ]
+      },
+      "trace_id": "01M4NN1ME496BBV53ABS3TWDMW"
+    }
+  },
+  "evidence": "r2-e3-work-package-first-day-refusal"
+}

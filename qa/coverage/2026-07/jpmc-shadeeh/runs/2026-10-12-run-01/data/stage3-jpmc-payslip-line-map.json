@@ -1,0 +1,8 @@
+{
+  "allowances": [
+    "allowance_general",
+    "allowance_personal",
+    "allowance_purpose",
+    "bonus"
+  ]
+}

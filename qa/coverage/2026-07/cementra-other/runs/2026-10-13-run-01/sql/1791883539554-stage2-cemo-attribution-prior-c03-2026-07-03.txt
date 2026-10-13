@@ -1,0 +1,1 @@
+{"status" : "open", "resolutionKind" : null, "contractId" : null}

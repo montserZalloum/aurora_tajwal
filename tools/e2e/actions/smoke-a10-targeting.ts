@@ -48,11 +48,11 @@ try {
     kind: 'rest_day_multiplier',
     template: fixture.templateLabel,
     priority: 99,
-    conditions: [
+    targeting: { conditions: [
       { attribute: 'site', operator: 'eq', value: siteId },
       { attribute: 'attendance_type', operator: 'eq', value: 'يوميات' },
-    ],
-    parameters: { 'التفعيل': true, 'المضاعف': '1.2345' },
+    ] },
+    parameters: { enabled: true, multiplier: '1.2345' },
     notes: note,
   }, { config, evidence: 'shot', evidenceKey: 'QB1-a10-target-array-create' })
   const createBody = created.json as { id?: unknown }
@@ -64,7 +64,7 @@ try {
     { attribute: 'attendance_type', operator: 'eq', value: 'يوميات' },
   ]
   const createdUi = await readRuleEditor(page, { ruleSetId, ruleId: createdRuleId }, { config })
-  assert.deepEqual(createdUi.conditions, expectedCreate, 'A-10 create UI readback should show both targeting rows in order')
+  assert.deepEqual(createdUi.targeting.conditions, expectedCreate, 'A-10 create UI readback should show both targeting rows in order')
 
   const edited = await editRule(page, {
     ruleSetId,
@@ -72,11 +72,11 @@ try {
     kind: 'rest_day_multiplier',
     template: fixture.templateLabel,
     priority: 99,
-    conditions: [
+    targeting: { conditions: [
       { attribute: 'site', operator: 'eq', value: siteId },
       { attribute: 'attendance_type', operator: 'eq', value: 'شهري' },
-    ],
-    parameters: { 'التفعيل': true, 'المضاعف': '1.2345' },
+    ] },
+    parameters: { enabled: true, multiplier: '1.2345' },
     notes: note,
   }, { config, evidence: 'shot', evidenceKey: 'QB1-a10-target-array-edit' })
   assert.equal(edited.status, 201, 'A-10 saves use the POST create-or-update route')
@@ -85,7 +85,7 @@ try {
     { attribute: 'attendance_type', operator: 'eq', value: 'شهري' },
   ]
   const editedUi = await readRuleEditor(page, { ruleSetId, ruleId: createdRuleId }, { config })
-  assert.deepEqual(editedUi.conditions, expectedEdit, 'A-10 edit UI readback should replace the second targeting value')
+  assert.deepEqual(editedUi.targeting.conditions, expectedEdit, 'A-10 edit UI readback should replace the second targeting value')
 
   const escapedId = createdRuleId.replaceAll("'", "''")
   const sqlRaw = readonlyQuery(
@@ -110,7 +110,7 @@ try {
     { name: 'a10-targeting-smoke-archive-readback', config },
   ).result.trim()
   assert.equal(archived, 't', 'A-10 smoke should archive only the returned rule id after readback')
-  process.stdout.write(`PASS a10-targeting ${JSON.stringify({ ruleId: createdRuleId, createdUi: createdUi.conditions, editedUi: editedUi.conditions, sqlReadback })}\n`)
+  process.stdout.write(`PASS a10-targeting ${JSON.stringify({ ruleId: createdRuleId, createdUi: createdUi.targeting.conditions, editedUi: editedUi.targeting.conditions, sqlReadback })}\n`)
   createdRuleId = undefined
 } finally {
   if (createdRuleId) {

@@ -1,0 +1,41 @@
+{
+  "client": "jpmc-shadeeh",
+  "workbook_timestamp": "2026-10-12T00:00:00Z",
+  "filename_prefix": "JPMC-SHADEEH",
+  "business_timezone": "Asia/Amman",
+  "badge_prefix": "JPMC-SHADEEH-",
+  "alias_regex": "J\\d{2}",
+  "reference_hours_field": "salary_grid_hours",
+  "hours_key": "hours",
+  "source_sheet": "SALARY F:AJ daily grid",
+  "default_shift_code": "day-8h",
+  "pattern_shift_codes": {
+    "M": "day-8h",
+    "K": "day-8h",
+    "M1": "day-8h",
+    "M2": "day-8h",
+    "M3": "day-8h",
+    "M4": "day-8h",
+    "M5": "day-8h"
+  },
+  "shift_definitions": {
+    "day-8h": {
+      "start": "06:00",
+      "end": "14:00",
+      "break": "00:00",
+      "paid_hours": "8",
+      "basis": "Synthetic standard shift aligned to SALARY pattern workdays; punch OUT extends by the recorded hours, including workbook OT/rest work."
+    }
+  },
+  "two_person_aliases": [
+    "J01",
+    "J02"
+  ],
+  "department": "Belt JPMC",
+  "department_id": "1",
+  "department_id_note": "Synthetic import fixture ID only; the UI lane creates the department record.",
+  "worksheet_title": "JPMC Shadeeh Synthetic",
+  "device_name": "JPMC Shadeeh Synthetic",
+  "device_serial": "JPMC-SHADEEH-SYNTH-01",
+  "data_source": "Synthetic"
+}

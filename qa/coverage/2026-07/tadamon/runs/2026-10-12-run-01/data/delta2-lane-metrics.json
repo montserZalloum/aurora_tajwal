@@ -1,0 +1,23 @@
+{
+  "label": "/Users/montaser/projects/corex-customers/tajwal-qa-work/lanes-tadamon/ui/out-d2",
+  "models": "unavailable",
+  "wallMinutes": "unavailable",
+  "shellCommands": 346,
+  "failedCommands": 74,
+  "scriptReruns": 20,
+  "runScriptsCreated": 6,
+  "runScriptFilesInFolder": 0,
+  "runSqlFilesInFolder": 0,
+  "runScriptsEditedAfterCreate": 4,
+  "sharedActionFilesTouched": 4,
+  "sharedActionsUsed": 0,
+  "sharedActionNames": [],
+  "evidence": {
+    "screenshots": 34,
+    "traces": 0,
+    "dataFiles": 30,
+    "total": 64
+  },
+  "businessCases": 30,
+  "commandsPerCase": 12
+}

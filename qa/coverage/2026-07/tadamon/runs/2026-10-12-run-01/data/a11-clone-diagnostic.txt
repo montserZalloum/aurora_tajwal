@@ -1,0 +1,16 @@
+   column_name   |        data_type         
+-----------------+--------------------------
+ id              | text
+ legal_entity_id | text
+ name_ar         | text
+ description     | text
+ rule_set_id     | text
+ cloned_from_id  | text
+ created_at      | timestamp with time zone
+(7 rows)
+
+ matching_smoke_clones 
+-----------------------
+                     1
+(1 row)
+

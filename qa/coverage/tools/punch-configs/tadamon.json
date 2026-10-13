@@ -1,0 +1,36 @@
+{
+  "client": "tadamon",
+  "workbook_timestamp": "2026-10-12T00:00:00Z",
+  "filename_prefix": "TADAMON",
+  "business_timezone": "Asia/Amman",
+  "badge_prefix": "TADAMON-",
+  "alias_regex": "T\\d{2}",
+  "reference_hours_field": "salary_grid_hours",
+  "hours_key": "hours",
+  "default_shift_code": "ten-hour-day",
+  "pattern_shift_codes": {
+    "T": "ten-hour-day",
+    "TT": "ten-hour-day",
+    "BB": "ten-hour-day"
+  },
+  "shift_definitions": {
+    "ten-hour-day": {
+      "start": "06:00",
+      "end": "16:00",
+      "break": "00:00",
+      "paid_hours": "10"
+    }
+  },
+  "two_person_aliases": [
+    "T01",
+    "T02"
+  ],
+  "department": "تضامن",
+  "department_id": "1",
+  "department_id_note": "Synthetic import fixture ID only; the UI lane creates its own department record.",
+  "worksheet_title": "TADAMON Synthetic",
+  "device_name": "Tadamon Synthetic",
+  "device_serial": "TAD-SYNTH-01",
+  "data_source": "Synthetic",
+  "source_sheet": "SALARY + الدوام"
+}

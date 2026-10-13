@@ -26,6 +26,8 @@ export const classificationCoverageSchema = z.strictObject({
   missing: z.int().nonnegative(),
   stale: z.int().nonnegative(),
   halted: z.int().nonnegative(),
+  /** Classified client-final records preserved despite governing rule/classifier version drift. */
+  client_final_preserved: z.int().nonnegative().optional(),
   in_flight: z.enum(['pending', 'running', 'failed']).nullable(),
   in_flight_error: z.string().nullable(),
   last_run_at: z.string().datetime().nullable(),

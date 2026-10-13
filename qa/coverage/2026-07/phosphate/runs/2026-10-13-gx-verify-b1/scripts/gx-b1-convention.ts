@@ -171,35 +171,35 @@ try {
         kind: 'rest_day_multiplier',
         template: restTemplate,
         priority: 0,
-        conditions: [
+        targeting: { conditions: [
           { attribute: 'site', operator: 'eq', value: siteId },
           { attribute: 'attendance_type', operator: 'eq', value: row.attendanceType },
-        ],
-        parameters: { 'التفعيل': true, 'المضاعف': row.multiplier },
+        ] },
+        parameters: { enabled: true, multiplier: row.multiplier },
         notes: note,
       }, { config, evidence: 'shot', evidenceKey: `QB1-A10-rest-convention-${index + 1}` })
       if (created.status < 200 || created.status >= 300) throw new Error(`A-10 rest matrix row ${row.attendanceType} returned HTTP ${created.status}.`)
       const id = nestedId(created.json)
       if (!id) throw new Error(`A-10 rest matrix response did not expose a returned rule id for ${row.attendanceType}.`)
       const readback = await a10.readRuleEditor(payrollPage, { ruleSetId: forkedRuleSetId, ruleId: id }, { config })
-      assert.deepEqual(readback.conditions, row.expected, `A-10 visible targeting readback for ${row.attendanceType}`)
-      createdRules.push({ id, kind: 'rest_day_multiplier', conditions: readback.conditions, parameters: { multiplier: row.multiplier }, response: created.json })
+      assert.deepEqual(readback.targeting.conditions, row.expected, `A-10 visible targeting readback for ${row.attendanceType}`)
+      createdRules.push({ id, kind: 'rest_day_multiplier', conditions: readback.targeting.conditions, parameters: { multiplier: row.multiplier }, response: created.json })
     }
     const taxCreated = await a10.createRule(payrollPage, {
       ruleSetId: forkedRuleSetId,
       kind: 'income_tax',
       template: taxTemplate,
       priority: 0,
-      conditions: [{ attribute: 'site', operator: 'eq', value: siteId }],
-      parameters: { 'ينطبق': false },
+      targeting: { conditions: [{ attribute: 'site', operator: 'eq', value: siteId }] },
+      parameters: { applies: false },
       notes: 'CONVENTION — Phosphate owner ruling: ignore income tax pending confirmed source brackets.',
     }, { config, evidence: 'shot', evidenceKey: 'QB1-A10-site-tax-exempt' })
     if (taxCreated.status < 200 || taxCreated.status >= 300) throw new Error(`A-10 site income-tax rule returned HTTP ${taxCreated.status}.`)
     const taxId = nestedId(taxCreated.json)
     if (!taxId) throw new Error('A-10 site income-tax response did not expose a returned rule id.')
     const taxReadback = await a10.readRuleEditor(payrollPage, { ruleSetId: forkedRuleSetId, ruleId: taxId }, { config })
-    assert.deepEqual(taxReadback.conditions, [{ attribute: 'site', operator: 'eq', value: siteId }], 'A-10 site-tax targeting readback')
-    createdRules.push({ id: taxId, kind: 'income_tax', conditions: taxReadback.conditions, parameters: { applies: false }, response: taxCreated.json })
+    assert.deepEqual(taxReadback.targeting.conditions, [{ attribute: 'site', operator: 'eq', value: siteId }], 'A-10 site-tax targeting readback')
+    createdRules.push({ id: taxId, kind: 'income_tax', conditions: taxReadback.targeting.conditions, parameters: { applies: false }, response: taxCreated.json })
 
     const idsSql = createdRules.map((rule) => `'${rule.id.replaceAll("'", "''")}'`).join(',')
     const compareSql = `

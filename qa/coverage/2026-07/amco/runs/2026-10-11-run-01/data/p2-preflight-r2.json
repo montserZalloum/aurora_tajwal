@@ -1,0 +1,22 @@
+{
+  "database": "tajwal_qa_amco_202607_r2",
+  "departments": [
+    {
+      "id": "01M4N7WM2V0DKW8N7N0VANWFVK",
+      "code": "AMCO-D-EXP",
+      "name": "Expact Housekeeping"
+    },
+    {
+      "id": "01M4N7WMWB2D5H71KDXVF97SPV",
+      "code": "AMCO-D-HK",
+      "name": "Housekeeping"
+    },
+    {
+      "id": "01M4N7WNNZJZ1XKB679TJSJ9FS",
+      "code": "AMCO-D-SV",
+      "name": "SV"
+    }
+  ],
+  "periods": [],
+  "payroll_runs": []
+}

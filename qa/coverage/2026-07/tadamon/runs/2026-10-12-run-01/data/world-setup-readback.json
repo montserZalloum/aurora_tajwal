@@ -1,0 +1,566 @@
+{
+  "actor": "qa-tadamon-contract-hr",
+  "role": "الموارد البشرية",
+  "scope": "legal_entity only for initial contracts; site/department HR grants remain available to owning user U-133",
+  "conventions": {
+    "contractStart": "2026-07-01",
+    "hireDate": "client input; left unset",
+    "e3AttendanceType": "شهري (closest E-3 option; actual all_or_prorate rule configured separately)",
+    "break": "00:00 implicit in shift span",
+    "bankDisbursement": "not configured pending client bank and IBAN"
+  },
+  "finalCounts": {
+    "database": "tajwal_qa_tadamon_202607",
+    "people": 36,
+    "contracts": 36,
+    "assignments": 36,
+    "patterns": 3,
+    "shiftTypes": 1
+  },
+  "contractsAndE2": [],
+  "allPersonReadback": [
+    {
+      "alias": "T02",
+      "jobNumber": "90001",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "600.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": "cash"
+    },
+    {
+      "alias": "T01",
+      "jobNumber": "90000",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "350.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": "cash"
+    },
+    {
+      "alias": "T03",
+      "jobNumber": "90002",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "600.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": "cash"
+    },
+    {
+      "alias": "T04",
+      "jobNumber": "90003",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "500.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": "cash"
+    },
+    {
+      "alias": "T05",
+      "jobNumber": "90004",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "450.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": "cash"
+    },
+    {
+      "alias": "T06",
+      "jobNumber": "90005",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "650.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": "cash"
+    },
+    {
+      "alias": "T07",
+      "jobNumber": "90006",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "600.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": "cash"
+    },
+    {
+      "alias": "T08",
+      "jobNumber": "90007",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "600.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": "cash"
+    },
+    {
+      "alias": "T09",
+      "jobNumber": "90008",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "650.0000",
+      "ssEnrolled": true,
+      "registeredWage": "300.0000",
+      "disbursementChannel": null
+    },
+    {
+      "alias": "T10",
+      "jobNumber": "90009",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "350.0000",
+      "ssEnrolled": true,
+      "registeredWage": "290.0000",
+      "disbursementChannel": null
+    },
+    {
+      "alias": "T11",
+      "jobNumber": "90010",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "450.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": "cash"
+    },
+    {
+      "alias": "T12",
+      "jobNumber": "90011",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "450.0000",
+      "ssEnrolled": true,
+      "registeredWage": "290.0000",
+      "disbursementChannel": null
+    },
+    {
+      "alias": "T13",
+      "jobNumber": "90012",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "650.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": "cash"
+    },
+    {
+      "alias": "T14",
+      "jobNumber": "90013",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "450.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": "cash"
+    },
+    {
+      "alias": "T15",
+      "jobNumber": "90014",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "400.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": "cash"
+    },
+    {
+      "alias": "T16",
+      "jobNumber": "90015",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "500.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": "cash"
+    },
+    {
+      "alias": "T17",
+      "jobNumber": "90016",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "450.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": "cash"
+    },
+    {
+      "alias": "T18",
+      "jobNumber": "90017",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "550.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": null
+    },
+    {
+      "alias": "T19",
+      "jobNumber": "90018",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "600.0000",
+      "ssEnrolled": true,
+      "registeredWage": "350.0000",
+      "disbursementChannel": null
+    },
+    {
+      "alias": "T20",
+      "jobNumber": "90019",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "450.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": "cash"
+    },
+    {
+      "alias": "T21",
+      "jobNumber": "90020",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "450.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": "cash"
+    },
+    {
+      "alias": "T23",
+      "jobNumber": "90022",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "450.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": "cash"
+    },
+    {
+      "alias": "T24",
+      "jobNumber": "90023",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "1300.0000",
+      "ssEnrolled": true,
+      "registeredWage": "1000.0000",
+      "disbursementChannel": null
+    },
+    {
+      "alias": "T25",
+      "jobNumber": "90024",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "650.0000",
+      "ssEnrolled": true,
+      "registeredWage": "500.0000",
+      "disbursementChannel": null
+    },
+    {
+      "alias": "T26",
+      "jobNumber": "90025",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "400.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": "cash"
+    },
+    {
+      "alias": "T28",
+      "jobNumber": "90027",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "600.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": "cash"
+    },
+    {
+      "alias": "T29",
+      "jobNumber": "90028",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "900.0000",
+      "ssEnrolled": true,
+      "registeredWage": "1000.0000",
+      "disbursementChannel": null
+    },
+    {
+      "alias": "T30",
+      "jobNumber": "90029",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "450.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": "cash"
+    },
+    {
+      "alias": "T31",
+      "jobNumber": "90030",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "400.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": "cash"
+    },
+    {
+      "alias": "T33",
+      "jobNumber": "90032",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "600.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": "cash"
+    },
+    {
+      "alias": "T34",
+      "jobNumber": "90033",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "600.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": "cash"
+    },
+    {
+      "alias": "T35",
+      "jobNumber": "90034",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "450.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": "cash"
+    },
+    {
+      "alias": "T22",
+      "jobNumber": "90021",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "450.0000",
+      "ssEnrolled": true,
+      "registeredWage": "300.0000",
+      "disbursementChannel": null
+    },
+    {
+      "alias": "T27",
+      "jobNumber": "90026",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "350.0000",
+      "ssEnrolled": true,
+      "registeredWage": "350.0000",
+      "disbursementChannel": null
+    },
+    {
+      "alias": "T32",
+      "jobNumber": "90031",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "600.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": "cash"
+    },
+    {
+      "alias": "T36",
+      "jobNumber": "90035",
+      "contractCount": 1,
+      "attendanceType": "شهري",
+      "payRate": "1000.0000",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "disbursementChannel": "cash"
+    }
+  ],
+  "shiftCreated": true,
+  "rosterAssignments": [
+    {
+      "alias": "T01",
+      "pattern": "TAD-TT-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T02",
+      "pattern": "TAD-T-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T03",
+      "pattern": "TAD-T-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T04",
+      "pattern": "TAD-TT-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T05",
+      "pattern": "TAD-TT-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T06",
+      "pattern": "TAD-TT-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T07",
+      "pattern": "TAD-T-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T08",
+      "pattern": "TAD-TT-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T09",
+      "pattern": "TAD-T-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T10",
+      "pattern": "TAD-T-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T11",
+      "pattern": "TAD-TT-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T12",
+      "pattern": "TAD-T-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T13",
+      "pattern": "TAD-TT-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T14",
+      "pattern": "TAD-TT-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T15",
+      "pattern": "TAD-TT-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T16",
+      "pattern": "TAD-TT-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T17",
+      "pattern": "TAD-TT-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T18",
+      "pattern": "TAD-BB-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T19",
+      "pattern": "TAD-T-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T20",
+      "pattern": "TAD-TT-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T21",
+      "pattern": "TAD-TT-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T22",
+      "pattern": "TAD-T-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T23",
+      "pattern": "TAD-TT-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T24",
+      "pattern": "TAD-T-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T25",
+      "pattern": "TAD-T-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T26",
+      "pattern": "TAD-TT-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T27",
+      "pattern": "TAD-T-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T28",
+      "pattern": "TAD-TT-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T29",
+      "pattern": "TAD-T-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T30",
+      "pattern": "TAD-TT-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T31",
+      "pattern": "TAD-T-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T32",
+      "pattern": "TAD-TT-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T33",
+      "pattern": "TAD-TT-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T34",
+      "pattern": "TAD-TT-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T35",
+      "pattern": "TAD-TT-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    },
+    {
+      "alias": "T36",
+      "pattern": "TAD-T-CYCLE-2026-07",
+      "validFrom": "2026-07-01"
+    }
+  ]
+}

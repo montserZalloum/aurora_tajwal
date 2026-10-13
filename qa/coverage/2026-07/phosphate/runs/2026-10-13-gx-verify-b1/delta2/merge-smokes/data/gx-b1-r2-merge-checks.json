@@ -1,0 +1,69 @@
+{
+  "integrationHead": "588181befb2aa26684165c9cd1fc187350c7d41b",
+  "base": "02bba91db9dc1e2514300ebd5a07decb0e6b230a",
+  "resolution": {
+    "a10": "Canonical targeting.conditions / targeting.appendConditions / legacy single targeting wrapper; exact edit row reconciliation and nested readback. Main keyed parameter/object-array/date-range support and boolean support retained. Smoke and original convention scenario adapted.",
+    "a9": "Incoming already includes our detail-header/global fork fix; retained incoming optional exact-row ID and Arabic fallback.",
+    "smoke": "All13 explicit early dispatch tokens from both stages; incoming approvalRoutingTokens/fixRetestActionTokens supersets retained.",
+    "docs": "Single catalogue row per module, both histories retained; all benchmark sections retained."
+  },
+  "checks": [
+    {
+      "command": "pnpm -C packages/contracts build",
+      "exit": 0
+    },
+    {
+      "command": "pnpm -C packages/seed-data build",
+      "exit": 0
+    },
+    {
+      "command": "pnpm -C tools/e2e typecheck",
+      "exit": 0
+    },
+    {
+      "command": "pnpm exec tsc -b",
+      "exit": 0
+    },
+    {
+      "command": "pnpm -C api build",
+      "exit": 0,
+      "typeErrors": 0
+    },
+    {
+      "command": "pnpm -C app exec vite build",
+      "exit": 0
+    },
+    {
+      "command": "pnpm -C tools/e2e actions:smoke -- --only a9-fork",
+      "exit": 0,
+      "sourceRules": 33,
+      "copiedRuleDifferences": 0,
+      "forkActionPerformed": true
+    },
+    {
+      "command": "pnpm -C tools/e2e actions:smoke -- --only a10-targeting",
+      "exit": 0,
+      "createdEditedReadbackArchived": true,
+      "canonicalBooleanVerified": true
+    },
+    {
+      "command": "git diff --check --cached -- <resolved conflict/action/scenario paths>",
+      "exit": 0
+    }
+  ],
+  "scope": "Smokes ran on mutable tajwal_qa_gx_b1, migrated explicitly to1282. Immutable b1_snap_final untouched. Owned stack stopped afterwards; r2 lifecycle DB not yet created.",
+  "whitespaceLimit": "Whole incoming merge diff --check returned2 on already-committed unrelated CSV CRLF/PDF/markdown artifacts. Resolved paths pass; upstream evidence was preserved rather than rewritten.",
+  "graph": {
+    "summary": {
+      "changed_count": 148,
+      "affected_count": 12,
+      "changed_files": 2301,
+      "risk_level": "high"
+    },
+    "returnedSymbols": 148,
+    "partial": false,
+    "truncated": false,
+    "indexStaleCommits": 62,
+    "warning": "HIGH aggregate risk retained. Twelve mapped flows concern incoming T2/T7 smoke paths; current incoming code preserved and contexts reviewed. New/unindexed production changes are not declared safe based on missing edges."
+  }
+}

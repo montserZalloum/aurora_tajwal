@@ -1,0 +1,29 @@
+{
+  "client": "amco",
+  "workbook_timestamp": "2026-10-11T10:19:42Z",
+  "business_timezone": "Asia/Amman",
+  "synthetic_start_times": {
+    "day": "09:00",
+    "night": "21:00"
+  },
+  "default_shift_code": "day",
+  "employee_shift_codes": {
+    "A02": "night",
+    "A21": "night",
+    "A22": "night",
+    "A31": "night",
+    "A32": "night",
+    "A35": "night",
+    "A46": "night",
+    "A51": "night"
+  },
+  "two_person_aliases": [
+    "A01",
+    "A02"
+  ],
+  "department": "AMCO Housekeeping",
+  "department_id": "1",
+  "device_name": "AMCO Synthetic",
+  "device_serial": "AMCO-SYNTH-01",
+  "data_source": "Synthetic"
+}

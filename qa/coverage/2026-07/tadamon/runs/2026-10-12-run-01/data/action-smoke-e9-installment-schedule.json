@@ -1,0 +1,21 @@
+{
+  "buildCommit": "0286b3614841018175f20869d3ad7927c369ec06",
+  "database": "tajwal_qa_tadamon_202607_r2",
+  "actorRole": "HR",
+  "token": "e9-installment-schedule",
+  "status": "PASS",
+  "result": {
+    "status": 200,
+    "batch": "TAD-JUL26-OPENING-R2",
+    "sourceRef": "TAD-JUL26-T03-ADV-OPEN",
+    "updatedInstallments": 6,
+    "schedule": [
+      "50.0000",
+      "50.0000",
+      "50.0000",
+      "50.0000",
+      "50.0000",
+      "50.0000"
+    ]
+  }
+}

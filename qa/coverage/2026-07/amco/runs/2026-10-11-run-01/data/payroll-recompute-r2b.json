@@ -1,0 +1,171 @@
+{
+  "database": "tajwal_qa_amco_202607_r2b",
+  "actor": "U-104 / Payroll",
+  "period": "2026-07",
+  "label": "single normal P-2 recompute after labelled r2b tax bracket workaround; no rerun on failure",
+  "brackets": 6,
+  "preexisting_halted_run_count": 3,
+  "runs": [
+    {
+      "department_code": "AMCO-D-EXP",
+      "ui": {
+        "id": "01M4NTQ64W7F2Q5K9W5DM74NNS",
+        "status": "مكتمل",
+        "halts": [],
+        "response": {
+          "run_id": "01M4NTQ64W7F2Q5K9W5DM74NNS",
+          "job_id": "01M4NTQ64W7F2Q5K9W5DM74NNS"
+        }
+      },
+      "sql_readback": {
+        "id": "01M4NTQ64W7F2Q5K9W5DM74NNS",
+        "status": "completed",
+        "version_kind": "audit",
+        "sequence": 2,
+        "halt_reasons": [],
+        "payslips": 70,
+        "lines": 346
+      }
+    },
+    {
+      "department_code": "AMCO-D-HK",
+      "ui": {
+        "id": "01M4NTQ8AY0KJQZQG9JCKWG8ZQ",
+        "status": "مكتمل",
+        "halts": [],
+        "response": {
+          "run_id": "01M4NTQ8AY0KJQZQG9JCKWG8ZQ",
+          "job_id": "01M4NTQ8AY0KJQZQG9JCKWG8ZQ"
+        }
+      },
+      "sql_readback": {
+        "id": "01M4NTQ8AY0KJQZQG9JCKWG8ZQ",
+        "status": "completed",
+        "version_kind": "audit",
+        "sequence": 2,
+        "halt_reasons": [],
+        "payslips": 30,
+        "lines": 134
+      }
+    },
+    {
+      "department_code": "AMCO-D-SV",
+      "ui": {
+        "id": "01M4NTQ9NNM2A1HE4VQEVVWFB6",
+        "status": "مكتمل",
+        "halts": [],
+        "response": {
+          "run_id": "01M4NTQ9NNM2A1HE4VQEVVWFB6",
+          "job_id": "01M4NTQ9NNM2A1HE4VQEVVWFB6"
+        }
+      },
+      "sql_readback": {
+        "id": "01M4NTQ9NNM2A1HE4VQEVVWFB6",
+        "status": "completed",
+        "version_kind": "audit",
+        "sequence": 2,
+        "halt_reasons": [],
+        "payslips": 2,
+        "lines": 9
+      }
+    }
+  ],
+  "ui_readback": [
+    {
+      "sequence": "1",
+      "version": "تدقيق",
+      "status": "محجوب",
+      "started": "2026-10-11T15:12:25.206Z"
+    },
+    {
+      "sequence": "1",
+      "version": "تدقيق",
+      "status": "محجوب",
+      "started": "2026-10-11T15:12:27.434Z"
+    },
+    {
+      "sequence": "1",
+      "version": "تدقيق",
+      "status": "محجوب",
+      "started": "2026-10-11T15:12:28.819Z"
+    },
+    {
+      "sequence": "2",
+      "version": "تدقيق",
+      "status": "مكتمل",
+      "started": "2026-10-11T15:53:48.443Z"
+    },
+    {
+      "sequence": "2",
+      "version": "تدقيق",
+      "status": "مكتمل",
+      "started": "2026-10-11T15:53:50.685Z"
+    },
+    {
+      "sequence": "2",
+      "version": "تدقيق",
+      "status": "مكتمل",
+      "started": "2026-10-11T15:53:52.052Z"
+    }
+  ],
+  "sql_readback": {
+    "database": "tajwal_qa_amco_202607_r2b",
+    "runs": [
+      {
+        "id": "01M4NTQ64W7F2Q5K9W5DM74NNS",
+        "department_code": "AMCO-D-EXP",
+        "status": "completed",
+        "sequence": 2,
+        "halt_reasons": []
+      },
+      {
+        "id": "01M4NTQ8AY0KJQZQG9JCKWG8ZQ",
+        "department_code": "AMCO-D-HK",
+        "status": "completed",
+        "sequence": 2,
+        "halt_reasons": []
+      },
+      {
+        "id": "01M4NTQ9NNM2A1HE4VQEVVWFB6",
+        "department_code": "AMCO-D-SV",
+        "status": "completed",
+        "sequence": 2,
+        "halt_reasons": []
+      }
+    ],
+    "payslips": 102,
+    "payslip_lines": 489,
+    "hour_lines_by_type": [
+      {
+        "line_type": "basic",
+        "hour_class": "basic",
+        "rows": 102,
+        "quantity_seconds": 31159800
+      },
+      {
+        "line_type": "holiday_allowance",
+        "hour_class": "holiday_allowance",
+        "rows": 102,
+        "quantity_seconds": 0
+      },
+      {
+        "line_type": "holiday_work",
+        "hour_class": "holiday",
+        "rows": 44,
+        "quantity_seconds": 6332400
+      },
+      {
+        "line_type": "overtime",
+        "hour_class": "overtime",
+        "rows": 88,
+        "quantity_seconds": 7455600
+      },
+      {
+        "line_type": "rest_entitlement",
+        "hour_class": "rest_entitlement",
+        "rows": 102,
+        "quantity_seconds": 0
+      }
+    ]
+  }
+}

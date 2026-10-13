@@ -1,0 +1,60 @@
+{
+  "database": "tajwal_qa_amco_202607_r2b",
+  "period": "2026-07",
+  "source": "B-2 invoice issue response corroborated by read-only SQL from invoice and invoice_line",
+  "invoice": {
+    "id": "01M4NVD1JBQ9A3ZR2KM7Q8HE28",
+    "number": "INV-2026-0001",
+    "status": "issued",
+    "period": "2026-07",
+    "issued_at": "2026-10-11T16:05:44.696+00:00",
+    "issued_by": "8818d448799e42f594562a6219",
+    "client_id": "01M4N7WHT87CCX7EBZXMAER2AQ",
+    "commercial_contract_id": "01M4N7WJKKG1N060PNM7GNZ0V2",
+    "work_package_id": null,
+    "subtotal_labor": "12068.5000",
+    "tax_rate": "0.1600",
+    "tax": "1930.9600",
+    "currency": "JOD",
+    "grand_total": "13999.460",
+    "line_row_count": 2165
+  },
+  "class_totals": [
+    {
+      "hour_class": "overtime",
+      "quantity_seconds": 7164000,
+      "quantity_hours": "1990.0000",
+      "source_line_count": 942,
+      "invoice_line_count": 3,
+      "line_ids": [
+        "01M4NVD1JYJW7G0QM9QHF9QG5Y",
+        "01M4NVD1K02REWMNRCGSNG7W6H",
+        "01M4NVD1K15KFNRHDVQ8EZ8ZTY"
+      ]
+    },
+    {
+      "hour_class": "overtime_holiday",
+      "quantity_seconds": 6332400,
+      "quantity_hours": "1759.0000",
+      "source_line_count": 177,
+      "invoice_line_count": 2,
+      "line_ids": [
+        "01M4NVD1JXN39VZ3X7QCSDVCQM",
+        "01M4NVD1JZCPF42X58NJFH7Y6M"
+      ]
+    },
+    {
+      "hour_class": "regular",
+      "quantity_seconds": 29950200,
+      "quantity_hours": "8319.5000",
+      "source_line_count": 1046,
+      "invoice_line_count": 3,
+      "line_ids": [
+        "01M4NVD1JZEB7KJZK3HWYG5D9R",
+        "01M4NVD1K0VGVM6FNRFVP4PK7K",
+        "01M4NVD1K123BYP46RT240EK05"
+      ]
+    }
+  ],
+  "invoice_line_count": 8
+}

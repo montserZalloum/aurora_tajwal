@@ -1,0 +1,16 @@
+{
+  "action": "a17.createDepartmentPeriodAuthorization",
+  "actor": "U-112",
+  "requester": "U-121",
+  "status": "authorised",
+  "id": "01M4QFMNRAATN3NXDJJ7R2JCNM",
+  "scope_kind": "department_period",
+  "from_date": "2026-07-01",
+  "to_date": "2026-07-31",
+  "hours_ceiling": "1.00",
+  "department_id": "01M4QCH35EEMAPAMGME3Q74TCG",
+  "site_id": "01M4QCH27Y9FZ0R9ZE97NZ34H6",
+  "requested_by_login": "U-121",
+  "authorised_by_login": "U-112",
+  "has_document": true
+}

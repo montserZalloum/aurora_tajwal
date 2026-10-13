@@ -1,0 +1,318 @@
+{
+  "database": "tajwal_qa_amco_202607_r2",
+  "actor": "U-104/payroll_accountant",
+  "scope": "site_profile AMCO — July 2026 billing profile (applied later to AMCO site)",
+  "ruleSetId": "01M4NNJ42GJGHA3C8Z1MH3T37Y",
+  "billingOtUiResponse": {
+    "status": 201,
+    "json": {
+      "id": "01M4NNJ42WZ6SQHQ12XFPXKQRN",
+      "ruleSetId": "01M4NNJ42GJGHA3C8Z1MH3T37Y",
+      "kind": "billing_ot",
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "priority": 0,
+      "scopeLevel": 3,
+      "templateId": "f4e09dd5483bcab180046d8799",
+      "parameters": {
+        "source": "by_checkout_time",
+        "enabled": true
+      },
+      "notes": "AMCO billing profile CONVENTION: by_checkout_time per phase-7 spec §2.4"
+    },
+    "url": "http://localhost:4733/api/rule-sets/01M4NNJ42GJGHA3C8Z1MH3T37Y/rules",
+    "method": "POST"
+  },
+  "uiAttempt": {
+    "request": {
+      "id": "01M4NNJ42SNMVK3D8MVJS4HXS3",
+      "kind": "classification_source",
+      "targeting": {
+        "all": [
+          {
+            "attr": "site",
+            "op": "not_in",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "priority": 0,
+      "scope_level": 3,
+      "template_id": "9f1c3d8f518f66ac196f2813c6",
+      "parameters": {
+        "source": "checkout_threshold",
+        "enabled": true,
+        "night_bands": [
+          {
+            "to": "07:00",
+            "from": "20:00",
+            "ot_hours": "2.0000"
+          },
+          {
+            "to": "08:00",
+            "from": "20:00",
+            "ot_hours": "3.0000"
+          }
+        ],
+        "time_parsing": "hh:mm",
+        "calendar_base": "roster_comparison",
+        "regular_hours": "8.0000",
+        "checkout_bands": [
+          {
+            "at": "19:00",
+            "ot_hours": "2.0000"
+          },
+          {
+            "at": "20:00",
+            "ot_hours": "3.0000"
+          }
+        ],
+        "date_overrides": [],
+        "partial_hour_unit": "0.1",
+        "standard_day_hours": "10.0000",
+        "weekday_as_holiday": "[5]"
+      },
+      "notes": "AMCO billing profile CONVENTION: checkout_threshold per phase-7 spec §2.4"
+    },
+    "response": {
+      "status": 422,
+      "body": {
+        "code": "ValidationFailed",
+        "message_ar": "فشل التحقق من صحة القاعدة: المعامل «أيام الأسبوع كعطلات»",
+        "message_en": "rule failed validation: parameters.weekday_as_holiday: parameter \"weekday_as_holiday\" must be of type array; got \"[5]\"",
+        "details": {
+          "fields": [
+            {
+              "path": "parameters.weekday_as_holiday",
+              "code": "invalid_type",
+              "message_en": "parameter \"weekday_as_holiday\" must be of type array; got \"[5]\"",
+              "message_ar": "المعامل «أيام الأسبوع كعطلات» يجب أن يكون من نوع قائمة"
+            }
+          ]
+        },
+        "trace_id": "01M4NNNH29437XFAP4FSZYJTZR"
+      }
+    }
+  },
+  "workaround": {
+    "request": {
+      "method": "POST",
+      "url": "/api/rule-sets/01M4NNJ42GJGHA3C8Z1MH3T37Y/rules",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "json": {
+        "id": "01M4NNJ42SNMVK3D8MVJS4HXS3",
+        "kind": "classification_source",
+        "targeting": {
+          "all": [
+            {
+              "attr": "site",
+              "op": "not_in",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "priority": 0,
+        "scope_level": 3,
+        "template_id": "9f1c3d8f518f66ac196f2813c6",
+        "parameters": {
+          "source": "checkout_threshold",
+          "enabled": true,
+          "night_bands": [
+            {
+              "to": "07:00",
+              "from": "20:00",
+              "ot_hours": "2.0000"
+            },
+            {
+              "to": "08:00",
+              "from": "20:00",
+              "ot_hours": "3.0000"
+            }
+          ],
+          "time_parsing": "hh:mm",
+          "calendar_base": "roster_comparison",
+          "regular_hours": "8.0000",
+          "checkout_bands": [
+            {
+              "at": "19:00",
+              "ot_hours": "2.0000"
+            },
+            {
+              "at": "20:00",
+              "ot_hours": "3.0000"
+            }
+          ],
+          "date_overrides": [],
+          "partial_hour_unit": "0.1",
+          "standard_day_hours": "10.0000",
+          "weekday_as_holiday": [
+            5
+          ]
+        },
+        "notes": "AMCO billing profile CONVENTION: checkout_threshold per phase-7 spec §2.4"
+      },
+      "actor": "U-104/payroll_accountant (same authenticated UI session)"
+    },
+    "response": {
+      "status": 201,
+      "headers": {
+        "contentType": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "01M4NNJ42SNMVK3D8MVJS4HXS3",
+        "ruleSetId": "01M4NNJ42GJGHA3C8Z1MH3T37Y",
+        "kind": "classification_source",
+        "targeting": {
+          "all": [
+            {
+              "op": "not_in",
+              "attr": "site",
+              "value": [
+                "$PROFILE"
+              ]
+            }
+          ]
+        },
+        "priority": 0,
+        "scopeLevel": 3,
+        "templateId": "9f1c3d8f518f66ac196f2813c6",
+        "parameters": {
+          "source": "checkout_threshold",
+          "enabled": true,
+          "night_bands": [
+            {
+              "to": "07:00",
+              "from": "20:00",
+              "ot_hours": "2.0000"
+            },
+            {
+              "to": "08:00",
+              "from": "20:00",
+              "ot_hours": "3.0000"
+            }
+          ],
+          "time_parsing": "hh:mm",
+          "calendar_base": "roster_comparison",
+          "regular_hours": "8.0000",
+          "checkout_bands": [
+            {
+              "at": "19:00",
+              "ot_hours": "2.0000"
+            },
+            {
+              "at": "20:00",
+              "ot_hours": "3.0000"
+            }
+          ],
+          "date_overrides": [],
+          "partial_hour_unit": "0.1",
+          "standard_day_hours": "10.0000",
+          "weekday_as_holiday": [
+            5
+          ]
+        },
+        "notes": "AMCO billing profile CONVENTION: checkout_threshold per phase-7 spec §2.4"
+      }
+    },
+    "label": "WORKAROUND — only weekday_as_holiday changed from scalar string to required JSON array [5]"
+  },
+  "readback": [
+    {
+      "id": "01M4NNJ42WZ6SQHQ12XFPXKQRN",
+      "kind": "billing_ot",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "scope_level": 3,
+      "template_id": "f4e09dd5483bcab180046d8799",
+      "parameters": {
+        "source": "by_checkout_time",
+        "enabled": true
+      },
+      "notes": "AMCO billing profile CONVENTION: by_checkout_time per phase-7 spec §2.4",
+      "template_code": "default",
+      "template_version": 2
+    },
+    {
+      "id": "01M4NNJ42SNMVK3D8MVJS4HXS3",
+      "kind": "classification_source",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "scope_level": 3,
+      "template_id": "9f1c3d8f518f66ac196f2813c6",
+      "parameters": {
+        "source": "checkout_threshold",
+        "enabled": true,
+        "night_bands": [
+          {
+            "to": "07:00",
+            "from": "20:00",
+            "ot_hours": "2.0000"
+          },
+          {
+            "to": "08:00",
+            "from": "20:00",
+            "ot_hours": "3.0000"
+          }
+        ],
+        "time_parsing": "hh:mm",
+        "calendar_base": "roster_comparison",
+        "regular_hours": "8.0000",
+        "checkout_bands": [
+          {
+            "at": "19:00",
+            "ot_hours": "2.0000"
+          },
+          {
+            "at": "20:00",
+            "ot_hours": "3.0000"
+          }
+        ],
+        "date_overrides": [],
+        "partial_hour_unit": "0.1",
+        "standard_day_hours": "10.0000",
+        "weekday_as_holiday": [
+          5
+        ]
+      },
+      "notes": "AMCO billing profile CONVENTION: checkout_threshold per phase-7 spec §2.4",
+      "template_code": "default",
+      "template_version": 3
+    }
+  ],
+  "captureBasis": "The A-10 attempt serialized [5] as the string \"[5]\" (verified in-memory before the API workaround and by the 422 response message). The successful request is the same captured request with only this parameter replaced by JSON array [5]."
+}

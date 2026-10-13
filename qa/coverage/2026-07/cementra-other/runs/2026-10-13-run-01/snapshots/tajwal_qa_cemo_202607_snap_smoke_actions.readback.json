@@ -1,0 +1,19 @@
+{
+  "database": "tajwal_qa_cemo_202607_snap_smoke_actions",
+  "stage": "p0",
+  "migrationHead": 1280,
+  "seeds": {
+    "users": 9,
+    "roles": 12,
+    "profiles": 4
+  },
+  "counts": {
+    "client": 0,
+    "site": 0,
+    "department": 0,
+    "person": 0,
+    "employment_contract": 0,
+    "punch_event": 0,
+    "review_queue_item": 0
+  }
+}

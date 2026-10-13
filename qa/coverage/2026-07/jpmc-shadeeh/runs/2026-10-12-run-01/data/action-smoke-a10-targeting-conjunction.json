@@ -1,0 +1,43 @@
+{
+  "actor": "U-104",
+  "action": "a10.createRule/editRule targeting conjunction",
+  "profileName": "QA A10 conjunction smoke mv5agzvp",
+  "profileId": "01M4R4W4MRSW528C5CFX2WEWWH",
+  "ruleSetId": "01M4R4W4MRRQ1BBQRQ15SGE7VJ",
+  "placeholderPreserved": true,
+  "site": "موقع فحص A-10 mv5agzvp",
+  "appendedTarget": {
+    "all": [
+      {
+        "op": "not_in",
+        "attr": "site",
+        "value": [
+          "$PROFILE"
+        ]
+      },
+      {
+        "op": "eq",
+        "attr": "attendance_type",
+        "value": "شهري"
+      }
+    ]
+  },
+  "createdRule": {
+    "id": "01M4R4W78WDCWYJXG631T3PEW8",
+    "targeting": {
+      "all": [
+        {
+          "op": "eq",
+          "attr": "site",
+          "value": "01M4R4W40TMZ7XSHMR6N6SXMNR"
+        },
+        {
+          "op": "eq",
+          "attr": "attendance_type",
+          "value": "يوميات"
+        }
+      ]
+    },
+    "scopeLevel": 3
+  }
+}

@@ -1,0 +1,1134 @@
+{
+  "actor": "U-140 project_manager",
+  "queueOverviewBefore": [
+    {
+      "kind": "unpaired_punch",
+      "openCount": 0
+    },
+    {
+      "kind": "orphan_out",
+      "openCount": 0
+    },
+    {
+      "kind": "over_20h_span",
+      "openCount": 0
+    },
+    {
+      "kind": "over_16h_person_day",
+      "openCount": 0
+    },
+    {
+      "kind": "over_24h_person_day",
+      "openCount": 0
+    },
+    {
+      "kind": "attribution_ambiguous",
+      "openCount": 0
+    },
+    {
+      "kind": "unknown_badge",
+      "openCount": 0
+    },
+    {
+      "kind": "ambiguous_badge",
+      "openCount": 0
+    },
+    {
+      "kind": "foreign_candidate",
+      "openCount": 0
+    },
+    {
+      "kind": "department_string_mismatch",
+      "openCount": 0
+    },
+    {
+      "kind": "roster_mismatch",
+      "openCount": 46
+    },
+    {
+      "kind": "punch_state_breach",
+      "openCount": 0
+    },
+    {
+      "kind": "geographic_implausibility",
+      "openCount": 0
+    },
+    {
+      "kind": "sync_conflict",
+      "openCount": 0
+    },
+    {
+      "kind": "stale_reference_disagreement",
+      "openCount": 0
+    },
+    {
+      "kind": "midnight_ph_choice",
+      "openCount": 0
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "openCount": 0
+    },
+    {
+      "kind": "cross_statement_duplicate",
+      "openCount": 0
+    },
+    {
+      "kind": "negative_rest_gap",
+      "openCount": 0
+    },
+    {
+      "kind": "advance_recovery",
+      "openCount": 0
+    },
+    {
+      "kind": "negative_net",
+      "openCount": 0
+    },
+    {
+      "kind": "tax_brackets_missing",
+      "openCount": 0
+    },
+    {
+      "kind": "roster_exceeds_nominal",
+      "openCount": 0
+    },
+    {
+      "kind": "cycle_window_breach",
+      "openCount": 0
+    },
+    {
+      "kind": "ss_pot_divergence",
+      "openCount": 0
+    },
+    {
+      "kind": "advance_reconciliation_gap",
+      "openCount": 0
+    },
+    {
+      "kind": "billing_no_rate",
+      "openCount": 0
+    },
+    {
+      "kind": "billing_correction_choice",
+      "openCount": 0
+    },
+    {
+      "kind": "classification_missing",
+      "openCount": 0
+    },
+    {
+      "kind": "cross_contract_overlap",
+      "openCount": 0
+    },
+    {
+      "kind": "segment_conflict",
+      "openCount": 0
+    }
+  ],
+  "initialOpenCount": 46,
+  "resolution": "acknowledged",
+  "resolutionOperations": 46,
+  "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+  "classificationReason": "The workbook supplies hours only on written attendance days; blank cells do not define absences, hire/termination status, or roster coverage. These open rows appeared after the accepted Friday work was included in July actuals, while the comparator still uses the fixed 26×8 h roster and ±24 h tolerance. Synthetic punches have no noise. Acknowledgement records review without changing attendance or payroll quantities.",
+  "evidencePatternCounts": {
+    "36000→720000": 1,
+    "864000→720000": 4,
+    "882000→720000": 2,
+    "990000→720000": 1,
+    "183600→720000": 1,
+    "216000→720000": 1,
+    "165600→720000": 1,
+    "914400→720000": 1,
+    "903600→720000": 4,
+    "115200→720000": 1,
+    "900000→720000": 6,
+    "889200→720000": 1,
+    "975600→720000": 1,
+    "403200→720000": 1,
+    "475200→720000": 1,
+    "939600→720000": 1,
+    "867600→720000": 1,
+    "471600→720000": 1,
+    "522000→720000": 1,
+    "907200→720000": 3,
+    "574200→720000": 1,
+    "835200→720000": 1,
+    "388800→720000": 1,
+    "831600→720000": 1,
+    "828000→720000": 4,
+    "824400→720000": 2,
+    "817200→720000": 1,
+    "810000→720000": 1
+  },
+  "readbackCount": 46,
+  "remainingOpenCount": 0,
+  "items": [
+    {
+      "id": "01M4NPP2JA0888FSXE9WS4WAAN",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NNBJEDCGRZKKFJB6Q5Y186"
+      },
+      "evidence": {
+        "actual_seconds": 36000,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -684000,
+        "deviation_vs_declared": null
+      },
+      "alias": "A50",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JA0KJ0BSC2DWNGR3MQ",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NNB5C5D82EH3RCQBHXYEDW"
+      },
+      "evidence": {
+        "actual_seconds": 864000,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 144000,
+        "deviation_vs_declared": null
+      },
+      "alias": "A43",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JA0VDY98XPSF7WCCZV",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NNADTMQ0CNMV5H6CNAME3Y"
+      },
+      "evidence": {
+        "actual_seconds": 882000,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 162000,
+        "deviation_vs_declared": null
+      },
+      "alias": "A30",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JA1CGQ3AFSR09QPS8N",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NNA8RJXSFK90SMA90JR56M"
+      },
+      "evidence": {
+        "actual_seconds": 990000,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 270000,
+        "deviation_vs_declared": null
+      },
+      "alias": "A27",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JA2507SXABGW69CGKB",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NN9KR4FJ2A8C1KQQ6D78RJ"
+      },
+      "evidence": {
+        "actual_seconds": 183600,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -536400,
+        "deviation_vs_declared": null
+      },
+      "alias": "A15",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JA2ZHJ8ES6BRZFV6C8",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NNAC842HAZYRVS3MGRYDJW"
+      },
+      "evidence": {
+        "actual_seconds": 216000,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -504000,
+        "deviation_vs_declared": null
+      },
+      "alias": "A29",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JA5DMRSWC30WJ7MRQC",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NN9746K8JZHP9Y4WE2QNFT"
+      },
+      "evidence": {
+        "actual_seconds": 165600,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -554400,
+        "deviation_vs_declared": null
+      },
+      "alias": "A08",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JA6D8GT1P9V1ZFPQBW",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NNAPWPPP4ZRA75CJN8TE45"
+      },
+      "evidence": {
+        "actual_seconds": 914400,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 194400,
+        "deviation_vs_declared": null
+      },
+      "alias": "A35",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JA6XKK99W8EHGXMW21",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NN8T2HDYD2QXBK25R9YB6S"
+      },
+      "evidence": {
+        "actual_seconds": 882000,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 162000,
+        "deviation_vs_declared": null
+      },
+      "alias": "A01",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JA7834FB68SJHYD0G9",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NN9HWE3Z3KEGFYGGGRMJDY"
+      },
+      "evidence": {
+        "actual_seconds": 903600,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 183600,
+        "deviation_vs_declared": null
+      },
+      "alias": "A14",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JA7NZ026SBJ35BWJW1",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NNBATK5MG1AFRA6J3770VA"
+      },
+      "evidence": {
+        "actual_seconds": 903600,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 183600,
+        "deviation_vs_declared": null
+      },
+      "alias": "A46",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JA8507GT85NG5WRSP1",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NNA78PQ3XHJHRYFRBTY06B"
+      },
+      "evidence": {
+        "actual_seconds": 115200,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -604800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A26",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JA8R72FCQDJT6D6YPH",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NNAHHA1R7YKZ8MGVDQRX6F"
+      },
+      "evidence": {
+        "actual_seconds": 900000,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 180000,
+        "deviation_vs_declared": null
+      },
+      "alias": "A32",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JA8SWPYJREFWHCCZV1",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NN9TTT6HCN8VTK10M3YCRS"
+      },
+      "evidence": {
+        "actual_seconds": 864000,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 144000,
+        "deviation_vs_declared": null
+      },
+      "alias": "A19",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JAAEV7CZXB5ZWT9DTE",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NNAKC6DWXAW8R2Q8779V7Y"
+      },
+      "evidence": {
+        "actual_seconds": 864000,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 144000,
+        "deviation_vs_declared": null
+      },
+      "alias": "A33",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JAAT0TC57GZJ75MQFE",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NNB8ZX12V5QAHJ45SARS4E"
+      },
+      "evidence": {
+        "actual_seconds": 889200,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 169200,
+        "deviation_vs_declared": null
+      },
+      "alias": "A45",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JAC35X2KMPZYRWDRH9",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NNAFMYSQMM8BQ8EQMXD2DH"
+      },
+      "evidence": {
+        "actual_seconds": 975600,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 255600,
+        "deviation_vs_declared": null
+      },
+      "alias": "A31",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JADDRXKHYC3V3XDHDK",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NNBEMZN1CRT7XSEH9303XR"
+      },
+      "evidence": {
+        "actual_seconds": 864000,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 144000,
+        "deviation_vs_declared": null
+      },
+      "alias": "A48",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JAFBHAEB2P6JJCBFT5",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NN9NJGZQMXZ0BKSSV9DMQ0"
+      },
+      "evidence": {
+        "actual_seconds": 403200,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -316800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A16",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JAFGZ0YJMH0SSFFE6S",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NN9S1E8TY3Z9YYKDXKXCWA"
+      },
+      "evidence": {
+        "actual_seconds": 475200,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -244800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A18",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JAFVVTRB6BA7A83XEJ",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NNARS5YBE78EYVRVD6Y73P"
+      },
+      "evidence": {
+        "actual_seconds": 939600,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 219600,
+        "deviation_vs_declared": null
+      },
+      "alias": "A36",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JAGDWBKRTWWQ98M4R5",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NNAWD69DA6RTFW7B3HX1RF"
+      },
+      "evidence": {
+        "actual_seconds": 867600,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 147600,
+        "deviation_vs_declared": null
+      },
+      "alias": "A38",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JAGKHT94SHRJJCEK16",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NNAAKHY0WF3DT4PNXM6WKG"
+      },
+      "evidence": {
+        "actual_seconds": 471600,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -248400,
+        "deviation_vs_declared": null
+      },
+      "alias": "A28",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JAH9HFATMZ91BHPKF9",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NN8XTSQ223MB4MYRQ65WXH"
+      },
+      "evidence": {
+        "actual_seconds": 900000,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 180000,
+        "deviation_vs_declared": null
+      },
+      "alias": "A03",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JAHJE5TXKNDNYXRBQ1",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NN9G3NVJ6D596D3ASS1YSM"
+      },
+      "evidence": {
+        "actual_seconds": 522000,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -198000,
+        "deviation_vs_declared": null
+      },
+      "alias": "A13",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JAHS27RZAJP5HYNZQJ",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NNB3HAP8WY8M67R9DZ92V8"
+      },
+      "evidence": {
+        "actual_seconds": 900000,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 180000,
+        "deviation_vs_declared": null
+      },
+      "alias": "A42",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JAHZEP8MJZ4AG2WEWC",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NNA3R5SRE4AC99A60FRAVA"
+      },
+      "evidence": {
+        "actual_seconds": 907200,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 187200,
+        "deviation_vs_declared": null
+      },
+      "alias": "A24",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JAKGKTQN97YH336XKT",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NNBCQ502TKWHWPCC11TTXC"
+      },
+      "evidence": {
+        "actual_seconds": 903600,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 183600,
+        "deviation_vs_declared": null
+      },
+      "alias": "A47",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JAP7V8HEQZKQB67J3X",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NN91GEP3E5VRWFN71QYZ3T"
+      },
+      "evidence": {
+        "actual_seconds": 900000,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 180000,
+        "deviation_vs_declared": null
+      },
+      "alias": "A05",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JAPS4A6H2M7DR790K9",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NNA0766B8G5GD880WXBBR4"
+      },
+      "evidence": {
+        "actual_seconds": 907200,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 187200,
+        "deviation_vs_declared": null
+      },
+      "alias": "A22",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JAPSZ7YZ60K76R99V8",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NNATGWGR7STN497MY4PHFT"
+      },
+      "evidence": {
+        "actual_seconds": 903600,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 183600,
+        "deviation_vs_declared": null
+      },
+      "alias": "A37",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JAPY3P4CWZ53P11RZ4",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NN9ECEZY67QEJXC5FPFQNK"
+      },
+      "evidence": {
+        "actual_seconds": 574200,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -145800,
+        "deviation_vs_declared": null
+      },
+      "alias": "A12",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JAQR4230H6PX52BAG0",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NNAY83J5DJNCK5S7K8X8B6"
+      },
+      "evidence": {
+        "actual_seconds": 900000,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 180000,
+        "deviation_vs_declared": null
+      },
+      "alias": "A39",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JAVXQDZAAAERKGZ77S",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NNB1S5FGKHX5JKV0Z2GVJ0"
+      },
+      "evidence": {
+        "actual_seconds": 835200,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 115200,
+        "deviation_vs_declared": null
+      },
+      "alias": "A41",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JAWN7DYT6X05WBY2R5",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NN9Q6BS6BYWC0ANVWCQ3GF"
+      },
+      "evidence": {
+        "actual_seconds": 907200,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 187200,
+        "deviation_vs_declared": null
+      },
+      "alias": "A17",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JAXS755KR61E7YX1Q3",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NNBGRBZ6V1Y5KFZ76JAMF3"
+      },
+      "evidence": {
+        "actual_seconds": 388800,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -331200,
+        "deviation_vs_declared": null
+      },
+      "alias": "A49",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JAZ4A5JS72GMESD8V3",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NN93CVZHDBGAJ74JASMKN0"
+      },
+      "evidence": {
+        "actual_seconds": 900000,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 180000,
+        "deviation_vs_declared": null
+      },
+      "alias": "A06",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPP2JAZ9JPCQ8XRVFR8GW7",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NNB760P4CJFQS68MJ29T7W"
+      },
+      "evidence": {
+        "actual_seconds": 831600,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 111600,
+        "deviation_vs_declared": null
+      },
+      "alias": "A44",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPPA9PGKZAKEH1ERV84ZP6",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NN8W0FRCN71SWJTR6PT4YM"
+      },
+      "evidence": {
+        "actual_seconds": 828000,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 108000,
+        "deviation_vs_declared": null
+      },
+      "alias": "A02",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPPW4S3A9HX1EPW5CRWX9J",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NN8ZP5JP51Y9FAQ8XMC3HH"
+      },
+      "evidence": {
+        "actual_seconds": 824400,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 104400,
+        "deviation_vs_declared": null
+      },
+      "alias": "A04",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPQDSGRWE14NZJXFGYR9R9",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NN958746H5WG2PHPHT5NMJ"
+      },
+      "evidence": {
+        "actual_seconds": 828000,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 108000,
+        "deviation_vs_declared": null
+      },
+      "alias": "A07",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPQNV3WV2B6G36RW2X2M84",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NN98Q6MPRXV5Y9CVHWKMA0"
+      },
+      "evidence": {
+        "actual_seconds": 828000,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 108000,
+        "deviation_vs_declared": null
+      },
+      "alias": "A09",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPQZMTVV3ZTDV2DE71E4EA",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NN9AJ1Y0VT4M5BWCRBTJX9"
+      },
+      "evidence": {
+        "actual_seconds": 817200,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 97200,
+        "deviation_vs_declared": null
+      },
+      "alias": "A10",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPR6627HFSYM9NWCBJH0FM",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NN9CEEDTMDQ11G8YH9W78P"
+      },
+      "evidence": {
+        "actual_seconds": 810000,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 90000,
+        "deviation_vs_declared": null
+      },
+      "alias": "A11",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPS5K2MQDP8E3YSV8252M5",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NN9WPRBXK9HBMG4STNYYYT"
+      },
+      "evidence": {
+        "actual_seconds": 824400,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 104400,
+        "deviation_vs_declared": null
+      },
+      "alias": "A20",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    },
+    {
+      "id": "01M4NPYJAH4RK9D2V7JBCWR0N5",
+      "status": "resolved",
+      "resolution_kind": "acknowledged",
+      "resolved_by": "U-140",
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M4NNBKYDZFYW62R3P73T8TSB"
+      },
+      "evidence": {
+        "actual_seconds": 828000,
+        "roster_seconds": 720000,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 108000,
+        "deviation_vs_declared": null
+      },
+      "alias": "A51",
+      "classification": "expected_from_synthetic_source_gap; underlying absence/coverage meaning uncertain",
+      "classificationReason": "Sparse workbook hours do not say whether unrecorded roster time is absence, leave, non-work, or omitted schedule; imported punch events are paired and noise-free."
+    }
+  ]
+}

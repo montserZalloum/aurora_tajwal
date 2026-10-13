@@ -1,0 +1,346 @@
+{
+  "database": "tajwal_qa_jpmc_202607",
+  "clientReusedFromP0": true,
+  "organizationReadback": {
+    "client_count": 1,
+    "site_count": 2,
+    "department_count": 2,
+    "job_title_count": 6,
+    "approval_chains": 1,
+    "approval_stations": 4
+  },
+  "peopleReadback": {
+    "database": "tajwal_qa_jpmc_202607",
+    "approved": 27,
+    "people": 27,
+    "site_count": 2
+  },
+  "scopes": [
+    {
+      "login": "U-121",
+      "scopeKind": "legal_entity",
+      "granted": false
+    },
+    {
+      "login": "U-121",
+      "scopeKind": "site",
+      "scopeRef": "الأبيض",
+      "granted": false
+    },
+    {
+      "login": "U-121",
+      "scopeKind": "department",
+      "scopeRef": "الأبيض/Belt JPMC",
+      "granted": true
+    },
+    {
+      "login": "U-121",
+      "scopeKind": "site",
+      "scopeRef": "الشيدية",
+      "granted": true
+    },
+    {
+      "login": "U-121",
+      "scopeKind": "department",
+      "scopeRef": "الشيدية/Belt JPMC",
+      "granted": true
+    },
+    {
+      "login": "U-112",
+      "scopeKind": "legal_entity",
+      "granted": true
+    },
+    {
+      "login": "U-112",
+      "scopeKind": "site",
+      "scopeRef": "الأبيض",
+      "granted": true
+    },
+    {
+      "login": "U-112",
+      "scopeKind": "department",
+      "scopeRef": "الأبيض/Belt JPMC",
+      "granted": true
+    },
+    {
+      "login": "U-112",
+      "scopeKind": "site",
+      "scopeRef": "الشيدية",
+      "granted": true
+    },
+    {
+      "login": "U-112",
+      "scopeKind": "department",
+      "scopeRef": "الشيدية/Belt JPMC",
+      "granted": true
+    },
+    {
+      "login": "U-133",
+      "scopeKind": "legal_entity",
+      "granted": true
+    },
+    {
+      "login": "U-133",
+      "scopeKind": "site",
+      "scopeRef": "الأبيض",
+      "granted": true
+    },
+    {
+      "login": "U-133",
+      "scopeKind": "department",
+      "scopeRef": "الأبيض/Belt JPMC",
+      "granted": true
+    },
+    {
+      "login": "U-133",
+      "scopeKind": "site",
+      "scopeRef": "الشيدية",
+      "granted": true
+    },
+    {
+      "login": "U-133",
+      "scopeKind": "department",
+      "scopeRef": "الشيدية/Belt JPMC",
+      "granted": true
+    },
+    {
+      "login": "U-104",
+      "scopeKind": "legal_entity",
+      "granted": true
+    },
+    {
+      "login": "U-104",
+      "scopeKind": "site",
+      "scopeRef": "الأبيض",
+      "granted": true
+    },
+    {
+      "login": "U-104",
+      "scopeKind": "department",
+      "scopeRef": "الأبيض/Belt JPMC",
+      "granted": true
+    },
+    {
+      "login": "U-104",
+      "scopeKind": "site",
+      "scopeRef": "الشيدية",
+      "granted": true
+    },
+    {
+      "login": "U-104",
+      "scopeKind": "department",
+      "scopeRef": "الشيدية/Belt JPMC",
+      "granted": true
+    },
+    {
+      "login": "U-140",
+      "scopeKind": "legal_entity",
+      "granted": true
+    },
+    {
+      "login": "U-140",
+      "scopeKind": "site",
+      "scopeRef": "الأبيض",
+      "granted": true
+    },
+    {
+      "login": "U-140",
+      "scopeKind": "department",
+      "scopeRef": "الأبيض/Belt JPMC",
+      "granted": true
+    },
+    {
+      "login": "U-140",
+      "scopeKind": "site",
+      "scopeRef": "الشيدية",
+      "granted": true
+    },
+    {
+      "login": "U-140",
+      "scopeKind": "department",
+      "scopeRef": "الشيدية/Belt JPMC",
+      "granted": true
+    }
+  ],
+  "approvalChain": {
+    "chains": 1,
+    "stations": 4
+  },
+  "clientRepresentative": {
+    "login": "qa-jpmc-clientrep",
+    "emailDomain": "example.test",
+    "role": "client representative",
+    "invitation": "accepted through A-13 public UI",
+    "reusedAfterPartialRun": true
+  },
+  "onboarding": {
+    "fieldActor": "U-121",
+    "approver": "U-133",
+    "count": 27,
+    "syntheticNames": true
+  },
+  "siteConventions": [
+    {
+      "alias": "J01",
+      "site": "الأبيض",
+      "siteRule": "single sourced site"
+    },
+    {
+      "alias": "J02",
+      "site": "الشيدية",
+      "siteRule": "single sourced site"
+    },
+    {
+      "alias": "J03",
+      "site": "الأبيض",
+      "siteRule": "single sourced site"
+    },
+    {
+      "alias": "J04",
+      "site": "الأبيض",
+      "siteRule": "single sourced site"
+    },
+    {
+      "alias": "J05",
+      "site": "الشيدية",
+      "siteRule": "single sourced site"
+    },
+    {
+      "alias": "J06",
+      "site": "الأبيض",
+      "siteRule": "CONVENTION: unstated site defaults to JPMC"
+    },
+    {
+      "alias": "J07",
+      "site": "الشيدية",
+      "siteRule": "single sourced site"
+    },
+    {
+      "alias": "J08",
+      "site": "الشيدية",
+      "siteRule": "single sourced site"
+    },
+    {
+      "alias": "J09",
+      "site": "الشيدية",
+      "siteRule": "single sourced site"
+    },
+    {
+      "alias": "J10",
+      "site": "الأبيض",
+      "siteRule": "single sourced site"
+    },
+    {
+      "alias": "J11",
+      "site": "الأبيض",
+      "siteRule": "CONVENTION: unstated site defaults to JPMC"
+    },
+    {
+      "alias": "J12",
+      "site": "الأبيض",
+      "siteRule": "CONVENTION: unstated site defaults to JPMC"
+    },
+    {
+      "alias": "J13",
+      "site": "الشيدية",
+      "siteRule": "single sourced site"
+    },
+    {
+      "alias": "J14",
+      "site": "الأبيض",
+      "siteRule": "single sourced site"
+    },
+    {
+      "alias": "J15",
+      "site": "الأبيض",
+      "siteRule": "dual-site roster row count; ties resolved to JPMC"
+    },
+    {
+      "alias": "J16",
+      "site": "الأبيض",
+      "siteRule": "CONVENTION: unstated site defaults to JPMC"
+    },
+    {
+      "alias": "J17",
+      "site": "الأبيض",
+      "siteRule": "single sourced site"
+    },
+    {
+      "alias": "J18",
+      "site": "الأبيض",
+      "siteRule": "single sourced site"
+    },
+    {
+      "alias": "J19",
+      "site": "الأبيض",
+      "siteRule": "CONVENTION: unstated site defaults to JPMC"
+    },
+    {
+      "alias": "J20",
+      "site": "الشيدية",
+      "siteRule": "single sourced site"
+    },
+    {
+      "alias": "J21",
+      "site": "الأبيض",
+      "siteRule": "dual-site roster row count; ties resolved to JPMC"
+    },
+    {
+      "alias": "J22",
+      "site": "الشيدية",
+      "siteRule": "single sourced site"
+    },
+    {
+      "alias": "J23",
+      "site": "الشيدية",
+      "siteRule": "single sourced site"
+    },
+    {
+      "alias": "J24",
+      "site": "الشيدية",
+      "siteRule": "single sourced site"
+    },
+    {
+      "alias": "J25",
+      "site": "الأبيض",
+      "siteRule": "single sourced site"
+    },
+    {
+      "alias": "J26",
+      "site": "الشيدية",
+      "siteRule": "single sourced site"
+    },
+    {
+      "alias": "J27",
+      "site": "الأبيض",
+      "siteRule": "single sourced site"
+    }
+  ],
+  "titleConventions": [
+    {
+      "alias": "J06",
+      "jobTitle": "مسمى وظيفي غير محدد",
+      "jobTitleRule": "source title blank; explicit placeholder, no role inferred"
+    },
+    {
+      "alias": "J11",
+      "jobTitle": "مسمى وظيفي غير محدد",
+      "jobTitleRule": "source title blank; explicit placeholder, no role inferred"
+    },
+    {
+      "alias": "J12",
+      "jobTitle": "مسمى وظيفي غير محدد",
+      "jobTitleRule": "source title blank; explicit placeholder, no role inferred"
+    },
+    {
+      "alias": "J16",
+      "jobTitle": "مسمى وظيفي غير محدد",
+      "jobTitleRule": "source title blank; explicit placeholder, no role inferred"
+    },
+    {
+      "alias": "J19",
+      "jobTitle": "مسمى وظيفي غير محدد",
+      "jobTitleRule": "source title blank; explicit placeholder, no role inferred"
+    }
+  ]
+}

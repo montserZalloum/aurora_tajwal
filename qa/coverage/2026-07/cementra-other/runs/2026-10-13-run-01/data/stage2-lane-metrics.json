@@ -1,0 +1,23 @@
+{
+  "label": "/Users/montaser/projects/corex-customers/tajwal-qa-work/lanes-cemo/ui/out-d2",
+  "models": "unavailable",
+  "wallMinutes": "unavailable",
+  "shellCommands": 262,
+  "failedCommands": 28,
+  "scriptReruns": 6,
+  "runScriptsCreated": 18,
+  "runScriptFilesInFolder": 0,
+  "runSqlFilesInFolder": 0,
+  "runScriptsEditedAfterCreate": 5,
+  "sharedActionFilesTouched": 3,
+  "sharedActionsUsed": 0,
+  "sharedActionNames": [],
+  "evidence": {
+    "screenshots": 21,
+    "traces": 0,
+    "dataFiles": 31,
+    "total": 52
+  },
+  "businessCases": 15,
+  "commandsPerCase": 17
+}

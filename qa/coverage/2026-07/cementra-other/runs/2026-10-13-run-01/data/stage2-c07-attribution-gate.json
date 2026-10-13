@@ -1,0 +1,1396 @@
+{
+  "database": "tajwal_qa_cemo_202607",
+  "sourceFile": "CEMENTRA-OTHER-2026-07-SYNTHETIC-2p.xlsx",
+  "c07Contracts": {
+    "primary": {
+      "id": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "rateJodPerHour": "2.2500"
+    },
+    "second": {
+      "id": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "rateJodPerHour": "1.2500"
+    }
+  },
+  "routeAttempt": {
+    "queueItemId": "01M4T7362HSKMWF0509TN5Q6X2",
+    "date": "2026-07-03",
+    "route": "T-7 contract-candidate selector → إسناد وإنشاء الحضور",
+    "selectedContract": {
+      "key": "C07:P",
+      "id": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "rateJodPerHour": "2.2500"
+    },
+    "result": "The selected person-day route assigned both same-day pairs to one contract; it cannot split the morning and evening segment across P and S.",
+    "pairReadback": [
+      {
+        "pairId": "01M4T735X6C60H65BMY1PXXBFB",
+        "entryDate": "2026-07-03",
+        "inAt": "2026-07-03 08:00:00",
+        "outAt": "2026-07-03 16:00:00",
+        "durationSeconds": 28800,
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "pairingMethod": "state_machine",
+        "heldByItemId": null,
+        "workCode": "CEMO-P",
+        "attendance": {
+          "id": "01M4T7MMXDK479WT9FK22WZAF3",
+          "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+          "deviceSeconds": 57600,
+          "payableSeconds": 0,
+          "outOfRoster": true
+        },
+        "contractKey": "C07:P",
+        "hourlyRate": "2.2500",
+        "expectedByClock": "C07:P"
+      },
+      {
+        "pairId": "01M4T735X7YSEVNWQF4PTR4ZY6",
+        "entryDate": "2026-07-03",
+        "inAt": "2026-07-03 16:00:00",
+        "outAt": "2026-07-04 00:00:00",
+        "durationSeconds": 28800,
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "pairingMethod": "state_machine",
+        "heldByItemId": null,
+        "workCode": "CEMO-S",
+        "attendance": {
+          "id": "01M4T7MMXDK479WT9FK22WZAF3",
+          "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+          "deviceSeconds": 57600,
+          "payableSeconds": 0,
+          "outOfRoster": true
+        },
+        "contractKey": "C07:P",
+        "hourlyRate": "2.2500",
+        "expectedByClock": "C07:S"
+      }
+    ]
+  },
+  "summary": {
+    "totalSegments": 62,
+    "correctContractSegments": 53,
+    "misattributedSegments": 1,
+    "unattributedSegments": 8,
+    "openAttributionQueueItems": 4
+  },
+  "segments": [
+    {
+      "pairId": "01M4T735X49WHXZWYZ0RRNR0F6",
+      "entryDate": "2026-07-01",
+      "inAt": "2026-07-01 08:00:00",
+      "outAt": "2026-07-01 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T735YT095XSYF1G7B40F8Q",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735X503N59YAFD673DMB8",
+      "entryDate": "2026-07-01",
+      "inAt": "2026-07-01 16:00:00",
+      "outAt": "2026-07-02 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T735ZW43FSC29NE92C2FWF",
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:S",
+      "hourlyRate": "1.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735X5ESSNC72XJM22MYV5",
+      "entryDate": "2026-07-02",
+      "inAt": "2026-07-02 08:00:00",
+      "outAt": "2026-07-02 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T7360V185BXRB1084DGE3G",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735X6HTG4K1G4GK9J0TAG",
+      "entryDate": "2026-07-02",
+      "inAt": "2026-07-02 16:00:00",
+      "outAt": "2026-07-03 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T7361RNHD219W5YEPVYGDT",
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:S",
+      "hourlyRate": "1.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735X6C60H65BMY1PXXBFB",
+      "entryDate": "2026-07-03",
+      "inAt": "2026-07-03 08:00:00",
+      "outAt": "2026-07-03 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T7MMXDK479WT9FK22WZAF3",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 57600,
+        "payableSeconds": 0,
+        "outOfRoster": true
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735X7YSEVNWQF4PTR4ZY6",
+      "entryDate": "2026-07-03",
+      "inAt": "2026-07-03 16:00:00",
+      "outAt": "2026-07-04 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T7MMXDK479WT9FK22WZAF3",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 57600,
+        "payableSeconds": 0,
+        "outOfRoster": true
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735X7MKRCVW3EY1W1NPMM",
+      "entryDate": "2026-07-04",
+      "inAt": "2026-07-04 08:00:00",
+      "outAt": "2026-07-04 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T73635EBGHKQEMWMKKDHTP",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735X83PED83FHM1C2PGMJ",
+      "entryDate": "2026-07-04",
+      "inAt": "2026-07-04 16:00:00",
+      "outAt": "2026-07-05 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T73644CQXBWHKM0GM2HSBV",
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:S",
+      "hourlyRate": "1.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735X86671V5T3K00A0AV4",
+      "entryDate": "2026-07-05",
+      "inAt": "2026-07-05 08:00:00",
+      "outAt": "2026-07-05 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T7365082DA9WP336DQDYKF",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735X8Z9A5A23XAAPPPVRJ",
+      "entryDate": "2026-07-05",
+      "inAt": "2026-07-05 16:00:00",
+      "outAt": "2026-07-06 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T7365V1YEKNVYZA2Q8X48D",
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:S",
+      "hourlyRate": "1.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735X9JSXH487235EBXRAZ",
+      "entryDate": "2026-07-06",
+      "inAt": "2026-07-06 08:00:00",
+      "outAt": "2026-07-06 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T7366QM5ST571FZNXA15VK",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735X95W2T2D9PTCF20SQM",
+      "entryDate": "2026-07-06",
+      "inAt": "2026-07-06 16:00:00",
+      "outAt": "2026-07-07 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T7367Z69R9GK0Y47WRG3X9",
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:S",
+      "hourlyRate": "1.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735XAAREHA49C7P7V9J3Y",
+      "entryDate": "2026-07-07",
+      "inAt": "2026-07-07 08:00:00",
+      "outAt": "2026-07-07 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T73699GMN4BBKD37B15X7G",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735XA9SYBE7TMFKGTNSBB",
+      "entryDate": "2026-07-07",
+      "inAt": "2026-07-07 16:00:00",
+      "outAt": "2026-07-08 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T736AFMZVX3ZXBGKARS90A",
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:S",
+      "hourlyRate": "1.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735XBT9DP9H2DMSRVYF8Q",
+      "entryDate": "2026-07-08",
+      "inAt": "2026-07-08 08:00:00",
+      "outAt": "2026-07-08 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T736BMZGE4T8BGMT4P4AMX",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735XB4VN090CN8KTNFDZZ",
+      "entryDate": "2026-07-08",
+      "inAt": "2026-07-08 16:00:00",
+      "outAt": "2026-07-09 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T736CZCWX1N35E9114XJ59",
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:S",
+      "hourlyRate": "1.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735XCYHWKVKQZ0CET82WB",
+      "entryDate": "2026-07-09",
+      "inAt": "2026-07-09 08:00:00",
+      "outAt": "2026-07-09 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T736E0KNXM92AYFW3VGFWV",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735XC5E3HMQKPNRTN3GBC",
+      "entryDate": "2026-07-09",
+      "inAt": "2026-07-09 16:00:00",
+      "outAt": "2026-07-10 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T736F05TZQP62090VFZ2GT",
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:S",
+      "hourlyRate": "1.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735XCCFG37FV417YFF0XP",
+      "entryDate": "2026-07-10",
+      "inAt": "2026-07-10 08:00:00",
+      "outAt": "2026-07-10 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": null,
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": null,
+      "contractKey": null,
+      "hourlyRate": null,
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735XD8MNGN7HGNR3SVSDJ",
+      "entryDate": "2026-07-10",
+      "inAt": "2026-07-10 16:00:00",
+      "outAt": "2026-07-11 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": null,
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": null,
+      "contractKey": null,
+      "hourlyRate": null,
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735XDK24VRZ81GBVNYAWV",
+      "entryDate": "2026-07-11",
+      "inAt": "2026-07-11 08:00:00",
+      "outAt": "2026-07-11 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T736G7D8K7QDCH998S2B30",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735XEBBHQ3F01PJ97JYJK",
+      "entryDate": "2026-07-11",
+      "inAt": "2026-07-11 16:00:00",
+      "outAt": "2026-07-12 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T736H2FZRT40KAA2WF0TCF",
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:S",
+      "hourlyRate": "1.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735XE8GH5EM633EJW5JAM",
+      "entryDate": "2026-07-12",
+      "inAt": "2026-07-12 08:00:00",
+      "outAt": "2026-07-12 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T736J0G9K96EJN93Z59RK9",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735XFRRK3FH6KKCX5M0JV",
+      "entryDate": "2026-07-12",
+      "inAt": "2026-07-12 16:00:00",
+      "outAt": "2026-07-13 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T736JV0HWEBGYT94DR5ZBS",
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:S",
+      "hourlyRate": "1.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735XF1FKDKZKJW21FH8M1",
+      "entryDate": "2026-07-13",
+      "inAt": "2026-07-13 08:00:00",
+      "outAt": "2026-07-13 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T736KNCSPWYAMXDQAWXC2W",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735XF5T6Z948W2XS8DAAG",
+      "entryDate": "2026-07-13",
+      "inAt": "2026-07-13 16:00:00",
+      "outAt": "2026-07-14 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T736MJ871K0Q2571ZQT3NH",
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:S",
+      "hourlyRate": "1.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735XGD85PFMCCDV56002T",
+      "entryDate": "2026-07-14",
+      "inAt": "2026-07-14 08:00:00",
+      "outAt": "2026-07-14 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T736NDP1GMMV0M06C8MW2N",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735XG0MT585X0PDB8R4B4",
+      "entryDate": "2026-07-14",
+      "inAt": "2026-07-14 16:00:00",
+      "outAt": "2026-07-15 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T736PA6NHYD04BRVVQEBS0",
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:S",
+      "hourlyRate": "1.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735XHACZYM43G8FP7K546",
+      "entryDate": "2026-07-15",
+      "inAt": "2026-07-15 08:00:00",
+      "outAt": "2026-07-15 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T736Q4AXXN64JBNP3HCN0V",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735XHDFZGA9REDC3PV371",
+      "entryDate": "2026-07-15",
+      "inAt": "2026-07-15 16:00:00",
+      "outAt": "2026-07-16 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T736QZWRJBHRSQE55KRZBX",
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:S",
+      "hourlyRate": "1.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735XH27ZX4KTE4A8NXTHK",
+      "entryDate": "2026-07-16",
+      "inAt": "2026-07-16 08:00:00",
+      "outAt": "2026-07-16 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T736RVX13JATYMDFXXKFYG",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735XJBWV71R8W24TA4E1B",
+      "entryDate": "2026-07-16",
+      "inAt": "2026-07-16 16:00:00",
+      "outAt": "2026-07-17 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T736SPCGFZRVAB0PBMJ6PW",
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:S",
+      "hourlyRate": "1.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735XJWWRXBADEQ2MXTMNP",
+      "entryDate": "2026-07-17",
+      "inAt": "2026-07-17 08:00:00",
+      "outAt": "2026-07-17 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": null,
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": null,
+      "contractKey": null,
+      "hourlyRate": null,
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735XKQQ7VS974G76F8ZWJ",
+      "entryDate": "2026-07-17",
+      "inAt": "2026-07-17 16:00:00",
+      "outAt": "2026-07-18 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": null,
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": null,
+      "contractKey": null,
+      "hourlyRate": null,
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735XMG0XZBCYEGSY3XA5H",
+      "entryDate": "2026-07-18",
+      "inAt": "2026-07-18 08:00:00",
+      "outAt": "2026-07-18 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T736TVR4R9X7JMFKVVZTAX",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735XNHS462KAS8V27HGXJ",
+      "entryDate": "2026-07-18",
+      "inAt": "2026-07-18 16:00:00",
+      "outAt": "2026-07-19 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T736VNN5ME1KST5D58NG4C",
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:S",
+      "hourlyRate": "1.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735XNVXTZQ6ZPS3W02NVN",
+      "entryDate": "2026-07-19",
+      "inAt": "2026-07-19 08:00:00",
+      "outAt": "2026-07-19 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T736WHXQ8EA1HNSAYFEK87",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735XPHGS0Z8S7WM30Y7ZW",
+      "entryDate": "2026-07-19",
+      "inAt": "2026-07-19 16:00:00",
+      "outAt": "2026-07-20 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T736XEQD8FE84JPC4G11TK",
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:S",
+      "hourlyRate": "1.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735XPYMJ5CMCJNSKQS1MY",
+      "entryDate": "2026-07-20",
+      "inAt": "2026-07-20 08:00:00",
+      "outAt": "2026-07-20 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T736Y9CRK79DF8VWSJ1RG0",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735XP33QJAD2SAW68SK9S",
+      "entryDate": "2026-07-20",
+      "inAt": "2026-07-20 16:00:00",
+      "outAt": "2026-07-21 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T736Z42JQR9N93NK02BSYH",
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:S",
+      "hourlyRate": "1.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735XQPRTJMMCCH4RJ4XXG",
+      "entryDate": "2026-07-21",
+      "inAt": "2026-07-21 08:00:00",
+      "outAt": "2026-07-21 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T736ZXYHKT96AEV4BSCZER",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735XQ7VBCG0A6SSQAX0NB",
+      "entryDate": "2026-07-21",
+      "inAt": "2026-07-21 16:00:00",
+      "outAt": "2026-07-22 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T73711F2C48D2WDYV91J7H",
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:S",
+      "hourlyRate": "1.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735XRDTGD3N4CADK65PA0",
+      "entryDate": "2026-07-22",
+      "inAt": "2026-07-22 08:00:00",
+      "outAt": "2026-07-22 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T7371WFMAH1J9G81NNFPXJ",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735XR48KEE46WQ27916WV",
+      "entryDate": "2026-07-22",
+      "inAt": "2026-07-22 16:00:00",
+      "outAt": "2026-07-23 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T7372Q8JZK233HD9G7Y5F6",
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:S",
+      "hourlyRate": "1.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735XS62EZKK4M0SJ4B0JH",
+      "entryDate": "2026-07-23",
+      "inAt": "2026-07-23 08:00:00",
+      "outAt": "2026-07-23 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T7373JC0RCQT7B52Z6NQKG",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735XSBWWMCZXPEA5C8F7X",
+      "entryDate": "2026-07-23",
+      "inAt": "2026-07-23 16:00:00",
+      "outAt": "2026-07-24 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T7374FYP5EX2FSPNG0C085",
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:S",
+      "hourlyRate": "1.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735XT2CF2JCS8R96NPY1D",
+      "entryDate": "2026-07-24",
+      "inAt": "2026-07-24 08:00:00",
+      "outAt": "2026-07-24 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": null,
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": null,
+      "contractKey": null,
+      "hourlyRate": null,
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735XTG5YX8JT023WMQ0V8",
+      "entryDate": "2026-07-24",
+      "inAt": "2026-07-24 16:00:00",
+      "outAt": "2026-07-25 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": null,
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": null,
+      "contractKey": null,
+      "hourlyRate": null,
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735XTN0VRW10FQ3EGJBYX",
+      "entryDate": "2026-07-25",
+      "inAt": "2026-07-25 08:00:00",
+      "outAt": "2026-07-25 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T7375J25QPYKAZ3RQS0YXA",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735XVH000RZDDK2F8AG6F",
+      "entryDate": "2026-07-25",
+      "inAt": "2026-07-25 16:00:00",
+      "outAt": "2026-07-26 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T7376FP5DHW01ERYXJWW0F",
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:S",
+      "hourlyRate": "1.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735XVWQ40S99W85RYCHWF",
+      "entryDate": "2026-07-26",
+      "inAt": "2026-07-26 08:00:00",
+      "outAt": "2026-07-26 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T73778AG7MMBT38S8CRDES",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735XWZSP24FV53R5NV24A",
+      "entryDate": "2026-07-26",
+      "inAt": "2026-07-26 16:00:00",
+      "outAt": "2026-07-27 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T73785NJWC51E21MBEC6GB",
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:S",
+      "hourlyRate": "1.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735XWPYV9X0HJ7YDHCGJ3",
+      "entryDate": "2026-07-27",
+      "inAt": "2026-07-27 08:00:00",
+      "outAt": "2026-07-27 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T73791F6MQYY0PQTEGEZCT",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735XXS7S3DFP7V4MT7A6S",
+      "entryDate": "2026-07-27",
+      "inAt": "2026-07-27 16:00:00",
+      "outAt": "2026-07-28 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T7379W5SS7XW0F6SX9RSK3",
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:S",
+      "hourlyRate": "1.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735XX8K9D8KE2AX3CB5KQ",
+      "entryDate": "2026-07-28",
+      "inAt": "2026-07-28 08:00:00",
+      "outAt": "2026-07-28 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T737ARR8G484EM3A511570",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735XXHEBT2TC8NJGZZMEF",
+      "entryDate": "2026-07-28",
+      "inAt": "2026-07-28 16:00:00",
+      "outAt": "2026-07-29 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T737BPKNAVRQA58WJFA6A4",
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:S",
+      "hourlyRate": "1.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735XY9GN7Z8ZEC8K88YVJ",
+      "entryDate": "2026-07-29",
+      "inAt": "2026-07-29 08:00:00",
+      "outAt": "2026-07-29 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T737CJ5M6BN6899T9RHS32",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735XY34QXDGEWNJPC7VFC",
+      "entryDate": "2026-07-29",
+      "inAt": "2026-07-29 16:00:00",
+      "outAt": "2026-07-30 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T737DD1D99A4KYCQAGJ082",
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:S",
+      "hourlyRate": "1.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735XZ7R7WCN70Z3CSK59K",
+      "entryDate": "2026-07-30",
+      "inAt": "2026-07-30 08:00:00",
+      "outAt": "2026-07-30 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": {
+        "id": "01M4T737E82M3KE1WWQH2SRVVH",
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:P",
+      "hourlyRate": "2.2500",
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735XZ1MA8NZR9CHB0J7J5",
+      "entryDate": "2026-07-30",
+      "inAt": "2026-07-30 16:00:00",
+      "outAt": "2026-07-31 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": {
+        "id": "01M4T737F3XK0B3NKMA0TB0TH0",
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "deviceSeconds": 28800,
+        "payableSeconds": 28800,
+        "outOfRoster": false
+      },
+      "contractKey": "C07:S",
+      "hourlyRate": "1.2500",
+      "expectedByClock": "C07:S"
+    },
+    {
+      "pairId": "01M4T735XZTCKTXC2V9J4NXANN",
+      "entryDate": "2026-07-31",
+      "inAt": "2026-07-31 08:00:00",
+      "outAt": "2026-07-31 16:00:00",
+      "durationSeconds": 28800,
+      "contractId": null,
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-P",
+      "attendance": null,
+      "contractKey": null,
+      "hourlyRate": null,
+      "expectedByClock": "C07:P"
+    },
+    {
+      "pairId": "01M4T735Y0E4R77QXXZCZNM6ZM",
+      "entryDate": "2026-07-31",
+      "inAt": "2026-07-31 16:00:00",
+      "outAt": "2026-08-01 00:00:00",
+      "durationSeconds": 28800,
+      "contractId": null,
+      "pairingMethod": "state_machine",
+      "heldByItemId": null,
+      "workCode": "CEMO-S",
+      "attendance": null,
+      "contractKey": null,
+      "hourlyRate": null,
+      "expectedByClock": "C07:S"
+    }
+  ],
+  "attributionQueueReadback": [
+    {
+      "id": "01M4T7362HSKMWF0509TN5Q6X2",
+      "kind": "attribution_ambiguous",
+      "status": "resolved",
+      "date": "2026-07-03",
+      "resolutionKind": "assigned_contract",
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "candidateIds": [
+        "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "01M4T1MMTRCHRMN5Z5C103ACE6"
+      ]
+    },
+    {
+      "id": "01M4T736FP6NFGN046RBBMDBS5",
+      "kind": "attribution_ambiguous",
+      "status": "open",
+      "date": "2026-07-10",
+      "resolutionKind": null,
+      "contractId": null,
+      "candidateIds": [
+        "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "01M4T1MMTRCHRMN5Z5C103ACE6"
+      ]
+    },
+    {
+      "id": "01M4T736TCBM4JF5PYHZRSDZHS",
+      "kind": "attribution_ambiguous",
+      "status": "open",
+      "date": "2026-07-17",
+      "resolutionKind": null,
+      "contractId": null,
+      "candidateIds": [
+        "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "01M4T1MMTRCHRMN5Z5C103ACE6"
+      ]
+    },
+    {
+      "id": "01M4T73754783JRJ7R7395NBN8",
+      "kind": "attribution_ambiguous",
+      "status": "open",
+      "date": "2026-07-24",
+      "resolutionKind": null,
+      "contractId": null,
+      "candidateIds": [
+        "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "01M4T1MMTRCHRMN5Z5C103ACE6"
+      ]
+    },
+    {
+      "id": "01M4T737FXNZ65FBMY94NSY2SK",
+      "kind": "attribution_ambiguous",
+      "status": "open",
+      "date": "2026-07-31",
+      "resolutionKind": null,
+      "contractId": null,
+      "candidateIds": [
+        "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "01M4T1MMTRCHRMN5Z5C103ACE6"
+      ]
+    }
+  ],
+  "classification": "product",
+  "cause": "attribution_ambiguous is keyed to person-day; the named candidate assignment applies one contract to every current unattributed pair on that date. C07 has both P and S Friday pairs, so the path puts the evening S pair on P. Four other Friday dates remain open for the same reason."
+}
