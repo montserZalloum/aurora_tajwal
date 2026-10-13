@@ -37,6 +37,18 @@ month from its workbook. Record every gap so the owner can fix it. You never fix
 - **Isolated stack:** a new `tajwal_qa_<client>_<yyyymm>` database from the guarded template, its own API and
   app ports (not 3000/3200/5173/5273 or any port in use), `QA_EXPECTED_DB` set. Never `tajwal_dev` or `tajwal_fresh`.
 
+## Scoped QA account setup (G-29)
+
+After the run's client/site/department exist, follow **QA accounts and data scopes**
+in `tools/e2e/README.md`: save their persisted IDs in `qa-org.json`, export
+`QA_SEED_PASSWORD` with the isolated `DATABASE_URL` and `QA_EXPECTED_DB`, then run
+`pnpm -C api db:seed:qa /absolute/path/to/run/qa-org.json`. Use the resulting
+`QA-<run>-HR`, `-PAYROLL`, `-SUPERVISOR` and `-CLIENT` logins for coverage actions.
+Record the scopes in setup evidence. This replaces granting scopes by hand in A-13;
+it never reseeds p0 or the business cohort. Never reseed the owner's `tajwal_fresh`.
+Use a second prefix/client for an outside-client witness. HR and payroll are central-office personas scoped
+to the selected legal entity; their outside-scope witness is another legal entity.
+
 ## Lessons from Phosphate (apply them)
 
 - Create the client approval chain **before** signing daily sheets.

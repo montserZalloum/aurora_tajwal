@@ -322,7 +322,7 @@ async function waitForPunchesRequest(date: string): Promise<void> {
   )
 }
 
-function mount() {
+function mount(entry = T6.path) {
   // PD-286: the wired toolbar's catalogue, served BEFORE render — `serve` unshifts, so
   // these land AHEAD of the routes a test registered before calling mount().
   serve('GET', /^\/api\/persons(\?|$)/, { body: { rows: [NAJEH_PERSON_ROW], total_row_count: 1, totals: {} } })
@@ -330,7 +330,7 @@ function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[T6.path]}>
+      <MemoryRouter initialEntries={[entry]}>
         <T06PunchInspector screen={T6} />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -1620,5 +1620,19 @@ describe('PD-673 §14 — «استبدال الزوج» supersedes a wrong AUTOM
     // The panel still READS — hiding a conflict from the person who must escalate it is not
     // the fix; the absence of the ACT is.
     expect(screen.getByTestId('t6-conflict-panel').textContent).toContain('لا تملك صلاحية حسم التعارضات')
+  })
+})
+
+
+describe('G-16 person/day handoff', () => {
+  it('requests the linked person and day instead of the first catalogue person or remembered day', async () => {
+    serve('GET', PUNCHES_PATH, () => ({ body: najehResponse() }))
+    mount(`${T6.path}?person_id=LINKED-PERSON&date=2026-09-18`)
+    await waitFor(() => expect(callsTo('GET', PUNCHES_PATH).some((call) => {
+      const url = new URL(call.url, 'http://localhost')
+      return url.searchParams.get('person') === 'LINKED-PERSON' && url.searchParams.get('date') === '2026-09-18'
+    })).toBe(true))
+    expect(dateInput().value).toBe('2026-09-18')
+    expect((screen.getByTestId('t6-person') as HTMLSelectElement).value).toBe('LINKED-PERSON')
   })
 })

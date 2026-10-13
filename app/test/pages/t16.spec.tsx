@@ -760,7 +760,7 @@ describe('T-16 attendance approval inbox', () => {
   })
 
   it('pre-checks «ينتهي في اليوم التالي» on a 24-hour day and sends the equal clocks with it', async () => {
-    const mock = installMock({ detailPatch: { can_edit_returned: true, workers: [workerWith(FULL_DAY_SEGMENTS)] } })
+    const mock = installMock({ detailPatch: { can_edit_returned: true, workers: [workerWith(FULL_DAY_SEGMENTS.map((segment) => ({ ...segment, origin: 'supervisor_typed' })))] } })
     mount()
     await openReturnedSheet()
 
@@ -839,5 +839,33 @@ describe('T-16 attendance approval inbox', () => {
     expect(screen.queryByTestId(TESTIDS.t16.editWorker)).toBeNull()
     expect(screen.queryByTestId(TESTIDS.t16.editDialog)).toBeNull()
     expect(mock.validationFailures).toEqual([])
+  })
+})
+
+describe('G-16 device-only returned attendance', () => {
+  it.each([
+    { origin: 'device', canManagePunches: true },
+    { origin: 'device', canManagePunches: false },
+    { origin: 'device_repaired', canManagePunches: true },
+    { origin: 'device_repaired', canManagePunches: false },
+  ] as const)('explains $origin attendance; punch permission=$canManagePunches', async ({ origin, canManagePunches }) => {
+    const permissions = [...me.permissions, ...(canManagePunches ? ['attendance.punch.manage'] : [])]
+    const mock = installMock({ permissions, detailPatch: { can_edit_returned: true, workers: [workerWith(FULL_DAY_SEGMENTS.map((segment) => ({ ...segment, origin })))] } })
+    mount()
+    await openReturnedSheet()
+
+    expect(screen.queryByTestId(TESTIDS.t16.editWorker)).toBeNull()
+    expect(screen.queryByTestId(TESTIDS.t16.editDialog)).toBeNull()
+    const guidance = screen.getByTestId(TESTIDS.t16.deviceGuidance)
+    expect(guidance.textContent).toContain('فاحص البصمات')
+    expect(guidance.textContent).not.toMatch(/T-6|T-16|DeviceSegmentExists/)
+    const link = within(guidance).queryByRole('link')
+    if (canManagePunches) {
+      expect(link?.getAttribute('href')).toBe(`/attendance/punch-inspector?person_id=${IDS.person}&date=${DATE}`)
+    } else {
+      expect(link).toBeNull()
+      expect(guidance.textContent).toContain('مشرف الموقع')
+    }
+    expect(mock.calls.some((call) => call.method === 'PUT')).toBe(false)
   })
 })

@@ -82,3 +82,59 @@ Set `QA_EXPECTED_DB` or `TAJWAL_E2E_EXPECTED_DB`; it must match the configured P
 - `step`, `ammanTimestamp`, `sanitizeTraceArchive`
 - `readonlyQuery`, `snapshotDb`
 - `HarnessError`, `ProductError`
+
+
+## QA accounts and data scopes (G-29)
+
+The p0 bootstrap creates the permission catalog and reference accounts; it has no
+client/site/department estate to scope those accounts to. It is not a coverage setup.
+Do **not** reseed `tajwal_fresh` (the owner's p0-only database), or run the full
+business seed against a coverage cohort. Leave existing `U-*` and real users alone.
+
+After creating the run's client, site and department with the business actions,
+write `qa-org.json` in the run folder using the **persisted IDs** (no name matching):
+
+```json
+{
+  "legalEntityId": "<entity ID>",
+  "clientId": "<client ID>",
+  "siteId": "<site ID>",
+  "departmentId": "<department ID>",
+  "prefix": "QA-RUN01"
+}
+```
+
+With the isolated stack's `DATABASE_URL`, `QA_EXPECTED_DB=tajwal_qa_<run>` and
+`QA_SEED_PASSWORD` exported, run from the worktree root:
+
+```sh
+pnpm -C api db:seed:qa /absolute/path/to/run/qa-org.json
+```
+
+This account-only layer never invokes `seedThrough`/`seedAll`. It validates the
+organization hierarchy and the connected database before writing. It refuses
+non-QA databases and collisions with accounts it did not create. A rerun withdraws
+old grants on these synthetic accounts and applies exactly the declared scope;
+IDs stay stable and unrelated users, roles, role permissions and business data
+are untouched. The password stays in the environment. Use another `QA-<key>`
+prefix for a second independently scoped cohort.
+
+| Login suffix | Role from the existing permission matrix | Data scope |
+| --- | --- | --- |
+| `-HR` | `hr` | Selected legal entity (central HR; T-2 and E-2) |
+| `-PAYROLL` | `payroll_accountant` | Selected legal entity; P-2 run reads are entity-wide |
+| `-SUPERVISOR` | `site_supervisor` | Legal entity + selected department (writes and E-2) |
+| `-CLIENT` | `external_client_rep` | Selected client only, with an external verification link |
+
+For example, prefix `QA-RUN01` creates `QA-RUN01-HR`, `QA-RUN01-PAYROLL`,
+`QA-RUN01-SUPERVISOR` and `QA-RUN01-CLIENT`. These logins replace hand-granting
+scopes in A-13 for routine coverage setup. HR and payroll's outside-scope witnesses must
+be a **different legal entity**. Current P-2 authorization scopes runs at
+that level, and T-2 permits entity-wide reads for an entity grant; do not claim a site restriction that the API does not implement.
+The supervisor’s attendance writes and E-2 visibility are department-scoped;
+current T-2/T-6 reads use the entity grant. The seed preserves that existing
+authorization behavior. HR's normal role can read attendance and employee data but cannot capture T-2
+attendance or repair device evidence; use the supervisor persona for those acts.
+
+Regression proof: `api/test/seed/qa-user-scopes.spec.ts` drives the real E-2,
+P-2 and C-1 HTTP surfaces, including refused/hidden outside-scope witnesses.

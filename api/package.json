@@ -18,6 +18,7 @@
     "db:migrate": "tsx src/platform/db/migrate.cli.ts",
     "db:reset": "tsx src/platform/db/reset.cli.ts",
     "db:seed": "tsx db/seed/index.ts",
+    "db:seed:qa": "tsx db/seed/qa/index.ts",
     "report:contract-shape": "tsx db/report-contract-shape-violations.ts"
   },
   "dependencies": {
