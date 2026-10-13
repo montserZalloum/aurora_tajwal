@@ -11,12 +11,13 @@ import { useUpdateStation } from '../../../api/workflow'
 import { TESTIDS } from '../../../testids'
 import { Callout } from '../../../ui/Card'
 import { Button } from '../../../ui/Button'
-import { Field, Input, Select } from '../../../ui/Field'
+import { Field, Input, Select, Textarea } from '../../../ui/Field'
 import { Modal } from '../../../ui/Modal'
 import { SearchSelect } from '../../../ui/SearchSelect'
 import type { ApprovalChainPreviewInput, ApprovalChainWithStations, CreateApprovalChainInput, StationKind, UpdateApprovalChainInput } from '@tajwal/contracts'
 import { businessToday } from '../../../lib/business-date'
 import { fmtDate } from '../../../lib/format'
+import { reasonGiven } from '../../../lib/reason-text'
 import { fieldErrorsOf } from '../../../lib/api-errors'
 import type { ApiError } from '../../../api/client'
 import { departmentsGovernedBy, routeDestinations, stationDrafts, type ScopeRef, type StationDraft } from './model'
@@ -69,6 +70,7 @@ export function ChainEditor({ state, canUpdate, onClose, onSaved }: {
   const [scope, setScope] = useState<ScopeRef | null>(state.mode === 'create' ? state.scope : null)
   const [nameAr, setNameAr] = useState(state.mode === 'create' ? defaultChainName(state.scope) : state.chain.name_ar)
   const [validFrom, setValidFrom] = useState(businessToday())
+  const [reason, setReason] = useState('')
   const [stations, setStations] = useState<StationDraft[]>(() => {
     if (state.mode === 'create') return state.prefill ?? initialStations()
     return stationDrafts(state.chain, true)
@@ -132,7 +134,12 @@ export function ChainEditor({ state, canUpdate, onClose, onSaved }: {
       escalates_to_role_id: station.escalates_to_role_id,
     }))
     if (state.mode === 'fork') {
-      const body: UpdateApprovalChainInput = { valid_from: validFrom, stations: cleanStations }
+      if (!reasonGiven(reason) || reason.trim().length > 1000) return
+      const body: UpdateApprovalChainInput = {
+        valid_from: validFrom,
+        reason: reason.trim(),
+        stations: cleanStations.map((station, index) => ({ ...station, source_station_id: stations[index]?.existingStationId })),
+      }
       fork.mutate({ id: state.chain.id, body }, { onSuccess: onSaved, onError: setSaveError })
       return
     }
@@ -179,7 +186,7 @@ export function ChainEditor({ state, canUpdate, onClose, onSaved }: {
   }
 
   const title = mode === 'live' ? 'تعديل خصائص المحطات الحالية' : mode === 'fork' ? 'إنشاء إصدار جديد' : scope?.kind === 'client' || !scope ? 'إنشاء سلسلة اعتماد' : 'إنشاء سلسلة خاصة'
-  const canSave = canUpdate && !saving && stations.length >= 2 && stations.every((station) => station.role_id) && (state.mode !== 'create' || (Boolean(scope) && nameAr.trim() !== ''))
+  const canSave = canUpdate && !saving && stations.length >= 2 && stations.every((station) => station.role_id) && (mode !== 'fork' || (reasonGiven(reason) && reason.trim().length <= 1000)) && (state.mode !== 'create' || (Boolean(scope) && nameAr.trim() !== ''))
 
   return (
     <Modal
@@ -221,6 +228,12 @@ export function ChainEditor({ state, canUpdate, onClose, onSaved }: {
           </Field>
         )}
       </div>
+
+      {mode === 'fork' && (
+        <Field label="سبب إنشاء الإصدار الجديد" required hint="يظهر في سجل التدقيق مع المحطات السابقة والجديدة وتاريخ السريان." error={errors.reason} className="mt-3">
+          <Textarea data-testid={TESTIDS.a14.reason} aria-label="سبب إنشاء الإصدار الجديد" maxLength={1000} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="مثال: تغيير مسؤوليات الاعتماد لدى العميل" />
+        </Field>
+      )}
 
       {saveError && (
         <Callout tone="red" title="تعذّر حفظ إصدار السلسلة" icon={<AlertTriangle className="w-4 h-4" />}>
@@ -305,4 +318,3 @@ export function ChainEditor({ state, canUpdate, onClose, onSaved }: {
     </Modal>
   )
 }
-

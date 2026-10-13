@@ -136,16 +136,19 @@ export async function editStationInPlace(
 
 export async function forkWithChange(
   page: ActionPage,
-  input: { client: string; station: string; valid_from: string; change: StationChange; sourceValidFrom?: string },
+  input: { client: string; station: string; valid_from: string; reason: string; change: StationChange; sourceValidFrom?: string },
   opts: ActionOptions = {},
 ) {
   return onScreen(page, 'A-14', 'forkWithChange', opts, async () => {
+    if (input.reason.trim().length < 3 || input.reason.trim().length > 1000) throw new HarnessError('CONFIGURATION', 'A chain version requires a reason of 3–1000 characters.')
     await selectClient(page, input.client)
     await selectVersion(page, input.sourceValidFrom)
     await page.getByTestId('a14-fork').click()
     const dialog = page.getByTestId('dialog-a14-chain')
     await dialog.waitFor({ state: 'visible' })
     await dialog.getByTestId('a14-valid-from').fill(input.valid_from)
+    const reason = dialog.getByTestId('a14-reason')
+    await (await reason.count() ? reason : dialog.getByRole('textbox', { name: 'سبب إنشاء الإصدار الجديد', exact: true })).fill(input.reason)
     await applyChange(await stationRow(dialog, input.station), input.change)
     return clickAndWaitForApi(dialog.getByTestId('a14-save'), {
       page,
@@ -158,10 +161,15 @@ export async function forkWithChange(
 export async function readClientsWithoutChain(page: ActionPage, _input: object = {}, opts: ActionOptions = {}) {
   return onScreen(page, 'A-14', 'readClientsWithoutChain', opts, async () => {
     await page.waitForLoadState('networkidle')
-    const rows = await page.getByTestId('a14-coverage-row').evaluateAll((items) => items.map((row) => ({
-      key: row.getAttribute('data-row-key') ?? '',
-      text: (row as HTMLElement).innerText.replace(/\s+/g, ' ').trim(),
-    })))
+    const rows = await page.getByTestId('a14-coverage-row').evaluateAll((items) => items.map((row) => {
+      const group = row.closest('[data-testid="a14-coverage-group"]')
+      const client = group?.querySelector('h3')?.textContent?.trim() ?? ''
+      return {
+        key: row.getAttribute('data-row-key') ?? '',
+        client,
+        text: [client, (row as HTMLElement).innerText].filter(Boolean).join(' — ').replace(/\s+/g, ' ').trim(),
+      }
+    }))
     return { rows, count: rows.length }
   })
 }

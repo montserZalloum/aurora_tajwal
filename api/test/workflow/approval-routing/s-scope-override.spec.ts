@@ -486,7 +486,7 @@ describe('S · department and site chain overrides (PD-720)', () => {
     const { rows: stationRows } = await ownerPool().query('SELECT 1 FROM approval_station WHERE chain_id = $1', [unused.id])
     expect(stationRows).toHaveLength(2)
     const { rows: archiveAudit } = await ownerPool().query<{ action: string }>(
-      `SELECT action FROM audit_event WHERE entity_type = 'approval_chain' AND entity_id = $1`,
+      `SELECT action FROM audit_event WHERE entity_type = 'approval_chain' AND entity_id = $1 AND action = 'archive'`,
       [unused.id],
     )
     expect(archiveAudit).toEqual([{ action: 'archive' }])

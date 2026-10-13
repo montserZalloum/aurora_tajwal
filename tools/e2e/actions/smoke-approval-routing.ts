@@ -323,6 +323,7 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
         client,
         station: stations[1]!.role,
         valid_from: '2026-12-01',
+        reason: 'اختبار تعديل ضوابط سلسلة الاعتماد',
         change: { required: true },
       }, { config })
       if (forked.status < 200 || forked.status >= 300) throw new Error('A-14 chain fork failed')

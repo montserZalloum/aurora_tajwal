@@ -172,3 +172,11 @@ Delta 2 metrics were read from `SMOKE-d2-out/events.jsonl`; relay model and wall
 | codes-L9 (`lanes-codes/L9-e2e`) | new; shared actions through the smoke registry | gpt-6-luna / max (orchestrator: new actions A-16/B-3/T-10/T-11 + product-vs-harness calls) | 99 min | 676 | 105 | 0 (+0) | 0 | 25 action files touched (metric reads 0: cases ran via `actions:smoke --only`) | 59 / 1 / 14 | 19 | 36 | 0 harness filed; 2 product (A-2 nameless refusal — fixed c3a740dc; A-4 all-grades clone 500 — pre-existing on main); 1 environment (full smoke needs C1 alias / `*att*` DB name) |
 
 Cmds/case 36 is high for a 19-case lane: most cases needed a NEW action first (one-time cost); the next run on these screens should reuse them. The A-7 tier locator was repaired in the shared action after repeated hangs.
+
+### Lane gx-chain — G-57 audit control, 13 Oct 2026
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (shots/traces/data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| gx-chain | interactive implementation + shared A-14 smoke | unavailable | smoke 10.1 s; total unavailable | unavailable | unavailable | 3 (+1) | 0 | 5 A-14 actions via smoke; final read reuses openClientChain | 2 / 1 / 1, plus SQL audit read-back and red/green logs | 1 browser control-change journey; 43 API + 21 UI specs | unavailable | Product G-57 reproduced red and fixed. Harness: missing preparer grant in regression setup, grouped coverage client heading, missing final JSON folder; repaired. Environment: seed-data build and inherited POSTGRES_DB; repaired. |
+
+`lane-metrics.mjs --lane lanes-gx/chain --run lanes-gx/chain/ui --cases 1 --json` was attempted; interactive execution has no relay `events.jsonl`/`result.json`, so event-derived command counts and total wall time are unavailable. No event totals were fabricated. Three scripts are a minimal reference seed setup, guarded SQL runner, and an action-only final verification; the browser journey uses the shared smoke registry. Evidence and limitations are in `lanes-gx/chain/REPORT.md`.

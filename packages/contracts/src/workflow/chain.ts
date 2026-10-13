@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { dateString, id, nameAr } from '../common.js'
+import { dateString, id, nameAr, reasonText } from '../common.js'
 import { pageQuerySchema } from '../pagination.js'
 import { instantString, queueKind } from '../attendance/enums.js'
 import { chainScopeKind, stationGate, stationKind } from './enums.js'
@@ -154,7 +154,11 @@ export type EndApprovalChainInput = z.infer<typeof endApprovalChainSchema>
  */
 export const updateApprovalChainSchema = z.strictObject({
   valid_from: dateString,
-  stations: z.array(newStationInputSchema).min(2),
+  reason: z.string().trim().pipe(reasonText),
+  stations: z.array(newStationInputSchema.extend({
+    /** Optional predecessor identity for an exact audit diff, never reused as the new row id. */
+    source_station_id: id.optional(),
+  })).min(2),
 })
 export type UpdateApprovalChainInput = z.infer<typeof updateApprovalChainSchema>
 

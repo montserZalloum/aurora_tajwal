@@ -357,6 +357,7 @@ describe('C · dated client chain configuration and resolution', () => {
 
     const forked = await createChainService().fork(predecessor.chainId, {
       valid_from: '2026-10-01',
+      reason: 'تغيير ضوابط الاعتماد للاختبار',
       stations: [
         {
           sequence: 1, role_id: predecessor.stations[0]!.roleId, station_kind: 'preparer', required: true,
@@ -422,6 +423,7 @@ describe('C · dated client chain configuration and resolution', () => {
 
     const forked = await createChainService().fork(world.chain.chainId, {
       valid_from: '2026-10-01',
+      reason: 'تغيير دور المحطة للاختبار',
       stations: [
         {
           sequence: 1,
