@@ -1,6 +1,7 @@
+import { randomUUID } from 'node:crypto'
 import { clickAndWaitForApi } from '../act.js'
 import { HarnessError, ProductError } from '../errors.js'
-import { businessRow, onScreen, readTable } from './_ui.js'
+import { businessRow, onScreen, readTable, withEvidence } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
 import type { Locator } from 'playwright-core'
 
@@ -49,6 +50,137 @@ export async function runPayroll(page: ActionPage, input: PayrollScope & { stage
     const id = String(response.json.run_id ?? response.json.id ?? '')
     await page.waitForFunction(() => /مكتمل|محجوب|فشل|مجمَّد/.test(document.querySelector('[data-testid="p2-run-status"]')?.textContent ?? ''), undefined, { timeout: 300_000 })
     return { id, sequence: response.json.sequence, status: await page.getByTestId('p2-run-status').innerText(), halts: await readBlockers(page, {}, { ...opts, evidence: 'none' }), response: response.json }
+  })
+}
+
+export interface ConcurrentPayrollAttempt {
+  httpStatus: number
+  errorCode: string | null
+  retryable: boolean
+  runId: string | null
+  sequence: number | null
+  runStatus: string | null
+  terminal: boolean
+  readStatus: number | null
+}
+
+/**
+ * G-27 API-only probe: send exactly two simultaneous starts from this authenticated
+ * owner session, with distinct idempotency keys. It never retries either POST; successful
+ * starts are read by id until terminal so a halted run remains visible as halted.
+ */
+export async function probeDirectConcurrentStarts(
+  page: ActionPage,
+  input: PayrollScope & { versionKind: 'audit' | 'post_audit' | 'payment'; pollTimeoutMs?: number },
+  opts: ActionOptions = {},
+) {
+  return withEvidence(page, opts, {
+    name: 'probeDirectConcurrentStarts',
+    screen: 'P-2',
+    expected: 'two same-owner API starts use distinct idempotency keys and return separate run outcomes',
+  }, async () => {
+    const pollTimeoutMs = input.pollTimeoutMs ?? 120_000
+    if (!Number.isSafeInteger(pollTimeoutMs) || pollTimeoutMs < 1_000 || pollTimeoutMs > 300_000) {
+      throw new HarnessError('CONFIGURATION', 'P-2 concurrent-start poll timeout must be between 1000 and 300000 ms.')
+    }
+    const selected = await selectPeriod(page, input, { ...opts, evidence: 'none' })
+    const [departmentId, selectedMonth] = selected.value.split('|')
+    if (!departmentId || selectedMonth !== input.month || !/^[A-Za-z0-9_-]+$/.test(departmentId)) {
+      throw new HarnessError('AUTOMATION', 'P-2 did not resolve the selected department/month to a usable API scope.')
+    }
+
+    const idempotencyKeys: [string, string] = [randomUUID(), randomUUID()]
+    const body = { department_id: departmentId, year_month: input.month, version_kind: input.versionKind }
+    const requestBase = new URL(page.url()).origin
+    const request = page.request
+    const attempts = await Promise.all(idempotencyKeys.map(async (key) => {
+      let status = 0
+      let responseBody: Record<string, unknown> = { code: 'NetworkError', retryable: true }
+      try {
+        const response = await request.post(`${requestBase}/api/payroll/runs`, {
+          data: body,
+          headers: { 'Idempotency-Key': key },
+          timeout: opts.config?.timeoutMs ?? 30_000,
+        })
+        status = response.status()
+        const json: unknown = await response.json().catch(() => ({}))
+        responseBody = json && typeof json === 'object' ? json as Record<string, unknown> : {}
+      } catch {
+        // A transport failure remains an explicit failed attempt; the probe never retries.
+      }
+      const error = responseBody.error && typeof responseBody.error === 'object'
+        ? responseBody.error as Record<string, unknown>
+        : {}
+      const runId = typeof responseBody.run_id === 'string' ? responseBody.run_id : null
+        const accepted = status >= 200 && status < 300
+        let sequence: number | null = null
+        let runStatus: string | null = null
+        let terminal = false
+        let readStatus: number | null = null
+
+        if (accepted && runId) {
+          const deadline = Date.now() + pollTimeoutMs
+          do {
+            let payload: Record<string, unknown> = {}
+            try {
+              const read = await request.get(`${requestBase}/api/payroll/runs/${encodeURIComponent(runId)}`, {
+                timeout: opts.config?.timeoutMs ?? 30_000,
+              })
+              readStatus = read.status()
+              const json: unknown = await read.json().catch(() => ({}))
+              payload = json && typeof json === 'object' ? json as Record<string, unknown> : {}
+              if (!read.ok()) break
+            } catch {
+              readStatus = 0
+              break
+            }
+            const run = payload.run && typeof payload.run === 'object'
+              ? payload.run as Record<string, unknown>
+              : {}
+            const rawSequence = run.sequence
+            sequence = typeof rawSequence === 'number' && Number.isSafeInteger(rawSequence)
+              ? rawSequence
+              : typeof rawSequence === 'string' && Number.isSafeInteger(Number(rawSequence))
+                ? Number(rawSequence)
+                : null
+            runStatus = typeof run.status === 'string' ? run.status : null
+            terminal = runStatus === 'halted' || runStatus === 'completed' || runStatus === 'failed' || runStatus === 'frozen'
+            if (terminal || Date.now() >= deadline) break
+            await new Promise((resolve) => setTimeout(resolve, 250))
+          } while (Date.now() < deadline)
+        }
+
+        const code = typeof responseBody.code === 'string' ? responseBody.code : typeof error.code === 'string' ? error.code : null
+        return {
+          httpStatus: status,
+          errorCode: code,
+          retryable: status === 503 || responseBody.retryable === true || error.retryable === true,
+          runId,
+          sequence,
+          runStatus,
+          terminal,
+          readStatus,
+        }
+    }))
+
+    if (attempts.length !== 2) throw new HarnessError('AUTOMATION', 'P-2 concurrent-start probe did not return both API attempts.')
+    if (attempts.some((attempt) => attempt.httpStatus >= 200 && attempt.httpStatus < 300 && !attempt.runId)) {
+      throw new HarnessError('AUTOMATION', 'A successful P-2 start response did not include its run id.')
+    }
+    const started = attempts.filter((attempt) => attempt.runId !== null)
+    const sequences = started.map((attempt) => attempt.sequence).filter((sequence): sequence is number => sequence !== null)
+    const uniqueSequences = new Set(sequences)
+    const outcome = started.length === 2
+      ? sequences.length === 2 && uniqueSequences.size === 2 ? 'two-distinct-sequences' : 'two-starts-sequence-unresolved-or-duplicate'
+      : started.length === 1 ? 'one-start-one-refusal' : 'both-refused'
+    return {
+      month: input.month,
+      scope: input.scope,
+      versionKind: input.versionKind,
+      distinctIdempotencyKeys: idempotencyKeys[0] !== idempotencyKeys[1],
+      outcome,
+      attempts,
+    }
   })
 }
 
@@ -116,6 +248,163 @@ export async function startPayment(page: ActionPage, input: PayrollScope, opts: 
 
 export async function readRuns(page: ActionPage, _input: object = {}, opts: ActionOptions = {}) {
   return onScreen(page, 'P-2', 'readRuns', opts, async () => readTable(page.locator('table').first()))
+}
+
+/** Open one existing payroll run by its visible period/kind/sequence and read the rendered payslip summary. */
+export async function readExistingRunSummary(
+  page: ActionPage,
+  input: PayrollScope & { versionKind: 'audit' | 'post_audit' | 'payment'; sequence: number; returnedRunId?: string },
+  opts: ActionOptions = {},
+) {
+  return onScreen(page, 'P-2', 'readExistingRunSummary', opts, async () => {
+    if (!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(input.month) || !input.scope.trim() || !Number.isSafeInteger(input.sequence) || input.sequence < 1) {
+      throw new HarnessError('CONFIGURATION', 'P-2 summary read needs a month, department scope, version kind, and positive run sequence.')
+    }
+    if (input.returnedRunId && !/^[A-Za-z0-9_-]{8,64}$/.test(input.returnedRunId)) {
+      throw new HarnessError('CONFIGURATION', 'P-2 summary returned run id has an invalid shape.')
+    }
+    const selected = await selectPeriod(page, input, { ...opts, evidence: 'none' })
+    const [selectedDepartmentId, selectedMonth, ...extra] = selected.value.split('|')
+    if (!selectedDepartmentId || !/^[A-Za-z0-9_-]{8,64}$/.test(selectedDepartmentId)
+      || selectedMonth !== input.month || extra.length) {
+      throw new HarnessError('AUTOMATION', 'P-2 did not resolve the selected department/month to a valid period key.')
+    }
+    if (input.scope !== selectedDepartmentId) {
+      const selectedLabel = (await page.getByTestId('p2-period').locator('option:checked').innerText()).trim()
+      const suffix = ` · ${input.month}`
+      const visibleDepartment = selectedLabel.endsWith(suffix) ? selectedLabel.slice(0, -suffix.length).trim() : ''
+      if (visibleDepartment !== input.scope) {
+        throw new HarnessError('AUTOMATION', 'P-2 selected a different department than the requested business scope.')
+      }
+    }
+
+    const versionLabel: Record<typeof input.versionKind, string> = {
+      audit: 'تدقيق',
+      post_audit: 'ما بعد التدقيق',
+      payment: 'الصرف',
+    }
+    const tables = page.locator('table')
+    let runTable: Locator | null = null
+    for (let index = 0; index < await tables.count(); index += 1) {
+      const candidate = tables.nth(index)
+      if (await candidate.locator('tbody td[data-col-key="version"]').count()) {
+        runTable = candidate
+        break
+      }
+    }
+    if (!runTable) throw new HarnessError('SELECTOR_NOT_FOUND', 'P-2 did not render a payroll-run table after period selection.')
+    const visibleRows = runTable.locator('tbody tr[data-testid="p2-row"]')
+    await visibleRows.first().waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    const matches: Locator[] = []
+    for (let index = 0; index < await visibleRows.count(); index += 1) {
+      const row = visibleRows.nth(index)
+      const sequence = (await row.locator('td[data-col-key="sequence"]').innerText()).trim()
+      const version = (await row.locator('td[data-col-key="version"]').innerText()).trim()
+      if (sequence === String(input.sequence) && version === versionLabel[input.versionKind]) {
+        const rowRunId = await row.getAttribute('data-row-key')
+        if (!input.returnedRunId || rowRunId === input.returnedRunId) matches.push(row)
+      }
+    }
+    if (matches.length !== 1) {
+      const reason = matches.length
+        ? 'Several runs share the visible kind and sequence; supply the run id returned by the product.'
+        : input.returnedRunId
+          ? 'The supplied run id did not match the requested exact kind and sequence in P-2.'
+          : 'No run matched the requested exact kind and sequence.'
+      throw new HarnessError(matches.length ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `P-2 ${reason}`)
+    }
+    const selectedRunId = await matches[0]!.getAttribute('data-row-key')
+    if (!selectedRunId || !/^[A-Za-z0-9_-]{8,64}$/.test(selectedRunId)) {
+      throw new HarnessError('AUTOMATION', 'P-2 selected run row did not expose its business record key.')
+    }
+    const payslipsResponsePromise = page.waitForResponse((response) => {
+      if (response.request().method() !== 'GET') return false
+      try { return new URL(response.url()).pathname === `/api/payroll/runs/${selectedRunId}/payslips` } catch { return false }
+    }, { timeout: opts.config?.timeoutMs ?? 30_000 })
+    await matches[0]!.click()
+    const payslipsResponse = await payslipsResponsePromise
+    if (!payslipsResponse.ok()) {
+      throw new ProductError('API_NON_2XX', `P-2 payslip list returned HTTP ${payslipsResponse.status()}.`, { status: payslipsResponse.status() })
+    }
+    const apiPayload = await payslipsResponse.json() as {
+      rows?: Array<Record<string, unknown>>
+      total_row_count?: number
+      totals?: Record<string, unknown>
+    }
+    const apiRows = (apiPayload.rows ?? []).map((row) => {
+      const personName = typeof row.person_name_ar === 'string' ? row.person_name_ar : ''
+      return {
+        alias: personName.match(/\bE\d{2}\b/)?.[0] ?? null,
+        gross: typeof row.gross === 'string' ? row.gross : null,
+        deductions: typeof row.deductions === 'string' ? row.deductions : null,
+        net: typeof row.net === 'string' ? row.net : null,
+        status: typeof row.status === 'string' ? row.status : null,
+      }
+    })
+    const apiTotals = apiPayload.totals ?? {}
+    const status = page.getByTestId('p2-run-status')
+    await status.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    await page.waitForFunction(() => [...document.querySelectorAll('table')].some((table) =>
+      table.querySelector('tbody td[data-col-key="gross"]')
+      && table.querySelector('tbody td[data-col-key="deductions"]')
+      && table.querySelector('tbody td[data-col-key="net"]')),
+    undefined, { timeout: opts.config?.timeoutMs ?? 30_000 })
+    await page.waitForLoadState('networkidle', { timeout: opts.config?.timeoutMs ?? 30_000 }).catch(() => undefined)
+
+    let slipsTable: Locator | null = null
+    for (let index = 0; index < await tables.count(); index += 1) {
+      const candidate = tables.nth(index)
+      if (await candidate.locator('tbody td[data-col-key="gross"]').count()
+        && await candidate.locator('tbody td[data-col-key="deductions"]').count()
+        && await candidate.locator('tbody td[data-col-key="net"]').count()) {
+        slipsTable = candidate
+        break
+      }
+    }
+    if (!slipsTable) throw new HarnessError('SELECTOR_NOT_FOUND', 'P-2 did not render the selected run’s gross, deductions, and net columns.')
+
+    const slipRows = slipsTable.locator('tbody tr[data-testid="p2-row"]')
+    const rows: Array<{ alias: string | null; gross: string; deductions: string; net: string; status: string }> = []
+    for (let index = 0; index < await slipRows.count(); index += 1) {
+      const row = slipRows.nth(index)
+      const person = await row.locator('td[data-col-key="person"]').innerText().catch(() => '')
+      const alias = person.match(/\bE\d{2}\b/)?.[0] ?? null
+      rows.push({
+        alias,
+        gross: (await row.locator('td[data-col-key="gross"]').innerText()).trim(),
+        deductions: (await row.locator('td[data-col-key="deductions"]').innerText()).trim(),
+        net: (await row.locator('td[data-col-key="net"]').innerText()).trim(),
+        status: (await row.locator('td[data-col-key="status"]').innerText()).trim(),
+      })
+    }
+    const footerCells = await slipsTable.locator('tfoot tr').last().locator('td').evaluateAll((cells) => cells.map((cell) => (cell.textContent ?? '').trim()))
+    // The run history can fill the viewport. Keep the actual money rows visible
+    // for the action's after-screenshot rather than capturing only the run list.
+    if (rows.length) await slipRows.first().scrollIntoViewIfNeeded()
+    return {
+      month: input.month,
+      departmentId: selectedDepartmentId,
+      selectedRunId,
+      versionKind: input.versionKind,
+      sequence: input.sequence,
+      payslipApi: {
+        status: payslipsResponse.status(),
+        totalRowCount: apiPayload.total_row_count ?? null,
+        rows: apiRows,
+        totals: {
+          gross: typeof apiTotals.gross === 'string' ? apiTotals.gross : null,
+          deductions: typeof apiTotals.deductions === 'string' ? apiTotals.deductions : null,
+          net: typeof apiTotals.net === 'string' ? apiTotals.net : null,
+        },
+      },
+      statusText: (await status.innerText()).trim(),
+      visibleRows: rows.length,
+      rows,
+      visibleTotals: { gross: footerCells[2] ?? '', deductions: footerCells[3] ?? '', net: footerCells[4] ?? '' },
+      undefinedDisplayFields: rows.filter((row) => [row.gross, row.deductions, row.net].some((value) => /undefined/i.test(value)))
+        .map((row) => ({ alias: row.alias, gross: row.gross, deductions: row.deductions, net: row.net })),
+    }
+  })
 }
 
 export async function readBlockers(page: ActionPage, _input: object = {}, opts: ActionOptions = {}): Promise<Array<Record<string, string>>> {

@@ -1,0 +1,147 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "actor": "QA-GX-QB1-PAYROLL",
+  "trigger": "serial same-kind payment recompute after the concurrent payment starts had disagreed on latest P-7 slip selection",
+  "action": {
+    "name": "p2.runPayroll",
+    "statusText": "مكتمل",
+    "id": "01M4V4X1JR3CQ85A155BFNQ49X",
+    "sequence": 7,
+    "kind": "payment"
+  },
+  "readback": {
+    "database": "tajwal_qa_gx_b1r2",
+    "run": {
+      "id": "01M4V4X1JR3CQ85A155BFNQ49X",
+      "period": "2026-07",
+      "kind": "payment",
+      "sequence": 7,
+      "status": "completed",
+      "frozen": false,
+      "computedAt": "2026-10-13T17:27:58.62738+00:00"
+    },
+    "slipCount": 11,
+    "distinctAliasCount": 11,
+    "duplicateContractSlipRows": 0,
+    "totalLineCount": 45,
+    "slips": [
+      {
+        "alias": "E04",
+        "net": "1304.6283",
+        "lineCount": 7,
+        "adjustmentLines": [],
+        "advanceLines": []
+      },
+      {
+        "alias": "E05",
+        "net": "1019.8149",
+        "lineCount": 4,
+        "adjustmentLines": [],
+        "advanceLines": []
+      },
+      {
+        "alias": "E12",
+        "net": "795.5858",
+        "lineCount": 5,
+        "adjustmentLines": [],
+        "advanceLines": []
+      },
+      {
+        "alias": "E16",
+        "net": "0.0000",
+        "lineCount": 1,
+        "adjustmentLines": [],
+        "advanceLines": []
+      },
+      {
+        "alias": "E18",
+        "net": "1089.3906",
+        "lineCount": 5,
+        "adjustmentLines": [],
+        "advanceLines": []
+      },
+      {
+        "alias": "E20",
+        "net": "598.1540",
+        "lineCount": 5,
+        "adjustmentLines": [
+          {
+            "adjustmentId": "01M4V2NXZ2WKAJDBJDPE6KZAN9",
+            "status": "cancelled",
+            "amount": "0.0000"
+          }
+        ],
+        "advanceLines": []
+      },
+      {
+        "alias": "E25",
+        "net": "563.8428",
+        "lineCount": 6,
+        "adjustmentLines": [
+          {
+            "adjustmentId": "01M4V2QF7KZ947Q2GJXFAJ8NGH",
+            "status": "approved",
+            "amount": "35.0000"
+          }
+        ],
+        "advanceLines": []
+      },
+      {
+        "alias": "E27",
+        "net": "0.0000",
+        "lineCount": 1,
+        "adjustmentLines": [],
+        "advanceLines": []
+      },
+      {
+        "alias": "E37",
+        "net": "767.2383",
+        "lineCount": 4,
+        "adjustmentLines": [],
+        "advanceLines": []
+      },
+      {
+        "alias": "E39",
+        "net": "670.6411",
+        "lineCount": 4,
+        "adjustmentLines": [],
+        "advanceLines": []
+      },
+      {
+        "alias": "E40",
+        "net": "85.0000",
+        "lineCount": 3,
+        "adjustmentLines": [],
+        "advanceLines": [
+          {
+            "lineId": "01M4V4X2GJVR3CPSBE6BXBNGJS",
+            "amount": "400.0000"
+          }
+        ]
+      }
+    ],
+    "julyInstallment": {
+      "amount": "400.0000",
+      "duePeriod": "2026-07",
+      "postedLineId": "01M4V4X2GJVR3CPSBE6BXBNGJS",
+      "pointedRunId": "01M4V4X1JR3CQ85A155BFNQ49X",
+      "pointedRunKind": "payment",
+      "pointedRunSequence": 7,
+      "pointedLineAmount": "400.0000",
+      "pointedAlias": "E40",
+      "pointerMatchesCurrentRun": true
+    }
+  },
+  "checks": {
+    "all11CohortAliasesOnce": true,
+    "noDuplicateContractSlips": true,
+    "adjustmentPlus35ExactlyOnce": true,
+    "cancelledMinus102ZeroEffectAndHistory": true,
+    "E40JulyRecoveryExactlyOnce": true,
+    "installmentPointerMatchesCurrentRun": true
+  },
+  "actionsUsed": [
+    "p2.runPayroll"
+  ],
+  "capturedAt": "2026-10-13T17:27:59.540Z"
+}

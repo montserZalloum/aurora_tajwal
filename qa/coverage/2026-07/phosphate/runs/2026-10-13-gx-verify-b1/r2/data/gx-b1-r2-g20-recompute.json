@@ -1,0 +1,1388 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "actor": "U-104/payroll_accountant",
+  "scope": "01M4KNA61R4N7B0VN7WQBJ37ZX",
+  "period": "2026-07",
+  "baseline": {
+    "sequence": 1,
+    "kind": "audit",
+    "id": "01M4V1KAYVYZVQ0VGSF9YRNE3B"
+  },
+  "recomputes": [
+    {
+      "key": "audit-recompute",
+      "requestedKind": "audit",
+      "ordinal": 1,
+      "result": {
+        "outcome": "completed",
+        "statusText": "مكتمل",
+        "actionSequence": null,
+        "readback": {
+          "id": "01M4V3WQC6TY3XXV45BDN0BM6N",
+          "sequence": 2,
+          "kind": "audit",
+          "status": "completed",
+          "period": "2026-07",
+          "slipCount": 11,
+          "aliases": [
+            "E04",
+            "E05",
+            "E12",
+            "E16",
+            "E18",
+            "E20",
+            "E25",
+            "E27",
+            "E37",
+            "E39",
+            "E40"
+          ],
+          "slips": [
+            {
+              "alias": "E04",
+              "primary": true,
+              "status": "computed",
+              "gross": "1378.8933",
+              "deductions": "74.2650",
+              "net": "1304.6283",
+              "lineCount": 7,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E05",
+              "primary": true,
+              "status": "computed",
+              "gross": "1107.5649",
+              "deductions": "87.7500",
+              "net": "1019.8149",
+              "lineCount": 4,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E12",
+              "primary": true,
+              "status": "computed",
+              "gross": "852.4358",
+              "deductions": "56.8500",
+              "net": "795.5858",
+              "lineCount": 5,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E16",
+              "primary": true,
+              "status": "computed",
+              "gross": "0.0000",
+              "deductions": "0.0000",
+              "net": "0.0000",
+              "lineCount": 1,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E18",
+              "primary": true,
+              "status": "computed",
+              "gross": "1160.3106",
+              "deductions": "70.9200",
+              "net": "1089.3906",
+              "lineCount": 5,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E20",
+              "primary": true,
+              "status": "computed",
+              "gross": "656.6615",
+              "deductions": "58.5075",
+              "net": "598.1540",
+              "lineCount": 5,
+              "adjustmentLines": [
+                {
+                  "adjustmentId": "01M4V2NXZ2WKAJDBJDPE6KZAN9",
+                  "status": "cancelled",
+                  "lineType": "settlement_component",
+                  "amount": "0.0000"
+                }
+              ],
+              "advanceLines": []
+            },
+            {
+              "alias": "E25",
+              "primary": true,
+              "status": "computed",
+              "gross": "635.5053",
+              "deductions": "71.6625",
+              "net": "563.8428",
+              "lineCount": 6,
+              "adjustmentLines": [
+                {
+                  "adjustmentId": "01M4V2QF7KZ947Q2GJXFAJ8NGH",
+                  "status": "approved",
+                  "lineType": "settlement_component",
+                  "amount": "35.0000"
+                }
+              ],
+              "advanceLines": []
+            },
+            {
+              "alias": "E27",
+              "primary": true,
+              "status": "computed",
+              "gross": "0.0000",
+              "deductions": "0.0000",
+              "net": "0.0000",
+              "lineCount": 1,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E37",
+              "primary": true,
+              "status": "computed",
+              "gross": "832.6758",
+              "deductions": "65.4375",
+              "net": "767.2383",
+              "lineCount": 4,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E39",
+              "primary": true,
+              "status": "computed",
+              "gross": "745.4011",
+              "deductions": "74.7600",
+              "net": "670.6411",
+              "lineCount": 4,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E40",
+              "primary": true,
+              "status": "computed",
+              "gross": "485.0000",
+              "deductions": "400.0000",
+              "net": "85.0000",
+              "lineCount": 3,
+              "adjustmentLines": [],
+              "advanceLines": [
+                {
+                  "lineType": "advance_repayment",
+                  "amount": "400.0000"
+                }
+              ]
+            }
+          ],
+          "julyE40Installments": [
+            {
+              "sequence": 6,
+              "duePeriod": "2026-07",
+              "amount": "400.0000",
+              "migrationPosted": false,
+              "postedLineId": "01M4V3WQW5XTET3Y4DTJ3EPCHD",
+              "pointedRunSequence": 2,
+              "pointedLineAmount": "400.0000",
+              "pointedAlias": "E40"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "key": "post-audit",
+      "requestedKind": "post_audit",
+      "ordinal": 2,
+      "result": {
+        "outcome": "completed",
+        "statusText": "مكتمل",
+        "actionSequence": null,
+        "readback": {
+          "id": "01M4V3WRMTZ7F38S7JE71H4F5A",
+          "sequence": 1,
+          "kind": "post_audit",
+          "status": "completed",
+          "period": "2026-07",
+          "slipCount": 11,
+          "aliases": [
+            "E04",
+            "E05",
+            "E12",
+            "E16",
+            "E18",
+            "E20",
+            "E25",
+            "E27",
+            "E37",
+            "E39",
+            "E40"
+          ],
+          "slips": [
+            {
+              "alias": "E04",
+              "primary": true,
+              "status": "computed",
+              "gross": "1378.8933",
+              "deductions": "74.2650",
+              "net": "1304.6283",
+              "lineCount": 7,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E05",
+              "primary": true,
+              "status": "computed",
+              "gross": "1107.5649",
+              "deductions": "87.7500",
+              "net": "1019.8149",
+              "lineCount": 4,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E12",
+              "primary": true,
+              "status": "computed",
+              "gross": "852.4358",
+              "deductions": "56.8500",
+              "net": "795.5858",
+              "lineCount": 5,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E16",
+              "primary": true,
+              "status": "computed",
+              "gross": "0.0000",
+              "deductions": "0.0000",
+              "net": "0.0000",
+              "lineCount": 1,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E18",
+              "primary": true,
+              "status": "computed",
+              "gross": "1160.3106",
+              "deductions": "70.9200",
+              "net": "1089.3906",
+              "lineCount": 5,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E20",
+              "primary": true,
+              "status": "computed",
+              "gross": "656.6615",
+              "deductions": "58.5075",
+              "net": "598.1540",
+              "lineCount": 5,
+              "adjustmentLines": [
+                {
+                  "adjustmentId": "01M4V2NXZ2WKAJDBJDPE6KZAN9",
+                  "status": "cancelled",
+                  "lineType": "settlement_component",
+                  "amount": "0.0000"
+                }
+              ],
+              "advanceLines": []
+            },
+            {
+              "alias": "E25",
+              "primary": true,
+              "status": "computed",
+              "gross": "635.5053",
+              "deductions": "71.6625",
+              "net": "563.8428",
+              "lineCount": 6,
+              "adjustmentLines": [
+                {
+                  "adjustmentId": "01M4V2QF7KZ947Q2GJXFAJ8NGH",
+                  "status": "approved",
+                  "lineType": "settlement_component",
+                  "amount": "35.0000"
+                }
+              ],
+              "advanceLines": []
+            },
+            {
+              "alias": "E27",
+              "primary": true,
+              "status": "computed",
+              "gross": "0.0000",
+              "deductions": "0.0000",
+              "net": "0.0000",
+              "lineCount": 1,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E37",
+              "primary": true,
+              "status": "computed",
+              "gross": "832.6758",
+              "deductions": "65.4375",
+              "net": "767.2383",
+              "lineCount": 4,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E39",
+              "primary": true,
+              "status": "computed",
+              "gross": "745.4011",
+              "deductions": "74.7600",
+              "net": "670.6411",
+              "lineCount": 4,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E40",
+              "primary": true,
+              "status": "computed",
+              "gross": "485.0000",
+              "deductions": "400.0000",
+              "net": "85.0000",
+              "lineCount": 3,
+              "adjustmentLines": [],
+              "advanceLines": [
+                {
+                  "lineType": "advance_repayment",
+                  "amount": "400.0000"
+                }
+              ]
+            }
+          ],
+          "julyE40Installments": [
+            {
+              "sequence": 6,
+              "duePeriod": "2026-07",
+              "amount": "400.0000",
+              "migrationPosted": false,
+              "postedLineId": "01M4V3WS2YP98W81ENGGDM53WF",
+              "pointedRunSequence": 1,
+              "pointedLineAmount": "400.0000",
+              "pointedAlias": "E40"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "key": "payment",
+      "requestedKind": "payment",
+      "ordinal": 3,
+      "result": {
+        "outcome": "completed",
+        "statusText": "مكتمل",
+        "actionSequence": null,
+        "readback": {
+          "id": "01M4V3WSTMWHAG5EQTJF3YXAEX",
+          "sequence": 1,
+          "kind": "payment",
+          "status": "completed",
+          "period": "2026-07",
+          "slipCount": 11,
+          "aliases": [
+            "E04",
+            "E05",
+            "E12",
+            "E16",
+            "E18",
+            "E20",
+            "E25",
+            "E27",
+            "E37",
+            "E39",
+            "E40"
+          ],
+          "slips": [
+            {
+              "alias": "E04",
+              "primary": true,
+              "status": "computed",
+              "gross": "1378.8933",
+              "deductions": "74.2650",
+              "net": "1304.6283",
+              "lineCount": 7,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E05",
+              "primary": true,
+              "status": "computed",
+              "gross": "1107.5649",
+              "deductions": "87.7500",
+              "net": "1019.8149",
+              "lineCount": 4,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E12",
+              "primary": true,
+              "status": "computed",
+              "gross": "852.4358",
+              "deductions": "56.8500",
+              "net": "795.5858",
+              "lineCount": 5,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E16",
+              "primary": true,
+              "status": "computed",
+              "gross": "0.0000",
+              "deductions": "0.0000",
+              "net": "0.0000",
+              "lineCount": 1,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E18",
+              "primary": true,
+              "status": "computed",
+              "gross": "1160.3106",
+              "deductions": "70.9200",
+              "net": "1089.3906",
+              "lineCount": 5,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E20",
+              "primary": true,
+              "status": "computed",
+              "gross": "656.6615",
+              "deductions": "58.5075",
+              "net": "598.1540",
+              "lineCount": 5,
+              "adjustmentLines": [
+                {
+                  "adjustmentId": "01M4V2NXZ2WKAJDBJDPE6KZAN9",
+                  "status": "cancelled",
+                  "lineType": "settlement_component",
+                  "amount": "0.0000"
+                }
+              ],
+              "advanceLines": []
+            },
+            {
+              "alias": "E25",
+              "primary": true,
+              "status": "computed",
+              "gross": "635.5053",
+              "deductions": "71.6625",
+              "net": "563.8428",
+              "lineCount": 6,
+              "adjustmentLines": [
+                {
+                  "adjustmentId": "01M4V2QF7KZ947Q2GJXFAJ8NGH",
+                  "status": "approved",
+                  "lineType": "settlement_component",
+                  "amount": "35.0000"
+                }
+              ],
+              "advanceLines": []
+            },
+            {
+              "alias": "E27",
+              "primary": true,
+              "status": "computed",
+              "gross": "0.0000",
+              "deductions": "0.0000",
+              "net": "0.0000",
+              "lineCount": 1,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E37",
+              "primary": true,
+              "status": "computed",
+              "gross": "832.6758",
+              "deductions": "65.4375",
+              "net": "767.2383",
+              "lineCount": 4,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E39",
+              "primary": true,
+              "status": "computed",
+              "gross": "745.4011",
+              "deductions": "74.7600",
+              "net": "670.6411",
+              "lineCount": 4,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E40",
+              "primary": true,
+              "status": "computed",
+              "gross": "485.0000",
+              "deductions": "400.0000",
+              "net": "85.0000",
+              "lineCount": 3,
+              "adjustmentLines": [],
+              "advanceLines": [
+                {
+                  "lineType": "advance_repayment",
+                  "amount": "400.0000"
+                }
+              ]
+            }
+          ],
+          "julyE40Installments": [
+            {
+              "sequence": 6,
+              "duePeriod": "2026-07",
+              "amount": "400.0000",
+              "migrationPosted": false,
+              "postedLineId": "01M4V3WT96Z2SYRXVGHF2AB6PJ",
+              "pointedRunSequence": 1,
+              "pointedLineAmount": "400.0000",
+              "pointedAlias": "E40"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "key": "payment-recompute",
+      "requestedKind": "payment",
+      "ordinal": 4,
+      "result": {
+        "outcome": "completed",
+        "statusText": "مكتمل",
+        "actionSequence": null,
+        "readback": {
+          "id": "01M4V3WTZG85RK011GKZTFY6FP",
+          "sequence": 2,
+          "kind": "payment",
+          "status": "completed",
+          "period": "2026-07",
+          "slipCount": 11,
+          "aliases": [
+            "E04",
+            "E05",
+            "E12",
+            "E16",
+            "E18",
+            "E20",
+            "E25",
+            "E27",
+            "E37",
+            "E39",
+            "E40"
+          ],
+          "slips": [
+            {
+              "alias": "E04",
+              "primary": true,
+              "status": "computed",
+              "gross": "1378.8933",
+              "deductions": "74.2650",
+              "net": "1304.6283",
+              "lineCount": 7,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E05",
+              "primary": true,
+              "status": "computed",
+              "gross": "1107.5649",
+              "deductions": "87.7500",
+              "net": "1019.8149",
+              "lineCount": 4,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E12",
+              "primary": true,
+              "status": "computed",
+              "gross": "852.4358",
+              "deductions": "56.8500",
+              "net": "795.5858",
+              "lineCount": 5,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E16",
+              "primary": true,
+              "status": "computed",
+              "gross": "0.0000",
+              "deductions": "0.0000",
+              "net": "0.0000",
+              "lineCount": 1,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E18",
+              "primary": true,
+              "status": "computed",
+              "gross": "1160.3106",
+              "deductions": "70.9200",
+              "net": "1089.3906",
+              "lineCount": 5,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E20",
+              "primary": true,
+              "status": "computed",
+              "gross": "656.6615",
+              "deductions": "58.5075",
+              "net": "598.1540",
+              "lineCount": 5,
+              "adjustmentLines": [
+                {
+                  "adjustmentId": "01M4V2NXZ2WKAJDBJDPE6KZAN9",
+                  "status": "cancelled",
+                  "lineType": "settlement_component",
+                  "amount": "0.0000"
+                }
+              ],
+              "advanceLines": []
+            },
+            {
+              "alias": "E25",
+              "primary": true,
+              "status": "computed",
+              "gross": "635.5053",
+              "deductions": "71.6625",
+              "net": "563.8428",
+              "lineCount": 6,
+              "adjustmentLines": [
+                {
+                  "adjustmentId": "01M4V2QF7KZ947Q2GJXFAJ8NGH",
+                  "status": "approved",
+                  "lineType": "settlement_component",
+                  "amount": "35.0000"
+                }
+              ],
+              "advanceLines": []
+            },
+            {
+              "alias": "E27",
+              "primary": true,
+              "status": "computed",
+              "gross": "0.0000",
+              "deductions": "0.0000",
+              "net": "0.0000",
+              "lineCount": 1,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E37",
+              "primary": true,
+              "status": "computed",
+              "gross": "832.6758",
+              "deductions": "65.4375",
+              "net": "767.2383",
+              "lineCount": 4,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E39",
+              "primary": true,
+              "status": "computed",
+              "gross": "745.4011",
+              "deductions": "74.7600",
+              "net": "670.6411",
+              "lineCount": 4,
+              "adjustmentLines": [],
+              "advanceLines": []
+            },
+            {
+              "alias": "E40",
+              "primary": true,
+              "status": "computed",
+              "gross": "485.0000",
+              "deductions": "400.0000",
+              "net": "85.0000",
+              "lineCount": 3,
+              "adjustmentLines": [],
+              "advanceLines": [
+                {
+                  "lineType": "advance_repayment",
+                  "amount": "400.0000"
+                }
+              ]
+            }
+          ],
+          "julyE40Installments": [
+            {
+              "sequence": 6,
+              "duePeriod": "2026-07",
+              "amount": "400.0000",
+              "migrationPosted": false,
+              "postedLineId": "01M4V3WVF565YA91QMPP0DSGVP",
+              "pointedRunSequence": 2,
+              "pointedLineAmount": "400.0000",
+              "pointedAlias": "E40"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "comparisons": [
+    {
+      "from": {
+        "kind": "audit",
+        "sequence": 1
+      },
+      "to": {
+        "kind": "audit",
+        "sequence": 2
+      },
+      "diff": {
+        "before": {
+          "kind": "audit",
+          "sequence": 1,
+          "label": "تدقيق · #1"
+        },
+        "after": {
+          "kind": "audit",
+          "sequence": 2,
+          "label": "تدقيق · #2"
+        },
+        "totalRowCount": 0,
+        "totals": {
+          "before": "0.0000",
+          "after": "0.0000",
+          "delta": "0.0000"
+        },
+        "rows": [
+          {
+            "الموظف": "لا توجد بيانات"
+          }
+        ]
+      }
+    },
+    {
+      "from": {
+        "kind": "audit",
+        "sequence": 2
+      },
+      "to": {
+        "kind": "post_audit",
+        "sequence": 1
+      },
+      "diff": {
+        "before": {
+          "kind": "audit",
+          "sequence": 2,
+          "label": "تدقيق · #2"
+        },
+        "after": {
+          "kind": "post_audit",
+          "sequence": 1,
+          "label": "ما بعد التدقيق · #1"
+        },
+        "totalRowCount": 0,
+        "totals": {
+          "before": "0.0000",
+          "after": "0.0000",
+          "delta": "0.0000"
+        },
+        "rows": [
+          {
+            "الموظف": "لا توجد بيانات"
+          }
+        ]
+      }
+    },
+    {
+      "from": {
+        "kind": "post_audit",
+        "sequence": 1
+      },
+      "to": {
+        "kind": "payment",
+        "sequence": 1
+      },
+      "diff": {
+        "before": {
+          "kind": "post_audit",
+          "sequence": 1,
+          "label": "ما بعد التدقيق · #1"
+        },
+        "after": {
+          "kind": "payment",
+          "sequence": 1,
+          "label": "الصرف · #1"
+        },
+        "totalRowCount": 0,
+        "totals": {
+          "before": "0.0000",
+          "after": "0.0000",
+          "delta": "0.0000"
+        },
+        "rows": [
+          {
+            "الموظف": "لا توجد بيانات"
+          }
+        ]
+      }
+    },
+    {
+      "from": {
+        "kind": "payment",
+        "sequence": 1
+      },
+      "to": {
+        "kind": "payment",
+        "sequence": 2
+      },
+      "diff": {
+        "before": {
+          "kind": "payment",
+          "sequence": 1,
+          "label": "الصرف · #1"
+        },
+        "after": {
+          "kind": "payment",
+          "sequence": 2,
+          "label": "الصرف · #2"
+        },
+        "totalRowCount": 0,
+        "totals": {
+          "before": "0.0000",
+          "after": "0.0000",
+          "delta": "0.0000"
+        },
+        "rows": [
+          {
+            "الموظف": "لا توجد بيانات"
+          }
+        ]
+      }
+    }
+  ],
+  "p4Reads": [
+    {
+      "alias": "E25",
+      "versionKind": "audit",
+      "sequence": 1,
+      "selectedVersion": "01M4V1KAYVYZVQ0VGSF9YRNE3B",
+      "status": "محسوبة",
+      "net": "صافي الشخص (المُجمَّع) 563.8428",
+      "lines": [
+        {
+          "id": "01M4V1KB8AEJYB1J6Y75HE904F",
+          "type": "الأجر الأساسيعدد: 423,120 ثانية",
+          "quantity": "423,120",
+          "rate": "4.68382352941176470588550.5053",
+          "amount": "550.5053",
+          "text": "الأجر الأساسيعدد: 423,120 ثانية · 117.5333333333333333333333333333333333333 ساعة · السعر: 4.68382352941176470588550.5053تجاوز"
+        },
+        {
+          "id": "01M4V1KB8A2CQ71KR1RDMT5GXZ",
+          "type": "العمل الإضافيعدد: 18,300 ثانية",
+          "quantity": "18,300",
+          "rate": null,
+          "amount": "0.0000",
+          "text": "العمل الإضافيعدد: 18,300 ثانية · 5.083333333333333333333333333333333333333 ساعة0.0000تجاوز"
+        },
+        {
+          "id": "01M4V1KB8BNHMV6H96QGHPWVKA",
+          "type": "بدل شخصي",
+          "quantity": null,
+          "rate": "50.0000000000000000000050.0000",
+          "amount": "50.0000",
+          "text": "بدل شخصي · السعر: 50.0000000000000000000050.0000تجاوز"
+        },
+        {
+          "id": "01M4V2QF7KZ947Q2GJXFAJ8NGH",
+          "type": "بند تسوية35.0000تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "35.0000",
+          "text": "بند تسوية35.0000تجاوز"
+        },
+        {
+          "id": "01M4V1KBDC2ZDXCW0NYER3TCTP",
+          "type": "الضمان الاجتماعي — حصة العامل71.6625تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "71.6625",
+          "text": "الضمان الاجتماعي — حصة العامل71.6625تجاوز"
+        },
+        {
+          "id": "01M4V1KBDDH91JQQQG018JWYEF",
+          "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي136.1587تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "136.1587",
+          "text": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي136.1587تجاوز"
+        }
+      ]
+    },
+    {
+      "alias": "E25",
+      "versionKind": "audit",
+      "sequence": 2,
+      "selectedVersion": "01M4V3WQC6TY3XXV45BDN0BM6N",
+      "status": "محسوبة",
+      "net": "صافي الشخص (المُجمَّع) 563.8428",
+      "lines": [
+        {
+          "id": "01M4V3WQNRK1J9EZ8JEPHX5RME",
+          "type": "الأجر الأساسيعدد: 423,120 ثانية",
+          "quantity": "423,120",
+          "rate": "4.68382352941176470588550.5053",
+          "amount": "550.5053",
+          "text": "الأجر الأساسيعدد: 423,120 ثانية · 117.5333333333333333333333333333333333333 ساعة · السعر: 4.68382352941176470588550.5053تجاوز"
+        },
+        {
+          "id": "01M4V3WQNRRXGVFMKSJMYP9698",
+          "type": "العمل الإضافيعدد: 18,300 ثانية",
+          "quantity": "18,300",
+          "rate": null,
+          "amount": "0.0000",
+          "text": "العمل الإضافيعدد: 18,300 ثانية · 5.083333333333333333333333333333333333333 ساعة0.0000تجاوز"
+        },
+        {
+          "id": "01M4V3WQNRVBC1G93DA69GW2X9",
+          "type": "بدل شخصي",
+          "quantity": null,
+          "rate": "50.0000000000000000000050.0000",
+          "amount": "50.0000",
+          "text": "بدل شخصي · السعر: 50.0000000000000000000050.0000تجاوز"
+        },
+        {
+          "id": "01M4V3WQWFSZDX3S27JM2WSVRV",
+          "type": "بند تسوية35.0000تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "35.0000",
+          "text": "بند تسوية35.0000تجاوز"
+        },
+        {
+          "id": "01M4V3WQTFXWA5GRSVWEPKDMWP",
+          "type": "الضمان الاجتماعي — حصة العامل71.6625تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "71.6625",
+          "text": "الضمان الاجتماعي — حصة العامل71.6625تجاوز"
+        },
+        {
+          "id": "01M4V3WQTGK9J8969Y6MMQD7E4",
+          "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي136.1587تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "136.1587",
+          "text": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي136.1587تجاوز"
+        }
+      ]
+    },
+    {
+      "alias": "E25",
+      "versionKind": "post_audit",
+      "sequence": 1,
+      "selectedVersion": "01M4V3WRMTZ7F38S7JE71H4F5A",
+      "status": "محسوبة",
+      "net": "صافي الشخص (المُجمَّع) 563.8428",
+      "lines": [
+        {
+          "id": "01M4V3WRWXSCYC68KRGM3A9ZEV",
+          "type": "الأجر الأساسيعدد: 423,120 ثانية",
+          "quantity": "423,120",
+          "rate": "4.68382352941176470588550.5053",
+          "amount": "550.5053",
+          "text": "الأجر الأساسيعدد: 423,120 ثانية · 117.5333333333333333333333333333333333333 ساعة · السعر: 4.68382352941176470588550.5053تجاوز"
+        },
+        {
+          "id": "01M4V3WRWXE2Z3RYKJ64PDV1FY",
+          "type": "العمل الإضافيعدد: 18,300 ثانية",
+          "quantity": "18,300",
+          "rate": null,
+          "amount": "0.0000",
+          "text": "العمل الإضافيعدد: 18,300 ثانية · 5.083333333333333333333333333333333333333 ساعة0.0000تجاوز"
+        },
+        {
+          "id": "01M4V3WRWY2T5DFD1JSG0QC5X9",
+          "type": "بدل شخصي",
+          "quantity": null,
+          "rate": "50.0000000000000000000050.0000",
+          "amount": "50.0000",
+          "text": "بدل شخصي · السعر: 50.0000000000000000000050.0000تجاوز"
+        },
+        {
+          "id": "01M4V3WS36MQ85QJ0JHAS7TK8E",
+          "type": "بند تسوية35.0000تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "35.0000",
+          "text": "بند تسوية35.0000تجاوز"
+        },
+        {
+          "id": "01M4V3WS15H0VDRKCGD0DD2KM1",
+          "type": "الضمان الاجتماعي — حصة العامل71.6625تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "71.6625",
+          "text": "الضمان الاجتماعي — حصة العامل71.6625تجاوز"
+        },
+        {
+          "id": "01M4V3WS164GDQN0GHGWS5HHJH",
+          "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي136.1587تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "136.1587",
+          "text": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي136.1587تجاوز"
+        }
+      ]
+    },
+    {
+      "alias": "E25",
+      "versionKind": "payment",
+      "sequence": 1,
+      "selectedVersion": "01M4V3WSTMWHAG5EQTJF3YXAEX",
+      "status": "محسوبة",
+      "net": "صافي الشخص (المُجمَّع) 563.8428",
+      "lines": [
+        {
+          "id": "01M4V3WT381MJRBKZEHB7MW25B",
+          "type": "الأجر الأساسيعدد: 423,120 ثانية",
+          "quantity": "423,120",
+          "rate": "4.68382352941176470588550.5053",
+          "amount": "550.5053",
+          "text": "الأجر الأساسيعدد: 423,120 ثانية · 117.5333333333333333333333333333333333333 ساعة · السعر: 4.68382352941176470588550.5053تجاوز"
+        },
+        {
+          "id": "01M4V3WT39G1YJW14TD17H7QFE",
+          "type": "العمل الإضافيعدد: 18,300 ثانية",
+          "quantity": "18,300",
+          "rate": null,
+          "amount": "0.0000",
+          "text": "العمل الإضافيعدد: 18,300 ثانية · 5.083333333333333333333333333333333333333 ساعة0.0000تجاوز"
+        },
+        {
+          "id": "01M4V3WT39VWR9XYPWRJ59G5YG",
+          "type": "بدل شخصي",
+          "quantity": null,
+          "rate": "50.0000000000000000000050.0000",
+          "amount": "50.0000",
+          "text": "بدل شخصي · السعر: 50.0000000000000000000050.0000تجاوز"
+        },
+        {
+          "id": "01M4V3WT9FM0JBS2KS0EXM9NAY",
+          "type": "بند تسوية35.0000تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "35.0000",
+          "text": "بند تسوية35.0000تجاوز"
+        },
+        {
+          "id": "01M4V3WT7GKTDZTKHE34SZFBMS",
+          "type": "الضمان الاجتماعي — حصة العامل71.6625تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "71.6625",
+          "text": "الضمان الاجتماعي — حصة العامل71.6625تجاوز"
+        },
+        {
+          "id": "01M4V3WT7HMNP6QQ1M94S4H842",
+          "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي136.1587تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "136.1587",
+          "text": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي136.1587تجاوز"
+        }
+      ]
+    },
+    {
+      "alias": "E25",
+      "versionKind": "payment",
+      "sequence": 2,
+      "selectedVersion": "01M4V3WTZG85RK011GKZTFY6FP",
+      "status": "محسوبة",
+      "net": "صافي الشخص (المُجمَّع) 563.8428",
+      "lines": [
+        {
+          "id": "01M4V3WV8RKGZ3Z4RKTCS22MJ3",
+          "type": "الأجر الأساسيعدد: 423,120 ثانية",
+          "quantity": "423,120",
+          "rate": "4.68382352941176470588550.5053",
+          "amount": "550.5053",
+          "text": "الأجر الأساسيعدد: 423,120 ثانية · 117.5333333333333333333333333333333333333 ساعة · السعر: 4.68382352941176470588550.5053تجاوز"
+        },
+        {
+          "id": "01M4V3WV8R37T3G71ADW35XC6C",
+          "type": "العمل الإضافيعدد: 18,300 ثانية",
+          "quantity": "18,300",
+          "rate": null,
+          "amount": "0.0000",
+          "text": "العمل الإضافيعدد: 18,300 ثانية · 5.083333333333333333333333333333333333333 ساعة0.0000تجاوز"
+        },
+        {
+          "id": "01M4V3WV8SN915HPCVT8XY0DYB",
+          "type": "بدل شخصي",
+          "quantity": null,
+          "rate": "50.0000000000000000000050.0000",
+          "amount": "50.0000",
+          "text": "بدل شخصي · السعر: 50.0000000000000000000050.0000تجاوز"
+        },
+        {
+          "id": "01M4V3WVFDBZ9TP2VDGD8RR6YE",
+          "type": "بند تسوية35.0000تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "35.0000",
+          "text": "بند تسوية35.0000تجاوز"
+        },
+        {
+          "id": "01M4V3WVD768WTNTAXDYPPFHGF",
+          "type": "الضمان الاجتماعي — حصة العامل71.6625تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "71.6625",
+          "text": "الضمان الاجتماعي — حصة العامل71.6625تجاوز"
+        },
+        {
+          "id": "01M4V3WVDAWTV5YDDPEH1B70N3",
+          "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي136.1587تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "136.1587",
+          "text": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي136.1587تجاوز"
+        }
+      ]
+    },
+    {
+      "alias": "E20",
+      "versionKind": "audit",
+      "sequence": 1,
+      "selectedVersion": "01M4V1KAYVYZVQ0VGSF9YRNE3B",
+      "status": "محسوبة",
+      "net": "صافي الشخص (المُجمَّع) 598.1540",
+      "lines": [
+        {
+          "id": "01M4V1KB84W036KSR1MKKAWP4J",
+          "type": "الأجر الأساسيعدد: 509,100 ثانية",
+          "quantity": "509,100",
+          "rate": "4.64345238095238095238656.6615",
+          "amount": "656.6615",
+          "text": "الأجر الأساسيعدد: 509,100 ثانية · 141.4166666666666666666666666666666666666 ساعة · السعر: 4.64345238095238095238656.6615تجاوز"
+        },
+        {
+          "id": "01M4V1KB84TYA6QD6T71FS0JJD",
+          "type": "العمل الإضافيعدد: 2,040 ثانية",
+          "quantity": "2,040",
+          "rate": null,
+          "amount": "0.0000",
+          "text": "العمل الإضافيعدد: 2,040 ثانية · 0.5666666666666666666666666666666666666666 ساعة0.0000تجاوز"
+        },
+        {
+          "id": "01M4V2NXZ2WKAJDBJDPE6KZAN9",
+          "type": "بند تسوية0.0000تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "0.0000",
+          "text": "بند تسوية0.0000تجاوز"
+        },
+        {
+          "id": "01M4V1KBCR9NPBTFCV6XT6H2WG",
+          "type": "الضمان الاجتماعي — حصة العامل58.5075تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "58.5075",
+          "text": "الضمان الاجتماعي — حصة العامل58.5075تجاوز"
+        },
+        {
+          "id": "01M4V1KBCTFNJVBZYYV28KTWSV",
+          "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي111.1642تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "111.1642",
+          "text": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي111.1642تجاوز"
+        }
+      ]
+    },
+    {
+      "alias": "E20",
+      "versionKind": "payment",
+      "sequence": 2,
+      "selectedVersion": "01M4V3WTZG85RK011GKZTFY6FP",
+      "status": "محسوبة",
+      "net": "صافي الشخص (المُجمَّع) 598.1540",
+      "lines": [
+        {
+          "id": "01M4V3WV8JV8QMNR6HN5BW2M5N",
+          "type": "الأجر الأساسيعدد: 509,100 ثانية",
+          "quantity": "509,100",
+          "rate": "4.64345238095238095238656.6615",
+          "amount": "656.6615",
+          "text": "الأجر الأساسيعدد: 509,100 ثانية · 141.4166666666666666666666666666666666666 ساعة · السعر: 4.64345238095238095238656.6615تجاوز"
+        },
+        {
+          "id": "01M4V3WV8KNRAKPKXXMGDZSFY5",
+          "type": "العمل الإضافيعدد: 2,040 ثانية",
+          "quantity": "2,040",
+          "rate": null,
+          "amount": "0.0000",
+          "text": "العمل الإضافيعدد: 2,040 ثانية · 0.5666666666666666666666666666666666666666 ساعة0.0000تجاوز"
+        },
+        {
+          "id": "01M4V3WVF8HW99M39YT1TKAFTT",
+          "type": "بند تسوية0.0000تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "0.0000",
+          "text": "بند تسوية0.0000تجاوز"
+        },
+        {
+          "id": "01M4V3WVCMH8YA73F2DSYD9H18",
+          "type": "الضمان الاجتماعي — حصة العامل58.5075تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "58.5075",
+          "text": "الضمان الاجتماعي — حصة العامل58.5075تجاوز"
+        },
+        {
+          "id": "01M4V3WVCNX35QJ6HY3YE2F10Y",
+          "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي111.1642تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "111.1642",
+          "text": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي111.1642تجاوز"
+        }
+      ]
+    },
+    {
+      "alias": "E40",
+      "versionKind": "audit",
+      "sequence": 1,
+      "selectedVersion": "01M4V1KAYVYZVQ0VGSF9YRNE3B",
+      "status": "محسوبة",
+      "net": "صافي الشخص (المُجمَّع) 85.0000",
+      "lines": [
+        {
+          "id": "01M4V1KB97MDR508JVR2CF0818",
+          "type": "الأجر الأساسيعدد: 0 ثانية",
+          "quantity": "0",
+          "rate": "4.560487500000000000000.0000",
+          "amount": "0.0000",
+          "text": "الأجر الأساسيعدد: 0 ثانية · 0 ساعة · السعر: 4.560487500000000000000.0000تجاوز"
+        },
+        {
+          "id": "01M4V1KB98NY2YNEW39JHFQ7QD",
+          "type": "بدل شخصي",
+          "quantity": null,
+          "rate": "485.00000000000000000000485.0000",
+          "amount": "485.0000",
+          "text": "بدل شخصي · السعر: 485.00000000000000000000485.0000تجاوز"
+        },
+        {
+          "id": "01M4V1KBFDR2JKYQDMJE7VWSQT",
+          "type": "قسط سلفة400.0000تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "400.0000",
+          "text": "قسط سلفة400.0000تجاوز"
+        }
+      ]
+    },
+    {
+      "alias": "E40",
+      "versionKind": "payment",
+      "sequence": 2,
+      "selectedVersion": "01M4V3WTZG85RK011GKZTFY6FP",
+      "status": "محسوبة",
+      "net": "صافي الشخص (المُجمَّع) 85.0000",
+      "lines": [
+        {
+          "id": "01M4V3WV9FEXAEWCJRZ117ZE0W",
+          "type": "الأجر الأساسيعدد: 0 ثانية",
+          "quantity": "0",
+          "rate": "4.560487500000000000000.0000",
+          "amount": "0.0000",
+          "text": "الأجر الأساسيعدد: 0 ثانية · 0 ساعة · السعر: 4.560487500000000000000.0000تجاوز"
+        },
+        {
+          "id": "01M4V3WV9GRAHTFKP3X8SCS5JC",
+          "type": "بدل شخصي",
+          "quantity": null,
+          "rate": "485.00000000000000000000485.0000",
+          "amount": "485.0000",
+          "text": "بدل شخصي · السعر: 485.00000000000000000000485.0000تجاوز"
+        },
+        {
+          "id": "01M4V3WVF565YA91QMPP0DSGVP",
+          "type": "قسط سلفة400.0000تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "400.0000",
+          "text": "قسط سلفة400.0000تجاوز"
+        }
+      ]
+    }
+  ],
+  "actionsUsed": [
+    "p2.runPayroll",
+    "p2.readRuns",
+    "p3.readComparison",
+    "p4.readPayslip"
+  ],
+  "capturedAt": "2026-10-13T17:10:18.030Z",
+  "p2Runs": [
+    {
+      "sequence": "1",
+      "version": "تدقيق",
+      "status": "مجمَّد",
+      "started": "2026-10-13T16:30:14.491Z"
+    },
+    {
+      "sequence": "1",
+      "version": "ما بعد التدقيق",
+      "status": "مجمَّد",
+      "started": "2026-10-13T17:10:20.570Z"
+    },
+    {
+      "sequence": "1",
+      "version": "الصرف",
+      "status": "مكتمل",
+      "started": "2026-10-13T17:10:21.780Z"
+    },
+    {
+      "sequence": "2",
+      "version": "تدقيق",
+      "status": "مجمَّد",
+      "started": "2026-10-13T17:10:19.269Z"
+    },
+    {
+      "sequence": "2",
+      "version": "الصرف",
+      "status": "مكتمل",
+      "started": "2026-10-13T17:10:22.960Z"
+    }
+  ],
+  "comparisonNote": "P-3 comparisons were re-read in actual kind transition order; sequence numbers are scoped to version kind.",
+  "p4VersionReadback": "P-4 displayed all five E25 run versions plus the previous/current E20 and E40 versions by selecting the visible run versions through the shared readPayslip action."
+}

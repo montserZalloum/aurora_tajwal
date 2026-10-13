@@ -1,0 +1,58 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "reviewer": "parent",
+  "method": "Independent expected net plus approved35; captured instalment pointers matched by lineID to exact historical runID+kind+sequence, not sequence alone.",
+  "slipsChecked": 44,
+  "stages": [
+    {
+      "stage": "audit-recompute",
+      "runId": "01M4V3WQC6TY3XXV45BDN0BM6N",
+      "kind": "audit",
+      "sequence": 2,
+      "slipsChecked": 11,
+      "allNetsMatch": true,
+      "adjustmentExactlyOnce": true,
+      "cancelledEffectZero": true,
+      "recoveryExactlyOnce": true,
+      "capturedPointerMatchesExactHistoricalRun": true
+    },
+    {
+      "stage": "post-audit",
+      "runId": "01M4V3WRMTZ7F38S7JE71H4F5A",
+      "kind": "post_audit",
+      "sequence": 1,
+      "slipsChecked": 11,
+      "allNetsMatch": true,
+      "adjustmentExactlyOnce": true,
+      "cancelledEffectZero": true,
+      "recoveryExactlyOnce": true,
+      "capturedPointerMatchesExactHistoricalRun": true
+    },
+    {
+      "stage": "payment",
+      "runId": "01M4V3WSTMWHAG5EQTJF3YXAEX",
+      "kind": "payment",
+      "sequence": 1,
+      "slipsChecked": 11,
+      "allNetsMatch": true,
+      "adjustmentExactlyOnce": true,
+      "cancelledEffectZero": true,
+      "recoveryExactlyOnce": true,
+      "capturedPointerMatchesExactHistoricalRun": true
+    },
+    {
+      "stage": "payment-recompute",
+      "runId": "01M4V3WTZG85RK011GKZTFY6FP",
+      "kind": "payment",
+      "sequence": 2,
+      "slipsChecked": 11,
+      "allNetsMatch": true,
+      "adjustmentExactlyOnce": true,
+      "cancelledEffectZero": true,
+      "recoveryExactlyOnce": true,
+      "capturedPointerMatchesExactHistoricalRun": true
+    }
+  ],
+  "historySource": "gx-b1-r2-parent-closed-state.json",
+  "sourceOracle": "gx-b1-r2-independent-expected.json"
+}

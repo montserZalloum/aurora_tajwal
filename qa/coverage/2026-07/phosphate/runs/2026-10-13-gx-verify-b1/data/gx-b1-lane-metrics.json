@@ -1,0 +1,39 @@
+{
+  "label": "/Users/montaser/projects/corex-customers/tajwal-qa-work/lanes-gx/qb1",
+  "models": "unavailable",
+  "wallMinutes": "unavailable",
+  "shellCommands": 168,
+  "failedCommands": 12,
+  "scriptReruns": 3,
+  "runScriptsCreated": 0,
+  "runScriptFilesInFolder": 17,
+  "runSqlFilesInFolder": 2,
+  "runScriptsEditedAfterCreate": 0,
+  "sharedActionFilesTouched": 1,
+  "sharedActionsUsed": 15,
+  "sharedActionNames": [
+    "a10.createRule",
+    "a10.readRuleEditor",
+    "a12.readCompleteness",
+    "a9.activateRuleSet",
+    "a9.dryRun",
+    "a9.forkRuleSet",
+    "a9.previewActivation",
+    "a9.readRuleSets",
+    "a9.runCompleteness",
+    "p1.readCycleDashboard",
+    "p12.readRunReadiness",
+    "p2.readBlockers",
+    "p2.runPayroll",
+    "p2.selectPeriod",
+    "p4.readPayslip"
+  ],
+  "evidence": {
+    "screenshots": 43,
+    "traces": 4,
+    "dataFiles": 28,
+    "total": 75
+  },
+  "businessCases": 9,
+  "commandsPerCase": 19
+}

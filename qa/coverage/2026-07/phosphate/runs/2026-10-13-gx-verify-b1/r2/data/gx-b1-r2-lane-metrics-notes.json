@@ -1,0 +1,64 @@
+{
+  "command": "node tools/e2e/bench/lane-metrics.mjs --lane /Users/montaser/projects/corex-customers/tajwal-qa-work/lanes-gx/qb1-r2 --run qa/coverage/2026-07/phosphate/runs/2026-10-13-gx-verify-b1/r2 --prefix gx-b1-r2 --cases 9 --json",
+  "measuredBy": "parent",
+  "telemetry": {
+    "partial": true,
+    "commands": 306,
+    "nonzeroCommandEvents": 20,
+    "scriptReruns": 1,
+    "commandsPerCase": 34,
+    "modelAndWall": "unavailable; no out-dir result.json created",
+    "limits": "Not total root/worker/resumed work; central dispatcher invocations for different smoke tokens may share a script path."
+  },
+  "modelSelection": {
+    "workers": "gpt-6-luna/max",
+    "reason": "Merge review, unfamiliar lifecycle/shared action design, independent oracle adjudication and product-versus-harness diagnosis",
+    "parent": "final review"
+  },
+  "staticScan": {
+    "prefixScripts": 38,
+    "prefixSqlSources": 5,
+    "wholeFolderScripts": 41,
+    "wholeFolderSqlSources": 6,
+    "actionReferences": 29,
+    "additionalInvokedActions": [
+      "e2.readHireDate",
+      "p2.readExistingRunSummary",
+      "p7.probeDirectPostCloseRefusal",
+      "p7.readAdjustmentActionState",
+      "t2.readDailySheetGridCell",
+      "t7.listQueueByKind"
+    ],
+    "mergeActions": "A9 fork and A10 conjunction create/edit/read live smokes excluded from R2 prefix scan"
+  },
+  "selectorCalls": {
+    "count": 4,
+    "files": [
+      "gx-b1-r2-p10-cash-mechanics.ts:94",
+      "gx-b1-r2-p11-close.ts:47",
+      "gx-b1-r2-g34-bank-missing-iban-refusal.ts:79",
+      "gx-b1-r2-g34-bank-missing-iban-refusal.ts:82"
+    ],
+    "purpose": "One-time outcome/refusal/status region reads/crops, no duplicated business navigation"
+  },
+  "evidence": {
+    "prefixAtMeasurement": {
+      "screenshots": 77,
+      "traces": 4,
+      "dataFiles": 48
+    },
+    "commitSelection": {
+      "screenshots": 12,
+      "traces": 0,
+      "sqlReadbacks": 43
+    },
+    "limits": "Prefix excludes generic registered-smoke JSON, merge verification and timestamped SQL readbacks; raw/private files are not commit contents."
+  },
+  "outcome": {
+    "PASS": 4,
+    "FAIL": 2,
+    "BLOCKED": 3
+  },
+  "efficiencyClaim": false,
+  "responseToHarnessOverhead": "Repeated reusable failures were repaired in shared actions with smokes. All business cases were attempted; observed count increase cannot be compared as whole-lane efficiency with incomplete telemetry."
+}

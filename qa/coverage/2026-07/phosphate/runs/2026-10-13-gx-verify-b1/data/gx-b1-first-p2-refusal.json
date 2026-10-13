@@ -1,0 +1,50 @@
+{
+  "case": "P-2 first July audit attempt",
+  "database": "tajwal_qa_gx_b1",
+  "actor": "U-104/payroll_accountant",
+  "period": "2026-07",
+  "stage": "audit",
+  "result": "refused-before-run-creation",
+  "expectedAfterConvention": "P-2 should price July from approved client-final attendance/classification values under the active effective payroll matrix, as specified by PD-702.",
+  "actual": {
+    "httpStatus": 409,
+    "code": "ClassificationIncomplete",
+    "messageEn": "payroll run start refused because classification coverage is incomplete: unassessed work days must be recorded or resolved by an absence policy",
+    "messageAr": "لا يمكن بدء الرواتب قبل اكتمال تصنيف أيام الدوام: أيام دوام لم تُحسم بعد، سجّل الحضور أو احسم اليوم من سياسة الغياب",
+    "details": {
+      "missing": 0,
+      "stale": 160,
+      "halted": 0,
+      "unassessedDays": 0,
+      "totalGaps": 160,
+      "gapKind": "stale",
+      "firstVisibleGap": {
+        "alias": "E04",
+        "date": "2026-07-01"
+      }
+    },
+    "traceId": "01M4TSBCWZQ4EQAC0KC3QHNP3M",
+    "runCreated": false
+  },
+  "classification": "product",
+  "evidence": {
+    "screenshotCapturedAtUtc": "2026-10-13T14:42:05.263Z",
+    "preAttemptScreenshots": [
+      "screenshots/qb1-p1-july-readiness-before-refresh.png",
+      "screenshots/qb1-p2-july-period-selected-before-refresh.png"
+    ],
+    "maskedScreenshot": "screenshots/qb1-p2-july-classification-refusal-masked.png",
+    "maskedScreenshotMetadata": "data/gx-b1-p2-masked-refusal-screenshot.json",
+    "originalScreenshotRetainedLocallyNotForCommit": "screenshots/qb1-p2-july-first-audit-refusal.png",
+    "originalScreenshotBytesRetainedLocally": 134277,
+    "screenshot": "screenshots/qb1-p2-july-classification-refusal-masked.png"
+  },
+  "actionsUsed": [
+    "p1.readCycleDashboard",
+    "p2.selectPeriod",
+    "p2.readBlockers",
+    "p2.runPayroll"
+  ],
+  "notes": "No classification rows, attendance inputs, or source files were edited. No payroll version was created. The post-activation attempt and guarded one-process retry both returned the same 409 refusal.",
+  "setupCauseHypothesis": "The automatic-drain-disable hypothesis was not supported: the activation refresh completed with no recorded error, and the standard guarded API environment had auto-drain enabled. The completed refresh skipped all 160 client-final rows."
+}

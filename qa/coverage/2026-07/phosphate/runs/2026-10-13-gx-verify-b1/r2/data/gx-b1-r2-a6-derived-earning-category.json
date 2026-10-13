@@ -1,0 +1,16 @@
+{
+  "existedBefore": false,
+  "createStatus": 201,
+  "category": "QA مكافأة مشتقة GX-B1 R2",
+  "sign": 1,
+  "readback": {
+    "database": "tajwal_qa_gx_b1r2",
+    "category": {
+      "name": "QA مكافأة مشتقة GX-B1 R2",
+      "sign": 1,
+      "active": true
+    },
+    "createActor": "QA-GX-QB1-HR"
+  },
+  "sqlReadbackArtifact": "sql/1791910130541-gx-b1-r2-a6-derived-category-readback.txt"
+}

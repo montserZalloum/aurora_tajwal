@@ -1,0 +1,23 @@
+{
+  "actor": "U-104",
+  "alias": "E40",
+  "period": "2026-07",
+  "readiness": {
+    "readinessVisible": true,
+    "readinessText": "التسوية بانتظار تجميد نسخة الدفع لا توجد قسائم للشخص المختار في هذه الفترة.",
+    "assembleControlPresent": true,
+    "settleControlPresent": false,
+    "assembleEnabled": false,
+    "settleEnabled": false
+  },
+  "screenshot": "screenshots/gx-b1-p12-july-readiness-masked.png",
+  "capture": {
+    "method": "Playwright page screenshot viewport clip",
+    "x": 0,
+    "y": 65,
+    "width": 1190,
+    "height": 760,
+    "identityMask": "overlay on entire [data-testid=\"p12-person\"] picker",
+    "sidebarExcluded": true
+  }
+}

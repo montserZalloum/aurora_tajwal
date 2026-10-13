@@ -1,0 +1,22 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "setupClassification": "environment-setup: seeded RC-P02 reopen reason is absent for this legal entity",
+  "actorRole": "U-133/hr",
+  "actionUsed": "a21.addReasonCode",
+  "attemptedLabel": "DERIVED QA إعادة فتح شهر مقفل GX-B1 R2",
+  "result": {
+    "actor": "U-133/hr",
+    "result": "control-unavailable",
+    "kind": "TIMEOUT"
+  },
+  "readback": {
+    "database": "tajwal_qa_gx_b1r2",
+    "matchingRows": 0,
+    "rows": []
+  },
+  "sqlReadbacks": [
+    "sql/1791916519694-gx-b1-r2-reopen-reason-setup-preflight.txt",
+    "sql/1791916536283-gx-b1-r2-reopen-reason-setup-readback.txt"
+  ],
+  "capturedAt": "2026-10-13T18:35:36.283Z"
+}

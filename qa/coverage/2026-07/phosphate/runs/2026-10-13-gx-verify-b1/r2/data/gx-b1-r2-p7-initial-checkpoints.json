@@ -1,0 +1,71 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "case": "G-19 initial adjustment checkpoints",
+  "period": "2026-07",
+  "e20C16Negative": {
+    "alias": "E20",
+    "category": "استقطاع آخر",
+    "amount": "-102.0000",
+    "maker": "QA-GX-QB1-PAYROLL",
+    "checker": "QA-GX-QB1-HR",
+    "p4": {
+      "beforeNet": "598.1540",
+      "pendingNet": "598.1540",
+      "pendingHadNoEffect": true,
+      "afterIndependentApprovalNet": "496.1540"
+    },
+    "makerApprovalAttempt": {
+      "operation": "POST settlement-component approval",
+      "actor": "QA-GX-QB1-PAYROLL",
+      "assertedHttpStatus": 403,
+      "errorCodeClaimed": false,
+      "rawResponsePayloadPersisted": false,
+      "provenance": "The executed scenario awaited probeDirectApprovalRefusal and asserted status === 403; it then continued to the independent HR approval and exact P-4 net assertion. This is assertion-backed provenance, not a stored raw response capture."
+    },
+    "evidence": {
+      "baselineP4": "screenshots/gx-b1-r2-p4-e20-before-adjustment.png",
+      "pendingP7": "screenshots/gx-b1-r2-p7-e20-minus102-pending.png",
+      "pendingP4NoEffect": "screenshots/gx-b1-r2-p4-e20-pending-no-effect.png",
+      "makerAttemptP4View": "screenshots/gx-b1-r2-p7-e20-maker-approval-refusal.png",
+      "approvedP7": "screenshots/gx-b1-r2-p7-e20-approved-minus102.png",
+      "approvedP4": "screenshots/gx-b1-r2-p4-e20-approved-minus102.png",
+      "auditReadback": "sql/1791910780086-gx-b1-r2-p7-complete-lifecycle-audit.txt"
+    },
+    "executionProvenance": {
+      "scenario": "scripts/gx-b1-r2-p7-lifecycle.ts:104-116 (preserved assertion body; historical runner now aborts before writes)",
+      "refusalTimeAsiaAmman": "2026-10-13T19:49:23+03:00–19:49:24+03:00",
+      "rawActionLog": "logs/action-journey-log.md:17 (private/local)"
+    }
+  },
+  "e25Positive": {
+    "alias": "E25",
+    "amount": "+35.0000",
+    "label": "DERIVED QA one-off earning",
+    "maker": "QA-GX-QB1-HR",
+    "p4": {
+      "baselineNet": "528.8428",
+      "pendingNet": "528.8428",
+      "pendingHadNoEffect": true
+    },
+    "sameActorApprovalAttempt": {
+      "actorRole": "HR approval-capable maker",
+      "httpStatus": 409,
+      "errorCode": "SameActor",
+      "assertionSource": "scripts/gx-b1-r2-p7-lifecycle.ts:122-127",
+      "initialRawResponsePayloadPersisted": false,
+      "initialAssertedTimeAsiaAmman": "2026-10-13T19:50:14+03:00",
+      "laterPersistedCorroboration": {
+        "file": "data/p7-same-actor-refusal-smoke.json",
+        "stage": "Same original logical adjustment carried to payment#7; pending edit35→36 before freeze, not a raw capture of initial+35 attempt",
+        "httpStatus": 409,
+        "code": "SameActor"
+      }
+    },
+    "evidence": {
+      "pendingP7": "screenshots/gx-b1-r2-p7-e25-plus35-pending.png",
+      "pendingP4NoEffect": "screenshots/gx-b1-r2-p4-e25-plus35-pending-no-effect.png",
+      "sameActorP4View": "screenshots/gx-b1-r2-p7-e25-self-approval-refusal.png"
+    }
+  },
+  "evidenceLimit": "Maker 403 response body/code was not persisted. The exact status is retained only as the executed assertion outcome; the refusal screenshot is a P-4 view showing no change, not an API response rendering."
+}

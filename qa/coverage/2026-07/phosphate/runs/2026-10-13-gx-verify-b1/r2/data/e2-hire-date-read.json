@@ -1,0 +1,39 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "actorRole": "owning-hr-role",
+  "rows": [
+    {
+      "alias": "E18",
+      "hireDate": "2026-06-30",
+      "fieldVisible": true,
+      "fieldLabelVisible": true,
+      "genericGuidanceVisible": true,
+      "qaProvenanceVisible": false
+    },
+    {
+      "alias": "E20",
+      "hireDate": "2026-06-30",
+      "fieldVisible": true,
+      "fieldLabelVisible": true,
+      "genericGuidanceVisible": true,
+      "qaProvenanceVisible": false
+    },
+    {
+      "alias": "E25",
+      "hireDate": "2026-06-30",
+      "fieldVisible": true,
+      "fieldLabelVisible": true,
+      "genericGuidanceVisible": true,
+      "qaProvenanceVisible": false
+    },
+    {
+      "alias": "E39",
+      "hireDate": "2026-06-30",
+      "fieldVisible": true,
+      "fieldLabelVisible": true,
+      "genericGuidanceVisible": true,
+      "qaProvenanceVisible": false
+    }
+  ],
+  "interpretation": "Read-only E-2 view; dates and generic mandatory-field guidance are visible, but the screen does not disclose the QA workaround provenance."
+}

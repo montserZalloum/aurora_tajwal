@@ -7,7 +7,7 @@ import { choose, onScreen } from './_ui.js'
 export type RuleTargetingCondition = {
   attribute: string
   operator: string
-  value?: string | number | boolean | string[]
+  value?: string | number | boolean | string[] | { from: string; to?: string | null }
   from?: string
   to?: string
 }
@@ -25,11 +25,50 @@ export async function readRuleEditor(page: ActionPage, input: { ruleSetId: strin
   return onScreen(page, 'A-10', 'readRuleEditor', opts, async () => {
     await gotoScreen(page, 'A-10', { set: input.ruleSetId, ...(input.ruleId ? { rule: input.ruleId } : {}) }, { config: opts.config })
     await page.getByTestId('a10-rule-kind').waitFor({ state: 'visible' })
+    const groupButtons = page.getByTestId('a10-group-all')
+    const groupFallback = page.getByRole('button', { name: 'و — AND', exact: true })
+    const rootButton = await groupButtons.count() ? groupButtons.first() : groupFallback.first()
+    const rootGroup = rootButton.locator('xpath=ancestor::div[@data-row-key][1]')
+    const rootRows = rootGroup.locator(':scope > div').nth(1)
+      .locator(':scope > div[data-row-key]:has([data-testid="a10-condition-attribute"], [aria-label="الخاصية"])')
+    const conditions: Array<{ attribute: string; operator: string; value: unknown }> = []
+    for (let index = 0; index < await rootRows.count(); index += 1) {
+      const row = rootRows.nth(index)
+      const attribute = row.locator('[data-testid="a10-condition-attribute"], [aria-label="الخاصية"]').first()
+      const operator = row.locator('[data-testid="a10-condition-operator"], [aria-label="العملية"]').first()
+      const attr = await attribute.inputValue()
+      let value: unknown = null
+      if (attr === 'date_range') {
+        value = {
+          from: await row.locator('[data-testid="a10-condition-from"], [aria-label="من"]').first().inputValue(),
+          to: await row.locator('[data-testid="a10-condition-to"], [aria-label="إلى"]').first().inputValue(),
+        }
+      } else {
+        const control = row.locator('[data-testid="a10-condition-value"], [aria-label="القيمة"], [aria-label="الأشخاص"]').first()
+        if (await control.count()) {
+          const isSelect = await control.evaluate(node => node.tagName.toLowerCase() === 'select')
+          const isMultiple = isSelect && await control.evaluate(node => (node as HTMLSelectElement).multiple)
+          const isCheckbox = await control.getAttribute('type') === 'checkbox'
+          value = isCheckbox
+            ? await control.isChecked()
+            : isMultiple
+              ? await control.locator('option:checked').evaluateAll(nodes => nodes.map(node => (node as HTMLOptionElement).value))
+              : await control.inputValue()
+        } else {
+          const options = row.locator('[data-testid="a10-condition-option"]')
+          value = await options.evaluateAll(nodes => nodes
+            .filter(node => (node as HTMLElement).className.includes('bg-blue-600'))
+            .map(node => (node as HTMLElement).dataset.rowKey ?? node.textContent?.trim() ?? ''))
+        }
+      }
+      conditions.push({ attribute: attr, operator: await operator.inputValue(), value })
+    }
     return {
       kind: await page.getByTestId('a10-rule-kind').inputValue(),
       template: await page.getByTestId('a10-template').inputValue().catch(() => ''),
       priority: await page.getByTestId('a10-priority').inputValue(),
       notes: await page.getByTestId('a10-notes').inputValue(),
+      targeting: { conditions },
     }
   })
 }
@@ -44,52 +83,113 @@ async function fillAndSave(page: ActionPage, input: RuleDraft, existingId?: stri
   await page.getByTestId('a10-priority').fill(String(input.priority))
   if (input.notes) await page.getByTestId('a10-notes').fill(input.notes)
   const targeting = input.targeting as {
-    attribute?: string; operator?: string; value?: string | number | boolean | string[]; from?: string; to?: string
+    attribute?: string; operator?: string; value?: RuleTargetingCondition['value']; from?: string; to?: string
     conditions?: RuleTargetingCondition[]; appendConditions?: RuleTargetingCondition[]
   }
-  const conditionAttributes = page.getByTestId('a10-condition-attribute')
+  if (targeting.conditions !== undefined && targeting.conditions.length === 0) {
+    throw new HarnessError('CONFIGURATION', 'A-10 targeting.conditions needs at least one condition.')
+  }
+  const groupButtons = page.getByTestId('a10-group-all')
+  const groupFallback = page.getByRole('button', { name: 'و — AND', exact: true })
+  const rootGroupButton = await groupButtons.count() ? groupButtons.first() : groupFallback.first()
+  const hasGroupControl = (await groupButtons.count()) + (await groupFallback.count()) > 0
+  const rootGroup = rootGroupButton.locator('xpath=ancestor::div[@data-row-key][1]')
+  const conditionRows = hasGroupControl
+    ? rootGroup.locator(':scope > div').nth(1)
+      .locator(':scope > div[data-row-key]:has([data-testid="a10-condition-attribute"], [aria-label="الخاصية"])')
+    : page.getByTestId('a10-condition-attribute').locator('xpath=..')
+  const groupCount = await groupButtons.count() || await groupFallback.count()
+  if (targeting.conditions !== undefined && groupCount > 1) {
+    throw new HarnessError('CONFIGURATION', 'A-10 targeting.conditions supports a flat rule group; this rule has nested groups.')
+  }
+  if (targeting.conditions !== undefined && hasGroupControl && !await rootGroupButton.evaluate(node => node.className.includes('bg-blue-600'))) {
+    await rootGroupButton.click()
+  }
+  const addCondition = async () => {
+    const byId = hasGroupControl ? rootGroup.getByTestId('a10-add-condition') : page.getByTestId('a10-add-condition')
+    if (await byId.count()) return byId.last()
+    const byLabel = hasGroupControl
+      ? rootGroup.getByRole('button', { name: 'إضافة شرط', exact: true })
+      : page.getByRole('button', { name: 'إضافة شرط', exact: true })
+    if (await byLabel.count()) return byLabel.last()
+    throw new HarnessError('SELECTOR_NOT_FOUND', 'A-10 cannot find the add-condition control on this build.')
+  }
   const setCondition = async (index: number, condition: RuleTargetingCondition) => {
-    const attribute = conditionAttributes.nth(index)
-    const row = attribute.locator('xpath=..')
+    const row = conditionRows.nth(index)
+    const attribute = row.locator('[data-testid="a10-condition-attribute"], [aria-label="الخاصية"]').first()
     await attribute.selectOption(condition.attribute).catch(() => attribute.selectOption({ label: condition.attribute }))
-    const operator = row.getByTestId('a10-condition-operator')
+    const operator = row.locator('[data-testid="a10-condition-operator"], [aria-label="العملية"]').first()
     await operator.selectOption(condition.operator).catch(() => operator.selectOption({ label: condition.operator }))
+    const range = typeof condition.value === 'object' && condition.value !== null && !Array.isArray(condition.value)
+      ? condition.value
+      : undefined
     if (condition.attribute === 'date_range') {
-      if (condition.from) await row.getByTestId('a10-condition-from').fill(condition.from)
-      if (condition.to) await row.getByTestId('a10-condition-to').fill(condition.to)
+      const from = condition.from ?? range?.from
+      const to = condition.to ?? range?.to
+      if (from) await row.locator('[data-testid="a10-condition-from"], [aria-label="من"]').first().fill(from)
+      if (to) await row.locator('[data-testid="a10-condition-to"], [aria-label="إلى"]').first().fill(to)
       return
     }
     if (condition.value === undefined) return
-    const value = row.getByTestId('a10-condition-value')
+    if (range) throw new HarnessError('CONFIGURATION', 'A-10 date-range object values require the date_range attribute.')
+    const optionButtons = row.locator('button[data-testid="a10-condition-option"]')
+    if (await optionButtons.count()) {
+      const wanted = (Array.isArray(condition.value) ? condition.value : [condition.value]).map(String)
+      const options = await optionButtons.evaluateAll(nodes => nodes.map(node => ({
+        key: (node as HTMLElement).dataset.rowKey ?? '',
+        label: node.textContent?.trim() ?? '',
+        selected: (node as HTMLElement).className.includes('bg-blue-600'),
+      })))
+      const wantedKeys = wanted.map(value => {
+        const option = options.find(item => item.key === value || item.label === value)
+        if (!option) throw new HarnessError('CONFIGURATION', `A-10 condition option “${value}” is not visible.`)
+        return option.key
+      })
+      for (let optionIndex = 0; optionIndex < options.length; optionIndex += 1) {
+        const option = options[optionIndex]!
+        if (option.selected !== wantedKeys.includes(option.key)) await optionButtons.nth(optionIndex).click()
+      }
+      return
+    }
+    let value = row.locator('[data-testid="a10-condition-value"], [aria-label="القيمة"], [aria-label="الأشخاص"]').first()
+    if (!await value.count()) value = row.getByLabel('القيمة', { exact: true }).or(row.getByLabel('الأشخاص', { exact: true })).first()
     const tag = await value.evaluate(node => node.tagName.toLowerCase())
     if (tag === 'select') {
-      const selected = Array.isArray(condition.value) ? condition.value.map(String) : String(condition.value)
-      await value.selectOption(selected).catch(() => value.selectOption({ label: String(condition.value) }))
-    } else if (Array.isArray(condition.value)) {
-      await value.fill(condition.value.join(', '))
+      const isMultiple = await value.evaluate(node => (node as HTMLSelectElement).multiple)
+      if (Array.isArray(condition.value)) {
+        if (!isMultiple) throw new HarnessError('CONFIGURATION', 'A-10 condition arrays need a multi-select control or visible option picker.')
+        await value.selectOption(condition.value.map(String))
+      } else {
+        const selected = String(condition.value)
+        await value.selectOption(selected).catch(() => value.selectOption({ label: selected }))
+      }
+    } else if (await value.getAttribute('type') === 'checkbox' && typeof condition.value === 'boolean') {
+      const checked = await value.isChecked()
+      if (condition.value !== checked) condition.value ? await value.check() : await value.uncheck()
     } else {
+      if (Array.isArray(condition.value)) throw new HarnessError('CONFIGURATION', 'A-10 list conditions need the visible option picker or a multi-select control.')
       await value.fill(String(condition.value))
     }
   }
-  if (targeting.conditions) {
-    let count = await conditionAttributes.count()
-    if (count > targeting.conditions.length) {
-      throw new HarnessError('CONFIGURATION', 'A-10 targeting.conditions cannot replace existing rows; use appendConditions or edit the existing single targeting condition.')
+  if (targeting.conditions !== undefined) {
+    while (await conditionRows.count() > targeting.conditions.length) {
+      const remove = conditionRows.last().getByTestId('a10-remove-condition')
+      if (!await remove.count()) throw new HarnessError('SELECTOR_NOT_FOUND', 'A-10 cannot remove an extra condition row on this build.')
+      await remove.click()
     }
-    while (count < targeting.conditions.length) {
-      await page.getByTestId('a10-add-condition').click()
-      count = await conditionAttributes.count()
+    while (await conditionRows.count() < targeting.conditions.length) {
+      await (await addCondition()).click()
+      await conditionRows.nth(await conditionRows.count() - 1).waitFor({ state: 'visible' })
     }
     for (let index = 0; index < targeting.conditions.length; index += 1) {
       await setCondition(index, targeting.conditions[index]!)
     }
   } else {
-    let count = await conditionAttributes.count()
-    if (count === 0 && !targeting.attribute && !targeting.appendConditions?.length) {
-      await page.getByTestId('a10-add-condition').click()
-      count = await conditionAttributes.count()
+    if (!await conditionRows.count() && !targeting.attribute && !targeting.appendConditions?.length) {
+      await (await addCondition()).click()
     }
     if (targeting.attribute) {
+      if (!await conditionRows.count()) await (await addCondition()).click()
       await setCondition(0, {
         attribute: targeting.attribute,
         operator: targeting.operator ?? 'eq',
@@ -99,8 +199,9 @@ async function fillAndSave(page: ActionPage, input: RuleDraft, existingId?: stri
       })
     }
     for (const condition of targeting.appendConditions ?? []) {
-      const index = await conditionAttributes.count()
-      await page.getByTestId('a10-add-condition').click()
+      const index = await conditionRows.count()
+      await (await addCondition()).click()
+      await conditionRows.nth(index).waitFor({ state: 'visible' })
       await setCondition(index, condition)
     }
   }

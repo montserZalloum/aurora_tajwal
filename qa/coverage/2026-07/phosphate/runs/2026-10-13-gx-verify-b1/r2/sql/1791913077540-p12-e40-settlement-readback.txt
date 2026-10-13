@@ -1,0 +1,1 @@
+{"personMatches" : 1, "latestFrozenRuns" : 1, "expectedSlipCount" : 1, "settlementRows" : 1, "settledRows" : 1, "settlementStatus" : "settled", "settlementSlipCount" : 1, "slipSetMatches" : true, "instructionRows" : 1, "uniqueInstructionSettlements" : 1}

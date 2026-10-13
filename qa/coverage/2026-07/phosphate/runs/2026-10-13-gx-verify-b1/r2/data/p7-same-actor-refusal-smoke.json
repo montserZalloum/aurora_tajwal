@@ -1,0 +1,9 @@
+{
+  "alias": "E25",
+  "outcome": "refused",
+  "httpStatus": 409,
+  "code": "SameActor",
+  "existingPendingFixture": true,
+  "cancelledByCreator": false,
+  "netRestored": null
+}

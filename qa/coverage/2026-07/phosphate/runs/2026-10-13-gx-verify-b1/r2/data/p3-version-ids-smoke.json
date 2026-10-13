@@ -1,0 +1,30 @@
+{
+  "outcome": "PASS",
+  "database": "tajwal_qa_gx_b1r2",
+  "actor": "U-104",
+  "comparison": {
+    "before": {
+      "kind": "audit",
+      "sequence": 1,
+      "runId": "01M4V7V28B13X3F2Z8EZH5RJK6",
+      "label": "تدقيق · #1"
+    },
+    "after": {
+      "kind": "audit",
+      "sequence": 2,
+      "runId": "01M4V83ERVB15YXGP4BVMM052D",
+      "label": "تدقيق · #2"
+    },
+    "totalRowCount": 0,
+    "totals": {
+      "before": "0.0000",
+      "after": "0.0000",
+      "delta": "0.0000"
+    },
+    "rows": [
+      {
+        "الموظف": "لا توجد بيانات"
+      }
+    ]
+  }
+}

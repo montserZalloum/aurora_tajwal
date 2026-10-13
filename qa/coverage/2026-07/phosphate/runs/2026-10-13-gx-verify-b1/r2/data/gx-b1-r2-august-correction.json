@@ -1,0 +1,201 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "alias": "E40",
+  "period": "2026-08",
+  "actorRoles": {
+    "maker": "payroll_accountant",
+    "checker": "hr U-133"
+  },
+  "correction": {
+    "label": "DERIVED QA correction, +1.0000 JOD",
+    "targetPeriod": "2026-08"
+  },
+  "actionsUsed": [
+    "p4.readPayslip",
+    "p7.addComponent",
+    "p7.approveAdjustment",
+    "p2.runPayroll",
+    "p3.readComparison"
+  ],
+  "baseline": {
+    "version": "single available version",
+    "status": "محسوبة",
+    "net": "صافي الشخص (المُجمَّع) 85.0000"
+  },
+  "create": {
+    "httpStatus": 201,
+    "targetPeriod": "2026-08",
+    "pending": true
+  },
+  "pending": {
+    "version": "single available version",
+    "status": "محسوبة",
+    "net": "صافي الشخص (المُجمَّع) 85.0000"
+  },
+  "approval": {
+    "httpStatus": 201
+  },
+  "approvedBeforeRecompute": {
+    "version": "single available version",
+    "status": "محسوبة",
+    "net": "صافي الشخص (المُجمَّع) 86.0000"
+  },
+  "recompute": {
+    "outcome": "run-created",
+    "runId": "01M4V83ERVB15YXGP4BVMM052D",
+    "sequence": null,
+    "status": "محجوب",
+    "haltCount": 5
+  },
+  "latest": {
+    "version": "01M4V83ERVB15YXGP4BVMM052D",
+    "status": "محسوبة",
+    "net": "صافي الشخص (المُجمَّع) 86.0000",
+    "lines": [
+      {
+        "id": "01M4V83F016WAJRDN0ZJDP486B",
+        "type": "الأجر الأساسيعدد: 0 ثانية",
+        "quantity": "0",
+        "rate": "4.560487500000000000000.0000",
+        "amount": "0.0000",
+        "text": "الأجر الأساسيعدد: 0 ثانية · 0 ساعة · السعر: 4.560487500000000000000.0000تجاوز"
+      },
+      {
+        "id": "01M4V83F02H7WZJGNRQGYPC9KC",
+        "type": "بدل شخصي",
+        "quantity": null,
+        "rate": "485.00000000000000000000485.0000",
+        "amount": "485.0000",
+        "text": "بدل شخصي · السعر: 485.00000000000000000000485.0000تجاوز"
+      },
+      {
+        "id": "01M4V83F3X9FWRB97M4JH44YVZ",
+        "type": "بند تسوية1.0000تجاوز",
+        "quantity": null,
+        "rate": null,
+        "amount": "1.0000",
+        "text": "بند تسوية1.0000تجاوز"
+      },
+      {
+        "id": "01M4V83F3T8D5CE35WJVC52K2X",
+        "type": "قسط سلفة400.0000تجاوز",
+        "quantity": null,
+        "rate": null,
+        "amount": "400.0000",
+        "text": "قسط سلفة400.0000تجاوز"
+      }
+    ]
+  },
+  "historical": {
+    "version": "01M4V7V28B13X3F2Z8EZH5RJK6",
+    "status": "محسوبة",
+    "net": "صافي الشخص (المُجمَّع) 86.0000",
+    "lines": [
+      {
+        "id": "01M4V7V2FHFAJZGGY80P4M23G5",
+        "type": "الأجر الأساسيعدد: 0 ثانية",
+        "quantity": "0",
+        "rate": "4.560487500000000000000.0000",
+        "amount": "0.0000",
+        "text": "الأجر الأساسيعدد: 0 ثانية · 0 ساعة · السعر: 4.560487500000000000000.0000تجاوز"
+      },
+      {
+        "id": "01M4V7V2FJHATF996G2A7HRMQP",
+        "type": "بدل شخصي",
+        "quantity": null,
+        "rate": "485.00000000000000000000485.0000",
+        "amount": "485.0000",
+        "text": "بدل شخصي · السعر: 485.00000000000000000000485.0000تجاوز"
+      },
+      {
+        "id": "01M4V82E6BV50PTDGXYARMS4TA",
+        "type": "بند تسوية1.0000تجاوز",
+        "quantity": null,
+        "rate": null,
+        "amount": "1.0000",
+        "text": "بند تسوية1.0000تجاوز"
+      },
+      {
+        "id": "01M4V7V2K8M9P3CJQJRQM3BVX7",
+        "type": "قسط سلفة400.0000تجاوز",
+        "quantity": null,
+        "rate": null,
+        "amount": "400.0000",
+        "text": "قسط سلفة400.0000تجاوز"
+      }
+    ]
+  },
+  "p3Comparison": {
+    "outcome": "comparison-unavailable",
+    "harnessKind": "SELECTOR_AMBIGUOUS"
+  },
+  "sqlReadback": {
+    "database": "tajwal_qa_gx_b1r2",
+    "july": {
+      "status": "closed",
+      "snapshotRunId": "01M4V4X1JR3CQ85A155BFNQ49X",
+      "runCount": 10,
+      "snapshotSlipCount": 11,
+      "snapshotNet": "6894.2958"
+    },
+    "augustPeriod": {
+      "status": "open",
+      "reopenedCount": 0
+    },
+    "augustRuns": [
+      {
+        "id": "01M4V7V28B13X3F2Z8EZH5RJK6",
+        "kind": "audit",
+        "sequence": 1,
+        "status": "halted",
+        "frozen": false,
+        "slipCount": 11
+      },
+      {
+        "id": "01M4V83ERVB15YXGP4BVMM052D",
+        "kind": "audit",
+        "sequence": 2,
+        "status": "halted",
+        "frozen": false,
+        "slipCount": 11
+      }
+    ],
+    "e40August": [
+      {
+        "runId": "01M4V7V28B13X3F2Z8EZH5RJK6",
+        "kind": "audit",
+        "sequence": 1,
+        "slipStatus": "computed",
+        "net": "86.0000",
+        "adjustments": [
+          {
+            "lineAmount": "1.0000",
+            "adjustmentStatus": "approved",
+            "isProbeAdjustment": true
+          }
+        ]
+      },
+      {
+        "runId": "01M4V83ERVB15YXGP4BVMM052D",
+        "kind": "audit",
+        "sequence": 2,
+        "slipStatus": "computed",
+        "net": "86.0000",
+        "adjustments": [
+          {
+            "lineAmount": "1.0000",
+            "adjustmentStatus": "approved",
+            "isProbeAdjustment": true
+          }
+        ]
+      }
+    ],
+    "augustHaltCounts": {
+      "negative_net": 10
+    }
+  },
+  "sqlReadbackArtifact": "sql/1791915836559-gx-b1-r2-august-correction-and-july-preservation.txt",
+  "createdAdjustmentId": "01M4V82E6BV50PTDGXYARMS4TA",
+  "recomputeRunId": "01M4V83ERVB15YXGP4BVMM052D",
+  "capturedAt": "2026-10-13T18:23:56.667Z"
+}

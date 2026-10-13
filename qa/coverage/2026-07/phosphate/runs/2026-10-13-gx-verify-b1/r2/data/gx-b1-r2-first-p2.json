@@ -1,0 +1,1179 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "actor": "U-104/payroll_accountant",
+  "readiness": {
+    "a12PostActivation": {
+      "reportLoaded": false,
+      "rowCount": 0,
+      "rows": []
+    },
+    "p1JulyDashboardRows": [
+      {
+        "dept": "الفوسفاتالفوسفات — الشيدية",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "0",
+        "blocking": "—",
+        "alert": "69ي"
+      }
+    ],
+    "p2SelectedPeriod": {
+      "month": "2026-07",
+      "scope": "01M4KNA61R4N7B0VN7WQBJ37ZX",
+      "value": "01M4KNA61R4N7B0VN7WQBJ37ZX|2026-07"
+    },
+    "p2BlockersBeforeRun": [],
+    "p2Readiness": "no visible P-2 blockers"
+  },
+  "firstRun": {
+    "id": "01M4V1KAYVYZVQ0VGSF9YRNE3B",
+    "statusText": "مكتمل",
+    "haltRows": [],
+    "response": {
+      "run_id": "01M4V1KAYVYZVQ0VGSF9YRNE3B",
+      "job_id": "01M4V1KAYVYZVQ0VGSF9YRNE3B"
+    },
+    "readback": {
+      "id": "01M4V1KAYVYZVQ0VGSF9YRNE3B",
+      "status": "completed",
+      "versionKind": "audit",
+      "sequence": 1,
+      "periodId": "01M4V1KAYXX6SKZPBFCKVKSH8Z",
+      "period": "2026-07",
+      "ruleSnapshotId": "01M4TRXBWA6VYMEEM35ZXTT70V",
+      "ruleSetVersion": 2,
+      "progressDone": 11,
+      "progressTotal": 11,
+      "haltReasons": [],
+      "computedByLogin": "U-104"
+    }
+  },
+  "slipCount": 11,
+  "distinctAliasCount": 11,
+  "aliases": [
+    "E04",
+    "E05",
+    "E12",
+    "E16",
+    "E18",
+    "E20",
+    "E25",
+    "E27",
+    "E37",
+    "E39",
+    "E40"
+  ],
+  "expectedActualByAlias": [
+    {
+      "alias": "E04",
+      "expected": {
+        "basic": "952.1154",
+        "overtime": "0.0000",
+        "rest": "420.6354",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "74.2650",
+        "advances": "0.0000",
+        "net": "1298.4857"
+      },
+      "actual": {
+        "basic": "958.2580",
+        "overtime": "0.0000",
+        "rest": "420.6353",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "74.2650",
+        "advances": "0.0000",
+        "net": "1304.6283"
+      },
+      "lineTypes": [
+        {
+          "type": "basic",
+          "hourClass": "basic",
+          "amount": "958.2580",
+          "quantitySeconds": 720000,
+          "quantity": null,
+          "unitRate": "3.99274193548387096774",
+          "payable": true
+        },
+        {
+          "type": "rest_entitlement",
+          "hourClass": "rest_entitlement",
+          "amount": "0.0000",
+          "quantitySeconds": 144000,
+          "quantity": null,
+          "unitRate": "3.99274193548387096774",
+          "payable": true
+        },
+        {
+          "type": "holiday_allowance",
+          "hourClass": "holiday_allowance",
+          "amount": "0.0000",
+          "quantitySeconds": 0,
+          "quantity": null,
+          "unitRate": "3.99274193548387096774",
+          "payable": true
+        },
+        {
+          "type": "overtime",
+          "hourClass": "unauthorised_overtime",
+          "amount": "0.0000",
+          "quantitySeconds": 898140,
+          "quantity": null,
+          "unitRate": null,
+          "payable": true
+        },
+        {
+          "type": "rest_day_work",
+          "hourClass": "rest_day",
+          "amount": "420.6353",
+          "quantitySeconds": 252840,
+          "quantity": null,
+          "unitRate": "3.99274193548387096774",
+          "payable": true
+        },
+        {
+          "type": "ss_employee",
+          "hourClass": null,
+          "amount": "74.2650",
+          "quantitySeconds": null,
+          "quantity": null,
+          "unitRate": null,
+          "payable": true
+        },
+        {
+          "type": "ss_employer_display",
+          "hourClass": null,
+          "amount": "141.1035",
+          "quantitySeconds": null,
+          "quantity": null,
+          "unitRate": null,
+          "payable": true
+        }
+      ],
+      "comparisonDisposition": "fixture-excluded-from-Excel-equality",
+      "differences": {},
+      "excludedFromExcelEquality": true,
+      "openOwnerQuestionObserveOnly": false
+    },
+    {
+      "alias": "E05",
+      "expected": {
+        "basic": "1107.5649",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "87.7500",
+        "advances": "0.0000",
+        "net": "1019.8149"
+      },
+      "actual": {
+        "basic": "1107.5649",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "87.7500",
+        "advances": "0.0000",
+        "net": "1019.8149"
+      },
+      "lineTypes": [
+        {
+          "type": "basic",
+          "hourClass": "basic",
+          "amount": "1107.5649",
+          "quantitySeconds": 777000,
+          "quantity": null,
+          "unitRate": "5.13157500000000000000",
+          "payable": true
+        },
+        {
+          "type": "overtime",
+          "hourClass": "unauthorised_overtime",
+          "amount": "0.0000",
+          "quantitySeconds": 114240,
+          "quantity": null,
+          "unitRate": null,
+          "payable": true
+        },
+        {
+          "type": "ss_employee",
+          "hourClass": null,
+          "amount": "87.7500",
+          "quantitySeconds": null,
+          "quantity": null,
+          "unitRate": null,
+          "payable": true
+        },
+        {
+          "type": "ss_employer_display",
+          "hourClass": null,
+          "amount": "166.7250",
+          "quantitySeconds": null,
+          "quantity": null,
+          "unitRate": null,
+          "payable": true
+        }
+      ],
+      "comparisonDisposition": "fixture-excluded-from-Excel-equality",
+      "differences": {},
+      "excludedFromExcelEquality": true,
+      "openOwnerQuestionObserveOnly": false
+    },
+    {
+      "alias": "E12",
+      "expected": {
+        "basic": "729.9240",
+        "overtime": "0.0000",
+        "rest": "122.5118",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "56.8500",
+        "advances": "0.0000",
+        "net": "795.5858"
+      },
+      "actual": {
+        "basic": "729.9240",
+        "overtime": "0.0000",
+        "rest": "122.5118",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "56.8500",
+        "advances": "0.0000",
+        "net": "795.5858"
+      },
+      "lineTypes": [
+        {
+          "type": "basic",
+          "hourClass": "basic",
+          "amount": "729.9240",
+          "quantitySeconds": 1123200,
+          "quantity": null,
+          "unitRate": "2.33950000000000000000",
+          "payable": true
+        },
+        {
+          "type": "overtime",
+          "hourClass": "unauthorised_overtime",
+          "amount": "0.0000",
+          "quantitySeconds": 97320,
+          "quantity": null,
+          "unitRate": null,
+          "payable": true
+        },
+        {
+          "type": "rest_day_work",
+          "hourClass": "rest_day",
+          "amount": "122.5118",
+          "quantitySeconds": 188520,
+          "quantity": null,
+          "unitRate": "2.33950000000000000000",
+          "payable": true
+        },
+        {
+          "type": "ss_employee",
+          "hourClass": null,
+          "amount": "56.8500",
+          "quantitySeconds": null,
+          "quantity": null,
+          "unitRate": null,
+          "payable": true
+        },
+        {
+          "type": "ss_employer_display",
+          "hourClass": null,
+          "amount": "108.0150",
+          "quantitySeconds": null,
+          "quantity": null,
+          "unitRate": null,
+          "payable": true
+        }
+      ],
+      "comparisonDisposition": "observe-only-owner-question",
+      "differences": {},
+      "excludedFromExcelEquality": false,
+      "openOwnerQuestionObserveOnly": true
+    },
+    {
+      "alias": "E16",
+      "expected": {
+        "basic": "0.0000",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "0.0000",
+        "advances": "0.0000",
+        "net": "0.0000"
+      },
+      "actual": {
+        "basic": "0.0000",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "0.0000",
+        "advances": "0.0000",
+        "net": "0.0000"
+      },
+      "lineTypes": [
+        {
+          "type": "basic",
+          "hourClass": "basic",
+          "amount": "0.0000",
+          "quantitySeconds": 0,
+          "quantity": null,
+          "unitRate": "1.38888750000000000000",
+          "payable": true
+        }
+      ],
+      "comparisonDisposition": "matches-independent-oracle",
+      "differences": {},
+      "excludedFromExcelEquality": false,
+      "openOwnerQuestionObserveOnly": false
+    },
+    {
+      "alias": "E18",
+      "expected": {
+        "basic": "938.8788",
+        "overtime": "0.0000",
+        "rest": "221.4319",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "70.9200",
+        "advances": "0.0000",
+        "net": "1089.3907"
+      },
+      "actual": {
+        "basic": "938.8788",
+        "overtime": "0.0000",
+        "rest": "221.4318",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "70.9200",
+        "advances": "0.0000",
+        "net": "1089.3906"
+      },
+      "lineTypes": [
+        {
+          "type": "basic",
+          "hourClass": "basic",
+          "amount": "938.8788",
+          "quantitySeconds": 729180,
+          "quantity": null,
+          "unitRate": "4.63529411764705882352",
+          "payable": true
+        },
+        {
+          "type": "overtime",
+          "hourClass": "unauthorised_overtime",
+          "amount": "0.0000",
+          "quantitySeconds": 99780,
+          "quantity": null,
+          "unitRate": null,
+          "payable": true
+        },
+        {
+          "type": "rest_day_work",
+          "hourClass": "rest_day",
+          "amount": "221.4318",
+          "quantitySeconds": 137580,
+          "quantity": null,
+          "unitRate": "4.63529411764705882352",
+          "payable": true
+        },
+        {
+          "type": "ss_employee",
+          "hourClass": null,
+          "amount": "70.9200",
+          "quantitySeconds": null,
+          "quantity": null,
+          "unitRate": null,
+          "payable": true
+        },
+        {
+          "type": "ss_employer_display",
+          "hourClass": null,
+          "amount": "134.7480",
+          "quantitySeconds": null,
+          "quantity": null,
+          "unitRate": null,
+          "payable": true
+        }
+      ],
+      "comparisonDisposition": "observe-only-owner-question",
+      "differences": {},
+      "excludedFromExcelEquality": false,
+      "openOwnerQuestionObserveOnly": true
+    },
+    {
+      "alias": "E20",
+      "expected": {
+        "basic": "656.6616",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "58.5075",
+        "advances": "0.0000",
+        "net": "598.1541"
+      },
+      "actual": {
+        "basic": "656.6615",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "58.5075",
+        "advances": "0.0000",
+        "net": "598.1540"
+      },
+      "lineTypes": [
+        {
+          "type": "basic",
+          "hourClass": "basic",
+          "amount": "656.6615",
+          "quantitySeconds": 509100,
+          "quantity": null,
+          "unitRate": "4.64345238095238095238",
+          "payable": true
+        },
+        {
+          "type": "overtime",
+          "hourClass": "unauthorised_overtime",
+          "amount": "0.0000",
+          "quantitySeconds": 2040,
+          "quantity": null,
+          "unitRate": null,
+          "payable": true
+        },
+        {
+          "type": "ss_employee",
+          "hourClass": null,
+          "amount": "58.5075",
+          "quantitySeconds": null,
+          "quantity": null,
+          "unitRate": null,
+          "payable": true
+        },
+        {
+          "type": "ss_employer_display",
+          "hourClass": null,
+          "amount": "111.1642",
+          "quantitySeconds": null,
+          "quantity": null,
+          "unitRate": null,
+          "payable": true
+        }
+      ],
+      "comparisonDisposition": "fixture-excluded-from-Excel-equality",
+      "differences": {},
+      "excludedFromExcelEquality": true,
+      "openOwnerQuestionObserveOnly": false
+    },
+    {
+      "alias": "E25",
+      "expected": {
+        "basic": "550.5054",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "71.6625",
+        "advances": "0.0000",
+        "net": "478.8429"
+      },
+      "actual": {
+        "basic": "550.5053",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "50.0000",
+        "ss": "71.6625",
+        "advances": "0.0000",
+        "net": "528.8428"
+      },
+      "lineTypes": [
+        {
+          "type": "basic",
+          "hourClass": "basic",
+          "amount": "550.5053",
+          "quantitySeconds": 423120,
+          "quantity": null,
+          "unitRate": "4.68382352941176470588",
+          "payable": true
+        },
+        {
+          "type": "overtime",
+          "hourClass": "unauthorised_overtime",
+          "amount": "0.0000",
+          "quantitySeconds": 18300,
+          "quantity": null,
+          "unitRate": null,
+          "payable": true
+        },
+        {
+          "type": "allowance_personal",
+          "hourClass": null,
+          "amount": "50.0000",
+          "quantitySeconds": null,
+          "quantity": null,
+          "unitRate": "50.00000000000000000000",
+          "payable": true
+        },
+        {
+          "type": "ss_employee",
+          "hourClass": null,
+          "amount": "71.6625",
+          "quantitySeconds": null,
+          "quantity": null,
+          "unitRate": null,
+          "payable": true
+        },
+        {
+          "type": "ss_employer_display",
+          "hourClass": null,
+          "amount": "136.1587",
+          "quantitySeconds": null,
+          "quantity": null,
+          "unitRate": null,
+          "payable": true
+        }
+      ],
+      "comparisonDisposition": "fixture-excluded-from-Excel-equality",
+      "differences": {},
+      "excludedFromExcelEquality": true,
+      "openOwnerQuestionObserveOnly": false
+    },
+    {
+      "alias": "E27",
+      "expected": {
+        "basic": "0.0000",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "0.0000",
+        "advances": "0.0000",
+        "net": "0.0000"
+      },
+      "actual": {
+        "basic": "0.0000",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "0.0000",
+        "advances": "0.0000",
+        "net": "0.0000"
+      },
+      "lineTypes": [
+        {
+          "type": "basic",
+          "hourClass": "basic",
+          "amount": "0.0000",
+          "quantitySeconds": 0,
+          "quantity": null,
+          "unitRate": "2.45370000000000000000",
+          "payable": true
+        }
+      ],
+      "comparisonDisposition": "observe-only-owner-question",
+      "differences": {},
+      "excludedFromExcelEquality": false,
+      "openOwnerQuestionObserveOnly": true
+    },
+    {
+      "alias": "E37",
+      "expected": {
+        "basic": "832.6759",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "65.4375",
+        "advances": "0.0000",
+        "net": "767.2384"
+      },
+      "actual": {
+        "basic": "832.6758",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "65.4375",
+        "advances": "0.0000",
+        "net": "767.2383"
+      },
+      "lineTypes": [
+        {
+          "type": "basic",
+          "hourClass": "basic",
+          "amount": "832.6758",
+          "quantitySeconds": 907020,
+          "quantity": null,
+          "unitRate": "3.30492500000000000000",
+          "payable": true
+        },
+        {
+          "type": "overtime",
+          "hourClass": "unauthorised_overtime",
+          "amount": "0.0000",
+          "quantitySeconds": 18660,
+          "quantity": null,
+          "unitRate": null,
+          "payable": true
+        },
+        {
+          "type": "ss_employee",
+          "hourClass": null,
+          "amount": "65.4375",
+          "quantitySeconds": null,
+          "quantity": null,
+          "unitRate": null,
+          "payable": true
+        },
+        {
+          "type": "ss_employer_display",
+          "hourClass": null,
+          "amount": "124.3312",
+          "quantitySeconds": null,
+          "quantity": null,
+          "unitRate": null,
+          "payable": true
+        }
+      ],
+      "comparisonDisposition": "fixture-excluded-from-Excel-equality",
+      "differences": {},
+      "excludedFromExcelEquality": true,
+      "openOwnerQuestionObserveOnly": false
+    },
+    {
+      "alias": "E39",
+      "expected": {
+        "basic": "745.4012",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "74.7600",
+        "advances": "0.0000",
+        "net": "670.6412"
+      },
+      "actual": {
+        "basic": "745.4011",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "74.7600",
+        "advances": "0.0000",
+        "net": "670.6411"
+      },
+      "lineTypes": [
+        {
+          "type": "basic",
+          "hourClass": "basic",
+          "amount": "745.4011",
+          "quantitySeconds": 549180,
+          "quantity": null,
+          "unitRate": "4.88627450980392156862",
+          "payable": true
+        },
+        {
+          "type": "overtime",
+          "hourClass": "unauthorised_overtime",
+          "amount": "0.0000",
+          "quantitySeconds": 45720,
+          "quantity": null,
+          "unitRate": null,
+          "payable": true
+        },
+        {
+          "type": "ss_employee",
+          "hourClass": null,
+          "amount": "74.7600",
+          "quantitySeconds": null,
+          "quantity": null,
+          "unitRate": null,
+          "payable": true
+        },
+        {
+          "type": "ss_employer_display",
+          "hourClass": null,
+          "amount": "142.0440",
+          "quantitySeconds": null,
+          "quantity": null,
+          "unitRate": null,
+          "payable": true
+        }
+      ],
+      "comparisonDisposition": "fixture-excluded-from-Excel-equality",
+      "differences": {},
+      "excludedFromExcelEquality": true,
+      "openOwnerQuestionObserveOnly": false
+    },
+    {
+      "alias": "E40",
+      "expected": {
+        "basic": "0.0000",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "0.0000",
+        "advances": "0.0000",
+        "net": "0.0000"
+      },
+      "actual": {
+        "basic": "0.0000",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "485.0000",
+        "ss": "0.0000",
+        "advances": "400.0000",
+        "net": "85.0000"
+      },
+      "lineTypes": [
+        {
+          "type": "basic",
+          "hourClass": "basic",
+          "amount": "0.0000",
+          "quantitySeconds": 0,
+          "quantity": null,
+          "unitRate": "4.56048750000000000000",
+          "payable": true
+        },
+        {
+          "type": "allowance_personal",
+          "hourClass": null,
+          "amount": "485.0000",
+          "quantitySeconds": null,
+          "quantity": null,
+          "unitRate": "485.00000000000000000000",
+          "payable": true
+        },
+        {
+          "type": "advance_repayment",
+          "hourClass": null,
+          "amount": "400.0000",
+          "quantitySeconds": null,
+          "quantity": null,
+          "unitRate": null,
+          "payable": true
+        }
+      ],
+      "comparisonDisposition": "compare-and-review-difference",
+      "differences": {
+        "allowances": {
+          "expected": "0.0000",
+          "actual": "485.0000"
+        },
+        "advances": {
+          "expected": "0.0000",
+          "actual": "400.0000"
+        },
+        "net": {
+          "expected": "0.0000",
+          "actual": "85.0000"
+        }
+      },
+      "excludedFromExcelEquality": false,
+      "openOwnerQuestionObserveOnly": false
+    }
+  ],
+  "p4UiReads": [
+    {
+      "alias": "E04",
+      "outcome": "read",
+      "versionMatchesRun": false,
+      "version": "",
+      "status": "محسوبة",
+      "netText": "صافي الشخص (المُجمَّع) 1,304.6283",
+      "lineCount": 7,
+      "lines": [
+        {
+          "type": "الأجر الأساسيعدد: 720,000 ثانية",
+          "quantity": "720,000",
+          "rate": "3.99274193548387096774958.2580",
+          "amount": "958.2580"
+        },
+        {
+          "type": "استحقاق يوم الراحةعدد: 144,000 ثانية",
+          "quantity": "144,000",
+          "rate": "3.992741935483870967740.0000",
+          "amount": "0.0000"
+        },
+        {
+          "type": "بدل العطلة الرسميةعدد: 0 ثانية",
+          "quantity": "0",
+          "rate": "3.992741935483870967740.0000",
+          "amount": "0.0000"
+        },
+        {
+          "type": "العمل الإضافيعدد: 898,140 ثانية",
+          "quantity": "898,140",
+          "rate": null,
+          "amount": "0.0000"
+        },
+        {
+          "type": "العمل في يوم الراحةعدد: 252,840 ثانية",
+          "quantity": "252,840",
+          "rate": "3.99274193548387096774420.6353",
+          "amount": "420.6353"
+        },
+        {
+          "type": "الضمان الاجتماعي — حصة العامل74.2650تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "74.2650"
+        },
+        {
+          "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي141.1035تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "141.1035"
+        }
+      ]
+    },
+    {
+      "alias": "E05",
+      "outcome": "read",
+      "versionMatchesRun": false,
+      "version": "",
+      "status": "محسوبة",
+      "netText": "صافي الشخص (المُجمَّع) 1,019.8149",
+      "lineCount": 4,
+      "lines": [
+        {
+          "type": "الأجر الأساسيعدد: 777,000 ثانية",
+          "quantity": "777,000",
+          "rate": "5.131575000000000000001,107.5649",
+          "amount": "1,107.5649"
+        },
+        {
+          "type": "العمل الإضافيعدد: 114,240 ثانية",
+          "quantity": "114,240",
+          "rate": null,
+          "amount": "0.0000"
+        },
+        {
+          "type": "الضمان الاجتماعي — حصة العامل87.7500تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "87.7500"
+        },
+        {
+          "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي166.7250تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "166.7250"
+        }
+      ]
+    },
+    {
+      "alias": "E12",
+      "outcome": "read",
+      "versionMatchesRun": false,
+      "version": "",
+      "status": "محسوبة",
+      "netText": "صافي الشخص (المُجمَّع) 795.5858",
+      "lineCount": 5,
+      "lines": [
+        {
+          "type": "الأجر الأساسيعدد: 1,123,200 ثانية",
+          "quantity": "1,123,200",
+          "rate": "2.33950000000000000000729.9240",
+          "amount": "729.9240"
+        },
+        {
+          "type": "العمل الإضافيعدد: 97,320 ثانية",
+          "quantity": "97,320",
+          "rate": null,
+          "amount": "0.0000"
+        },
+        {
+          "type": "العمل في يوم الراحةعدد: 188,520 ثانية",
+          "quantity": "188,520",
+          "rate": "2.33950000000000000000122.5118",
+          "amount": "122.5118"
+        },
+        {
+          "type": "الضمان الاجتماعي — حصة العامل56.8500تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "56.8500"
+        },
+        {
+          "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي108.0150تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "108.0150"
+        }
+      ]
+    },
+    {
+      "alias": "E16",
+      "outcome": "read",
+      "versionMatchesRun": false,
+      "version": "",
+      "status": "محسوبة",
+      "netText": "صافي الشخص (المُجمَّع) 0.0000",
+      "lineCount": 1,
+      "lines": [
+        {
+          "type": "الأجر الأساسيعدد: 0 ثانية",
+          "quantity": "0",
+          "rate": "1.388887500000000000000.0000",
+          "amount": "0.0000"
+        }
+      ]
+    },
+    {
+      "alias": "E18",
+      "outcome": "read",
+      "versionMatchesRun": false,
+      "version": "",
+      "status": "محسوبة",
+      "netText": "صافي الشخص (المُجمَّع) 1,089.3906",
+      "lineCount": 5,
+      "lines": [
+        {
+          "type": "الأجر الأساسيعدد: 729,180 ثانية",
+          "quantity": "729,180",
+          "rate": "4.63529411764705882352938.8788",
+          "amount": "938.8788"
+        },
+        {
+          "type": "العمل الإضافيعدد: 99,780 ثانية",
+          "quantity": "99,780",
+          "rate": null,
+          "amount": "0.0000"
+        },
+        {
+          "type": "العمل في يوم الراحةعدد: 137,580 ثانية",
+          "quantity": "137,580",
+          "rate": "4.63529411764705882352221.4318",
+          "amount": "221.4318"
+        },
+        {
+          "type": "الضمان الاجتماعي — حصة العامل70.9200تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "70.9200"
+        },
+        {
+          "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي134.7480تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "134.7480"
+        }
+      ]
+    },
+    {
+      "alias": "E20",
+      "outcome": "read",
+      "versionMatchesRun": false,
+      "version": "",
+      "status": "محسوبة",
+      "netText": "صافي الشخص (المُجمَّع) 598.1540",
+      "lineCount": 4,
+      "lines": [
+        {
+          "type": "الأجر الأساسيعدد: 509,100 ثانية",
+          "quantity": "509,100",
+          "rate": "4.64345238095238095238656.6615",
+          "amount": "656.6615"
+        },
+        {
+          "type": "العمل الإضافيعدد: 2,040 ثانية",
+          "quantity": "2,040",
+          "rate": null,
+          "amount": "0.0000"
+        },
+        {
+          "type": "الضمان الاجتماعي — حصة العامل58.5075تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "58.5075"
+        },
+        {
+          "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي111.1642تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "111.1642"
+        }
+      ]
+    },
+    {
+      "alias": "E25",
+      "outcome": "read",
+      "versionMatchesRun": false,
+      "version": "",
+      "status": "محسوبة",
+      "netText": "صافي الشخص (المُجمَّع) 528.8428",
+      "lineCount": 5,
+      "lines": [
+        {
+          "type": "الأجر الأساسيعدد: 423,120 ثانية",
+          "quantity": "423,120",
+          "rate": "4.68382352941176470588550.5053",
+          "amount": "550.5053"
+        },
+        {
+          "type": "العمل الإضافيعدد: 18,300 ثانية",
+          "quantity": "18,300",
+          "rate": null,
+          "amount": "0.0000"
+        },
+        {
+          "type": "بدل شخصي",
+          "quantity": null,
+          "rate": "50.0000000000000000000050.0000",
+          "amount": "50.0000"
+        },
+        {
+          "type": "الضمان الاجتماعي — حصة العامل71.6625تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "71.6625"
+        },
+        {
+          "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي136.1587تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "136.1587"
+        }
+      ]
+    },
+    {
+      "alias": "E27",
+      "outcome": "read",
+      "versionMatchesRun": false,
+      "version": "",
+      "status": "محسوبة",
+      "netText": "صافي الشخص (المُجمَّع) 0.0000",
+      "lineCount": 1,
+      "lines": [
+        {
+          "type": "الأجر الأساسيعدد: 0 ثانية",
+          "quantity": "0",
+          "rate": "2.453700000000000000000.0000",
+          "amount": "0.0000"
+        }
+      ]
+    },
+    {
+      "alias": "E37",
+      "outcome": "read",
+      "versionMatchesRun": false,
+      "version": "",
+      "status": "محسوبة",
+      "netText": "صافي الشخص (المُجمَّع) 767.2383",
+      "lineCount": 4,
+      "lines": [
+        {
+          "type": "الأجر الأساسيعدد: 907,020 ثانية",
+          "quantity": "907,020",
+          "rate": "3.30492500000000000000832.6758",
+          "amount": "832.6758"
+        },
+        {
+          "type": "العمل الإضافيعدد: 18,660 ثانية",
+          "quantity": "18,660",
+          "rate": null,
+          "amount": "0.0000"
+        },
+        {
+          "type": "الضمان الاجتماعي — حصة العامل65.4375تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "65.4375"
+        },
+        {
+          "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي124.3312تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "124.3312"
+        }
+      ]
+    },
+    {
+      "alias": "E39",
+      "outcome": "read",
+      "versionMatchesRun": false,
+      "version": "",
+      "status": "محسوبة",
+      "netText": "صافي الشخص (المُجمَّع) 670.6411",
+      "lineCount": 4,
+      "lines": [
+        {
+          "type": "الأجر الأساسيعدد: 549,180 ثانية",
+          "quantity": "549,180",
+          "rate": "4.88627450980392156862745.4011",
+          "amount": "745.4011"
+        },
+        {
+          "type": "العمل الإضافيعدد: 45,720 ثانية",
+          "quantity": "45,720",
+          "rate": null,
+          "amount": "0.0000"
+        },
+        {
+          "type": "الضمان الاجتماعي — حصة العامل74.7600تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "74.7600"
+        },
+        {
+          "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي142.0440تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "142.0440"
+        }
+      ]
+    },
+    {
+      "alias": "E40",
+      "outcome": "read",
+      "versionMatchesRun": false,
+      "version": "",
+      "status": "محسوبة",
+      "netText": "صافي الشخص (المُجمَّع) 85.0000",
+      "lineCount": 3,
+      "lines": [
+        {
+          "type": "الأجر الأساسيعدد: 0 ثانية",
+          "quantity": "0",
+          "rate": "4.560487500000000000000.0000",
+          "amount": "0.0000"
+        },
+        {
+          "type": "بدل شخصي",
+          "quantity": null,
+          "rate": "485.00000000000000000000485.0000",
+          "amount": "485.0000"
+        },
+        {
+          "type": "قسط سلفة400.0000تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "400.0000"
+        }
+      ]
+    }
+  ],
+  "sqlReadbackArtifact": "sql/1791909015428-gx-b1-first-p2-all-cohort-slips-and-lines.txt",
+  "actionsUsed": [
+    "a12.readCompleteness",
+    "p1.readCycleDashboard",
+    "p2.selectPeriod",
+    "p2.readBlockers",
+    "p2.runPayroll",
+    "p4.readPayslip"
+  ],
+  "capturedAt": "2026-10-13T16:33:07.542Z"
+}

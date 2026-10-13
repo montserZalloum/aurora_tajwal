@@ -1,0 +1,555 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "month": "2026-07",
+  "actor": "QA-GX-QB1-PAYROLL",
+  "sequence": "8 positive aliases settled once; 2 zero aliases assembled without settlement; E40 reused from the earlier registered smoke",
+  "results": [
+    {
+      "alias": "E04",
+      "expected": {
+        "alias": "E04",
+        "net": "1304.6283",
+        "payable": "1304.62"
+      },
+      "assembly": {
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "net": "1304.6283",
+        "payslipRows": 1,
+        "apiClickToResponseMs": 107.37,
+        "fullActionMs": 836.69
+      },
+      "settlement": {
+        "httpStatus": 201,
+        "status": "settled",
+        "paymentInstructionCreated": true,
+        "apiClickToResponseMs": 105.48
+      }
+    },
+    {
+      "alias": "E05",
+      "expected": {
+        "alias": "E05",
+        "net": "1019.8149",
+        "payable": "1019.81"
+      },
+      "assembly": {
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "net": "1019.8149",
+        "payslipRows": 1,
+        "apiClickToResponseMs": 94.43,
+        "fullActionMs": 804.5
+      },
+      "settlement": {
+        "httpStatus": 201,
+        "status": "settled",
+        "paymentInstructionCreated": true,
+        "apiClickToResponseMs": 84.06
+      }
+    },
+    {
+      "alias": "E12",
+      "expected": {
+        "alias": "E12",
+        "net": "795.5858",
+        "payable": "795.58"
+      },
+      "assembly": {
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "net": "795.5858",
+        "payslipRows": 1,
+        "apiClickToResponseMs": 110.15,
+        "fullActionMs": 788.59
+      },
+      "settlement": {
+        "httpStatus": 201,
+        "status": "settled",
+        "paymentInstructionCreated": true,
+        "apiClickToResponseMs": 97.17
+      }
+    },
+    {
+      "alias": "E18",
+      "expected": {
+        "alias": "E18",
+        "net": "1089.3906",
+        "payable": "1089.39"
+      },
+      "assembly": {
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "net": "1089.3906",
+        "payslipRows": 1,
+        "apiClickToResponseMs": 102.98,
+        "fullActionMs": 804.3
+      },
+      "settlement": {
+        "httpStatus": 201,
+        "status": "settled",
+        "paymentInstructionCreated": true,
+        "apiClickToResponseMs": 110.04
+      }
+    },
+    {
+      "alias": "E20",
+      "expected": {
+        "alias": "E20",
+        "net": "598.1540",
+        "payable": "598.15"
+      },
+      "assembly": {
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "net": "598.1540",
+        "payslipRows": 1,
+        "apiClickToResponseMs": 100.54,
+        "fullActionMs": 807.09
+      },
+      "settlement": {
+        "httpStatus": 201,
+        "status": "settled",
+        "paymentInstructionCreated": true,
+        "apiClickToResponseMs": 97.07
+      }
+    },
+    {
+      "alias": "E25",
+      "expected": {
+        "alias": "E25",
+        "net": "563.8428",
+        "payable": "563.84"
+      },
+      "assembly": {
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "net": "563.8428",
+        "payslipRows": 1,
+        "apiClickToResponseMs": 173.83,
+        "fullActionMs": 929.88
+      },
+      "settlement": {
+        "httpStatus": 201,
+        "status": "settled",
+        "paymentInstructionCreated": true,
+        "apiClickToResponseMs": 139.41
+      }
+    },
+    {
+      "alias": "E37",
+      "expected": {
+        "alias": "E37",
+        "net": "767.2383",
+        "payable": "767.23"
+      },
+      "assembly": {
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "net": "767.2383",
+        "payslipRows": 1,
+        "apiClickToResponseMs": 246.19,
+        "fullActionMs": 1073.3
+      },
+      "settlement": {
+        "httpStatus": 201,
+        "status": "settled",
+        "paymentInstructionCreated": true,
+        "apiClickToResponseMs": 130.6
+      }
+    },
+    {
+      "alias": "E39",
+      "expected": {
+        "alias": "E39",
+        "net": "670.6411",
+        "payable": "670.64"
+      },
+      "assembly": {
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "net": "670.6411",
+        "payslipRows": 1,
+        "apiClickToResponseMs": 90.41,
+        "fullActionMs": 812.01
+      },
+      "settlement": {
+        "httpStatus": 201,
+        "status": "settled",
+        "paymentInstructionCreated": true,
+        "apiClickToResponseMs": 80.83
+      }
+    },
+    {
+      "alias": "E16",
+      "expected": {
+        "alias": "E16",
+        "net": "0.0000",
+        "payable": "0.00"
+      },
+      "assembly": {
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "net": "0.0000",
+        "payslipRows": 1,
+        "apiClickToResponseMs": 97.58,
+        "fullActionMs": 711.82
+      },
+      "settlement": {
+        "attempted": false,
+        "reason": "zero payable; no payment instruction should be created"
+      }
+    },
+    {
+      "alias": "E27",
+      "expected": {
+        "alias": "E27",
+        "net": "0.0000",
+        "payable": "0.00"
+      },
+      "assembly": {
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "net": "0.0000",
+        "payslipRows": 1,
+        "apiClickToResponseMs": 97.73,
+        "fullActionMs": 851.71
+      },
+      "settlement": {
+        "attempted": false,
+        "reason": "zero payable; no payment instruction should be created"
+      }
+    },
+    {
+      "alias": "E40",
+      "expected": {
+        "alias": "E40",
+        "net": "85.0000",
+        "payable": "85.00"
+      },
+      "assembly": {
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "payslipRows": 1,
+        "apiClickToResponseMs": 126.11,
+        "fullActionMs": 916.67,
+        "net": "85.0000",
+        "netSource": "latest frozen payslip SQL readback; registered smoke artifact did not include assembly net"
+      },
+      "settlement": {
+        "httpStatus": 201,
+        "status": "settled",
+        "paymentInstructionCreated": true,
+        "apiClickToResponseMs": 100.38
+      },
+      "sqlReadback": {
+        "personMatches": 1,
+        "latestFrozenRuns": 1,
+        "expectedSlipCount": 1,
+        "settlementRows": 1,
+        "settledRows": 1,
+        "settlementStatus": "settled",
+        "settlementSlipCount": 1,
+        "slipSetMatches": true,
+        "instructionRows": 1,
+        "uniqueInstructionSettlements": 1
+      },
+      "checks": {
+        "assemblyAccepted": true,
+        "assemblyStatusAssembled": true,
+        "assemblyRowsMatchFixture": true,
+        "settlementAccepted": true,
+        "settlementStatusSettled": true,
+        "paymentInstructionCreated": true,
+        "onePersonMatch": true,
+        "frozenPaymentRunPresent": true,
+        "expectedSlipRowsMatchFixture": true,
+        "oneLiveSettlement": true,
+        "settlementSlipSetMatchesLatestFrozenRun": true,
+        "onePaymentInstruction": true
+      },
+      "evidence": "gx-b1-p12-assembly-smoke.json (settled before cohort loop; not repeated)"
+    }
+  ],
+  "capturedAt": "2026-10-13T17:41:20.380Z",
+  "sqlReadback": [
+    {
+      "alias": "E04",
+      "personMatches": 1,
+      "latestFrozenRunSequence": 7,
+      "latestFrozenSlipCount": 1,
+      "latestNet": "1304.6283",
+      "liveSettlementRows": 1,
+      "settledRows": 1,
+      "assembledRows": 0,
+      "settlementNet": "1304.6283",
+      "paymentInstructionAmount": "1304.62",
+      "instructionRows": 1,
+      "instructedSettlements": 1,
+      "settlementSlipSetMatchesLatestFrozenRun": true
+    },
+    {
+      "alias": "E05",
+      "personMatches": 1,
+      "latestFrozenRunSequence": 7,
+      "latestFrozenSlipCount": 1,
+      "latestNet": "1019.8149",
+      "liveSettlementRows": 1,
+      "settledRows": 1,
+      "assembledRows": 0,
+      "settlementNet": "1019.8149",
+      "paymentInstructionAmount": "1019.81",
+      "instructionRows": 1,
+      "instructedSettlements": 1,
+      "settlementSlipSetMatchesLatestFrozenRun": true
+    },
+    {
+      "alias": "E12",
+      "personMatches": 1,
+      "latestFrozenRunSequence": 7,
+      "latestFrozenSlipCount": 1,
+      "latestNet": "795.5858",
+      "liveSettlementRows": 1,
+      "settledRows": 1,
+      "assembledRows": 0,
+      "settlementNet": "795.5858",
+      "paymentInstructionAmount": "795.58",
+      "instructionRows": 1,
+      "instructedSettlements": 1,
+      "settlementSlipSetMatchesLatestFrozenRun": true
+    },
+    {
+      "alias": "E16",
+      "personMatches": 1,
+      "latestFrozenRunSequence": 7,
+      "latestFrozenSlipCount": 1,
+      "latestNet": "0.0000",
+      "liveSettlementRows": 1,
+      "settledRows": 0,
+      "assembledRows": 1,
+      "settlementNet": "0.0000",
+      "paymentInstructionAmount": null,
+      "instructionRows": 0,
+      "instructedSettlements": 0,
+      "settlementSlipSetMatchesLatestFrozenRun": true
+    },
+    {
+      "alias": "E18",
+      "personMatches": 1,
+      "latestFrozenRunSequence": 7,
+      "latestFrozenSlipCount": 1,
+      "latestNet": "1089.3906",
+      "liveSettlementRows": 1,
+      "settledRows": 1,
+      "assembledRows": 0,
+      "settlementNet": "1089.3906",
+      "paymentInstructionAmount": "1089.39",
+      "instructionRows": 1,
+      "instructedSettlements": 1,
+      "settlementSlipSetMatchesLatestFrozenRun": true
+    },
+    {
+      "alias": "E20",
+      "personMatches": 1,
+      "latestFrozenRunSequence": 7,
+      "latestFrozenSlipCount": 1,
+      "latestNet": "598.1540",
+      "liveSettlementRows": 1,
+      "settledRows": 1,
+      "assembledRows": 0,
+      "settlementNet": "598.1540",
+      "paymentInstructionAmount": "598.15",
+      "instructionRows": 1,
+      "instructedSettlements": 1,
+      "settlementSlipSetMatchesLatestFrozenRun": true
+    },
+    {
+      "alias": "E25",
+      "personMatches": 1,
+      "latestFrozenRunSequence": 7,
+      "latestFrozenSlipCount": 1,
+      "latestNet": "563.8428",
+      "liveSettlementRows": 1,
+      "settledRows": 1,
+      "assembledRows": 0,
+      "settlementNet": "563.8428",
+      "paymentInstructionAmount": "563.84",
+      "instructionRows": 1,
+      "instructedSettlements": 1,
+      "settlementSlipSetMatchesLatestFrozenRun": true
+    },
+    {
+      "alias": "E27",
+      "personMatches": 1,
+      "latestFrozenRunSequence": 7,
+      "latestFrozenSlipCount": 1,
+      "latestNet": "0.0000",
+      "liveSettlementRows": 1,
+      "settledRows": 0,
+      "assembledRows": 1,
+      "settlementNet": "0.0000",
+      "paymentInstructionAmount": null,
+      "instructionRows": 0,
+      "instructedSettlements": 0,
+      "settlementSlipSetMatchesLatestFrozenRun": true
+    },
+    {
+      "alias": "E37",
+      "personMatches": 1,
+      "latestFrozenRunSequence": 7,
+      "latestFrozenSlipCount": 1,
+      "latestNet": "767.2383",
+      "liveSettlementRows": 1,
+      "settledRows": 1,
+      "assembledRows": 0,
+      "settlementNet": "767.2383",
+      "paymentInstructionAmount": "767.23",
+      "instructionRows": 1,
+      "instructedSettlements": 1,
+      "settlementSlipSetMatchesLatestFrozenRun": true
+    },
+    {
+      "alias": "E39",
+      "personMatches": 1,
+      "latestFrozenRunSequence": 7,
+      "latestFrozenSlipCount": 1,
+      "latestNet": "670.6411",
+      "liveSettlementRows": 1,
+      "settledRows": 1,
+      "assembledRows": 0,
+      "settlementNet": "670.6411",
+      "paymentInstructionAmount": "670.64",
+      "instructionRows": 1,
+      "instructedSettlements": 1,
+      "settlementSlipSetMatchesLatestFrozenRun": true
+    },
+    {
+      "alias": "E40",
+      "personMatches": 1,
+      "latestFrozenRunSequence": 7,
+      "latestFrozenSlipCount": 1,
+      "latestNet": "85.0000",
+      "liveSettlementRows": 1,
+      "settledRows": 1,
+      "assembledRows": 0,
+      "settlementNet": "85.0000",
+      "paymentInstructionAmount": "85.00",
+      "instructionRows": 1,
+      "instructedSettlements": 1,
+      "settlementSlipSetMatchesLatestFrozenRun": true
+    }
+  ],
+  "checks": [
+    {
+      "alias": "E04",
+      "personMatchesOne": true,
+      "latestFrozenSlipCountOne": true,
+      "assemblyCountMatches": true,
+      "latestRunSlipSetMatchesSettlement": true,
+      "assemblyNetMatchesIndependentExpected": true,
+      "positiveSettledExactlyOnce": true
+    },
+    {
+      "alias": "E05",
+      "personMatchesOne": true,
+      "latestFrozenSlipCountOne": true,
+      "assemblyCountMatches": true,
+      "latestRunSlipSetMatchesSettlement": true,
+      "assemblyNetMatchesIndependentExpected": true,
+      "positiveSettledExactlyOnce": true
+    },
+    {
+      "alias": "E12",
+      "personMatchesOne": true,
+      "latestFrozenSlipCountOne": true,
+      "assemblyCountMatches": true,
+      "latestRunSlipSetMatchesSettlement": true,
+      "assemblyNetMatchesIndependentExpected": true,
+      "positiveSettledExactlyOnce": true
+    },
+    {
+      "alias": "E18",
+      "personMatchesOne": true,
+      "latestFrozenSlipCountOne": true,
+      "assemblyCountMatches": true,
+      "latestRunSlipSetMatchesSettlement": true,
+      "assemblyNetMatchesIndependentExpected": true,
+      "positiveSettledExactlyOnce": true
+    },
+    {
+      "alias": "E20",
+      "personMatchesOne": true,
+      "latestFrozenSlipCountOne": true,
+      "assemblyCountMatches": true,
+      "latestRunSlipSetMatchesSettlement": true,
+      "assemblyNetMatchesIndependentExpected": true,
+      "positiveSettledExactlyOnce": true
+    },
+    {
+      "alias": "E25",
+      "personMatchesOne": true,
+      "latestFrozenSlipCountOne": true,
+      "assemblyCountMatches": true,
+      "latestRunSlipSetMatchesSettlement": true,
+      "assemblyNetMatchesIndependentExpected": true,
+      "positiveSettledExactlyOnce": true
+    },
+    {
+      "alias": "E37",
+      "personMatchesOne": true,
+      "latestFrozenSlipCountOne": true,
+      "assemblyCountMatches": true,
+      "latestRunSlipSetMatchesSettlement": true,
+      "assemblyNetMatchesIndependentExpected": true,
+      "positiveSettledExactlyOnce": true
+    },
+    {
+      "alias": "E39",
+      "personMatchesOne": true,
+      "latestFrozenSlipCountOne": true,
+      "assemblyCountMatches": true,
+      "latestRunSlipSetMatchesSettlement": true,
+      "assemblyNetMatchesIndependentExpected": true,
+      "positiveSettledExactlyOnce": true
+    },
+    {
+      "alias": "E16",
+      "personMatchesOne": true,
+      "latestFrozenSlipCountOne": true,
+      "assemblyCountMatches": true,
+      "latestRunSlipSetMatchesSettlement": true,
+      "assemblyNetMatchesIndependentExpected": true,
+      "zeroAssembledWithoutInstruction": true
+    },
+    {
+      "alias": "E27",
+      "personMatchesOne": true,
+      "latestFrozenSlipCountOne": true,
+      "assemblyCountMatches": true,
+      "latestRunSlipSetMatchesSettlement": true,
+      "assemblyNetMatchesIndependentExpected": true,
+      "zeroAssembledWithoutInstruction": true
+    },
+    {
+      "alias": "E40",
+      "personMatchesOne": true,
+      "latestFrozenSlipCountOne": true,
+      "assemblyCountMatches": true,
+      "latestRunSlipSetMatchesSettlement": true,
+      "assemblyNetMatchesIndependentExpected": true,
+      "positiveSettledExactlyOnce": true
+    }
+  ],
+  "timing": {
+    "allElevenAssemblyFullActionMs": 9336.56,
+    "allElevenAssemblyRows": 11,
+    "expectedPositiveAliases": 9,
+    "expectedZeroAliases": 2,
+    "e40TimingIncludedFromSmoke": true
+  },
+  "evidence": {
+    "positiveSettlement": "screenshots/gx-b1-r2-p12-settlement-E25.png",
+    "zeroAssembly": "screenshots/gx-b1-r2-p12-zero-assembly-E27.png"
+  },
+  "readbackCapturedAt": "2026-10-13T17:44:32.605Z"
+}

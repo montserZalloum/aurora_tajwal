@@ -1,0 +1,15 @@
+{
+  "database": "tajwal_qa_gx_b1r2_snap_p2_audit",
+  "template": "tajwal_qa_gx_b1r2",
+  "stage": "first-July-audit-P-2-completed",
+  "created_on": "2026-10-13",
+  "migration_head": 1282,
+  "migration_commit": "cc8255e4f818cdf2891aec765e8f67bb8d3d58c6",
+  "source_snapshot": "tajwal_qa_gx_b1_snap_final",
+  "source_is_stage_a_snapshot": false,
+  "ancestor_stage_a_snapshot": "tajwal_qa_gx_a_snap_sheets",
+  "stack_stopped_during_snapshot": true,
+  "july_payroll_run": "audit sequence 1, completed, 11/11 slips, no halt reasons",
+  "first_p2_readback": "../data/gx-b1-r2-first-p2.json",
+  "snapshot_is_read_only": true
+}

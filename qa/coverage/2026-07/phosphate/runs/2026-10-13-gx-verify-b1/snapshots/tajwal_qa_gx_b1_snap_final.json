@@ -1,0 +1,20 @@
+{
+  "database": "tajwal_qa_gx_b1_snap_final",
+  "template": "tajwal_qa_gx_b1",
+  "stage": "post-convention, post-P-2 refusal and independent probes; final lane state",
+  "created_on": "2026-10-13",
+  "migration_head": 1281,
+  "stack_stopped_during_clone": true,
+  "source_is_stage_a_snapshot": false,
+  "ancestor_stage_a_snapshot": "tajwal_qa_gx_a_snap_sheets",
+  "ancestor_manifest": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gx-qa/qa/coverage/2026-07/phosphate/runs/2026-10-13-gx-verify-a/snapshots/tajwal_qa_gx_a_snap_sheets.json",
+  "snapshot_method": "CREATE DATABASE tajwal_qa_gx_b1_snap_final TEMPLATE tajwal_qa_gx_b1",
+  "public_table_count": 321,
+  "guarded_stack_ports": {
+    "api": 3621,
+    "app": 4621,
+    "stopped": true
+  },
+  "july_payroll_run": "none; first July start refused before run creation",
+  "snapshot_is_read_only": true
+}

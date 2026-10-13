@@ -68,3 +68,27 @@ export async function setHireDate(page: ActionPage, input: PersonKey & { hireDat
     return clickAndWaitForApi(page.getByTestId('e2-save'), { page, method: 'PUT', urlPattern: '/api/persons/' })
   })
 }
+
+/** Read the stored hire date and its visible field guidance without changing the employee file. */
+export async function readHireDate(page: ActionPage, input: PersonKey, opts: ActionOptions = {}) {
+  return withEvidence(page, opts, {
+    name: 'readHireDate',
+    screen: 'E-2',
+    expected: 'Stored hire date and field guidance are visible in the employee file',
+  }, async () => {
+    await enter(page, input, opts)
+    await page.getByTestId('e2-section-tab').filter({ hasText: 'البيانات الأساسية' }).click()
+    const control = page.getByTestId('e2-hire-date')
+    await control.waitFor({ state: 'visible' })
+    const hireDate = await control.inputValue()
+    const fieldText = await control.locator('xpath=..').innerText()
+    return {
+      person: input.person,
+      hireDate,
+      fieldVisible: await control.isVisible(),
+      fieldLabelVisible: /تاريخ التعيين\s*\(Hire Date\)/.test(fieldText),
+      genericGuidanceVisible: /إلزامي لاحتساب مكافأة نهاية الخدمة/.test(fieldText),
+      qaProvenanceVisible: /QA|workaround|بيانات تجريبية|قيمة مؤقتة/i.test(fieldText),
+    }
+  })
+}

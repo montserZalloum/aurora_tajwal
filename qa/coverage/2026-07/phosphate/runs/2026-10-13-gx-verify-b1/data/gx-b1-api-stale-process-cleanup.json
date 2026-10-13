@@ -1,0 +1,10 @@
+{
+  "pid": 36757,
+  "pidfile_current": 67107,
+  "state_before": "SN+",
+  "command": "node <worktree>/api/dist/src/main.js",
+  "cwd": "<worktree>",
+  "api_listener_before": false,
+  "signal": "SIGKILL",
+  "process_gone_after": true
+}

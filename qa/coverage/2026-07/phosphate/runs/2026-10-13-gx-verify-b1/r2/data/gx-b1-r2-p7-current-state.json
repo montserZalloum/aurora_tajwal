@@ -1,0 +1,31 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "components": [
+    {
+      "alias": "E20",
+      "category": "استقطاع آخر",
+      "amount": "-102.0000",
+      "status": "approved",
+      "requestAmount": "-102.0000",
+      "requestTargetPeriod": "2026-07",
+      "requestReasonPresent": true,
+      "proposedBy": "QA-GX-QB1-PAYROLL",
+      "approvedBy": "QA-GX-QB1-HR",
+      "runIdMatchesLatest": true
+    },
+    {
+      "alias": "E25",
+      "category": "QA مكافأة مشتقة GX-B1 R2",
+      "amount": "0.0000",
+      "status": "pending",
+      "requestAmount": "35.0000",
+      "requestTargetPeriod": "2026-07",
+      "requestReasonPresent": true,
+      "proposedBy": "QA-GX-QB1-HR",
+      "approvedBy": null,
+      "runIdMatchesLatest": true
+    }
+  ],
+  "sqlReadbackArtifact": "sql/1791910591948-gx-b1-r2-p7-current-state.txt",
+  "capturedAt": "2026-10-13T16:56:31.948Z"
+}

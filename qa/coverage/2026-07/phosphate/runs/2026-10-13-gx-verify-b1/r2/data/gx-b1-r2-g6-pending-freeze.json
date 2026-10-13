@@ -1,0 +1,37 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "alias": "E25",
+  "actor": "QA-GX-QB1-HR",
+  "originalAdjustmentId": "01M4V2QF7KZ947Q2GJXFAJ8NGH",
+  "currentAdjustmentId": "01M4V4X2H54HSEYVXT59TAHPV9",
+  "targetRunId": "01M4V4X1JR3CQ85A155BFNQ49X",
+  "before": {
+    "status": "محسوبة",
+    "net": "صافي الشخص (المُجمَّع) 563.8428",
+    "adjustmentLineAmounts": [
+      "35.0000",
+      "0.0000"
+    ]
+  },
+  "edit": {
+    "status": 200,
+    "approvalStatus": "pending",
+    "targetPeriod": "2026-07",
+    "requestedAmount": "36.0000",
+    "reasonClass": "DERIVED"
+  },
+  "after": {
+    "status": "محسوبة",
+    "net": "صافي الشخص (المُجمَّع) 563.8428",
+    "adjustmentLineAmounts": [
+      "35.0000",
+      "0.0000"
+    ]
+  },
+  "expected": "The prior approved +35.0000 amount stays effective while the +36.0000 edit is pending; the pending edit must block freeze.",
+  "actionUsed": [
+    "p4.readPayslip",
+    "p7.editComponent (unique actionable person/period/category business key)"
+  ],
+  "capturedAt": "2026-10-13T17:31:50.171Z"
+}

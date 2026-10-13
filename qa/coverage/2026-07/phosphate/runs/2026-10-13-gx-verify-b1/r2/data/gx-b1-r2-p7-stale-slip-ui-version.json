@@ -1,0 +1,17 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "actor": "QA-GX-QB1-PAYROLL",
+  "alias": "E25",
+  "period": "2026-07",
+  "uiVersionValue": "01M4V46W5FQ2F81JFPH33REFVW",
+  "uiStatus": "محسوبة",
+  "uiNet": "صافي الشخص (المُجمَّع) 563.8428",
+  "uiAdjustmentLines": [
+    {
+      "id": "01M4V46XTZPPPWB618KM7HP7XK",
+      "amount": "35.0000"
+    }
+  ],
+  "actionUsed": "p4.readPayslip",
+  "readOnly": true
+}

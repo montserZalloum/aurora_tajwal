@@ -1,0 +1,12 @@
+{
+  "database": "tajwal_qa_gx_b1r2_snap_final",
+  "template": "tajwal_qa_gx_b1r2",
+  "stage": "final closed July, August correction and R2 verification",
+  "created_on": "2026-10-13",
+  "migration_head": 1282,
+  "migration_commit": "cc8255e4f818cdf2891aec765e8f67bb8d3d58c6",
+  "source_snapshot": "tajwal_qa_gx_b1_snap_final",
+  "stack_stopped_during_snapshot": true,
+  "sizeBytes": 44294671,
+  "snapshot_is_read_only": true
+}

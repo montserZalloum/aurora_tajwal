@@ -1,0 +1,261 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "case": "P-10 cash disbursement mechanics after P-12 cohort settlements",
+  "period": "2026-07",
+  "actors": {
+    "disbursement": "QA-GX-QB1-PAYROLL",
+    "syntheticCashier": "QA-GX-QB1-PAYROLL"
+  },
+  "actionUsed": [
+    "p10.readInstructions",
+    "p10.fillChannelData",
+    "p10.generateFile"
+  ],
+  "amountBasis": "Existing product-created payment instructions and independent per-person payable oracle; no amounts were edited. Cash coordinates are DERIVED-QA mechanics only, not evidence of actual client payment or reconciliation.",
+  "channelDataUpdates": {
+    "acceptedCount": 9,
+    "status": "all nine shared-action channel-data requests returned successfully before file generation"
+  },
+  "visibleAfterGeneration": {
+    "rows": [
+      {
+        "alias": "E39",
+        "amount": "670.64",
+        "status": "طبيعية"
+      },
+      {
+        "alias": "E37",
+        "amount": "767.23",
+        "status": "طبيعية"
+      },
+      {
+        "alias": "E25",
+        "amount": "563.84",
+        "status": "طبيعية"
+      },
+      {
+        "alias": "E20",
+        "amount": "598.15",
+        "status": "طبيعية"
+      },
+      {
+        "alias": "E18",
+        "amount": "1089.39",
+        "status": "طبيعية"
+      },
+      {
+        "alias": "E12",
+        "amount": "795.58",
+        "status": "طبيعية"
+      },
+      {
+        "alias": "E05",
+        "amount": "1019.81",
+        "status": "طبيعية"
+      },
+      {
+        "alias": "E04",
+        "amount": "1304.62",
+        "status": "طبيعية"
+      },
+      {
+        "alias": "E40",
+        "amount": "85.00",
+        "status": "طبيعية"
+      }
+    ],
+    "rowCount": 9,
+    "allNormal": true
+  },
+  "generatedFile": {
+    "httpStatus": "2xx-success-returned-by-shared-action",
+    "id": "01M4V6Y64J3MZ3ME81YKRHE516",
+    "instructionCount": 9,
+    "total": "6894.26",
+    "statusFromSql": "generated"
+  },
+  "sqlReadback": {
+    "fileMatches": 1,
+    "file": {
+      "id": "01M4V6Y64J3MZ3ME81YKRHE516",
+      "channel": "cash",
+      "scope": "2026-07",
+      "status": "generated",
+      "instructionCount": 9,
+      "total": "6894.26"
+    },
+    "attachedCount": 9,
+    "normalCount": 9,
+    "aliases": [
+      {
+        "alias": "E04",
+        "amount": "1304.62",
+        "status": "normal",
+        "linkedToResponseFile": true,
+        "voucherMarkedDerivedQa": true,
+        "cashierMatchesExistingQaActor": true,
+        "signatureMarkedNotReal": true
+      },
+      {
+        "alias": "E05",
+        "amount": "1019.81",
+        "status": "normal",
+        "linkedToResponseFile": true,
+        "voucherMarkedDerivedQa": true,
+        "cashierMatchesExistingQaActor": true,
+        "signatureMarkedNotReal": true
+      },
+      {
+        "alias": "E12",
+        "amount": "795.58",
+        "status": "normal",
+        "linkedToResponseFile": true,
+        "voucherMarkedDerivedQa": true,
+        "cashierMatchesExistingQaActor": true,
+        "signatureMarkedNotReal": true
+      },
+      {
+        "alias": "E18",
+        "amount": "1089.39",
+        "status": "normal",
+        "linkedToResponseFile": true,
+        "voucherMarkedDerivedQa": true,
+        "cashierMatchesExistingQaActor": true,
+        "signatureMarkedNotReal": true
+      },
+      {
+        "alias": "E20",
+        "amount": "598.15",
+        "status": "normal",
+        "linkedToResponseFile": true,
+        "voucherMarkedDerivedQa": true,
+        "cashierMatchesExistingQaActor": true,
+        "signatureMarkedNotReal": true
+      },
+      {
+        "alias": "E25",
+        "amount": "563.84",
+        "status": "normal",
+        "linkedToResponseFile": true,
+        "voucherMarkedDerivedQa": true,
+        "cashierMatchesExistingQaActor": true,
+        "signatureMarkedNotReal": true
+      },
+      {
+        "alias": "E37",
+        "amount": "767.23",
+        "status": "normal",
+        "linkedToResponseFile": true,
+        "voucherMarkedDerivedQa": true,
+        "cashierMatchesExistingQaActor": true,
+        "signatureMarkedNotReal": true
+      },
+      {
+        "alias": "E39",
+        "amount": "670.64",
+        "status": "normal",
+        "linkedToResponseFile": true,
+        "voucherMarkedDerivedQa": true,
+        "cashierMatchesExistingQaActor": true,
+        "signatureMarkedNotReal": true
+      },
+      {
+        "alias": "E40",
+        "amount": "85.00",
+        "status": "normal",
+        "linkedToResponseFile": true,
+        "voucherMarkedDerivedQa": true,
+        "cashierMatchesExistingQaActor": true,
+        "signatureMarkedNotReal": true
+      }
+    ]
+  },
+  "checks": {
+    "generatedFileReadBack": true,
+    "fileIsJulyCashGenerated": true,
+    "nineRowsIncluded": true,
+    "amountTotalMatches": true,
+    "allNineVisibleRowsNormal": true,
+    "everyAliasMatchesOnce": true,
+    "perAliasAmountsAndSyntheticMarkersMatch": true,
+    "actualClientPaymentConfirmed": false
+  },
+  "checksByAlias": [
+    {
+      "alias": "E04",
+      "amountMatchesIndependentPayable": true,
+      "includedOnceAndNormal": true,
+      "derivedQaVoucher": true,
+      "existingQaCashier": true,
+      "signatureTokenClearlyNotReal": true
+    },
+    {
+      "alias": "E05",
+      "amountMatchesIndependentPayable": true,
+      "includedOnceAndNormal": true,
+      "derivedQaVoucher": true,
+      "existingQaCashier": true,
+      "signatureTokenClearlyNotReal": true
+    },
+    {
+      "alias": "E12",
+      "amountMatchesIndependentPayable": true,
+      "includedOnceAndNormal": true,
+      "derivedQaVoucher": true,
+      "existingQaCashier": true,
+      "signatureTokenClearlyNotReal": true
+    },
+    {
+      "alias": "E18",
+      "amountMatchesIndependentPayable": true,
+      "includedOnceAndNormal": true,
+      "derivedQaVoucher": true,
+      "existingQaCashier": true,
+      "signatureTokenClearlyNotReal": true
+    },
+    {
+      "alias": "E20",
+      "amountMatchesIndependentPayable": true,
+      "includedOnceAndNormal": true,
+      "derivedQaVoucher": true,
+      "existingQaCashier": true,
+      "signatureTokenClearlyNotReal": true
+    },
+    {
+      "alias": "E25",
+      "amountMatchesIndependentPayable": true,
+      "includedOnceAndNormal": true,
+      "derivedQaVoucher": true,
+      "existingQaCashier": true,
+      "signatureTokenClearlyNotReal": true
+    },
+    {
+      "alias": "E37",
+      "amountMatchesIndependentPayable": true,
+      "includedOnceAndNormal": true,
+      "derivedQaVoucher": true,
+      "existingQaCashier": true,
+      "signatureTokenClearlyNotReal": true
+    },
+    {
+      "alias": "E39",
+      "amountMatchesIndependentPayable": true,
+      "includedOnceAndNormal": true,
+      "derivedQaVoucher": true,
+      "existingQaCashier": true,
+      "signatureTokenClearlyNotReal": true
+    },
+    {
+      "alias": "E40",
+      "amountMatchesIndependentPayable": true,
+      "includedOnceAndNormal": true,
+      "derivedQaVoucher": true,
+      "existingQaCashier": true,
+      "signatureTokenClearlyNotReal": true
+    }
+  ],
+  "screenshot": "screenshots/gx-b1-r2-p10-cash-file-generated.png",
+  "sqlReadbackArtifact": "sql/1791914613123-gx-b1-r2-p10-generated-cash-file-readback.txt",
+  "harnessNote": "The first runner completed the nine UI updates and generated-file assertions, then raised a ReferenceError while assembling its JSON artifact. This read-only finalizer recovered the artifact from the already-captured SQL readback and P-10 UI without repeating writes.",
+  "capturedAt": "2026-10-13T18:05:52.404Z"
+}

@@ -1,0 +1,7 @@
+{
+  "riskWarning": "HIGH aggregate risk was reported to the user and retained; not waived by shared axes.",
+  "affectedFlows": "All seven listed flows begin at P07Settlements Screen. Current diff adds test IDs and an inert wrapper around the sign control; no event handler, API call, business rule or permission change.",
+  "sourceEvidence": "app/src/pages/payroll/P07Settlements.tsx staged diff manually reviewed; TESTIDS additions only. Stale line mappings also point to unchanged functions after inserted action code, so mapped symbols are not a literal edit inventory.",
+  "validation": "packages/contracts build, api/app/root TypeScript checks and P07 7/7 UI component tests passed. Live A9/A10/G27 refusal-path smokes passed. P7 edit and P12 assembly registered smokes remain blocked by missing payroll slips; no successful money lifecycle claim.",
+  "indexLimits": "62 commits behind current checkout. New probe/edit/assembly and smoke symbols are not indexed; UNKNOWN impact results were supplemented with current source callers/dispatcher checks. No result partial/truncated flags were present."
+}

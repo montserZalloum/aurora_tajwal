@@ -1,0 +1,139 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "period": "2026-07",
+  "actorRoles": {
+    "proposer": "QA-GX-QB1-PAYROLL",
+    "approver": "QA-GX-QB1-HR"
+  },
+  "actionsUsed": [
+    "p11.readReadiness",
+    "p11.propose",
+    "p11.approve"
+  ],
+  "propose": {
+    "httpStatus": 200,
+    "returnedStatus": "proposed"
+  },
+  "approve": {
+    "httpStatus": 200,
+    "returnedStatus": "closed"
+  },
+  "finalUiReadiness": {
+    "status": "مقفل",
+    "paymentRun": "أحدث نسخة دفع مجمّدة — التسوية والصرف يسبقان إقفال الشهر\n§2.17",
+    "workflow": "اكتملت خطوات الصرف — يمكن إقفال الشهر\nالترتيب: P-2 تجميد النسخة النهائية ← P-12 التسوية ← P-10 ملفات الصرف ← P-11 إقفال الشهر.",
+    "proposeEnabled": false,
+    "approveEnabled": false,
+    "blockerCount": 0
+  },
+  "sqlReadback": {
+    "periodMatches": 1,
+    "period": {
+      "id": "01M4V1KAYXX6SKZPBFCKVKSH8Z",
+      "status": "closed",
+      "proposer": "QA-GX-QB1-PAYROLL",
+      "approver": "QA-GX-QB1-HR",
+      "closedAt": "2026-10-13 18:11:36.307647+00",
+      "snapshotRunIdMatchesLatestPayment": true
+    },
+    "latestPaymentRun": {
+      "sequence": 7,
+      "status": "frozen"
+    },
+    "frozenSlipCount": 11,
+    "frozenSlipNetTotal": "6894.2958",
+    "slipsByAlias": [
+      {
+        "alias": "E04",
+        "status": "settled",
+        "net": "1304.6283"
+      },
+      {
+        "alias": "E05",
+        "status": "settled",
+        "net": "1019.8149"
+      },
+      {
+        "alias": "E12",
+        "status": "settled",
+        "net": "795.5858"
+      },
+      {
+        "alias": "E16",
+        "status": "computed",
+        "net": "0.0000"
+      },
+      {
+        "alias": "E18",
+        "status": "settled",
+        "net": "1089.3906"
+      },
+      {
+        "alias": "E20",
+        "status": "settled",
+        "net": "598.1540"
+      },
+      {
+        "alias": "E25",
+        "status": "settled",
+        "net": "563.8428"
+      },
+      {
+        "alias": "E27",
+        "status": "computed",
+        "net": "0.0000"
+      },
+      {
+        "alias": "E37",
+        "status": "settled",
+        "net": "767.2383"
+      },
+      {
+        "alias": "E39",
+        "status": "settled",
+        "net": "670.6411"
+      },
+      {
+        "alias": "E40",
+        "status": "settled",
+        "net": "85.0000"
+      }
+    ],
+    "settlementsByStatus": {
+      "assembled": {
+        "rows": 2,
+        "netTotal": "0.0000"
+      },
+      "settled": {
+        "rows": 9,
+        "netTotal": "6894.2958"
+      }
+    },
+    "instructions": {
+      "rows": 9,
+      "normalRows": 9,
+      "filedRows": 9,
+      "totalAmount": "6894.26"
+    },
+    "cashFiles": [
+      {
+        "id": "01M4V6Y64J3MZ3ME81YKRHE516",
+        "status": "generated",
+        "instructionCount": 9,
+        "total": "6894.26"
+      }
+    ]
+  },
+  "sqlReadbackArtifact": "sql/1791915098601-gx-b1-r2-p11-closed-business-readback.txt",
+  "screenshot": "screenshots/gx-b1-r2-p11-period-closed.png",
+  "checks": {
+    "twoRoleCloseCompleted": true,
+    "JulyClosed": true,
+    "historicalFrozenRunSnapshotted": true,
+    "allElevenFrozenSlipsReadable": true,
+    "nineCashInstructionsFiledOnce": true,
+    "generatedCashFileNineAndAmountMatches": true,
+    "actualClientPaymentConfirmed": false
+  },
+  "capturedAt": "2026-10-13T18:11:38.602Z"
+}
