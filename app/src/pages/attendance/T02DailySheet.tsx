@@ -245,10 +245,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const approval = approvalQuery.data ?? null
   const signStartStationId = approval?.action_station_id ?? approval?.chain_stations.find((station) => station.station_kind === 'preparer')?.station_id ?? null
   const signRouteStatus = approvalRouteStatus(approval?.chain_stations ?? [], approval?.route_options ?? [], signStartStationId, signRoute)
-  const returnedToPreparer = approval?.state === 'returned' && approval.action_station_id !== null &&
+  const canEditReturned = approval?.state === 'returned' && approval.can_edit_returned
+  const returnedToPreparer = canEditReturned && approval.action_station_id !== null &&
     approval.chain_stations.find((station) => station.station_id === approval.action_station_id)?.station_kind === 'preparer' &&
     approval.can_edit_returned
-  const sheetLocked = justSigned || (sheet !== null && sheet.status !== 'open' && !returnedToPreparer)
+  const sheetLocked = justSigned || (sheet !== null && sheet.status !== 'open' && !canEditReturned)
   const unsignedDaysQuery = useUnsignedSheetDays(deferredDepartmentId || undefined, date, !!deferredDepartmentId)
 
   const flatRows = useMemo<RowEntry[]>(() => {
@@ -568,14 +569,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       const onSuccess = () => {
         setJustSigned(true)
         setSignOffOpen(false)
-        flash(returnedToPreparer ? 'تمت إعادة إرسال الكشف إلى محطته التالية.' : 'تم إرسال الكشف إلى محطة الاعتماد.')
+        flash(canEditReturned ? 'تمت إعادة إرسال الكشف إلى محطته التالية.' : 'تم إرسال الكشف إلى محطة الاعتماد.')
       }
       const onError = (err: ApiError) => {
         setSignError(err.messageAr || 'تعذّر إرسال الكشف')
         setMissingChainError(err.code === 'ApprovalChainMissing')
         if (err.code === 'DailySheetNotReady') void readinessQuery.refetch()
       }
-      if (returnedToPreparer && approval?.action_station_id) {
+      if (canEditReturned) {
+        if (!approval.action_station_id) return
         approvalAct.mutate({
           stationId: approval.action_station_id,
           body: { subject_kind: 'daily_sheet', subject_ref: sheet.id, decision: 'approve', route: signRoute, note: null },
@@ -650,10 +652,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           data-testid={TESTIDS.t2.signOff}
           variant="primary" touch icon={<CheckCheck className="w-4 h-4" />}
             onClick={() => { setSignError(null); setMissingChainError(false); setSignRoute([]); setSignOffOpen(true) }}
-            disabled={!sheetReady || signPending}
+            disabled={!sheetReady || signPending || (canEditReturned && !approval.action_station_id)}
             title={sheetHint ?? undefined}
           >
-            {returnedToPreparer ? 'إعادة الإرسال' : 'إرسال الكشف إلى الاعتماد'}
+            {canEditReturned ? 'إعادة الإرسال' : 'إرسال الكشف إلى الاعتماد'}
           </Button>
           {sheetHint && (
             <span className="text-[11px] text-slate-500 font-semibold">{sheetHint}</span>
@@ -815,11 +817,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           )}
         </Callout>
       )}
-      {returnedToPreparer && approval?.latest_rejection && (
+      {canEditReturned && approval?.latest_rejection && (
         <Callout tone="amber" title="أُعيد الكشف إليك للتعديل" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="shrink-0">
           <strong>{approval.latest_rejection.reason_ar}</strong>
           {approval.latest_rejection.note && <p className="mt-1">{approval.latest_rejection.note}</p>}
-          <p className="mt-2">يمكن للمُعِدّ إجراء التصحيح المسموح به ما دام الكشف مُعاداً داخلياً. بعد اعتماد العميل النهائي يصبح الحضور نهائياً ولا يمكن تعديله.</p>
+          <p className="mt-2">{returnedToPreparer
+            ? 'يمكن للمُعِدّ إجراء التصحيح المسموح به ما دام الكشف مُعاداً داخلياً. بعد اعتماد العميل النهائي يصبح الحضور نهائياً ولا يمكن تعديله.'
+            : 'يمكن لحامل المحطة الداخلية إجراء التصحيح المسموح به ما دام الكشف مُعاداً داخلياً. بعد اعتماد العميل النهائي يصبح الحضور نهائياً ولا يمكن تعديله.'}</p>
         </Callout>
       )}
       {approval?.chain_status === 'missing' && (
@@ -841,27 +845,27 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           testId={TESTIDS.t2.unstaffedClientStationWarning}
         />
       )}
-      {sheetLocked && !returnedToPreparer && approval?.state === 'completed' && (
+      {sheetLocked && !canEditReturned && approval?.state === 'completed' && (
         <Callout tone="emerald" title="اكتمل اعتماد الكشف" className="shrink-0" data-testid={TESTIDS.t2.completedApproval}>
           اعتمد العميل كشف الدوام نهائياً. بيانات الحضور نهائية وغير قابلة للتعديل.
         </Callout>
       )}
-      {sheetLocked && !returnedToPreparer && approval?.state === 'at_station' && (
+      {sheetLocked && !canEditReturned && approval?.state === 'at_station' && (
         <Callout tone="slate" title="الكشف في مسار الاعتماد" icon={<Lock className="w-3.5 h-3.5" />} className="shrink-0">
           أُرسل الكشف إلى محطة الاعتماد؛ يمكن متابعة حالته من مساره أدناه.
         </Callout>
       )}
-      {sheetLocked && !returnedToPreparer && approval?.state === 'returned' && (
+      {sheetLocked && !canEditReturned && approval?.state === 'returned' && (
         <Callout tone="amber" title="أُعيد الكشف إلى محطة سابقة" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="shrink-0">
           أعادته محطة اعتماد إلى محطة سابقة لاستكمال المراجعة. يمكن متابعة موقعه الحالي من المسار أدناه.
         </Callout>
       )}
-      {sheetLocked && !returnedToPreparer && approval?.state === 'no_chain' && approval.chain_status !== 'missing' && (
+      {sheetLocked && !canEditReturned && approval?.state === 'no_chain' && approval.chain_status !== 'missing' && (
         <Callout tone="slate" title="لا يوجد مسار اعتماد نشط لهذا الكشف" className="shrink-0">
           لا يوجد طلب اعتماد جارٍ لهذا الكشف. تظهر تفاصيل التغيير في سجل التغييرات أدناه.
         </Callout>
       )}
-      {sheetLocked && !returnedToPreparer && (!approval || approval.state === 'unsigned') && (
+      {sheetLocked && !canEditReturned && (!approval || approval.state === 'unsigned') && (
         <Callout tone="slate" title="الكشف مقفل" icon={<Lock className="w-3.5 h-3.5" />} className="shrink-0">
           لا يمكن تعديل الكشف من هذه الشاشة.
         </Callout>
@@ -1111,13 +1115,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         open={signOffOpen}
         onClose={() => { if (!signPending) setSignOffOpen(false) }}
         icon={<FileSignature className="w-4 h-4 text-emerald-400" />}
-        title={returnedToPreparer ? 'إعادة إرسال كشف الدوام' : 'إرسال الكشف إلى الاعتماد'}
+        title={canEditReturned ? 'إعادة إرسال كشف الدوام' : 'إرسال الكشف إلى الاعتماد'}
         width="max-w-xl"
         footer={(
           <>
             <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" touch onClick={() => setSignOffOpen(false)} disabled={signPending}>تراجع</Button>
             <Button data-testid={TESTIDS.t2.confirmSignOff} variant="success" touch icon={<CheckCircle2 className="w-4 h-4" />} onClick={confirmSignOff} disabled={signPending || !sheetReady || approvalQuery.isPending || !approval || (!signRouteStatus.complete && approval.chain_status !== 'missing')}>
-              {signPending ? 'جارٍ الإرسال…' : returnedToPreparer ? 'إعادة الإرسال' : 'إرسال الكشف'}
+              {signPending ? 'جارٍ الإرسال…' : canEditReturned ? 'إعادة الإرسال' : 'إرسال الكشف'}
             </Button>
           </>
         )}
