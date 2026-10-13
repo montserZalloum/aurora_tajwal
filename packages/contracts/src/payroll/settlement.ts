@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { id, moneyString, periodString, reasonText } from '../common.js'
+import { id, moneyString, periodString } from '../common.js'
 import { settlementComponentListTotalsSchema } from '../list-totals.js'
 import { pageQuerySchema } from '../pagination.js'
 import { payslipLineRowSchema, settlementRowSchema } from './rows.js'
@@ -62,7 +62,7 @@ export const createSettlementComponentInputSchema = z.strictObject({
   settlement_category_id: id,
   amount: moneyString,
   target_period: periodString,
-  reason: reasonText,
+  reason: z.string().trim().min(3).max(1000),
   suspense_balance_id: id.optional(),
 })
 export type CreateSettlementComponentInput = z.infer<typeof createSettlementComponentInputSchema>
@@ -72,9 +72,12 @@ export const updateSettlementComponentInputSchema = z.strictObject({
   settlement_category_id: id,
   amount: moneyString,
   target_period: periodString,
-  reason: reasonText,
+  reason: z.string().trim().min(3).max(1000),
 })
 export type UpdateSettlementComponentInput = z.infer<typeof updateSettlementComponentInputSchema>
+
+export const settlementComponentDecisionSchema = z.strictObject({ reason: z.string().trim().min(3).max(1000) })
+export type SettlementComponentDecision = z.infer<typeof settlementComponentDecisionSchema>
 
 /**
  * One فروقات line in the `GET /settlement-components?person=&period=` LIST (P-7, PD-94):
@@ -84,6 +87,13 @@ export type UpdateSettlementComponentInput = z.infer<typeof updateSettlementComp
 export const settlementComponentRowSchema = payslipLineRowSchema.extend({
   person_id: id,
   period_ref: periodString,
+  adjustment_id: id.nullable().optional(),
+  adjustment_status: z.enum(['pending', 'approved', 'cancelled']).nullable().optional(),
+  adjustment_request: updateSettlementComponentInputSchema.nullable().optional(),
+  adjustment_proposed_by: id.nullable().optional(),
+  adjustment_approved_by: id.nullable().optional(),
+  adjustment_reason: z.string().nullable().optional(),
+  read_only: z.boolean().optional(),
 })
 export type SettlementComponentRow = z.infer<typeof settlementComponentRowSchema>
 

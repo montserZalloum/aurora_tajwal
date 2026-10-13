@@ -1,3 +1,4 @@
+import { createApprovedComponent } from '../../support/approved-component.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSettlementComponentService, createPayrollRunService } from '../../../src/money/payroll/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
@@ -72,7 +73,7 @@ describe('p5 gate · unfrozen P-7 components carry into a replacement payment ru
       net: '290.0000',
       lines: [{ lineType: 'basic', hourClass: 'basic', quantitySeconds: 208 * HOUR, exactAmount: '290.0000' }],
     })
-    const component = await createSettlementComponentService().create({
+    const component = await createApprovedComponent({
       payslip_id: slip1.id,
       settlement_category_id: negativeCategory,
       amount: '-102.0000',
@@ -160,7 +161,7 @@ describe('p5 gate · unfrozen P-7 components carry into a replacement payment ru
       net: '290.0000',
       lines: [{ lineType: 'basic', hourClass: 'basic', quantitySeconds: 208 * HOUR, exactAmount: '290.0000' }],
     })
-    const component = await createSettlementComponentService().create({
+    const component = await createApprovedComponent({
       payslip_id: slip1.id,
       settlement_category_id: negativeCategory,
       amount: '-102.0000',
@@ -278,7 +279,7 @@ describe('p5 gate · unfrozen P-7 components carry into a replacement payment ru
       accounting_period_id: period.id,
       version_kind: 'audit',
     }, CTX)
-    await createSettlementComponentService().create({
+    await createApprovedComponent({
       payslip_id: await slipOf(audit.run_id, month.person.id),
       settlement_category_id: negativeCategory,
       amount: '-102.0000',
@@ -308,7 +309,7 @@ describe('p5 gate · unfrozen P-7 components carry into a replacement payment ru
       accounting_period_id: period.id,
       version_kind: 'audit',
     }, CTX)
-    await createSettlementComponentService().create({
+    await createApprovedComponent({
       payslip_id: await slipOf(audit.run_id, month.person.id),
       settlement_category_id: negativeCategory,
       amount: '-400.0000',
@@ -334,6 +335,7 @@ describe('p5 gate · unfrozen P-7 components carry into a replacement payment ru
       target_period: P5_PERIOD_MAY,
       reason: 'Corrected to the C16 amount',
     }, CTX)
+    await createSettlementComponentService().approve(carried!.id, { reason: 'اعتماد التصحيح' }, { ...CTX, actorId: 'carry-checker' })
     const rerun = await createPayrollRunService().start({
       accounting_period_id: period.id,
       version_kind: 'payment',
@@ -350,7 +352,7 @@ describe('p5 gate · unfrozen P-7 components carry into a replacement payment ru
       accounting_period_id: period.id,
       version_kind: 'payment',
     }, CTX)
-    await createSettlementComponentService().create({
+    await createApprovedComponent({
       payslip_id: await slipOf(payment.run_id, month.person.id),
       settlement_category_id: negativeCategory,
       amount: '-102.0000',

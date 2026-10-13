@@ -1,6 +1,6 @@
+import { createApprovedComponent } from '../../support/approved-component.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { CreateSettlementComponentInput, ErrorEnvelope } from '@tajwal/contracts'
-import { createSettlementComponentService } from '../../../src/money/payroll/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { seedLookupsFixture } from '../../fixtures/p1/index.js'
 import {
@@ -137,7 +137,7 @@ describe('gate p5 · settlement-components-typed: typed A-6 categories, signed a
 
     // RED HERE: `SettlementComponentService is not implemented yet — P5-T09 owes it`.
     for (const component of components) {
-      const created = await createSettlementComponentService().create(component, CTX)
+      const created = await createApprovedComponent(component, CTX)
       expect(created.id).toBeTruthy()
     }
   })

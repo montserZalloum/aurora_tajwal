@@ -4,6 +4,8 @@ import {
   settlementComponentsListQuerySchema,
   updateSettlementComponentInputSchema,
   DomainError,
+  settlementComponentDecisionSchema,
+  type SettlementComponentDecision,
   type CreateSettlementComponentInput,
   type SettlementComponentsListQuery,
   type SettlementComponentsListResponse,
@@ -30,6 +32,25 @@ import type { SettlementComponentWriteContext } from './allowances/components.se
  */
 @Controller('settlement-components')
 export class PayrollComponentController {
+  @RequirePermission('payroll.override.approve')
+  @Post(':id/approve')
+  async approve(
+    @Param('id') id: string,
+    @Body(zodBody(settlementComponentDecisionSchema)) body: SettlementComponentDecision,
+    @Req() request: HttpRequest,
+  ): Promise<{ id: string }> {
+    return notFoundOn404(() => createSettlementComponentService().approve(id, body, writeContextFor(request)))
+  }
+
+  @RequirePermission('payroll.settlement_component.write')
+  @Post(':id/cancel')
+  async cancel(
+    @Param('id') id: string,
+    @Body(zodBody(settlementComponentDecisionSchema)) body: SettlementComponentDecision,
+    @Req() request: HttpRequest,
+  ): Promise<{ id: string }> {
+    return notFoundOn404(() => createSettlementComponentService().cancel(id, body, writeContextFor(request)))
+  }
   /**
    * P5-FIX-01 — `GET /settlement-components?person=&period=` (PD-94). Guarded by
    * `payroll.settlement_component.write`: the authz matrix has NO `…component.read`
