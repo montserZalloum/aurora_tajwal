@@ -284,7 +284,14 @@ export function ClientApprovalPage({ screen, kind }: { screen: ScreenDef; kind: 
           {sheets.map((sheet) => {
             const workers = sheetRows.filter((row) => row.daily_sheet_id === sheet.daily_sheet_id)
             const station = sheet.chain_stations.find((entry) => entry.station_id === sheet.action_station_id)
-            const stationLabel = sheet.at_client_station ? station?.role_name_ar ?? 'محطة اعتماد العميل' : sheet.state === 'unsigned' || sheet.state === 'no_chain' ? 'لم يصل بعد' : 'بانتظار محطة أخرى'
+            const clientStationLabel = station?.role_name_ar ?? 'محطة اعتماد العميل'
+            const stationLabel = {
+              unsigned: 'لم يصل بعد',
+              no_chain: 'لا يوجد مسار اعتماد',
+              at_station: sheet.at_client_station ? clientStationLabel : 'بانتظار محطة أخرى',
+              returned: sheet.at_client_station ? `معاد إلى ${clientStationLabel}` : 'معاد إلى محطة سابقة',
+              completed: 'مكتمل',
+            }[sheet.state]
             return (
               <Card key={sheet.daily_sheet_id} data-testid={id.sheet} data-row-key={sheet.daily_sheet_id} title={<span className="flex items-center gap-2">كشف {fmtDate(sheet.sheet_date)} {sheet.state === 'completed' && <Badge tone="emerald">مكتمل</Badge>}{sheet.state === 'returned' && <Badge tone="red">معاد</Badge>}</span>} bodyClass="space-y-3" className="shrink-0">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
