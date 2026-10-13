@@ -3,6 +3,7 @@ import { HarnessError } from '../errors.js'
 import type { ActionOptions, ActionPage } from './types.js'
 import { choose, onScreen } from './_ui.js'
 
+export type RuleConditionDraft = { attribute: string; operator?: string; value?: string; from?: string; to?: string }
 export type RuleDraft = { kind: string; template: string; ruleSetId: string; priority: number; targeting: Record<string, unknown>; parameters: Record<string, unknown>; notes?: string }
 export type RulePickerEvidence = {
   tag: { label: string; optionValue: string | null; selectedValue: string; selectedLabel: string }
@@ -31,33 +32,44 @@ async function fillAndSave(page: ActionPage, input: RuleDraft, existingId?: stri
   await choose(page.getByTestId('a10-template'), input.template)
   await page.getByTestId('a10-priority').fill(String(input.priority))
   if (input.notes) await page.getByTestId('a10-notes').fill(input.notes)
-  const targeting = input.targeting as { attribute?: string; operator?: string; value?: string; from?: string; to?: string }
-  if (!await page.getByTestId('a10-condition-attribute').count()) await page.getByTestId('a10-add-condition').click()
-  if (targeting.attribute) {
-    const attrs = page.getByTestId('a10-condition-attribute').first()
-    await attrs.selectOption(targeting.attribute).catch(() => attrs.selectOption({ label: targeting.attribute! }))
-    if (targeting.operator) {
-      const operator = page.getByTestId('a10-condition-operator').first()
-      await operator.selectOption(targeting.operator).catch(() => operator.selectOption({ label: targeting.operator! }))
+  const targeting = input.targeting as Partial<RuleConditionDraft> & { conditions?: RuleConditionDraft[] }
+  const explicitConditions = targeting.conditions
+  if (explicitConditions) {
+    if (!explicitConditions.length) throw new HarnessError('CONFIGURATION', 'A-10 explicit targeting needs at least one condition.')
+    while (await page.getByTestId('a10-remove-group').count()) await page.getByTestId('a10-remove-group').last().click()
+    while (await page.getByTestId('a10-remove-condition').count()) await page.getByTestId('a10-remove-condition').first().click()
+    await page.getByTestId('a10-group-all').first().click()
+  }
+  const conditions = explicitConditions ?? [targeting]
+  for (let index = 0; index < conditions.length; index++) {
+    const condition = conditions[index]!
+    if (explicitConditions || !await page.getByTestId('a10-condition-attribute').count()) await page.getByTestId('a10-add-condition').first().click()
+    if (!condition.attribute) continue
+    const attrs = page.getByTestId('a10-condition-attribute').nth(index)
+    await attrs.selectOption(condition.attribute).catch(() => attrs.selectOption({ label: condition.attribute! }))
+    if (condition.operator) {
+      const operator = page.getByTestId('a10-condition-operator').nth(index)
+      await operator.selectOption(condition.operator).catch(() => operator.selectOption({ label: condition.operator! }))
     }
-    if (targeting.attribute === 'date_range') {
-      if (targeting.from) await page.getByTestId('a10-condition-from').first().fill(targeting.from)
-      if (targeting.to) await page.getByTestId('a10-condition-to').first().fill(targeting.to)
-    } else if (targeting.value !== undefined) {
-      const value = page.getByTestId('a10-condition-value').first()
+    const conditionRow = attrs.locator('..')
+    if (condition.attribute === 'date_range') {
+      if (condition.from) await conditionRow.getByTestId('a10-condition-from').fill(condition.from)
+      if (condition.to) await conditionRow.getByTestId('a10-condition-to').fill(condition.to)
+    } else if (condition.value !== undefined) {
+      const value = conditionRow.getByTestId('a10-condition-value')
       const tag = await value.evaluate(node => node.tagName.toLowerCase())
-      if (tag === 'select') await value.selectOption({ label: targeting.value }).catch(() => value.selectOption(targeting.value!))
-      else await value.fill(targeting.value)
+      if (tag === 'select') await value.selectOption({ label: condition.value }).catch(() => value.selectOption(condition.value!))
+      else await value.fill(condition.value)
     }
   }
   for (const [key, value] of Object.entries(input.parameters)) {
-    const field = page.getByLabel(key, { exact: true }).first()
-    if (await field.count()) {
-      const tagName = await field.evaluate((node) => node.tagName.toLowerCase())
-      if (tagName === 'select') {
-        await field.selectOption(String(value)).catch(() => field.selectOption({ label: String(value) }))
-      } else await field.fill(String(value))
-    }
+    const named = page.getByTestId('a10-parameter-field').and(page.locator(`[name=${JSON.stringify(`parameters.${key}`)}]`))
+    const field = await named.count() ? named.first() : page.getByLabel(key, { exact: true }).first()
+    if (!await field.count()) throw new HarnessError('SELECTOR_NOT_FOUND', `A-10 parameter ${key} is absent from the selected template.`)
+    const tagName = await field.evaluate(node => node.tagName.toLowerCase())
+    if (await field.getAttribute('type') === 'checkbox') await field.setChecked(value === true || value === 'true')
+    else if (tagName === 'select') await field.selectOption(String(value)).catch(() => field.selectOption({ label: String(value) }))
+    else await field.fill(value === null ? '' : String(value))
   }
   let pickerEvidence: RulePickerEvidence | undefined
   if (expectedGradeLabel) {

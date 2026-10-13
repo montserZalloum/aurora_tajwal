@@ -104,6 +104,33 @@ write `qa-org.json` in the run folder using the **persisted IDs** (no name match
 }
 ```
 
+`compositePersonas` is optional. `hr_site_supervisor` adds a synthetic
+`<prefix>-HR-SUPERVISOR` account whose role union is exactly `hr` plus
+`site_supervisor`, with the selected department scope by default. Use it only
+for a case that needs one person to manage T-2 attendance and follow the T-16
+device-evidence link into T-6. It does not grant A-13 role administration.
+`compositeEntityScope: true` is a separate, explicit opt-in that adds the
+selected legal-entity scope alongside the department scope. That data scope is
+not read-only: any authorization path that accepts entity scope can use it,
+including generic approval station checks when the role also matches. It can
+therefore make same-entity, other-department operations eligible; verify the
+specific operation's boundary instead of describing this account as
+department-only. Person reads also apply any contract-level department grant,
+so this composite remains department-filtered on E-2 while entity-only HR can
+read same-entity people. This opt-in is required when a workflow needs the
+existing entity-scoped grid and generic approval behavior together with
+supervisor permissions.
+The four standard personas keep their existing roles and scopes. Omitting the
+option on a later run deactivates only this seeder-owned composite account and
+withdraws its grants; it does not delete the account or audit history.
+The opt-in `department_head` account remains scoped only to the selected
+department and never receives this entity-scope option. The manifest rejects
+`compositeEntityScope: true` unless `compositePersonas` includes
+`hr_site_supervisor`. For example, add
+`"compositePersonas": ["hr_site_supervisor"], "compositeEntityScope": true`
+only when the entity-plus-department scope is needed and its broader effects are
+part of the intended QA case.
+
 With the isolated stack's `DATABASE_URL`, `QA_EXPECTED_DB=tajwal_qa_<run>` and
 `QA_SEED_PASSWORD` exported, run from the worktree root:
 
@@ -125,6 +152,7 @@ prefix for a second independently scoped cohort.
 | `-PAYROLL` | `payroll_accountant` | Selected legal entity; P-2 run reads are entity-wide |
 | `-SUPERVISOR` | `site_supervisor` | Legal entity + selected department (writes and E-2) |
 | `-CLIENT` | `external_client_rep` | Selected client only, with an external verification link |
+| `-HR-SUPERVISOR` (opt-in) | `hr` + `site_supervisor` | Selected department by default; selected entity + department with `compositeEntityScope: true` |
 
 For example, prefix `QA-RUN01` creates `QA-RUN01-HR`, `QA-RUN01-PAYROLL`,
 `QA-RUN01-SUPERVISOR` and `QA-RUN01-CLIENT`. These logins replace hand-granting

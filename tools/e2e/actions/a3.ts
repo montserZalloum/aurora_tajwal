@@ -34,34 +34,31 @@ async function openCommercialContractPicker(page: ActionPage, clientName: string
   { timeout: 8000 })
   await client.selectOption(clientId)
   const response = await contractsResponse
-  const payload = await response.json().catch(() => null) as { rows?: Array<{ contract_number?: string | null; valid_from?: string }> } | null
+  const payload = await response.json().catch(() => null) as { rows?: Array<{ id?: string; contract_number?: string | null; valid_from?: string }> } | null
 
   const contract = dialog.getByTestId('a3-commercial-contract').or(dialog.getByLabel('العقد التجاري')).first()
   const expectedOptions = (payload?.rows ?? []).length
   if (expectedOptions) await contract.locator('option').nth(1).waitFor({ state: 'attached' })
   const options = await contract.locator('option').evaluateAll(nodes => nodes.map(node => (node.textContent ?? '').trim()).filter(Boolean))
-  return { dialog, contract, contractOptions: options, responseStatus: response.status() }
+  return { dialog, contract, contractOptions: options, contractRows: payload?.rows ?? [], responseStatus: response.status() }
 }
 
 export async function createWorkPackage(page: ActionPage, input: CreateWorkPackageInput, opts: ActionOptions = {}) {
   return onScreen(page, 'A-3', 'createWorkPackage', opts, async () => {
-    const { dialog, contract, contractOptions, responseStatus } = await openCommercialContractPicker(page, input.clientName)
-    const [year, month, day] = input.commercialContractValidFrom.split('-')
-    const visibleFrom = `${day}/${month}/${year}`
-    const contractOption = contract.locator('option')
-      .filter({ hasText: input.commercialContractLabel })
-      .filter({ hasText: `من ${visibleFrom}` })
-    try {
-      await contractOption.first().waitFor({ state: 'attached', timeout: 8000 })
-    } catch {
-      throw new HarnessError('SELECTOR_NOT_FOUND', `A-3 did not render ${input.commercialContractLabel} from ${input.commercialContractValidFrom}; contract GET status: ${responseStatus}; visible options: ${JSON.stringify(contractOptions)}`)
+    const { dialog, contract, contractOptions, contractRows, responseStatus } = await openCommercialContractPicker(page, input.clientName)
+    const matchingContracts = contractRows.filter((row) => row.id
+      && row.valid_from === input.commercialContractValidFrom
+      && (row.contract_number?.trim() || `${input.clientName} — من ${input.commercialContractValidFrom.split('-').reverse().join('/')}`) === input.commercialContractLabel)
+    if (matchingContracts.length !== 1) {
+      throw new HarnessError(
+        matchingContracts.length ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND',
+        `Could not identify one A-3 commercial contract ${input.commercialContractLabel} from ${input.commercialContractValidFrom}; contract GET status: ${responseStatus}; visible options: ${JSON.stringify(contractOptions)}`,
+      )
     }
-    const contractCount = await contractOption.count()
-    if (contractCount !== 1) {
-      throw new HarnessError(contractCount ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-3 commercial contract ${input.commercialContractLabel} from ${input.commercialContractValidFrom}.`)
-    }
-    const contractId = await contractOption.getAttribute('value')
-    if (!contractId) throw new HarnessError('SELECTOR_NOT_FOUND', `A-3 commercial contract ${input.commercialContractLabel} has no option value.`)
+    const contractId = matchingContracts[0]!.id!
+    const renderedCount = await contract.locator('option').evaluateAll((options, id) =>
+      options.filter((option) => (option as HTMLOptionElement).value === id).length, contractId)
+    if (renderedCount !== 1) throw new HarnessError(renderedCount ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', 'A-3 contract response id did not resolve to one rendered option.')
     await contract.selectOption(contractId)
     await dialog.getByTestId('a3-name').or(dialog.getByLabel('اسم حزمة العمل')).first().fill(input.name)
     if (input.poNumber) await dialog.getByTestId('a3-po-number').or(dialog.getByLabel('رقم أمر الشراء')).first().fill(input.poNumber)

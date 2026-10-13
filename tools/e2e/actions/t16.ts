@@ -1,5 +1,8 @@
 import type { Locator } from 'playwright-core'
+import { chmodSync, mkdirSync } from 'node:fs'
+import path from 'node:path'
 import { clickAndWaitForApi } from '../act.js'
+import { loadConfig } from '../config.js'
 import { HarnessError } from '../errors.js'
 import { choose, chooseApprovalRoute, chooseWorkflowReason, onScreen, readTable } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
@@ -22,6 +25,8 @@ export type ReturnedSegmentInput = {
   ends_next_day?: boolean
   starts_next_day?: boolean
 }
+
+let returnedEditorCheckpointSequence = 0
 
 async function applyFilters(page: ActionPage, filters: InboxFilters): Promise<void> {
   for (const [field, key] of [
@@ -85,6 +90,80 @@ export async function openSheet(page: ActionPage, key: ApprovalSheetKey, opts: A
       text: (row as HTMLElement).innerText.replace(/\s+/g, ' ').trim(),
     })))
     return { date: key.date, department: key.department, detail: opened.text, workers }
+  })
+}
+
+/** Read the device-only correction guidance and, when available, follow its T-6 person/day link. */
+export async function inspectDeviceGuidance(
+  page: ActionPage,
+  input: ApprovalSheetKey & { worker: string; expectedPersonId?: string; followLink?: boolean },
+  opts: ActionOptions = {},
+) {
+  return onScreen(page, 'T-16', 'inspectDeviceGuidance', opts, async () => {
+    const { dialog } = await openSheetInView(page, input)
+    const rows = dialog.getByTestId('t16-worker').filter({ hasText: input.worker })
+    const count = await rows.count()
+    if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify worker ${input.worker} in the returned sheet.`)
+    const worker = rows.first()
+    const guidanceById = worker.getByTestId('t16-device-guidance')
+    const guidance = (await guidanceById.count())
+      ? guidanceById.first()
+      : worker.getByText('هذا الحضور مستند إلى بصمات الجهاز.', { exact: false }).first()
+    const guidanceVisible = await guidance.count() > 0 && await guidance.isVisible().catch(() => false)
+    const linkById = worker.getByTestId('t16-punch-inspector-link')
+    const link = (await linkById.count())
+      ? linkById.first()
+      : worker.getByRole('link', { name: 'فتح فاحص البصمات لهذا العامل واليوم', exact: false }).first()
+    const linkCount = await link.count()
+    if (linkCount > 1) throw new HarnessError('SELECTOR_AMBIGUOUS', `Worker ${input.worker} has more than one punch-inspector link.`)
+    const linkVisible = linkCount === 1 && await link.isVisible().catch(() => false)
+    const guidanceText = guidanceVisible ? (await guidance.innerText()).trim() : null
+    let linkedPersonId: string | null = null
+    let linkedDate: string | null = null
+    if (linkVisible) {
+      const href = await link.getAttribute('href')
+      if (!href) throw new HarnessError('SELECTOR_NOT_FOUND', `Worker ${input.worker} has a punch-inspector link without an href.`)
+      const target = new URL(href, page.url())
+      linkedPersonId = target.searchParams.get('person_id')
+      linkedDate = target.searchParams.get('date')
+    }
+    if (!guidanceVisible || !linkVisible || input.followLink !== true) {
+      return {
+        worker: input.worker, date: input.date, guidanceVisible, guidanceText, linkVisible,
+        linkPersonIdPresent: Boolean(linkedPersonId), linkDateMatchesSheet: linkedDate === input.date, followed: false,
+        destination: null, selectedPersonMatchesLink: false, selectedDateMatchesLink: false,
+        ...(input.expectedPersonId === undefined ? {} : {
+          linkedPersonMatchesExpected: linkedPersonId === input.expectedPersonId,
+          selectedPersonMatchesExpected: false,
+        }),
+      }
+    }
+
+    await link.click()
+    await page.waitForURL((url) => url.pathname.endsWith('/attendance/punch-inspector'), { waitUntil: 'domcontentloaded' })
+    const person = page.getByTestId('t6-person')
+    const day = page.getByTestId('t6-date')
+    await person.waitFor({ state: 'visible' })
+    await day.waitFor({ state: 'visible' })
+    if (linkedPersonId && linkedDate) {
+      await page.waitForFunction(({ personId, date }) => {
+        const personSelect = document.querySelector('[data-testid="t6-person"]') as HTMLSelectElement | null
+        const dateInput = document.querySelector('[data-testid="t6-date"]') as HTMLInputElement | null
+        return personSelect?.value === personId && dateInput?.value === date
+      }, { personId: linkedPersonId, date: linkedDate })
+    }
+    const selectedPersonId = await person.inputValue()
+    const selectedPersonMatchesLink = Boolean(linkedPersonId) && selectedPersonId === linkedPersonId
+    const selectedDateMatchesLink = Boolean(linkedDate) && await day.inputValue() === linkedDate
+    return {
+      worker: input.worker, date: input.date, guidanceVisible, guidanceText, linkVisible,
+      linkPersonIdPresent: Boolean(linkedPersonId), linkDateMatchesSheet: linkedDate === input.date,
+      followed: true, destination: 'T-6', selectedPersonMatchesLink, selectedDateMatchesLink,
+      ...(input.expectedPersonId === undefined ? {} : {
+        linkedPersonMatchesExpected: linkedPersonId === input.expectedPersonId,
+        selectedPersonMatchesExpected: selectedPersonId === input.expectedPersonId,
+      }),
+    }
   })
 }
 
@@ -172,6 +251,26 @@ async function setChecked(control: Locator, checked: boolean): Promise<void> {
   if (current !== checked) await control.click()
 }
 
+async function captureReturnedEditorCheckpoint(
+  edit: Locator,
+  segmentCount: number,
+  opts: ActionOptions,
+): Promise<void> {
+  if (!opts.evidence || opts.evidence === 'none') return
+  const evidenceKey = opts.evidenceKey ?? `read-returned-segments-${++returnedEditorCheckpointSequence}`
+  const stem = evidenceKey.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 64) || 'read-returned-segments'
+  const screenshotPath = path.join((opts.config ?? loadConfig()).runDir, 'screenshots', `${stem}-editor-open.png`)
+  for (let index = 0; index < segmentCount; index += 1) {
+    const row = edit.getByTestId(`t16-segment-row-${index + 1}`)
+    const ids = segmentPairIds(index, segmentCount)
+    await row.getByTestId(ids.inAt).waitFor({ state: 'visible' })
+    await row.getByTestId(ids.outAt).waitFor({ state: 'visible' })
+  }
+  mkdirSync(path.dirname(screenshotPath), { recursive: true, mode: 0o700 })
+  await edit.screenshot({ path: screenshotPath, animations: 'disabled', timeout: 15_000 })
+  chmodSync(screenshotPath, 0o600)
+}
+
 export async function readReturnedSegments(
   page: ActionPage,
   input: ApprovalSheetKey & { worker: string },
@@ -198,6 +297,7 @@ export async function readReturnedSegments(
           starts_next_day: await starts.count() ? await starts.isChecked() : false,
         })
       }
+      await captureReturnedEditorCheckpoint(edit, count, opts)
       return { recordKey, segments }
     } finally {
       await edit.getByTestId('dialog-cancel').last().click()

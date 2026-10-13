@@ -14,21 +14,51 @@ import * as t2 from './t2.js'
 import * as t16 from './t16.js'
 import * as t7 from './t7.js'
 
-export type FixRetestSmokeToken = 'a7-read' | 'e9-read' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 't7-paired-fails-closed' | 't7-deep-link'
+export type FixRetestSmokeToken = 'a7-read' | 'e9-read' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 't7-paired-fails-closed' | 't7-deep-link' | 't7-filtered-row-deep-link' | 't7-pending-detail-waiter'
 
 export async function runFixRetestActionSmoke(token: FixRetestSmokeToken): Promise<void> {
   const config = loadConfig()
-  if (!config.expectedDb?.startsWith('tajwal_qa_pfr') && token !== 't7-paired-fails-closed' && token !== 't7-deep-link') {
+  if (!config.expectedDb?.startsWith('tajwal_qa_pfr') && token !== 't7-paired-fails-closed' && token !== 't7-deep-link' && token !== 't7-filtered-row-deep-link' && token !== 't7-pending-detail-waiter') {
     throw new HarnessError('CONFIGURATION', 'Phosphate fix-retest action smoke requires one guarded pfr clone.')
   }
   const browser = await launchBrowser(config)
-  const userId = token === 't2-readiness-links' || token === 't2-grid-cell' ? 'U-121' : token === 't2-immutable' || token === 't2-manual-immutable' || token === 't16-inbox-read' || token === 't7-paired-fails-closed' || token === 't7-deep-link' ? 'U-140' : token === 'p12-readiness' ? 'U-104' : 'U-133'
-  const actorRole = token === 't2-readiness-links' || token === 't2-grid-cell' ? 'preparer' : token === 't2-immutable' || token === 't2-manual-immutable' || token === 't16-inbox-read' || token === 't7-paired-fails-closed' || token === 't7-deep-link' ? 'project_manager' : token === 'p12-readiness' ? 'payroll_accountant' : 'HR'
-  const context = await createContext(browser, { config, userId })
+  const userId = token === 't2-readiness-links' || token === 't2-grid-cell' ? 'U-121' : token === 't2-immutable' || token === 't2-manual-immutable' || token === 't16-inbox-read' || token === 't7-paired-fails-closed' || token === 't7-deep-link' || token === 't7-filtered-row-deep-link' ? 'U-140' : token === 'p12-readiness' ? 'U-104' : 'U-133'
+  const actorRole = token === 't7-pending-detail-waiter' ? 'test_harness' : token === 't2-readiness-links' || token === 't2-grid-cell' ? 'preparer' : token === 't2-immutable' || token === 't2-manual-immutable' || token === 't16-inbox-read' || token === 't7-paired-fails-closed' || token === 't7-deep-link' || token === 't7-filtered-row-deep-link' ? 'project_manager' : token === 'p12-readiness' ? 'payroll_accountant' : 'HR'
+  const context = await createContext(browser, { config, ...(token === 't7-pending-detail-waiter' ? {} : { userId }) })
   try {
-    const page = await loginAs(context, userId, config)
+    const page = token === 't7-pending-detail-waiter' ? await context.newPage() : await loginAs(context, userId, config)
     let result: Record<string, unknown>
-    if (token === 't7-deep-link') {
+    if (token === 't7-pending-detail-waiter') {
+      const pendingRejections: unknown[] = []
+      const onUnhandledRejection = (reason: unknown) => pendingRejections.push(reason)
+      process.on('unhandledRejection', onUnhandledRejection)
+      let actionError: unknown
+      let smokeRowCount = 0
+      let smokeRowVisible = false
+      try {
+        page.setDefaultTimeout(1000)
+        await page.setContent('<main><div data-testid="t7-row" data-row-key="t7-local-smoke" aria-selected="false" style="width:300px;height:32px"><span data-row-key="t7-local-smoke">item</span></div><div aria-hidden="true" style="position:fixed;inset:0;z-index:10;background:transparent"></div></main>')
+        const smokeRow = page.getByTestId('t7-row').filter({ has: page.locator('[data-row-key="t7-local-smoke"]') })
+        smokeRowCount = await smokeRow.count()
+        smokeRowVisible = smokeRowCount === 1 && await smokeRow.isVisible().catch(() => false)
+        try {
+          await t7.openItem(page, { id: 't7-local-smoke' }, { config: { ...config, timeoutMs: 250 } })
+        } catch (error) {
+          actionError = error
+        }
+      } finally {
+        await page.close().catch(() => undefined)
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        process.off('unhandledRejection', onUnhandledRejection)
+      }
+      const originalClickTimeout = actionError instanceof HarnessError && actionError.kind === 'TIMEOUT' &&
+        actionError.cause instanceof Error && actionError.cause.name === 'TimeoutError'
+      if (!originalClickTimeout || pendingRejections.length > 0) {
+        const observed = actionError instanceof HarnessError ? actionError.kind : actionError instanceof Error ? actionError.name : 'unknown'
+        throw new HarnessError('AUTOMATION', `T-7 pending waiter smoke expected preserved click TIMEOUT with no unhandled rejection; observed ${observed}, ${pendingRejections.length} unhandled rejection(s), and target ${smokeRowCount}/${smokeRowVisible}.`)
+      }
+      result = { failureKind: 'TIMEOUT', clickCause: 'TimeoutError', pendingWaiterRejections: pendingRejections.length, originalFailurePreserved: true }
+    } else if (token === 't7-deep-link') {
       const queue = await t7.listQueueByKind(page, { kind: 'unpaired_punch' }, { config })
       const row = queue.rows[0]
       if (!row?.id) throw new HarnessError('CONFIGURATION', 'T-7 deep-link smoke needs an unresolved unpaired-punch queue item.')
@@ -38,6 +68,17 @@ export async function runFixRetestActionSmoke(token: FixRetestSmokeToken): Promi
         throw new HarnessError('CONFIGURATION', 'T-7 deep link did not render the selected detail and its resolution controls.')
       }
       result = { kind: row.kind, status: detail.status, resolutionControls: controls.length, rendered: true }
+    } else if (token === 't7-filtered-row-deep-link') {
+      const roster = await t7.listQueueByKind(page, { kind: 'roster_mismatch' }, { config })
+      const row = roster.rows.find(item => item.status === 'open')
+      if (!row?.id) throw new HarnessError('CONFIGURATION', 'T-7 filtered-row smoke needs an open roster-mismatch item.')
+      const filtered = await t7.listQueueByKind(page, { kind: 'unpaired_punch' }, { config })
+      if (filtered.rows.length !== 0) throw new HarnessError('CONFIGURATION', 'T-7 filtered-row smoke requires the unpaired-punch filter to be empty.')
+      const detail = await t7.openItem(page, { id: row.id }, { config })
+      if (detail.id !== row.id || detail.kind !== 'roster_mismatch' || detail.status !== 'open' || !detail.renderedText) {
+        throw new HarnessError('CONFIGURATION', 'T-7 did not open the known roster-mismatch detail from the empty unpaired-punch filter.')
+      }
+      result = { initialKind: 'roster_mismatch', currentFilter: 'unpaired_punch', currentFilterCount: 0, detailKind: detail.kind, detailStatus: detail.status, rendered: true }
     } else if (token === 'e4-map-scope') {
       result = await e4.inspectMappingScope(page, {}, { config })
       if (!result.deviceScopeExplicit) throw new HarnessError('CONFIGURATION', 'E-4 device-specific scope is not explicitly labelled.')

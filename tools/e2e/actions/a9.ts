@@ -10,10 +10,13 @@ export async function readRuleSets(page: ActionPage, input: { status?: string } 
   })
 }
 
-export async function forkRuleSet(page: ActionPage, input: { ruleSet: string }, opts: ActionOptions = {}) {
+export async function forkRuleSet(page: ActionPage, input: { ruleSet: string; ruleSetId?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-9', 'forkRuleSet', opts, async () => {
-    const row = await businessRow(page, 'a9-row', input.ruleSet)
-    return clickAndWaitForApi(row.getByTestId('a9-fork'), { page, method: 'POST', urlPattern: /\/api\/rule-sets\/[^/]+\/fork$/ })
+    const row = await businessRow(page, 'a9-row', input.ruleSetId ?? input.ruleSet)
+    await row.click()
+    const button = page.getByTestId('a9-fork')
+    await button.waitFor({ state: 'visible' })
+    return clickAndWaitForApi(button, { page, method: 'POST', urlPattern: /\/api\/rule-sets\/[^/]+\/fork$/ })
   })
 }
 

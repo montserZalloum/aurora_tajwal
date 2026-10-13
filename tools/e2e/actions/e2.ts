@@ -1,4 +1,5 @@
 import { clickAndWaitForApi } from '../act.js'
+import { HarnessError, ProductError } from '../errors.js'
 import { openPersonScreen, withEvidence } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
 
@@ -36,6 +37,26 @@ export async function setSsEnrolment(page: ActionPage, input: PersonKey & { enro
     return clickAndWaitForApi(page.getByTestId('e2-save'), { page, method: 'PUT', urlPattern: '/api/persons/' })
   })
 }
+
+/** Read E-2 access without returning any identity, national-ID, wage or disbursement values. */
+export async function readPersonFile(page: ActionPage, input: PersonKey, opts: ActionOptions = {}) {
+  return action(page, 'readPersonFile', opts, async () => {
+    const detailRead = page.waitForResponse(response => {
+      const url = new URL(response.url())
+      return response.request().method() === 'GET' && /^\/api\/persons\/[A-Za-z0-9_-]+$/.test(url.pathname)
+    }, { timeout: opts.config?.timeoutMs ?? 30_000 }).then(response => response.status()).catch(() => null)
+    await enter(page, input, opts)
+    await page.getByTestId('screen-e2').waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    const personDetailStatus = await detailRead
+    const sectionCount = await page.getByTestId('e2-section-tab').count()
+    const personName = page.getByTestId('e2-name-ar')
+    const profileVisible = personDetailStatus === 200
+      ? (await personName.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 }), true)
+      : false
+    return { personDetailStatus, profileVisible, sectionCount }
+  })
+}
+
 export type DisbursementInput = PersonKey & { channel: 'bank' | 'cash' | 'wallet' | 'exchange'; validFrom: string; bank?: string; iban?: string; accountName?: string; walletProvider?: string; walletPhone?: string; exchangeHouse?: string }
 export async function setDisbursement(page: ActionPage, input: DisbursementInput, opts: ActionOptions = {}) {
   return action(page, 'setDisbursement', opts, async () => {
@@ -66,5 +87,31 @@ export async function setHireDate(page: ActionPage, input: PersonKey & { hireDat
       await reason.fill(input.reason)
     }
     return clickAndWaitForApi(page.getByTestId('e2-save'), { page, method: 'PUT', urlPattern: '/api/persons/' })
+  })
+}
+
+/** Change only the Arabic display name through E-2; the action returns no identity values. */
+export async function setDisplayName(page: ActionPage, input: PersonKey & { alias: string }, opts: ActionOptions = {}) {
+  return action(page, 'setDisplayName', opts, async () => {
+    if (!/^QA-[A-Za-z0-9_-]+$/.test(input.alias)) throw new HarnessError('CONFIGURATION', 'E-2 display-name correction requires a synthetic QA alias.')
+    const displayName = `موظف اختبار ${input.alias}`
+    await enter(page, input, opts)
+    await page.getByTestId('e2-section-tab').filter({ hasText: 'البيانات الأساسية' }).click()
+    const englishName = await page.getByTestId('e2-name-en').inputValue()
+    await page.getByTestId('e2-name-ar').fill(displayName)
+    if (await page.getByTestId('e2-change-reason').count()) {
+      throw new ProductError('UI_FEEDBACK_MISMATCH', 'E-2 requested a reason for a name-only correction.')
+    }
+    const result = await clickAndWaitForApi(page.getByTestId('e2-save'), { page, method: 'PUT', urlPattern: '/api/persons/' })
+    const updated = result.json as { name_ar?: string | null; name_en?: string | null }
+    if (updated.name_ar !== displayName) {
+      throw new ProductError('UI_FEEDBACK_MISMATCH', 'E-2 did not persist the requested fictional display alias.')
+    }
+    await page.getByText('تم الحفظ بنجاح', { exact: true }).waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 15_000 })
+    return {
+      status: result.status,
+      nameMatches: true,
+      englishNamePreserved: (updated.name_en ?? '') === englishName,
+    }
   })
 }

@@ -8,22 +8,38 @@ type PersonKey = { person: string; personId?: string }
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
-async function chooseSearchableField(control: import('playwright-core').Locator, value: string, optionTestId: string, matchHint?: string): Promise<void> {
+export async function chooseSearchableField(control: import('playwright-core').Locator, value: string, optionTestId: string, matchHint?: string): Promise<void> {
   const combobox = control.locator('input[role="combobox"]').first()
   if (!await combobox.count()) {
     await choose(control, value)
     return
   }
-  await combobox.fill(matchHint ?? value)
   const options = control.getByTestId(optionTestId)
-  await options.first().waitFor({ state: 'visible' })
+  const waitForFilterResult = async () => {
+    const noMatch = control.getByText('لا نتائج مطابقة', { exact: true })
+    await Promise.any([
+      options.first().waitFor({ state: 'visible' }),
+      noMatch.waitFor({ state: 'visible' }),
+    ]).catch(() => {
+      throw new HarnessError('TIMEOUT', 'E-3 searchable catalogue did not show an option or an empty result.')
+    })
+  }
   if (matchHint) {
+    await combobox.fill(matchHint)
+    await waitForFilterResult()
     const matches = options.filter({ hasText: matchHint })
     const count = await matches.count()
-    if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one E-3 option by its catalogue hint.`)
-    await matches.click()
-    return
+    if (count > 1) throw new HarnessError('SELECTOR_AMBIGUOUS', 'More than one E-3 option matched its catalogue hint.')
+    if (count === 1) {
+      await matches.click()
+      return
+    }
   }
+  // E-3 job-title options render the Arabic label without a code hint. If the
+  // code is not searchable, retry by the exact visible label instead of waiting
+  // on an impossible match.
+  await combobox.fill(value)
+  await waitForFilterResult()
   const exactLabel = options.locator(':scope > span:first-child').filter({ hasText: new RegExp(`^${escapeRegExp(value)}$`) })
   const exactCount = await exactLabel.count()
   if (exactCount === 1) {

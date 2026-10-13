@@ -1,4 +1,7 @@
+import { mkdirSync } from 'node:fs'
+import path from 'node:path'
 import { clickAndWaitForApi } from '../act.js'
+import { loadConfig } from '../config.js'
 import { HarnessError, ProductError } from '../errors.js'
 import { gotoScreen } from '../nav.js'
 import { choose, chooseApprovalRoute, onScreen, readTable } from './_ui.js'
@@ -11,6 +14,7 @@ import { acceptOutOfRosterViaDailySheet, matchingT2WorkerRows, type T2WorkerRefe
 export { acceptOutOfRosterViaDailySheet }
 
 export type DailySheetScope = { date: string; site: string; department: string }
+export type DailySheetSelectionOptions = { allowEmpty?: boolean }
 
 /** Edit the complete segment set of a T-2 cell that an internal returned station may edit. */
 export async function editReturnedCellSegments(page: ActionPage, input: DailySheetScope & T2WorkerReference & {
@@ -87,7 +91,7 @@ export async function editReturnedCellSegments(page: ActionPage, input: DailyShe
   })
 }
 
-async function selectDailySheet(page: ActionPage, input: DailySheetScope): Promise<void> {
+async function selectDailySheet(page: ActionPage, input: DailySheetScope, options: DailySheetSelectionOptions = {}): Promise<void> {
   await page.getByTestId('t2-date').fill(input.date)
   const site = page.getByTestId('t2-site')
   await site.selectOption({ label: input.site }).catch(async () => site.selectOption(input.site))
@@ -103,14 +107,86 @@ async function selectDailySheet(page: ActionPage, input: DailySheetScope): Promi
   )
   if (!departmentValue) throw new HarnessError('SELECTOR_NOT_FOUND', `T-2 department ${input.department} is absent from the picker.`)
   await department.selectOption(departmentValue)
-  await page.getByTestId('t2-row').first().waitFor({ state: 'visible' })
+  if (!options.allowEmpty) {
+    await page.getByTestId('t2-row').first().waitFor({ state: 'visible' })
+    return
+  }
+  await page.waitForFunction(() => {
+    if (document.querySelector('[data-testid="t2-row"]')) return true
+    return Array.from(document.querySelectorAll('main *')).some((element) =>
+      element.children.length === 0 && element.textContent?.trim() === 'لا توجد صفوف')
+  }, null, { timeout: 30_000 })
 }
 
-export async function readDailySheet(page: ActionPage, input: DailySheetScope, opts: ActionOptions = {}) {
+export async function readDailySheet(page: ActionPage, input: DailySheetScope & DailySheetSelectionOptions, opts: ActionOptions = {}) {
   return onScreen(page, 'T-2', 'readDailySheet', opts, async () => {
-    await selectDailySheet(page, input)
-    const rows = await readTable(page.locator('main table').first())
+    await selectDailySheet(page, input, { allowEmpty: input.allowEmpty })
+    const hasBusinessRows = await page.getByTestId('t2-row').count() > 0
+    const rows = hasBusinessRows ? await readTable(page.locator('main table').first()) : []
     return { date: input.date, sheet: { date: input.date, site: input.site, department: input.department }, rows }
+  })
+}
+
+/** Inspect the no-holder warning on T-2 and in the send dialog without signing the sheet. */
+export async function inspectUnstaffedClientStationWarning(page: ActionPage, input: DailySheetScope & DailySheetSelectionOptions & {
+  route?: readonly string[] | 'final'
+}, opts: ActionOptions = {}) {
+  return onScreen(page, 'T-2', 'inspectUnstaffedClientStationWarning', opts, async () => {
+    let phase = 'select-sheet'
+    let dialog: Locator | null = null
+    const captureDialog = async () => {
+      if (opts.evidence !== 'shot') return
+      if (!opts.evidenceKey) throw new HarnessError('CONFIGURATION', 'evidenceKey is required for T-2 warning-dialog evidence.')
+      const config = opts.config ?? loadConfig()
+      const stem = opts.evidenceKey.replace(/[^A-Za-z0-9_-]/g, '-')
+      const screenshotPath = path.join(config.runDir, 'screenshots', `${stem}-dialog.png`)
+      mkdirSync(path.dirname(screenshotPath), { recursive: true, mode: 0o700 })
+      try {
+        await dialog!.screenshot({ path: screenshotPath, animations: 'disabled', timeout: 15_000 })
+      } catch (cause) {
+        throw new HarnessError('EVIDENCE', 'Could not capture the T-2 no-holder send-dialog checkpoint.', { cause })
+      }
+    }
+    try {
+      await selectDailySheet(page, input, { allowEmpty: input.allowEmpty })
+      phase = 'read-page-warning'
+      const pageWarning = page.getByTestId('t2-unstaffed-client-station-warning')
+      const pageWarningVisible = await pageWarning.count() === 1 && await pageWarning.isVisible().catch(() => false)
+      const pageWarningText = pageWarningVisible ? (await pageWarning.innerText()).replace(/\s+/g, ' ').trim() : null
+
+      phase = 'open-send-dialog'
+      await page.getByTestId('t2-sign-off').click()
+      dialog = page.getByTestId('dialog-sign-off-attendance')
+      phase = 'wait-send-dialog'
+      await dialog.waitFor({ state: 'visible' })
+      phase = 'read-dialog-warning'
+      const dialogWarning = dialog.getByTestId('t2-sign-unstaffed-client-station-warning')
+      const dialogWarningVisible = await dialogWarning.count() === 1 && await dialogWarning.isVisible().catch(() => false)
+      const dialogWarningText = dialogWarningVisible ? (await dialogWarning.innerText()).replace(/\s+/g, ' ').trim() : null
+      // Capture the warning surface before route selection so a route-picker failure cannot
+      // erase the UI evidence needed to diagnose the separate send control.
+      phase = 'capture-warning-dialog'
+      await captureDialog()
+      phase = 'choose-send-route'
+      if (input.route) await chooseApprovalRoute(page, 't2-route', input.route)
+      phase = 'measure-send-enabled'
+      const sendEnabled = await dialog.getByTestId('t2-confirm-sign-off').isEnabled()
+      phase = 'cancel-inspection-dialog'
+      await dialog.getByTestId('dialog-cancel')
+        .or(dialog.getByRole('button', { name: 'تراجع', exact: true })).first().click()
+      await dialog.waitFor({ state: 'hidden' })
+      return { pageWarningVisible, pageWarningText, dialogWarningVisible, dialogWarningText, sendEnabled }
+    } catch (error) {
+      if (dialog && await dialog.isVisible().catch(() => false)) {
+        if (opts.evidence === 'shot') await captureDialog().catch(() => undefined)
+        await dialog.getByTestId('dialog-cancel')
+          .or(dialog.getByRole('button', { name: 'تراجع', exact: true })).first().click().catch(() => undefined)
+        await dialog.waitFor({ state: 'hidden', timeout: 3_000 }).catch(() => undefined)
+      }
+      const kind = error instanceof HarnessError ? error.kind
+        : error instanceof Error && error.name === 'TimeoutError' ? 'TIMEOUT' : 'AUTOMATION'
+      throw new HarnessError(kind, `inspectUnstaffedClientStationWarning phase=${phase}`, { cause: error })
+    }
   })
 }
 
@@ -265,9 +341,9 @@ function normalizeBlockerText(value: string): string {
 }
 
 /** Read the authoritative API result and the T-2 panel for the selected department/day. */
-export async function readDailySheetReadiness(page: ActionPage, input: DailySheetScope, opts: ActionOptions = {}) {
+export async function readDailySheetReadiness(page: ActionPage, input: DailySheetScope & DailySheetSelectionOptions, opts: ActionOptions = {}) {
   return onScreen(page, 'T-2', 'readDailySheetReadiness', opts, async (): Promise<ReadinessResult> => {
-    await selectDailySheet(page, input)
+    await selectDailySheet(page, input, { allowEmpty: input.allowEmpty })
     const departmentId = await page.getByTestId('t2-department').inputValue()
     const response = await page.evaluate(async ({ departmentId, date }) => {
       const result = await fetch(`/api/daily-sheets/readiness?${new URLSearchParams({ department_id: departmentId, date })}`, {
@@ -332,8 +408,13 @@ export async function readDailySheetReadiness(page: ActionPage, input: DailyShee
       hrefs: [...item.querySelectorAll('a[href]')].map((link) => link.getAttribute('href') ?? ''),
     })))
     const sign = page.getByTestId('t2-sign-off')
-    const signDisabled = await sign.isDisabled()
-    const signReason = (await sign.getAttribute('title')) ?? ''
+    const signPresent = await sign.count() > 0
+    const statusLabel = signPresent ? '' : (await page.getByTestId('t2-status').innerText().catch(() => '')).trim()
+    if (!signPresent && statusLabel !== 'مقفل') {
+      throw new HarnessError('SELECTOR_NOT_FOUND', 'T-2 has no sign control and does not show the selected sheet as locked.')
+    }
+    const signDisabled = !signPresent || await sign.isDisabled()
+    const signReason = signPresent ? (await sign.getAttribute('title')) ?? '' : statusLabel
     for (const blocker of response.body.blockers) {
       const displayedDay = blocker.day.split('-').reverse().join('/')
       const matchingRow = panelRows.find((row) => normalizeBlockerText(row.text).includes(normalizeBlockerText(blocker.employee.display_name))
@@ -346,7 +427,7 @@ export async function readDailySheetReadiness(page: ActionPage, input: DailyShee
         throw new ProductError('UI_FEEDBACK_MISMATCH', `T-2 readiness panel omitted the resolution link for ${blocker.kind}.`)
       }
     }
-    if (!response.body.ready && (!signDisabled || !signReason.includes('التوقيع متوقف'))) {
+    if (!response.body.ready && (!signDisabled || (signPresent && !signReason.includes('التوقيع متوقف')))) {
       throw new ProductError('UI_FEEDBACK_MISMATCH', 'T-2 showed readiness blockers without disabling sign and exposing its reason.')
     }
     return {
@@ -631,13 +712,13 @@ export async function assertOriginCannotReject(page: ActionPage, input: DailyShe
 
 async function signSheet(
   page: ActionPage,
-  input: DailySheetScope & { route: readonly string[] | 'final' },
+  input: DailySheetScope & DailySheetSelectionOptions & { route: readonly string[] | 'final' },
   name: string,
   urlPattern: RegExp,
   opts: ActionOptions,
 ) {
   return onScreen(page, 'T-2', name, opts, async () => {
-    await selectDailySheet(page, input)
+    await selectDailySheet(page, input, { allowEmpty: input.allowEmpty })
     await page.getByTestId('t2-sign-off').click()
     const dialog = page.getByTestId('dialog-sign-off-attendance')
     await dialog.waitFor({ state: 'visible' })
@@ -651,7 +732,7 @@ async function signSheet(
 }
 
 /** Sign an open sheet and submit it to the requested stations, including explicit carry-through hops. */
-export async function signAndSend(page: ActionPage, input: DailySheetScope & { route: readonly string[] | 'final' }, opts: ActionOptions = {}) {
+export async function signAndSend(page: ActionPage, input: DailySheetScope & DailySheetSelectionOptions & { route: readonly string[] | 'final' }, opts: ActionOptions = {}) {
   return signSheet(page, input, 'signAndSend', /\/api\/daily-sheets\/[^/]+\/sign(?:\?|$)/, opts)
 }
 

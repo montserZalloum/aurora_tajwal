@@ -53,6 +53,103 @@ import * as t3 from './t3.js'
 const onlyAt = process.argv.indexOf('--only')
 const only = onlyAt >= 0 ? process.argv[onlyAt + 1] : undefined
 
+if (only === 'classification-run') {
+  const { runClassificationRunSmoke } = await import('./smoke-classification-run.js')
+  await runClassificationRunSmoke()
+  process.exit(0)
+}
+
+if (only === 'p2-read-runs') {
+  const { runP2ReadRunsSmoke } = await import('./smoke-p2-read-runs.js')
+  await runP2ReadRunsSmoke()
+  process.exit(0)
+}
+
+if (only === 't2-read-empty') {
+  const { runT2ReadEmptySmoke } = await import('./smoke-t2-read-empty.js')
+  await runT2ReadEmptySmoke()
+  process.exit(0)
+}
+
+// This smoke uses only a synthetic local DOM fixture, so it can run without starting an API/app.
+if (only === 't16-device-guidance') {
+  const { runT16DeviceGuidanceSmoke } = await import('./smoke-t16-device-guidance.js')
+  await runT16DeviceGuidanceSmoke()
+  process.exit(0)
+}
+
+if (only === 't16-returned-segment-editor-shot') {
+  const { runT16ReturnedSegmentEditorShotSmoke } = await import('./smoke-t16-returned-segment-editor-shot.js')
+  await runT16ReturnedSegmentEditorShotSmoke()
+  process.exit(0)
+}
+
+if (only === 'a9-fork-id') {
+  const { runA9ForkIdSmoke } = await import('./smoke-a9-fork-id.js')
+  await runA9ForkIdSmoke()
+  process.exit(0)
+}
+
+if (only === 'c1-cross-client-scope') {
+  const { runC1CrossClientScopeSmoke } = await import('./smoke-c1-cross-client-scope.js')
+  await runC1CrossClientScopeSmoke()
+  process.exit(0)
+}
+
+if (only === 'c1-completed-in-place') {
+  const { runC1CompletedInPlaceSmoke } = await import('./smoke-c1-completed-in-place.js')
+  await runC1CompletedInPlaceSmoke()
+  process.exit(0)
+}
+
+if (only === 'e2-person-read') {
+  const { runE2PersonReadSmoke } = await import('./smoke-e2-person-read.js')
+  await runE2PersonReadSmoke()
+  process.exit(0)
+}
+
+if (only === 'e2-display-name') {
+  const { runE2DisplayNameSmoke } = await import('./smoke-e2-display-name.js')
+  await runE2DisplayNameSmoke()
+  process.exit(0)
+}
+
+if (only === 'e3-job-title-code-fallback') {
+  const { runE3JobTitleCodeFallbackSmoke } = await import('./smoke-e3-job-title-code-fallback.js')
+  await runE3JobTitleCodeFallbackSmoke()
+  process.exit(0)
+}
+
+if (only === 'a3-contract-picker-dom') {
+  const { runA3ContractPickerDomSmoke } = await import('./smoke-a3-contract-picker-dom.js')
+  await runA3ContractPickerDomSmoke()
+  process.exit(0)
+}
+
+if (only === 'r5-pattern-period-fallback') {
+  const { runR5PatternPeriodFallbackSmoke } = await import('./smoke-r5-pattern-period-fallback.js')
+  await runR5PatternPeriodFallbackSmoke()
+  process.exit(0)
+}
+
+if (only === 'e7-ocr-settlement') {
+  const { runE7OcrSettlementSmoke } = await import('./smoke-e7-ocr-settlement.js')
+  await runE7OcrSettlementSmoke()
+  process.exit(0)
+}
+
+if (only === 'gx-b2-chain-readback') {
+  const { runGxB2ChainReadbackSmoke } = await import('./smoke-gx-b2-chain-readback.js')
+  await runGxB2ChainReadbackSmoke()
+  process.exit(0)
+}
+
+if (only === 'a14-missing-reason') {
+  const { runA14MissingReasonSmoke } = await import('./smoke-a14-missing-reason.js')
+  await runA14MissingReasonSmoke()
+  process.exit(0)
+}
+
 function requiredSmokeEnv(name: string, pattern?: RegExp): string {
   const value = process.env[name]?.trim()
   if (!value) throw new HarnessError('CONFIGURATION', `Set ${name} for this segment-action smoke.`)
@@ -84,8 +181,13 @@ if (only === 'p7-adjustment') {
   await runP7AdjustmentSmoke()
   process.exit(0)
 }
+if (only === 'a10-targeting') {
+  const { runA10TargetingSmoke } = await import('./smoke-a10-targeting.js')
+  await runA10TargetingSmoke()
+  process.exit(0)
+}
 const approvalRoutingTokens = new Set(['a13', 'a14', 'n1', 't2', 't2-manual', 't2-u4-refusal', 't2-route-probe', 't16', 'c1', 'p11', 'p2', 'b1', 'b2', 't8'])
-const fixRetestActionTokens = new Set(['a7-read', 'e9-read', 'p5-read', 'p12-readiness', 't2-readiness-links', 't2-grid-cell', 't2-immutable', 't2-manual-immutable', 't16-inbox-read', 'e4-map-scope', 't7-paired-fails-closed', 't7-deep-link'])
+const fixRetestActionTokens = new Set(['a7-read', 'e9-read', 'p5-read', 'p12-readiness', 't2-readiness-links', 't2-grid-cell', 't2-immutable', 't2-manual-immutable', 't16-inbox-read', 'e4-map-scope', 't7-paired-fails-closed', 't7-deep-link', 't7-filtered-row-deep-link', 't7-pending-detail-waiter'])
 const ocS2ActionTokens = new Set(['t2-out-of-roster', 't16-returned-segment-edit'])
 if (only && ocS2ActionTokens.has(only)) {
   const { runOcS2ActionSmoke } = await import('./smoke-oc-s2.js')
@@ -99,7 +201,7 @@ if (only === 'b2-cancel-draft') {
 }
 if (only && fixRetestActionTokens.has(only)) {
   const { runFixRetestActionSmoke } = await import('./smoke-fix-retest.js')
-  await runFixRetestActionSmoke(only as 'a7-read' | 'e9-read' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 't7-paired-fails-closed' | 't7-deep-link')
+  await runFixRetestActionSmoke(only as 'a7-read' | 'e9-read' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 't7-paired-fails-closed' | 't7-deep-link' | 't7-filtered-row-deep-link' | 't7-pending-detail-waiter')
   process.exit(0)
 }
 if (only && approvalRoutingTokens.has(only)) {
@@ -108,7 +210,7 @@ if (only && approvalRoutingTokens.has(only)) {
   process.exit(0)
 }
 
-const needsLegacyFixture = !only || !['a1', 'a1-code-refactor', 'a1-successor', 'a2', 'a2-site-name-scope', 'a3-work-package', 'a4', 'a4-grade-picker', 'a5', 'a6', 'a6-reserved-reason', 'a7', 'a7-kind-inspection', 'a8', 'a9', 'a10-code-refactor', 'a11', 'a12', 'a13', 'a15', 'a16', 'a18-invite', 'a21', 'b2-template-default', 'b3', 'b4', 'e1', 't10', 't11', 't5-timesheet-reason-names', 'e3-primary', 'e3-work-package', 'e3-site-picker', 'a13-site-picker', 't7-site-picker', 'e7', 'p2-freeze', 'p3', 'p4-negative-net', 'p10', 'p11-reopen', 'r1', 'r2', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't1-out-of-roster', 't2-suggestion', 't3-segments', 't6-conflict-resolution', 'a6-negative-category', 'a7-create', 'a7-create-scheduled-type', 'e2-hire-date', 'b1-e12-jul29', 'b2-e20-unpaired', 'b5-c16-p7', 'p7-add'].includes(only)
+const needsLegacyFixture = !only || !['a1', 'a1-code-refactor', 'a1-successor', 'a2', 'a2-site-name-scope', 'a3-work-package', 'a4', 'a4-grade-picker', 'a5', 'a6', 'a6-reserved-reason', 'a7', 'a7-kind-inspection', 'a8', 'a9', 'a10-code-refactor', 'a11', 'a12', 'a13', 'a13-deactivate-user', 'a15', 'a16', 'a18-invite', 'a18-offboard-client-representative', 'a21', 'b2-template-default', 'b3', 'b4', 'e1', 't10', 't11', 't5-timesheet-reason-names', 'e3-primary', 'e3-work-package', 'e3-site-picker', 'a13-site-picker', 't7-site-picker', 'e7', 'p2-freeze', 'p3', 'p4-negative-net', 'p10', 'p11-reopen', 'r1', 'r2', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't1-out-of-roster', 't2-suggestion', 't2-noholder-warning', 't3-segments', 't6-conflict-resolution', 'a6-negative-category', 'a7-create', 'a7-create-scheduled-type', 'e2-hire-date', 'b1-e12-jul29', 'b2-e20-unpaired', 'b5-c16-p7', 'p7-add'].includes(only)
 const aliasSql = `WITH alias_src AS (
  SELECT DISTINCT CASE d.name_ar WHEN 'المختبر' THEN 'A' WHEN 'الصيانة الكهربائية' THEN 'B' WHEN 'الصيانة الميكانيكية' THEN 'C' END prefix, s.person_id
  FROM payslip s JOIN payroll_run r ON r.id=s.payroll_run_id JOIN accounting_period ap ON ap.id=r.accounting_period_id
@@ -1453,6 +1555,91 @@ const cases: Record<string, () => Promise<void>> = {
       if (!state.active || !state.external || !state.linkedClient || !state.clientScope || !state.role) throw new Error('A-18 invite did not read back as an active, linked client representative with client scope.')
       process.stdout.write('PASS a18 client-representative invite, activation, link and scope\n')
     } finally { await closeContext(admin) }
+  },
+  'a13-deactivate-user': async () => {
+    const login = requiredSmokeEnv('TAJWAL_E2E_A13_DEACTIVATE_LOGIN', /^QA-[A-Za-z0-9_-]+$/)
+    const escapedLogin = login.replaceAll("'", "''")
+    const candidate = JSON.parse(readonlyQuery(
+      `SELECT json_build_object(
+         'count', count(*)::int,
+         'createdByQaSeed', coalesce(bool_and(ua.created_by='qa-seed'), false),
+         'active', coalesce(bool_and(ua.status='active'), false)
+       ) FROM user_account ua WHERE ua.login='${escapedLogin}'`,
+      { name: 'smoke-a13-deactivation-seed-guard', config },
+    ).result.trim()) as { count: number; createdByQaSeed: boolean; active: boolean }
+    if (candidate.count !== 1 || !candidate.createdByQaSeed || !candidate.active) {
+      throw new HarnessError('CONFIGURATION', 'A-13 deactivation smoke requires exactly one active pre-provisioned qa-seed account.')
+    }
+
+    const hrContext = await createContext(browser, { config, userId: 'U-133' })
+    try {
+      const hrPage = await loginAs(hrContext, 'U-133', config)
+      const deactivated = await a13.deactivateUser(hrPage, { login, reason: 'QA shared action smoke' }, { config })
+      if (deactivated.status < 200 || deactivated.status >= 300) throw new Error('A-13 deactivation action did not succeed.')
+      const readback = JSON.parse(readonlyQuery(
+        `SELECT json_build_object(
+           'deactivated', status='deactivated',
+           'createdByQaSeed', created_by='qa-seed'
+         ) FROM user_account WHERE login='${escapedLogin}'`,
+        { name: 'smoke-a13-deactivation-status', config },
+      ).result.trim()) as { deactivated: boolean; createdByQaSeed: boolean }
+      if (!readback.deactivated || !readback.createdByQaSeed) throw new Error('A-13 deactivation action read-back was not deactivated.')
+      process.stdout.write('PASS a13.deactivateUser deactivated the pre-provisioned QA-seed account as HR\n')
+    } finally { await closeContext(hrContext) }
+  },
+  'a18-offboard-client-representative': async () => {
+    const fixtureDb = requiredSmokeEnv('TAJWAL_E2E_A18_OFFBOARD_DB', /^tajwal_qa_gx_b2_noholder$/)
+    if (config.expectedDb !== fixtureDb) {
+      throw new HarnessError('CONFIGURATION', 'A-18 offboarding smoke requires its dedicated no-holder fixture database to match the configured expected database.')
+    }
+    const login = requiredSmokeEnv('TAJWAL_E2E_A18_OFFBOARD_LOGIN', /^QA-[A-Za-z0-9_-]+$/)
+    const eligible = Number(readonlyQuery(
+      `SELECT count(*) FROM user_account ua
+       JOIN external_user_link link ON link.user_account_id=ua.id
+       WHERE ua.login='${login.replaceAll("'", "''")}' AND ua.realm='external' AND ua.status='active'
+         AND link.offboarded_at IS NULL
+         AND EXISTS (SELECT 1 FROM data_scope ds WHERE ds.user_account_id=ua.id AND ds.scope_kind='client'
+           AND ds.withdrawn_at IS NULL AND ds.valid_from < CURRENT_DATE)`,
+      { name: 'smoke-a18-offboard-old-linked-rep', config },
+    ).result.trim())
+    if (eligible !== 1) throw new HarnessError('CONFIGURATION', 'A-18 offboarding smoke requires one active synthetic linked rep whose client scope started before today.')
+    const reason = 'QA shared action smoke offboarding'
+    const ownerContext = await createContext(browser, { config, userId: 'U-140' })
+    try {
+      const ownerPage = await loginAs(ownerContext, 'U-140', config)
+      const offboarded = await a18.offboardClientRepresentative(ownerPage, { login, reason }, { config })
+      if (offboarded.status < 200 || offboarded.status >= 300) throw new Error('A-18 representative-offboarding action did not succeed.')
+      const readback = JSON.parse(readonlyQuery(
+        `SELECT json_build_object('accountDeactivated',ua.status='deactivated',
+           'linkOffboarded',link.offboarded_at IS NOT NULL,'reasonRecorded',link.offboarded_reason='${reason.replaceAll("'", "''")}')
+         FROM user_account ua JOIN external_user_link link ON link.user_account_id=ua.id
+         WHERE ua.login='${login.replaceAll("'", "''")}'`,
+        { name: 'smoke-a18-offboard-readback', config },
+      ).result.trim()) as { accountDeactivated: boolean; linkOffboarded: boolean; reasonRecorded: boolean }
+      if (!readback.accountDeactivated || !readback.linkOffboarded || !readback.reasonRecorded) {
+        throw new Error('A-18 offboarding read-back did not confirm the reasoned closed lifecycle.')
+      }
+      process.stdout.write('PASS a18.offboardClientRepresentative closed the linked account\n')
+    } finally { await closeContext(ownerContext) }
+  },
+  't2-noholder-warning': async () => {
+    const date = requiredSmokeEnv('TAJWAL_E2E_NOHOLDER_DATE', /^\d{4}-\d{2}-\d{2}$/)
+    const site = requiredSmokeEnv('TAJWAL_E2E_NOHOLDER_SITE')
+    const department = requiredSmokeEnv('TAJWAL_E2E_NOHOLDER_DEPARTMENT')
+    const allowEmpty = process.env.TAJWAL_E2E_NOHOLDER_ALLOW_EMPTY?.trim() === '1'
+    const route = requiredSmokeEnv('TAJWAL_E2E_NOHOLDER_ROUTE')
+    const actor = process.env.TAJWAL_E2E_NOHOLDER_ACTOR?.trim() || 'U-121'
+    if (!/^[A-Za-z0-9_-]+$/.test(actor)) throw new HarnessError('CONFIGURATION', 'TAJWAL_E2E_NOHOLDER_ACTOR has an invalid login value.')
+    useInvitedQaPassword(actor)
+    const supervisorContext = await createContext(browser, { config, userId: actor })
+    try {
+      const supervisor = await loginAs(supervisorContext, actor, config)
+      const warning = await t2.inspectUnstaffedClientStationWarning(supervisor, { date, site, department, allowEmpty, route: [route] }, { config })
+      if (!warning.pageWarningVisible || !warning.dialogWarningVisible || !warning.sendEnabled) {
+        throw new Error('T-2 no-holder warning or allowed send control did not match the expected state.')
+      }
+      process.stdout.write('PASS t2 no-holder warnings appeared on the sheet and send dialog; send remained enabled\n')
+    } finally { await closeContext(supervisorContext) }
   },
   a15: async () => {
     const admin = await createContext(browser, { config, userId: 'U-152' })

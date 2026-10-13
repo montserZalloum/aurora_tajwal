@@ -35,3 +35,30 @@ export async function inviteClientRepresentative(page: ActionPage, input: {
     }
   })
 }
+
+/** Offboard a linked client representative through A-18; the external link is closed, not deleted. */
+export async function offboardClientRepresentative(page: ActionPage, input: { login: string; reason: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-18', 'offboardClientRepresentative', opts, async () => {
+    if (input.reason.trim().length < 3) throw new HarnessError('CONFIGURATION', 'A-18 representative offboarding requires a reason of at least three characters.')
+    const search = page.getByPlaceholder('الاسم، الدخول، البريد…', { exact: true })
+    if (await search.count() !== 1) throw new HarnessError('SELECTOR_NOT_FOUND', 'A-18 representative search control was not found.')
+    await search.fill(input.login)
+    const rows = page.getByRole('row').filter({ hasText: input.login })
+    const count = await rows.count()
+    if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-18 representative row for ${input.login}.`)
+    const row = rows.first()
+    const offboard = row.getByRole('button', { name: 'إنهاء الخدمة', exact: true })
+    if (await offboard.count() !== 1) throw new HarnessError('SELECTOR_NOT_FOUND', `A-18 has no offboarding control for ${input.login}.`)
+    await offboard.click()
+    const dialog = page.locator('div.fixed.inset-0.z-50 > div').filter({ hasText: 'سبب إنهاء الخدمة' }).last()
+    await dialog.waitFor({ state: 'visible' })
+    await dialog.getByLabel('سبب إنهاء الخدمة', { exact: true }).fill(input.reason.trim())
+    const confirm = dialog.getByRole('button', { name: 'تأكيد إنهاء الخدمة', exact: true })
+    const result = await clickAndWaitForApi(confirm, {
+      page,
+      method: 'POST',
+      urlPattern: /\/api\/users\/[^/]+\/offboard$/,
+    })
+    return { status: result.status, url: result.url, method: result.method, json: result.json }
+  })
+}

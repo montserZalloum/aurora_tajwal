@@ -218,3 +218,32 @@ export async function grantScope(page: ActionPage, input: {
     })
   })
 }
+
+/** Deactivate an account through A-13; the user row is retained with a reasoned audit event. */
+export async function deactivateUser(page: ActionPage, input: { login: string; reason: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-13', 'deactivateUser', opts, async () => {
+    if (input.reason.trim().length < 3) throw new HarnessError('CONFIGURATION', 'A-13 account deactivation requires a reason of at least three characters.')
+    await page.getByTestId('a13-users-tab').click()
+    await page.getByTestId('a13-user-search').fill(input.login)
+    const row = await userRow(page, input.login)
+    const userId = await row.getAttribute('data-row-key')
+    if (!userId) throw new HarnessError('SELECTOR_NOT_FOUND', `A-13 user row has no key for ${input.login}.`)
+    const deactivate = row.getByTestId('a13-deactivate')
+      .or(row.getByRole('button', { name: 'تعطيل', exact: true })).first()
+    await deactivate.click()
+    const preferred = page.getByTestId('dialog-deactivate-user')
+    const fallback = page.locator('div.fixed.inset-0.z-50 > div').filter({ hasText: 'سبب التعطيل' }).last()
+    const dialog = preferred.or(fallback).first()
+    await dialog.waitFor({ state: 'visible' })
+    const reason = dialog.getByTestId('a13-deactivate-reason')
+      .or(dialog.getByLabel('سبب التعطيل', { exact: true })).first()
+    await reason.fill(input.reason.trim())
+    const confirm = dialog.getByTestId('a13-confirm-deactivate')
+      .or(dialog.getByRole('button', { name: 'تأكيد التعطيل', exact: true })).first()
+    return clickAndWaitForApi(confirm, {
+      page,
+      method: 'POST',
+      urlPattern: new RegExp(`/api/users/${userId}/deactivate$`),
+    })
+  })
+}
