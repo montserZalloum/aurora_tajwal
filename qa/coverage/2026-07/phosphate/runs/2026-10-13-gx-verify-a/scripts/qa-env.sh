@@ -4,7 +4,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 RUN_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 WORKTREE="$(cd -- "$SCRIPT_DIR/../../../../../../.." && pwd)"
 EXPECTED_DB="${1:-}"
-case "$EXPECTED_DB" in tajwal_qa_gx_a|tajwal_qa_gx_a_snap_imported|tajwal_qa_gx_a_snap_sheets|tajwal_qa_gx_a_noholder|tajwal_qa_gx_a_smoke_e4|tajwal_qa_gx_a_smoke_a18_20261013a|tajwal_qa_gx_a_smoke_a18_20261013b|tajwal_qa_gx_a_g13_derived|tajwal_qa_gx_a_g03_dual|tajwal_qa_gx_a_g03_no_t2) ;; *) echo "QA environment error: database outside gx-qa-a allowlist" >&2; return 1 2>/dev/null || exit 1;; esac
+case "$EXPECTED_DB" in tajwal_qa_gx_a|tajwal_qa_gx_a_snap_imported|tajwal_qa_gx_a_snap_partial|tajwal_qa_gx_a_snap_sheets|tajwal_qa_gx_a_noholder|tajwal_qa_gx_a_smoke_e4|tajwal_qa_gx_a_smoke_a18_20261013a|tajwal_qa_gx_a_smoke_a18_20261013b|tajwal_qa_gx_a_g13_derived|tajwal_qa_gx_a_g03_dual|tajwal_qa_gx_a_g03_no_t2) ;; *) echo "QA environment error: database outside gx-qa-a allowlist" >&2; return 1 2>/dev/null || exit 1;; esac
 [[ -f "$WORKTREE/.env" ]] || { echo "QA environment error: worktree .env missing" >&2; return 1 2>/dev/null || exit 1; }
 set -a; . "$WORKTREE/.env"; set +a
 eval "$(python3 - "$EXPECTED_DB" <<'PYURL'

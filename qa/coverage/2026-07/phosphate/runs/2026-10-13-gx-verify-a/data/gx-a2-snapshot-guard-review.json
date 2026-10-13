@@ -1,0 +1,18 @@
+{
+  "case": "Delta 2 partial snapshot guard and creation review",
+  "repository": "/Users/montaser/projects/corex-customers/tajwal",
+  "worktree": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gx-qa",
+  "indexCommit": "5035b759a86d2f811d6eebebc21566668645401f",
+  "indexCommitsBehindMain": 47,
+  "graphTargets": [
+    "scripts/create-clone.sh",
+    "scripts/qa-env.sh"
+  ],
+  "graphVerdict": "UNKNOWN: run scripts not indexed",
+  "confirmation": "Scoped local caller search confirms guard reused by stack, smoke, comparison and clone wrappers. Only exact target allowlist gains tajwal_qa_gx_a_snap_partial; approved source allowlist unchanged.",
+  "shellSyntax": "PASS bash -n both scripts",
+  "creation": "PASS guarded CREATE DATABASE tajwal_qa_gx_a_snap_partial TEMPLATE tajwal_qa_gx_a with zero source connections",
+  "snapshotManifest": "snapshots/tajwal_qa_gx_a_snap_partial.json",
+  "completedInstancesBeforeAnyDeltaDispositions": 22,
+  "migrationHead": 1280
+}

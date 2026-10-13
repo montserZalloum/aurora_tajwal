@@ -183,3 +183,12 @@ Cmds/case 36 is high for a 19-case lane: most cases needed a NEW action first (o
 The exact root-lane `--prefix gx-a --cases 5` command was run by the parent; it covers only the initial 23-minute relay segment (92 commands/20 failed). Aggregate evidence is in `qa/coverage/2026-07/phosphate/runs/2026-10-13-gx-verify-a/data/gx-a-lane-metrics-aggregate.json`. Native follow-up workers and parent execution have no relay event stream, so total wall/commands are **unavailable**, not zero. Static action references include historical attempted fixtures, including the invalid super-admin dual-access setup; they are not a count of passing actions. Actual shared action files reviewed:7 (event stream recorded4). No direct Playwright selectors remain in the run scenarios.
 
 Harness overhead was high:64 recorded script reruns and numerous scenario wrappers. E4 selection, C1 render waits and T2 signed-sheet readiness were fixed in the shared library. New reusable A18 offboard and A13 deactivation actions have owning-role smokes; product offboard500 is kept separate from harness failures. Oversized traces/unmasked screenshots were removed for privacy; sanitized JSON/SQL evidence remains. This run is not a like-for-like performance comparison with the baseline.
+
+
+## GX lane A — Delta 2 fixture/snapshot preflight (13 Oct 2026)
+
+| Lane | Model | Wall / commands / failed | Run scripts (+SQL) | Selector calls | Shared action references | Cases | Outcome |
+|---|---|---|---|---|---|---|---|
+| gx-qa-a2, native follow-up | luna/high routine reads; luna/max no-clock adjudication | unavailable; native telemetry not exported | 2 local (+0), includes unrun gated draft | 0 | 5 static; 4 actually used, discard draft unrun | 1 | Partial snapshot saved at22completed; full sheets snapshot blocked by reason-recording clarification and originalU171b private credential source. One date-join harness failure corrected; no business mutation or product defect filed. |
+
+Metrics command used external `lanes-gx/qa-a2`, prefix `gx-a2`, cases1. Raw tool event-derived zeros from a metadata-only native telemetry file are **not execution totals**; normalized unavailable fields and scope are retained in `data/gx-a2-lane-metrics.json` under the GX-A run. No sign actions executed; no median/max is invented. The read-only absence review identifies the existing policy-derived no-clock route; live post-discard verification remains pending.

@@ -106,3 +106,54 @@ Run text/data use QA aliases; original workbook/inventory remain external read-o
 Recorded relay subtotal:193 minutes,812 commands,133 failed command exits,64 script reruns; native/parent totals unavailable. Final metric files: [requested prefix command](data/gx-a-lane-metrics.json), [all relay segments/all prefixes](data/gx-a-lane-metrics-aggregate.json). The shared-action report includes two new actions (A-18 offboard,A-13 deactivate) and three changed action modules (E-4,C-1,T-2), plus smoke/catalogue and additive test-ID changes.
 
 The commit retains reports, sanitized data/manifests, read-only SQL and reviewed stack/import/smoke helpers. Invalid/historical debug scenarios remain untracked; metrics count the whole local run folder. Final graph listing contains all34 observed indexed symbols and has no partial/truncated flag.
+
+
+## Delta 2 — fixture dispositions and sheets snapshot
+
+**BLOCKED — `tajwal_qa_gx_a_snap_sheets` was not created. Main still has 31 July sheets and 22 completed approval instances; nine dates remain open.** The immutable pre-disposition snapshot `tajwal_qa_gx_a_snap_partial` was created first, through the guarded `CREATE DATABASE … TEMPLATE tajwal_qa_gx_a` route with zero source connections. Its [manifest](snapshots/tajwal_qa_gx_a_snap_partial.json) records schema head **1280**, 347 events, 164 pairs, 160 attendance records, completed count and pending dates.
+
+The user’s instruction is recorded exactly as an **ORCHESTRATOR QA fixture disposition ruling, never owner/source evidence**. No counterpart clock or typed workbook hours may be invented. The required discard wording is:
+
+> تصرّف اختباري gx-a2: لا يوجد مقابل في المصدر المورَّد؛ بانتظار قرار المالك/المصدر
+
+Two required inputs are pending. First, the owning T-7 discard route has no reason input: an actual U-140 detail read reports `resolution_ref_field.discarded = null`; the named discard control is visible, but the current UI renders a reference form only for a truthy field. Its defer-note text explicitly says notes are not saved. Clarification was requested whether the exact Arabic wording retained in this QA manifest/report satisfies the ruling while the product performs a reference-less discard. This is a capability/input mismatch, **not a new PD defect claim**. The 14 rows were held unchanged pending that answer. Second, no private credential source for the existing active U-171b is configured. A local file path or environment-variable name was requested; the former helper credential is not U-171b’s credential. No staff-password fallback, helper substitution, authentication bypass, or original representative lifecycle mutation was performed. [Owning route preflight](data/gx-a2-discard-route-preflight.json), [credential-source review](data/gx-a2-u171b-credential-source-review.json).
+
+| Step | Expected / actual | Status / class | Evidence |
+|---|---|---|---|
+| Preserve main before dispositions | Guarded immutable partial clone, no connected source; completed 22, head 1280 | PASS | [Guard and creation review](data/gx-a2-snapshot-guard-review.json), partial manifest |
+| Audit counterpart ownership and apply U-140 discard | Audit verifies 14 real unmatched events, no available pair owner; discard is admissible. No discard was submitted pending the reason-recording clarification | BLOCKED — environment/setup | [Original actual-source audit](data/source-event-audit.json), [per-event planned dispositions](data/gx-a2-fixture-dispositions-status.json), owning route preflight |
+| July 30 over-24 | Original U-140 acknowledgement is already resolved; accepted original-run state is carried forward, not repeated or relabelled as new source evidence | PASS — carried forward | [Original readback](data/gx-a-over24-queue-readback.json) |
+| E25 July 15 no-clock route | PD-545/PD-673 and the active dated absence policy provide automatic `absent` derivation after the final hold is cleared, on fresh U-121 readiness. It creates no attendance record or clocks and leaves the policy’s pending default unchanged. Not executed after a discard because none was submitted | BLOCKED execution — environment/setup; route review completed | [Written-rule and current-policy review](data/gx-a2-no-clock-route-review.json) |
+| Nine remaining sign/internal/external chains | U-121 readiness read on July 1 correctly remains blocked by E04/E37/E39 orphan OUTs, sign disabled. No new sign/approval was attempted; U-171b C-1 also needs its private credential source | BLOCKED — environment/setup | Route preflight, credential review |
+| Save fully approved sheets snapshot | Requires 31 completed instances and no source connections; actual completed count is 22 | BLOCKED — environment/setup | [Final state](data/gx-a2-final-state.json), [explicit snapshot blocker manifest](snapshots/gx-a2-sheets-snapshot-blocked.json) |
+
+| Date | Aliases / event count | Planned route | Applied in Delta 2 |
+|---|---|---|---|
+| July 1 | E04/E37/E39 — 3 OUT | U-140 T-7 discarded, exact fixture wording above | 0; pending clarification |
+| July 10 | E20 — 1 IN | Same | 0 |
+| July 12 | E20 — 1 IN | Same | 0 |
+| July 15 | E25 — 1 OUT | Same; then fresh readiness and policy-derived absence | 0 |
+| July 22 | E05 — 1 IN | Same | 0 |
+| July 23 | E20 — 1 IN | Same | 0 |
+| July 27 | E25 — 1 IN | Same | 0 |
+| July 28 | E04 — 1 OUT | Same | 0 |
+| July 31 | E04/E25/E37/E39 — 4 IN | Same | 0 |
+| July 30 | E04 over-24 | U-140 T-7 acknowledged | Already completed in original run |
+
+All 14 event hashes, queue hashes, dates, aliases, routes, exact reasons and applied flags are in the disposition status JSON. **No new aliases are currently excluded from Excel equality because no Delta 2 discard was applied.** Once the authorized fixture discards are performed, **E04, E05, E20, E25, E37 and E39** must be labelled **“excluded from Excel equality”**, because the fixture conservatively pays no time for those events and establishes no owner/source absence decision.
+
+| Shared actions | Delta 2 usage / changes |
+|---|---|
+| `t7.listQueueByKind`, `openDeepLinkedItem`, `readResolutionControls` | Existing owning U-140 read-only preflight; exact audit-hash match and admissible discard control |
+| `t2.readDailySheetReadiness` | Existing U-121 July 1 blocked-state preflight |
+| `t7.resolveItem` | Reused in an unrun, opt-in gated disposition draft; not counted as an executed action |
+| `t2.signAndSend`, `t16.approve`, `c1.approveSheet` | Not executed in Delta 2; pending prerequisites |
+| Actions / test IDs added or changed | **None**. Narrow existing lane guard allowlists now accept the explicitly requested partial snapshot name; shell syntax and actual clone passed |
+
+The first read-only preflight hit a **harness** date-join CONFIGURATION failure before opening the item; the corrected probe passed. Both attempts remain separate evidence. [First attempt](data/gx-a2-discard-route-preflight-attempt-1.json). No product failure is inferred from that join. Routine action execution used **gpt-6-luna/high**; unfamiliar no-clock route adjudication used **gpt-6-luna/max**. The accepted original report and its findings remain historical; no no-holder or G-03 dual-access steps were run.
+
+The parent ran `lane-metrics.mjs` on the requested external `lanes-gx/qa-a2` directory with prefix `gx-a2`, cases 1. [Metrics with coverage stated](data/gx-a2-lane-metrics.json), [raw tool output](data/gx-a2-lane-metrics-raw.json). Native worker/parent command and wall telemetry is unavailable; raw event-derived zeros are not execution totals. Static references include the unrun draft; no scenario selector calls or shared-action edits were added. No sign action was executed in Delta 2, so its sign median/max are unavailable; original-run timings are unchanged.
+
+Final guarded readback: **22 completed instances**, nine open dates (1, 10, 12, 15, 22, 23, 27, 28, 31), schema **1280**. Aggregate digests confirm all 347 punch and 164 pair timestamps/durations still match the imported snapshot. The API/app started for the read-only preflight were stopped through the owning PID/DB guard; ports 3620/4620 have no listeners. Auth files and raw logs were removed. No push or merge.
+
+Delta 2 pre-commit GitNexus check bound the shared main index (5035b759,47 commits stale) to this exact worktree:17 staged files, no indexed symbols/processes changed, no partial/truncated flags. New run-script functions are unindexed, so this zero is not an all-clear by itself. Scoped source/caller review, actual read-only U-140/U-121 preflight and the guarded snapshot creation supplement it; product/shared-action sources are unchanged. [Graph result and limits](data/gx-a2-graph-changes.json).

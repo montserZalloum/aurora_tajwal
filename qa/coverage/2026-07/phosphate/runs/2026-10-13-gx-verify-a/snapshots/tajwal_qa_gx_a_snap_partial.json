@@ -1,0 +1,40 @@
+{
+  "database": "tajwal_qa_gx_a_snap_partial",
+  "readOnly": true,
+  "snapshotKind": "immutable_partial_database_clone",
+  "sourceCounts": {
+    "punchPairs": 164,
+    "punchEvents": 347,
+    "attendanceRecords": 160,
+    "julyAttendanceRecords": 160
+  },
+  "migrationHead": "1280",
+  "julyDailySheets": {
+    "count": 31,
+    "byStatus": {
+      "open": 9,
+      "supervisor_signed": 22
+    },
+    "completedInstances": 22,
+    "approvalInstancesByState": {
+      "completed": 22
+    }
+  },
+  "activeExternalAccounts": 2,
+  "activeLinkedExternalAccounts": 1,
+  "sourceDatabase": "tajwal_qa_gx_a",
+  "creationRoute": "CREATE DATABASE tajwal_qa_gx_a_snap_partial TEMPLATE tajwal_qa_gx_a; source had zero connections",
+  "pendingDates": [
+    "2026-07-01",
+    "2026-07-10",
+    "2026-07-12",
+    "2026-07-15",
+    "2026-07-22",
+    "2026-07-23",
+    "2026-07-27",
+    "2026-07-28",
+    "2026-07-31"
+  ],
+  "pending": "ORCHESTRATOR QA fixture disposition followed by remaining owning-role approvals; not ready for stage B",
+  "fixtureRulingApplied": false
+}

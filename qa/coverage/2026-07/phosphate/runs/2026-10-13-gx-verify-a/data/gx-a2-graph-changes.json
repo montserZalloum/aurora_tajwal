@@ -1,0 +1,19 @@
+{
+  "summary": {
+    "changed_count": 0,
+    "affected_count": 0,
+    "changed_files": 17,
+    "risk_level": "low"
+  },
+  "changed_symbols": [],
+  "affected_processes": [],
+  "coverage": {
+    "repository": "/Users/montaser/projects/corex-customers/tajwal",
+    "worktree": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gx-qa",
+    "indexCommit": "5035b759a86d2f811d6eebebc21566668645401f",
+    "commitsBehindMain": 47,
+    "partial": false,
+    "truncated": false,
+    "note": "No indexed symbols changed in 17 staged files. Run scripts/new functions are not indexed; zero is not proof of no runtime consumers. Scoped caller/source review and actual read-only owning-role preflight supplement the graph; guard changes only add the explicit partial-snapshot target. Product and shared-action sources unchanged."
+  }
+}
