@@ -62,9 +62,9 @@ WITH requested AS MATERIALIZED (
          ar.person_id,
          ar.department_id,
          ar.site_id,
+         ar.legal_entity_id AS attendance_legal_entity_id,
          ec.legal_entity_id,
          ar.payable_seconds,
-         public.client_final_attendance_day(ar.legal_entity_id, ar.department_id, ar.entry_date) AS client_final,
          dc.id AS day_classification_id,
          dc.actual_seconds,
          dc.rule_set_id,
@@ -98,6 +98,16 @@ WITH requested AS MATERIALIZED (
    WHERE ar.entry_date BETWEEN p_from AND p_to
      AND ec.effective_from <= ar.entry_date
      AND (ec.effective_to IS NULL OR ar.entry_date < ec.effective_to)
+), client_final_day_keys AS MATERIALIZED (
+  SELECT DISTINCT attendance_legal_entity_id, department_id, entry_date
+    FROM eligible_base
+), client_final_days AS MATERIALIZED (
+  -- Approval is a department-day fact, shared by every attendance row on that day.
+  SELECT k.*,
+         public.client_final_attendance_day(
+           k.attendance_legal_entity_id, k.department_id, k.entry_date
+         ) AS client_final
+    FROM client_final_day_keys k
 ), resolution_dates AS MATERIALIZED (
   SELECT DISTINCT legal_entity_id, entry_date
     FROM eligible_base
@@ -119,10 +129,15 @@ WITH requested AS MATERIALIZED (
     ) effective ON TRUE
 ), eligible AS MATERIALIZED (
   SELECT b.*,
+         cf.client_final,
          ers.rule_set_id AS effective_rule_set_id,
          ers.rule_set_version AS effective_rule_set_version,
          cv.version AS current_classifier_version
     FROM eligible_base b
+    JOIN client_final_days cf
+      ON cf.attendance_legal_entity_id = b.attendance_legal_entity_id
+     AND cf.department_id IS NOT DISTINCT FROM b.department_id
+     AND cf.entry_date = b.entry_date
     JOIN effective_rule_sets ers
       ON ers.legal_entity_id = b.legal_entity_id
      AND ers.entry_date = b.entry_date
@@ -145,7 +160,7 @@ WITH requested AS MATERIALIZED (
            ELSE NULL
          END AS gap_kind
     FROM eligible e
-), missing_with_halt AS (
+), missing_with_halt AS MATERIALIZED (
   SELECT m.attendance_record_id,
          m.employment_contract_id,
          m.entry_date,
