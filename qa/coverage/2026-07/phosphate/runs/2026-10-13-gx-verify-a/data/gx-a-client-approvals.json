@@ -1,0 +1,135 @@
+{
+  "case": "July source-ready client representative approvals",
+  "database": "tajwal_qa_gx_a",
+  "client": "شركة مناجم الفوسفات الأردنية",
+  "actorAlias": "U171h2",
+  "helper": {
+    "login": "gx-a-u171h2",
+    "status": "active"
+  },
+  "census": {
+    "readyDates": 21,
+    "blockedDates": 10
+  },
+  "results": [
+    {
+      "date": "2026-07-02",
+      "status": "PASS",
+      "httpStatus": 200
+    },
+    {
+      "date": "2026-07-03",
+      "status": "PASS",
+      "httpStatus": 200
+    },
+    {
+      "date": "2026-07-04",
+      "status": "PASS",
+      "httpStatus": 200
+    },
+    {
+      "date": "2026-07-05",
+      "status": "PASS",
+      "httpStatus": 200
+    },
+    {
+      "date": "2026-07-06",
+      "status": "PASS",
+      "httpStatus": 200
+    },
+    {
+      "date": "2026-07-07",
+      "status": "PASS",
+      "httpStatus": 200
+    },
+    {
+      "date": "2026-07-08",
+      "status": "PASS",
+      "httpStatus": 200
+    },
+    {
+      "date": "2026-07-09",
+      "status": "PASS",
+      "httpStatus": 200
+    },
+    {
+      "date": "2026-07-11",
+      "status": "PASS",
+      "httpStatus": 200
+    },
+    {
+      "date": "2026-07-13",
+      "status": "PASS",
+      "httpStatus": 200
+    },
+    {
+      "date": "2026-07-14",
+      "status": "PASS",
+      "httpStatus": 200
+    },
+    {
+      "date": "2026-07-16",
+      "status": "PASS",
+      "httpStatus": 200
+    },
+    {
+      "date": "2026-07-17",
+      "status": "PASS",
+      "httpStatus": 200
+    },
+    {
+      "date": "2026-07-18",
+      "status": "PASS",
+      "httpStatus": 200
+    },
+    {
+      "date": "2026-07-19",
+      "status": "NON_PASS",
+      "class": "harness",
+      "kind": "SELECTOR_NOT_FOUND"
+    },
+    {
+      "date": "2026-07-20",
+      "status": "NON_PASS",
+      "class": "harness",
+      "kind": "TIMEOUT"
+    },
+    {
+      "date": "2026-07-21",
+      "status": "NON_PASS",
+      "class": "harness",
+      "kind": "TIMEOUT"
+    },
+    {
+      "date": "2026-07-24",
+      "status": "NON_PASS",
+      "class": "harness",
+      "kind": "TIMEOUT"
+    },
+    {
+      "date": "2026-07-25",
+      "status": "PASS",
+      "httpStatus": 200
+    },
+    {
+      "date": "2026-07-26",
+      "status": "PASS",
+      "httpStatus": 200
+    },
+    {
+      "date": "2026-07-29",
+      "status": "PASS",
+      "httpStatus": 200
+    }
+  ],
+  "clientInbox": {
+    "visibleSheets": 31,
+    "actionableSheets": 21
+  },
+  "summary": {
+    "readyDates": 21,
+    "approved": 17,
+    "skippedAlreadyApproved": 0,
+    "nonPass": 4
+  }
+}

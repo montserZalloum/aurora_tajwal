@@ -1,0 +1,161 @@
+{
+  "case": "G-13 / PD-711 real T-7 over-20 review and acknowledgment",
+  "database": "tajwal_qa_gx_a",
+  "actor": "U-140",
+  "rows": [
+    {
+      "itemKey": "6adfe5489597",
+      "date": "2026-07-20",
+      "alias": "E04",
+      "listPersonVisible": true,
+      "status": "PASS",
+      "detailVerified": true,
+      "admissibleResolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "decision": "acknowledged",
+      "httpStatus": 201
+    },
+    {
+      "itemKey": "e781f232dbf0",
+      "date": "2026-07-28",
+      "alias": "E04",
+      "listPersonVisible": true,
+      "status": "PASS",
+      "detailVerified": true,
+      "admissibleResolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "decision": "acknowledged",
+      "httpStatus": 201
+    },
+    {
+      "itemKey": "953ebb8011fa",
+      "date": "2026-07-02",
+      "alias": "E04",
+      "listPersonVisible": true,
+      "status": "PASS",
+      "detailVerified": true,
+      "admissibleResolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "decision": "acknowledged",
+      "httpStatus": 201
+    },
+    {
+      "itemKey": "141c0a541ff4",
+      "date": "2026-07-01",
+      "alias": "E04",
+      "listPersonVisible": true,
+      "status": "PASS",
+      "detailVerified": true,
+      "admissibleResolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "decision": "acknowledged",
+      "httpStatus": 201
+    },
+    {
+      "itemKey": "7cda2e1e6d5c",
+      "date": "2026-07-30",
+      "alias": "E04",
+      "listPersonVisible": true,
+      "status": "PASS",
+      "detailVerified": true,
+      "admissibleResolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "decision": "acknowledged",
+      "httpStatus": 201
+    },
+    {
+      "itemKey": "00001a887fc8",
+      "date": "2026-07-10",
+      "alias": "E04",
+      "listPersonVisible": true,
+      "status": "PASS",
+      "detailVerified": true,
+      "admissibleResolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "decision": "acknowledged",
+      "httpStatus": 201
+    },
+    {
+      "itemKey": "63e5c895ea32",
+      "date": "2026-07-09",
+      "alias": "E04",
+      "listPersonVisible": true,
+      "status": "PASS",
+      "detailVerified": true,
+      "admissibleResolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "decision": "acknowledged",
+      "httpStatus": 201
+    },
+    {
+      "itemKey": "673fa147c71a",
+      "date": "2026-07-03",
+      "alias": "E04",
+      "listPersonVisible": true,
+      "status": "PASS",
+      "detailVerified": true,
+      "admissibleResolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "decision": "acknowledged",
+      "httpStatus": 201
+    },
+    {
+      "itemKey": "3491fa498105",
+      "date": "2026-07-22",
+      "alias": "E04",
+      "listPersonVisible": true,
+      "status": "PASS",
+      "detailVerified": true,
+      "admissibleResolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "decision": "acknowledged",
+      "httpStatus": 201
+    },
+    {
+      "itemKey": "5e660be7f08f",
+      "date": "2026-07-25",
+      "alias": "E04",
+      "listPersonVisible": true,
+      "status": "PASS",
+      "detailVerified": true,
+      "admissibleResolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "decision": "acknowledged",
+      "httpStatus": 201
+    },
+    {
+      "itemKey": "ddefeebd5388",
+      "date": "2026-07-23",
+      "alias": "E04",
+      "listPersonVisible": true,
+      "status": "PASS",
+      "detailVerified": true,
+      "admissibleResolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "decision": "acknowledged",
+      "httpStatus": 201
+    }
+  ]
+}

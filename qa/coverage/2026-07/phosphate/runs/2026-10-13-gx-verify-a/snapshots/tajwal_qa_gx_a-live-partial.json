@@ -1,0 +1,42 @@
+{
+  "database": "tajwal_qa_gx_a",
+  "readOnly": true,
+  "snapshotKind": "live_partial_manifest_only; not a sheets-ready database clone",
+  "sourceCounts": {
+    "punchPairs": 164,
+    "punchEvents": 347,
+    "attendanceRecords": 160,
+    "julyAttendanceRecords": 160
+  },
+  "migrationHead": "1280",
+  "julyDailySheets": {
+    "count": 31,
+    "byStatus": {
+      "open": 9,
+      "supervisor_signed": 22
+    },
+    "completedInstances": 22,
+    "approvalInstancesByState": {
+      "completed": 22
+    }
+  },
+  "activeExternalAccounts": 2,
+  "activeLinkedExternalAccounts": 1,
+  "codeCommit": "f7dabc26",
+  "capturedAt": "2026-10-13T11:37:38.875063+00:00",
+  "pendingDates": [
+    "2026-07-01",
+    "2026-07-10",
+    "2026-07-12",
+    "2026-07-15",
+    "2026-07-22",
+    "2026-07-23",
+    "2026-07-27",
+    "2026-07-28",
+    "2026-07-31"
+  ],
+  "requiredSnapshotCreated": false,
+  "requiredSnapshot": "tajwal_qa_gx_a_snap_sheets",
+  "pending": "Nine source-backed punch/attendance decisions; exact dual-access HR fixture; no-holder case awaits full-month base.",
+  "helperCleanup": "Both temporary QA representatives deactivated via HR-owned A13; original U171b remains the only active linked representative."
+}

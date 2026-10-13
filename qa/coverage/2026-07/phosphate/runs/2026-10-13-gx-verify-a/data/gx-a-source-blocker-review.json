@@ -1,0 +1,312 @@
+{
+  "review": "July 2026 source-blocker review",
+  "scope": "tajwal_qa_gx_a current readiness census; aliases only",
+  "readOnly": true,
+  "conclusion": {
+    "currentWrittenDecisions": "Only 2026-07-30 can become ready by an allowed review choice alone: U-140 may acknowledge the real over-24-hour item in T-7 after reviewing it. Every other blocked date has an orphan/unpaired punch and/or manual-attendance-missing blocker that requires source-backed attendance or an evidence-based discard decision.",
+    "noFabricatedTimes": true,
+    "noTypedHourTuning": true,
+    "absenceDecisionFound": false,
+    "absenceDecisionNote": "No date-specific cohort-approved no-attendance/absence decision was found in the cited preparation and source-decision material. A missing attendance record has no generic T-7 ignore/acknowledge route; use the owning attendance/leave path only with its actual source or approved decision.",
+    "readinessLinks": "The census reports resolver links for each blocker; link presence establishes a route to review, not source evidence or an admissible resolution."
+  },
+  "resolutionPolicy": {
+    "orphan_out_and_unpaired_punch": {
+      "t7Choices": [
+        "paired",
+        "discarded"
+      ],
+      "ignoreOrAcknowledgeOffered": false,
+      "validBasis": "Pair only against the actual matching source punch. A discard requires review evidence that the event is invalid/noise. If one clock is genuinely missing, T-6 completion requires the exact clock from an authoritative source or documented worker statement; do not infer it from workbook hours."
+    },
+    "over_24h_person_day": {
+      "t7Choices": [
+        "acknowledged",
+        "corrected"
+      ],
+      "validBasis": "U-140 may acknowledge a real reviewed over-24-hour finding without changing clocks. Corrected is appropriate only when the owning repair exists and is linked; acknowledgement is the allowed review-only route."
+    },
+    "manual_attendance_missing": {
+      "t7Choice": "No generic queue acknowledgement",
+      "validBasis": "Complete/materialize the actual day in T-2 using source-supported clocks, or use the owning attendance/leave route after an authorized day-specific no-attendance decision. The T-2 manual-entry action requires real in/out clocks and a reason; it is not a place to infer times from typed hours."
+    },
+    "typedWorkbookHours": "F-11 remains open. Keep punch-derived seconds under PD-697; do not edit attendance or typed workbook hours to force a match."
+  },
+  "dates": [
+    {
+      "date": "2026-07-01",
+      "blockers": [
+        {
+          "kind": "orphan_out",
+          "aliases": [
+            "E04",
+            "E37",
+            "E39"
+          ]
+        }
+      ],
+      "permittedRoute": "For each orphan OUT, pair it to its actual source IN if one exists; otherwise discard only if source review establishes the event is invalid/noise.",
+      "inputNeeded": "Current imported punch/source evidence for each event and, if discarding, an evidence-specific review rationale. No missing-time or absence input is shown by the census.",
+      "currentEvidenceSufficient": false,
+      "evidenceRefs": [
+        "data/july-readiness-census.json",
+        "qa/coverage/2026-07/phosphate/runs/2026-10-04-run-01/data/t7-punch-hold-decisions.json (prior QA choice; not owner/source justification)"
+      ]
+    },
+    {
+      "date": "2026-07-10",
+      "blockers": [
+        {
+          "kind": "unpaired_punch",
+          "aliases": [
+            "E20"
+          ]
+        }
+      ],
+      "permittedRoute": "T-6 pair an actual matching source punch, or complete a genuinely missing clock from an authoritative exact-time source/worker statement; T-7 may discard only after evidence establishes the event is invalid.",
+      "inputNeeded": "Verify the event and any counterpart against the imported source, including adjacent-day punches; otherwise obtain a documented exact-time source statement or evidence-backed discard rationale.",
+      "currentEvidenceSufficient": false,
+      "evidenceRefs": [
+        "data/july-readiness-census.json",
+        "qa/coverage/2026-07/phosphate/runs/2026-10-10-run-02-prep/PREP.md#L95"
+      ]
+    },
+    {
+      "date": "2026-07-12",
+      "blockers": [
+        {
+          "kind": "unpaired_punch",
+          "aliases": [
+            "E20"
+          ]
+        }
+      ],
+      "permittedRoute": "T-6 pair an actual matching source punch, or complete a genuinely missing clock from an authoritative exact-time source/worker statement; T-7 may discard only after evidence establishes the event is invalid.",
+      "inputNeeded": "Verify the event and any counterpart against the imported source, including adjacent-day punches; otherwise obtain a documented exact-time source statement or evidence-backed discard rationale.",
+      "currentEvidenceSufficient": false,
+      "evidenceRefs": [
+        "data/july-readiness-census.json",
+        "qa/coverage/2026-07/phosphate/runs/2026-10-10-run-02-prep/PREP.md#L95"
+      ]
+    },
+    {
+      "date": "2026-07-15",
+      "blockers": [
+        {
+          "kind": "manual_attendance_missing",
+          "aliases": [
+            "E25"
+          ]
+        },
+        {
+          "kind": "orphan_out",
+          "aliases": [
+            "E25"
+          ]
+        }
+      ],
+      "permittedRoute": "Resolve the orphan only against its actual source counterpart or with evidence-backed discard. Materialize/complete the T-2 day from source-supported attendance, or use an authorized no-attendance decision if that is the actual outcome.",
+      "inputNeeded": "Verify current GX source/import evidence. Run-01 readback in a different database reported an E25 source-supported 06:00-18:11 pair; this is a lead to verify, not proof for the current database and not permission to copy clocks.",
+      "currentEvidenceSufficient": false,
+      "evidenceRefs": [
+        "data/july-readiness-census.json",
+        "qa/coverage/2026-07/phosphate/runs/2026-10-04-run-01/data/t6-completion-readback.json (different database)",
+        "tools/e2e/actions/t2.ts#L501-L542"
+      ]
+    },
+    {
+      "date": "2026-07-22",
+      "blockers": [
+        {
+          "kind": "over_24h_person_day",
+          "aliases": [
+            "E04"
+          ]
+        },
+        {
+          "kind": "manual_attendance_missing",
+          "aliases": [
+            "E05"
+          ]
+        },
+        {
+          "kind": "unpaired_punch",
+          "aliases": [
+            "E05"
+          ]
+        }
+      ],
+      "permittedRoute": "U-140 may acknowledge E04's real over-24-hour finding. E05 still needs a source-supported T-2 attendance day and a real punch pair/missing-clock completion, or an authorized no-attendance decision; an unpaired event may be discarded only with supporting evidence.",
+      "inputNeeded": "Exact source-supported E05 clocks/attendance or an approved no-attendance decision, plus source evidence for pairing or discarding its punch. E04 needs review of the real finding before acknowledgement.",
+      "currentEvidenceSufficient": false,
+      "evidenceRefs": [
+        "data/july-readiness-census.json",
+        "packages/contracts/src/attendance/enums.ts#L506-L512",
+        "tools/e2e/actions/t2.ts#L501-L542"
+      ]
+    },
+    {
+      "date": "2026-07-23",
+      "blockers": [
+        {
+          "kind": "unpaired_punch",
+          "aliases": [
+            "E20"
+          ]
+        }
+      ],
+      "permittedRoute": "T-6 pair an actual matching source punch, or complete a genuinely missing clock from an authoritative exact-time source/worker statement; T-7 may discard only after evidence establishes the event is invalid.",
+      "inputNeeded": "Verify the event and any counterpart against the imported source, including adjacent-day punches; otherwise obtain a documented exact-time source statement or evidence-backed discard rationale.",
+      "currentEvidenceSufficient": false,
+      "evidenceRefs": [
+        "data/july-readiness-census.json",
+        "qa/coverage/2026-07/phosphate/runs/2026-10-10-run-02-prep/PREP.md#L95"
+      ]
+    },
+    {
+      "date": "2026-07-27",
+      "blockers": [
+        {
+          "kind": "manual_attendance_missing",
+          "aliases": [
+            "E25"
+          ]
+        },
+        {
+          "kind": "unpaired_punch",
+          "aliases": [
+            "E25"
+          ]
+        }
+      ],
+      "permittedRoute": "Complete/materialize T-2 from source-supported attendance and pair the actual source punches; if a clock is missing, use only an exact authoritative source/worker statement. Discard only if evidence establishes an invalid event.",
+      "inputNeeded": "Source-backed E25 attendance and punch disposition, or an authorized no-attendance decision. Do not reuse Run-01's hard-coded 06:00 missing-out value; its script contains no supporting statement reference.",
+      "currentEvidenceSufficient": false,
+      "evidenceRefs": [
+        "data/july-readiness-census.json",
+        "qa/coverage/2026-07/phosphate/runs/2026-10-04-run-01/scripts/phos-complete-source-backed-outs.ts#L13-L26",
+        "tools/e2e/actions/t2.ts#L501-L542"
+      ]
+    },
+    {
+      "date": "2026-07-28",
+      "blockers": [
+        {
+          "kind": "orphan_out",
+          "aliases": [
+            "E04"
+          ]
+        },
+        {
+          "kind": "over_24h_person_day",
+          "aliases": [
+            "E04"
+          ]
+        }
+      ],
+      "permittedRoute": "U-140 may acknowledge the real over-24-hour finding. Separately pair the orphan OUT to its actual source IN or discard only if source review establishes invalid/noise.",
+      "inputNeeded": "Review evidence for the over-24-hour item and source evidence/counterpart or evidence-backed discard for the orphan OUT.",
+      "currentEvidenceSufficient": false,
+      "evidenceRefs": [
+        "data/july-readiness-census.json",
+        "packages/contracts/src/attendance/enums.ts#L506-L512",
+        "qa/coverage/2026-07/phosphate/runs/2026-10-04-run-01/data/t7-punch-hold-decisions.json (prior QA choice; not owner/source justification)"
+      ]
+    },
+    {
+      "date": "2026-07-30",
+      "blockers": [
+        {
+          "kind": "over_24h_person_day",
+          "aliases": [
+            "E04"
+          ]
+        }
+      ],
+      "permittedRoute": "U-140 reviews the real over-24-hour item in T-7 and chooses acknowledged. No time fabrication or attendance edit is needed for this review-only resolution.",
+      "inputNeeded": "Review and acknowledgement of the actual queue item by U-140.",
+      "currentEvidenceSufficient": false,
+      "readinessAfterAllowedReviewOnly": true,
+      "note": "The only required action is for U-140 to review and acknowledge the real item; the census shows no other blocker for this date.",
+      "evidenceRefs": [
+        "data/july-readiness-census.json",
+        "packages/contracts/src/attendance/enums.ts#L506-L512",
+        "tools/e2e/ACTIONS.md#L64",
+        "tools/e2e/actions/t7.ts#L231-L255"
+      ]
+    },
+    {
+      "date": "2026-07-31",
+      "blockers": [
+        {
+          "kind": "unpaired_punch",
+          "aliases": [
+            "E04",
+            "E25",
+            "E37",
+            "E39"
+          ]
+        },
+        {
+          "kind": "manual_attendance_missing",
+          "aliases": [
+            "E25",
+            "E37",
+            "E39"
+          ]
+        }
+      ],
+      "permittedRoute": "Pair each event only to its actual source counterpart (including a legitimate next-day punch), complete any genuinely missing clock from authoritative exact-time evidence, and complete/materialize T-2 for E25/E37/E39 from source-supported attendance. Use a day-specific authorized no-attendance decision only if that is the actual outcome; discard punches only with evidence they are invalid.",
+      "inputNeeded": "Current source-backed attendance/clock facts for all four aliases and a source-supported disposition for each open punch; or approved no-attendance decisions for aliases with no work that day. No valid per-day absence decision or source-backed missing times were found in the cited cohort material.",
+      "currentEvidenceSufficient": false,
+      "evidenceRefs": [
+        "data/july-readiness-census.json",
+        "tools/e2e/actions/t2.ts#L501-L542",
+        "qa/coverage/2026-07/phosphate/runs/2026-10-10-run-02-prep/PREP.md#L93-L95",
+        "qa/coverage/2026-07/phosphate/runs/2026-10-04-run-01/scripts/phos-complete-source-backed-outs.ts#L13-L26 (hard-coded times; not source evidence)"
+      ]
+    }
+  ],
+  "sourceFidelity": {
+    "sourceRows": 348,
+    "importedPunchRows": 347,
+    "quarantined": 0,
+    "punchTimesMatchImported": true,
+    "pairTimesMatchImported": true,
+    "limit": "Global fidelity does not establish any particular missing clock, matching counterpart, absence, or discard rationale for an individual date.",
+    "evidenceRefs": [
+      "data/snapshot-imported-manifest.json",
+      "data/source-time-comparison.json"
+    ]
+  },
+  "graphReview": {
+    "graphFirst": true,
+    "queriedConcepts": [
+      "daily sheet readiness",
+      "queue resolution kinds",
+      "T-7 resolveItem",
+      "T-2 manual attendance"
+    ],
+    "graphState": "Shared main index is47 commits stale; own worktree has no index. A sibling index was observed during discovery; exact blockers were ultimately checked against own current source after empty/non-specific graph results. No main index was refreshed.",
+    "fallbackRefs": [
+      "packages/contracts/src/attendance/enums.ts#L506-L557",
+      "tools/e2e/actions/t7.ts#L231-L255",
+      "api/src/operations/attendance/daily-sheet-readiness.ts#L275-L286",
+      "tools/e2e/actions/t2.ts#L501-L542"
+    ]
+  },
+  "reviewReferences": [
+    "data/july-readiness-census.json",
+    "data/snapshot-imported-manifest.json",
+    "data/source-time-comparison.json",
+    "qa/coverage/2026-07/phosphate/runs/2026-10-10-run-02-prep/PREP.md#L92-L95",
+    "packages/contracts/src/attendance/enums.ts#L506-L557",
+    "tools/e2e/ACTIONS.md#L59-L64",
+    "tools/e2e/actions/t7.ts#L231-L255",
+    "tools/e2e/actions/t2.ts#L501-L542",
+    "api/src/operations/attendance/daily-sheet-readiness.ts#L275-L286",
+    "docs/phases/DECISIONS.md#L965",
+    "docs/PRD.md#L1474-L1486"
+  ],
+  "censusStage": "After over20/OT/out-of-roster triage, before over24 acknowledgements; see final census for later current state."
+}

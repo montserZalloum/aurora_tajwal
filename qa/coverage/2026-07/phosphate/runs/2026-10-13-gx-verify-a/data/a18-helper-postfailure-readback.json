@@ -1,0 +1,13 @@
+{
+  "database": "tajwal_qa_gx_a",
+  "subjectAlias": "U-171h",
+  "readOnly": true,
+  "accountMatches": 1,
+  "activeAccounts": 1,
+  "offboardedRows": 0,
+  "scopeRows": 1,
+  "scopeStartsOnRunDate": 1,
+  "invalidStoredRanges": 0,
+  "constraint": "valid_to IS NULL OR valid_from < valid_to",
+  "evidence": "scripts/a18-helper-postfailure-readback.sql"
+}

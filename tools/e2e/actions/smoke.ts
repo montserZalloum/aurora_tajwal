@@ -80,7 +80,7 @@ if (!config.expectedDb?.startsWith('tajwal_qa_')) throw new HarnessError('CONFIG
 const health = await fetch(`${config.appUrl}/api/health`)
 if (!health.ok || health.headers.get('x-qa-upstream-port') !== String(config.apiPort)) throw new HarnessError('CONFIGURATION', 'QA app proxy is not connected to the configured API.')
 const approvalRoutingTokens = new Set(['a13', 'a14', 'n1', 't2', 't2-manual', 't2-u4-refusal', 't2-route-probe', 't16', 'c1', 'p11', 'p2', 'b1', 'b2', 't8'])
-const fixRetestActionTokens = new Set(['a7-read', 'e9-read', 'p5-read', 'p12-readiness', 't2-readiness-links', 't2-grid-cell', 't2-immutable', 't2-manual-immutable', 't16-inbox-read', 'e4-map-scope', 't7-paired-fails-closed', 't7-deep-link'])
+const fixRetestActionTokens = new Set(['a7-read', 'e9-read', 'p5-read', 'p12-readiness', 't2-readiness-links', 't2-grid-cell', 't2-immutable', 't2-manual-immutable', 't16-inbox-read', 'e4-map-scope', 'e4-map-badge', 't7-paired-fails-closed', 't7-deep-link'])
 const ocS2ActionTokens = new Set(['t2-out-of-roster', 't16-returned-segment-edit'])
 if (only && ocS2ActionTokens.has(only)) {
   const { runOcS2ActionSmoke } = await import('./smoke-oc-s2.js')
@@ -94,7 +94,7 @@ if (only === 'b2-cancel-draft') {
 }
 if (only && fixRetestActionTokens.has(only)) {
   const { runFixRetestActionSmoke } = await import('./smoke-fix-retest.js')
-  await runFixRetestActionSmoke(only as 'a7-read' | 'e9-read' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 't7-paired-fails-closed' | 't7-deep-link')
+  await runFixRetestActionSmoke(only as 'a7-read' | 'e9-read' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 'e4-map-badge' | 't7-paired-fails-closed' | 't7-deep-link')
   process.exit(0)
 }
 if (only && approvalRoutingTokens.has(only)) {
@@ -103,7 +103,7 @@ if (only && approvalRoutingTokens.has(only)) {
   process.exit(0)
 }
 
-const needsLegacyFixture = !only || !['a1', 'a1-code-refactor', 'a1-successor', 'a2', 'a2-site-name-scope', 'a3-work-package', 'a4', 'a4-grade-picker', 'a5', 'a6', 'a6-reserved-reason', 'a7', 'a7-kind-inspection', 'a8', 'a9', 'a10-code-refactor', 'a11', 'a12', 'a13', 'a15', 'a16', 'a18-invite', 'a21', 'b2-template-default', 'b3', 'b4', 'e1', 't10', 't11', 't5-timesheet-reason-names', 'e3-primary', 'e3-work-package', 'e3-site-picker', 'a13-site-picker', 't7-site-picker', 'e7', 'p2-freeze', 'p3', 'p4-negative-net', 'p10', 'p11-reopen', 'r1', 'r2', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't1-out-of-roster', 't2-suggestion', 't3-segments', 't6-conflict-resolution', 'a6-negative-category', 'a7-create', 'a7-create-scheduled-type', 'e2-hire-date', 'b1-e12-jul29', 'b2-e20-unpaired', 'b5-c16-p7', 'p7-add'].includes(only)
+const needsLegacyFixture = !only || !['a1', 'a1-code-refactor', 'a1-successor', 'a2', 'a2-site-name-scope', 'a3-work-package', 'a4', 'a4-grade-picker', 'a5', 'a6', 'a6-reserved-reason', 'a7', 'a7-kind-inspection', 'a8', 'a9', 'a10-code-refactor', 'a11', 'a12', 'a13', 'a13-deactivate', 'a15', 'a16', 'a18-invite', 'a18-offboard', 'a18-offboard-same-day', 'a21', 'b2-template-default', 'b3', 'b4', 'e1', 't10', 't11', 't5-timesheet-reason-names', 'e3-primary', 'e3-work-package', 'e3-site-picker', 'a13-site-picker', 't7-site-picker', 'e7', 'p2-freeze', 'p3', 'p4-negative-net', 'p10', 'p11-reopen', 'r1', 'r2', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't1-out-of-roster', 't2-suggestion', 't3-segments', 't6-conflict-resolution', 'a6-negative-category', 'a7-create', 'a7-create-scheduled-type', 'e2-hire-date', 'b1-e12-jul29', 'b2-e20-unpaired', 'b5-c16-p7', 'p7-add'].includes(only)
 const aliasSql = `WITH alias_src AS (
  SELECT DISTINCT CASE d.name_ar WHEN 'المختبر' THEN 'A' WHEN 'الصيانة الكهربائية' THEN 'B' WHEN 'الصيانة الميكانيكية' THEN 'C' END prefix, s.person_id
  FROM payslip s JOIN payroll_run r ON r.id=s.payroll_run_id JOIN accounting_period ap ON ap.id=r.accounting_period_id
@@ -121,8 +121,9 @@ const C1: Person = (() => {
 const department = needsLegacyFixture ? readonlyQuery("SELECT d.name_ar FROM department d JOIN site s ON s.id=d.site_id WHERE s.name_ar='سمنترا' AND d.name_ar='الصيانة الميكانيكية' AND daterange(d.opened_on,d.closed_on,'[)') @> DATE '2026-08-01' ORDER BY d.opened_on DESC,d.id LIMIT 1", { name: 'smoke-department', config }).result.trim() : ''
 const site = needsLegacyFixture ? readonlyQuery("SELECT s.name_ar FROM site s JOIN department d ON d.site_id=s.id WHERE s.name_ar='سمنترا' AND d.name_ar='الصيانة الميكانيكية' AND daterange(d.opened_on,d.closed_on,'[)') @> DATE '2026-08-01' ORDER BY d.opened_on DESC,d.id LIMIT 1", { name: 'smoke-site', config }).result.trim() : ''
 const browser = await launchBrowser(config)
-const context = await createContext(browser, { config, userId: 'U-104', context: { acceptDownloads: true } })
-const page = await loginAs(context, 'U-104', config)
+const smokeActor = only === 'a13-deactivate' ? 'U-133' : 'U-104'
+const context = await createContext(browser, { config, userId: smokeActor, context: { acceptDownloads: true } })
+const page = await loginAs(context, smokeActor, config)
 const cases: Record<string, () => Promise<void>> = {
   'a10-code-refactor': async () => {
     const fixtureRaw = readonlyQuery(
@@ -1423,6 +1424,33 @@ const cases: Record<string, () => Promise<void>> = {
     }
     finally { await closeContext(admin) }
   },
+  'a13-deactivate': async () => {
+    const login = requiredSmokeEnv('TAJWAL_E2E_A13_DEACTIVATE_LOGIN', /^[A-Za-z0-9_-]+$/)
+    const fixture = JSON.parse(readonlyQuery(
+      `SELECT json_build_object('count',count(*),'status',(array_agg(status::text))[1]) FROM user_account WHERE login='${login}'`,
+      { name: 'smoke-a13-deactivate-fixture', config },
+    ).result.trim()) as { count: number; status: string | null }
+    if (fixture.count !== 1 || fixture.status !== 'active') {
+      throw new HarnessError('CONFIGURATION', 'A-13 deactivation smoke requires one active disposable QA login supplied through TAJWAL_E2E_A13_DEACTIVATE_LOGIN.')
+    }
+
+    const reason = process.env.TAJWAL_E2E_A13_DEACTIVATE_REASON?.trim() || 'QA shared-action deactivation smoke'
+    const deactivated = await a13.deactivateUser(page, { login, reason }, {
+      config, evidence: 'shot', evidenceKey: 'a13-deactivate-smoke',
+    })
+    if (deactivated.status < 200 || deactivated.status >= 300 || deactivated.accountStatus !== 'deactivated') {
+      throw new Error('A-13 deactivation action did not return the expected account status.')
+    }
+
+    const state = JSON.parse(readonlyQuery(
+      `SELECT json_build_object('count',count(*),'status',(array_agg(status::text))[1]) FROM user_account WHERE login='${login}'`,
+      { name: 'smoke-a13-deactivate-readback', config },
+    ).result.trim()) as { count: number; status: string | null }
+    if (state.count !== 1 || state.status !== 'deactivated') {
+      throw new Error('A-13 deactivation did not read back as exactly one deactivated account.')
+    }
+    process.stdout.write('PASS a13 deactivate configured QA login through HR U-133, with rendered and guarded SQL status\n')
+  },
   'a18-invite': async () => {
     const login = process.env.TAJWAL_E2E_A18_LOGIN?.trim()
     if (!login || !/^[A-Za-z0-9_-]+$/.test(login)) throw new HarnessError('CONFIGURATION', 'Set TAJWAL_E2E_A18_LOGIN to an unused QA alias for the A-18 invitation smoke.')
@@ -1432,9 +1460,9 @@ const cases: Record<string, () => Promise<void>> = {
     const existing = readonlyQuery(`SELECT count(*) FROM user_account WHERE login='${login}'`, { name: 'smoke-a18-existing-login', config }).result.trim()
     if (existing !== '0') throw new HarnessError('CONFIGURATION', 'A-18 invitation smoke requires a fresh login alias.')
     const client = JSON.parse(readonlyQuery("SELECT json_build_object('id',id,'nameAr',name_ar) FROM client WHERE name_ar='شركة مناجم الفوسفات الأردنية' AND status='active' LIMIT 1", { name: 'smoke-a18-phosphate-client', config }).result.trim()) as { id: string; nameAr: string }
-    const admin = await createContext(browser, { config, userId: 'U-152' })
+    const admin = await createContext(browser, { config, userId: 'U-140' })
     try {
-      const adminPage = await loginAs(admin, 'U-152', config)
+      const adminPage = await loginAs(admin, 'U-140', config)
       const invited = await a18.inviteClientRepresentative(adminPage, {
         client: client.nameAr,
         displayName: `QA ${login}`,
@@ -1448,6 +1476,63 @@ const cases: Record<string, () => Promise<void>> = {
       if (!state.active || !state.external || !state.linkedClient || !state.clientScope || !state.role) throw new Error('A-18 invite did not read back as an active, linked client representative with client scope.')
       process.stdout.write('PASS a18 client-representative invite, activation, link and scope\n')
     } finally { await closeContext(admin) }
+  },
+  'a18-offboard': async () => {
+    const login = requiredSmokeEnv('TAJWAL_E2E_A18_LOGIN', /^[A-Za-z0-9_-]+$/)
+    const fixture = JSON.parse(readonlyQuery(`SELECT json_build_object('status',ua.status,'clientLinked',el.client_id IS NOT NULL,'scopeStartsToday',EXISTS(SELECT 1 FROM data_scope ds WHERE ds.user_account_id=ua.id AND ds.scope_kind='client' AND ds.valid_from=CURRENT_DATE)) FROM user_account ua LEFT JOIN external_user_link el ON el.user_account_id=ua.id WHERE ua.login='${login}'`, { name: 'smoke-a18-offboard-fixture', config }).result.trim()) as { status: string; clientLinked: boolean; scopeStartsToday: boolean }
+    if (fixture.status !== 'active' || !fixture.clientLinked || fixture.scopeStartsToday) {
+      throw new HarnessError('CONFIGURATION', 'A-18 offboard smoke requires one active, client-linked representative with an earlier-starting scope.')
+    }
+    const owner = await createContext(browser, { config, userId: 'U-140' })
+    try {
+      const ownerPage = await loginAs(owner, 'U-140', config)
+      const reason = 'QA shared-action offboard smoke'
+      const offboarded = await a18.offboardClientRepresentative(ownerPage, { login, reason }, { config, evidence: 'full', evidenceKey: 'a18-offboard-smoke' })
+      if (offboarded.status < 200 || offboarded.status >= 300 || offboarded.accountStatus !== 'deactivated') {
+        throw new Error('A-18 offboard action did not return the expected closed status.')
+      }
+      const state = JSON.parse(readonlyQuery(`SELECT json_build_object('status',ua.status,'offboarded',l.offboarded_at IS NOT NULL,'reasonMatches',l.offboarded_reason='${reason}') FROM user_account ua JOIN external_user_link l ON l.user_account_id=ua.id WHERE ua.login='${login}'`, { name: 'smoke-a18-offboard-readback', config }).result.trim()) as { status: string; offboarded: boolean; reasonMatches: boolean }
+      if (state.status !== 'deactivated' || !state.offboarded || !state.reasonMatches) {
+        throw new Error('A-18 offboard status and reason did not match the read-back.')
+      }
+      process.stdout.write('PASS a18 offboard by exact login, visible closed state and reason read-back\n')
+    } finally { await closeContext(owner) }
+  },
+  'a18-offboard-same-day': async () => {
+    const login = requiredSmokeEnv('TAJWAL_E2E_A18_LOGIN', /^[A-Za-z0-9_-]+$/)
+    const passwordFile = process.env.TAJWAL_QA_INVITED_PASSWORD_FILE
+    const password = process.env.TAJWAL_QA_INVITED_PASSWORD ?? (passwordFile ? readFileSync(passwordFile, 'utf8').trim() : '')
+    if (password.length < 12) throw new HarnessError('CONFIGURATION', 'A separate private QA password is required for the same-day A-18 offboard repro.')
+    const existing = Number(readonlyQuery(`SELECT count(*) FROM user_account WHERE login='${login}'`, { name: 'smoke-a18-same-day-existing-login', config }).result.trim())
+    if (existing) throw new HarnessError('CONFIGURATION', 'A-18 same-day repro requires a fresh QA login alias.')
+    const client = JSON.parse(readonlyQuery("SELECT json_build_object('id',id,'nameAr',name_ar) FROM client WHERE name_ar='شركة مناجم الفوسفات الأردنية' AND status='active' LIMIT 1", { name: 'smoke-a18-same-day-client', config }).result.trim()) as { id: string; nameAr: string }
+    const owner = await createContext(browser, { config, userId: 'U-140' })
+    try {
+      const ownerPage = await loginAs(owner, 'U-140', config)
+      const invited = await a18.inviteClientRepresentative(ownerPage, {
+        client: client.nameAr,
+        displayName: `QA ${login}`,
+        email: `${login}@qa.invalid`,
+        includeInvitationToken: true,
+      }, { config })
+      if (invited.status !== 201 || invited.accountStatus !== 'invited' || !invited.userId || !invited.invitationToken) {
+        throw new Error('A-18 same-day repro could not issue a client-linked invitation.')
+      }
+      const accepted = await a13.acceptInvitation(ownerPage, { userId: invited.userId, token: invited.invitationToken, password }, { config })
+      if (accepted.status < 200 || accepted.status >= 300) throw new Error('A-18 same-day repro could not activate the QA representative.')
+      try {
+        const offboarded = await a18.offboardClientRepresentative(ownerPage, { login, reason: 'QA same-day offboard repro' }, { config, evidence: 'full', evidenceKey: 'a18-same-day-offboard-repro' })
+        if (offboarded.status < 200 || offboarded.status >= 300 || offboarded.accountStatus !== 'deactivated') {
+          throw new Error('A-18 same-day offboard returned an unexpected non-closed result.')
+        }
+        process.stdout.write('NO_PRODUCT_REPRO a18 same-day offboard completed\n')
+      } catch (error) {
+        if (!(error instanceof ProductError) || error.kind !== 'API_NON_2XX' || error.status !== 500) throw error
+        const state = JSON.parse(readonlyQuery(`SELECT json_build_object('status',ua.status,'offboarded',l.offboarded_at IS NOT NULL,'scopeStartsToday',EXISTS(SELECT 1 FROM data_scope ds WHERE ds.user_account_id=ua.id AND ds.scope_kind='client' AND ds.valid_from=CURRENT_DATE)) FROM user_account ua JOIN external_user_link l ON l.user_account_id=ua.id WHERE ua.login='${login}'`, { name: 'smoke-a18-same-day-postfailure-readback', config }).result.trim()) as { status: string; offboarded: boolean; scopeStartsToday: boolean }
+        if (state.status !== 'active' || state.offboarded || !state.scopeStartsToday) throw new Error('A-18 same-day 500 did not leave the exact QA account active with an unchanged same-day scope.')
+        process.stdout.write('PRODUCT_REPRO a18 same-day offboard HTTP 500; account remained active; SQL confirmed current-day scope\n')
+      }
+    } finally { await closeContext(owner) }
   },
   a15: async () => {
     const admin = await createContext(browser, { config, userId: 'U-152' })

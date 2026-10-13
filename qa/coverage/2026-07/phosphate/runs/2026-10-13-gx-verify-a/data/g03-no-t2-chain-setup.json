@@ -1,0 +1,24 @@
+{
+  "database": "tajwal_qa_gx_a_g03_no_t2",
+  "actor": "U-140",
+  "setup": "DERIVED chain order in a separate clone; U-140 is the active project-manager A-14 owner. U-133 remains HR-only and has no T-2 permission. Main chain unchanged.",
+  "before": {
+    "versionCount": 1,
+    "selected": true
+  },
+  "updates": [
+    200,
+    200,
+    200
+  ],
+  "after": {
+    "versionCount": 1,
+    "selected": true
+  },
+  "effectiveOrder": [
+    "preparer",
+    "hr",
+    "department_head",
+    "client_representative"
+  ]
+}

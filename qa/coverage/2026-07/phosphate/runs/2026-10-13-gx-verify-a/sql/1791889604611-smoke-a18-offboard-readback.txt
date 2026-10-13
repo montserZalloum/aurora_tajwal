@@ -1,0 +1,1 @@
+{"status" : "deactivated", "offboarded" : true, "reasonMatches" : true}

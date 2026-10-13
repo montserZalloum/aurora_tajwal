@@ -26,6 +26,7 @@ import type { ScreenDef } from '../../nav/screens'
 import { A18Delegations } from './A18/Delegations'
 import { reverifyState } from './A18/reverify-state'
 import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
+import { TESTIDS } from '../../testids'
 
 /**
  * A-18 «المستخدمون الخارجيون والتفويضات», wired to `kernel/iam`'s external-user
@@ -233,7 +234,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     },
     {
       key: 'login', header: 'الحساب',
-      render: (rep) => <Code className="text-[10px]">{rep.login}</Code>,
+      render: (rep) => <span data-testid={TESTIDS.a18.rowLogin}><Code className="text-[10px]">{rep.login}</Code></span>,
     },
     {
       key: 'status', header: 'الحالة', align: 'center',
@@ -327,6 +328,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             )}
             <Button
               variant="danger" className="text-[10px] px-2 py-1" icon={<UserX className="w-3 h-3" />}
+              data-testid={TESTIDS.a18.offboard}
               onClick={() => openOffboard(rep)}
             >
               إنهاء الخدمة
@@ -410,6 +412,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <>
                 <Control label="بحث">
                   <input
+                    data-testid={TESTIDS.a18.search}
                     value={query}
                     onChange={(e) => { setQuery(e.target.value); resetPage() }}
                     placeholder="الاسم، الدخول، البريد…"
@@ -440,6 +443,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             }
           >
             <DataTable
+              data-testid={TESTIDS.a18.table} rowTestId={TESTIDS.a18.row}
               cols={repCols} rows={reps} rowKey={(rep) => rep.user_account_id}
               rowTone={(rep) =>
                 rep.status === 'deactivated' ? 'muted'
@@ -496,11 +500,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Modal
         open={!!offboardTarget} onClose={() => setOffboardTargetId(null)}
         title={`إنهاء خدمة — ${offboardTarget?.display_name ?? ''}`} icon={<UserX className="w-4 h-4" />}
-        width="max-w-lg" refId="§5.8"
+        width="max-w-lg" refId="§5.8" data-testid={TESTIDS.a18.offboardDialog}
         footer={
           <>
             <Button variant="ghost" onClick={() => setOffboardTargetId(null)}>تراجع</Button>
-            <Button variant="danger" disabled={!reasonGiven(offboardReason) || offboard.isPending} onClick={submitOffboard}>
+            <Button data-testid={TESTIDS.a18.confirmOffboard} variant="danger" disabled={!reasonGiven(offboardReason) || offboard.isPending} onClick={submitOffboard}>
               تأكيد إنهاء الخدمة
             </Button>
           </>
@@ -511,6 +515,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
         <Field label="سبب إنهاء الخدمة" required refId="PD-44">
           <Textarea
+            data-testid={TESTIDS.a18.reason}
             aria-label="سبب إنهاء الخدمة" value={offboardReason}
             onChange={(e) => setOffboardReason(e.target.value)}
             placeholder="مثال: انتهاء العقد التجاري — تبليغ من العميل"

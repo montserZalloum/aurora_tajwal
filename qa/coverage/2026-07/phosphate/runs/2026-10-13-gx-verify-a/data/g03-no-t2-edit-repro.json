@@ -1,0 +1,30 @@
+{
+  "case": "G-03 PD-654 T-16 edit-only reproduction; separate no-T2 clone",
+  "database": "tajwal_qa_gx_a_g03_no_t2",
+  "actor": "U-133",
+  "date": "2026-07-06",
+  "alias": "E18",
+  "expected": "Returned internal HR holder has temporary additive T-16 edit authority even without T-2.",
+  "httpErrors": [
+    {
+      "method": "PUT",
+      "status": 409,
+      "route": "/api/attendance/:id/segments"
+    }
+  ],
+  "before": {
+    "segmentCount": 1,
+    "in_at": "05:53",
+    "out_at": "17:58"
+  },
+  "attempted": {
+    "in_at": "05:53",
+    "out_at": "17:59",
+    "derivedDeltaMinutes": 1
+  },
+  "verdict": "FAIL",
+  "errorKind": "API_NON_2XX",
+  "httpStatus": 409,
+  "payloadCode": "DeviceSegmentExists",
+  "after": "not-read-after-failed-write; read-only SQL confirmed no correction was persisted before this repro"
+}

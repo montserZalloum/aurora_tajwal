@@ -1,0 +1,48 @@
+{
+  "case": "G-03 PD-654 T-16 supported returned edit without T-2",
+  "database": "tajwal_qa_gx_a_g03_no_t2",
+  "actor": "U-133",
+  "date": "2026-07-06",
+  "alias": "E18",
+  "setup": "DERIVED one-minute typed segment added after the device interval in a separate clone; device evidence remains untouched.",
+  "before": {
+    "segmentCount": 1,
+    "segments": [
+      {
+        "in_at": "05:53",
+        "out_at": "17:58",
+        "ends_next_day": false,
+        "starts_next_day": false
+      }
+    ]
+  },
+  "edit": {
+    "httpStatus": 200,
+    "status": "PASS"
+  },
+  "after": {
+    "segmentCount": 2,
+    "hasTypedSegment": true,
+    "hasOriginalDeviceClock": true,
+    "segments": [
+      {
+        "in_at": "05:53",
+        "out_at": "17:58",
+        "ends_next_day": false,
+        "starts_next_day": false
+      },
+      {
+        "in_at": "18:00",
+        "out_at": "18:01",
+        "ends_next_day": false,
+        "starts_next_day": false
+      }
+    ]
+  },
+  "resubmitted": {
+    "httpStatus": 200,
+    "status": "PASS"
+  },
+  "t2PermissionEvidence": "sql/g03-no-t2-role-readback.txt: U-133 HR role is current and has_t2_permission=false.",
+  "overall": "PASS_DERIVED_T16_ROUTE"
+}

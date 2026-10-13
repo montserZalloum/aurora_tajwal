@@ -1,0 +1,36 @@
+{
+  "label": "lanes-gx/qa-a",
+  "models": "gpt-6-luna/high",
+  "wallMinutes": 23,
+  "shellCommands": 92,
+  "failedCommands": 20,
+  "scriptReruns": 12,
+  "runScriptsCreated": 1,
+  "runScriptFilesInFolder": 6,
+  "runSqlFilesInFolder": 5,
+  "runScriptsEditedAfterCreate": 0,
+  "sharedActionFilesTouched": 3,
+  "sharedActionsUsed": 12,
+  "sharedActionNames": [
+    "a13.acceptInvitation",
+    "a18.inviteClientRepresentative",
+    "c1.approveSheet",
+    "c1.readClientSheets",
+    "t16.approve",
+    "t2.materialiseDailySheetFromT2",
+    "t2.readDailySheetReadiness",
+    "t2.signAndSend",
+    "t7.listQueueByKind",
+    "t7.openDeepLinkedItem",
+    "t7.readResolutionControls",
+    "t7.resolveItem"
+  ],
+  "evidence": {
+    "screenshots": 0,
+    "traces": 0,
+    "dataFiles": 18,
+    "total": 18
+  },
+  "businessCases": 5,
+  "commandsPerCase": 18
+}

@@ -1,0 +1,18 @@
+BEGIN
+      database_name       | migration_head
+--------------------------+----------------
+ tajwal_qa_gx_a_g03_no_t2 | 1280
+(1 row)
+
+ july_daily_sheets
+-------------------
+                 0
+(1 row)
+
+ actor_alias | status |    role_code    | role_current | has_t2_permission
+-------------+--------+-----------------+--------------+-------------------
+ U-133       | active | hr              | t            | f
+ U-140       | active | project_manager | t            | t
+(2 rows)
+
+ROLLBACK

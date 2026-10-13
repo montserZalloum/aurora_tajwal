@@ -1,0 +1,52 @@
+{
+    "imports": {
+        "inserted": 347,
+        "batch_count": 2,
+        "quarantined": 0,
+        "source_rows": 348,
+        "by_device_role": [
+            {
+                "role": "Restaurant",
+                "inserted": 230,
+                "quarantined": 0,
+                "source_rows": 230
+            },
+            {
+                "role": "Karaj",
+                "inserted": 117,
+                "quarantined": 0,
+                "source_rows": 118
+            }
+        ]
+    },
+    "database": "tajwal_qa_gx_a_g13_derived",
+    "migration_head": "1280",
+    "july_daily_sheets": 10,
+    "july_attendance_records": 160,
+    "badge_sightings_by_status": {
+        "mapped": 10
+    },
+    "open_review_queue_by_kind": {
+        "orphan_out": 5,
+        "over_20h_span": 9,
+        "unpaired_punch": 9,
+        "roster_mismatch": 19,
+        "over_16h_person_day": 18,
+        "over_24h_person_day": 3,
+        "unauthorised_overtime": 120
+    },
+    "mapped_badge_alias_matches": 10,
+    "punch_events_by_resolution": {
+        "resolved": 344,
+    "unresolved": 3
+    },
+    "derived_workflow_case": {
+        "case": "G-13 PD-708 E04 July 9 T-6 replacement",
+        "not_source_truth": true,
+        "observedOriginalSeconds": 84900,
+        "typedHoursReplacementSeconds": 39600,
+        "over20Resolution": "corrected",
+        "finalReadiness": true,
+        "note": "Retained as a derived one-variable workflow test only. Main lane must be restored to the observed 84900-second interval before month approval."
+    }
+}

@@ -1,0 +1,25 @@
+{
+  "case": "G-13 readiness prerequisite review",
+  "actor": "U-140",
+  "kind": "unauthorised_overtime",
+  "date": "2026-07-09",
+  "rows": [
+    {
+      "itemKey": "adca8939e84e",
+      "alias": "E04",
+      "workDate": "2026-07-09",
+      "status": "open"
+    }
+  ],
+  "firstDetail": {
+    "alias": "E04",
+    "workDate": "2026-07-09",
+    "admissibleResolutions": [
+      "authorisation_attached",
+      "accepted_unauthorised"
+    ]
+  },
+  "visibleControls": [
+    "قبول غير مفوَّض"
+  ]
+}

@@ -172,3 +172,14 @@ Delta 2 metrics were read from `SMOKE-d2-out/events.jsonl`; relay model and wall
 | codes-L9 (`lanes-codes/L9-e2e`) | new; shared actions through the smoke registry | gpt-6-luna / max (orchestrator: new actions A-16/B-3/T-10/T-11 + product-vs-harness calls) | 99 min | 676 | 105 | 0 (+0) | 0 | 25 action files touched (metric reads 0: cases ran via `actions:smoke --only`) | 59 / 1 / 14 | 19 | 36 | 0 harness filed; 2 product (A-2 nameless refusal — fixed c3a740dc; A-4 all-grades clone 500 — pre-existing on main); 1 environment (full smoke needs C1 alias / `*att*` DB name) |
 
 Cmds/case 36 is high for a 19-case lane: most cases needed a NEW action first (one-time cost); the next run on these screens should reuse them. The A-7 tier locator was repaired in the shared action after repeated hangs.
+
+
+## GX verification lane A — 13 Oct 2026, build `f7dabc26`
+
+| Lane | Model | Recorded relay wall | Commands / failed | Run scripts (+SQL) | Selector lines | Shared actions referenced | Cases | Commands/case | Outcome |
+|---|---|---:|---:|---|---:|---:|---:|---:|---|
+| gx-qa-a, four relay segments | luna/high + luna/max | 193 min (subtotal) | 812 / 133 (subtotal) | 47 (+15) | 0 | 38 | 5 | 162 (subtotal) | G13 PASS (T6 derived); G18 filter FAIL/projection PASS; G03 dual blocked/noT2 PASS; no-holder prerequisite blocked;22/31 completed,9 source/decision blockers; same-dayA18 offboard500 new candidate |
+
+The exact root-lane `--prefix gx-a --cases 5` command was run by the parent; it covers only the initial 23-minute relay segment (92 commands/20 failed). Aggregate evidence is in `qa/coverage/2026-07/phosphate/runs/2026-10-13-gx-verify-a/data/gx-a-lane-metrics-aggregate.json`. Native follow-up workers and parent execution have no relay event stream, so total wall/commands are **unavailable**, not zero. Static action references include historical attempted fixtures, including the invalid super-admin dual-access setup; they are not a count of passing actions. Actual shared action files reviewed:7 (event stream recorded4). No direct Playwright selectors remain in the run scenarios.
+
+Harness overhead was high:64 recorded script reruns and numerous scenario wrappers. E4 selection, C1 render waits and T2 signed-sheet readiness were fixed in the shared library. New reusable A18 offboard and A13 deactivation actions have owning-role smokes; product offboard500 is kept separate from harness failures. Oversized traces/unmasked screenshots were removed for privacy; sanitized JSON/SQL evidence remains. This run is not a like-for-like performance comparison with the baseline.

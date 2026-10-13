@@ -1,0 +1,27 @@
+{
+  "case": "One fresh client action reproduction for July 19",
+  "database": "tajwal_qa_gx_a",
+  "actorAlias": "U171h2",
+  "helperStatus": "active",
+  "date": "2026-07-19",
+  "stateBefore": {
+    "sheetStatus": "supervisor_signed",
+    "clientSigned": false,
+    "approvalState": "at_station"
+  },
+  "stateAwareSkip": false,
+  "screenEvidence": {
+    "screen": "C-2",
+    "viewAction": "c1.readClientSheets",
+    "visibleSheetCount": 31,
+    "actionableSheetCount": 4,
+    "targetDateVisible": true,
+    "targetDateActionable": true,
+    "targetText": "date-only presence derived in memory; card text omitted",
+    "screenRootAndDepartmentOptionCounts": "not exposed by existing shared read action; no scenario selectors used"
+  },
+  "attempt": {
+    "status": "PASS",
+    "httpStatus": 200
+  }
+}

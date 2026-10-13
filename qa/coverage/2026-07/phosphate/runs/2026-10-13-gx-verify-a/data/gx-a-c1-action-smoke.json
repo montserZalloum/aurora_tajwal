@@ -1,0 +1,83 @@
+{
+  "case": "Shared C-1 actions: month read, daily reads, and client approvals",
+  "database": "tajwal_qa_gx_a",
+  "actorAlias": "U171h2",
+  "monthRead": {
+    "status": "PASS",
+    "kind": "monthly",
+    "durationMs": 1185,
+    "visibleSheets": 31,
+    "actionableSheets": 3,
+    "textOmitted": true
+  },
+  "dateReads": [
+    {
+      "date": "2026-07-20",
+      "status": "PASS",
+      "kind": "daily",
+      "durationMs": 1049,
+      "visibleSheets": 1,
+      "targetDateVisible": true,
+      "actionable": true,
+      "textOmitted": true
+    },
+    {
+      "date": "2026-07-21",
+      "status": "PASS",
+      "kind": "daily",
+      "durationMs": 1040,
+      "visibleSheets": 1,
+      "targetDateVisible": true,
+      "actionable": true,
+      "textOmitted": true
+    },
+    {
+      "date": "2026-07-24",
+      "status": "PASS",
+      "kind": "daily",
+      "durationMs": 1042,
+      "visibleSheets": 1,
+      "targetDateVisible": true,
+      "actionable": true,
+      "textOmitted": true
+    }
+  ],
+  "approvals": [
+    {
+      "date": "2026-07-20",
+      "status": "PASS",
+      "httpStatus": 200,
+      "via": "c1.approveSheet"
+    },
+    {
+      "date": "2026-07-21",
+      "status": "PASS",
+      "httpStatus": 200,
+      "via": "c1.approveSheet"
+    },
+    {
+      "date": "2026-07-24",
+      "status": "PASS",
+      "httpStatus": 200,
+      "via": "c1.approveSheet"
+    }
+  ],
+  "summary": {
+    "monthReadPass": true,
+    "dateReads": 3,
+    "dateReadsPassed": 3,
+    "approvals": 3,
+    "approvalsPassed": 3
+  },
+  "supplementalApproval": {
+    "date": "2026-07-30",
+    "status": "PASS",
+    "httpStatus": 200,
+    "via": "c1.approveSheet",
+    "durationMs": 1599
+  },
+  "supplementalSummary": {
+    "approvals": 1,
+    "approvalsPassed": 1
+  }
+}

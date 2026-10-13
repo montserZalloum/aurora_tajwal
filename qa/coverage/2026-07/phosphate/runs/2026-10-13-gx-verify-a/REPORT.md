@@ -1,0 +1,108 @@
+# gx-qa-a — Phosphate July 2026 operational verification
+
+Build under test: `f7dabc26` on `qa/gx-verify`; schema head **1280**. API **3620**, app **4620**. Main QA database: `tajwal_qa_gx_a`. Product logic was not changed. This report records tested behavior separately from missing source inputs and invalid fixtures.
+
+## Coverage and verdicts
+
+| Check | Verdict | Class of non-PASS | Actual outcome / evidence |
+|---|---|---|---|
+| G-13 / PD-711, T-7 | PASS | — | Real E04 over-20 spans have person/work date; July 2 resolved in T-7. All 11 real July spans subsequently acknowledged through U-140, HTTP 201. [Queue inspection](data/initial-t7-queue-inspection.json), [all-span decisions](data/g13-over20-t7-resolutions.json). |
+| G-13 / PD-708, T-6 replacement | PASS, derived workflow scope | — | E04 July 9 replacement HTTP 200 superseded the original pair and resolved the over-20 item. A newly evaluated overtime item needed its separate allowed T-7 decision; readiness then became true. [Replacement](data/g13-t6-jul9-replacement.json), [final readiness](data/g13-readiness-after-final-ot.json). |
+| G-18 / PD-723 | FAIL for required PERSON filter; stored projection PASS | product | All three E20 residues carry the punch identity and dated-contract department after UI badge mapping, but T-7 has no PERSON filter. [Independent oracle](data/gx-a-g18-parent-oracle.json), [visible queue](data/initial-t7-queue-inspection.json). |
+| G-03 / PD-684, returned HR with T-2 access | BLOCKED | environment/setup | The attempted additive T-2 role/scope expired at the start of October 13. Its setup also used U-152, whose actual role is super-admin; that fixture is rejected as compliant verification. No authorized ordinary grant owner is available. [Role validity](data/gx-a-g03-parent-role-validity.json), [attempt history](data/g03-dual-flow.json). |
+| G-03 / PD-654, returned HR without T-2 | PASS, derived route | — | U-133 held the internal return, edited a non-overlapping typed segment through T-16 and resubmitted, both HTTP 200; original device clocks stayed intact. [Supported edit](data/g03-no-t2-supported-edit.json), [role/read-back](sql/g03-no-t2-role-readback.txt). |
+| Former G-24 no-holder steps 1–5 / PD-714 | BLOCKED pending required base | environment/setup | The requested fully approved month snapshot does not yet exist. No substitute snapshot has been labelled sheets-ready. Step-by-step status below. |
+| Whole month / G-25 timing context | BLOCKED for full-month readiness; timing PASS for observed signs | environment/source inputs | Every July date was read; 22 source-ready dates are signed with completed approval instances. Nine dates need source decisions. [Final readiness](data/july-readiness-timed-final.json), [completion SQL](data/gx-a-client-approvals-sql.json). [Census](data/july-readiness-census.json), [workflow](data/july-sheet-workflow.json), [sign timings](data/july-sign-timings.json). |
+
+The five requested business cases remain in scope; blocked prerequisites are recorded, not counted as passing tests.
+
+## World, import and source fidelity
+
+The Run-02 preparation snapshot was cloned into the lane-owned database and migrated to head 1280. The original preparation snapshot was not modified. The real July workbook was imported through existing product UI actions in the Run-01 order: Restaurant 230 rows, Karaj 118 rows; two batches reported 348 source rows, 347 inserted events and zero quarantined rows. Ten badge sighting groups across eight aliases were mapped through E-4 as HR U-133. [Import manifest](snapshots/tajwal_qa_gx_a_snap_imported.json), [badge mapping state](data/badge-mappings.json).
+
+The first G-13 T-6 fixture shortened an 84,900-second observed interval to the workbook's typed 11 hours. PREP §4/F-11 and PD-697 do **not** authorize treating those typed hours as a source correction. That state was isolated as `tajwal_qa_gx_a_g13_derived`; main was recreated from the unchanged imported snapshot. The T-6 result proves replacement/queue/readiness behavior only. It is not evidence that the corrected clocks are true. The original pair remains as superseded history in the derived clone; its omission from T-6's active-only list is expected. The main database preserves all original punch and pair timestamps/durations. [Restoration manifest](snapshots/tajwal_qa_gx_a-restored-from-imported.json), [source comparison](data/source-time-comparison.json).
+
+No synthetic missing OUT or typed-hours correction was used to force main readiness. Readiness decisions were item-specific reviewer acknowledgments/acceptances through owning roles: 123 unauthorized-overtime items, 11 over-20 spans, three over-24 findings and 12 out-of-roster acceptances. Source seconds were retained.
+
+## Case procedures and independent expectations
+
+### G-13
+
+1. U-140 opened T-7 and inspected the real E04 over-20 queue rows. PD-711 requires `evidence.entry_date` to follow the pair's work date and person to follow learned identity. July 2 was visibly attributed to E04 with the work date.
+2. U-140 resolved that item using the offered `acknowledged` decision. SQL verified `resolved/acknowledged`. On restored main, all 11 exact real July items were acknowledged with HTTP 201.
+3. In the separately retained derived fixture, U-140 used T-6 replacement on E04 July 9. PD-708 expects the original pair to be superseded and its over-20 blocker to clear. SQL verified both; replacement HTTP 200.
+4. Readiness immediately after replacement contained one newly evaluated unauthorized-overtime item. Its separately allowed `accepted_unauthorised` decision returned 201, then U-121 read `ready=true`, no blockers. This is not claimed as automatic clearance of unrelated review items.
+
+### G-18
+
+1. Real E20 unpaired punches dated July 10, 12 and 23 were displayed in T-7 with the person after the E-4 badge mapping.
+2. The three queue rows predated the mapping and were still unresolved. The independent SQL oracle derives the single department from contracts effective at the punch date/site, with `effective_to` exclusive; it does not call the product projection function. Stored person, department and work date match for all three rows.
+3. This exercises existing-row **NULL-to-known** identity learning through the actual UI mapping. Known-to-known reassignment was not exercised and is not claimed.
+4. The requested PERSON-filter step cannot be performed: the current T-7 UI exposes site, assignee, overdue, kind and blocking controls, with no person control/query parameter. PD-723 storage projection passes; the required filter assertion fails as product behavior.
+
+### G-03
+
+The real out-of-roster E18 July 6 cell was used in isolated clones. A derived A-14 ordering placed HR before the department-head station, allowing an internal approver to return to HR; main's original chain was not changed.
+
+For the no-T-2 variant, ordinary project manager U-140 configured the clone. U-121 signed/sent, U-133 approved from HR, and U-112 returned to HR, each HTTP 200. U-133 had an active HR grant and no T-2 manage permission. T-16 allowed addition of a typed 18:00–18:01 segment, preserving the 05:53–17:58 device interval, then resubmission HTTP 200. PD-654 defines this owning returned-holder route. A first attempt to alter device evidence was correctly refused with 409 `DeviceSegmentExists`; that was a harness input correction, not a product gap.
+
+The dual-access fixture's first five transitions succeeded, but its PM role and department scope ended on October 13, an exclusive end date. Its T-2 read timeout was consequently an invalid setup, not a PD-684 failure. Early fixture grants and A-14 configuration used U-152; independent inspection identified that account as `super_admin`. Those setup results are explicitly excluded from compliant operational verification. The no-T-2 fixture was rebuilt through U-140. Finishing the exact HR-plus-T-2 variant requires a compliant preconfigured holder or an explicit narrow setup exception; neither has been supplied. No SQL authorization bypass was used.
+
+### No-holder client station — exact PREP steps
+
+The user's prerequisite is a disposable `tajwal_qa_gx_a_noholder` clone of the fully approved sheets-ready state. That prerequisite remains unavailable; no mutation was made to main's original U-171b link for this case.
+
+| PREP step | Expected under PD-714 | Status | Class |
+|---|---|---|---|
+| 1. A-18 offboard U-171b; A-14 marks unstaffed, still saves | Warning, configuration save permitted | BLOCKED by required clone prerequisite | environment/setup |
+| 2. T-2 page/send and T-16 ahead-station warnings; routing permitted | Warn, allow sign/send/forward | BLOCKED by required clone prerequisite | environment/setup |
+| 3. Wait at client station; P-2 `unapproved_days`; billing `ApprovalChainIncomplete` | No silent bypass or completion | BLOCKED by required clone prerequisite | environment/setup |
+| 4. Fresh U-171c invite/accept; C-1 actionable, approval completes unchanged chain | Fresh eligibility read, no retroactive arrival notice required | BLOCKED by required clone prerequisite; new-account credential source is available | environment/setup |
+| 5. Optional second waiting sheet, live role edit and audit row | New eligible role can act; station update audited | BLOCKED by required clone prerequisite | environment/setup |
+
+The separate A-18 same-day failure below does not establish a failure of these exact steps and is not reported as G-24.
+
+## New gap candidates
+
+| Candidate | Trigger / expected | Actual / impact | Evidence |
+|---|---|---|---|
+| GX-A-N01 — requested T-7 PERSON filter unavailable | Find E20's three attributed residues through a PERSON filter | No person filter is rendered; operational filter check cannot be completed. Storage identity itself matches PD-723. | `app/src/pages/attendance/T07ReviewQueues.tsx`; [oracle](data/gx-a-g18-parent-oracle.json) |
+| GX-A-N02 — A-18 cannot offboard a representative activated today | U-140 invites/activates a fresh QA external representative, then offboards with a reason; expect closed lifecycle and preserved audit | HTTP 500: `data_scope_valid_range`. The attempted zero-length scope interval violates `valid_from < valid_to`; transaction rolls back and account remains active. Blocks immediate lifecycle cleanup; ordinary HR-owned account deactivation succeeded as the cleanup workaround. | [clean repro](data/a18-same-day-offboard-repro.json), [read-back](data/a18-helper-postfailure-readback.json), [sanitized server error](logs/a18-offboard-api-error-sanitized.txt) |
+
+An older-starting representative was successfully offboarded in the separate guarded shared-action smoke. The new candidate concerns the same-day scope boundary, not all A-18 offboarding. No product fix was made during this QA run.
+
+## Shared actions and validation
+
+| Actions | Disposition / owner | Verification |
+|---|---|---|
+| `t5.uploadPreview`, `confirmImport`, `readCleaningReport` | Used existing UI import actions | Two real UI imports; inserted/source counts read back |
+| `e4.mapUnknownBadge` | Changed: optional badge/search/display business keys; exact unique candidate; E-4 additive test IDs and text fallback. HR U-133 | Dedicated own-clone `e4-map-badge` smoke PASS; 44 E-4 page tests PASS |
+| `t7.listQueueByKind`, `openItem`, `readResolutionControls`, `resolveItem` | Used existing actions. U-140 | Exact item/alias/date review decisions and guarded SQL |
+| `t6.readPunchesForPersonDay`, `replaceExistingPair` | Used existing actions. U-140 | Derived replacement HTTP 200, superseded pair and queue read-back |
+| `t2.readDailySheetReadiness`, `acceptOutOfRosterViaDailySheet`, `materialiseDailySheetFromT2`, `signAndSend` | Readiness changed to distinguish a locked sheet with no sign control from an unlocked missing control; other actions reused. U-121/U-140 | [Blocked/locked smoke](data/gx-a-t2-readiness-action-smoke.json) PASS; all 31 timed reads PASS |
+| `t16.openSheet`, `approve`, `reject`, `readReturnedSegments`, `editReturnedSegments`, `resubmit`; `t2` returned-cell actions | Existing library; U-112/U-133 | T-16 supported edit/resubmit PASS; exact dual T-2 variant remains blocked |
+| `a14.openClientChain`, `editStationInPlace`; `a13` grant/read actions | Existing library, fixture provenance recorded | U-140 no-T-2 chain PASS; early U-152 dual setup invalidated |
+| `a18.inviteClientRepresentative`, `a13.acceptInvitation` | Used owning U-140 and public invitation acceptance; private generated QA credential | New helper activated through product UI; original U-171b credential was not guessed |
+| `a18.offboardClientRepresentative` | Added exact-login reusable action; additive A-18 IDs, Arabic fallback | Older-scope smoke PASS; same-day repro product FAIL |
+| `a13.deactivateUser` | Added exact-login, reasoned reusable action with visible row wait; owning HR U-133 | Configurable `a13-deactivate` smoke PASS on own clone; both main helpers deactivated successfully. [Evidence](data/gx-a-a13-deactivation-smoke-and-cleanup.json) |
+| `c1.readClientSheets`, `approveSheet` | Changed waits for rendered department and sheet card; external owning helper | Initial 4 harness failures kept historical; fresh July 19 attempt PASS; month + daily reads and all three remaining approvals PASS in [C-1 smoke](data/gx-a-c1-action-smoke.json) |
+
+Parent review reran contracts build, API/app/e2e typechecks and root `tsc -b`: PASS. Targeted E-4/A-18 page tests: **67/67 PASS**. A-18's same-day product repro is not represented as a passing lifecycle test.
+
+GitNexus impact was run before shared edits. The C-1 card helper has MEDIUM risk, six direct action callers and the approval-routing smoke process; its department helper has LOW risk. T-2 readiness has LOW risk, four callers and two smoke processes. New A-13 action UNKNOWN was followed by scoped caller confirmation (only the new smoke) and related deactivation-hook impact LOW. Earlier E-4/A-18 impact and UNKNOWN confirmations were recorded during implementation. The shared main index is 47 commits stale; it was not modified. The exact-worktree graph-change check reports **CRITICAL** aggregate risk (34 indexed symbols,20 processes before adding run artifacts). Screen/API helper processes, routing smoke and readiness smoke callers were reviewed. Both screen diffs contain only test-ID instrumentation; API/product services are unchanged. The rating is retained, not waived by shared-axis scoring. Stale source positions also list nearby unchanged grant/normalization functions; new actions and scenarios are unindexed and were separately reviewed through source/caller checks and real owning-role smokes. The final exact-worktree graph-check result is retained in `data/gx-a-graph-changes.json`; no partial/truncated result is treated as a clean check.
+
+## Timing, final state, snapshots and metrics
+
+Observed **22** sign actions: median **1.102 s**, max **1.159 s**, **zero over 10 s**. These are action wall times, including action navigation/UI work, not isolated server latency. No sign was attempted on a readiness-blocked date. All 31 final readiness actions passed: median **0.682 s**, max **0.719 s**, zero over 10 s. [Per-action timings](data/gx-a-t2-readiness-timing.json). An earlier census attempt hit >10-second harness waits on signed sheets because the action expected a missing sign button; these failures are retained as harness history, excluded from the successful-read timing statistic.
+
+Final state: 31 daily sheets, **22 completed approval instances**, nine open days (July **1, 10, 12, 15, 22, 23, 27, 28, 31**). Completion is established by `approval_instance.state=completed`; legacy `daily_sheet.client_signed_at` remains null and is not used as a completion oracle. Both temporary representatives were deactivated through A-13 by U-133; original U-171b remains active and is the sole active linked representative. API/app are stopped. [Final live manifest](snapshots/tajwal_qa_gx_a-live-partial.json), [source-input requirements](data/gx-a-source-blocker-review.json). The [actual workbook/current-event audit](data/source-event-audit.json) verifies all nine dates and 14 open events, including adjacent-day pair ownership. E25 July 15 has only OUT18:11, no source IN06:00; each E20 extra IN has no unowned same-day OUT. These are missing/ambiguous owner inputs, not product defects.
+
+Available immutable imported snapshot: `tajwal_qa_gx_a_snap_imported`, head 1280; manifest [here](snapshots/tajwal_qa_gx_a_snap_imported.json). Derived G-13 clone manifest [here](snapshots/tajwal_qa_gx_a_g13_derived.json). The final live partial manifest records counts and pending input; it is not a claim of P-2 readiness. **`tajwal_qa_gx_a_snap_sheets` has not been created. A later lane must not start P-2 from this state as though all July sheets were approved.**
+
+The exact requested metrics command was run by the parent on `lanes-gx/qa-a`, with `--prefix gx-a --cases 5`. That root relay ended on capacity and covers only its first segment; its metrics are not whole-task totals. A separate aggregate sums all four recorded relay segments and counts all prefixes. Native follow-up workers and parent commands have no comparable `events.jsonl`; those command/wall totals are unavailable, not zero. The run contains older `phos-*`/`gx-*` artifact names, so `gx-a` prefix counts are a subset. Selector/timing retries and excess scenario scripts increased overhead; repeated harness failures were moved into shared action fixes rather than filed as product defects.
+
+Run text/data use QA aliases; original workbook/inventory remain external read-only inputs. Authentication state and private credentials are excluded. Oversized traces, unmasked screenshots with seeded identity chrome, raw logs and authentication state were removed; sanitized JSON/SQL/error evidence is retained. No push or merge is authorized.
+
+Recorded relay subtotal:193 minutes,812 commands,133 failed command exits,64 script reruns; native/parent totals unavailable. Final metric files: [requested prefix command](data/gx-a-lane-metrics.json), [all relay segments/all prefixes](data/gx-a-lane-metrics-aggregate.json). The shared-action report includes two new actions (A-18 offboard,A-13 deactivate) and three changed action modules (E-4,C-1,T-2), plus smoke/catalogue and additive test-ID changes.
+
+The commit retains reports, sanitized data/manifests, read-only SQL and reviewed stack/import/smoke helpers. Invalid/historical debug scenarios remain untracked; metrics count the whole local run folder. Final graph listing contains all34 observed indexed symbols and has no partial/truncated flag.

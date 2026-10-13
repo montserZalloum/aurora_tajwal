@@ -172,6 +172,47 @@ export async function acceptInvitation(page: ActionPage, input: { userId: string
   })
 }
 
+/** Deactivate the exact A-13 user row as the owning HR actor, keeping its account archived in place. */
+export async function deactivateUser(page: ActionPage, input: { login: string; reason: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-13', 'deactivateUser', opts, async () => {
+    const login = input.login.trim()
+    const reason = input.reason.trim()
+    if (!/^[A-Za-z0-9_-]+$/.test(login)) throw new HarnessError('CONFIGURATION', 'A-13 deactivation requires one exact login key.')
+    if (reason.length < 3) throw new HarnessError('CONFIGURATION', 'A-13 deactivation requires a reason of at least three characters.')
+
+    await page.getByTestId('a13-users-tab').click()
+    await page.getByTestId('a13-user-search').fill(login)
+    const rows = page.getByTestId('a13-row').filter({ has: page.getByText(login, { exact: true }) })
+    const timeoutMs = opts.config?.timeoutMs ?? 30_000
+    try {
+      await rows.first().waitFor({ state: 'visible', timeout: timeoutMs })
+    } catch {
+      throw new HarnessError('TIMEOUT', `A-13 login search did not render an exact user row for ${login}.`)
+    }
+    const count = await rows.count()
+    if (count !== 1) {
+      throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', count
+        ? 'A-13 login search matched multiple exact user rows; refusing to deactivate either account.'
+        : 'A-13 login search did not render one exact user row.')
+    }
+
+    const row = rows.first()
+    const userId = await row.getAttribute('data-row-key')
+    if (!userId) throw new HarnessError('SELECTOR_NOT_FOUND', `A-13 user row has no key for ${login}.`)
+    await row.getByTestId('a13-deactivate').click()
+
+    const dialog = page.getByTestId('dialog-deactivate-user')
+    await dialog.waitFor({ state: 'visible' })
+    await dialog.getByTestId('a13-deactivate-reason').fill(reason)
+    const response = await clickAndWaitForApi(dialog.getByTestId('a13-confirm-deactivate'), {
+      page, method: 'POST', urlPattern: `/api/users/${userId}/deactivate`,
+    })
+    await dialog.waitFor({ state: 'hidden' })
+    await row.getByText('معطّل', { exact: true }).waitFor({ state: 'visible', timeout: timeoutMs })
+    return { status: response.status, accountStatus: 'deactivated' as const, login }
+  })
+}
+
 export async function grantRole(page: ActionPage, input: {
   login: string; role: string; validFrom: string; validTo?: string; reason: string
 }, opts: ActionOptions = {}) {

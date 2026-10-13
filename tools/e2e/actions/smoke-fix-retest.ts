@@ -5,6 +5,7 @@ import { closeContext, createContext, launchBrowser } from '../browser.js'
 import { loginAs } from '../auth.js'
 import { loadConfig } from '../config.js'
 import { HarnessError } from '../errors.js'
+import { readonlyQuery } from '../sql.js'
 import * as e4 from './e4.js'
 import * as a7 from './a7.js'
 import * as e9 from './e9.js'
@@ -14,12 +15,23 @@ import * as t2 from './t2.js'
 import * as t16 from './t16.js'
 import * as t7 from './t7.js'
 
-export type FixRetestSmokeToken = 'a7-read' | 'e9-read' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 't7-paired-fails-closed' | 't7-deep-link'
+export type FixRetestSmokeToken = 'a7-read' | 'e9-read' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 'e4-map-badge' | 't7-paired-fails-closed' | 't7-deep-link'
+
+function requiredE4SmokeValue(name: string, pattern?: RegExp): string {
+  const value = process.env[name]?.trim()
+  if (!value || (pattern && !pattern.test(value))) throw new HarnessError('CONFIGURATION', `Set a valid ${name} for the guarded E-4 action smoke.`)
+  return value
+}
+
+function sqlLiteral(value: string): string {
+  return `'${value.replaceAll("'", "''")}'`
+}
 
 export async function runFixRetestActionSmoke(token: FixRetestSmokeToken): Promise<void> {
   const config = loadConfig()
-  if (!config.expectedDb?.startsWith('tajwal_qa_pfr') && token !== 't7-paired-fails-closed' && token !== 't7-deep-link') {
-    throw new HarnessError('CONFIGURATION', 'Phosphate fix-retest action smoke requires one guarded pfr clone.')
+  const anyGuardedQaDb = token === 'e4-map-badge' || token === 't7-paired-fails-closed' || token === 't7-deep-link'
+  if (anyGuardedQaDb ? !config.expectedDb?.startsWith('tajwal_qa_') : !config.expectedDb?.startsWith('tajwal_qa_pfr')) {
+    throw new HarnessError('CONFIGURATION', 'Fix-retest action smoke requires a configured guarded QA clone.')
   }
   const browser = await launchBrowser(config)
   const userId = token === 't2-readiness-links' || token === 't2-grid-cell' ? 'U-121' : token === 't2-immutable' || token === 't2-manual-immutable' || token === 't16-inbox-read' || token === 't7-paired-fails-closed' || token === 't7-deep-link' ? 'U-140' : token === 'p12-readiness' ? 'U-104' : 'U-133'
@@ -41,6 +53,22 @@ export async function runFixRetestActionSmoke(token: FixRetestSmokeToken): Promi
     } else if (token === 'e4-map-scope') {
       result = await e4.inspectMappingScope(page, {}, { config })
       if (!result.deviceScopeExplicit) throw new HarnessError('CONFIGURATION', 'E-4 device-specific scope is not explicitly labelled.')
+    } else if (token === 'e4-map-badge') {
+      const rawBadge = requiredE4SmokeValue('TAJWAL_E2E_E4_RAW_BADGE', /^PHO-E\d{2}$/)
+      const alias = requiredE4SmokeValue('TAJWAL_E2E_E4_PERSON_ALIAS', /^E\d{2}$/)
+      const deviceSerial = requiredE4SmokeValue('TAJWAL_E2E_E4_DEVICE_SERIAL', /^[A-Za-z0-9-]+$/)
+      const personSearchKey = requiredE4SmokeValue('TAJWAL_E2E_E4_PERSON_SEARCH_KEY')
+      const personDisplayKey = process.env.TAJWAL_E2E_E4_PERSON_DISPLAY_KEY?.trim() || personSearchKey
+      const validFrom = requiredE4SmokeValue('TAJWAL_E2E_E4_VALID_FROM', /^\d{4}-\d{2}-\d{2}$/)
+      if (rawBadge !== `PHO-${alias}`) throw new HarnessError('CONFIGURATION', 'E-4 badge and alias smoke inputs do not agree.')
+      const fixture = JSON.parse(readonlyQuery(
+        `SELECT json_build_object('matches',count(*),'punchCount',min(punch_count)) FROM unresolved_badge_sighting WHERE status='open' AND raw_badge=${sqlLiteral(rawBadge)} AND device_serial=${sqlLiteral(deviceSerial)}`,
+        { name: 'smoke-e4-open-badge', config },
+      ).result) as { matches: number; punchCount: number | null }
+      if (fixture.matches !== 1 || fixture.punchCount === null) throw new HarnessError('CONFIGURATION', 'E-4 badge-map smoke requires one matching open sighting in the guarded QA database.')
+      const mapped = await e4.mapUnknownBadge(page, { deviceSerial, punchCount: fixture.punchCount, rawBadge, personAlias: alias, personSearchKey, personDisplayKey, validFrom }, { config })
+      if (mapped.status < 200 || mapped.status >= 300) throw new HarnessError('CONFIGURATION', 'E-4 mapping action smoke did not receive success.')
+      result = { alias, status: mapped.status, scope: mapped.scope, reprocessReported: mapped.reprocess !== null && mapped.reprocess !== undefined }
     } else if (token === 'a7-read') {
       const read = await a7.readTypes(page, {}, { config })
       result = { typeRows: read.types.length }
@@ -131,7 +159,7 @@ export async function runFixRetestActionSmoke(token: FixRetestSmokeToken): Promi
       result = linked
     }
     const buildCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: config.worktree, encoding: 'utf8' }).trim()
-    const evidence = { buildCommit, database: config.expectedDb, actorRole, token, status: 'PASS', result }
+  const evidence = { buildCommit, database: config.expectedDb, actorRole, token, status: 'PASS', result }
     mkdirSync(path.join(config.runDir, 'data'), { recursive: true, mode: 0o700 })
     writeFileSync(path.join(config.runDir, 'data', `action-smoke-${token}.json`), `${JSON.stringify(evidence, null, 2)}\n`, { mode: 0o600 })
     process.stdout.write(`${JSON.stringify(evidence)}\n`)

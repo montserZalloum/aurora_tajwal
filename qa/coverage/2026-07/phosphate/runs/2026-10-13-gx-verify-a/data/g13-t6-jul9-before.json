@@ -1,0 +1,28 @@
+{
+  "case": "G-13 PD-708 T-6 independent item inspection",
+  "actor": "U-140",
+  "alias": "E04",
+  "date": "2026-07-09",
+  "activePairCount": 1,
+  "activeSeconds": 84900,
+  "activePairs": [
+    {
+      "pairKey": "35b39c210ec6",
+      "entryDate": "2026-07-09",
+      "inClock": "12:18",
+      "outClock": "11:53",
+      "durationSeconds": 84900,
+      "pairingMethod": "state_machine"
+    }
+  ],
+  "totals": {
+    "kept": 2,
+    "collapsed_duplicate": 0,
+    "discarded_noise": 0,
+    "unpaired": 0,
+    "device_time": {
+      "seconds": 84900
+    }
+  },
+  "provenance": "DERIVED G13 workflow fixture; not authoritative source correction. Main source restored from imported snapshot."
+}

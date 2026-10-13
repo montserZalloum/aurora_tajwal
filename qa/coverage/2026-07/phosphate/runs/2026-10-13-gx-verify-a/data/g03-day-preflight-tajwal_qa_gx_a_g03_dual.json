@@ -1,0 +1,32 @@
+{
+  "database": "tajwal_qa_gx_a_g03_dual",
+  "actor": "U-121",
+  "alias": "E18",
+  "date": "2026-07-06",
+  "site": "PHOSPHATE site (alias-only case record)",
+  "department": "PHOSPHATE department (alias-only case record)",
+  "gridRowCount": 11,
+  "uniqueCandidateRow": true,
+  "jobNumberAvailableInUi": true,
+  "cell": {
+    "recordPresent": true,
+    "locked": false,
+    "segmentCount": 1,
+    "segments": [
+      {
+        "in_at": "2026-07-06T02:53:00.000Z",
+        "out_at": "2026-07-06T14:58:00.000Z",
+        "origin": "device",
+        "crosses_midnight": false
+      }
+    ]
+  },
+  "readiness": {
+    "ready": false,
+    "blockerCount": 5,
+    "blockersByKind": {
+      "unauthorised_overtime": 4,
+      "out_of_roster_not_accepted": 1
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "database": "tajwal_qa_gx_a_g03_no_t2",
+  "actor": "U-133",
+  "date": "2026-07-06",
+  "alias": "E18",
+  "reads": [
+    {
+      "step": "T16 readInbox",
+      "returnedCount": 1,
+      "pendingCount": 0,
+      "aliasInReturned": false,
+      "aliasInPending": false
+    },
+    {
+      "step": "T16 openSheet",
+      "workerRows": 5,
+      "aliasRows": 1,
+      "returnDetailMentionsHr": true
+    },
+    {
+      "step": "T16 readReturnedSegments",
+      "segmentCount": 1,
+      "segments": [
+        {
+          "in_at": "05:53",
+          "out_at": "17:58",
+          "ends_next_day": false,
+          "starts_next_day": false
+        }
+      ]
+    }
+  ],
+  "httpErrors": [],
+  "overall": "PASS_READS"
+}

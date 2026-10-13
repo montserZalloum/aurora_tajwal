@@ -1,0 +1,128 @@
+{
+  "database": "tajwal_qa_gx_a",
+  "actor": "U-140",
+  "over20": {
+    "rowCount": 11,
+    "rows": [
+      {
+        "itemKey": "6adfe5489597",
+        "alias": "E04",
+        "workDate": "2026-07-20",
+        "status": "open",
+        "personVisible": true
+      },
+      {
+        "itemKey": "e781f232dbf0",
+        "alias": "E04",
+        "workDate": "2026-07-28",
+        "status": "open",
+        "personVisible": true
+      },
+      {
+        "itemKey": "953ebb8011fa",
+        "alias": "E04",
+        "workDate": "2026-07-02",
+        "status": "open",
+        "personVisible": true
+      },
+      {
+        "itemKey": "141c0a541ff4",
+        "alias": "E04",
+        "workDate": "2026-07-01",
+        "status": "open",
+        "personVisible": true
+      },
+      {
+        "itemKey": "7cda2e1e6d5c",
+        "alias": "E04",
+        "workDate": "2026-07-30",
+        "status": "open",
+        "personVisible": true
+      },
+      {
+        "itemKey": "00001a887fc8",
+        "alias": "E04",
+        "workDate": "2026-07-10",
+        "status": "open",
+        "personVisible": true
+      },
+      {
+        "itemKey": "63e5c895ea32",
+        "alias": "E04",
+        "workDate": "2026-07-09",
+        "status": "open",
+        "personVisible": true
+      },
+      {
+        "itemKey": "673fa147c71a",
+        "alias": "E04",
+        "workDate": "2026-07-03",
+        "status": "open",
+        "personVisible": true
+      },
+      {
+        "itemKey": "3491fa498105",
+        "alias": "E04",
+        "workDate": "2026-07-22",
+        "status": "open",
+        "personVisible": true
+      },
+      {
+        "itemKey": "5e660be7f08f",
+        "alias": "E04",
+        "workDate": "2026-07-25",
+        "status": "open",
+        "personVisible": true
+      },
+      {
+        "itemKey": "ddefeebd5388",
+        "alias": "E04",
+        "workDate": "2026-07-23",
+        "status": "open",
+        "personVisible": true
+      }
+    ],
+    "targetE04Jul02Count": 1,
+    "targetDetail": {
+      "itemKey": "953ebb8011fa",
+      "alias": "E04",
+      "workDate": "2026-07-02",
+      "status": "open",
+      "detailHasPerson": true,
+      "admissibleResolutions": [
+        "acknowledged",
+        "corrected"
+      ]
+    },
+    "resolutionControls": [
+      "إقرار",
+      "تحقق من التصحيح"
+    ]
+  },
+  "e20Unpaired": {
+    "listRowCount": 9,
+    "requestedDates": [
+      {
+        "alias": "E20",
+        "date": "2026-07-10",
+        "itemCount": 1,
+        "openCount": 1,
+        "personVisible": true
+      },
+      {
+        "alias": "E20",
+        "date": "2026-07-12",
+        "itemCount": 1,
+        "openCount": 1,
+        "personVisible": true
+      },
+      {
+        "alias": "E20",
+        "date": "2026-07-23",
+        "itemCount": 1,
+        "openCount": 1,
+        "personVisible": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "database": "tajwal_qa_gx_a_g03_dual",
+  "actor": "U-121",
+  "alias": "E18",
+  "date": "2026-07-06",
+  "setup": "Real punch-derived out-of-roster item; accepted through T-2 UI. No punch timestamp or attendance segment changed.",
+  "before": {
+    "blockerKinds": [
+      "out_of_roster_not_accepted"
+    ],
+    "ready": false
+  },
+  "acceptance": {
+    "httpStatus": 200,
+    "acceptedVisible": true
+  },
+  "after": {
+    "blockerKinds": [],
+    "ready": true
+  }
+}

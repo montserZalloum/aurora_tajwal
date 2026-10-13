@@ -189,6 +189,10 @@ export const TESTIDS = {
     pager: 'a17-pager', create: 'a17-create', cancelCreate: 'a17-cancel-create', cancelRevoke: 'a17-cancel-revoke', error: 'a17-error',
     reasonCodesLink: 'a17-reason-codes-link',
   },
+  a18: {
+    table: 'a18-reps-table', row: 'a18-rep-row', rowLogin: 'a18-rep-login', search: 'a18-rep-search',
+    offboard: 'a18-offboard', offboardDialog: 'dialog-a18-offboard', reason: 'a18-offboard-reason', confirmOffboard: 'a18-confirm-offboard',
+  },
   a19: {
     row: 'a19-row', stationRow: 'a19-row', slaHours: 'a19-sla-hours', escalationRole: 'a19-escalation-role',
     blocksClose: 'a19-blocks-close', save: 'a19-save', stationHours: 'a19-station-hours', stationRole: 'a19-station-escalation-role',
@@ -269,6 +273,8 @@ export const TESTIDS = {
   },
   e4: {
     mapScopeSite: 'e4-map-scope-site', mapScopeDevice: 'e4-map-scope-device',
+    mapPersonSearch: 'e4-map-person-search', mapCandidateRow: 'e4-map-person-candidate-row',
+    mapCandidateRadio: 'e4-map-person-candidate-radio', mapCandidateJobNumber: 'e4-map-person-candidate-job-number',
     manualScopeSite: 'e4-manual-scope-site', manualScopeDevice: 'e4-manual-scope-device',
   },
   e7: {

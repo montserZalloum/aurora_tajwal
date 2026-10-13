@@ -1,0 +1,12 @@
+BEGIN
+ alias | entry_date | out_of_roster | device_seconds | payable_seconds | attendance_version | correction_count | repair_count
+-------+------------+---------------+----------------+-----------------+--------------------+------------------+--------------
+ E18   | 2026-07-06 | t             |          43500 |           43500 |                  1 |                0 |            0
+(1 row)
+
+ sheet_date |   sheet_status    | approval_state | current_station_role
+------------+-------------------+----------------+----------------------
+ 2026-07-06 | supervisor_signed | returned       | hr
+(1 row)
+
+ROLLBACK

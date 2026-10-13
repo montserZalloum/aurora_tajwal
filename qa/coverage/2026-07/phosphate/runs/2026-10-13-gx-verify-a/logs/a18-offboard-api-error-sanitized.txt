@@ -1,0 +1,4 @@
+HTTP response: 500
+Server error: new row for relation data_scope violates check constraint "data_scope_valid_range"
+Stack: PgExternalUserService.offboard (api/src/kernel/iam/external.service.ts:697)
+Read-only database readback: account remains active; no offboard timestamp; client scope starts 2026-10-13; range constraint requires valid_from < valid_to.

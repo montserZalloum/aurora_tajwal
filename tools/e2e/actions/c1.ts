@@ -26,7 +26,8 @@ async function selectDepartment(page: ActionPage, token: 'c1' | 'c2', department
   if (!department) return
   const segmented = page.getByTestId(`${token}-department`)
   const option = segmented.getByRole('button', { name: department, exact: true })
-  if (!await option.count()) throw new HarnessError('SELECTOR_NOT_FOUND', `Client portal has no department option labelled ${department}.`)
+  try { await option.waitFor({ state: 'visible', timeout: 30_000 }) }
+  catch { throw new HarnessError('SELECTOR_NOT_FOUND', `Client portal has no visible department option labelled ${department}.`) }
   await option.click()
   await page.waitForLoadState('networkidle')
 }
@@ -39,6 +40,9 @@ async function sheetCard(page: ActionPage, key: ClientSheetKey): Promise<{ card:
   const dateText = dateLabel(key.date)
   if (key.month && !key.date.startsWith(`${key.month}-`)) throw new HarnessError('CONFIGURATION', 'The sheet date must fall inside the requested month.')
   const cards = page.getByTestId(`${token}-sheet`).filter({ hasText: dateText })
+  // A quiet network is not proof React has rendered the selected sheet yet.
+  try { await cards.first().waitFor({ state: 'visible', timeout: 30_000 }) }
+  catch { throw new HarnessError('SELECTOR_NOT_FOUND', `Client sheet on ${key.date} for ${key.department} did not render.`) }
   const count = await cards.count()
   if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one client sheet on ${key.date} for ${key.department}.`)
   return { card: cards.first(), screen: target.screen, token }

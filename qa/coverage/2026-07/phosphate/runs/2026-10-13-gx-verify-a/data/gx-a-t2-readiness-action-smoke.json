@@ -1,0 +1,41 @@
+{
+  "case": "T-2 readiness action locked and blocked smoke",
+  "database": "tajwal_qa_gx_a",
+  "actorAlias": "U-121",
+  "rows": [
+    {
+      "date": "2026-07-01",
+      "status": "PASS",
+      "ready": false,
+      "durationMs": 719,
+      "blockerCount": 3,
+      "blockerKinds": {
+        "orphan_out": 3
+      },
+      "aliases": [
+        "E04",
+        "E37",
+        "E39"
+      ],
+      "signControlPresent": true,
+      "signDisabled": true,
+      "panelBlockerCount": 3
+    },
+    {
+      "date": "2026-07-02",
+      "status": "PASS",
+      "ready": true,
+      "durationMs": 696,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "aliases": [],
+      "signControlPresent": false,
+      "signDisabled": true,
+      "panelBlockerCount": 0
+    }
+  ],
+  "expectations": {
+    "2026-07-01": "blocked sheet retains visible disabled sign control",
+    "2026-07-02": "completed locked sheet may omit sign control"
+  }
+}

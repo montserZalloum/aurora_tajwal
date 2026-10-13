@@ -1,0 +1,50 @@
+{
+  "imports": {
+    "inserted": 347,
+    "batch_count": 2,
+    "quarantined": 0,
+    "source_rows": 348,
+    "by_device_role": [
+      {
+        "role": "Restaurant",
+        "inserted": 230,
+        "quarantined": 0,
+        "source_rows": 230
+      },
+      {
+        "role": "Karaj",
+        "inserted": 117,
+        "quarantined": 0,
+        "source_rows": 118
+      }
+    ]
+  },
+  "database": "tajwal_qa_gx_a_snap_imported",
+  "migration_head": "1280",
+  "july_daily_sheets": 0,
+  "july_attendance_records": 160,
+  "badge_sightings_by_status": {
+    "mapped": 10
+  },
+  "open_review_queue_by_kind": {
+    "orphan_out": 5,
+    "over_20h_span": 11,
+    "unpaired_punch": 10,
+    "roster_mismatch": 19,
+    "over_16h_person_day": 19,
+    "over_24h_person_day": 3,
+    "unauthorised_overtime": 123
+  },
+  "mapped_badge_alias_matches": 10,
+  "punch_events_by_resolution": {
+    "resolved": 344,
+    "unresolved": 3
+  },
+  "pending": [
+    "source-preserving T7 review and whole-month approval",
+    "G03 fixtures isolated",
+    "no-holder check disposable clone"
+  ],
+  "codeCommit": "f7dabc26",
+  "snapshotCreated": true
+}

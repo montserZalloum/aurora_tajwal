@@ -1,0 +1,23 @@
+{
+  "case": "G-13 / PD-711 T-7 resolution path",
+  "actor": "U-140",
+  "alias": "E04",
+  "workDate": "2026-07-02",
+  "precondition": {
+    "openQueueItem": true,
+    "personVisible": true,
+    "admissibleResolutions": ["acknowledged", "corrected"],
+    "visibleControls": ["إقرار", "تحقق من التصحيح"]
+  },
+  "action": {
+    "screen": "T-7",
+    "operation": "resolveItem acknowledged",
+    "returnedToCaller": true,
+    "httpStatusCaptured": false
+  },
+  "readback": {
+    "status": "resolved",
+    "resolutionKind": "acknowledged"
+  },
+  "note": "The shared action returned before the follow-up read. The follow-up detail action requires visible resolution controls, so it cannot reopen this closed item; SQL confirmed the UI action's resolved state."
+}

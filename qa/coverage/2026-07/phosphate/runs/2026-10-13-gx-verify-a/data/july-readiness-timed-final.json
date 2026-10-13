@@ -1,0 +1,426 @@
+{
+  "case": "T-2 July readiness action timing",
+  "database": "tajwal_qa_gx_a",
+  "actorAlias": "U-121",
+  "datesRead": 31,
+  "dates": [
+    {
+      "date": "2026-07-01",
+      "status": "PASS",
+      "ready": false,
+      "durationMs": 719,
+      "blockerCount": 3,
+      "blockerKinds": {
+        "orphan_out": 3
+      },
+      "aliases": [
+        "E04",
+        "E37",
+        "E39"
+      ],
+      "signControlPresent": true,
+      "signDisabled": true,
+      "panelBlockerCount": 3
+    },
+    {
+      "date": "2026-07-02",
+      "status": "PASS",
+      "ready": true,
+      "durationMs": 696,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "aliases": [],
+      "signControlPresent": false,
+      "signDisabled": true,
+      "panelBlockerCount": 0
+    },
+    {
+      "date": "2026-07-03",
+      "status": "PASS",
+      "ready": true,
+      "durationMs": 702,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "aliases": [],
+      "signControlPresent": false,
+      "signDisabled": true,
+      "panelBlockerCount": 0
+    },
+    {
+      "date": "2026-07-04",
+      "status": "PASS",
+      "ready": true,
+      "durationMs": 677,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "aliases": [],
+      "signControlPresent": false,
+      "signDisabled": true,
+      "panelBlockerCount": 0
+    },
+    {
+      "date": "2026-07-05",
+      "status": "PASS",
+      "ready": true,
+      "durationMs": 689,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "aliases": [],
+      "signControlPresent": false,
+      "signDisabled": true,
+      "panelBlockerCount": 0
+    },
+    {
+      "date": "2026-07-06",
+      "status": "PASS",
+      "ready": true,
+      "durationMs": 651,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "aliases": [],
+      "signControlPresent": false,
+      "signDisabled": true,
+      "panelBlockerCount": 0
+    },
+    {
+      "date": "2026-07-07",
+      "status": "PASS",
+      "ready": true,
+      "durationMs": 691,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "aliases": [],
+      "signControlPresent": false,
+      "signDisabled": true,
+      "panelBlockerCount": 0
+    },
+    {
+      "date": "2026-07-08",
+      "status": "PASS",
+      "ready": true,
+      "durationMs": 682,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "aliases": [],
+      "signControlPresent": false,
+      "signDisabled": true,
+      "panelBlockerCount": 0
+    },
+    {
+      "date": "2026-07-09",
+      "status": "PASS",
+      "ready": true,
+      "durationMs": 692,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "aliases": [],
+      "signControlPresent": false,
+      "signDisabled": true,
+      "panelBlockerCount": 0
+    },
+    {
+      "date": "2026-07-10",
+      "status": "PASS",
+      "ready": false,
+      "durationMs": 657,
+      "blockerCount": 1,
+      "blockerKinds": {
+        "unpaired_punch": 1
+      },
+      "aliases": [
+        "E20"
+      ],
+      "signControlPresent": true,
+      "signDisabled": true,
+      "panelBlockerCount": 1
+    },
+    {
+      "date": "2026-07-11",
+      "status": "PASS",
+      "ready": true,
+      "durationMs": 698,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "aliases": [],
+      "signControlPresent": false,
+      "signDisabled": true,
+      "panelBlockerCount": 0
+    },
+    {
+      "date": "2026-07-12",
+      "status": "PASS",
+      "ready": false,
+      "durationMs": 703,
+      "blockerCount": 1,
+      "blockerKinds": {
+        "unpaired_punch": 1
+      },
+      "aliases": [
+        "E20"
+      ],
+      "signControlPresent": true,
+      "signDisabled": true,
+      "panelBlockerCount": 1
+    },
+    {
+      "date": "2026-07-13",
+      "status": "PASS",
+      "ready": true,
+      "durationMs": 686,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "aliases": [],
+      "signControlPresent": false,
+      "signDisabled": true,
+      "panelBlockerCount": 0
+    },
+    {
+      "date": "2026-07-14",
+      "status": "PASS",
+      "ready": true,
+      "durationMs": 680,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "aliases": [],
+      "signControlPresent": false,
+      "signDisabled": true,
+      "panelBlockerCount": 0
+    },
+    {
+      "date": "2026-07-15",
+      "status": "PASS",
+      "ready": false,
+      "durationMs": 698,
+      "blockerCount": 2,
+      "blockerKinds": {
+        "manual_attendance_missing": 1,
+        "orphan_out": 1
+      },
+      "aliases": [
+        "E25"
+      ],
+      "signControlPresent": true,
+      "signDisabled": true,
+      "panelBlockerCount": 2
+    },
+    {
+      "date": "2026-07-16",
+      "status": "PASS",
+      "ready": true,
+      "durationMs": 671,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "aliases": [],
+      "signControlPresent": false,
+      "signDisabled": true,
+      "panelBlockerCount": 0
+    },
+    {
+      "date": "2026-07-17",
+      "status": "PASS",
+      "ready": true,
+      "durationMs": 693,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "aliases": [],
+      "signControlPresent": false,
+      "signDisabled": true,
+      "panelBlockerCount": 0
+    },
+    {
+      "date": "2026-07-18",
+      "status": "PASS",
+      "ready": true,
+      "durationMs": 701,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "aliases": [],
+      "signControlPresent": false,
+      "signDisabled": true,
+      "panelBlockerCount": 0
+    },
+    {
+      "date": "2026-07-19",
+      "status": "PASS",
+      "ready": true,
+      "durationMs": 668,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "aliases": [],
+      "signControlPresent": false,
+      "signDisabled": true,
+      "panelBlockerCount": 0
+    },
+    {
+      "date": "2026-07-20",
+      "status": "PASS",
+      "ready": true,
+      "durationMs": 674,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "aliases": [],
+      "signControlPresent": false,
+      "signDisabled": true,
+      "panelBlockerCount": 0
+    },
+    {
+      "date": "2026-07-21",
+      "status": "PASS",
+      "ready": true,
+      "durationMs": 668,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "aliases": [],
+      "signControlPresent": false,
+      "signDisabled": true,
+      "panelBlockerCount": 0
+    },
+    {
+      "date": "2026-07-22",
+      "status": "PASS",
+      "ready": false,
+      "durationMs": 658,
+      "blockerCount": 2,
+      "blockerKinds": {
+        "manual_attendance_missing": 1,
+        "unpaired_punch": 1
+      },
+      "aliases": [
+        "E05"
+      ],
+      "signControlPresent": true,
+      "signDisabled": true,
+      "panelBlockerCount": 2
+    },
+    {
+      "date": "2026-07-23",
+      "status": "PASS",
+      "ready": false,
+      "durationMs": 677,
+      "blockerCount": 1,
+      "blockerKinds": {
+        "unpaired_punch": 1
+      },
+      "aliases": [
+        "E20"
+      ],
+      "signControlPresent": true,
+      "signDisabled": true,
+      "panelBlockerCount": 1
+    },
+    {
+      "date": "2026-07-24",
+      "status": "PASS",
+      "ready": true,
+      "durationMs": 643,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "aliases": [],
+      "signControlPresent": false,
+      "signDisabled": true,
+      "panelBlockerCount": 0
+    },
+    {
+      "date": "2026-07-25",
+      "status": "PASS",
+      "ready": true,
+      "durationMs": 681,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "aliases": [],
+      "signControlPresent": false,
+      "signDisabled": true,
+      "panelBlockerCount": 0
+    },
+    {
+      "date": "2026-07-26",
+      "status": "PASS",
+      "ready": true,
+      "durationMs": 678,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "aliases": [],
+      "signControlPresent": false,
+      "signDisabled": true,
+      "panelBlockerCount": 0
+    },
+    {
+      "date": "2026-07-27",
+      "status": "PASS",
+      "ready": false,
+      "durationMs": 703,
+      "blockerCount": 2,
+      "blockerKinds": {
+        "manual_attendance_missing": 1,
+        "unpaired_punch": 1
+      },
+      "aliases": [
+        "E25"
+      ],
+      "signControlPresent": true,
+      "signDisabled": true,
+      "panelBlockerCount": 2
+    },
+    {
+      "date": "2026-07-28",
+      "status": "PASS",
+      "ready": false,
+      "durationMs": 684,
+      "blockerCount": 1,
+      "blockerKinds": {
+        "orphan_out": 1
+      },
+      "aliases": [
+        "E04"
+      ],
+      "signControlPresent": true,
+      "signDisabled": true,
+      "panelBlockerCount": 1
+    },
+    {
+      "date": "2026-07-29",
+      "status": "PASS",
+      "ready": true,
+      "durationMs": 685,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "aliases": [],
+      "signControlPresent": false,
+      "signDisabled": true,
+      "panelBlockerCount": 0
+    },
+    {
+      "date": "2026-07-30",
+      "status": "PASS",
+      "ready": true,
+      "durationMs": 672,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "aliases": [],
+      "signControlPresent": true,
+      "signDisabled": false,
+      "panelBlockerCount": 0
+    },
+    {
+      "date": "2026-07-31",
+      "status": "PASS",
+      "ready": false,
+      "durationMs": 654,
+      "blockerCount": 7,
+      "blockerKinds": {
+        "unpaired_punch": 4,
+        "manual_attendance_missing": 3
+      },
+      "aliases": [
+        "E04",
+        "E25",
+        "E37",
+        "E39"
+      ],
+      "signControlPresent": true,
+      "signDisabled": true,
+      "panelBlockerCount": 7
+    }
+  ],
+  "captureStage": "After over24 acknowledgements, before signing newly ready Jul30. Source readiness counts remain22ready/9blocked after signing; current completion state is in the live manifest."
+}

@@ -1,0 +1,39 @@
+{
+  "case": "G-13 PD-708 T-6 replacement and readiness input",
+  "actor": "U-140",
+  "alias": "E04",
+  "date": "2026-07-09",
+  "sourceHours": "11.0000",
+  "pairKey": "35b39c210ec6",
+  "beforeSeconds": 84900,
+  "afterSeconds": 39600,
+  "replacementSeconds": 39600,
+  "httpStatus": 200,
+  "activePairCountAfter": 1,
+  "originalPairReturnedByT6ActiveList": false,
+  "verified": true,
+  "sqlReadback": {
+    "over20QueueStatus": "resolved",
+    "over20ResolutionKind": "corrected",
+    "originalPairStoredAsSuperseded": true,
+    "replacementPairDurationSeconds": 39600,
+    "replacementPairActive": true
+  },
+  "readinessSequence": {
+    "afterT6BeforeAdditionalReview": {
+      "ready": false,
+      "blockers": {
+        "unauthorised_overtime": 1
+      }
+    },
+    "afterAllowedT7Acceptance": {
+      "ready": true,
+      "blockers": {}
+    }
+  },
+  "database": "tajwal_qa_gx_a_g13_derived",
+  "provenance": "DERIVED one-variable workflow test: 11 typed workbook hours are not a punch-derived source correction under PREP F11/PD697.",
+  "mainSourceRestoredFrom": "tajwal_qa_gx_a_snap_imported",
+  "observedOriginalSeconds": 84900,
+  "sourceCorrectionVerified": false
+}

@@ -1,0 +1,139 @@
+{
+  "case": "G-13 / PD-708 pre-replacement readiness",
+  "actor": "U-121",
+  "results": [
+    {
+      "date": "2026-07-01",
+      "ready": false,
+      "blockerKinds": {
+        "orphan_out": 3,
+        "over_20h_span": 1,
+        "unauthorised_overtime": 3
+      },
+      "over20BlockerCount": 1,
+      "over20Aliases": [
+        "E04"
+      ]
+    },
+    {
+      "date": "2026-07-03",
+      "ready": false,
+      "blockerKinds": {
+        "out_of_roster_not_accepted": 1,
+        "over_20h_span": 1,
+        "unauthorised_overtime": 3
+      },
+      "over20BlockerCount": 1,
+      "over20Aliases": [
+        "E04"
+      ]
+    },
+    {
+      "date": "2026-07-09",
+      "ready": false,
+      "blockerKinds": {
+        "over_20h_span": 1
+      },
+      "over20BlockerCount": 1,
+      "over20Aliases": [
+        "E04"
+      ]
+    },
+    {
+      "date": "2026-07-10",
+      "ready": false,
+      "blockerKinds": {
+        "out_of_roster_not_accepted": 1,
+        "over_20h_span": 1,
+        "unauthorised_overtime": 3,
+        "unpaired_punch": 1
+      },
+      "over20BlockerCount": 1,
+      "over20Aliases": [
+        "E04"
+      ]
+    },
+    {
+      "date": "2026-07-20",
+      "ready": false,
+      "blockerKinds": {
+        "out_of_roster_not_accepted": 1,
+        "over_20h_span": 1,
+        "unauthorised_overtime": 3
+      },
+      "over20BlockerCount": 1,
+      "over20Aliases": [
+        "E04"
+      ]
+    },
+    {
+      "date": "2026-07-22",
+      "ready": false,
+      "blockerKinds": {
+        "manual_attendance_missing": 1,
+        "over_20h_span": 1,
+        "over_24h_person_day": 1,
+        "unauthorised_overtime": 2,
+        "unpaired_punch": 1
+      },
+      "over20BlockerCount": 1,
+      "over20Aliases": [
+        "E04"
+      ]
+    },
+    {
+      "date": "2026-07-23",
+      "ready": false,
+      "blockerKinds": {
+        "over_20h_span": 1,
+        "unauthorised_overtime": 4,
+        "unpaired_punch": 1
+      },
+      "over20BlockerCount": 1,
+      "over20Aliases": [
+        "E04"
+      ]
+    },
+    {
+      "date": "2026-07-25",
+      "ready": false,
+      "blockerKinds": {
+        "over_20h_span": 1,
+        "unauthorised_overtime": 3
+      },
+      "over20BlockerCount": 1,
+      "over20Aliases": [
+        "E04"
+      ]
+    },
+    {
+      "date": "2026-07-28",
+      "ready": false,
+      "blockerKinds": {
+        "orphan_out": 1,
+        "out_of_roster_not_accepted": 1,
+        "over_20h_span": 1,
+        "over_24h_person_day": 1,
+        "unauthorised_overtime": 4
+      },
+      "over20BlockerCount": 1,
+      "over20Aliases": [
+        "E04"
+      ]
+    },
+    {
+      "date": "2026-07-30",
+      "ready": false,
+      "blockerKinds": {
+        "out_of_roster_not_accepted": 1,
+        "over_20h_span": 1,
+        "over_24h_person_day": 1,
+        "unauthorised_overtime": 5
+      },
+      "over20BlockerCount": 1,
+      "over20Aliases": [
+        "E04"
+      ]
+    }
+  ]
+}

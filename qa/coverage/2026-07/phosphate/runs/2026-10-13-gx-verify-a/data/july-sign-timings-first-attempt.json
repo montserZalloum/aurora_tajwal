@@ -1,0 +1,12 @@
+{
+  "case": "G-25 July T-2 sign timing",
+  "database": "tajwal_qa_gx_a",
+  "actor": "U-121",
+  "perSign": [],
+  "summary": {
+    "count": 0,
+    "medianMs": null,
+    "maxMs": null,
+    "over10s": []
+  }
+}

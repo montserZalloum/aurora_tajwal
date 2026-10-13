@@ -1,0 +1,22 @@
+{
+  "case": "G-03 dual fixture precondition",
+  "database": "tajwal_qa_gx_a_g03_dual",
+  "actor": "U-133",
+  "read_only_guarded": true,
+  "role_grants": [
+    {
+      "role": "hr",
+      "valid_to": null,
+      "live_now": true,
+      "includes_t2_permission": false
+    },
+    {
+      "role": "project_manager",
+      "valid_to": "2026-10-13",
+      "live_now": false,
+      "includes_t2_permission": true
+    }
+  ],
+  "classification": "environment/setup",
+  "conclusion": "Dual-access precondition was not satisfied: PM grant expired on test date (exclusive valid_to). T2 timeout is not a PD684 product verdict. Grant live PM access via A13 and resume from already returned HR sheet."
+}

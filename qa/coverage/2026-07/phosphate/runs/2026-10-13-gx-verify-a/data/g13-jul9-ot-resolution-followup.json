@@ -1,0 +1,9 @@
+{
+  "case": "G-13 T-7 remaining July 9 prerequisite",
+  "actor": "U-140",
+  "alias": "E04",
+  "date": "2026-07-09",
+  "policy": "required/no_authorisation",
+  "decision": "accepted_unauthorised",
+  "httpStatus": 201
+}

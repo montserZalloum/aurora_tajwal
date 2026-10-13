@@ -1,0 +1,45 @@
+{
+  "case": "G-03 derived dual-authorized returned-cell route",
+  "database": "tajwal_qa_gx_a_g03_dual",
+  "date": "2026-07-06",
+  "alias": "E18",
+  "setup": "DERIVED one-variable time edit in an isolated clone; no source punch timestamp or main-lane data changed.",
+  "actors": {
+    "preparer": "U-121",
+    "hrHolder": "U-133",
+    "returningApprover": "U-112",
+    "adminReadOnly": "U-152"
+  },
+  "steps": [
+    {
+      "step": "workflow-return-reason",
+      "status": "PASS",
+      "labelAvailable": true
+    },
+    {
+      "step": "T-2 ready/sign-enabled",
+      "status": "PASS",
+      "signEnabled": true
+    },
+    {
+      "step": "U-121 signed and sent to HR",
+      "status": "PASS",
+      "httpStatus": 200
+    },
+    {
+      "step": "U-133 HR station approved to department head",
+      "status": "PASS",
+      "httpStatus": 200
+    },
+    {
+      "step": "U-112 returned sheet to HR holder",
+      "status": "PASS",
+      "httpStatus": 200,
+      "returnsToContainsHr": true
+    }
+  ],
+  "overall": "INCOMPLETE",
+  "failure": {
+    "kind": "TIMEOUT"
+  }
+}

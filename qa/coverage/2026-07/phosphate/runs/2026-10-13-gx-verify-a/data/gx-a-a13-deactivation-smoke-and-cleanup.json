@@ -1,0 +1,29 @@
+{
+  "case": "Shared A13 deactivation smoke and authorized helper cleanup",
+  "build": "f7dabc26",
+  "action": "a13.deactivateUser",
+  "actorAlias": "U-133",
+  "smoke": {
+    "database": "tajwal_qa_gx_a_smoke_a18_20261013b",
+    "subjectAlias": "QA-GX-A18-SMOKE",
+    "status": "PASS",
+    "durationMs": 1042
+  },
+  "mainCleanup": [
+    {
+      "subjectAlias": "U171h2",
+      "status": "PASS",
+      "durationMs": 1020
+    },
+    {
+      "subjectAlias": "U171h",
+      "status": "PASS",
+      "durationMs": 1058
+    }
+  ],
+  "finalReadOnlyCounts": {
+    "activeExternalAccounts": 2,
+    "activeLinkedExternalAccounts": 1
+  },
+  "sourcePunchTimesPreserved": true
+}

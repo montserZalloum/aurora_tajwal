@@ -1,0 +1,198 @@
+{
+  "case": "Acknowledge source-backed July over-24 alerts, then time current July readiness",
+  "database": "tajwal_qa_gx_a",
+  "actorAliases": {
+    "triage": "U-140",
+    "readiness": "U-121"
+  },
+  "targetAliases": [
+    "E04"
+  ],
+  "acknowledgementDates": [
+    "2026-07-22",
+    "2026-07-28",
+    "2026-07-30"
+  ],
+  "acknowledgements": [
+    {
+      "date": "2026-07-22",
+      "alias": "E04",
+      "candidateCount": 1,
+      "status": "NON_PASS",
+      "itemKey": "23539d11c37a",
+      "before": {
+        "status": "open",
+        "alias": "E04",
+        "date": "2026-07-22"
+      },
+      "admissibleAcknowledgement": true,
+      "namedChoiceVisible": true,
+      "class": "harness",
+      "kind": "TimeoutError",
+      "message": "locator.click: Timeout 15000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('t7-row').filter({ has: locator('[data-row-key=\"[item-id-redacted]\"]') }).first()\u001b[22m\n\u001b[2m    - locator resolved to <tr data-testid=\"t7-row\" data-row-key=\"[item-id-redacted]\" class=\"border-b border-slate-100 transition hover:bg-slate-50 cursor-pointer\">…</tr>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    - waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m    - element is not stable\u001b[22m\n\u001b[2m  - retrying click action\u001b[22m\n\u001b[2m    - waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m  - element was detached from the DOM, retrying\u001b[22m\n",
+      "causeName": null,
+      "causeMessage": null
+    },
+    {
+      "date": "2026-07-28",
+      "alias": "E04",
+      "candidateCount": 0,
+      "status": "NON_PASS",
+      "class": "uncertain",
+      "reason": "T-7 did not list exactly one open matching alias/date item."
+    },
+    {
+      "date": "2026-07-30",
+      "alias": "E04",
+      "candidateCount": 1,
+      "status": "NON_PASS",
+      "itemKey": "cbe5481d63ce",
+      "before": {
+        "status": "open",
+        "alias": "E04",
+        "date": "2026-07-30"
+      },
+      "admissibleAcknowledgement": true,
+      "namedChoiceVisible": true,
+      "class": "harness",
+      "kind": "TIMEOUT",
+      "message": "T-7 deep-linked item [item-id-redacted] detail and resolution controls did not load.",
+      "causeName": "TimeoutError",
+      "causeMessage": "locator.waitFor: Timeout 15000ms exceeded.\nCall log:\n  - waiting for getByTestId('t7-resolve').first() to be visible\n"
+    }
+  ],
+  "readiness": [
+    {
+      "date": "2026-07-01",
+      "status": "PASS",
+      "ready": false,
+      "durationMs": 736,
+      "blockerCount": 3,
+      "blockerKinds": {
+        "orphan_out": 3
+      },
+      "aliases": [
+        "E04",
+        "E37",
+        "E39"
+      ],
+      "signDisabled": true,
+      "panelBlockerCount": 3
+    },
+    {
+      "date": "2026-07-02",
+      "status": "NON_PASS",
+      "durationMs": 15697,
+      "class": "harness",
+      "kind": "TIMEOUT",
+      "message": "Could not complete readDailySheetReadiness on T-2.",
+      "causeName": "TimeoutError",
+      "causeMessage": "locator.isDisabled: Timeout 15000ms exceeded.\nCall log:\n  - waiting for getByTestId('t2-sign-off')\n"
+    },
+    {
+      "date": "2026-07-03",
+      "status": "NON_PASS",
+      "durationMs": 15731,
+      "class": "harness",
+      "kind": "TIMEOUT",
+      "message": "Could not complete readDailySheetReadiness on T-2.",
+      "causeName": "TimeoutError",
+      "causeMessage": "locator.isDisabled: Timeout 15000ms exceeded.\nCall log:\n  - waiting for getByTestId('t2-sign-off')\n"
+    },
+    {
+      "date": "2026-07-04",
+      "status": "NON_PASS",
+      "durationMs": 15715,
+      "class": "harness",
+      "kind": "TIMEOUT",
+      "message": "Could not complete readDailySheetReadiness on T-2.",
+      "causeName": "TimeoutError",
+      "causeMessage": "locator.isDisabled: Timeout 15000ms exceeded.\nCall log:\n  - waiting for getByTestId('t2-sign-off')\n"
+    },
+    {
+      "date": "2026-07-05",
+      "status": "NON_PASS",
+      "durationMs": 15701,
+      "class": "harness",
+      "kind": "TIMEOUT",
+      "message": "Could not complete readDailySheetReadiness on T-2.",
+      "causeName": "TimeoutError",
+      "causeMessage": "locator.isDisabled: Timeout 15000ms exceeded.\nCall log:\n  - waiting for getByTestId('t2-sign-off')\n"
+    },
+    {
+      "date": "2026-07-06",
+      "status": "NON_PASS",
+      "durationMs": 15708,
+      "class": "harness",
+      "kind": "TIMEOUT",
+      "message": "Could not complete readDailySheetReadiness on T-2.",
+      "causeName": "TimeoutError",
+      "causeMessage": "locator.isDisabled: Timeout 15000ms exceeded.\nCall log:\n  - waiting for getByTestId('t2-sign-off')\n"
+    },
+    {
+      "date": "2026-07-07",
+      "status": "NON_PASS",
+      "durationMs": 15702,
+      "class": "harness",
+      "kind": "TIMEOUT",
+      "message": "Could not complete readDailySheetReadiness on T-2.",
+      "causeName": "TimeoutError",
+      "causeMessage": "locator.isDisabled: Timeout 15000ms exceeded.\nCall log:\n  - waiting for getByTestId('t2-sign-off')\n"
+    },
+    {
+      "date": "2026-07-08",
+      "status": "NON_PASS",
+      "durationMs": 15709,
+      "class": "harness",
+      "kind": "TIMEOUT",
+      "message": "Could not complete readDailySheetReadiness on T-2.",
+      "causeName": "TimeoutError",
+      "causeMessage": "locator.isDisabled: Timeout 15000ms exceeded.\nCall log:\n  - waiting for getByTestId('t2-sign-off')\n"
+    },
+    {
+      "date": "2026-07-09",
+      "status": "NON_PASS",
+      "durationMs": 15699,
+      "class": "harness",
+      "kind": "TIMEOUT",
+      "message": "Could not complete readDailySheetReadiness on T-2.",
+      "causeName": "TimeoutError",
+      "causeMessage": "locator.isDisabled: Timeout 15000ms exceeded.\nCall log:\n  - waiting for getByTestId('t2-sign-off')\n"
+    },
+    {
+      "date": "2026-07-10",
+      "status": "PASS",
+      "ready": false,
+      "durationMs": 707,
+      "blockerCount": 1,
+      "blockerKinds": {
+        "unpaired_punch": 1
+      },
+      "aliases": [
+        "E20"
+      ],
+      "signDisabled": true,
+      "panelBlockerCount": 1
+    },
+    {
+      "date": "2026-07-11",
+      "status": "NON_PASS",
+      "durationMs": 15685,
+      "class": "harness",
+      "kind": "TIMEOUT",
+      "message": "Could not complete readDailySheetReadiness on T-2.",
+      "causeName": "TimeoutError",
+      "causeMessage": "locator.isDisabled: Timeout 15000ms exceeded.\nCall log:\n  - waiting for getByTestId('t2-sign-off')\n"
+    }
+  ],
+  "finalReviewedOutcome": {
+    "status": "PASS",
+    "queueItems": 3,
+    "state": "resolved",
+    "resolution": "acknowledged",
+    "actorAlias": "U-140",
+    "evidence": "data/gx-a-over24-queue-readback.json",
+    "historicalReadFailureClass": "harness",
+    "explanation": "The mutations succeeded; unresolved-item actions were wrongly used for post-resolution UI readback. Subsequent candidate0 results were state-aware harness assumptions, not failed product decisions."
+  }
+}

@@ -1,0 +1,11 @@
+import { createServer, request as httpRequest } from 'node:http'
+import { createReadStream, existsSync, statSync } from 'node:fs'
+import { extname, resolve, sep } from 'node:path'
+const worktree=process.env.TAJWAL_E2E_WORKTREE
+if(!worktree) throw new Error('TAJWAL_E2E_WORKTREE is required')
+const root=resolve(worktree,'app/dist'), port=Number(process.env.QA_APP_PORT??4620), upstream=Number(process.env.QA_API_PORT??3620)
+const mime={'.css':'text/css; charset=utf-8','.html':'text/html; charset=utf-8','.ico':'image/x-icon','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.map':'application/json; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.txt':'text/plain; charset=utf-8','.woff':'font/woff','.woff2':'font/woff2'}
+function proxy(req,res){const p=httpRequest({hostname:'127.0.0.1',port:upstream,method:req.method,path:req.url,headers:{...req.headers,host:`localhost:${upstream}`}},r=>{res.writeHead(r.statusCode??502,{...r.headers,'x-qa-upstream-port':String(upstream)});r.pipe(res)});p.on('error',()=>{if(!res.headersSent)res.writeHead(502,{'content-type':'application/json; charset=utf-8','x-qa-upstream-port':String(upstream)});res.end('{"error":"QA API upstream unavailable"}')});req.pipe(p)}
+function serve(req,res){let path;try{path=decodeURIComponent(new URL(req.url,'http://localhost').pathname)}catch{res.writeHead(400).end('Bad request');return}let file=resolve(root,`.${path}`);if(file!==root&&!file.startsWith(root+sep)){res.writeHead(403).end('Forbidden');return}if(existsSync(file)&&statSync(file).isDirectory())file=resolve(file,'index.html');if(!existsSync(file)||!statSync(file).isFile())file=resolve(root,'index.html');if(!existsSync(file)){res.writeHead(503).end('Built app missing');return}res.writeHead(200,{'content-type':mime[extname(file).toLowerCase()]??'application/octet-stream','cache-control':file.endsWith('index.html')?'no-cache':'public, max-age=3600'});if(req.method==='HEAD')res.end();else createReadStream(file).pipe(res)}
+if(!existsSync(resolve(root,'index.html')))throw new Error('Built app entrypoint not found')
+createServer((req,res)=>req.url==='/api'||req.url?.startsWith('/api/')?proxy(req,res):serve(req,res)).listen(port,'0.0.0.0',()=>console.log(`QA app :${port}, API proxy :${upstream}`))
