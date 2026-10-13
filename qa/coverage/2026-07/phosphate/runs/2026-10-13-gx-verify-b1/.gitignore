@@ -1,0 +1,8 @@
+auth/
+downloads/
+logs/
+scripts/*.pid
+traces/
+screenshots/
+sql/
+journey-actions.local.md

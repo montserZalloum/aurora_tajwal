@@ -1,0 +1,36 @@
+{
+  "stage": "Final shared-action/test-ID validation; no product fixes",
+  "worktree": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gx-qb1",
+  "checks": [
+    {
+      "command": "rtk pnpm -C packages/contracts build",
+      "exitCode": 0
+    },
+    {
+      "command": "rtk pnpm -C api typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "rtk pnpm -C app typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "rtk pnpm exec tsc -b",
+      "exitCode": 0
+    },
+    {
+      "command": "rtk pnpm -C app test test/pages/p07.spec.tsx",
+      "exitCode": 0,
+      "filesPassed": 1,
+      "testsPassed": 7,
+      "testsFailed": 0,
+      "reportedDurationSeconds": 1.64
+    },
+    {
+      "command": "rtk pnpm -C tools/e2e typecheck",
+      "exitCode": 0,
+      "phase": "final action edits including smoke ownership fix"
+    }
+  ],
+  "limits": "Compilation and existing P-7 behavior passed. Live A9/A10 smoke and G27 refusal-path smoke evidence are separate. P7 edit and P12 assembly smokes are registered but blocked by missing July slips; they are not verified on a successful lifecycle. No API, formula, schema or permission production code changed."
+}

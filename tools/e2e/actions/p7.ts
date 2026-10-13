@@ -62,6 +62,74 @@ export async function addComponent(page: ActionPage, input: {
   })
 }
 
+/** Edit a pending or approved adjustment by its returned id or a unique person/period/category business key. Approved money remains effective until a checker re-approves the edit. */
+export async function editComponent(page: ActionPage, input: {
+  id?: string
+  personSearch?: string
+  filterPeriod?: string
+  categoryLabel: string
+  sign: 1 | -1
+  amount: string
+  targetPeriod: string
+  reason: string
+}, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-7', 'editComponent', opts, async () => {
+    if ((input.id && !/^[a-zA-Z0-9_-]+$/.test(input.id)) || (!input.id && (!input.personSearch?.trim() || !input.categoryLabel.trim()))) {
+      throw new HarnessError('CONFIGURATION', 'P-7 edit needs a returned component id or a person search and category business key.')
+    }
+    if (!/^\d+(?:\.\d{1,4})?$/.test(input.amount)) throw new HarnessError('CONFIGURATION', 'P-7 amount must be a positive magnitude with up to four decimals.')
+    if (!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(input.targetPeriod)) throw new HarnessError('CONFIGURATION', 'P-7 targetPeriod must be yyyy-MM.')
+    if (input.reason.trim().length < 3) throw new HarnessError('CONFIGURATION', 'P-7 requires an edit reason of at least three characters.')
+
+    let row = page.getByTestId('p7-row')
+    if (input.id) {
+      row = page.locator(`[data-testid="p7-row"][data-row-key="${input.id}"]`)
+    } else {
+      await choosePerson(page, input.personSearch!, 'p7-filter-person-input', 'p7-filter-person-option')
+      const filterPeriod = input.filterPeriod ?? input.targetPeriod
+      if (!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(filterPeriod)) throw new HarnessError('CONFIGURATION', 'P-7 filterPeriod must be yyyy-MM.')
+      await page.getByTestId('p7-period-filter').selectOption(filterPeriod)
+      row = row.filter({ hasText: input.categoryLabel })
+      await row.first().waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+      const matches = await row.count()
+      if (matches !== 1) throw new HarnessError('SELECTOR_AMBIGUOUS', `P-7 edit business key matched ${matches} adjustments; add the returned id to disambiguate.`)
+    }
+    await row.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    const id = input.id ?? await row.getAttribute('data-row-key')
+    if (!id) throw new HarnessError('AUTOMATION', 'P-7 adjustment row has no identity.')
+    await page.getByTestId(`p7-edit-${id}`).or(row.getByRole('button', { name: 'تعديل', exact: true })).first().click()
+    const dialog = page.getByTestId('p7-edit-dialog').or(
+      page.locator('.fixed.inset-0.z-50 > div').filter({ hasText: 'تعديل بند تسوية' }),
+    ).first()
+    await dialog.waitFor({ state: 'visible' })
+
+    const category = dialog.getByTestId('p7-edit-category').or(dialog.locator('select').first())
+    const categoryOption = category.locator('option').filter({ hasText: input.categoryLabel })
+    if (await categoryOption.count() !== 1) throw new HarnessError('SELECTOR_NOT_FOUND', `P-7 edit has no unique A-6 category ${input.categoryLabel}.`)
+    const categoryValue = await categoryOption.getAttribute('value')
+    if (!categoryValue) throw new HarnessError('SELECTOR_NOT_FOUND', `P-7 category ${input.categoryLabel} has no lookup id.`)
+    await category.selectOption(categoryValue)
+
+    const sign = dialog.getByTestId('p7-edit-sign').or(dialog.locator('label').filter({ hasText: 'الإشارة' }).locator('xpath=..'))
+    await sign.getByRole('button', { name: input.sign === -1 ? /خصم|−/ : /إضافة|\+/, exact: false }).click()
+    await dialog.getByTestId('p7-edit-amount').or(dialog.locator('input[type="number"]')).first().fill(input.amount)
+    const targetPeriod = dialog.getByTestId('p7-edit-target-period').or(dialog.locator('select').nth(1))
+    await page.waitForFunction((period) => {
+      const modal = document.querySelector('[data-testid="p7-edit-dialog"]') ?? document.querySelector('.fixed.inset-0.z-50 > div')
+      const select = modal?.querySelector('[data-testid="p7-edit-target-period"]') ?? modal?.querySelectorAll('select')[1]
+      return select instanceof HTMLSelectElement && [...select.options].some((option) => option.value === period)
+    }, input.targetPeriod, { timeout: opts.config?.timeoutMs ?? 30_000 })
+    await targetPeriod.selectOption(input.targetPeriod)
+    await dialog.getByTestId('p7-edit-reason').or(dialog.locator('textarea')).first().fill(input.reason)
+    const response = await clickAndWaitForApi(dialog.getByTestId('p7-edit-submit').or(dialog.getByRole('button', { name: 'حفظ', exact: true })).first(), {
+      page,
+      method: 'PUT',
+      urlPattern: new RegExp(`/api/settlement-components/${id}(?:\\?|$)`),
+    })
+    return { id, status: response.status, targetPeriod: input.targetPeriod, sign: input.sign, approvalStatus: 'pending' as const }
+  })
+}
+
 /** Caller selects a different authenticated approver; the API enforces SoD and permission. */
 type AdjustmentDecisionInput = { id?: string; personSearch?: string; targetPeriod?: string; categoryLabel?: string; reason: string }
 

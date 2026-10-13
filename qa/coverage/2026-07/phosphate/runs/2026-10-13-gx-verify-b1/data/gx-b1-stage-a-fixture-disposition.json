@@ -1,0 +1,98 @@
+{
+  "sourceManifest": "2026-10-13-gx-verify-a/snapshots/tajwal_qa_gx_a_snap_sheets.json",
+  "dispositionCounts": {
+    "discarded": 14,
+    "orphanOutDiscarded": 5,
+    "unpairedInDiscarded": 9,
+    "pairedWithCounterpart": 0,
+    "july30AcknowledgedCarriedForward": 1,
+    "inventedClocks": 0,
+    "manualAttendanceWrites": 0
+  },
+  "discardedAliases": [
+    "E04",
+    "E05",
+    "E20",
+    "E25",
+    "E37",
+    "E39"
+  ],
+  "byAlias": [
+    {
+      "alias": "E04",
+      "count": 3,
+      "dates": [
+        "2026-07-01",
+        "2026-07-28",
+        "2026-07-31"
+      ],
+      "queueKinds": [
+        "orphan_out",
+        "unpaired_punch"
+      ]
+    },
+    {
+      "alias": "E05",
+      "count": 1,
+      "dates": [
+        "2026-07-22"
+      ],
+      "queueKinds": [
+        "unpaired_punch"
+      ]
+    },
+    {
+      "alias": "E20",
+      "count": 3,
+      "dates": [
+        "2026-07-10",
+        "2026-07-12",
+        "2026-07-23"
+      ],
+      "queueKinds": [
+        "unpaired_punch"
+      ]
+    },
+    {
+      "alias": "E25",
+      "count": 3,
+      "dates": [
+        "2026-07-15",
+        "2026-07-27",
+        "2026-07-31"
+      ],
+      "queueKinds": [
+        "orphan_out",
+        "unpaired_punch"
+      ]
+    },
+    {
+      "alias": "E37",
+      "count": 2,
+      "dates": [
+        "2026-07-01",
+        "2026-07-31"
+      ],
+      "queueKinds": [
+        "orphan_out",
+        "unpaired_punch"
+      ]
+    },
+    {
+      "alias": "E39",
+      "count": 2,
+      "dates": [
+        "2026-07-01",
+        "2026-07-31"
+      ],
+      "queueKinds": [
+        "orphan_out",
+        "unpaired_punch"
+      ]
+    }
+  ],
+  "route": "T-7 discarded by U-140",
+  "reasonProvenance": "ORCHESTRATOR QA fixture ruling; never owner/source evidence",
+  "reasonPersistedInProduct": false,
+  "interpretation": "These stray-punch fixture rows were discarded in Stage A solely by the orchestrator QA ruling. Exclude these aliases from Excel-equality comparisons and report their actual net if a payroll run exists; this run has no payroll net."
+}

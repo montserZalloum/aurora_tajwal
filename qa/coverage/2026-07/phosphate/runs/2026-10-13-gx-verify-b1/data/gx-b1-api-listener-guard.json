@@ -1,0 +1,17 @@
+{
+  "api_pidfile": 72529,
+  "api_listener_pids": [
+    "72529"
+  ],
+  "api_health_http": "200",
+  "app_pidfile": 36758,
+  "app_listener_pids": [
+    "36758"
+  ],
+  "app_health_http": "200",
+  "stale_pid_36757_alive": false,
+  "api_pid_command": "node /Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gx-qb1/api/dist/src/main.js",
+  "api_pid_cwd": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gx-qb1",
+  "app_pid_command": "node /Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gx-qb1/qa/coverage/2026-07/phosphate/runs/2026-10-13-gx-verify-b1/scripts/serve-app.mjs",
+  "api_listener_matches_pidfile": true
+}

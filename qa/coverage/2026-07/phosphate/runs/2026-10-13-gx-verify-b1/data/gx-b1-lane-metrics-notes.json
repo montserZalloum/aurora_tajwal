@@ -1,0 +1,26 @@
+{
+  "command": "rtk proxy node tools/e2e/bench/lane-metrics.mjs --lane /Users/montaser/projects/corex-customers/tajwal-qa-work/lanes-gx/qb1 --run qa/coverage/2026-07/phosphate/runs/2026-10-13-gx-verify-b1 --prefix '' --cases 9 --json",
+  "measurement": "After final business probes, before the commit and before adding this metrics result. Empty prefix includes gx-b1/qb1/smoke names.",
+  "telemetry": "Existing real relay events were used, not a fabricated event stream. result.json is absent. Counts are captured events, not total root/child/resumed work; wall/model unavailable.",
+  "artifactLimits": "Folder counters include ignored local raw shots/traces. Curated committed evidence contains 12 masked screenshots and no trace ZIP; no screenshot/trace over 1 MB. Later audit metadata are not included in this measurement.",
+  "sourceCounters": "15 static namespace references include the unexecuted p4 success branch and omit named imports/shared-smoke executions. Actual invoked action inventory has 20 unique actions; successful money paths are not claimed.",
+  "selectorAudit": {
+    "callSites": 6,
+    "p2": 5,
+    "a9": 1,
+    "purpose": "Five refusal/scope/empty-list assertions and one screenshot-region locator. All business navigation/mutation remains in shared actions."
+  },
+  "manualActionFiles": {
+    "modules": [
+      "a9",
+      "a10",
+      "p2",
+      "p7",
+      "p12"
+    ],
+    "runner": 1,
+    "newSmokes": 5
+  },
+  "classes": "One confirmed high product defect; eight business groups blocked. Harness/setup retries fixed or declared; no harness failure filed as product.",
+  "postMeasurementAudit": "One final SQL source/data readback was added after measurement to independently count the entire lane state, rather than only returned concurrency run IDs."
+}

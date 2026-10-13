@@ -1,0 +1,35 @@
+{
+  "database": "tajwal_qa_gx_b1",
+  "actor": "U-104/payroll_accountant",
+  "source": {
+    "id": "bb972d7eb886d0b68320bf2da8",
+    "name": "Tajwal — system rule set v1",
+    "kind": "system",
+    "status": "active",
+    "version": 1,
+    "ruleCount": 29
+  },
+  "forkedDraftId": "01M4TRXBWA6VYMEEM35ZXTT70V",
+  "status": 200,
+  "forkActionPerformedInThisInvocation": false,
+  "readback": {
+    "database": "tajwal_qa_gx_b1",
+    "source": {
+      "id": "bb972d7eb886d0b68320bf2da8",
+      "status": "active",
+      "version": 1,
+      "ruleCount": 29
+    },
+    "draft": {
+      "id": "01M4TRXBWA6VYMEEM35ZXTT70V",
+      "status": "draft",
+      "version": 2,
+      "forkedFromId": "bb972d7eb886d0b68320bf2da8",
+      "createdBy": "1c180ed42d873195aa3da1b65a",
+      "creatorLogin": "U-104",
+      "ruleCount": 29
+    },
+    "copiedRuleDifferences": 0
+  },
+  "retainedFor": "QB1 Phosphate July convention continuation; no activation in this smoke."
+}

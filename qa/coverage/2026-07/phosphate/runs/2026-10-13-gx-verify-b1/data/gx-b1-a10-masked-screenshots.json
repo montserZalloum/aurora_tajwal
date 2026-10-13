@@ -1,0 +1,29 @@
+{
+  "database": "tajwal_qa_gx_b1",
+  "actor": "U-104/payroll_accountant",
+  "actionUsed": "a10.readRuleEditor",
+  "screenshots": [
+    {
+      "rule": "monthly",
+      "kind": "rest_day_multiplier",
+      "screenshot": "screenshots/qb1-a10-monthly-masked.png"
+    },
+    {
+      "rule": "shifts",
+      "kind": "rest_day_multiplier",
+      "screenshot": "screenshots/qb1-a10-shifts-masked.png"
+    },
+    {
+      "rule": "daily",
+      "kind": "rest_day_multiplier",
+      "screenshot": "screenshots/qb1-a10-daily-masked.png"
+    },
+    {
+      "rule": "tax",
+      "kind": "income_tax",
+      "screenshot": "screenshots/qb1-a10-tax-masked.png"
+    }
+  ],
+  "masking": "Recaptured browser viewport clips omit the global user header and sidebar; original screenshots were not altered.",
+  "capturedAt": "2026-10-13T14:35:35.526Z"
+}

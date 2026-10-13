@@ -32,6 +32,9 @@ export const TESTIDS = {
   p7: {
     filterPerson: 'p7-filter-person', periodFilter: 'p7-period-filter', row: 'p7-row', create: 'p7-create', createSubmit: 'p7-create-submit', category: 'p7-category', sign: 'p7-sign',
     amount: 'p7-amount', targetPeriod: 'p7-target-period', reason: 'p7-reason',
+    edit: (id: string) => `p7-edit-${id}`, editDialog: 'p7-edit-dialog', editCategory: 'p7-edit-category',
+    editSign: 'p7-edit-sign', editAmount: 'p7-edit-amount', editTargetPeriod: 'p7-edit-target-period',
+    editReason: 'p7-edit-reason', editSubmit: 'p7-edit-submit',
     decisionReason: 'p7-decision-reason', decisionSubmit: 'p7-decision-submit',
     approve: (id: string) => `p7-approve-${id}`, cancel: (id: string) => `p7-cancel-${id}`,
   },

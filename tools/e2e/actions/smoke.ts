@@ -84,6 +84,29 @@ if (only === 'p7-adjustment') {
   await runP7AdjustmentSmoke()
   process.exit(0)
 }
+if (only === 'a10-targeting') {
+  await import('./smoke-a10-targeting.js')
+  process.exit(0)
+}
+if (only === 'a9-fork') {
+  await import('./smoke-a9-fork.js')
+  process.exit(0)
+}
+if (only === 'p7-edit-adjustment') {
+  const { runP7EditAdjustmentSmoke } = await import('./smoke-p7-edit-adjustment.js')
+  await runP7EditAdjustmentSmoke()
+  process.exit(0)
+}
+if (only === 'p12-assembly') {
+  const { runP12AssemblySmoke } = await import('./smoke-p12-assembly.js')
+  await runP12AssemblySmoke()
+  process.exit(0)
+}
+if (only === 'p2-concurrent-starts') {
+  const { runP2ConcurrentStartsSmoke } = await import('./smoke-p2-concurrent-starts.js')
+  await runP2ConcurrentStartsSmoke()
+  process.exit(0)
+}
 const approvalRoutingTokens = new Set(['a13', 'a14', 'n1', 't2', 't2-manual', 't2-u4-refusal', 't2-route-probe', 't16', 'c1', 'p11', 'p2', 'b1', 'b2', 't8'])
 const fixRetestActionTokens = new Set(['a7-read', 'e9-read', 'p5-read', 'p12-readiness', 't2-readiness-links', 't2-grid-cell', 't2-immutable', 't2-manual-immutable', 't16-inbox-read', 'e4-map-scope', 't7-paired-fails-closed', 't7-deep-link'])
 const ocS2ActionTokens = new Set(['t2-out-of-roster', 't16-returned-segment-edit'])

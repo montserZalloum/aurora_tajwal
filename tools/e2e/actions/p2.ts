@@ -1,6 +1,7 @@
+import { randomUUID } from 'node:crypto'
 import { clickAndWaitForApi } from '../act.js'
 import { HarnessError, ProductError } from '../errors.js'
-import { businessRow, onScreen, readTable } from './_ui.js'
+import { businessRow, onScreen, readTable, withEvidence } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
 import type { Locator } from 'playwright-core'
 
@@ -49,6 +50,137 @@ export async function runPayroll(page: ActionPage, input: PayrollScope & { stage
     const id = String(response.json.run_id ?? response.json.id ?? '')
     await page.waitForFunction(() => /مكتمل|محجوب|فشل|مجمَّد/.test(document.querySelector('[data-testid="p2-run-status"]')?.textContent ?? ''), undefined, { timeout: 300_000 })
     return { id, sequence: response.json.sequence, status: await page.getByTestId('p2-run-status').innerText(), halts: await readBlockers(page, {}, { ...opts, evidence: 'none' }), response: response.json }
+  })
+}
+
+export interface ConcurrentPayrollAttempt {
+  httpStatus: number
+  errorCode: string | null
+  retryable: boolean
+  runId: string | null
+  sequence: number | null
+  runStatus: string | null
+  terminal: boolean
+  readStatus: number | null
+}
+
+/**
+ * G-27 API-only probe: send exactly two simultaneous starts from this authenticated
+ * owner session, with distinct idempotency keys. It never retries either POST; successful
+ * starts are read by id until terminal so a halted run remains visible as halted.
+ */
+export async function probeDirectConcurrentStarts(
+  page: ActionPage,
+  input: PayrollScope & { versionKind: 'audit' | 'post_audit' | 'payment'; pollTimeoutMs?: number },
+  opts: ActionOptions = {},
+) {
+  return withEvidence(page, opts, {
+    name: 'probeDirectConcurrentStarts',
+    screen: 'P-2',
+    expected: 'two same-owner API starts use distinct idempotency keys and return separate run outcomes',
+  }, async () => {
+    const pollTimeoutMs = input.pollTimeoutMs ?? 120_000
+    if (!Number.isSafeInteger(pollTimeoutMs) || pollTimeoutMs < 1_000 || pollTimeoutMs > 300_000) {
+      throw new HarnessError('CONFIGURATION', 'P-2 concurrent-start poll timeout must be between 1000 and 300000 ms.')
+    }
+    const selected = await selectPeriod(page, input, { ...opts, evidence: 'none' })
+    const [departmentId, selectedMonth] = selected.value.split('|')
+    if (!departmentId || selectedMonth !== input.month || !/^[A-Za-z0-9_-]+$/.test(departmentId)) {
+      throw new HarnessError('AUTOMATION', 'P-2 did not resolve the selected department/month to a usable API scope.')
+    }
+
+    const idempotencyKeys: [string, string] = [randomUUID(), randomUUID()]
+    const body = { department_id: departmentId, year_month: input.month, version_kind: input.versionKind }
+    const requestBase = new URL(page.url()).origin
+    const request = page.request
+    const attempts = await Promise.all(idempotencyKeys.map(async (key) => {
+      let status = 0
+      let responseBody: Record<string, unknown> = { code: 'NetworkError', retryable: true }
+      try {
+        const response = await request.post(`${requestBase}/api/payroll/runs`, {
+          data: body,
+          headers: { 'Idempotency-Key': key },
+          timeout: opts.config?.timeoutMs ?? 30_000,
+        })
+        status = response.status()
+        const json: unknown = await response.json().catch(() => ({}))
+        responseBody = json && typeof json === 'object' ? json as Record<string, unknown> : {}
+      } catch {
+        // A transport failure remains an explicit failed attempt; the probe never retries.
+      }
+      const error = responseBody.error && typeof responseBody.error === 'object'
+        ? responseBody.error as Record<string, unknown>
+        : {}
+      const runId = typeof responseBody.run_id === 'string' ? responseBody.run_id : null
+        const accepted = status >= 200 && status < 300
+        let sequence: number | null = null
+        let runStatus: string | null = null
+        let terminal = false
+        let readStatus: number | null = null
+
+        if (accepted && runId) {
+          const deadline = Date.now() + pollTimeoutMs
+          do {
+            let payload: Record<string, unknown> = {}
+            try {
+              const read = await request.get(`${requestBase}/api/payroll/runs/${encodeURIComponent(runId)}`, {
+                timeout: opts.config?.timeoutMs ?? 30_000,
+              })
+              readStatus = read.status()
+              const json: unknown = await read.json().catch(() => ({}))
+              payload = json && typeof json === 'object' ? json as Record<string, unknown> : {}
+              if (!read.ok()) break
+            } catch {
+              readStatus = 0
+              break
+            }
+            const run = payload.run && typeof payload.run === 'object'
+              ? payload.run as Record<string, unknown>
+              : {}
+            const rawSequence = run.sequence
+            sequence = typeof rawSequence === 'number' && Number.isSafeInteger(rawSequence)
+              ? rawSequence
+              : typeof rawSequence === 'string' && Number.isSafeInteger(Number(rawSequence))
+                ? Number(rawSequence)
+                : null
+            runStatus = typeof run.status === 'string' ? run.status : null
+            terminal = runStatus === 'halted' || runStatus === 'completed' || runStatus === 'failed' || runStatus === 'frozen'
+            if (terminal || Date.now() >= deadline) break
+            await new Promise((resolve) => setTimeout(resolve, 250))
+          } while (Date.now() < deadline)
+        }
+
+        const code = typeof responseBody.code === 'string' ? responseBody.code : typeof error.code === 'string' ? error.code : null
+        return {
+          httpStatus: status,
+          errorCode: code,
+          retryable: status === 503 || responseBody.retryable === true || error.retryable === true,
+          runId,
+          sequence,
+          runStatus,
+          terminal,
+          readStatus,
+        }
+    }))
+
+    if (attempts.length !== 2) throw new HarnessError('AUTOMATION', 'P-2 concurrent-start probe did not return both API attempts.')
+    if (attempts.some((attempt) => attempt.httpStatus >= 200 && attempt.httpStatus < 300 && !attempt.runId)) {
+      throw new HarnessError('AUTOMATION', 'A successful P-2 start response did not include its run id.')
+    }
+    const started = attempts.filter((attempt) => attempt.runId !== null)
+    const sequences = started.map((attempt) => attempt.sequence).filter((sequence): sequence is number => sequence !== null)
+    const uniqueSequences = new Set(sequences)
+    const outcome = started.length === 2
+      ? sequences.length === 2 && uniqueSequences.size === 2 ? 'two-distinct-sequences' : 'two-starts-sequence-unresolved-or-duplicate'
+      : started.length === 1 ? 'one-start-one-refusal' : 'both-refused'
+    return {
+      month: input.month,
+      scope: input.scope,
+      versionKind: input.versionKind,
+      distinctIdempotencyKeys: idempotencyKeys[0] !== idempotencyKeys[1],
+      outcome,
+      attempts,
+    }
   })
 }
 

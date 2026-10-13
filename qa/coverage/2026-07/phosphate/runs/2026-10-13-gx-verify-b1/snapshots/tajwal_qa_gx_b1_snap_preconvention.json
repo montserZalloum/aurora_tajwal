@@ -1,0 +1,9 @@
+{
+  "database": "tajwal_qa_gx_b1_snap_preconvention",
+  "template": "tajwal_qa_gx_b1",
+  "stage": "post-migration-and-qa-seed, before A-10 Phosphate convention",
+  "created_on": "2026-10-13",
+  "migration_head": 1281,
+  "stack_stopped_during_clone": true,
+  "source_is_stage_a_snapshot": false
+}
