@@ -98,3 +98,14 @@ Delta 3 changed no shared action and ran no new action smoke. This attempt reuse
 Retained: `tajwal_qa_cemo_202607`, `_snap_p0`, `_snap_world`, `_snap_world_wc`, `_snap_imported`, `_snap_sheets_approved`, `_snap_computed`, `_snap_imported_wc`, `_snap_sheets_approved_wc`, `_snap_computed_wc`. Attempt 2 dropped and recreated only the exact working DB name from `_snap_world`; no other database was restored, seeded or dropped. Earlier disposable clones `_snap_smoke_actions` and `_snap_smoke_e4_manual` were created and dropped by exact name. Delta 2 and delta 3 created no smoke clones. The final stack was stopped using the run-local `scripts/stop-stack.sh tajwal_qa_cemo_202607`; final port checks are recorded in [scope and environment](scope-and-environment.md).
 
 Stage-3 metrics: [data/stage3-lane-metrics.json](data/stage3-lane-metrics.json).
+
+## Follow-up 13 Oct (owner decisions on G-58 / G-59)
+
+See [fix-g58-g59/README.md](fix-g58-g59/README.md) (branch `issues/cemo-g58-g59`, not merged). In short:
+
+- **G-58** has been fixed. The split allowance is now cut once. A re-run of this P-2 on a clone of `_snap_sheets_approved_wc` gives C01 486.25, C06 346.00 and C07 496.25 with the workaround tax. All 14 people match the workbook at 2 dp.
+- The same per-version cut also hits pay-model lines. That is filed as **G-60**, which stays open.
+- **Advances belong to the person.** The product already behaves this way, and witnesses have been added.
+- F-06 is corrected. All 400 JOD of C07's advance is on the P row in the workbook. Only C06's 50 JOD sits on the S row, and that row is provenance only.
+- Of the September `roster_mismatch` items, the 19 on live open-ended successors are valid warnings. No end dates were invented for them.
+- The 19 on the amended predecessors had been orphaned. That was a product defect, now **G-61** and fixed.
