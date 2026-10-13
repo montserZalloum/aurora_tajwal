@@ -559,6 +559,23 @@ describe('P-2 records the BR-9e decision as an override proposal', () => {
 // ── the results table with total_row_count (INV-9) ──────────────────────────
 
 describe('P-2 states the results table\'s total_row_count', () => {
+  it('renders each slip’s gross, deductions and net independently of the footer totals', async () => {
+    serveP2()
+    mount()
+    await startRun()
+    await waitFor(() => {
+      const row = document.querySelector('tr[data-row-key="01PAYSLIP0000000P02SLP1"]')
+      expect(row).not.toBeNull()
+      expect(row?.textContent).toContain('600.0000')
+      expect(row?.textContent).toContain('23.0770')
+      expect(row?.textContent).toContain('576.9230')
+      expect(row?.textContent).not.toContain('undefined')
+    }, { timeout: 5000 })
+    expect(document.body.textContent).toContain('1,800.0000')
+    expect(document.body.textContent).toContain('69.2310')
+    expect(document.body.textContent).toContain('1,730.7690')
+  })
+
   it('declares the server\'s row count, not the number of rows it drew', async () => {
     serveP2()
     mount()

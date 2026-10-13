@@ -1,3 +1,4 @@
+import { readPayslipMoney } from '../slip-totals.js'
 import { comparePayrollVersionsNewestFirst } from '../version-order.js'
 import { Dec, Money } from '@tajwal/contracts'
 import type {
@@ -93,9 +94,9 @@ function mapSlip(row: Record<string, unknown>): PayslipRow {
     person_id: String(row['person_id']),
     employment_contract_id: String(row['employment_contract_id']),
     is_person_primary: Boolean(row['is_person_primary']),
-    gross: String(row['gross']),
-    deductions: String(row['deductions']),
-    net: String(row['net']),
+    gross: readPayslipMoney(row, 'gross'),
+    deductions: readPayslipMoney(row, 'deductions'),
+    net: readPayslipMoney(row, 'net'),
     trace_id: (row['trace_id'] as string | null) ?? null,
     status: row['status'] as PayslipRow['status'],
     halt_reason: (row['halt_reason'] as PayslipRow['halt_reason']) ?? null,

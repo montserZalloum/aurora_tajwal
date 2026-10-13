@@ -1,4 +1,4 @@
-import { Money } from '@tajwal/contracts'
+import { Money, moneyString } from '@tajwal/contracts'
 import type { Tx } from '../../platform/db/tx.js'
 
 /**
@@ -30,6 +30,13 @@ export const DEDUCTION_LINE_TYPES: ReadonlySet<string> = new Set([
 export const DISPLAY_LINE_TYPES: ReadonlySet<string> = new Set(['ss_employer_display'])
 
 export type SlipTotals = { gross: string; deductions: string; net: string }
+
+/** Missing database projections are server bugs, never nullable money or user input. */
+export function readPayslipMoney(row: Record<string, unknown>, field: keyof SlipTotals): string {
+  const parsed = moneyString.safeParse(row[field])
+  if (!parsed.success) throw new Error(`invalid payslip money projection: ${field}`)
+  return parsed.data
+}
 
 export type TotalledLine = {
   lineType: string

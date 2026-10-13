@@ -51,6 +51,44 @@ describe('platform pagination', () => {
     client.release()
   })
 
+  it('isolates aggregates from same-named row columns for custom and default mappers', async () => {
+    for (const custom of [false, true]) {
+      const options = {
+        select: SELECT,
+        from: 'pagination_probe',
+        orderBy: ['created_at DESC', 'id'],
+        aggregates: { value: 'sum(value)::numeric(18,4)' },
+        ...(custom ? {
+          mapRow: (raw: Record<string, unknown>) => ({ id: raw.id, value: raw.value }),
+          mapTotals: (raw: Record<string, unknown>) => ({ value: raw.value }),
+        } : {}),
+        page: pageOf({ page: 1, limit: 2 }),
+      }
+      const result = await pagedList(client, options)
+      expect(result.rows).toMatchObject([{ id: 'A', value: '1.2500' }, { id: 'B', value: '2.5000' }])
+      expect(result.totals).toEqual({ value: '17.0000' })
+      expect(Object.keys(result.rows[0] as object).some(key => key.startsWith('__paged_list'))).toBe(false)
+      const beyond = await pagedList(client, { ...options, page: pageOf({ page: 4, limit: 2 }) })
+      expect(beyond.rows).toEqual([])
+      expect(beyond.totals).toEqual({ value: '17.0000' })
+    }
+  })
+
+  it('keeps a business total_row_count column and rejects reserved transport collisions', async () => {
+    const options = {
+      select: 'id, value AS total_row_count',
+      from: 'pagination_probe',
+      orderBy: ['id'],
+      aggregates: { total_row_count: 'sum(total_row_count)::numeric(18,4)' },
+      page: pageOf({ page: 1, limit: 1 }),
+    }
+    const result = await pagedList(client, options)
+    expect(result.rows).toEqual([{ id: 'A', total_row_count: '1.2500' }])
+    expect(result.total_row_count).toBe(5)
+    expect(result.totals).toEqual({ total_row_count: '17.0000' })
+    await expect(pagedList(client, { ...options, select: 'id, value AS total_row_count, value AS __paged_list_aggregate_0' })).rejects.toThrow('reserved transport column')
+  })
+
   it('calculates one-based page arithmetic without clamping', () => {
     expect(pageOf({ page: 1, limit: 2 })).toEqual({ page: 1, limit: 2, offset: 0 })
     expect(pageOf({ page: 3, limit: 2 })).toEqual({ page: 3, limit: 2, offset: 4 })

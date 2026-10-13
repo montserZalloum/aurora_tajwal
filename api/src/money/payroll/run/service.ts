@@ -1,3 +1,4 @@
+import { readPayslipMoney } from '../slip-totals.js'
 import { payrollVersionOrder } from '../version-order.js'
 import { ulid } from 'ulid'
 import {
@@ -1023,9 +1024,9 @@ export function createPayrollRunService() {
           },
           mapRow: (raw) => mapPayslipRow(raw),
           mapTotals: (raw) => ({
-            gross: String(raw.gross ?? '0.0000'),
-            deductions: String(raw.deductions ?? '0.0000'),
-            net: String(raw.net ?? '0.0000'),
+            gross: readPayslipMoney(raw, 'gross'),
+            deductions: readPayslipMoney(raw, 'deductions'),
+            net: readPayslipMoney(raw, 'net'),
           }),
           page: pageOf(query),
         },
@@ -1428,9 +1429,9 @@ function mapPayslipRow(row: Record<string, unknown>): PayrollRunPayslipsResponse
     person_id: String(row['person_id']),
     employment_contract_id: String(row['employment_contract_id']),
     is_person_primary: Boolean(row['is_person_primary']),
-    gross: String(row['gross']),
-    deductions: String(row['deductions']),
-    net: String(row['net']),
+    gross: readPayslipMoney(row, 'gross'),
+    deductions: readPayslipMoney(row, 'deductions'),
+    net: readPayslipMoney(row, 'net'),
     trace_id: (row['trace_id'] as string | null) ?? null,
     status: row['status'] as PayrollRunPayslipsResponse['rows'][number]['status'],
     halt_reason:
