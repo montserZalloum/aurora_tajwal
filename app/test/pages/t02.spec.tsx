@@ -1325,6 +1325,56 @@ describe('T-2 signs through the server, not a local flag', () => {
     expect((within(row).getByTestId(TESTIDS.t2.edit) as HTMLButtonElement).disabled).toBe(true)
   })
 
+  it('unlocks a permitted returned HR cell and resubmits from HR through the existing approval act', async () => {
+    approvalReply = {
+      ...returnedApprovalFixture,
+      current_station_id: NEXT_STATION_ID,
+      action_station_id: NEXT_STATION_ID,
+      chain_stations: [
+        ...DAILY_SHEET_APPROVAL.chain_stations.slice(0, 1),
+        { ...DAILY_SHEET_APPROVAL.chain_stations[1]!, station_kind: 'hr', role_name_ar: 'الموارد البشرية' },
+        { ...DAILY_SHEET_APPROVAL.chain_stations[1]!, station_id: UNSTAFFED_CLIENT_STATION_ID, station_kind: 'client_rep', sequence: 3, role_name_ar: 'ممثل العميل' },
+      ],
+      route_options: [{ from_station_id: NEXT_STATION_ID, destinations: [{ station_id: UNSTAFFED_CLIENT_STATION_ID, eligible_for_carry_through: false }] }],
+    }
+    splitDayOnFirstRow = true
+    mount()
+
+    await screen.findByTestId(TESTIDS.t2.approvalPath)
+    expect(screen.getByTestId(TESTIDS.t2.status).textContent).not.toBe('مقفل')
+    const row = screen.getAllByTestId(TESTIDS.t2.row)[0]!
+    expect((within(row).getByTestId(TESTIDS.t2.edit) as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(within(row).getByTestId(TESTIDS.t2.segmentEdit))
+    expect(await screen.findByTestId(TESTIDS.t2.segmentSheet)).toBeTruthy()
+    fireEvent.click(within(screen.getByTestId(TESTIDS.t2.segmentSheet)).getAllByTestId(TESTIDS.dialog.cancel)[0]!)
+    fireEvent.click(screen.getByTestId(TESTIDS.t2.signOff))
+    expect(screen.getByTestId(TESTIDS.t2.confirmSignOff).textContent).toBe('إعادة الإرسال')
+    fireEvent.click(screen.getByTestId(TESTIDS.t2.confirmSignOff))
+
+    await waitFor(() => expect(callsTo('POST', /^\/api\/approvals\/[^/]+\/act$/)).toHaveLength(1))
+    const call = callsTo('POST', /^\/api\/approvals\/[^/]+\/act$/)[0]!
+    expect(new URL(call.url, 'http://t02.test').pathname).toBe(`/api/approvals/${NEXT_STATION_ID}/act`)
+    expect(actSchema.parse(JSON.parse(String(call.init.body)))).toEqual({
+      subject_kind: 'daily_sheet', subject_ref: DAILY_SHEET_ROW.id, decision: 'approve', route: [UNSTAFFED_CLIENT_STATION_ID], note: null,
+    })
+    expect(callsTo('POST', /^\/api\/daily-sheets\/[^/]+\/sign$/)).toHaveLength(0)
+  })
+
+  it('keeps an external returned station locked when the server denies returned editing', async () => {
+    approvalReply = {
+      ...returnedToStationApprovalFixture,
+      chain_stations: DAILY_SHEET_APPROVAL.chain_stations.map((station) => station.station_id === NEXT_STATION_ID
+        ? { ...station, station_kind: 'client_rep' } : station),
+    }
+    mount()
+
+    await screen.findByTestId(TESTIDS.t2.approvalPath)
+    expect(screen.getByTestId(TESTIDS.t2.status).textContent).toBe('مقفل')
+    expect(screen.queryByTestId(TESTIDS.t2.signOff)).toBeNull()
+    expect((within(screen.getAllByTestId(TESTIDS.t2.row)[0]!).getByTestId(TESTIDS.t2.edit) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByTestId(TESTIDS.t2.segmentEdit)).toBeNull()
+  })
+
   it('labels the server unsigned-days count with the seven-day window and Arabic agreement', async () => {
     unsignedDaysCount = 3
     const { container } = mount()

@@ -738,6 +738,70 @@ describe('A-18 · the client offboards its own person', () => {
     expect((await accountOf(rep.userAccountId))?.status).toBe('deactivated')
   })
 
+  it.each([
+    { starts: '2026-08-31', ends: null, closed: '2026-09-01', withdrawn: true },
+    { starts: '2026-09-01', ends: null, closed: null, withdrawn: true },
+    { starts: '2026-09-01', ends: '2026-09-10', closed: '2026-09-10', withdrawn: true },
+    { starts: '2026-09-02', ends: '2026-09-10', closed: '2026-09-10', withdrawn: true },
+    { starts: '2026-08-30', ends: '2026-09-01', closed: '2026-09-01', withdrawn: false },
+  ])('offboards without erasing scope history ($starts → $ends)', async ({ starts, ends, closed, withdrawn }) => {
+    const { users, external } = servicesAt()
+    const issued = await users.invite(invitation({
+      login: 'rep-scope-close', client_id: org.clientId, roles: [delegatedAdmin.roleId],
+    }), 'admin')
+    await external.accept(issued.user.id, { token: issued.token, password: NEW_PASSWORD })
+    const sessionId = await seedSession(issued.user.id, { realm: 'external' })
+    await ownerPool().query(
+      'UPDATE data_scope SET valid_from = $2::date, valid_to = $3::date WHERE user_account_id = $1',
+      [issued.user.id, starts, ends],
+    )
+    const linkBefore = await linkOf(issued.user.id)
+    const rolesBefore = await ownerPool().query('SELECT * FROM user_role WHERE user_account_id = $1 ORDER BY id', [issued.user.id])
+
+    await external.offboard(issued.user.id, { reason: 'انتهاء تمثيل العميل' }, await principalOfSession(delegatedAdmin.sessionId))
+
+    expect((await accountOf(issued.user.id))?.status).toBe('deactivated')
+    const { rows: scopes } = await ownerPool().query<{
+      valid_from: string; valid_to: string | null; withdrawn_at: Date | null
+    }>('SELECT valid_from::text, valid_to::text, withdrawn_at FROM data_scope WHERE user_account_id = $1', [issued.user.id])
+    expect(scopes).toHaveLength(1)
+    expect(scopes[0]).toMatchObject({ valid_from: starts, valid_to: closed })
+    expect(scopes[0]!.withdrawn_at !== null).toBe(withdrawn)
+    expect(await countOf('SELECT count(*)::text AS count FROM session WHERE user_account_id = $1 AND revoked_at IS NULL', [issued.user.id])).toBe(0)
+    await expect(buildScopeContext(sessionId, toBusinessDate(new Date(T0)))).rejects.toThrow()
+    const link = await linkOf(issued.user.id)
+    expect(link).toMatchObject({
+      verified_at: linkBefore!.verified_at, reverify_due_at: linkBefore!.reverify_due_at,
+      offboarded_at: new Date(T0), offboarded_reason: 'انتهاء تمثيل العميل', offboarded_by: delegatedAdmin.userAccountId,
+    })
+    // Offboarding archives the link and account; role dating is not a closer on this path.
+    expect((await ownerPool().query('SELECT * FROM user_role WHERE user_account_id = $1 ORDER BY id', [issued.user.id])).rows).toEqual(rolesBefore.rows)
+    expect(await countOf("SELECT count(*)::text AS count FROM audit_event WHERE entity_id = $1 AND action = 'deactivate' AND reason = $2", [issued.user.id, 'انتهاء تمثيل العميل'])).toBe(1)
+  })
+
+  it('the offboard API succeeds immediately after same-day invitation and activation', async () => {
+    const app = await createTestApp()
+    try {
+      const staff = await app.asStaff()
+      const { users, external } = servicesAt(new FakeClock(new Date().toISOString()))
+      const issued = await users.invite(invitation({
+        login: 'rep-same-day-api', client_id: org.clientId, roles: [delegatedAdmin.roleId],
+      }), staff.userAccountId)
+      await external.accept(issued.user.id, { token: issued.token, password: NEW_PASSWORD })
+      await seedSession(issued.user.id, { realm: 'external' })
+      expect((await accountOf(issued.user.id))?.status).toBe('active')
+
+      const response = await staff.agent.post(`/api/users/${issued.user.id}/offboard`).send({ reason: 'انتهاء تمثيل العميل' })
+      expect(response.status, response.text).toBe(201)
+      expect(response.body.offboarded_at).not.toBeNull()
+      expect((await accountOf(issued.user.id))?.status).toBe('deactivated')
+      expect(await countOf('SELECT count(*)::text AS count FROM data_scope WHERE user_account_id = $1 AND withdrawn_at IS NULL', [issued.user.id])).toBe(0)
+      expect(await countOf('SELECT count(*)::text AS count FROM session WHERE user_account_id = $1 AND revoked_at IS NULL', [issued.user.id])).toBe(0)
+    } finally {
+      await app.close()
+    }
+  })
+
   it("refuses another client's delegated admin", async () => {
     // The one thing that must not be true of "the client can offboard": that ANY external
     // principal can. PRD §8.5 frames this whole surface as the one deciding whether a
