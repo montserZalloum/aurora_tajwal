@@ -1,0 +1,20 @@
+{
+  "summary": {
+    "changed_count": 0,
+    "affected_count": 0,
+    "changed_files": 26,
+    "risk_level": "low"
+  },
+  "changed_symbols": [],
+  "affected_processes": [],
+  "coverage": {
+    "repository": "/Users/montaser/projects/corex-customers/tajwal",
+    "worktree": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gx-qa",
+    "indexCommit": "5035b759a86d2f811d6eebebc21566668645401f",
+    "lastObservedCommitsBehindMain": 62,
+    "productBuild": "f7dabc26",
+    "partial": false,
+    "truncated": false,
+    "note": "No indexed symbols/processes changed across26 staged QA/report files. New run scripts/functions are unindexed, so zero is not proof of no runtime callers. Scoped source/CLI reference review and successful owning-role execution supplement the graph. Product/shared-action/test-ID sources unchanged; no main index refresh or main edits."
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "case": "Original active linked representative unchanged",
+  "status": "PASS",
+  "baseline": "tajwal_qa_gx_a_snap_partial",
+  "snapshot": "tajwal_qa_gx_a_snap_sheets",
+  "existingActiveLinkedRepresentatives": 1,
+  "passwordAndLifecycleComparisonUnchanged": true,
+  "secretHandling": "Private values compared only in process memory; no password/hash/real IDs written to evidence.",
+  "parentHarnessHistory": [
+    {
+      "class": "harness",
+      "kind": "SHELL_QUOTING_PRECHECK_FAILED",
+      "SQLSubmitted": false,
+      "corrected": true
+    }
+  ]
+}

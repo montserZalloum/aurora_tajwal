@@ -1,0 +1,50 @@
+{
+  "label": "/Users/montaser/projects/corex-customers/tajwal-qa-work/lanes-gx/qa-a3",
+  "models": "gpt-6-luna/high (assigned and confirmed)",
+  "wallMinutes": "unavailable",
+  "shellCommands": "unavailable (native telemetry not exported)",
+  "failedCommands": "unavailable (native telemetry not exported)",
+  "scriptReruns": "unavailable (native telemetry not exported)",
+  "runScriptsCreated": "unavailable (native telemetry not exported)",
+  "runScriptFilesInFolder": 3,
+  "runSqlFilesInFolder": 1,
+  "runScriptsEditedAfterCreate": "unavailable (native telemetry not exported)",
+  "sharedActionFilesTouched": 0,
+  "sharedActionsUsed": 9,
+  "sharedActionNames": [
+    "a13.acceptInvitation",
+    "a18.inviteClientRepresentative",
+    "c1.approveSheet",
+    "c1.readClientSheets",
+    "t16.approve",
+    "t16.readInbox",
+    "t2.materialiseDailySheetFromT2",
+    "t2.readDailySheetReadiness",
+    "t2.signAndSend"
+  ],
+  "evidence": {
+    "screenshots": 0,
+    "traces": 0,
+    "dataFiles": 16,
+    "total": 16
+  },
+  "businessCases": 1,
+  "commandsPerCase": "unavailable (native telemetry not exported)",
+  "actualSharedActionsUsed": [
+    "t7.listQueueByKind",
+    "t7.openDeepLinkedItem",
+    "t7.readResolutionControls",
+    "t7.resolveItem",
+    "t2.readDailySheetReadiness",
+    "t2.materialiseDailySheetFromT2",
+    "t2.signAndSend",
+    "t16.readInbox",
+    "t16.approve",
+    "a18.inviteClientRepresentative",
+    "a13.acceptInvitation",
+    "c1.readClientSheets",
+    "c1.approveSheet"
+  ],
+  "coverage": "Native event-derived zero command counts are not execution totals; wall/commands unavailable. Prefix gx-a3 static references exclude the reused gx-a2-fixture-dispositions.ts, which executed the 14 T-7 decisions. Actual executed business actions are separately listed.",
+  "selectorCallsInExecutedRunScripts": 0
+}

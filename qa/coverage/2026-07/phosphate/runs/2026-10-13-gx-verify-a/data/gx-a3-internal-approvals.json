@@ -1,0 +1,343 @@
+{
+  "case": "Delta 3 internal stages for source-ready July dates after T-7 fixture disposition",
+  "database": "tajwal_qa_gx_a",
+  "model": "gpt-6-luna/high",
+  "actorAliases": {
+    "preparer": "U-121",
+    "departmentHead": "U-112",
+    "hr": "U-133"
+  },
+  "dateCount": 9,
+  "results": [
+    {
+      "date": "2026-07-01",
+      "status": "PASS",
+      "readiness": {
+        "status": "PASS",
+        "ready": true,
+        "blockers": []
+      },
+      "materialise": {
+        "status": "PASS",
+        "responseKind": "UI state",
+        "uiStatus": "open",
+        "signEnabled": true,
+        "durationMs": 602
+      },
+      "sign": {
+        "status": "PASS",
+        "httpStatus": 200,
+        "durationMs": 1173
+      },
+      "departmentHead": {
+        "status": "PASS",
+        "httpStatus": 200
+      },
+      "hr": {
+        "status": "PASS",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-10",
+      "status": "PASS",
+      "readiness": {
+        "status": "PASS",
+        "ready": true,
+        "blockers": []
+      },
+      "materialise": {
+        "status": "PASS",
+        "responseKind": "UI state",
+        "uiStatus": "open",
+        "signEnabled": true,
+        "durationMs": 622
+      },
+      "sign": {
+        "status": "PASS",
+        "httpStatus": 200,
+        "durationMs": 1108
+      },
+      "departmentHead": {
+        "status": "PASS",
+        "httpStatus": 200
+      },
+      "hr": {
+        "status": "PASS",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-12",
+      "status": "PASS",
+      "readiness": {
+        "status": "PASS",
+        "ready": true,
+        "blockers": []
+      },
+      "materialise": {
+        "status": "PASS",
+        "responseKind": "UI state",
+        "uiStatus": "open",
+        "signEnabled": true,
+        "durationMs": 625
+      },
+      "sign": {
+        "status": "PASS",
+        "httpStatus": 200,
+        "durationMs": 1137
+      },
+      "departmentHead": {
+        "status": "PASS",
+        "httpStatus": 200
+      },
+      "hr": {
+        "status": "PASS",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-15",
+      "status": "PASS",
+      "readiness": {
+        "status": "PASS",
+        "ready": true,
+        "blockers": []
+      },
+      "materialise": {
+        "status": "PASS",
+        "responseKind": "UI state",
+        "uiStatus": "open",
+        "signEnabled": true,
+        "durationMs": 608
+      },
+      "sign": {
+        "status": "PASS",
+        "httpStatus": 200,
+        "durationMs": 1180
+      },
+      "departmentHead": {
+        "status": "PASS",
+        "httpStatus": 200
+      },
+      "hr": {
+        "status": "PASS",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-22",
+      "status": "PASS",
+      "readiness": {
+        "status": "PASS",
+        "ready": true,
+        "blockers": []
+      },
+      "materialise": {
+        "status": "PASS",
+        "responseKind": "UI state",
+        "uiStatus": "open",
+        "signEnabled": true,
+        "durationMs": 606
+      },
+      "sign": {
+        "status": "PASS",
+        "httpStatus": 200,
+        "durationMs": 1107
+      },
+      "departmentHead": {
+        "status": "PASS",
+        "httpStatus": 200
+      },
+      "hr": {
+        "status": "PASS",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-23",
+      "status": "PASS",
+      "readiness": {
+        "status": "PASS",
+        "ready": true,
+        "blockers": []
+      },
+      "materialise": {
+        "status": "PASS",
+        "responseKind": "UI state",
+        "uiStatus": "open",
+        "signEnabled": true,
+        "durationMs": 610
+      },
+      "sign": {
+        "status": "PASS",
+        "httpStatus": 200,
+        "durationMs": 1143
+      },
+      "departmentHead": {
+        "status": "PASS",
+        "httpStatus": 200
+      },
+      "hr": {
+        "status": "PASS",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-27",
+      "status": "PASS",
+      "readiness": {
+        "status": "PASS",
+        "ready": true,
+        "blockers": []
+      },
+      "materialise": {
+        "status": "PASS",
+        "responseKind": "UI state",
+        "uiStatus": "open",
+        "signEnabled": true,
+        "durationMs": 600
+      },
+      "sign": {
+        "status": "PASS",
+        "httpStatus": 200,
+        "durationMs": 1167
+      },
+      "departmentHead": {
+        "status": "PASS",
+        "httpStatus": 200
+      },
+      "hr": {
+        "status": "PASS",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-28",
+      "status": "PASS",
+      "readiness": {
+        "status": "PASS",
+        "ready": true,
+        "blockers": []
+      },
+      "materialise": {
+        "status": "PASS",
+        "responseKind": "UI state",
+        "uiStatus": "open",
+        "signEnabled": true,
+        "durationMs": 607
+      },
+      "sign": {
+        "status": "PASS",
+        "httpStatus": 200,
+        "durationMs": 1117
+      },
+      "departmentHead": {
+        "status": "PASS",
+        "httpStatus": 200
+      },
+      "hr": {
+        "status": "PASS",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-31",
+      "status": "PASS",
+      "readiness": {
+        "status": "PASS",
+        "ready": true,
+        "blockers": []
+      },
+      "materialise": {
+        "status": "PASS",
+        "responseKind": "UI state",
+        "uiStatus": "open",
+        "signEnabled": true,
+        "durationMs": 602
+      },
+      "sign": {
+        "status": "PASS",
+        "httpStatus": 200,
+        "durationMs": 1168
+      },
+      "departmentHead": {
+        "status": "PASS",
+        "httpStatus": 200
+      },
+      "hr": {
+        "status": "PASS",
+        "httpStatus": 200
+      }
+    }
+  ],
+  "signTiming": {
+    "count": 9,
+    "medianMs": 1143,
+    "maxMs": 1180,
+    "over10s": [],
+    "perSign": [
+      {
+        "date": "2026-07-01",
+        "durationMs": 1173,
+        "httpStatus": 200,
+        "status": "PASS"
+      },
+      {
+        "date": "2026-07-10",
+        "durationMs": 1108,
+        "httpStatus": 200,
+        "status": "PASS"
+      },
+      {
+        "date": "2026-07-12",
+        "durationMs": 1137,
+        "httpStatus": 200,
+        "status": "PASS"
+      },
+      {
+        "date": "2026-07-15",
+        "durationMs": 1180,
+        "httpStatus": 200,
+        "status": "PASS"
+      },
+      {
+        "date": "2026-07-22",
+        "durationMs": 1107,
+        "httpStatus": 200,
+        "status": "PASS"
+      },
+      {
+        "date": "2026-07-23",
+        "durationMs": 1143,
+        "httpStatus": 200,
+        "status": "PASS"
+      },
+      {
+        "date": "2026-07-27",
+        "durationMs": 1167,
+        "httpStatus": 200,
+        "status": "PASS"
+      },
+      {
+        "date": "2026-07-28",
+        "durationMs": 1117,
+        "httpStatus": 200,
+        "status": "PASS"
+      },
+      {
+        "date": "2026-07-31",
+        "durationMs": 1168,
+        "httpStatus": 200,
+        "status": "PASS"
+      }
+    ]
+  },
+  "counts": {
+    "signed": 9,
+    "alreadySigned": 0,
+    "headApproved": 9,
+    "hrApproved": 9,
+    "nonPass": 0
+  }
+}

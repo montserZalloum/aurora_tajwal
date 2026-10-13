@@ -157,3 +157,56 @@ The parent ran `lane-metrics.mjs` on the requested external `lanes-gx/qa-a2` dir
 Final guarded readback: **22 completed instances**, nine open dates (1, 10, 12, 15, 22, 23, 27, 28, 31), schema **1280**. Aggregate digests confirm all 347 punch and 164 pair timestamps/durations still match the imported snapshot. The API/app started for the read-only preflight were stopped through the owning PID/DB guard; ports 3620/4620 have no listeners. Auth files and raw logs were removed. No push or merge.
 
 Delta 2 pre-commit GitNexus check bound the shared main index (5035b759,47 commits stale) to this exact worktree:17 staged files, no indexed symbols/processes changed, no partial/truncated flags. New run-script functions are unindexed, so this zero is not an all-clear by itself. Scoped source/caller review, actual read-only U-140/U-121 preflight and the guarded snapshot creation supplement it; product/shared-action sources are unchanged. [Graph result and limits](data/gx-a2-graph-changes.json).
+
+
+## Delta 3
+
+**PASS — `tajwal_qa_gx_a_snap_sheets` is created, schema head 1280, with 31 July sheets and 31 completed approval instances.** Main and the immutable snapshot each have exactly one completed instance per July date, with `state=completed` and non-null `completed_at`; no incomplete or ambiguous dates remain. [Snapshot manifest](snapshots/tajwal_qa_gx_a_snap_sheets.json), [independent main SQL](data/gx-a3-final-verification-main.json), [snapshot SQL](data/gx-a3-final-verification-snapshot.json), [read-only verifier](scripts/gx-a3-final-verification.sql). Historical sections above retain the earlier states and findings.
+
+The Delta 3 answers authorize the **ORCHESTRATOR QA fixture dispositions** and a fresh owning client representative. These dispositions are **never owner/source evidence**. The actual-source audit and owning-item preflight found no available counterpart for the 14 unmatched events, so U-140 used T-7 `discarded` for all 14; no pairing or invented clock was used. Each event’s date, alias, synthetic QA event ID, exact source/queue lookup hashes, route and reason is in the manifest and [disposition evidence](data/gx-a3-fixture-dispositions.json). Synthetic event IDs are explicitly QA references, not actual product row IDs or employee identifiers.
+
+The exact reason lives **only in QA evidence/manifest**:
+
+> تصرّف اختباري gx-a2: لا يوجد مقابل في المصدر المورَّد؛ بانتظار قرار المالك/المصدر
+
+**Observation — class `product-observation`: “T-7 discard has no persisted reason.”** This is accepted by the orchestrator and is not a blocker or a new PD defect. July 30 E04’s over-24 acknowledgement by U-140 is retained from the accepted original run; its resolved state is independently read back in the snapshot.
+
+| Fixture date | Aliases | Disposition / result |
+|---|---|---|
+| July 1 | E04/E37/E39 | 3 orphan OUTs discarded — PASS |
+| July 10 | E20 | 1 unpaired IN discarded — PASS |
+| July 12 | E20 | 1 unpaired IN discarded — PASS |
+| July 15 | E25 | 1 orphan OUT discarded — PASS |
+| July 22 | E05 | 1 unpaired IN discarded — PASS |
+| July 23 | E20 | 1 unpaired IN discarded — PASS |
+| July 27 | E25 | 1 unpaired IN discarded — PASS |
+| July 28 | E04 | 1 orphan OUT discarded — PASS |
+| July 31 | E04/E25/E37/E39 | 4 unpaired INs discarded — PASS |
+| July 30 | E04 | Over-24 acknowledged — carried forward, PASS |
+
+SQL confirms **14 resolved discards: five orphan OUTs and nine unpaired INs**, each with zero active pair owners. These events contribute no paired attendance time. **E04, E05, E20, E25, E37 and E39 are “excluded from Excel equality”** because their conservative dispositions are a QA fixture ruling without an owner/source decision. This is not a claim that Excel equality was tested; P-2 onward remains for stage B.
+
+U-121 reread readiness for all nine open dates: **9/9 ready, zero blockers/nonpasses**. E25 July 15 no longer has `manual_attendance_missing`; the existing dated absence-policy route derives its no-clock state once the hold clears (PD-545/PD-673). No separate attendance/absence write, typed-zero record, clock entry or policy change was needed. This policy output is not owner/source absence evidence. [Readiness results](data/gx-a3-readiness-after-dispositions.json), [written-rule/policy route review](data/gx-a2-no-clock-route-review.json).
+
+U-121 signed/sent each remaining date, U-112 approved the department-head station, and U-133 approved HR: **9/9 at each stage, HTTP 200**. U-140 then invited fresh **U171a3** through A-18 on the same PHOSPHATE client scope; public A-13 acceptance returned HTTP 201. U171a3 saw 31 sheets, nine actionable, and completed all nine C-1 approvals with HTTP 200. The original chain was not changed. [Internal transitions](data/gx-a3-internal-approvals.json), [invitation/activation/client transitions](data/gx-a3-client-approvals.json).
+
+U171a3 (`gx-a-u171a3`) remains **ACTIVE in the snapshot**, linked and verified, with an active matching client data scope for PHOSPHATE and its client-representative station; the manifest lists its PHOS-SHD site/PHOSPHATE department business scope. Reverifying is due **11 Jan 2027**. Its generated credential is retained only in the private, ignored, mode-0600 worktree file named in the manifest; no value or invitation token was written to evidence. Existing U-171b remains active and unchanged, including its password/lifecycle values; no password was guessed or reset. The snapshot has **two active linked representatives**, which is documented for stage B. [Preservation check](data/gx-a3-original-representative-preservation.json).
+
+| Shared actions | Delta 3 disposition |
+|---|---|
+| `t7.listQueueByKind`, `openDeepLinkedItem`, `readResolutionControls`, `resolveItem` | Reused for exact audited owning U-140 dispositions |
+| `t2.readDailySheetReadiness`, `materialiseDailySheetFromT2`, `signAndSend` | Reused for nine ready dates; materialise result treated as UI state |
+| `t16.readInbox`, `approve` | Reused through U-112/U-133 owning stations |
+| `a18.inviteClientRepresentative`, `a13.acceptInvitation` | Reused for fresh scoped representative and public acceptance |
+| `c1.readClientSheets`, `approveSheet` | Reused for all remaining external approvals |
+| Added / changed shared actions or test IDs | **None**; only run orchestration/evidence and the independent read-only verifier were added/adapted |
+
+No no-holder or G-03 dual-access steps were run. All Delta 3 business stages passed; the parent’s first optional preservation-check shell quoting attempt failed before SQL and was corrected, class **harness**, with no business mutation. Parent validation passed: `pnpm -C packages/contracts build`, `pnpm -C api typecheck`, and `pnpm exec tsc -b`. Worker e2e typecheck and diff-check also passed. [Validation record](data/gx-a3-parent-validation.json).
+
+Nine new sign actions: median **1.143 s**, maximum **1.180 s**, **zero over 10 s**. Across all 31 July signs, median **1.111 s**, maximum **1.180 s**, zero over 10 s. These are action wall times, not isolated server latency. [Delta 3 timing](data/gx-a3-sign-timings.json), [31-sign aggregate](data/gx-a3-july-sign-timings-total.json).
+
+The parent ran `lane-metrics.mjs` on the requested external `lanes-gx/qa-a3` directory with prefix `gx-a3`, cases 1, without creating a `result.json`. Native wall/command telemetry is unavailable; raw event-derived zeros are not totals. Static prefix references omit the reused `gx-a2-fixture-dispositions.ts`; **13 shared business actions actually ran**, with zero scenario selector calls and no shared-action edits. Routine native work used confirmed **gpt-6-luna/high**, appropriate for already verified actions. [Metrics and coverage](data/gx-a3-lane-metrics.json), [raw output](data/gx-a3-lane-metrics-raw.json).
+
+Final source counts remain **347 events, 164 pairs, 160 attendance records**. Aggregate digests confirm all imported punch timestamps and pair timestamps/durations are unchanged. The guarded clone required **zero source connections**, and direct snapshot SQL verifies the completed state and active representative. Payroll runs remain **0**: stage B owns P-2…P-12 and the deferred integration-build cases. API/app on 3620/4620 are stopped; auth state/raw logs were removed; no secrets, real employee names/IDs or oversized traces/screenshots are committed. No push or merge.
+
+Delta 3 graph review bound the shared main index5035b759 (last observed62 commits stale) to this exact QA worktree:26 staged QA/report files, no indexed symbols/processes changed, no partial/truncated flags. New run functions are unindexed; the zero is not an all-clear by itself. Scoped caller/CLI source review and successful owning-role execution supplement it. The independent verifier and documentation targets returned UNKNOWN because they are unindexed, confirmed by local reference inspection; no product/shared-action/test-ID source changed. [Graph result and limits](data/gx-a3-graph-changes.json).

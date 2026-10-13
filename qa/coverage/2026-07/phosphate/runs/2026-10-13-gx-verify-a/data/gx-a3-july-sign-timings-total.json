@@ -1,0 +1,202 @@
+{
+  "case": "31 July sign actions across original run and Delta 3",
+  "inputs": [
+    "data/july-sign-timings.json",
+    "data/gx-a3-sign-timings.json"
+  ],
+  "measurement": "Action wall time, not isolated server latency",
+  "summary": {
+    "count": 31,
+    "medianMs": 1111,
+    "maxMs": 1180,
+    "over10s": []
+  },
+  "perSign": [
+    {
+      "date": "2026-07-01",
+      "durationMs": 1173,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-02",
+      "durationMs": 1103,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-03",
+      "durationMs": 1120,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-04",
+      "durationMs": 1111,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-05",
+      "durationMs": 1101,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-06",
+      "durationMs": 1121,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-07",
+      "durationMs": 1102,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-08",
+      "durationMs": 1119,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-09",
+      "durationMs": 1091,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-10",
+      "durationMs": 1108,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-11",
+      "durationMs": 1099,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-12",
+      "durationMs": 1137,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-13",
+      "durationMs": 1157,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-14",
+      "durationMs": 1091,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-15",
+      "durationMs": 1180,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-16",
+      "durationMs": 1102,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-17",
+      "durationMs": 1159,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-18",
+      "durationMs": 1131,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-19",
+      "durationMs": 1113,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-20",
+      "durationMs": 1102,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-21",
+      "durationMs": 1096,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-22",
+      "durationMs": 1107,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-23",
+      "durationMs": 1143,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-24",
+      "durationMs": 1095,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-25",
+      "durationMs": 1102,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-26",
+      "durationMs": 1152,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-27",
+      "durationMs": 1167,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-28",
+      "durationMs": 1117,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-29",
+      "durationMs": 1099,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-30",
+      "durationMs": 1091,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-31",
+      "durationMs": 1168,
+      "httpStatus": 200,
+      "status": "PASS"
+    }
+  ]
+}

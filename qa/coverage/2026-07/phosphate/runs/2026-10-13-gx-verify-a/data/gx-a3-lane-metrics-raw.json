@@ -1,0 +1,33 @@
+{
+  "label": "/Users/montaser/projects/corex-customers/tajwal-qa-work/lanes-gx/qa-a3",
+  "models": "unavailable",
+  "wallMinutes": "unavailable",
+  "shellCommands": 22,
+  "failedCommands": 2,
+  "scriptReruns": 0,
+  "runScriptsCreated": 0,
+  "runScriptFilesInFolder": 3,
+  "runSqlFilesInFolder": 1,
+  "runScriptsEditedAfterCreate": 0,
+  "sharedActionFilesTouched": 0,
+  "sharedActionsUsed": 9,
+  "sharedActionNames": [
+    "a13.acceptInvitation",
+    "a18.inviteClientRepresentative",
+    "c1.approveSheet",
+    "c1.readClientSheets",
+    "t16.approve",
+    "t16.readInbox",
+    "t2.materialiseDailySheetFromT2",
+    "t2.readDailySheetReadiness",
+    "t2.signAndSend"
+  ],
+  "evidence": {
+    "screenshots": 0,
+    "traces": 0,
+    "dataFiles": 16,
+    "total": 16
+  },
+  "businessCases": 1,
+  "commandsPerCase": 22
+}

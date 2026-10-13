@@ -192,3 +192,12 @@ Harness overhead was high:64 recorded script reruns and numerous scenario wrappe
 | gx-qa-a2, native follow-up | luna/high routine reads; luna/max no-clock adjudication | unavailable; native telemetry not exported | 2 local (+0), includes unrun gated draft | 0 | 5 static; 4 actually used, discard draft unrun | 1 | Partial snapshot saved at22completed; full sheets snapshot blocked by reason-recording clarification and originalU171b private credential source. One date-join harness failure corrected; no business mutation or product defect filed. |
 
 Metrics command used external `lanes-gx/qa-a2`, prefix `gx-a2`, cases1. Raw tool event-derived zeros from a metadata-only native telemetry file are **not execution totals**; normalized unavailable fields and scope are retained in `data/gx-a2-lane-metrics.json` under the GX-A run. No sign actions executed; no median/max is invented. The read-only absence review identifies the existing policy-derived no-clock route; live post-discard verification remains pending.
+
+
+## GX lane A — Delta 3 sheets-ready fixture (13 Oct 2026)
+
+| Lane | Model | Wall / commands / failed | Run scripts (+SQL) | Selector calls | Shared actions | Cases | Outcome |
+|---|---|---|---|---|---|---|---|
+| gx-qa-a3, native follow-up | luna/high, routine reuse | unavailable; native telemetry not exported | 3 gx-a3 + reused gx-a2 disposition script (+1 SQL) | 0 | 13 executed; 9 gx-a3 static references | 1 | 14 discards,9 signs,18 internal approvals,9 C-1 approvals;31 completed instances; sheets snapshot saved; active U171a3 retained. Parent optional quoting precheck corrected (harness); no business nonpass. T-7 reason-input absence is product-observation, not blocker. |
+
+Sign action timing: Delta3 n=9 median1.143s/max1.180s/>10s0; fullJuly n=31 median1.111s/max1.180s/>10s0. Exact metric command uses external `lanes-gx/qa-a3`, prefix `gx-a3`, cases1; no result.json created. Raw event-derived zeros are not execution totals. Coverage and executed-action list: `qa/coverage/2026-07/phosphate/runs/2026-10-13-gx-verify-a/data/gx-a3-lane-metrics.json`. No shared-action/product source changes.

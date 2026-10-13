@@ -1,0 +1,24 @@
+{
+    "database": "tajwal_qa_gx_a_snap_sheets",
+    "readOnly": true,
+    "snapshotKind": "live_partial_manifest_only; not a sheets-ready database clone",
+    "sourceCounts": {
+        "punchPairs": 164,
+        "punchEvents": 347,
+        "attendanceRecords": 160,
+        "julyAttendanceRecords": 160
+    },
+    "migrationHead": "1280",
+    "julyDailySheets": {
+        "count": 31,
+        "byStatus": {
+            "supervisor_signed": 31
+        },
+        "completedInstances": 31,
+        "approvalInstancesByState": {
+            "completed": 31
+        }
+    },
+    "activeExternalAccounts": 3,
+    "activeLinkedExternalAccounts": 2
+}

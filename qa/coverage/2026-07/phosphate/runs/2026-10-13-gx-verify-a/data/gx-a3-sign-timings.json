@@ -1,0 +1,67 @@
+{
+  "case": "Delta 3 T-2 sign timing",
+  "database": "tajwal_qa_gx_a",
+  "actorAlias": "U-121",
+  "signTiming": {
+    "count": 9,
+    "medianMs": 1143,
+    "maxMs": 1180,
+    "over10s": [],
+    "perSign": [
+      {
+        "date": "2026-07-01",
+        "durationMs": 1173,
+        "httpStatus": 200,
+        "status": "PASS"
+      },
+      {
+        "date": "2026-07-10",
+        "durationMs": 1108,
+        "httpStatus": 200,
+        "status": "PASS"
+      },
+      {
+        "date": "2026-07-12",
+        "durationMs": 1137,
+        "httpStatus": 200,
+        "status": "PASS"
+      },
+      {
+        "date": "2026-07-15",
+        "durationMs": 1180,
+        "httpStatus": 200,
+        "status": "PASS"
+      },
+      {
+        "date": "2026-07-22",
+        "durationMs": 1107,
+        "httpStatus": 200,
+        "status": "PASS"
+      },
+      {
+        "date": "2026-07-23",
+        "durationMs": 1143,
+        "httpStatus": 200,
+        "status": "PASS"
+      },
+      {
+        "date": "2026-07-27",
+        "durationMs": 1167,
+        "httpStatus": 200,
+        "status": "PASS"
+      },
+      {
+        "date": "2026-07-28",
+        "durationMs": 1117,
+        "httpStatus": 200,
+        "status": "PASS"
+      },
+      {
+        "date": "2026-07-31",
+        "durationMs": 1168,
+        "httpStatus": 200,
+        "status": "PASS"
+      }
+    ]
+  }
+}
