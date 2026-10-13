@@ -27,7 +27,7 @@ import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import { currentTx, requireTx, withTransaction, type Tx } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { PeriodClosed } from '../index.js'
-import { releaseAdvanceRepaymentPostingsForRun } from '../advances/service.js'
+import { releaseProvisionalAdvancePostings } from '../advances/service.js'
 import {
   capturePayrollClassificationRefreshPairs,
   createClassificationRunnerPort,
@@ -874,27 +874,7 @@ export function createPayrollRunService() {
           // G-49 / PD-670: an empty failed successor may sit between the posting owner
           // and this recompute. Release all provisional owners, of any version kind,
           // stopping at a frozen payment boundary; historical slip lines stay intact.
-          {
-            const { rows: provisional } = await tx.query<{ id: string }>(
-              `SELECT r.id FROM payroll_run r
-                WHERE r.accounting_period_id IS NOT DISTINCT FROM $1
-                  AND r.pay_cycle_id IS NOT DISTINCT FROM $2
-                  AND r.id <> $3 AND NOT (r.version_kind = 'payment' AND r.frozen)
-                  AND r.status IN ('failed', 'halted', 'completed', 'frozen')
-                  AND NOT EXISTS (
-                    SELECT 1 FROM payroll_run boundary
-                     WHERE boundary.accounting_period_id IS NOT DISTINCT FROM r.accounting_period_id
-                       AND boundary.pay_cycle_id IS NOT DISTINCT FROM r.pay_cycle_id
-                       AND boundary.version_kind = 'payment' AND boundary.frozen
-                       AND (boundary.started_at, boundary.id) >= (r.started_at, r.id)
-                  )
-                ORDER BY r.started_at, r.id FOR UPDATE OF r`,
-              [scope.accountingPeriodId, scope.payCycleId, runId],
-            )
-            for (const owner of provisional) {
-              await releaseAdvanceRepaymentPostingsForRun(tx, owner.id, runId, scope.legalEntityId)
-            }
-          }
+          await releaseProvisionalAdvancePostings(tx, runId, scope.legalEntityId, 'start')
 
           inputs = await readPayrollInputs(runId, ctx)
           const contentHash = computeInputsHash(inputs)

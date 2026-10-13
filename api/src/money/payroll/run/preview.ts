@@ -25,7 +25,9 @@ export function createPayrollPreviewer(): PayrollPreviewer {
   return {
     async preview({ tx, accountingPeriodId, ruleSnapshotId, ruleSetVersion, by, realm }): Promise<PayrollPreviewResult> {
       const period = await tx.query<{ legal_entity_id: string; department_id: string | null }>(
-        `SELECT legal_entity_id, department_id FROM accounting_period WHERE id = $1`,
+        // Lock before INSERT's FK KEY SHARE; upgrading it in compute could deadlock
+        // with a start already waiting for this period. Same subject-first order.
+        `SELECT legal_entity_id, department_id FROM accounting_period WHERE id = $1 FOR UPDATE`,
         [accountingPeriodId],
       )
       const row = period.rows[0]

@@ -2,11 +2,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { writeFileSync } from 'node:fs'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
-import { seedAccountingPeriodFixture, seedAdvanceFixture, seedPayrollMonthFixture, seedPayrollRuleLayer } from '../../fixtures/p5/index.js'
+import { seedAccountingPeriodFixture, seedAdvanceFixture, seedPayCycleFixture, seedPayrollMonthFixture, seedPayrollRuleLayer } from '../../fixtures/p5/index.js'
 import { seedChainFixture } from '../../fixtures/p6/chains.js'
 import { seedDailySheetFixture } from '../../fixtures/p3/index.js'
 import { seedUser } from '../../fixtures/p0/index.js'
 import { allowedPermissions } from '../../authz/matrix.js'
+import * as payrollCompute from '../../../src/money/payroll/run/compute.js'
 
 describe('G-27 · shared subjects, sign and actual PostgreSQL deadlock victim', () => {
   let app: TestApp
@@ -52,18 +53,93 @@ describe('G-27 · shared subjects, sign and actual PostgreSQL deadlock victim', 
     expect(readiness.body.ready).toBe(true)
   })
 
-  it('concurrent payment versions reserve one advance instalment, with no double posting', async () => {
+  it.each([
+    ['concurrent', 'period'], ['concurrent', 'cycle'],
+    ['queued in order', 'period'], ['queued latest first', 'period'],
+  ] as const)('concurrent payment versions reserve one advance instalment, with no double posting (%s, %s)', async (order, kind) => {
     await seedPayrollRuleLayer()
     const month = await seedPayrollMonthFixture({ period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000' })
     const period = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: month.period })
+    const cycle = kind === 'cycle' ? await seedPayCycleFixture({
+      kind: 'free_date', periodStart: '2026-05-01', periodEnd: '2026-05-31',
+      endMode: 'planned_editable', status: 'open', declaredStandardDayHours: 8,
+      participants: [{ contractId: month.contract.id, personId: month.person.id, routing: 'direct', personalDailyRate: '40.0000' }],
+    }) : undefined
+    const subject = cycle ? { pay_cycle_id: cycle.id } : { accounting_period_id: period.id }
     const advance = await seedAdvanceFixture({ personId: month.person.id, requestedAmount: '100.0000', approvedAmount: '100.0000', status: 'disbursed', voucherNo: 'GX-CONCURRENT-PAYMENT', channel: 'cash', installments: [{ sequence: 1, duePeriod: month.period, amount: '100.0000' }] })
     const { agent } = await app.asStaff()
-    const replies = await Promise.all([1, 2, 3].map(n => agent.post('/api/payroll/runs').set('Idempotency-Key', `gx-payment-${n}`).send({ accounting_period_id: period.id, version_kind: 'payment' })))
+    // Hold the actual compute calls AFTER their start transactions commit. This forces
+    // the queued-successor gap and exercises real compute in both completion orders.
+    const compute = payrollCompute.computeRun
+    const gates = new Map<string, () => void>()
+    const finished = new Set<string>()
+    const held = order === 'concurrent' ? undefined : vi.spyOn(payrollCompute, 'computeRun').mockImplementation(async (...args) => {
+      await new Promise<void>(resolve => gates.set(args[0], resolve))
+      await compute(...args)
+      finished.add(args[0])
+    })
+    const requests = [1, 2, 3].map(n => agent.post('/api/payroll/runs').set('Idempotency-Key', `gx-payment-${n}`).send({ ...subject, version_kind: 'payment' }).then(r => r))
+    let replies
+    try {
+      if (held) {
+        await vi.waitFor(() => expect(gates.size).toBe(3), { timeout: 10_000 })
+        const { rows: queued } = await ownerPool().query('SELECT id FROM payroll_run ORDER BY sequence')
+        if (order === 'queued latest first') {
+          // started_at defaults to transaction-start now(), which can precede a
+          // different transaction that wins the subject lock and an earlier slot.
+          // Pin that inversion so a late job must respect the version sequence.
+          await ownerPool().query(`UPDATE payroll_run SET started_at =
+            (SELECT started_at + interval '1 millisecond' FROM payroll_run WHERE sequence=3)
+            WHERE sequence=2`)
+          queued.reverse()
+        }
+        for (const run of queued) {
+          gates.get(run.id)!()
+          await vi.waitFor(() => expect(finished.has(run.id)).toBe(true), { timeout: 10_000 })
+        }
+      }
+      replies = await Promise.all(requests)
+    } finally {
+      for (const release of gates.values()) release()
+      held?.mockRestore()
+    }
     expect(replies.map(r => r.status), replies.map(r => r.text).join('\n')).toEqual([201, 201, 201])
     const { rows: postings } = await ownerPool().query(`SELECT ai.sequence,l.exact_amount::numeric(18,4)::text AS amount FROM advance_installment ai JOIN payslip_line l ON l.id=ai.posted_payslip_line_id WHERE ai.advance_id=$1`, [advance.id])
     expect(postings).toEqual([{ sequence: 1, amount: '100.0000' }])
+    const { rows: owners } = await ownerPool().query(`SELECT r.sequence, d.status,
+      d.payroll_run_id = r.id AS ledger_matches, d.payslip_line_id = l.id AS line_matches
+      FROM advance_installment ai JOIN payslip_line l ON l.id=ai.posted_payslip_line_id
+      JOIN payslip p ON p.id=l.payslip_id JOIN payroll_run r ON r.id=p.payroll_run_id
+      JOIN person_month_deduction d ON d.person_id=p.person_id AND d.year_month=p.period_ref
+        AND d.line_type='advance_repayment' AND d.legal_entity_id=p.legal_entity_id
+      WHERE ai.advance_id=$1`, [advance.id])
+    const { rows: versions } = await ownerPool().query('SELECT sequence, started_at, id FROM payroll_run ORDER BY sequence')
+    expect(owners, JSON.stringify(versions)).toEqual([{ sequence: 3, status: 'posted', ledger_matches: true, line_matches: true }])
+    expect((await ownerPool().query('SELECT sequence, status FROM payroll_run ORDER BY sequence')).rows)
+      .toEqual([1, 2, 3].map(sequence => ({ sequence, status: 'completed' })))
     const { rows: duplicates } = await ownerPool().query(`SELECT payroll_run_id,employment_contract_id,period_ref,count(*) FROM payslip GROUP BY 1,2,3 HAVING count(*)>1`)
     expect(duplicates).toEqual([])
+  })
+
+  it('start releases every cross-kind provisional owner regardless of transaction timestamp order', async () => {
+    await seedPayrollRuleLayer()
+    const month = await seedPayrollMonthFixture({ period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000' })
+    const period = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: month.period })
+    const advance = await seedAdvanceFixture({ personId: month.person.id, requestedAmount: '100.0000', approvedAmount: '100.0000', status: 'disbursed', voucherNo: 'GX-CROSS-KIND-ORDER', channel: 'cash', installments: [{ sequence: 1, duePeriod: month.period, amount: '100.0000' }] })
+    const { agent } = await app.asStaff()
+    const audit = await agent.post('/api/payroll/runs').set('Idempotency-Key', 'gx-cross-kind-audit').send({ accounting_period_id: period.id, version_kind: 'audit' })
+    expect(audit.status, audit.text).toBe(201)
+    // Pin the ordering skew while retaining a real provisional posting and no
+    // frozen PAYMENT boundary. G-49 start must release ALL prior owners in scope.
+    await ownerPool().query("UPDATE payroll_run SET started_at=now()+interval '1 minute' WHERE id=$1", [audit.body.run_id])
+    const payment = await agent.post('/api/payroll/runs').set('Idempotency-Key', 'gx-cross-kind-payment').send({ accounting_period_id: period.id, version_kind: 'payment' })
+    expect(payment.status, payment.text).toBe(201)
+    const { rows: postings } = await ownerPool().query(`SELECT p.payroll_run_id,l.exact_amount::numeric(18,4)::text AS amount
+      FROM advance_installment ai JOIN payslip_line l ON l.id=ai.posted_payslip_line_id
+      JOIN payslip p ON p.id=l.payslip_id WHERE ai.advance_id=$1`, [advance.id])
+    expect(postings).toEqual([{ payroll_run_id: payment.body.run_id, amount: '100.0000' }])
+    expect((await ownerPool().query(`SELECT count(*)::int AS n FROM payslip_line l JOIN payslip p ON p.id=l.payslip_id
+      WHERE p.payroll_run_id=$1 AND l.line_type='advance_repayment'`, [audit.body.run_id])).rows[0].n).toBe(1)
   })
 
   // This is fault injection, not a reproduction of F-06's unknown opposing worker.

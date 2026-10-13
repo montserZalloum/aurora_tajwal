@@ -137,6 +137,52 @@ export async function releaseAdvanceRepaymentPostingsForRun(
   )
 }
 
+/**
+ * G-49: reclaim every older provisional owner after the last frozen PAYMENT boundary.
+ * Called under the subject lock both at start and at compute: an older queued run can
+ * finish between those transactions. Start releases all existing owners in scope;
+ * compute never reclaims a newer version during a late job.
+ */
+export async function releaseProvisionalAdvancePostings(
+  tx: Pick<Tx, 'query'>,
+  successorRunId: string,
+  legalEntityId: string,
+  phase: 'start' | 'compute',
+): Promise<void> {
+  const { rows: provisional } = await tx.query<{ id: string }>(
+    `SELECT r.id FROM payroll_run r
+      JOIN payroll_run successor ON successor.id = $1
+       AND r.accounting_period_id IS NOT DISTINCT FROM successor.accounting_period_id
+       AND r.pay_cycle_id IS NOT DISTINCT FROM successor.pay_cycle_id
+      WHERE r.legal_entity_id = $2
+        AND r.id <> successor.id
+        AND (
+          $3 = 'start'
+          OR (r.version_kind = successor.version_kind AND r.sequence < successor.sequence)
+          OR (r.version_kind <> successor.version_kind
+              AND (r.started_at, r.id) < (successor.started_at, successor.id))
+        )
+        AND NOT (r.version_kind = 'payment' AND r.frozen)
+        AND r.status IN ('failed', 'halted', 'completed', 'frozen')
+        AND NOT EXISTS (
+          SELECT 1 FROM payroll_run boundary
+           WHERE boundary.accounting_period_id IS NOT DISTINCT FROM r.accounting_period_id
+             AND boundary.pay_cycle_id IS NOT DISTINCT FROM r.pay_cycle_id
+             AND boundary.version_kind = 'payment' AND boundary.frozen
+             AND (
+               (r.version_kind = 'payment' AND boundary.sequence >= r.sequence)
+               OR (r.version_kind <> 'payment'
+                   AND (boundary.started_at, boundary.id) >= (r.started_at, r.id))
+             )
+        )
+      ORDER BY r.started_at, r.id FOR UPDATE OF r`,
+    [successorRunId, legalEntityId, phase],
+  )
+  for (const owner of provisional) {
+    await releaseAdvanceRepaymentPostingsForRun(tx, owner.id, successorRunId, legalEntityId)
+  }
+}
+
 export function createAdvanceService(): AdvanceService {
   return {
     async openWindow(input: CreateAdvanceWindowInput, ctx: WriteContext): Promise<{ id: string }> {

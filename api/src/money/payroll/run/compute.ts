@@ -1,5 +1,6 @@
 import { refreshMeasuredQueueEvidence } from '../../../operations/attendance/queues/evidence.js'
 import { ulid } from 'ulid'
+import { releaseProvisionalAdvancePostings } from '../advances/service.js'
 import {
   AmbiguousRuleResolution,
   ContinuityViolation,
@@ -1609,6 +1610,22 @@ export async function runComputeInline(
   ctx: WriteContext & { legalEntityId?: string },
   prefetched?: PayrollInputs[],
 ): Promise<void> {
+  // Start and component adjustments lock the subject before any run/slip. A compute
+  // holding its run first would deadlock with start: start waits for that run while
+  // compute's FK checks wait for KEY SHARE on the subject held FOR UPDATE by start.
+  // Read only the immutable subject IDs, lock the subject, then re-read/lock the run.
+  const { rows: subjects } = await tx.query<{
+    accounting_period_id: string | null
+    pay_cycle_id: string | null
+  }>('SELECT accounting_period_id, pay_cycle_id FROM payroll_run WHERE id = $1', [runId])
+  const subject = subjects[0]
+  if (!subject) throw new Error(`computeRun: no payroll_run ${runId}`)
+  if (subject.pay_cycle_id) {
+    await tx.query('SELECT id FROM pay_cycle WHERE id = $1 FOR UPDATE', [subject.pay_cycle_id])
+  }
+  if (subject.accounting_period_id) {
+    await tx.query('SELECT id FROM accounting_period WHERE id = $1 FOR UPDATE', [subject.accounting_period_id])
+  }
   const run = await tx.query<{
     legal_entity_id: string
     status: string
@@ -1630,6 +1647,7 @@ export async function runComputeInline(
     // (runbook 1), so the old row is never recomputed in place.
     if (row.status === 'completed' || row.status === 'halted' || row.status === 'frozen') return
     const legalEntityId = row.legal_entity_id
+    await releaseProvisionalAdvancePostings(tx, runId, legalEntityId, 'compute')
     await ensureActor(tx, ctx.actorId, ctx.realm)
     await tx.query(`UPDATE payroll_run SET status = 'running' WHERE id = $1`, [runId])
 
