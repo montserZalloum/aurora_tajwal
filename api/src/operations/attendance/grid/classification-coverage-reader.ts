@@ -22,6 +22,7 @@ type CoverageRow = {
   missing: number
   stale: number
   halted: number
+  client_final_preserved: number
 }
 
 type CoverageMetadataRow = {
@@ -42,7 +43,7 @@ function iso(value: Date | string | null): string | null {
 }
 
 function emptyCounts(employment_contract_id = ''): CoverageRow {
-  return { employment_contract_id, records: 0, classified: 0, missing: 0, stale: 0, halted: 0 }
+  return { employment_contract_id, records: 0, classified: 0, missing: 0, stale: 0, halted: 0, client_final_preserved: 0 }
 }
 
 function failureMessage(code: string | null): string {
@@ -82,7 +83,7 @@ export async function readAttendanceClassificationCoverage(input: {
   const pool = appPool()
   const [countsResult, metadataResult, periodStateResult] = await Promise.all([
     pool.query<CoverageRow>(
-      `SELECT employment_contract_id, records, classified, missing, stale, halted
+      `SELECT employment_contract_id, records, classified, missing, stale, halted, client_final_preserved
          FROM classification_coverage($1::text[], $2::date, $3::date)`,
       [contractIds, input.from, input.to],
     ),
@@ -136,6 +137,7 @@ export async function readAttendanceClassificationCoverage(input: {
       missing: counts.missing,
       stale: counts.stale,
       halted: counts.halted,
+      client_final_preserved: counts.client_final_preserved,
       in_flight: metadata?.in_flight ?? null,
       in_flight_error: metadata?.in_flight === 'failed' ? metadata.in_flight_error : null,
       last_run_at: iso(metadata?.last_run_at ?? null),
@@ -161,6 +163,7 @@ export async function readAttendanceClassificationCoverage(input: {
       missing: total.missing + row.missing,
       stale: total.stale + row.stale,
       halted: total.halted + row.halted,
+      client_final_preserved: total.client_final_preserved + (row.client_final_preserved ?? 0),
     }),
     emptyCounts(),
   )

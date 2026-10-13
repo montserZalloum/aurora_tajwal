@@ -26,6 +26,7 @@ type CoverageRow = {
   missing: number
   stale: number
   halted: number
+  client_final_preserved: number
 }
 
 type CoverageMetadataRow = {
@@ -76,6 +77,7 @@ function toCoverage(row: CoverageRow, metadata?: CoverageMetadataRow): Classific
     missing: row.missing,
     stale: row.stale,
     halted: row.halted,
+    client_final_preserved: row.client_final_preserved,
     in_flight: metadata?.in_flight ?? null,
     in_flight_error: metadata?.in_flight === 'failed' ? metadata.in_flight_error : null,
     last_run_at: iso(metadata?.last_run_at ?? null),
@@ -108,13 +110,14 @@ export async function readClassificationCoverage(input: {
       missing: 0,
       stale: 0,
       halted: 0,
+      client_final_preserved: 0,
     }
     return { coverage: toCoverage(empty), contracts: [] }
   }
 
   const db = queryable()
   const { rows } = await db.query<CoverageRow>(
-    `SELECT employment_contract_id, records, classified, missing, stale, halted
+    `SELECT employment_contract_id, records, classified, missing, stale, halted, client_final_preserved
        FROM classification_coverage($1::text[], $2::date, $3::date)`,
     [contractIds, input.from, input.to],
   )
@@ -263,6 +266,7 @@ export async function readClassificationCoverage(input: {
       missing: 0,
       stale: 0,
       halted: 0,
+      client_final_preserved: 0,
     }
     return { employment_contract_id: contractId, ...toCoverage(row, metadataByContract.get(contractId)) }
   })
@@ -274,8 +278,9 @@ export async function readClassificationCoverage(input: {
       missing: total.missing + contract.missing,
       stale: total.stale + contract.stale,
       halted: total.halted + contract.halted,
+      client_final_preserved: total.client_final_preserved + (contract.client_final_preserved ?? 0),
     }),
-    { employment_contract_id: '', records: 0, classified: 0, missing: 0, stale: 0, halted: 0 },
+    { employment_contract_id: '', records: 0, classified: 0, missing: 0, stale: 0, halted: 0, client_final_preserved: 0 },
   )
   const aggregateLastRun = contracts
     .map((contract) => contract.last_run_at)
