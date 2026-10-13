@@ -1,0 +1,25 @@
+{
+  "case": "G23 original closed-history invariant",
+  "result": "PASS",
+  "class": "none",
+  "start": {
+    "database": "tajwal_qa_gx_b2_snap_start",
+    "capturedAt": "2026-10-13T16:16:10.136348+00:00",
+    "resolvedItems": 174,
+    "resolvedOvertimeItems": 123,
+    "evidenceDigest": "e016dcc0ce6a949b2ce64dc5b466ee89"
+  },
+  "afterAcceptance": {
+    "database": "tajwal_qa_gx_b2",
+    "capturedAt": "2026-10-13T16:16:10.196077+00:00",
+    "resolvedItems": 174,
+    "resolvedOvertimeItems": 123,
+    "evidenceDigest": "e016dcc0ce6a949b2ce64dc5b466ee89"
+  },
+  "checks": {
+    "nonVacuousHistory": true,
+    "sameCount": true,
+    "sameClosedEvidenceDigest": true
+  },
+  "privacy": "counts and digests only; no raw item/actor IDs"
+}

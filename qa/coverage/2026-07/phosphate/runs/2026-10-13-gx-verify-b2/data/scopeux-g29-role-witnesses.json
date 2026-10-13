@@ -1,0 +1,174 @@
+{
+  "case": "G-29 QA persona scope and read witnesses",
+  "database": "tajwal_qa_gx_b2",
+  "conventionGate": "PASS: active Phosphate rule set is verified effective 2026-07-01 before any P-2 action",
+  "sameEntityPerson": {
+    "alias": "E18",
+    "resolvedPrivately": true,
+    "knownDifferentDepartment": true
+  },
+  "personas": {
+    "QA-B2-HR": {
+      "auth": {
+        "httpStatus": 200,
+        "roles": [
+          "hr"
+        ],
+        "permissionFlags": {
+          "t2Manage": false,
+          "t6PunchManage": false,
+          "e2Read": true,
+          "p2RunRead": false
+        },
+        "scopeKinds": [
+          "legal_entity"
+        ],
+        "exactDepartmentScope": false,
+        "exactEntityScope": true
+      },
+      "e2Inside": {
+        "action": "readPersonFile",
+        "httpStatus": 200,
+        "profileVisible": true,
+        "safeSectionCount": 5
+      },
+      "t2Inside": {
+        "apiGrid": {
+          "httpStatus": 200,
+          "groupCount": 2,
+          "contractRowCount": 2,
+          "selectedDateCellCount": 2
+        },
+        "ui": {
+          "screenRootVisible": true,
+          "lockedTextVisible": true,
+          "disposition": "locked-by-screen-permission",
+          "controls": {
+            "date": 0,
+            "site": 0,
+            "department": 0
+          },
+          "screenshot": "screenshots/scopeux-g29-hr-t2-locked.png",
+          "sourceGate": "app/src/nav/screens.ts:126; app/src/shell/ScreenGate.tsx"
+        },
+        "interpretation": "The API read is in scope and succeeds; the interactive screen is locked because standard HR lacks attendance.attendance_record.manage. See scopeux-g29-hr-t2-lock-proof.json for the focused witness."
+      },
+      "t2SameEntityOtherDepartment": {
+        "outcome": "not-proven",
+        "interpretation": "Same-entity other-department visibility remains an owner question; the screen-locked T-2 attempt was not a valid data-scope refusal witness."
+      }
+    },
+    "QA-B2-PAYROLL": {
+      "auth": {
+        "httpStatus": 200,
+        "roles": [
+          "payroll_accountant"
+        ],
+        "permissionFlags": {
+          "t2Manage": false,
+          "t6PunchManage": false,
+          "e2Read": true,
+          "p2RunRead": true
+        },
+        "scopeKinds": [
+          "legal_entity"
+        ],
+        "exactDepartmentScope": false,
+        "exactEntityScope": true
+      },
+      "p2Inside": {
+        "action": "readRuns",
+        "readCompleted": true,
+        "runCount": 0,
+        "hasRunData": false
+      }
+    },
+    "QA-B2-SUPERVISOR": {
+      "auth": {
+        "httpStatus": 200,
+        "roles": [
+          "site_supervisor"
+        ],
+        "permissionFlags": {
+          "t2Manage": true,
+          "t6PunchManage": true,
+          "e2Read": true,
+          "p2RunRead": false
+        },
+        "scopeKinds": [
+          "department",
+          "legal_entity"
+        ],
+        "exactDepartmentScope": true,
+        "exactEntityScope": true
+      },
+      "t2Inside": {
+        "readCompleted": true,
+        "visibleRowCount": 2
+      },
+      "t2SameEntityOtherDepartment": {
+        "disposition": "harness:SELECTOR_NOT_FOUND",
+        "interpretation": "same-entity operation; this is not a different-entity witness"
+      }
+    },
+    "QA-B2-HR-SUPERVISOR": {
+      "auth": {
+        "httpStatus": 200,
+        "roles": [
+          "hr",
+          "site_supervisor"
+        ],
+        "permissionFlags": {
+          "t2Manage": true,
+          "t6PunchManage": true,
+          "e2Read": true,
+          "p2RunRead": false
+        },
+        "scopeKinds": [
+          "department",
+          "legal_entity"
+        ],
+        "exactDepartmentScope": true,
+        "exactEntityScope": true
+      },
+      "t2Inside": {
+        "readCompleted": true,
+        "visibleRowCount": 2
+      }
+    },
+    "QA-B2-DEPARTMENT-HEAD": {
+      "auth": {
+        "httpStatus": 200,
+        "roles": [
+          "department_head"
+        ],
+        "permissionFlags": {
+          "t2Manage": true,
+          "t6PunchManage": false,
+          "e2Read": true,
+          "p2RunRead": false
+        },
+        "scopeKinds": [
+          "department"
+        ],
+        "exactDepartmentScope": true,
+        "exactEntityScope": false
+      },
+      "approvalRoleReadback": true
+    }
+  },
+  "outsideEntity": {
+    "differentLegalEntityWitness": "BLOCKED: environment/setup; only one legal entity exists and no product-owned legal-entity creation route is available",
+    "affectedSurfaces": [
+      "T-2/E-2 for HR",
+      "P-2 for payroll"
+    ]
+  },
+  "privacy": {
+    "rawPersonId": false,
+    "nationalId": false,
+    "authScopeRef": false,
+    "profileValues": false,
+    "payrollRows": false
+  }
+}

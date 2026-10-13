@@ -1,0 +1,106 @@
+{
+  "scenario": "G23",
+  "label": "DERIVED",
+  "database": "tajwal_qa_gx_b2",
+  "actor": "project_manager",
+  "period": "2026-07",
+  "classification": "pass",
+  "result": "pass",
+  "paySourceOracle": "The T-4 read action completed, but this witness had no usable numeric T-4 totals; SQL attendance/day-classification values prove the measurement. roster_mismatch actual_seconds is compared with the attendance payable-seconds aggregate. T-7 queue evidence is reviewer context and is never a payroll input.",
+  "originalResolvedHistoryProof": {
+    "artifact": "data/gx-b2-g23-original-closed-history.json",
+    "result": "PASS",
+    "resolvedItems": 174,
+    "resolvedOvertimeItems": 123,
+    "sameClosedEvidenceDigest": true,
+    "evidenceDigest": "e016dcc0ce6a949b2ce64dc5b466ee89"
+  },
+  "baselineCounts": {
+    "openJulyRosterMismatch": 11,
+    "openJulyUnauthorisedOvertime": 0
+  },
+  "selected": [
+    {
+      "alias": "QA-D01",
+      "date": "2026-07-07",
+      "queueKinds": [
+        "roster_mismatch"
+      ],
+      "control": "T-2 out-of-roster acceptance"
+    }
+  ],
+  "queueKindsPresent": [
+    "roster_mismatch"
+  ],
+  "queueKindCoverage": [
+    {
+      "kind": "roster_mismatch",
+      "openItemsForAllowedAliases": 6,
+      "sourceBackedCandidateAvailable": true,
+      "selected": true
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "openItemsForAllowedAliases": 0,
+      "sourceBackedCandidateAvailable": false,
+      "selected": false
+    }
+  ],
+  "positiveWitness": {
+    "alias": "QA-D01",
+    "date": "2026-07-07",
+    "actor": "project_manager",
+    "acceptanceHttpStatus": 200,
+    "sameQueueItemReadAfter": true,
+    "before": {
+      "queueStatus": "open",
+      "queueMeasurement": 0,
+      "monthAttendancePayableSeconds": 0,
+      "monthDayClassificationActualSeconds": 0,
+      "targetDeviceSeconds": 22560,
+      "targetPayableSeconds": 0,
+      "targetOutOfRoster": true,
+      "targetOutOfRosterAccepted": false,
+      "targetPunchEventCount": 2,
+      "targetPunchEventDigest": "ffbf211eea3ed7f8c5eea5e1fdeb9b00",
+      "resolvedOvertimeCount": 0,
+      "resolvedOvertimeEvidenceDigest": "d41d8cd98f00b204e9800998ecf8427e",
+      "t4Metrics": null,
+      "t4NumericMetricsAvailable": false,
+      "screenshotCaptured": true
+    },
+    "after": {
+      "queueStatus": "open",
+      "sameItemListed": true,
+      "queueMeasurement": 22560,
+      "queueEvidenceDelta": 22560,
+      "monthAttendancePayableSeconds": 22560,
+      "monthAttendancePayableDelta": 22560,
+      "monthDayClassificationActualSeconds": 22560,
+      "targetDeviceSeconds": 22560,
+      "targetPayableSeconds": 22560,
+      "targetOutOfRoster": true,
+      "targetOutOfRosterAccepted": true,
+      "targetPunchEventCount": 2,
+      "targetPunchEventDigest": "ffbf211eea3ed7f8c5eea5e1fdeb9b00",
+      "resolvedOvertimeCount": 0,
+      "resolvedOvertimeEvidenceDigest": "d41d8cd98f00b204e9800998ecf8427e",
+      "t4Metrics": null,
+      "t4NumericMetricsAvailable": false,
+      "screenshotCaptured": true
+    },
+    "checks": {
+      "t2Accepted": true,
+      "acceptanceStoredOnOutOfRosterRow": true,
+      "attendancePayableIncreasedToSourceDuration": true,
+      "sameOpenQueueItemListed": true,
+      "queueEvidenceMatchesAttendancePayable": true,
+      "queueEvidenceUpdated": true,
+      "monthlyRosterMismatchRemainsOpen": true,
+      "sourcePunchEventsUnchanged": true,
+      "resolvedOvertimeEvidenceUnchanged": true,
+      "t4ActionCompleted": true
+    }
+  },
+  "reason": "The same open monthly roster mismatch refreshed from attendance payable seconds after derived T-2 acceptance; no July unauthorized-overtime item was present; raw punch events and resolved overtime evidence remained unchanged."
+}

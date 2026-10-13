@@ -133,6 +133,126 @@ describe('G-29 QA persona seed uses production authorization', () => {
     expect((await ownerPool().query('SELECT count(*)::int AS n FROM role_permission')).rows).toEqual(permissions.rows)
   })
 
+  it('keeps the composite department-only by default and explicitly opts into entity scope for dual-access QA', async () => {
+    await catalog()
+    const org = await seedOrgFixture({ n: 1 })
+    const otherDepartment = await seedRoutingWorld(app, ['2026-09-10'], { n: 2 })
+    expect(otherDepartment.org.legalEntityId).toBe(org.legalEntityId)
+    expect(otherDepartment.org.openDepartmentId).not.toBe(org.openDepartmentId)
+    const prefix = 'QA-G29-COMPOSITE'
+
+    await expect(seedQaUsers({ ...qaOrg(org), prefix: 'QA-G29-INVALID', compositeEntityScope: true }))
+      .rejects.toThrow('requires the hr_site_supervisor composite persona')
+
+    const ids = await seedQaUsers({ ...qaOrg(org), prefix, compositePersonas: ['hr_site_supervisor', 'department_head'] })
+
+    expect(Object.keys(ids).sort()).toEqual(['client', 'department_head', 'hr', 'hr_supervisor', 'payroll', 'supervisor'])
+    const compositeId = ids.hr_supervisor!
+    const headId = ids.department_head!
+    const auth = await (await app.as(compositeId)).get('/api/auth/me')
+    expect(auth.status, auth.text).toBe(200)
+    expect([...auth.body.roles].sort()).toEqual(['hr', 'site_supervisor'])
+    expect(auth.body.permissions).toContain('attendance.attendance_record.manage')
+    expect(auth.body.permissions).toContain('attendance.punch.manage')
+    expect(auth.body.permissions).not.toContain('iam.users.grant_role')
+    const entityOnlyHrRead = await (await app.as(ids.hr!)).get(`/api/persons/${otherDepartment.person.id}`)
+    expect(entityOnlyHrRead.status, entityOnlyHrRead.text).toBe(200)
+    const strictCrossDepartmentRead = await (await app.as(compositeId)).get(`/api/persons/${otherDepartment.person.id}`)
+    expect([403, 404], strictCrossDepartmentRead.text).toContain(strictCrossDepartmentRead.status)
+
+    const roles = await ownerPool().query<{ code: string }>(
+      `SELECT r.code FROM user_role ur JOIN role r ON r.id=ur.role_id
+       WHERE ur.user_account_id=$1 AND ur.withdrawn_at IS NULL ORDER BY r.code`, [compositeId],
+    )
+    expect(roles.rows).toEqual([{ code: 'hr' }, { code: 'site_supervisor' }])
+    const scopes = await ownerPool().query<{ scope_kind: string; scope_ref: string }>(
+      'SELECT scope_kind,scope_ref FROM data_scope WHERE user_account_id=$1 AND withdrawn_at IS NULL ORDER BY scope_kind', [compositeId],
+    )
+    expect(scopes.rows).toEqual([{ scope_kind: 'department', scope_ref: org.openDepartmentId }])
+
+    const entityScopedIds = await seedQaUsers({
+      ...qaOrg(org), prefix,
+      compositePersonas: ['hr_site_supervisor', 'department_head'],
+      compositeEntityScope: true,
+    })
+    expect(entityScopedIds).toEqual(ids)
+    const entityScopedAuth = await (await app.as(compositeId)).get('/api/auth/me')
+    expect(entityScopedAuth.status, entityScopedAuth.text).toBe(200)
+    expect(entityScopedAuth.body.scopes).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'legal_entity', ref: org.legalEntityId }),
+      expect.objectContaining({ kind: 'department', ref: org.openDepartmentId }),
+    ]))
+    const entityScopeRows = await ownerPool().query<{ scope_kind: string; scope_ref: string }>(
+      'SELECT scope_kind,scope_ref FROM data_scope WHERE user_account_id=$1 AND withdrawn_at IS NULL ORDER BY scope_kind', [compositeId],
+    )
+    expect(entityScopeRows.rows).toEqual([
+      { scope_kind: 'department', scope_ref: org.openDepartmentId },
+      { scope_kind: 'legal_entity', scope_ref: org.legalEntityId },
+    ])
+    const crossDepartmentRead = await (await app.as(compositeId)).get(`/api/persons/${otherDepartment.person.id}`)
+    // Person reads intersect the entity bound with contract-level grants. The
+    // entity scope does not erase this composite's department-level person filter.
+    expect([403, 404], crossDepartmentRead.text).toContain(crossDepartmentRead.status)
+
+    // Generic approval authorization accepts any matching scope dimension. This
+    // demonstrates that the opt-in entity grant also reaches an in-entity station
+    // outside the selected department; it is not a read-only grant.
+    const crossDepartmentSign = await (await app.as(compositeId))
+      .post(`/api/daily-sheets/${otherDepartment.sheets[0]!.id}/sign`)
+      .send({ signed_by: null, note: null, route: [otherDepartment.final.id] })
+    expect(crossDepartmentSign.status, crossDepartmentSign.text).toBe(200)
+    expect(crossDepartmentSign.body.supervisor_signed_by).toBe(compositeId)
+
+    const optInHeadScopes = await ownerPool().query<{ scope_kind: string; scope_ref: string }>(
+      'SELECT scope_kind,scope_ref FROM data_scope WHERE user_account_id=$1 AND withdrawn_at IS NULL ORDER BY scope_kind', [headId],
+    )
+    expect(optInHeadScopes.rows).toEqual([{ scope_kind: 'department', scope_ref: org.openDepartmentId }])
+    const headAuth = await (await app.as(headId)).get('/api/auth/me')
+    expect(headAuth.status, headAuth.text).toBe(200)
+    expect(headAuth.body.roles).toEqual(['department_head'])
+    expect(headAuth.body.permissions).toContain('attendance.attendance_record.manage')
+    expect(headAuth.body.permissions).toContain('workflow.approval.act')
+    expect(headAuth.body.permissions).not.toContain('iam.users.grant_role')
+    const headRoles = await ownerPool().query<{ code: string }>(
+      `SELECT r.code FROM user_role ur JOIN role r ON r.id=ur.role_id
+       WHERE ur.user_account_id=$1 AND ur.withdrawn_at IS NULL ORDER BY r.code`, [headId],
+    )
+    expect(headRoles.rows).toEqual([{ code: 'department_head' }])
+    const headScopes = await ownerPool().query<{ scope_kind: string; scope_ref: string }>(
+      'SELECT scope_kind,scope_ref FROM data_scope WHERE user_account_id=$1 AND withdrawn_at IS NULL ORDER BY scope_kind', [headId],
+    )
+    expect(headScopes.rows).toEqual([
+      { scope_kind: 'department', scope_ref: org.openDepartmentId },
+    ])
+
+    const defaults = await seedQaUsers({ ...qaOrg(org), prefix })
+    expect(defaults).toEqual({ hr: ids.hr, payroll: ids.payroll, supervisor: ids.supervisor, client: ids.client })
+    const retired = await ownerPool().query<{ status: string; deactivation_reason: string }>(
+      'SELECT status,deactivation_reason FROM user_account WHERE id = ANY($1::text[]) ORDER BY id', [[compositeId, headId]],
+    )
+    expect(retired.rows).toHaveLength(2)
+    expect(retired.rows.every((row) => row.status === 'deactivated' && row.deactivation_reason === 'Optional QA composite persona omitted from seed manifest')).toBe(true)
+    for (const accountId of [compositeId, headId]) {
+      expect((await ownerPool().query('SELECT id FROM user_role WHERE user_account_id=$1 AND withdrawn_at IS NULL', [accountId])).rows).toEqual([])
+      expect((await ownerPool().query('SELECT id FROM data_scope WHERE user_account_id=$1 AND withdrawn_at IS NULL', [accountId])).rows).toEqual([])
+      expect((await ownerPool().query('SELECT id FROM session WHERE user_account_id=$1 AND revoked_at IS NULL', [accountId])).rows).toEqual([])
+    }
+
+    const restored = await seedQaUsers({ ...qaOrg(org), prefix, compositePersonas: ['hr_site_supervisor', 'department_head'] })
+    expect(restored.hr_supervisor).toBe(compositeId)
+    expect(restored.department_head).toBe(headId)
+    const active = await ownerPool().query<{ status: string; deactivated_at: string | null; deactivation_reason: string | null }>(
+      'SELECT status,deactivated_at,deactivation_reason FROM user_account WHERE id=$1', [compositeId],
+    )
+    expect(active.rows).toEqual([{ status: 'active', deactivated_at: null, deactivation_reason: null }])
+    expect((await ownerPool().query('SELECT id FROM user_role WHERE user_account_id=$1 AND withdrawn_at IS NULL', [compositeId])).rows).toHaveLength(2)
+    expect((await ownerPool().query('SELECT id FROM user_role WHERE user_account_id=$1 AND withdrawn_at IS NULL', [headId])).rows).toHaveLength(1)
+    const restoredScopes = await ownerPool().query<{ scope_kind: string; scope_ref: string }>(
+      'SELECT scope_kind,scope_ref FROM data_scope WHERE user_account_id=$1 AND withdrawn_at IS NULL ORDER BY scope_kind', [compositeId],
+    )
+    expect(restoredScopes.rows).toEqual([{ scope_kind: 'department', scope_ref: org.openDepartmentId }])
+  })
+
   it('refuses mismatched DB guards and mixed organization IDs before any writes', async () => {
     await catalog()
     const first = await seedOrgFixture({ n: 1 })

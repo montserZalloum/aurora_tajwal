@@ -1,0 +1,27 @@
+{
+  "database": "tajwal_qa_gx_b2_noholder",
+  "scenario": "G24-4 completed-client readback recovery",
+  "classification": "none",
+  "result": "pass",
+  "reads": {
+    "beforeHistory": {
+      "rowCount": 1,
+      "targetVisible": true,
+      "completedVisible": true,
+      "approveControl": false,
+      "returnControl": false
+    },
+    "completedInPlace": {
+      "completedVisible": true,
+      "sameDocument": true
+    },
+    "historyEntryCount": 4,
+    "afterHistory": {
+      "rowCount": 1,
+      "targetVisible": true,
+      "completedVisible": true,
+      "approveControl": false,
+      "returnControl": false
+    }
+  }
+}

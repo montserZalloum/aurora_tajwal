@@ -1,7 +1,7 @@
 import type { Locator } from 'playwright-core'
 import { clickAndWaitForApi } from '../act.js'
 import { HarnessError, ProductError } from '../errors.js'
-import { chooseApprovalRoute, chooseWorkflowReason, onScreen } from './_ui.js'
+import { chooseApprovalRoute, chooseWorkflowReason, onScreen, withEvidence } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
 
 export type ClientSheetPeriod = { date: string; month?: never; department?: string; departmentId?: string } | { month: string; date?: never; department?: string; departmentId?: string }
@@ -93,6 +93,39 @@ export async function readClientSheets(page: ActionPage, input: ClientSheetPerio
   }, target.params)
 }
 
+/** Probe whether the current external client can read a different client's department.
+ * The action intentionally returns only status and aggregate counts: caller-supplied
+ * department IDs and any response rows are never copied into evidence. */
+export async function probeCrossClientReadScope(page: ActionPage, input: { date: string; foreignDepartmentId: string }, opts: ActionOptions = {}) {
+  const target = view({ date: input.date })
+  if (!/^[A-Za-z0-9_-]{20,32}$/.test(input.foreignDepartmentId)) {
+    throw new HarnessError('CONFIGURATION', 'C-1 cross-client scope probe needs a department ID-shaped fixture key.')
+  }
+  return onScreen(page, 'C-1', 'probeCrossClientReadScope', opts, async () => {
+    const response = await page.evaluate(async ({ departmentId, date }) => {
+      const url = new URL('/api/portal/client/sheets/daily', window.location.origin)
+      url.searchParams.set('department_id', departmentId)
+      url.searchParams.set('date', date)
+      const result = await fetch(url, { credentials: 'include' })
+      let body: unknown = null
+      if (result.ok) body = await result.json().catch(() => null)
+      const payload = body && typeof body === 'object' ? body as { rows?: unknown; sheets?: unknown; total_row_count?: unknown } : {}
+      const rowCount = Array.isArray(payload.rows) ? payload.rows.length : null
+      const sheetCount = Array.isArray(payload.sheets) ? payload.sheets.length : null
+      const totalRowCount = typeof payload.total_row_count === 'number' ? payload.total_row_count : null
+      const disposition = result.status === 403 || result.status === 404
+        ? 'refused'
+        : result.ok && rowCount === 0 && sheetCount === 0 && totalRowCount === 0
+          ? 'empty'
+          : result.ok && ((rowCount ?? 0) > 0 || (sheetCount ?? 0) > 0 || (totalRowCount ?? 0) > 0)
+            ? 'exposed'
+            : 'unexpected'
+      return { httpStatus: result.status, disposition, rowCount, sheetCount, totalRowCount }
+    }, { departmentId: input.foreignDepartmentId, date: input.date })
+    return { ...response, date: input.date }
+  }, target.params)
+}
+
 export async function approveSheet(page: ActionPage, input: ClientSheetKey & { route: ClientRoute }, opts: ActionOptions = {}) {
   return onScreen(page, view(input).screen, 'approveSheet', opts, async () => {
     const { card, token } = await sheetCard(page, input)
@@ -100,12 +133,72 @@ export async function approveSheet(page: ActionPage, input: ClientSheetKey & { r
     const dialog = page.getByTestId(`dialog-${token}-approve`)
     await dialog.waitFor({ state: 'visible' })
     await chooseApprovalRoute(page, `${token}-route`, input.route)
-    return clickAndWaitForApi(dialog.getByTestId('dialog-confirm'), {
+    const pageUrlBeforeMutation = page.url()
+    const documentTimeOriginBeforeMutation = await page.evaluate(() => performance.timeOrigin)
+    const response = await clickAndWaitForApi(dialog.getByTestId('dialog-confirm'), {
       page,
       method: 'POST',
       urlPattern: /\/api\/approvals\/[^/]+\/act(?:\?|$)/,
     })
+    return { ...response, pageUrlBeforeMutation, documentTimeOriginBeforeMutation }
   }, view(input).params)
+}
+
+/** Confirm a client approval refreshed the existing C-1 card without reloading or navigating. */
+export async function assertCompletedInPlace(page: ActionPage, input: {
+  date: string
+  department: string
+  expectedPageUrl?: string
+  expectedDocumentTimeOrigin?: number
+  month?: never
+}, opts: ActionOptions = {}) {
+  return withEvidence(page, opts, { name: 'assertCompletedInPlace', screen: 'C-1', expected: 'C-1 sheet shows completed state with no client decision controls' }, async () => {
+    const beforeUrl = page.url()
+    const beforeDocumentTime = await page.evaluate(() => performance.timeOrigin)
+    const dateText = dateLabel(input.date)
+    const departmentOption = page.getByTestId('c1-department').getByRole('button', { name: input.department, exact: true })
+    const departmentOptionCount = await departmentOption.count()
+    if (departmentOptionCount !== 1) {
+      throw new HarnessError(departmentOptionCount ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `C-1 has no unique department option labelled ${input.department}.`)
+    }
+    const departmentClasses = (await departmentOption.getAttribute('class') ?? '').split(/\s+/)
+    if (!departmentClasses.includes('bg-white') || !departmentClasses.includes('text-blue-700') || !departmentClasses.includes('font-bold')) {
+      throw new HarnessError('CONFIGURATION', `C-1 is not currently showing ${input.department}; refusing to verify a same-date card from another department.`)
+    }
+    const card = page.getByTestId('c1-sheet').filter({ hasText: dateText })
+    const count = await card.count()
+    if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `C-1 has no unique visible card for ${input.date} in ${input.department}.`)
+    await page.waitForFunction(({ dateText }) => {
+      const sheet = [...document.querySelectorAll('[data-testid="c1-sheet"]')]
+        .find((item) => item.textContent?.includes(dateText))
+      return Boolean(sheet && sheet.textContent?.includes('مكتمل')
+        && !sheet.querySelector('[data-testid="c1-approve-open"]')
+        && !sheet.querySelector('[data-testid="c1-reject-open"]'))
+    }, { dateText }, { timeout: opts.config?.timeoutMs ?? 30_000 })
+    const approveControlCount = await card.getByTestId('c1-approve-open').count()
+    const rejectControlCount = await card.getByTestId('c1-reject-open').count()
+    const afterDocumentTime = await page.evaluate(() => performance.timeOrigin)
+    const expectedUrl = input.expectedPageUrl ?? beforeUrl
+    const expectedDocumentTime = input.expectedDocumentTimeOrigin ?? beforeDocumentTime
+    if (page.url() !== expectedUrl || afterDocumentTime !== expectedDocumentTime) {
+      throw new ProductError('UI_FEEDBACK_MISMATCH', 'C-1 completed-state verification navigated or reloaded the page.')
+    }
+    if (approveControlCount !== 0 || rejectControlCount !== 0) {
+      throw new ProductError('UI_FEEDBACK_MISMATCH', 'C-1 completed sheet still exposed client decision controls.')
+    }
+    const sheetKey = await card.getAttribute('data-row-key')
+    if (!sheetKey) throw new HarnessError('SELECTOR_NOT_FOUND', 'C-1 completed card has no sheet key.')
+    return {
+      sheetKey,
+      date: input.date,
+      department: input.department,
+      completedVisible: true,
+      approveControlCount,
+      rejectControlCount,
+      sameDocument: true,
+      capturedAt: new Date().toISOString(),
+    }
+  })
 }
 
 export async function rejectSheet(page: ActionPage, input: ClientSheetKey & { reason: { label: string }; note: string }, opts: ActionOptions = {}) {

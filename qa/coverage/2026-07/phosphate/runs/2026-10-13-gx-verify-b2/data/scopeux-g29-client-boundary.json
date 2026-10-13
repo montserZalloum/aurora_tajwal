@@ -1,0 +1,45 @@
+{
+  "case": "G-29 C-1 same-entity cross-client read boundary",
+  "database": "tajwal_qa_gx_b2",
+  "productFixture": {
+    "previouslyCreatedThroughA1A2": {
+      "client": true,
+      "site": true,
+      "department": true
+    },
+    "readOnlyPreflight": {
+      "clientPresent": true,
+      "sitePresentUnderClient": true,
+      "departmentPresentUnderSite": true
+    },
+    "createdByThisReplay": false,
+    "setupEvidence": "scopeux-g29-client-boundary-invited-representative-superseded.json",
+    "labelledDerived": true
+  },
+  "persona": {
+    "login": "QA-B2-CLIENT",
+    "realm": "external",
+    "seededPasswordUsed": true,
+    "authMe": {
+      "httpStatus": 200,
+      "loginMatchesExpected": true,
+      "externalClientRepRolePresent": true,
+      "realmMatchesExpected": true
+    }
+  },
+  "inside": {
+    "readCompleted": true,
+    "visibleRowCount": 1,
+    "selectedDateVisible": true,
+    "completedVisible": true
+  },
+  "outside": {
+    "httpStatus": 403,
+    "disposition": "refused",
+    "rowCount": null,
+    "sheetCount": null,
+    "totalRowCount": null
+  },
+  "expectedOutside": "refused or empty; never another client’s rows",
+  "verdict": "PASS"
+}

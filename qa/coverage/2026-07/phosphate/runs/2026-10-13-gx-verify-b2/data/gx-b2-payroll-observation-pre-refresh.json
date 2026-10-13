@@ -1,0 +1,150 @@
+{
+  "database": "tajwal_qa_gx_b2",
+  "actor": "QA-B2-PAYROLL",
+  "classification": "observation",
+  "matrixConvention": "monthly 1.50 / shifts 1.25 / daily 1.00 effective July1",
+  "originalClientInputsChanged": false,
+  "startedAt": "2026-10-13T16:46:11.186Z",
+  "beforeRunCount": 0,
+  "action": {
+    "accepted": false,
+    "wallMs": 960.84,
+    "class": "environment-setup",
+    "kind": "API_NON_2XX",
+    "httpStatus": 409,
+    "code": "ClassificationIncomplete",
+    "review": "Expected prerequisite refusal, not a product defect: ClassificationIncomplete before any run/slips were created. System nets remain unavailable pending valid classifications."
+  },
+  "sqlReadback": {
+    "database": "tajwal_qa_gx_b2",
+    "capturedAt": "2026-10-13T16:46:14.717509+00:00",
+    "activeRuleEffective": "2026-07-01",
+    "run": null,
+    "values": [
+      {
+        "alias": "E04",
+        "slipCount": 0,
+        "statuses": null,
+        "systemNetBeforeSettlement": null,
+        "contractGross": null,
+        "contractDeductions": null,
+        "lines": null,
+        "excelEqualityExcluded": true,
+        "ownerQuestionNoVerdict": false
+      },
+      {
+        "alias": "E05",
+        "slipCount": 0,
+        "statuses": null,
+        "systemNetBeforeSettlement": null,
+        "contractGross": null,
+        "contractDeductions": null,
+        "lines": null,
+        "excelEqualityExcluded": true,
+        "ownerQuestionNoVerdict": false
+      },
+      {
+        "alias": "E12",
+        "slipCount": 0,
+        "statuses": null,
+        "systemNetBeforeSettlement": null,
+        "contractGross": null,
+        "contractDeductions": null,
+        "lines": null,
+        "excelEqualityExcluded": false,
+        "ownerQuestionNoVerdict": true
+      },
+      {
+        "alias": "E16",
+        "slipCount": 0,
+        "statuses": null,
+        "systemNetBeforeSettlement": null,
+        "contractGross": null,
+        "contractDeductions": null,
+        "lines": null,
+        "excelEqualityExcluded": false,
+        "ownerQuestionNoVerdict": false
+      },
+      {
+        "alias": "E18",
+        "slipCount": 0,
+        "statuses": null,
+        "systemNetBeforeSettlement": null,
+        "contractGross": null,
+        "contractDeductions": null,
+        "lines": null,
+        "excelEqualityExcluded": false,
+        "ownerQuestionNoVerdict": true
+      },
+      {
+        "alias": "E20",
+        "slipCount": 0,
+        "statuses": null,
+        "systemNetBeforeSettlement": null,
+        "contractGross": null,
+        "contractDeductions": null,
+        "lines": null,
+        "excelEqualityExcluded": true,
+        "ownerQuestionNoVerdict": false
+      },
+      {
+        "alias": "E25",
+        "slipCount": 0,
+        "statuses": null,
+        "systemNetBeforeSettlement": null,
+        "contractGross": null,
+        "contractDeductions": null,
+        "lines": null,
+        "excelEqualityExcluded": true,
+        "ownerQuestionNoVerdict": false
+      },
+      {
+        "alias": "E27",
+        "slipCount": 0,
+        "statuses": null,
+        "systemNetBeforeSettlement": null,
+        "contractGross": null,
+        "contractDeductions": null,
+        "lines": null,
+        "excelEqualityExcluded": false,
+        "ownerQuestionNoVerdict": true
+      },
+      {
+        "alias": "E37",
+        "slipCount": 0,
+        "statuses": null,
+        "systemNetBeforeSettlement": null,
+        "contractGross": null,
+        "contractDeductions": null,
+        "lines": null,
+        "excelEqualityExcluded": true,
+        "ownerQuestionNoVerdict": false
+      },
+      {
+        "alias": "E39",
+        "slipCount": 0,
+        "statuses": null,
+        "systemNetBeforeSettlement": null,
+        "contractGross": null,
+        "contractDeductions": null,
+        "lines": null,
+        "excelEqualityExcluded": true,
+        "ownerQuestionNoVerdict": false
+      },
+      {
+        "alias": "E40",
+        "slipCount": 0,
+        "statuses": null,
+        "systemNetBeforeSettlement": null,
+        "contractGross": null,
+        "contractDeductions": null,
+        "lines": null,
+        "excelEqualityExcluded": false,
+        "ownerQuestionNoVerdict": false
+      }
+    ]
+  },
+  "finishedAt": "2026-10-13T16:46:14.725Z",
+  "result": "BLOCKED",
+  "class": "environment-setup"
+}

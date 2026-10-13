@@ -1,0 +1,132 @@
+{
+  "database": "tajwal_qa_gx_b2_noholder",
+  "status": "PASS",
+  "fixture": {
+    "client": "CL-02",
+    "site": "PHOS-SHD",
+    "departmentAlias": "GX-B2-NOHOLDER-ATTENDANCE",
+    "workerAliasReservedForG24": "D-NH"
+  },
+  "qaPersonaPrefix": "QA-B2-NOHOLDER",
+  "sourceInputs": {
+    "contract": {
+      "sourceAlias": "E18",
+      "asOf": "2026-07-07",
+      "grade": "بدون درجة",
+      "workPackage": "none",
+      "monthlyRate": "945.6000",
+      "identityFieldsRetained": false
+    },
+    "pairedDeviceTimes": {
+      "entryDate": "2026-07-07",
+      "inAt": "06:02:00",
+      "outAt": "12:18:00",
+      "durationSeconds": 22560,
+      "sourceEventsPresent": true,
+      "copiedWithoutClockChanges": true
+    },
+    "roster": {
+      "sourcePatternCode": "B1-2026-07",
+      "derivedPatternCode": "B1",
+      "from": "2026-07-01",
+      "to": "2026-07-31",
+      "periodKind": "monthly_slice",
+      "sourceAndDerivedDayDigestEqual": true,
+      "days": 31,
+      "totalSeconds": 734400
+    }
+  },
+  "actions": {
+    "a2Department": {
+      "status": 200,
+      "created": false,
+      "reused": true,
+      "departmentAlias": "GX-B2-NOHOLDER-ATTENDANCE",
+      "actor": "U-140"
+    },
+    "qaSeed": {
+      "status": "PASS",
+      "accountCount": 5,
+      "prefix": "QA-B2-NOHOLDER",
+      "departmentHeadRole": true,
+      "departmentOnlyScope": true,
+      "legalEntityScope": false,
+      "linkedClientRepPresent": true
+    },
+    "r2SourceBackedPattern": {
+      "status": 200,
+      "cycleCreated": false,
+      "monthlySliceGenerated": false,
+      "sourceCode": "B1-2026-07",
+      "derivedCode": "B1",
+      "periodKind": "monthly_slice",
+      "from": "2026-07-01",
+      "to": "2026-07-31",
+      "days": 31,
+      "totalSeconds": 734400,
+      "sourceAndDerivedDayDigestEqual": true
+    },
+    "a10Convention": {
+      "status": "PASS",
+      "effectiveFrom": "2026-07-01",
+      "matrix": [
+        {
+          "attendanceType": "شهري",
+          "multiplier": "1.5000"
+        },
+        {
+          "attendanceType": "شفتات",
+          "multiplier": "1.2500"
+        },
+        {
+          "attendanceType": "يوميات",
+          "multiplier": "1.0000"
+        }
+      ],
+      "evidenceScreenshotCopied": true,
+      "dedicatedReadback": "data/gx-b2-noholder-a10-convention.json",
+      "childDiagnostic": {
+        "exitCode": 0,
+        "exceptionClass": null,
+        "errorKind": null,
+        "reportAvailable": true,
+        "reportStatus": "PASS",
+        "reportBlock": null,
+        "preActivation": {
+          "completenessStatus": 201,
+          "dryRunStatus": 202,
+          "period": "2026-07"
+        },
+        "draftReadback": [
+          {
+            "attendanceType": "شهري",
+            "multiplier": "1.5000",
+            "created": false,
+            "readback": true
+          },
+          {
+            "attendanceType": "شفتات",
+            "multiplier": "1.2500",
+            "created": false,
+            "readback": true
+          },
+          {
+            "attendanceType": "يوميات",
+            "multiplier": "1.0000",
+            "created": false,
+            "readback": true
+          }
+        ]
+      }
+    }
+  },
+  "startedAt": "2026-10-13T17:23:21.127Z",
+  "privacy": {
+    "rawIds": false,
+    "employeeNames": false,
+    "jobNumbers": false,
+    "nationalIds": false,
+    "passwords": false
+  },
+  "finishedAt": "2026-10-13T17:23:28.787Z"
+}

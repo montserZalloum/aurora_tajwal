@@ -1,0 +1,35 @@
+{
+  "case": "G-29 C-1 same-entity cross-client read boundary",
+  "database": "tajwal_qa_gx_b2",
+  "productFixture": {
+    "clientCreated": true,
+    "siteCreated": true,
+    "departmentCreated": true,
+    "labelledDerived": true
+  },
+  "persona": {
+    "actorClass": "invited_external_representative",
+    "seededQaPersona": false,
+    "invitedPasswordOverrideUsed": true
+  },
+  "inside": {
+    "readCompleted": true,
+    "visibleRowCount": 1,
+    "selectedDateVisible": true,
+    "completedVisible": true
+  },
+  "outside": {
+    "httpStatus": 403,
+    "disposition": "refused",
+    "rowCount": null,
+    "sheetCount": null,
+    "totalRowCount": null
+  },
+  "expectedOutside": "refused or empty; never another client’s rows",
+  "verdict": "PASS",
+  "artifactStatus": "SUPERSEDED — this witness used an invited external representative, not the seeded QA-B2-CLIENT persona.",
+  "supersession": {
+    "reason": "Actor attribution did not match the named seeded QA persona; do not use this artifact for the QA-B2-CLIENT assertion.",
+    "replacement": "scopeux-g29-client-boundary.json"
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "case": "G-23 final read-only detail recapture after the July 7 derived acceptance",
+  "database": "tajwal_qa_gx_b2",
+  "actor": "project_manager",
+  "fixture": {
+    "source": "DERIVED",
+    "alias": "QA-D01",
+    "date": "2026-07-07",
+    "queueKind": "roster_mismatch",
+    "period": "2026-07"
+  },
+  "status": "PASS",
+  "privacy": {
+    "rawPersonIds": false,
+    "rawContractIds": false,
+    "rawQueueItemIds": false,
+    "jobNumbers": false,
+    "employeeDisplayNames": false,
+    "nationalIds": false,
+    "ownerProfileMasked": true,
+    "screenshotMasking": "native Playwright locator masks",
+    "nativeTextMaskTargets": 2,
+    "nativeProfileMaskSelectors": 2,
+    "totalNativeMaskTargets": 4,
+    "profileMaskSelectorCount": 2
+  },
+  "screenshots": {
+    "finalQueueDetail": "screenshots/scopeux-g23-d01-roster-mismatch-final.png"
+  },
+  "startedAt": "2026-10-13T18:54:59.300Z",
+  "preflight": {
+    "canonicalG23WitnessMatches": true,
+    "uniqueOpenMonthlyItemResolved": true,
+    "itemIdentitySha256": "a5ffc2b38e7e81fe47904628ce5df46c933d7e65f1c50ee9c12ffd1e3280a50b",
+    "item": {
+      "kind": "roster_mismatch",
+      "period": "2026-07",
+      "status": "open",
+      "evidenceActualSeconds": 22560,
+      "evidenceRosterSeconds": 540000
+    },
+    "july7Attendance": {
+      "activeRowCount": 1,
+      "payableSeconds": 22560,
+      "outOfRoster": true,
+      "accepted": true
+    },
+    "matchesExpectedOracle": true
+  },
+  "actionChecks": {
+    "identityMatchesPrivateReadback": true,
+    "details": {
+      "kindMatches": true,
+      "periodVerifiedByPrivateReadback": true,
+      "periodFieldNotExposedByT7ReadAction": true,
+      "statusMatches": true,
+      "actualSecondsMatch": true,
+      "rosterSecondsMatch": true,
+      "optionalJobNumberConsistent": true,
+      "optionalEmployeeNameConsistent": true
+    },
+    "visibleSecondsPresent": true
+  },
+  "steps": {
+    "detailOpenedReadOnly": true,
+    "samePrivateItemIdUsedAndReturned": true,
+    "actionDetailMatchesSqlReadback": true,
+    "actualSecondsVisibleInRenderedDetail": true,
+    "rawJobNumberMaskedInScreenshot": true,
+    "employeeDisplayNameMaskedInScreenshot": true,
+    "ownerProfileMasked": true,
+    "visibleMaskMetrics": {
+      "jobNumberOccurrences": 4,
+      "employeeNameOccurrences": 2,
+      "profileMaskCounts": [
+        1,
+        2
+      ]
+    }
+  },
+  "outcome": {
+    "itemIdentitySha256": "a5ffc2b38e7e81fe47904628ce5df46c933d7e65f1c50ee9c12ffd1e3280a50b",
+    "kind": "roster_mismatch",
+    "period": "2026-07",
+    "status": "open",
+    "evidenceActualSeconds": 22560,
+    "evidenceRosterSeconds": 540000,
+    "acceptedJuly7PayableSeconds": 22560
+  },
+  "classification": null,
+  "finishedAt": "2026-10-13T18:55:00.924Z"
+}

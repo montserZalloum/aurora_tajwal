@@ -1,0 +1,42 @@
+{
+  "database": "tajwal_qa_gx_b2",
+  "fixture": {
+    "departments": 1,
+    "activeContracts": 0,
+    "attendanceRecords": 0
+  },
+  "a14": {
+    "uiSaveDisabled": true,
+    "directStatus": 422,
+    "directCode": "ValidationFailed",
+    "reasonField": "reason"
+  },
+  "t2": {
+    "date": "2026-07-06",
+    "ready": true,
+    "blockers": 0,
+    "panelBlockers": 0
+  },
+  "c1": {
+    "capturedAt": "2026-10-13T14:09:35.593Z",
+    "count": 1,
+    "completed": true,
+    "hasApprove": false,
+    "hasReject": false,
+    "sheetKey": "sha256:4b46f36566bc84c1"
+  },
+  "c1SameDocument": {
+    "capturedAt": "2026-10-13T14:09:35.555Z",
+    "sameDocument": true,
+    "approveControls": 0,
+    "rejectControls": 0
+  },
+  "c2": {
+    "capturedAt": "2026-10-13T14:09:36.762Z",
+    "count": 6,
+    "completed": true,
+    "hasApprove": false,
+    "hasReject": false,
+    "sheetKey": "sha256:4b46f36566bc84c1"
+  }
+}

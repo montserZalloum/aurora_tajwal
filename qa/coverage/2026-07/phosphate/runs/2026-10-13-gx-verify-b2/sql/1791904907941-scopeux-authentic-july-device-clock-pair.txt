@@ -1,0 +1,1 @@
+{"entryDate" : "2026-07-07", "inAt" : "06:02:00", "outAt" : "12:18:00", "durationSeconds" : 22560, "sourceEventsPresent" : true}

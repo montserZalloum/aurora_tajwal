@@ -1,0 +1,1 @@
+{"departments" : 1, "activeContracts" : 0, "attendanceRecords" : 0}

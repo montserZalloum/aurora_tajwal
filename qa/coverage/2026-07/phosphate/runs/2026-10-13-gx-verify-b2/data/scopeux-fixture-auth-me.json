@@ -1,0 +1,53 @@
+{
+  "case": "read-only fixture actor permission check before A-15/T-5/E-4/T-1",
+  "matrixSource": "api/test/authz/matrix.ts",
+  "matrixExpected": {
+    "project_manager": [
+      "attendance.device.manage",
+      "attendance.import.run"
+    ],
+    "hr": [
+      "identity.identifier.create"
+    ],
+    "site_supervisor": [
+      "attendance.attendance_record.manage",
+      "workflow.approval.act"
+    ]
+  },
+  "requiredScope": "one exact department scope for the typed attendance persona",
+  "actors": [
+    {
+      "persona": "U-140",
+      "status": 200,
+      "rolePresent": true,
+      "permissions": {
+        "attendance.device.manage": true,
+        "attendance.import.run": true
+      }
+    },
+    {
+      "persona": "QA-B2-HR",
+      "status": 200,
+      "rolePresent": true,
+      "permissions": {
+        "identity.identifier.create": true
+      }
+    },
+    {
+      "persona": "QA-B2-HR-SUPERVISOR",
+      "status": 200,
+      "rolePresent": true,
+      "permissions": {
+        "attendance.attendance_record.manage": true,
+        "workflow.approval.act": true
+      },
+      "exactDepartmentScope": true
+    }
+  ],
+  "privacy": {
+    "scopes": false,
+    "personIds": false,
+    "names": false,
+    "nationalIds": false
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "case": "read-only project-manager permission check before R-5",
+  "actorRole": "project_manager",
+  "authzMatrix": {
+    "cycleWrite": "allow",
+    "assignmentWrite": "allow",
+    "source": "api/test/authz/matrix.ts"
+  },
+  "httpStatus": 200,
+  "rolePresent": true,
+  "cycleWrite": true,
+  "assignmentWrite": true
+}

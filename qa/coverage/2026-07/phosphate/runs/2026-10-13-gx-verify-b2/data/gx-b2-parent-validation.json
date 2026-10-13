@@ -1,0 +1,152 @@
+{
+  "checks": {
+    "contractsBuild": "PASS",
+    "apiTypecheck": "PASS",
+    "rootTscBuild": "PASS",
+    "e2eTypecheck": "PASS",
+    "a10TargetingLiveSmoke": "PASS",
+    "chainReadbackLiveSmoke": "PASS",
+    "a14MissingReasonFinalLiveSmoke": "PASS"
+  },
+  "harnessCorrections": [
+    {
+      "kind": "stack-lifetime",
+      "class": "environment-setup",
+      "effect": "no business writes on failed smoke preflight",
+      "corrected": "persistent owned API/app tool sessions with PID/database/port/proxy guards"
+    },
+    {
+      "kind": "readiness-sign-control-on-locked-sheet",
+      "class": "harness",
+      "corrected": "absent sign control accepted only when locked status is rendered; editable control stays mandatory",
+      "preeditImpact": {
+        "risk": "LOW",
+        "directCallers": 4,
+        "processes": [
+          "runFixRetestActionSmoke",
+          "runOcS2ActionSmoke"
+        ],
+        "indexBehind": 62
+      },
+      "verification": "e2e typecheck and gx-b2-chain-readback PASS"
+    },
+    "P-2 readRuns counted no-data table placeholder as one payroll run; stable p2-row guard added. Local smoke first failed on omitted UTF-8 charset and passed after correcting the synthetic fixture. Graph impact UNKNOWN; current smoke and archived run callers confirmed by source search."
+  ],
+  "parentFinalChecks20261013": {
+    "contractsBuild": "PASS",
+    "apiTypecheck": "PASS",
+    "rootTscBuild": "PASS",
+    "qaSeederFocusedTests": {
+      "result": "PASS",
+      "files": 1,
+      "tests": 6,
+      "command": "env -u QA_EXPECTED_DB DATABASE_URL=<owned-test-db> TEST_DATABASE_URL=<owned-test-db> pnpm -C api test test/seed/qa-user-scopes.spec.ts",
+      "durationSeconds": 14.09,
+      "databaseBase": "tajwal_test_gx_qb2",
+      "workerDatabases": "tajwal_test_gx_qb2_w1\u2026w8",
+      "earlierAttempt": {
+        "class": "environment-setup",
+        "reason": "Parent set QA_EXPECTED_DB to base name while test runner correctly selected owned per-worker database; all calls refused before QA seed writes. Corrected test-only environment, guard unchanged."
+      }
+    },
+    "payrollObservationScriptStandaloneTsc": "PASS",
+    "payrollObservationScopeGuard": {
+      "impact": "UNKNOWN; unindexed run script",
+      "textCorroboration": "No external callers; unique original department resolved privately before any compute."
+    }
+  },
+  "evidenceReview": {
+    "g57PostCloseShot": "Superseded by actual dialog-only checkpoint before cancel: disabled Save, API422/reason and unchanged chain digest all PASS.",
+    "g16Screenshots": "PASS: actual main read-only recapture; native-masked T6 worker/profile, clean HR guidance with animations disabled, dialog-only typed editor; clocks/workflow unchanged",
+    "c1InsideStatus": "Removed unsupported literal200; completed UI read plus one visible row is the evidence. Outside403 was actually captured.",
+    "sanitizedTraceSynthetic": "PASS: default behavior and opt-in identifier scrubbing; only validated opt-in sanitized defect traces retained privately.",
+    "g23FinalScreenshot": "PASS: unique monthly open item, final-only SHA256 identity, SQL/UI22560 seconds; native masks remove visible job/name/profile",
+    "g29ClientActor": {
+      "final": "PASS actual QA-B2-CLIENT authenticated identity/role; inside completed1/outside403",
+      "superseded": "harness attribution error: prior linked-source representative result falsely labelled QA-B2-CLIENT; corrected supplemental archive retained",
+      "fixtureReplay": "read-only existing product fixtures; no creation or source changes"
+    }
+  },
+  "scopeSelectorAudit": {
+    "staticCallSites": 24,
+    "businessUIReadOrWriteBypass": 0,
+    "classes": {
+      "boundaryRowKeyPrivacyExtraction": 1,
+      "fixtureSelectionPostcondition": 2,
+      "roleScreenErrorEmptyControlDiagnostics": 6,
+      "hrLockDiagnostic": 6,
+      "freshN02DefectAndPrivacy": 5,
+      "G03LockDiagnostic": 4
+    },
+    "g23AdditionalCallSites": 2,
+    "g23Purpose": "Screenshot masks only; underlying navigation/reads/acceptance compose shared actions."
+  },
+  "finalParentChecks": {
+    "e2eTypecheck": "PASS",
+    "gitDiffCheck": "PASS",
+    "a3ContractPickerDom": {
+      "result": "PASS",
+      "command": "pnpm -C tools/e2e actions:smoke -- --only a3-contract-picker-dom",
+      "expected": "unique-number contract selected and posted without requiring a date suffix in visible label",
+      "mode": "focused synthetic DOM fixture; no business DB write"
+    },
+    "graph": {
+      "index": "own worktree refreshed with analyze --index-only --force --workers 2",
+      "command": "detect_changes scope=all, repo/worktree explicit",
+      "changedSymbols": 323,
+      "listedSymbols": 323,
+      "affectedFlows": 15,
+      "risk": "HIGH",
+      "partial": false,
+      "truncated": false,
+      "artifact": "data/gx-b2-final-graph-changes.json",
+      "limitation": "QA run scripts are excluded from graph by qa/ ignore; seeder/test paths produced no mapped symbols and retain pre-edit UNKNOWN plus text corroboration and six targeted tests.",
+      "seedScopeTextCorroboration": {
+        "risk": "UNKNOWN",
+        "target": "seedQaUsers",
+        "reason": "not indexed; refreshed context and upstream impact returned not found",
+        "callers": [
+          "api/db/seed/qa/index.ts account-only CLI",
+          "api/test/seed/qa-user-scopes.spec.ts six targeted tests"
+        ],
+        "optionalWithdrawers": "called only by seedQaUsers after manifest selection",
+        "interpretation": "The unresolved graph target is not evidence of no callers or low risk."
+      },
+      "finalAllStagedChangedFiles": 207,
+      "finalAllStagedReview": "PASS completeness:323 observed/listed,15 affected/listed; HIGH rating retained; partial/truncated absent"
+    }
+  },
+  "commitOnlyFinalChecks": {
+    "e2eTypecheck": "PASS",
+    "rootTscBuild": "PASS",
+    "ports3622and4622Stopped": true,
+    "additionalTestWork": "none; user commit-only instruction",
+    "monetaryFollowup": "Money cases were blocked on the pre-G-63 build and are covered by the qb1 rerun on the fixed build.",
+    "logicalCommits": {
+      "sharedActionsAndSmokes": "5c377436",
+      "qaSeedLayer": "4533f9c0",
+      "runEvidence": "recorded in delivery after commit"
+    },
+    "perUnitGraphReview": {
+      "actions": {
+        "scope": "all",
+        "changedFiles": 44,
+        "observedListedSymbols": 323,
+        "affectedFlows": 15,
+        "risk": "HIGH",
+        "partial": false,
+        "truncated": false
+      },
+      "seed": {
+        "scope": "all",
+        "changedFiles": 4,
+        "observedListedSymbols": 0,
+        "affectedFlows": 0,
+        "interpretation": "unmapped QA seed remains UNKNOWN; CLI/test references corroborated; no zero-impact/low-risk claim",
+        "partial": false,
+        "truncated": false
+      },
+      "indexNote": "Own worktree code index was rebuilt before the logical commits; head metadata remains e7e1553 after commits, indexed code content unchanged."
+    }
+  }
+}

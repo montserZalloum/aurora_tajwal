@@ -1,0 +1,34 @@
+{
+  "caseId": "GX-B2-N01",
+  "actorRole": "linked external client representative",
+  "sourceFixture": "existing B2 derived July department; read-only",
+  "c1": {
+    "startedAt": "2026-10-13T15:22:34.533Z",
+    "capturedAt": "2026-10-13T15:22:35.951Z",
+    "count": 1,
+    "date": "2026-07-02",
+    "periodKind": "daily",
+    "period": "2026-07-02",
+    "sheetKeyHash": "sha256:4b46f36566bc84c17c581de9091624155f7f8058eb9fc3401d8fa2f0e66c040d",
+    "status": "completed",
+    "waitingAtAnotherStation": true,
+    "hasApprove": false,
+    "hasReject": false
+  },
+  "c2": {
+    "startedAt": "2026-10-13T15:22:35.951Z",
+    "capturedAt": "2026-10-13T15:22:37.037Z",
+    "count": 7,
+    "date": "2026-07-02",
+    "periodKind": "monthly",
+    "period": "2026-07",
+    "sheetKeyHash": "sha256:4b46f36566bc84c17c581de9091624155f7f8058eb9fc3401d8fa2f0e66c040d",
+    "status": "completed",
+    "waitingAtAnotherStation": true,
+    "hasApprove": false,
+    "hasReject": false
+  },
+  "sameSheetKey": true,
+  "screenshot": "screenshots/gx-b2-n01-c1-terminal-label-after.png",
+  "trace": "traces/gx-b2-n01-c1-terminal-label.zip"
+}

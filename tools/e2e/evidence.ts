@@ -33,25 +33,79 @@ export interface StepOptions {
 }
 
 const PYTHON_TRACE_SANITIZER = String.raw`
-import json, os, sys, zipfile
+import json, os, re, sys, zipfile
 archive=sys.argv[1]
+identifiers=json.loads(sys.stdin.buffer.read() or b'[]')
+identifiers=sorted({value for value in identifiers if isinstance(value,str) and len(value) >= 4}, key=len, reverse=True)
 temporary=archive+'.safe'
+
+opaque_id=re.compile(r'(?i)(?<![a-z0-9])(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32}|[0-9a-f]{24}|[0-7][0-9a-hjkmnp-tv-z]{25})(?![a-z0-9])')
+long_number=re.compile(r'(?<![0-9])[0-9]{5,20}(?![0-9])')
+secret_assignment=re.compile(r'''(?i)((?:authorization|set-cookie|cookie|password|access[_-]?token|refresh[_-]?token|session[_-]?(?:token|id)|csrf[_-]?token|secret)\s*[:=]\s*["']?)([^"'\s,;<>]+)''')
+id_assignment=re.compile(r'''(?i)((?:data-)?(?:row-key|person-id|employee-id|job-number|national-id|contract-id|draft-id|record-id|sheet-id|approval-id|user-id|department-id|site-id|client-id|legal-entity-id)\s*=\s*["'])([^"']*)(["'])''')
+
+def sensitive_key(key):
+    normalized=re.sub(r'[^a-z0-9]+','',str(key).lower())
+    if normalized in {'id','rowkey','recordkey','sheetkey','personid','employeeid','employeenumber','jobnumber','nationalid','contractid','draftid','recordid','sheetid','approvalid','approvalinstanceid','userid','clientid','departmentid','siteid','legalentityid','organizationid','tenantid'}:
+        return True
+    return any(normalized.startswith(prefix) and normalized.endswith(suffix) for prefix in ('person','employee','job','national','contract','draft','record','sheet','approval','user','client','department','site','legalentity','organization','tenant') for suffix in ('id','key','number'))
+
+def secret_key(key):
+    normalized=re.sub(r'[^a-z0-9]+','',str(key).lower())
+    return normalized in {'authorization','cookie','setcookie','password','accesstoken','refreshtoken','sessiontoken','sessionid','csrftoken','secret'}
+
+def scrub_text(value):
+    for identifier in identifiers:
+        value=value.replace(identifier,'[REDACTED_ID]')
+    value=secret_assignment.sub(lambda match: match.group(1)+'[REDACTED_SECRET]',value)
+    value=id_assignment.sub(lambda match: match.group(1)+'[REDACTED_ID]'+match.group(3),value)
+    value=opaque_id.sub('[REDACTED_ID]',value)
+    value=long_number.sub('[REDACTED_NUMBER]',value)
+    return value
+
+def scrub(value):
+    if isinstance(value,dict):
+        result={}
+        for key,item in value.items():
+            if item is None:
+                result[key]=None
+            elif secret_key(key):
+                result[key]='[REDACTED_SECRET]'
+            elif sensitive_key(key):
+                result[key]='[REDACTED_ID]'
+            else:
+                result[key]=scrub(item)
+        return result
+    if isinstance(value,list):
+        return [scrub(item) for item in value]
+    if isinstance(value,str):
+        return scrub_text(value)
+    return value
+
 with zipfile.ZipFile(archive,'r') as source, zipfile.ZipFile(temporary,'w',zipfile.ZIP_DEFLATED) as target:
     for entry in source.infolist():
         name=entry.filename
         if name == 'trace.network' or name.startswith('resources/'):
+            continue
+        if identifiers and name.lower().endswith(('.png','.jpg','.jpeg','.webp')):
             continue
         content=source.read(name)
         if name == 'trace.trace':
             kept=[]
             for line in content.splitlines():
                 try:
-                    if json.loads(line).get('type') == 'console':
+                    row=json.loads(line)
+                    if row.get('type') == 'console':
                         continue
+                    if identifiers:
+                        kept.append(json.dumps(scrub(row),ensure_ascii=False,separators=(',',':')).encode('utf-8'))
+                    else:
+                        kept.append(line)
                 except Exception:
-                    pass
-                kept.append(line)
+                    kept.append(scrub_text(line.decode('utf-8',errors='replace')).encode('utf-8') if identifiers else line)
             content=b'\n'.join(kept)+b'\n'
+        elif identifiers and name.lower().endswith(('.json','.jsonl','.txt','.trace','.stacks')):
+            content=scrub_text(content.decode('utf-8',errors='replace')).encode('utf-8')
         target.writestr(entry, content)
 os.replace(temporary, archive)
 `
@@ -133,10 +187,11 @@ async function capture(page: Page, filePath: string): Promise<void> {
   }
 }
 
-export function sanitizeTraceArchive(archivePath: string): void {
+export function sanitizeTraceArchive(archivePath: string, options: { identifiers?: readonly string[] } = {}): void {
   if (!existsSync(archivePath)) throw new HarnessError('EVIDENCE', 'The browser trace archive was not created.')
   const result = spawnSync('python3', ['-c', PYTHON_TRACE_SANITIZER, archivePath], {
     encoding: 'utf8',
+    input: JSON.stringify(options.identifiers ?? []),
     timeout: 30_000,
   })
   if (result.status !== 0) {

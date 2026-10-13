@@ -1,0 +1,3274 @@
+{
+  "database": "tajwal_qa_gx_b2",
+  "caseKeys": [
+    "G57",
+    "G25",
+    "G30"
+  ],
+  "fixture": {
+    "label": "DERIVED July zero-attendance department",
+    "client": "CL-02",
+    "site": "الفوسفات — الشيدية",
+    "department": "قسم QA مشتق GX-B2",
+    "dates": [
+      "2026-07-01",
+      "2026-07-02",
+      "2026-07-03",
+      "2026-07-04",
+      "2026-07-05"
+    ],
+    "initialReadback": {
+      "exists": true,
+      "departments": 1,
+      "activeContracts": 0,
+      "attendanceRecords": 0
+    }
+  },
+  "startedAt": "2026-10-13T13:56:49.850Z",
+  "timings": [
+    {
+      "date": "2026-07-02",
+      "departmentAlias": "DERIVED-GX-B2",
+      "readiness": {
+        "startedAt": "2026-10-13T13:48:01.642Z",
+        "wallMs": 673.22,
+        "ready": true,
+        "blockers": 0
+      },
+      "sign": {
+        "startedAt": "2026-10-13T13:48:02.316Z",
+        "wallMs": 1123.57,
+        "status": 200
+      }
+    },
+    {
+      "date": "2026-07-03",
+      "departmentAlias": "DERIVED-GX-B2",
+      "readiness": {
+        "startedAt": "2026-10-13T13:48:08.237Z",
+        "wallMs": 681.89,
+        "ready": true,
+        "blockers": 0
+      },
+      "sign": {
+        "startedAt": "2026-10-13T13:48:08.919Z",
+        "wallMs": 1084.78,
+        "status": 200
+      }
+    },
+    {
+      "date": "2026-07-04",
+      "departmentAlias": "DERIVED-GX-B2",
+      "readiness": {
+        "startedAt": "2026-10-13T13:48:10.028Z",
+        "wallMs": 669.69,
+        "ready": true,
+        "blockers": 0
+      },
+      "sign": {
+        "startedAt": "2026-10-13T13:48:10.698Z",
+        "wallMs": 1125.05,
+        "status": 200
+      }
+    },
+    {
+      "date": "2026-07-05",
+      "departmentAlias": "DERIVED-GX-B2",
+      "readiness": {
+        "startedAt": "2026-10-13T13:57:00.544Z",
+        "wallMs": 722.22,
+        "ready": true,
+        "blockers": 0
+      },
+      "sign": {
+        "startedAt": "2026-10-13T13:57:01.267Z",
+        "wallMs": 1120.92,
+        "status": 200
+      }
+    },
+    {
+      "date": "2026-07-06",
+      "departmentAlias": "DERIVED-GX-B2",
+      "readiness": {
+        "startedAt": "2026-10-13T13:57:02.412Z",
+        "wallMs": 664.3,
+        "ready": true,
+        "blockers": 0
+      },
+      "sign": {
+        "startedAt": "2026-10-13T13:57:03.077Z",
+        "wallMs": 1123.83,
+        "status": 200
+      }
+    }
+  ],
+  "g57": {
+    "saves": [
+      {
+        "actionStatus": 200,
+        "actionPerformedThisRun": false,
+        "validFrom": "2026-07-02",
+        "before": [
+          {
+            "code": "site_supervisor",
+            "kind": "preparer",
+            "required": true,
+            "sequence": 1
+          },
+          {
+            "code": "department_head",
+            "kind": "supervisor",
+            "required": true,
+            "sequence": 2
+          },
+          {
+            "code": "hr",
+            "kind": "hr",
+            "required": true,
+            "sequence": 3
+          },
+          {
+            "code": "external_client_rep",
+            "kind": "client_rep",
+            "required": true,
+            "sequence": 4
+          }
+        ],
+        "after": [
+          {
+            "code": "site_supervisor",
+            "kind": "preparer",
+            "required": true,
+            "sequence": 1
+          },
+          {
+            "code": "department_head",
+            "kind": "supervisor",
+            "required": false,
+            "sequence": 2
+          },
+          {
+            "code": "hr",
+            "kind": "hr",
+            "required": true,
+            "sequence": 3
+          },
+          {
+            "code": "external_client_rep",
+            "kind": "client_rep",
+            "required": true,
+            "sequence": 4
+          }
+        ],
+        "beforeOrder": [
+          "site_supervisor",
+          "department_head",
+          "hr",
+          "external_client_rep"
+        ],
+        "afterOrder": [
+          "site_supervisor",
+          "department_head",
+          "hr",
+          "external_client_rep"
+        ],
+        "diff": {
+          "orderChanged": false,
+          "requiredChanges": [
+            {
+              "code": "department_head",
+              "before": true,
+              "after": false
+            }
+          ],
+          "added": [],
+          "removed": []
+        },
+        "audit": {
+          "count": 1,
+          "events": [
+            {
+              "at": "2026-10-13T13:48:01.503874+00:00",
+              "actor": "U-140",
+              "action": "create",
+              "reason": "تحقق GX-B2: جعل محطة مدير القسم اختيارية بتاريخ سريان 02/07/2026",
+              "before": {
+                "id": "ref_a36c0c98f701053f",
+                "name_ar": "PHOSPHATE Run-02 July approval chain",
+                "stations": [
+                  {
+                    "id": "ref_50efb23f8bee71bc",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "96b0a9bd2cc44e923cb82f087e",
+                    "chain_id": "ref_a36c0c98f701053f",
+                    "required": true,
+                    "rotating": false,
+                    "sequence": 1,
+                    "allows_dual": false,
+                    "is_external": false,
+                    "station_kind": "preparer",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": null
+                  },
+                  {
+                    "id": "ref_de6b7ada6ed8a761",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "630bccfb943f7adf6e071de318",
+                    "chain_id": "ref_a36c0c98f701053f",
+                    "required": true,
+                    "rotating": false,
+                    "sequence": 2,
+                    "allows_dual": false,
+                    "is_external": false,
+                    "station_kind": "supervisor",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": 24
+                  },
+                  {
+                    "id": "ref_d81f9858e0a3821c",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "233c6eb6a6c4ed4e60c980ba30",
+                    "chain_id": "ref_a36c0c98f701053f",
+                    "required": true,
+                    "rotating": false,
+                    "sequence": 3,
+                    "allows_dual": false,
+                    "is_external": false,
+                    "station_kind": "hr",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": 24
+                  },
+                  {
+                    "id": "ref_b23d06ebb18957ff",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "80af3617fe8dc98f10a5348526",
+                    "chain_id": "ref_a36c0c98f701053f",
+                    "required": true,
+                    "rotating": false,
+                    "sequence": 4,
+                    "allows_dual": false,
+                    "is_external": true,
+                    "station_kind": "client_rep",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": 24
+                  }
+                ],
+                "valid_to": null,
+                "scope_ref": "ref_6172fb8432bcfc05",
+                "created_at": "2026-10-10T19:41:31.716Z",
+                "created_by": null,
+                "scope_kind": "client",
+                "valid_from": "2026-07-01",
+                "legal_entity_id": "ref_575b83480d348cd3"
+              },
+              "after": {
+                "id": "ref_74ee5b33cfc9bfc3",
+                "name_ar": "PHOSPHATE Run-02 July approval chain",
+                "site_id": null,
+                "stations": [
+                  {
+                    "id": "ref_eff5917a44926511",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "96b0a9bd2cc44e923cb82f087e",
+                    "chain_id": "ref_74ee5b33cfc9bfc3",
+                    "required": true,
+                    "rotating": false,
+                    "sequence": 1,
+                    "allows_dual": false,
+                    "is_external": false,
+                    "station_kind": "preparer",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": null
+                  },
+                  {
+                    "id": "ref_99ac7ccc24dc4308",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "630bccfb943f7adf6e071de318",
+                    "chain_id": "ref_74ee5b33cfc9bfc3",
+                    "required": false,
+                    "rotating": false,
+                    "sequence": 2,
+                    "allows_dual": false,
+                    "is_external": false,
+                    "station_kind": "supervisor",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": 24
+                  },
+                  {
+                    "id": "ref_ce22f214a13a692d",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "233c6eb6a6c4ed4e60c980ba30",
+                    "chain_id": "ref_74ee5b33cfc9bfc3",
+                    "required": true,
+                    "rotating": false,
+                    "sequence": 3,
+                    "allows_dual": false,
+                    "is_external": false,
+                    "station_kind": "hr",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": 24
+                  },
+                  {
+                    "id": "ref_ef88ec70b01e804a",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "80af3617fe8dc98f10a5348526",
+                    "chain_id": "ref_74ee5b33cfc9bfc3",
+                    "required": true,
+                    "rotating": false,
+                    "sequence": 4,
+                    "allows_dual": false,
+                    "is_external": true,
+                    "station_kind": "client_rep",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": 24
+                  }
+                ],
+                "valid_to": null,
+                "warnings": [],
+                "client_id": "ref_6172fb8432bcfc05",
+                "scope_ref": "ref_6172fb8432bcfc05",
+                "created_at": "2026-10-13T13:48:01.503Z",
+                "created_by": "8818d448799e42f594562a6219",
+                "scope_kind": "client",
+                "valid_from": "2026-07-02",
+                "site_name_ar": null,
+                "station_diff": {
+                  "added": [],
+                  "changed": [
+                    {
+                      "after": {
+                        "id": "ref_99ac7ccc24dc4308",
+                        "gates": [
+                          "payroll",
+                          "invoice"
+                        ],
+                        "role_id": "630bccfb943f7adf6e071de318",
+                        "chain_id": "ref_74ee5b33cfc9bfc3",
+                        "required": false,
+                        "rotating": false,
+                        "sequence": 2,
+                        "allows_dual": false,
+                        "is_external": false,
+                        "station_kind": "supervisor",
+                        "holds_subject": true,
+                        "legal_entity_id": "ref_575b83480d348cd3",
+                        "escalates_to_role_id": null,
+                        "turnaround_sla_hours": 24
+                      },
+                      "before": {
+                        "id": "ref_de6b7ada6ed8a761",
+                        "gates": [
+                          "payroll",
+                          "invoice"
+                        ],
+                        "role_id": "630bccfb943f7adf6e071de318",
+                        "chain_id": "ref_a36c0c98f701053f",
+                        "required": true,
+                        "rotating": false,
+                        "sequence": 2,
+                        "allows_dual": false,
+                        "is_external": false,
+                        "station_kind": "supervisor",
+                        "holds_subject": true,
+                        "legal_entity_id": "ref_575b83480d348cd3",
+                        "escalates_to_role_id": null,
+                        "turnaround_sla_hours": 24
+                      },
+                      "fields": [
+                        "required"
+                      ]
+                    }
+                  ],
+                  "removed": [],
+                  "reordered": []
+                },
+                "scope_name_ar": "شركة مناجم الفوسفات الأردنية",
+                "client_name_ar": "شركة مناجم الفوسفات الأردنية",
+                "legal_entity_id": "ref_575b83480d348cd3",
+                "predecessor_chain_id": "ref_a36c0c98f701053f",
+                "governed_department_count": 2,
+                "unstaffed_client_station_ids": []
+              },
+              "entityHash": "5a4980ec1cab553c"
+            }
+          ]
+        },
+        "createdBy": "U-140",
+        "inFlightPinned": true
+      },
+      {
+        "actionStatus": 200,
+        "actionPerformedThisRun": false,
+        "validFrom": "2026-07-03",
+        "before": [
+          {
+            "code": "site_supervisor",
+            "kind": "preparer",
+            "required": true,
+            "sequence": 1
+          },
+          {
+            "code": "department_head",
+            "kind": "supervisor",
+            "required": false,
+            "sequence": 2
+          },
+          {
+            "code": "hr",
+            "kind": "hr",
+            "required": true,
+            "sequence": 3
+          },
+          {
+            "code": "external_client_rep",
+            "kind": "client_rep",
+            "required": true,
+            "sequence": 4
+          }
+        ],
+        "after": [
+          {
+            "code": "site_supervisor",
+            "kind": "preparer",
+            "required": true,
+            "sequence": 1
+          },
+          {
+            "code": "hr",
+            "kind": "hr",
+            "required": true,
+            "sequence": 2
+          },
+          {
+            "code": "department_head",
+            "kind": "supervisor",
+            "required": false,
+            "sequence": 3
+          },
+          {
+            "code": "external_client_rep",
+            "kind": "client_rep",
+            "required": true,
+            "sequence": 4
+          }
+        ],
+        "beforeOrder": [
+          "site_supervisor",
+          "department_head",
+          "hr",
+          "external_client_rep"
+        ],
+        "afterOrder": [
+          "site_supervisor",
+          "hr",
+          "department_head",
+          "external_client_rep"
+        ],
+        "diff": {
+          "orderChanged": true,
+          "requiredChanges": [],
+          "added": [],
+          "removed": []
+        },
+        "audit": {
+          "count": 1,
+          "events": [
+            {
+              "at": "2026-10-13T13:48:04.967215+00:00",
+              "actor": "U-140",
+              "action": "create",
+              "reason": "تحقق GX-B2: تقديم الموارد البشرية وإعادة ترتيب المحطات بتاريخ 03/07/2026",
+              "before": {
+                "id": "ref_74ee5b33cfc9bfc3",
+                "name_ar": "PHOSPHATE Run-02 July approval chain",
+                "stations": [
+                  {
+                    "id": "ref_eff5917a44926511",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "96b0a9bd2cc44e923cb82f087e",
+                    "chain_id": "ref_74ee5b33cfc9bfc3",
+                    "required": true,
+                    "rotating": false,
+                    "sequence": 1,
+                    "allows_dual": false,
+                    "is_external": false,
+                    "station_kind": "preparer",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": null
+                  },
+                  {
+                    "id": "ref_99ac7ccc24dc4308",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "630bccfb943f7adf6e071de318",
+                    "chain_id": "ref_74ee5b33cfc9bfc3",
+                    "required": false,
+                    "rotating": false,
+                    "sequence": 2,
+                    "allows_dual": false,
+                    "is_external": false,
+                    "station_kind": "supervisor",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": 24
+                  },
+                  {
+                    "id": "ref_ce22f214a13a692d",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "233c6eb6a6c4ed4e60c980ba30",
+                    "chain_id": "ref_74ee5b33cfc9bfc3",
+                    "required": true,
+                    "rotating": false,
+                    "sequence": 3,
+                    "allows_dual": false,
+                    "is_external": false,
+                    "station_kind": "hr",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": 24
+                  },
+                  {
+                    "id": "ref_ef88ec70b01e804a",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "80af3617fe8dc98f10a5348526",
+                    "chain_id": "ref_74ee5b33cfc9bfc3",
+                    "required": true,
+                    "rotating": false,
+                    "sequence": 4,
+                    "allows_dual": false,
+                    "is_external": true,
+                    "station_kind": "client_rep",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": 24
+                  }
+                ],
+                "valid_to": null,
+                "scope_ref": "ref_6172fb8432bcfc05",
+                "created_at": "2026-10-13T13:48:01.503Z",
+                "created_by": "8818d448799e42f594562a6219",
+                "scope_kind": "client",
+                "valid_from": "2026-07-02",
+                "legal_entity_id": "ref_575b83480d348cd3"
+              },
+              "after": {
+                "id": "ref_aad0206468a26623",
+                "name_ar": "PHOSPHATE Run-02 July approval chain",
+                "site_id": null,
+                "stations": [
+                  {
+                    "id": "ref_e6db4bb178142f12",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "96b0a9bd2cc44e923cb82f087e",
+                    "chain_id": "ref_aad0206468a26623",
+                    "required": true,
+                    "rotating": false,
+                    "sequence": 1,
+                    "allows_dual": false,
+                    "is_external": false,
+                    "station_kind": "preparer",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": null
+                  },
+                  {
+                    "id": "ref_c64faf0321394afe",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "233c6eb6a6c4ed4e60c980ba30",
+                    "chain_id": "ref_aad0206468a26623",
+                    "required": true,
+                    "rotating": false,
+                    "sequence": 2,
+                    "allows_dual": false,
+                    "is_external": false,
+                    "station_kind": "hr",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": 24
+                  },
+                  {
+                    "id": "ref_ec2dceb39e49d7a7",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "630bccfb943f7adf6e071de318",
+                    "chain_id": "ref_aad0206468a26623",
+                    "required": false,
+                    "rotating": false,
+                    "sequence": 3,
+                    "allows_dual": false,
+                    "is_external": false,
+                    "station_kind": "supervisor",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": 24
+                  },
+                  {
+                    "id": "ref_9517df6d14b9f6f5",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "80af3617fe8dc98f10a5348526",
+                    "chain_id": "ref_aad0206468a26623",
+                    "required": true,
+                    "rotating": false,
+                    "sequence": 4,
+                    "allows_dual": false,
+                    "is_external": true,
+                    "station_kind": "client_rep",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": 24
+                  }
+                ],
+                "valid_to": null,
+                "warnings": [],
+                "client_id": "ref_6172fb8432bcfc05",
+                "scope_ref": "ref_6172fb8432bcfc05",
+                "created_at": "2026-10-13T13:48:04.967Z",
+                "created_by": "8818d448799e42f594562a6219",
+                "scope_kind": "client",
+                "valid_from": "2026-07-03",
+                "site_name_ar": null,
+                "station_diff": {
+                  "added": [],
+                  "changed": [],
+                  "removed": [],
+                  "reordered": [
+                    {
+                      "after": {
+                        "id": "ref_c64faf0321394afe",
+                        "gates": [
+                          "payroll",
+                          "invoice"
+                        ],
+                        "role_id": "233c6eb6a6c4ed4e60c980ba30",
+                        "chain_id": "ref_aad0206468a26623",
+                        "required": true,
+                        "rotating": false,
+                        "sequence": 2,
+                        "allows_dual": false,
+                        "is_external": false,
+                        "station_kind": "hr",
+                        "holds_subject": true,
+                        "legal_entity_id": "ref_575b83480d348cd3",
+                        "escalates_to_role_id": null,
+                        "turnaround_sla_hours": 24
+                      },
+                      "before": {
+                        "id": "ref_ce22f214a13a692d",
+                        "gates": [
+                          "payroll",
+                          "invoice"
+                        ],
+                        "role_id": "233c6eb6a6c4ed4e60c980ba30",
+                        "chain_id": "ref_74ee5b33cfc9bfc3",
+                        "required": true,
+                        "rotating": false,
+                        "sequence": 3,
+                        "allows_dual": false,
+                        "is_external": false,
+                        "station_kind": "hr",
+                        "holds_subject": true,
+                        "legal_entity_id": "ref_575b83480d348cd3",
+                        "escalates_to_role_id": null,
+                        "turnaround_sla_hours": 24
+                      }
+                    },
+                    {
+                      "after": {
+                        "id": "ref_ec2dceb39e49d7a7",
+                        "gates": [
+                          "payroll",
+                          "invoice"
+                        ],
+                        "role_id": "630bccfb943f7adf6e071de318",
+                        "chain_id": "ref_aad0206468a26623",
+                        "required": false,
+                        "rotating": false,
+                        "sequence": 3,
+                        "allows_dual": false,
+                        "is_external": false,
+                        "station_kind": "supervisor",
+                        "holds_subject": true,
+                        "legal_entity_id": "ref_575b83480d348cd3",
+                        "escalates_to_role_id": null,
+                        "turnaround_sla_hours": 24
+                      },
+                      "before": {
+                        "id": "ref_99ac7ccc24dc4308",
+                        "gates": [
+                          "payroll",
+                          "invoice"
+                        ],
+                        "role_id": "630bccfb943f7adf6e071de318",
+                        "chain_id": "ref_74ee5b33cfc9bfc3",
+                        "required": false,
+                        "rotating": false,
+                        "sequence": 2,
+                        "allows_dual": false,
+                        "is_external": false,
+                        "station_kind": "supervisor",
+                        "holds_subject": true,
+                        "legal_entity_id": "ref_575b83480d348cd3",
+                        "escalates_to_role_id": null,
+                        "turnaround_sla_hours": 24
+                      }
+                    }
+                  ]
+                },
+                "scope_name_ar": "شركة مناجم الفوسفات الأردنية",
+                "client_name_ar": "شركة مناجم الفوسفات الأردنية",
+                "legal_entity_id": "ref_575b83480d348cd3",
+                "predecessor_chain_id": "ref_74ee5b33cfc9bfc3",
+                "governed_department_count": 2,
+                "unstaffed_client_station_ids": []
+              },
+              "entityHash": "69751c069b7dc06b"
+            }
+          ]
+        },
+        "createdBy": "U-140",
+        "inFlightPinned": true
+      },
+      {
+        "actionStatus": 200,
+        "actionPerformedThisRun": false,
+        "validFrom": "2026-07-04",
+        "before": [
+          {
+            "code": "site_supervisor",
+            "kind": "preparer",
+            "required": true,
+            "sequence": 1
+          },
+          {
+            "code": "hr",
+            "kind": "hr",
+            "required": true,
+            "sequence": 2
+          },
+          {
+            "code": "department_head",
+            "kind": "supervisor",
+            "required": false,
+            "sequence": 3
+          },
+          {
+            "code": "external_client_rep",
+            "kind": "client_rep",
+            "required": true,
+            "sequence": 4
+          }
+        ],
+        "after": [
+          {
+            "code": "site_supervisor",
+            "kind": "preparer",
+            "required": true,
+            "sequence": 1
+          },
+          {
+            "code": "department_head",
+            "kind": "supervisor",
+            "required": false,
+            "sequence": 2
+          },
+          {
+            "code": "hr",
+            "kind": "hr",
+            "required": true,
+            "sequence": 3
+          },
+          {
+            "code": "external_client_rep",
+            "kind": "client_rep",
+            "required": true,
+            "sequence": 4
+          }
+        ],
+        "beforeOrder": [
+          "site_supervisor",
+          "hr",
+          "department_head",
+          "external_client_rep"
+        ],
+        "afterOrder": [
+          "site_supervisor",
+          "department_head",
+          "hr",
+          "external_client_rep"
+        ],
+        "diff": {
+          "orderChanged": true,
+          "requiredChanges": [],
+          "added": [],
+          "removed": []
+        },
+        "audit": {
+          "count": 1,
+          "events": [
+            {
+              "at": "2026-10-13T13:48:08.12328+00:00",
+              "actor": "U-140",
+              "action": "create",
+              "reason": "تحقق GX-B2: استعادة ترتيب الموارد البشرية الإلزامي بتاريخ 04/07/2026",
+              "before": {
+                "id": "ref_aad0206468a26623",
+                "name_ar": "PHOSPHATE Run-02 July approval chain",
+                "stations": [
+                  {
+                    "id": "ref_e6db4bb178142f12",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "96b0a9bd2cc44e923cb82f087e",
+                    "chain_id": "ref_aad0206468a26623",
+                    "required": true,
+                    "rotating": false,
+                    "sequence": 1,
+                    "allows_dual": false,
+                    "is_external": false,
+                    "station_kind": "preparer",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": null
+                  },
+                  {
+                    "id": "ref_c64faf0321394afe",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "233c6eb6a6c4ed4e60c980ba30",
+                    "chain_id": "ref_aad0206468a26623",
+                    "required": true,
+                    "rotating": false,
+                    "sequence": 2,
+                    "allows_dual": false,
+                    "is_external": false,
+                    "station_kind": "hr",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": 24
+                  },
+                  {
+                    "id": "ref_ec2dceb39e49d7a7",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "630bccfb943f7adf6e071de318",
+                    "chain_id": "ref_aad0206468a26623",
+                    "required": false,
+                    "rotating": false,
+                    "sequence": 3,
+                    "allows_dual": false,
+                    "is_external": false,
+                    "station_kind": "supervisor",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": 24
+                  },
+                  {
+                    "id": "ref_9517df6d14b9f6f5",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "80af3617fe8dc98f10a5348526",
+                    "chain_id": "ref_aad0206468a26623",
+                    "required": true,
+                    "rotating": false,
+                    "sequence": 4,
+                    "allows_dual": false,
+                    "is_external": true,
+                    "station_kind": "client_rep",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": 24
+                  }
+                ],
+                "valid_to": null,
+                "scope_ref": "ref_6172fb8432bcfc05",
+                "created_at": "2026-10-13T13:48:04.967Z",
+                "created_by": "8818d448799e42f594562a6219",
+                "scope_kind": "client",
+                "valid_from": "2026-07-03",
+                "legal_entity_id": "ref_575b83480d348cd3"
+              },
+              "after": {
+                "id": "ref_e122fd41ab02d19b",
+                "name_ar": "PHOSPHATE Run-02 July approval chain",
+                "site_id": null,
+                "stations": [
+                  {
+                    "id": "ref_d74995868c6189a7",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "96b0a9bd2cc44e923cb82f087e",
+                    "chain_id": "ref_e122fd41ab02d19b",
+                    "required": true,
+                    "rotating": false,
+                    "sequence": 1,
+                    "allows_dual": false,
+                    "is_external": false,
+                    "station_kind": "preparer",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": null
+                  },
+                  {
+                    "id": "ref_40d02d8b159ab1f5",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "630bccfb943f7adf6e071de318",
+                    "chain_id": "ref_e122fd41ab02d19b",
+                    "required": false,
+                    "rotating": false,
+                    "sequence": 2,
+                    "allows_dual": false,
+                    "is_external": false,
+                    "station_kind": "supervisor",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": 24
+                  },
+                  {
+                    "id": "ref_655db93f4a74622b",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "233c6eb6a6c4ed4e60c980ba30",
+                    "chain_id": "ref_e122fd41ab02d19b",
+                    "required": true,
+                    "rotating": false,
+                    "sequence": 3,
+                    "allows_dual": false,
+                    "is_external": false,
+                    "station_kind": "hr",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": 24
+                  },
+                  {
+                    "id": "ref_bff3deba57baa9da",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "80af3617fe8dc98f10a5348526",
+                    "chain_id": "ref_e122fd41ab02d19b",
+                    "required": true,
+                    "rotating": false,
+                    "sequence": 4,
+                    "allows_dual": false,
+                    "is_external": true,
+                    "station_kind": "client_rep",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": 24
+                  }
+                ],
+                "valid_to": null,
+                "warnings": [],
+                "client_id": "ref_6172fb8432bcfc05",
+                "scope_ref": "ref_6172fb8432bcfc05",
+                "created_at": "2026-10-13T13:48:08.123Z",
+                "created_by": "8818d448799e42f594562a6219",
+                "scope_kind": "client",
+                "valid_from": "2026-07-04",
+                "site_name_ar": null,
+                "station_diff": {
+                  "added": [],
+                  "changed": [],
+                  "removed": [],
+                  "reordered": [
+                    {
+                      "after": {
+                        "id": "ref_40d02d8b159ab1f5",
+                        "gates": [
+                          "payroll",
+                          "invoice"
+                        ],
+                        "role_id": "630bccfb943f7adf6e071de318",
+                        "chain_id": "ref_e122fd41ab02d19b",
+                        "required": false,
+                        "rotating": false,
+                        "sequence": 2,
+                        "allows_dual": false,
+                        "is_external": false,
+                        "station_kind": "supervisor",
+                        "holds_subject": true,
+                        "legal_entity_id": "ref_575b83480d348cd3",
+                        "escalates_to_role_id": null,
+                        "turnaround_sla_hours": 24
+                      },
+                      "before": {
+                        "id": "ref_ec2dceb39e49d7a7",
+                        "gates": [
+                          "payroll",
+                          "invoice"
+                        ],
+                        "role_id": "630bccfb943f7adf6e071de318",
+                        "chain_id": "ref_aad0206468a26623",
+                        "required": false,
+                        "rotating": false,
+                        "sequence": 3,
+                        "allows_dual": false,
+                        "is_external": false,
+                        "station_kind": "supervisor",
+                        "holds_subject": true,
+                        "legal_entity_id": "ref_575b83480d348cd3",
+                        "escalates_to_role_id": null,
+                        "turnaround_sla_hours": 24
+                      }
+                    },
+                    {
+                      "after": {
+                        "id": "ref_655db93f4a74622b",
+                        "gates": [
+                          "payroll",
+                          "invoice"
+                        ],
+                        "role_id": "233c6eb6a6c4ed4e60c980ba30",
+                        "chain_id": "ref_e122fd41ab02d19b",
+                        "required": true,
+                        "rotating": false,
+                        "sequence": 3,
+                        "allows_dual": false,
+                        "is_external": false,
+                        "station_kind": "hr",
+                        "holds_subject": true,
+                        "legal_entity_id": "ref_575b83480d348cd3",
+                        "escalates_to_role_id": null,
+                        "turnaround_sla_hours": 24
+                      },
+                      "before": {
+                        "id": "ref_c64faf0321394afe",
+                        "gates": [
+                          "payroll",
+                          "invoice"
+                        ],
+                        "role_id": "233c6eb6a6c4ed4e60c980ba30",
+                        "chain_id": "ref_aad0206468a26623",
+                        "required": true,
+                        "rotating": false,
+                        "sequence": 2,
+                        "allows_dual": false,
+                        "is_external": false,
+                        "station_kind": "hr",
+                        "holds_subject": true,
+                        "legal_entity_id": "ref_575b83480d348cd3",
+                        "escalates_to_role_id": null,
+                        "turnaround_sla_hours": 24
+                      }
+                    }
+                  ]
+                },
+                "scope_name_ar": "شركة مناجم الفوسفات الأردنية",
+                "client_name_ar": "شركة مناجم الفوسفات الأردنية",
+                "legal_entity_id": "ref_575b83480d348cd3",
+                "predecessor_chain_id": "ref_aad0206468a26623",
+                "governed_department_count": 2,
+                "unstaffed_client_station_ids": []
+              },
+              "entityHash": "a22c666c9a6796f3"
+            }
+          ]
+        },
+        "createdBy": "U-140",
+        "restoredOriginalOrder": true,
+        "requiredHr": true,
+        "intermediateDepartmentHeadOptional": true
+      },
+      {
+        "actionStatus": 200,
+        "actionPerformedThisRun": true,
+        "validFrom": "2026-07-05",
+        "before": [
+          {
+            "code": "site_supervisor",
+            "kind": "preparer",
+            "required": true,
+            "sequence": 1
+          },
+          {
+            "code": "department_head",
+            "kind": "supervisor",
+            "required": false,
+            "sequence": 2
+          },
+          {
+            "code": "hr",
+            "kind": "hr",
+            "required": true,
+            "sequence": 3
+          },
+          {
+            "code": "external_client_rep",
+            "kind": "client_rep",
+            "required": true,
+            "sequence": 4
+          }
+        ],
+        "after": [
+          {
+            "code": "site_supervisor",
+            "kind": "preparer",
+            "required": true,
+            "sequence": 1
+          },
+          {
+            "code": "department_head",
+            "kind": "supervisor",
+            "required": true,
+            "sequence": 2
+          },
+          {
+            "code": "hr",
+            "kind": "hr",
+            "required": true,
+            "sequence": 3
+          },
+          {
+            "code": "external_client_rep",
+            "kind": "client_rep",
+            "required": true,
+            "sequence": 4
+          }
+        ],
+        "beforeOrder": [
+          "site_supervisor",
+          "department_head",
+          "hr",
+          "external_client_rep"
+        ],
+        "afterOrder": [
+          "site_supervisor",
+          "department_head",
+          "hr",
+          "external_client_rep"
+        ],
+        "diff": {
+          "orderChanged": false,
+          "requiredChanges": [
+            {
+              "code": "department_head",
+              "before": false,
+              "after": true
+            }
+          ],
+          "added": [],
+          "removed": []
+        },
+        "audit": {
+          "count": 1,
+          "events": [
+            {
+              "at": "2026-10-13T13:57:00.414122+00:00",
+              "actor": "U-140",
+              "action": "create",
+              "reason": "تحقق GX-B2: استعادة ترتيب المحطات واشتراط مدير القسم اعتباراً من 05/07/2026",
+              "before": {
+                "id": "ref_e122fd41ab02d19b",
+                "name_ar": "PHOSPHATE Run-02 July approval chain",
+                "stations": [
+                  {
+                    "id": "ref_d74995868c6189a7",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "96b0a9bd2cc44e923cb82f087e",
+                    "chain_id": "ref_e122fd41ab02d19b",
+                    "required": true,
+                    "rotating": false,
+                    "sequence": 1,
+                    "allows_dual": false,
+                    "is_external": false,
+                    "station_kind": "preparer",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": null
+                  },
+                  {
+                    "id": "ref_40d02d8b159ab1f5",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "630bccfb943f7adf6e071de318",
+                    "chain_id": "ref_e122fd41ab02d19b",
+                    "required": false,
+                    "rotating": false,
+                    "sequence": 2,
+                    "allows_dual": false,
+                    "is_external": false,
+                    "station_kind": "supervisor",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": 24
+                  },
+                  {
+                    "id": "ref_655db93f4a74622b",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "233c6eb6a6c4ed4e60c980ba30",
+                    "chain_id": "ref_e122fd41ab02d19b",
+                    "required": true,
+                    "rotating": false,
+                    "sequence": 3,
+                    "allows_dual": false,
+                    "is_external": false,
+                    "station_kind": "hr",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": 24
+                  },
+                  {
+                    "id": "ref_bff3deba57baa9da",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "80af3617fe8dc98f10a5348526",
+                    "chain_id": "ref_e122fd41ab02d19b",
+                    "required": true,
+                    "rotating": false,
+                    "sequence": 4,
+                    "allows_dual": false,
+                    "is_external": true,
+                    "station_kind": "client_rep",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": 24
+                  }
+                ],
+                "valid_to": null,
+                "scope_ref": "ref_6172fb8432bcfc05",
+                "created_at": "2026-10-13T13:48:08.123Z",
+                "created_by": "8818d448799e42f594562a6219",
+                "scope_kind": "client",
+                "valid_from": "2026-07-04",
+                "legal_entity_id": "ref_575b83480d348cd3"
+              },
+              "after": {
+                "id": "ref_dfb84f4a06e7b085",
+                "name_ar": "PHOSPHATE Run-02 July approval chain",
+                "site_id": null,
+                "stations": [
+                  {
+                    "id": "ref_812658cd9a247dc8",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "96b0a9bd2cc44e923cb82f087e",
+                    "chain_id": "ref_dfb84f4a06e7b085",
+                    "required": true,
+                    "rotating": false,
+                    "sequence": 1,
+                    "allows_dual": false,
+                    "is_external": false,
+                    "station_kind": "preparer",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": null
+                  },
+                  {
+                    "id": "ref_75c376a085343724",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "630bccfb943f7adf6e071de318",
+                    "chain_id": "ref_dfb84f4a06e7b085",
+                    "required": true,
+                    "rotating": false,
+                    "sequence": 2,
+                    "allows_dual": false,
+                    "is_external": false,
+                    "station_kind": "supervisor",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": 24
+                  },
+                  {
+                    "id": "ref_5a5c439114bde868",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "233c6eb6a6c4ed4e60c980ba30",
+                    "chain_id": "ref_dfb84f4a06e7b085",
+                    "required": true,
+                    "rotating": false,
+                    "sequence": 3,
+                    "allows_dual": false,
+                    "is_external": false,
+                    "station_kind": "hr",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": 24
+                  },
+                  {
+                    "id": "ref_43aea9c05399d2c5",
+                    "gates": [
+                      "payroll",
+                      "invoice"
+                    ],
+                    "role_id": "80af3617fe8dc98f10a5348526",
+                    "chain_id": "ref_dfb84f4a06e7b085",
+                    "required": true,
+                    "rotating": false,
+                    "sequence": 4,
+                    "allows_dual": false,
+                    "is_external": true,
+                    "station_kind": "client_rep",
+                    "holds_subject": true,
+                    "legal_entity_id": "ref_575b83480d348cd3",
+                    "escalates_to_role_id": null,
+                    "turnaround_sla_hours": 24
+                  }
+                ],
+                "valid_to": null,
+                "warnings": [],
+                "client_id": "ref_6172fb8432bcfc05",
+                "scope_ref": "ref_6172fb8432bcfc05",
+                "created_at": "2026-10-13T13:57:00.414Z",
+                "created_by": "8818d448799e42f594562a6219",
+                "scope_kind": "client",
+                "valid_from": "2026-07-05",
+                "site_name_ar": null,
+                "station_diff": {
+                  "added": [],
+                  "changed": [
+                    {
+                      "after": {
+                        "id": "ref_75c376a085343724",
+                        "gates": [
+                          "payroll",
+                          "invoice"
+                        ],
+                        "role_id": "630bccfb943f7adf6e071de318",
+                        "chain_id": "ref_dfb84f4a06e7b085",
+                        "required": true,
+                        "rotating": false,
+                        "sequence": 2,
+                        "allows_dual": false,
+                        "is_external": false,
+                        "station_kind": "supervisor",
+                        "holds_subject": true,
+                        "legal_entity_id": "ref_575b83480d348cd3",
+                        "escalates_to_role_id": null,
+                        "turnaround_sla_hours": 24
+                      },
+                      "before": {
+                        "id": "ref_40d02d8b159ab1f5",
+                        "gates": [
+                          "payroll",
+                          "invoice"
+                        ],
+                        "role_id": "630bccfb943f7adf6e071de318",
+                        "chain_id": "ref_e122fd41ab02d19b",
+                        "required": false,
+                        "rotating": false,
+                        "sequence": 2,
+                        "allows_dual": false,
+                        "is_external": false,
+                        "station_kind": "supervisor",
+                        "holds_subject": true,
+                        "legal_entity_id": "ref_575b83480d348cd3",
+                        "escalates_to_role_id": null,
+                        "turnaround_sla_hours": 24
+                      },
+                      "fields": [
+                        "required"
+                      ]
+                    }
+                  ],
+                  "removed": [],
+                  "reordered": []
+                },
+                "scope_name_ar": "شركة مناجم الفوسفات الأردنية",
+                "client_name_ar": "شركة مناجم الفوسفات الأردنية",
+                "legal_entity_id": "ref_575b83480d348cd3",
+                "predecessor_chain_id": "ref_e122fd41ab02d19b",
+                "governed_department_count": 2,
+                "unstaffed_client_station_ids": []
+              },
+              "entityHash": "aa8dc1a4b1832c81"
+            }
+          ]
+        },
+        "createdBy": "U-140",
+        "restoredRequiredOriginalRoute": true
+      }
+    ],
+    "pinning": [
+      {
+        "checkpoint": "before-forks",
+        "date": "2026-07-01",
+        "instanceHash": "35388dc2d67c716d",
+        "chainHash": "a6f70e8f0b08c574",
+        "chainValidFrom": "2026-07-01",
+        "state": "at_station",
+        "cycle": 1,
+        "currentStation": "department_head",
+        "currentStationSince": "2026-10-13T13:46:37.836159+00:00",
+        "startedBy": "U-121"
+      },
+      {
+        "checkpoint": "after-fork-1",
+        "date": "2026-07-01",
+        "instanceHash": "35388dc2d67c716d",
+        "chainHash": "a6f70e8f0b08c574",
+        "chainValidFrom": "2026-07-01",
+        "state": "at_station",
+        "cycle": 1,
+        "currentStation": "department_head",
+        "currentStationSince": "2026-10-13T13:46:37.836159+00:00",
+        "startedBy": "U-121"
+      },
+      {
+        "checkpoint": "after-fork-2",
+        "date": "2026-07-01",
+        "instanceHash": "35388dc2d67c716d",
+        "chainHash": "a6f70e8f0b08c574",
+        "chainValidFrom": "2026-07-01",
+        "state": "at_station",
+        "cycle": 1,
+        "currentStation": "department_head",
+        "currentStationSince": "2026-10-13T13:46:37.836159+00:00",
+        "startedBy": "U-121"
+      }
+    ],
+    "missingReason": {
+      "uiSaveDisabled": true,
+      "apiStatus": 422,
+      "apiCode": "ValidationFailed",
+      "reasonField": "reason",
+      "refused": true
+    },
+    "day1Readiness": "existing in-flight sheet",
+    "freshSheetAfterFork1": {
+      "date": "2026-07-02",
+      "instanceHash": "8ee56dc63fd2eec0",
+      "chainHash": "5a4980ec1cab553c",
+      "chainValidFrom": "2026-07-02",
+      "state": "at_station",
+      "cycle": 1,
+      "currentStation": "external_client_rep",
+      "currentStationSince": "2026-10-13T13:55:27.85079+00:00",
+      "startedBy": "U-121"
+    },
+    "freshSheetAfterFork2": {
+      "date": "2026-07-03",
+      "instanceHash": "26c2ef5951dbc239",
+      "chainHash": "69751c069b7dc06b",
+      "chainValidFrom": "2026-07-03",
+      "state": "at_station",
+      "cycle": 1,
+      "currentStation": "hr",
+      "currentStationSince": "2026-10-13T13:48:09.914255+00:00",
+      "startedBy": "U-121"
+    },
+    "finalRoutingRestore": {
+      "date": "2026-07-05",
+      "chainHash": "aa8dc1a4b1832c81",
+      "stationCodes": [
+        {
+          "code": "site_supervisor",
+          "required": true
+        },
+        {
+          "code": "department_head",
+          "required": true
+        },
+        {
+          "code": "hr",
+          "required": true
+        },
+        {
+          "code": "external_client_rep",
+          "required": true
+        }
+      ]
+    }
+  },
+  "g30": {
+    "clientApproval": {
+      "response": {
+        "status": 200,
+        "startedAt": "2026-10-13T13:56:53.487Z",
+        "wallMs": 1429.94
+      },
+      "inPlace": {
+        "sheetKey": "sha256:4b46f36566bc84c1",
+        "date": "2026-07-02",
+        "department": "قسم QA مشتق GX-B2",
+        "completedVisible": true,
+        "approveControlCount": 0,
+        "rejectControlCount": 0,
+        "sameDocument": true,
+        "capturedAt": "2026-10-13T13:56:54.965Z"
+      },
+      "c1Fresh": {
+        "capturedAt": "2026-10-13T13:56:56.005Z",
+        "count": 1,
+        "sheetKey": "sha256:4b46f36566bc84c1",
+        "completed": true,
+        "hasApprove": false,
+        "hasReject": false
+      },
+      "c2Fresh": {
+        "capturedAt": "2026-10-13T13:56:57.139Z",
+        "count": 4,
+        "sheetKey": "sha256:4b46f36566bc84c1",
+        "completed": true,
+        "hasApprove": false,
+        "hasReject": false
+      }
+    },
+    "freshReads": {
+      "c1Date": "2026-07-02",
+      "c2Month": "2026-07",
+      "c1CapturedAt": "2026-10-13T13:56:56.005Z",
+      "c2CapturedAt": "2026-10-13T13:56:57.139Z",
+      "c1Completed": true,
+      "c1HasApprove": false,
+      "c1HasReject": false,
+      "c2Completed": true,
+      "c2HasApprove": false,
+      "c2HasReject": false
+    },
+    "hrApproval": {
+      "status": "already-routed-on-resume",
+      "before": {
+        "instanceHash": "8ee56dc63fd2eec0",
+        "chainHash": "5a4980ec1cab553c",
+        "chainValidFrom": "2026-07-02",
+        "state": "at_station",
+        "cycle": 1,
+        "currentStation": "external_client_rep",
+        "currentStationSince": "2026-10-13T13:55:27.85079+00:00",
+        "startedBy": "U-121"
+      },
+      "after": {
+        "instanceHash": "8ee56dc63fd2eec0",
+        "chainHash": "5a4980ec1cab553c",
+        "chainValidFrom": "2026-07-02",
+        "state": "at_station",
+        "cycle": 1,
+        "currentStation": "external_client_rep",
+        "currentStationSince": "2026-10-13T13:55:27.85079+00:00",
+        "startedBy": "U-121"
+      }
+    },
+    "pendingBeforeApproval": {
+      "count": 1,
+      "expectedDateLabel": "02/07/2026",
+      "matchingRows": [
+        {
+          "keyHash": "4b46f36566bc84c1",
+          "hasApprove": true,
+          "hasReject": true
+        }
+      ]
+    }
+  },
+  "final": {
+    "g57": {
+      "saves": [
+        {
+          "actionStatus": 200,
+          "actionPerformedThisRun": false,
+          "validFrom": "2026-07-02",
+          "before": [
+            {
+              "code": "site_supervisor",
+              "kind": "preparer",
+              "required": true,
+              "sequence": 1
+            },
+            {
+              "code": "department_head",
+              "kind": "supervisor",
+              "required": true,
+              "sequence": 2
+            },
+            {
+              "code": "hr",
+              "kind": "hr",
+              "required": true,
+              "sequence": 3
+            },
+            {
+              "code": "external_client_rep",
+              "kind": "client_rep",
+              "required": true,
+              "sequence": 4
+            }
+          ],
+          "after": [
+            {
+              "code": "site_supervisor",
+              "kind": "preparer",
+              "required": true,
+              "sequence": 1
+            },
+            {
+              "code": "department_head",
+              "kind": "supervisor",
+              "required": false,
+              "sequence": 2
+            },
+            {
+              "code": "hr",
+              "kind": "hr",
+              "required": true,
+              "sequence": 3
+            },
+            {
+              "code": "external_client_rep",
+              "kind": "client_rep",
+              "required": true,
+              "sequence": 4
+            }
+          ],
+          "beforeOrder": [
+            "site_supervisor",
+            "department_head",
+            "hr",
+            "external_client_rep"
+          ],
+          "afterOrder": [
+            "site_supervisor",
+            "department_head",
+            "hr",
+            "external_client_rep"
+          ],
+          "diff": {
+            "orderChanged": false,
+            "requiredChanges": [
+              {
+                "code": "department_head",
+                "before": true,
+                "after": false
+              }
+            ],
+            "added": [],
+            "removed": []
+          },
+          "audit": {
+            "count": 1,
+            "events": [
+              {
+                "at": "2026-10-13T13:48:01.503874+00:00",
+                "actor": "U-140",
+                "action": "create",
+                "reason": "تحقق GX-B2: جعل محطة مدير القسم اختيارية بتاريخ سريان 02/07/2026",
+                "before": {
+                  "id": "ref_a36c0c98f701053f",
+                  "name_ar": "PHOSPHATE Run-02 July approval chain",
+                  "stations": [
+                    {
+                      "id": "ref_50efb23f8bee71bc",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "96b0a9bd2cc44e923cb82f087e",
+                      "chain_id": "ref_a36c0c98f701053f",
+                      "required": true,
+                      "rotating": false,
+                      "sequence": 1,
+                      "allows_dual": false,
+                      "is_external": false,
+                      "station_kind": "preparer",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": null
+                    },
+                    {
+                      "id": "ref_de6b7ada6ed8a761",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "630bccfb943f7adf6e071de318",
+                      "chain_id": "ref_a36c0c98f701053f",
+                      "required": true,
+                      "rotating": false,
+                      "sequence": 2,
+                      "allows_dual": false,
+                      "is_external": false,
+                      "station_kind": "supervisor",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": 24
+                    },
+                    {
+                      "id": "ref_d81f9858e0a3821c",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "233c6eb6a6c4ed4e60c980ba30",
+                      "chain_id": "ref_a36c0c98f701053f",
+                      "required": true,
+                      "rotating": false,
+                      "sequence": 3,
+                      "allows_dual": false,
+                      "is_external": false,
+                      "station_kind": "hr",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": 24
+                    },
+                    {
+                      "id": "ref_b23d06ebb18957ff",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "80af3617fe8dc98f10a5348526",
+                      "chain_id": "ref_a36c0c98f701053f",
+                      "required": true,
+                      "rotating": false,
+                      "sequence": 4,
+                      "allows_dual": false,
+                      "is_external": true,
+                      "station_kind": "client_rep",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": 24
+                    }
+                  ],
+                  "valid_to": null,
+                  "scope_ref": "ref_6172fb8432bcfc05",
+                  "created_at": "2026-10-10T19:41:31.716Z",
+                  "created_by": null,
+                  "scope_kind": "client",
+                  "valid_from": "2026-07-01",
+                  "legal_entity_id": "ref_575b83480d348cd3"
+                },
+                "after": {
+                  "id": "ref_74ee5b33cfc9bfc3",
+                  "name_ar": "PHOSPHATE Run-02 July approval chain",
+                  "site_id": null,
+                  "stations": [
+                    {
+                      "id": "ref_eff5917a44926511",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "96b0a9bd2cc44e923cb82f087e",
+                      "chain_id": "ref_74ee5b33cfc9bfc3",
+                      "required": true,
+                      "rotating": false,
+                      "sequence": 1,
+                      "allows_dual": false,
+                      "is_external": false,
+                      "station_kind": "preparer",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": null
+                    },
+                    {
+                      "id": "ref_99ac7ccc24dc4308",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "630bccfb943f7adf6e071de318",
+                      "chain_id": "ref_74ee5b33cfc9bfc3",
+                      "required": false,
+                      "rotating": false,
+                      "sequence": 2,
+                      "allows_dual": false,
+                      "is_external": false,
+                      "station_kind": "supervisor",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": 24
+                    },
+                    {
+                      "id": "ref_ce22f214a13a692d",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "233c6eb6a6c4ed4e60c980ba30",
+                      "chain_id": "ref_74ee5b33cfc9bfc3",
+                      "required": true,
+                      "rotating": false,
+                      "sequence": 3,
+                      "allows_dual": false,
+                      "is_external": false,
+                      "station_kind": "hr",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": 24
+                    },
+                    {
+                      "id": "ref_ef88ec70b01e804a",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "80af3617fe8dc98f10a5348526",
+                      "chain_id": "ref_74ee5b33cfc9bfc3",
+                      "required": true,
+                      "rotating": false,
+                      "sequence": 4,
+                      "allows_dual": false,
+                      "is_external": true,
+                      "station_kind": "client_rep",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": 24
+                    }
+                  ],
+                  "valid_to": null,
+                  "warnings": [],
+                  "client_id": "ref_6172fb8432bcfc05",
+                  "scope_ref": "ref_6172fb8432bcfc05",
+                  "created_at": "2026-10-13T13:48:01.503Z",
+                  "created_by": "8818d448799e42f594562a6219",
+                  "scope_kind": "client",
+                  "valid_from": "2026-07-02",
+                  "site_name_ar": null,
+                  "station_diff": {
+                    "added": [],
+                    "changed": [
+                      {
+                        "after": {
+                          "id": "ref_99ac7ccc24dc4308",
+                          "gates": [
+                            "payroll",
+                            "invoice"
+                          ],
+                          "role_id": "630bccfb943f7adf6e071de318",
+                          "chain_id": "ref_74ee5b33cfc9bfc3",
+                          "required": false,
+                          "rotating": false,
+                          "sequence": 2,
+                          "allows_dual": false,
+                          "is_external": false,
+                          "station_kind": "supervisor",
+                          "holds_subject": true,
+                          "legal_entity_id": "ref_575b83480d348cd3",
+                          "escalates_to_role_id": null,
+                          "turnaround_sla_hours": 24
+                        },
+                        "before": {
+                          "id": "ref_de6b7ada6ed8a761",
+                          "gates": [
+                            "payroll",
+                            "invoice"
+                          ],
+                          "role_id": "630bccfb943f7adf6e071de318",
+                          "chain_id": "ref_a36c0c98f701053f",
+                          "required": true,
+                          "rotating": false,
+                          "sequence": 2,
+                          "allows_dual": false,
+                          "is_external": false,
+                          "station_kind": "supervisor",
+                          "holds_subject": true,
+                          "legal_entity_id": "ref_575b83480d348cd3",
+                          "escalates_to_role_id": null,
+                          "turnaround_sla_hours": 24
+                        },
+                        "fields": [
+                          "required"
+                        ]
+                      }
+                    ],
+                    "removed": [],
+                    "reordered": []
+                  },
+                  "scope_name_ar": "شركة مناجم الفوسفات الأردنية",
+                  "client_name_ar": "شركة مناجم الفوسفات الأردنية",
+                  "legal_entity_id": "ref_575b83480d348cd3",
+                  "predecessor_chain_id": "ref_a36c0c98f701053f",
+                  "governed_department_count": 2,
+                  "unstaffed_client_station_ids": []
+                },
+                "entityHash": "5a4980ec1cab553c"
+              }
+            ]
+          },
+          "createdBy": "U-140",
+          "inFlightPinned": true
+        },
+        {
+          "actionStatus": 200,
+          "actionPerformedThisRun": false,
+          "validFrom": "2026-07-03",
+          "before": [
+            {
+              "code": "site_supervisor",
+              "kind": "preparer",
+              "required": true,
+              "sequence": 1
+            },
+            {
+              "code": "department_head",
+              "kind": "supervisor",
+              "required": false,
+              "sequence": 2
+            },
+            {
+              "code": "hr",
+              "kind": "hr",
+              "required": true,
+              "sequence": 3
+            },
+            {
+              "code": "external_client_rep",
+              "kind": "client_rep",
+              "required": true,
+              "sequence": 4
+            }
+          ],
+          "after": [
+            {
+              "code": "site_supervisor",
+              "kind": "preparer",
+              "required": true,
+              "sequence": 1
+            },
+            {
+              "code": "hr",
+              "kind": "hr",
+              "required": true,
+              "sequence": 2
+            },
+            {
+              "code": "department_head",
+              "kind": "supervisor",
+              "required": false,
+              "sequence": 3
+            },
+            {
+              "code": "external_client_rep",
+              "kind": "client_rep",
+              "required": true,
+              "sequence": 4
+            }
+          ],
+          "beforeOrder": [
+            "site_supervisor",
+            "department_head",
+            "hr",
+            "external_client_rep"
+          ],
+          "afterOrder": [
+            "site_supervisor",
+            "hr",
+            "department_head",
+            "external_client_rep"
+          ],
+          "diff": {
+            "orderChanged": true,
+            "requiredChanges": [],
+            "added": [],
+            "removed": []
+          },
+          "audit": {
+            "count": 1,
+            "events": [
+              {
+                "at": "2026-10-13T13:48:04.967215+00:00",
+                "actor": "U-140",
+                "action": "create",
+                "reason": "تحقق GX-B2: تقديم الموارد البشرية وإعادة ترتيب المحطات بتاريخ 03/07/2026",
+                "before": {
+                  "id": "ref_74ee5b33cfc9bfc3",
+                  "name_ar": "PHOSPHATE Run-02 July approval chain",
+                  "stations": [
+                    {
+                      "id": "ref_eff5917a44926511",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "96b0a9bd2cc44e923cb82f087e",
+                      "chain_id": "ref_74ee5b33cfc9bfc3",
+                      "required": true,
+                      "rotating": false,
+                      "sequence": 1,
+                      "allows_dual": false,
+                      "is_external": false,
+                      "station_kind": "preparer",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": null
+                    },
+                    {
+                      "id": "ref_99ac7ccc24dc4308",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "630bccfb943f7adf6e071de318",
+                      "chain_id": "ref_74ee5b33cfc9bfc3",
+                      "required": false,
+                      "rotating": false,
+                      "sequence": 2,
+                      "allows_dual": false,
+                      "is_external": false,
+                      "station_kind": "supervisor",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": 24
+                    },
+                    {
+                      "id": "ref_ce22f214a13a692d",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "233c6eb6a6c4ed4e60c980ba30",
+                      "chain_id": "ref_74ee5b33cfc9bfc3",
+                      "required": true,
+                      "rotating": false,
+                      "sequence": 3,
+                      "allows_dual": false,
+                      "is_external": false,
+                      "station_kind": "hr",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": 24
+                    },
+                    {
+                      "id": "ref_ef88ec70b01e804a",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "80af3617fe8dc98f10a5348526",
+                      "chain_id": "ref_74ee5b33cfc9bfc3",
+                      "required": true,
+                      "rotating": false,
+                      "sequence": 4,
+                      "allows_dual": false,
+                      "is_external": true,
+                      "station_kind": "client_rep",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": 24
+                    }
+                  ],
+                  "valid_to": null,
+                  "scope_ref": "ref_6172fb8432bcfc05",
+                  "created_at": "2026-10-13T13:48:01.503Z",
+                  "created_by": "8818d448799e42f594562a6219",
+                  "scope_kind": "client",
+                  "valid_from": "2026-07-02",
+                  "legal_entity_id": "ref_575b83480d348cd3"
+                },
+                "after": {
+                  "id": "ref_aad0206468a26623",
+                  "name_ar": "PHOSPHATE Run-02 July approval chain",
+                  "site_id": null,
+                  "stations": [
+                    {
+                      "id": "ref_e6db4bb178142f12",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "96b0a9bd2cc44e923cb82f087e",
+                      "chain_id": "ref_aad0206468a26623",
+                      "required": true,
+                      "rotating": false,
+                      "sequence": 1,
+                      "allows_dual": false,
+                      "is_external": false,
+                      "station_kind": "preparer",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": null
+                    },
+                    {
+                      "id": "ref_c64faf0321394afe",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "233c6eb6a6c4ed4e60c980ba30",
+                      "chain_id": "ref_aad0206468a26623",
+                      "required": true,
+                      "rotating": false,
+                      "sequence": 2,
+                      "allows_dual": false,
+                      "is_external": false,
+                      "station_kind": "hr",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": 24
+                    },
+                    {
+                      "id": "ref_ec2dceb39e49d7a7",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "630bccfb943f7adf6e071de318",
+                      "chain_id": "ref_aad0206468a26623",
+                      "required": false,
+                      "rotating": false,
+                      "sequence": 3,
+                      "allows_dual": false,
+                      "is_external": false,
+                      "station_kind": "supervisor",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": 24
+                    },
+                    {
+                      "id": "ref_9517df6d14b9f6f5",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "80af3617fe8dc98f10a5348526",
+                      "chain_id": "ref_aad0206468a26623",
+                      "required": true,
+                      "rotating": false,
+                      "sequence": 4,
+                      "allows_dual": false,
+                      "is_external": true,
+                      "station_kind": "client_rep",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": 24
+                    }
+                  ],
+                  "valid_to": null,
+                  "warnings": [],
+                  "client_id": "ref_6172fb8432bcfc05",
+                  "scope_ref": "ref_6172fb8432bcfc05",
+                  "created_at": "2026-10-13T13:48:04.967Z",
+                  "created_by": "8818d448799e42f594562a6219",
+                  "scope_kind": "client",
+                  "valid_from": "2026-07-03",
+                  "site_name_ar": null,
+                  "station_diff": {
+                    "added": [],
+                    "changed": [],
+                    "removed": [],
+                    "reordered": [
+                      {
+                        "after": {
+                          "id": "ref_c64faf0321394afe",
+                          "gates": [
+                            "payroll",
+                            "invoice"
+                          ],
+                          "role_id": "233c6eb6a6c4ed4e60c980ba30",
+                          "chain_id": "ref_aad0206468a26623",
+                          "required": true,
+                          "rotating": false,
+                          "sequence": 2,
+                          "allows_dual": false,
+                          "is_external": false,
+                          "station_kind": "hr",
+                          "holds_subject": true,
+                          "legal_entity_id": "ref_575b83480d348cd3",
+                          "escalates_to_role_id": null,
+                          "turnaround_sla_hours": 24
+                        },
+                        "before": {
+                          "id": "ref_ce22f214a13a692d",
+                          "gates": [
+                            "payroll",
+                            "invoice"
+                          ],
+                          "role_id": "233c6eb6a6c4ed4e60c980ba30",
+                          "chain_id": "ref_74ee5b33cfc9bfc3",
+                          "required": true,
+                          "rotating": false,
+                          "sequence": 3,
+                          "allows_dual": false,
+                          "is_external": false,
+                          "station_kind": "hr",
+                          "holds_subject": true,
+                          "legal_entity_id": "ref_575b83480d348cd3",
+                          "escalates_to_role_id": null,
+                          "turnaround_sla_hours": 24
+                        }
+                      },
+                      {
+                        "after": {
+                          "id": "ref_ec2dceb39e49d7a7",
+                          "gates": [
+                            "payroll",
+                            "invoice"
+                          ],
+                          "role_id": "630bccfb943f7adf6e071de318",
+                          "chain_id": "ref_aad0206468a26623",
+                          "required": false,
+                          "rotating": false,
+                          "sequence": 3,
+                          "allows_dual": false,
+                          "is_external": false,
+                          "station_kind": "supervisor",
+                          "holds_subject": true,
+                          "legal_entity_id": "ref_575b83480d348cd3",
+                          "escalates_to_role_id": null,
+                          "turnaround_sla_hours": 24
+                        },
+                        "before": {
+                          "id": "ref_99ac7ccc24dc4308",
+                          "gates": [
+                            "payroll",
+                            "invoice"
+                          ],
+                          "role_id": "630bccfb943f7adf6e071de318",
+                          "chain_id": "ref_74ee5b33cfc9bfc3",
+                          "required": false,
+                          "rotating": false,
+                          "sequence": 2,
+                          "allows_dual": false,
+                          "is_external": false,
+                          "station_kind": "supervisor",
+                          "holds_subject": true,
+                          "legal_entity_id": "ref_575b83480d348cd3",
+                          "escalates_to_role_id": null,
+                          "turnaround_sla_hours": 24
+                        }
+                      }
+                    ]
+                  },
+                  "scope_name_ar": "شركة مناجم الفوسفات الأردنية",
+                  "client_name_ar": "شركة مناجم الفوسفات الأردنية",
+                  "legal_entity_id": "ref_575b83480d348cd3",
+                  "predecessor_chain_id": "ref_74ee5b33cfc9bfc3",
+                  "governed_department_count": 2,
+                  "unstaffed_client_station_ids": []
+                },
+                "entityHash": "69751c069b7dc06b"
+              }
+            ]
+          },
+          "createdBy": "U-140",
+          "inFlightPinned": true
+        },
+        {
+          "actionStatus": 200,
+          "actionPerformedThisRun": false,
+          "validFrom": "2026-07-04",
+          "before": [
+            {
+              "code": "site_supervisor",
+              "kind": "preparer",
+              "required": true,
+              "sequence": 1
+            },
+            {
+              "code": "hr",
+              "kind": "hr",
+              "required": true,
+              "sequence": 2
+            },
+            {
+              "code": "department_head",
+              "kind": "supervisor",
+              "required": false,
+              "sequence": 3
+            },
+            {
+              "code": "external_client_rep",
+              "kind": "client_rep",
+              "required": true,
+              "sequence": 4
+            }
+          ],
+          "after": [
+            {
+              "code": "site_supervisor",
+              "kind": "preparer",
+              "required": true,
+              "sequence": 1
+            },
+            {
+              "code": "department_head",
+              "kind": "supervisor",
+              "required": false,
+              "sequence": 2
+            },
+            {
+              "code": "hr",
+              "kind": "hr",
+              "required": true,
+              "sequence": 3
+            },
+            {
+              "code": "external_client_rep",
+              "kind": "client_rep",
+              "required": true,
+              "sequence": 4
+            }
+          ],
+          "beforeOrder": [
+            "site_supervisor",
+            "hr",
+            "department_head",
+            "external_client_rep"
+          ],
+          "afterOrder": [
+            "site_supervisor",
+            "department_head",
+            "hr",
+            "external_client_rep"
+          ],
+          "diff": {
+            "orderChanged": true,
+            "requiredChanges": [],
+            "added": [],
+            "removed": []
+          },
+          "audit": {
+            "count": 1,
+            "events": [
+              {
+                "at": "2026-10-13T13:48:08.12328+00:00",
+                "actor": "U-140",
+                "action": "create",
+                "reason": "تحقق GX-B2: استعادة ترتيب الموارد البشرية الإلزامي بتاريخ 04/07/2026",
+                "before": {
+                  "id": "ref_aad0206468a26623",
+                  "name_ar": "PHOSPHATE Run-02 July approval chain",
+                  "stations": [
+                    {
+                      "id": "ref_e6db4bb178142f12",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "96b0a9bd2cc44e923cb82f087e",
+                      "chain_id": "ref_aad0206468a26623",
+                      "required": true,
+                      "rotating": false,
+                      "sequence": 1,
+                      "allows_dual": false,
+                      "is_external": false,
+                      "station_kind": "preparer",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": null
+                    },
+                    {
+                      "id": "ref_c64faf0321394afe",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "233c6eb6a6c4ed4e60c980ba30",
+                      "chain_id": "ref_aad0206468a26623",
+                      "required": true,
+                      "rotating": false,
+                      "sequence": 2,
+                      "allows_dual": false,
+                      "is_external": false,
+                      "station_kind": "hr",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": 24
+                    },
+                    {
+                      "id": "ref_ec2dceb39e49d7a7",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "630bccfb943f7adf6e071de318",
+                      "chain_id": "ref_aad0206468a26623",
+                      "required": false,
+                      "rotating": false,
+                      "sequence": 3,
+                      "allows_dual": false,
+                      "is_external": false,
+                      "station_kind": "supervisor",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": 24
+                    },
+                    {
+                      "id": "ref_9517df6d14b9f6f5",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "80af3617fe8dc98f10a5348526",
+                      "chain_id": "ref_aad0206468a26623",
+                      "required": true,
+                      "rotating": false,
+                      "sequence": 4,
+                      "allows_dual": false,
+                      "is_external": true,
+                      "station_kind": "client_rep",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": 24
+                    }
+                  ],
+                  "valid_to": null,
+                  "scope_ref": "ref_6172fb8432bcfc05",
+                  "created_at": "2026-10-13T13:48:04.967Z",
+                  "created_by": "8818d448799e42f594562a6219",
+                  "scope_kind": "client",
+                  "valid_from": "2026-07-03",
+                  "legal_entity_id": "ref_575b83480d348cd3"
+                },
+                "after": {
+                  "id": "ref_e122fd41ab02d19b",
+                  "name_ar": "PHOSPHATE Run-02 July approval chain",
+                  "site_id": null,
+                  "stations": [
+                    {
+                      "id": "ref_d74995868c6189a7",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "96b0a9bd2cc44e923cb82f087e",
+                      "chain_id": "ref_e122fd41ab02d19b",
+                      "required": true,
+                      "rotating": false,
+                      "sequence": 1,
+                      "allows_dual": false,
+                      "is_external": false,
+                      "station_kind": "preparer",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": null
+                    },
+                    {
+                      "id": "ref_40d02d8b159ab1f5",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "630bccfb943f7adf6e071de318",
+                      "chain_id": "ref_e122fd41ab02d19b",
+                      "required": false,
+                      "rotating": false,
+                      "sequence": 2,
+                      "allows_dual": false,
+                      "is_external": false,
+                      "station_kind": "supervisor",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": 24
+                    },
+                    {
+                      "id": "ref_655db93f4a74622b",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "233c6eb6a6c4ed4e60c980ba30",
+                      "chain_id": "ref_e122fd41ab02d19b",
+                      "required": true,
+                      "rotating": false,
+                      "sequence": 3,
+                      "allows_dual": false,
+                      "is_external": false,
+                      "station_kind": "hr",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": 24
+                    },
+                    {
+                      "id": "ref_bff3deba57baa9da",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "80af3617fe8dc98f10a5348526",
+                      "chain_id": "ref_e122fd41ab02d19b",
+                      "required": true,
+                      "rotating": false,
+                      "sequence": 4,
+                      "allows_dual": false,
+                      "is_external": true,
+                      "station_kind": "client_rep",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": 24
+                    }
+                  ],
+                  "valid_to": null,
+                  "warnings": [],
+                  "client_id": "ref_6172fb8432bcfc05",
+                  "scope_ref": "ref_6172fb8432bcfc05",
+                  "created_at": "2026-10-13T13:48:08.123Z",
+                  "created_by": "8818d448799e42f594562a6219",
+                  "scope_kind": "client",
+                  "valid_from": "2026-07-04",
+                  "site_name_ar": null,
+                  "station_diff": {
+                    "added": [],
+                    "changed": [],
+                    "removed": [],
+                    "reordered": [
+                      {
+                        "after": {
+                          "id": "ref_40d02d8b159ab1f5",
+                          "gates": [
+                            "payroll",
+                            "invoice"
+                          ],
+                          "role_id": "630bccfb943f7adf6e071de318",
+                          "chain_id": "ref_e122fd41ab02d19b",
+                          "required": false,
+                          "rotating": false,
+                          "sequence": 2,
+                          "allows_dual": false,
+                          "is_external": false,
+                          "station_kind": "supervisor",
+                          "holds_subject": true,
+                          "legal_entity_id": "ref_575b83480d348cd3",
+                          "escalates_to_role_id": null,
+                          "turnaround_sla_hours": 24
+                        },
+                        "before": {
+                          "id": "ref_ec2dceb39e49d7a7",
+                          "gates": [
+                            "payroll",
+                            "invoice"
+                          ],
+                          "role_id": "630bccfb943f7adf6e071de318",
+                          "chain_id": "ref_aad0206468a26623",
+                          "required": false,
+                          "rotating": false,
+                          "sequence": 3,
+                          "allows_dual": false,
+                          "is_external": false,
+                          "station_kind": "supervisor",
+                          "holds_subject": true,
+                          "legal_entity_id": "ref_575b83480d348cd3",
+                          "escalates_to_role_id": null,
+                          "turnaround_sla_hours": 24
+                        }
+                      },
+                      {
+                        "after": {
+                          "id": "ref_655db93f4a74622b",
+                          "gates": [
+                            "payroll",
+                            "invoice"
+                          ],
+                          "role_id": "233c6eb6a6c4ed4e60c980ba30",
+                          "chain_id": "ref_e122fd41ab02d19b",
+                          "required": true,
+                          "rotating": false,
+                          "sequence": 3,
+                          "allows_dual": false,
+                          "is_external": false,
+                          "station_kind": "hr",
+                          "holds_subject": true,
+                          "legal_entity_id": "ref_575b83480d348cd3",
+                          "escalates_to_role_id": null,
+                          "turnaround_sla_hours": 24
+                        },
+                        "before": {
+                          "id": "ref_c64faf0321394afe",
+                          "gates": [
+                            "payroll",
+                            "invoice"
+                          ],
+                          "role_id": "233c6eb6a6c4ed4e60c980ba30",
+                          "chain_id": "ref_aad0206468a26623",
+                          "required": true,
+                          "rotating": false,
+                          "sequence": 2,
+                          "allows_dual": false,
+                          "is_external": false,
+                          "station_kind": "hr",
+                          "holds_subject": true,
+                          "legal_entity_id": "ref_575b83480d348cd3",
+                          "escalates_to_role_id": null,
+                          "turnaround_sla_hours": 24
+                        }
+                      }
+                    ]
+                  },
+                  "scope_name_ar": "شركة مناجم الفوسفات الأردنية",
+                  "client_name_ar": "شركة مناجم الفوسفات الأردنية",
+                  "legal_entity_id": "ref_575b83480d348cd3",
+                  "predecessor_chain_id": "ref_aad0206468a26623",
+                  "governed_department_count": 2,
+                  "unstaffed_client_station_ids": []
+                },
+                "entityHash": "a22c666c9a6796f3"
+              }
+            ]
+          },
+          "createdBy": "U-140",
+          "restoredOriginalOrder": true,
+          "requiredHr": true,
+          "intermediateDepartmentHeadOptional": true
+        },
+        {
+          "actionStatus": 200,
+          "actionPerformedThisRun": true,
+          "validFrom": "2026-07-05",
+          "before": [
+            {
+              "code": "site_supervisor",
+              "kind": "preparer",
+              "required": true,
+              "sequence": 1
+            },
+            {
+              "code": "department_head",
+              "kind": "supervisor",
+              "required": false,
+              "sequence": 2
+            },
+            {
+              "code": "hr",
+              "kind": "hr",
+              "required": true,
+              "sequence": 3
+            },
+            {
+              "code": "external_client_rep",
+              "kind": "client_rep",
+              "required": true,
+              "sequence": 4
+            }
+          ],
+          "after": [
+            {
+              "code": "site_supervisor",
+              "kind": "preparer",
+              "required": true,
+              "sequence": 1
+            },
+            {
+              "code": "department_head",
+              "kind": "supervisor",
+              "required": true,
+              "sequence": 2
+            },
+            {
+              "code": "hr",
+              "kind": "hr",
+              "required": true,
+              "sequence": 3
+            },
+            {
+              "code": "external_client_rep",
+              "kind": "client_rep",
+              "required": true,
+              "sequence": 4
+            }
+          ],
+          "beforeOrder": [
+            "site_supervisor",
+            "department_head",
+            "hr",
+            "external_client_rep"
+          ],
+          "afterOrder": [
+            "site_supervisor",
+            "department_head",
+            "hr",
+            "external_client_rep"
+          ],
+          "diff": {
+            "orderChanged": false,
+            "requiredChanges": [
+              {
+                "code": "department_head",
+                "before": false,
+                "after": true
+              }
+            ],
+            "added": [],
+            "removed": []
+          },
+          "audit": {
+            "count": 1,
+            "events": [
+              {
+                "at": "2026-10-13T13:57:00.414122+00:00",
+                "actor": "U-140",
+                "action": "create",
+                "reason": "تحقق GX-B2: استعادة ترتيب المحطات واشتراط مدير القسم اعتباراً من 05/07/2026",
+                "before": {
+                  "id": "ref_e122fd41ab02d19b",
+                  "name_ar": "PHOSPHATE Run-02 July approval chain",
+                  "stations": [
+                    {
+                      "id": "ref_d74995868c6189a7",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "96b0a9bd2cc44e923cb82f087e",
+                      "chain_id": "ref_e122fd41ab02d19b",
+                      "required": true,
+                      "rotating": false,
+                      "sequence": 1,
+                      "allows_dual": false,
+                      "is_external": false,
+                      "station_kind": "preparer",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": null
+                    },
+                    {
+                      "id": "ref_40d02d8b159ab1f5",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "630bccfb943f7adf6e071de318",
+                      "chain_id": "ref_e122fd41ab02d19b",
+                      "required": false,
+                      "rotating": false,
+                      "sequence": 2,
+                      "allows_dual": false,
+                      "is_external": false,
+                      "station_kind": "supervisor",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": 24
+                    },
+                    {
+                      "id": "ref_655db93f4a74622b",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "233c6eb6a6c4ed4e60c980ba30",
+                      "chain_id": "ref_e122fd41ab02d19b",
+                      "required": true,
+                      "rotating": false,
+                      "sequence": 3,
+                      "allows_dual": false,
+                      "is_external": false,
+                      "station_kind": "hr",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": 24
+                    },
+                    {
+                      "id": "ref_bff3deba57baa9da",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "80af3617fe8dc98f10a5348526",
+                      "chain_id": "ref_e122fd41ab02d19b",
+                      "required": true,
+                      "rotating": false,
+                      "sequence": 4,
+                      "allows_dual": false,
+                      "is_external": true,
+                      "station_kind": "client_rep",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": 24
+                    }
+                  ],
+                  "valid_to": null,
+                  "scope_ref": "ref_6172fb8432bcfc05",
+                  "created_at": "2026-10-13T13:48:08.123Z",
+                  "created_by": "8818d448799e42f594562a6219",
+                  "scope_kind": "client",
+                  "valid_from": "2026-07-04",
+                  "legal_entity_id": "ref_575b83480d348cd3"
+                },
+                "after": {
+                  "id": "ref_dfb84f4a06e7b085",
+                  "name_ar": "PHOSPHATE Run-02 July approval chain",
+                  "site_id": null,
+                  "stations": [
+                    {
+                      "id": "ref_812658cd9a247dc8",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "96b0a9bd2cc44e923cb82f087e",
+                      "chain_id": "ref_dfb84f4a06e7b085",
+                      "required": true,
+                      "rotating": false,
+                      "sequence": 1,
+                      "allows_dual": false,
+                      "is_external": false,
+                      "station_kind": "preparer",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": null
+                    },
+                    {
+                      "id": "ref_75c376a085343724",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "630bccfb943f7adf6e071de318",
+                      "chain_id": "ref_dfb84f4a06e7b085",
+                      "required": true,
+                      "rotating": false,
+                      "sequence": 2,
+                      "allows_dual": false,
+                      "is_external": false,
+                      "station_kind": "supervisor",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": 24
+                    },
+                    {
+                      "id": "ref_5a5c439114bde868",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "233c6eb6a6c4ed4e60c980ba30",
+                      "chain_id": "ref_dfb84f4a06e7b085",
+                      "required": true,
+                      "rotating": false,
+                      "sequence": 3,
+                      "allows_dual": false,
+                      "is_external": false,
+                      "station_kind": "hr",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": 24
+                    },
+                    {
+                      "id": "ref_43aea9c05399d2c5",
+                      "gates": [
+                        "payroll",
+                        "invoice"
+                      ],
+                      "role_id": "80af3617fe8dc98f10a5348526",
+                      "chain_id": "ref_dfb84f4a06e7b085",
+                      "required": true,
+                      "rotating": false,
+                      "sequence": 4,
+                      "allows_dual": false,
+                      "is_external": true,
+                      "station_kind": "client_rep",
+                      "holds_subject": true,
+                      "legal_entity_id": "ref_575b83480d348cd3",
+                      "escalates_to_role_id": null,
+                      "turnaround_sla_hours": 24
+                    }
+                  ],
+                  "valid_to": null,
+                  "warnings": [],
+                  "client_id": "ref_6172fb8432bcfc05",
+                  "scope_ref": "ref_6172fb8432bcfc05",
+                  "created_at": "2026-10-13T13:57:00.414Z",
+                  "created_by": "8818d448799e42f594562a6219",
+                  "scope_kind": "client",
+                  "valid_from": "2026-07-05",
+                  "site_name_ar": null,
+                  "station_diff": {
+                    "added": [],
+                    "changed": [
+                      {
+                        "after": {
+                          "id": "ref_75c376a085343724",
+                          "gates": [
+                            "payroll",
+                            "invoice"
+                          ],
+                          "role_id": "630bccfb943f7adf6e071de318",
+                          "chain_id": "ref_dfb84f4a06e7b085",
+                          "required": true,
+                          "rotating": false,
+                          "sequence": 2,
+                          "allows_dual": false,
+                          "is_external": false,
+                          "station_kind": "supervisor",
+                          "holds_subject": true,
+                          "legal_entity_id": "ref_575b83480d348cd3",
+                          "escalates_to_role_id": null,
+                          "turnaround_sla_hours": 24
+                        },
+                        "before": {
+                          "id": "ref_40d02d8b159ab1f5",
+                          "gates": [
+                            "payroll",
+                            "invoice"
+                          ],
+                          "role_id": "630bccfb943f7adf6e071de318",
+                          "chain_id": "ref_e122fd41ab02d19b",
+                          "required": false,
+                          "rotating": false,
+                          "sequence": 2,
+                          "allows_dual": false,
+                          "is_external": false,
+                          "station_kind": "supervisor",
+                          "holds_subject": true,
+                          "legal_entity_id": "ref_575b83480d348cd3",
+                          "escalates_to_role_id": null,
+                          "turnaround_sla_hours": 24
+                        },
+                        "fields": [
+                          "required"
+                        ]
+                      }
+                    ],
+                    "removed": [],
+                    "reordered": []
+                  },
+                  "scope_name_ar": "شركة مناجم الفوسفات الأردنية",
+                  "client_name_ar": "شركة مناجم الفوسفات الأردنية",
+                  "legal_entity_id": "ref_575b83480d348cd3",
+                  "predecessor_chain_id": "ref_e122fd41ab02d19b",
+                  "governed_department_count": 2,
+                  "unstaffed_client_station_ids": []
+                },
+                "entityHash": "aa8dc1a4b1832c81"
+              }
+            ]
+          },
+          "createdBy": "U-140",
+          "restoredRequiredOriginalRoute": true
+        }
+      ],
+      "missingReason": {
+        "uiSaveDisabled": true,
+        "apiStatus": 422,
+        "apiCode": "ValidationFailed",
+        "reasonField": "reason",
+        "refused": true
+      },
+      "pinning": [
+        {
+          "checkpoint": "before-forks",
+          "date": "2026-07-01",
+          "instanceHash": "35388dc2d67c716d",
+          "chainHash": "a6f70e8f0b08c574",
+          "chainValidFrom": "2026-07-01",
+          "state": "at_station",
+          "cycle": 1,
+          "currentStation": "department_head",
+          "currentStationSince": "2026-10-13T13:46:37.836159+00:00",
+          "startedBy": "U-121"
+        },
+        {
+          "checkpoint": "after-fork-1",
+          "date": "2026-07-01",
+          "instanceHash": "35388dc2d67c716d",
+          "chainHash": "a6f70e8f0b08c574",
+          "chainValidFrom": "2026-07-01",
+          "state": "at_station",
+          "cycle": 1,
+          "currentStation": "department_head",
+          "currentStationSince": "2026-10-13T13:46:37.836159+00:00",
+          "startedBy": "U-121"
+        },
+        {
+          "checkpoint": "after-fork-2",
+          "date": "2026-07-01",
+          "instanceHash": "35388dc2d67c716d",
+          "chainHash": "a6f70e8f0b08c574",
+          "chainValidFrom": "2026-07-01",
+          "state": "at_station",
+          "cycle": 1,
+          "currentStation": "department_head",
+          "currentStationSince": "2026-10-13T13:46:37.836159+00:00",
+          "startedBy": "U-121"
+        }
+      ]
+    },
+    "g25": [
+      {
+        "date": "2026-07-02",
+        "departmentAlias": "DERIVED-GX-B2",
+        "readiness": {
+          "startedAt": "2026-10-13T13:48:01.642Z",
+          "wallMs": 673.22,
+          "ready": true,
+          "blockers": 0
+        },
+        "sign": {
+          "startedAt": "2026-10-13T13:48:02.316Z",
+          "wallMs": 1123.57,
+          "status": 200
+        }
+      },
+      {
+        "date": "2026-07-03",
+        "departmentAlias": "DERIVED-GX-B2",
+        "readiness": {
+          "startedAt": "2026-10-13T13:48:08.237Z",
+          "wallMs": 681.89,
+          "ready": true,
+          "blockers": 0
+        },
+        "sign": {
+          "startedAt": "2026-10-13T13:48:08.919Z",
+          "wallMs": 1084.78,
+          "status": 200
+        }
+      },
+      {
+        "date": "2026-07-04",
+        "departmentAlias": "DERIVED-GX-B2",
+        "readiness": {
+          "startedAt": "2026-10-13T13:48:10.028Z",
+          "wallMs": 669.69,
+          "ready": true,
+          "blockers": 0
+        },
+        "sign": {
+          "startedAt": "2026-10-13T13:48:10.698Z",
+          "wallMs": 1125.05,
+          "status": 200
+        }
+      },
+      {
+        "date": "2026-07-05",
+        "departmentAlias": "DERIVED-GX-B2",
+        "readiness": {
+          "startedAt": "2026-10-13T13:57:00.544Z",
+          "wallMs": 722.22,
+          "ready": true,
+          "blockers": 0
+        },
+        "sign": {
+          "startedAt": "2026-10-13T13:57:01.267Z",
+          "wallMs": 1120.92,
+          "status": 200
+        }
+      },
+      {
+        "date": "2026-07-06",
+        "departmentAlias": "DERIVED-GX-B2",
+        "readiness": {
+          "startedAt": "2026-10-13T13:57:02.412Z",
+          "wallMs": 664.3,
+          "ready": true,
+          "blockers": 0
+        },
+        "sign": {
+          "startedAt": "2026-10-13T13:57:03.077Z",
+          "wallMs": 1123.83,
+          "status": 200
+        }
+      }
+    ],
+    "g30": {
+      "clientApproval": {
+        "response": {
+          "status": 200,
+          "startedAt": "2026-10-13T13:56:53.487Z",
+          "wallMs": 1429.94
+        },
+        "inPlace": {
+          "sheetKey": "sha256:4b46f36566bc84c1",
+          "date": "2026-07-02",
+          "department": "قسم QA مشتق GX-B2",
+          "completedVisible": true,
+          "approveControlCount": 0,
+          "rejectControlCount": 0,
+          "sameDocument": true,
+          "capturedAt": "2026-10-13T13:56:54.965Z"
+        },
+        "c1Fresh": {
+          "capturedAt": "2026-10-13T13:56:56.005Z",
+          "count": 1,
+          "sheetKey": "sha256:4b46f36566bc84c1",
+          "completed": true,
+          "hasApprove": false,
+          "hasReject": false
+        },
+        "c2Fresh": {
+          "capturedAt": "2026-10-13T13:56:57.139Z",
+          "count": 4,
+          "sheetKey": "sha256:4b46f36566bc84c1",
+          "completed": true,
+          "hasApprove": false,
+          "hasReject": false
+        }
+      },
+      "freshReads": {
+        "c1Date": "2026-07-02",
+        "c2Month": "2026-07",
+        "c1CapturedAt": "2026-10-13T13:56:56.005Z",
+        "c2CapturedAt": "2026-10-13T13:56:57.139Z",
+        "c1Completed": true,
+        "c1HasApprove": false,
+        "c1HasReject": false,
+        "c2Completed": true,
+        "c2HasApprove": false,
+        "c2HasReject": false
+      },
+      "hrApproval": {
+        "status": "already-routed-on-resume",
+        "before": {
+          "instanceHash": "8ee56dc63fd2eec0",
+          "chainHash": "5a4980ec1cab553c",
+          "chainValidFrom": "2026-07-02",
+          "state": "at_station",
+          "cycle": 1,
+          "currentStation": "external_client_rep",
+          "currentStationSince": "2026-10-13T13:55:27.85079+00:00",
+          "startedBy": "U-121"
+        },
+        "after": {
+          "instanceHash": "8ee56dc63fd2eec0",
+          "chainHash": "5a4980ec1cab553c",
+          "chainValidFrom": "2026-07-02",
+          "state": "at_station",
+          "cycle": 1,
+          "currentStation": "external_client_rep",
+          "currentStationSince": "2026-10-13T13:55:27.85079+00:00",
+          "startedBy": "U-121"
+        }
+      },
+      "pendingBeforeApproval": {
+        "count": 1,
+        "expectedDateLabel": "02/07/2026",
+        "matchingRows": [
+          {
+            "keyHash": "4b46f36566bc84c1",
+            "hasApprove": true,
+            "hasReject": true
+          }
+        ]
+      }
+    }
+  },
+  "finishedAt": "2026-10-13T13:57:04.223Z"
+}

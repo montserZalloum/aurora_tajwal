@@ -1,0 +1,37 @@
+{
+  "case": "G-29 same-entity other-department E-2 owner-question read",
+  "database": "tajwal_qa_gx_b2",
+  "actor": {
+    "httpStatus": 200,
+    "hrRole": true,
+    "siteSupervisorRole": true,
+    "personReadPermission": true,
+    "scopeCount": 1,
+    "exactTargetDepartmentScope": true,
+    "legalEntityScope": false
+  },
+  "target": {
+    "alias": "E18",
+    "sameEntityDifferentDepartment": true,
+    "personCount": 1,
+    "sameEntityContractCount": 1,
+    "otherDepartmentContractCount": 1
+  },
+  "e2": {
+    "action": "readPersonFile",
+    "personDetailStatus": 404,
+    "profileVisible": false,
+    "safeSectionCount": 5,
+    "disposition": "http-404"
+  },
+  "verdict": "NOT_REPRODUCED",
+  "classification": "uncertain",
+  "interpretation": "The strict department-only composite did not expose the known same-entity other-department person: direct E-2 returned 404 and no populated profile field rendered. This does not reproduce an unintended same-entity read on this strict fixture. It remains an owner question, not a product failure; the separate entity-scoped HR/composite behavior is tested independently.",
+  "privacy": {
+    "rawPersonIds": false,
+    "nationalIds": false,
+    "personNames": false,
+    "profileValues": false,
+    "scopeReferences": false
+  }
+}

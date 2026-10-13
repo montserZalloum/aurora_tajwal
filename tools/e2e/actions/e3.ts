@@ -8,22 +8,62 @@ type PersonKey = { person: string; personId?: string }
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
-async function chooseSearchableField(control: import('playwright-core').Locator, value: string, optionTestId: string, matchHint?: string): Promise<void> {
+export async function chooseSearchableField(control: import('playwright-core').Locator, value: string, optionTestId: string, matchHint?: string): Promise<void> {
   const combobox = control.locator('input[role="combobox"]').first()
   if (!await combobox.count()) {
     await choose(control, value)
     return
   }
-  await combobox.fill(matchHint ?? value)
   const options = control.getByTestId(optionTestId)
-  await options.first().waitFor({ state: 'visible' })
+  const waitForFilterResult = async () => {
+    const noMatch = control.getByText('لا نتائج مطابقة', { exact: true })
+    await Promise.any([
+      options.first().waitFor({ state: 'visible' }),
+      noMatch.waitFor({ state: 'visible' }),
+    ]).catch(() => {
+      throw new HarnessError('TIMEOUT', 'E-3 searchable catalogue did not show an option or an empty result.')
+    })
+  }
   if (matchHint) {
+    await combobox.fill(matchHint)
+    await waitForFilterResult()
     const matches = options.filter({ hasText: new RegExp(`${escapeRegExp(matchHint)}$`) })
     const count = await matches.count()
-    if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one E-3 option by its catalogue hint.`)
-    await matches.click()
-    return
+    if (count > 1) throw new HarnessError('SELECTOR_AMBIGUOUS', 'More than one E-3 option matched its catalogue version hint.')
+    if (count === 1) {
+      await matches.click()
+      return
+    }
+
+    // Some catalogues render only the label (the current E-3 job-title list is
+    // one). Permit that fallback only for one exact, undecorated label. If the
+    // requested label has a visible hint line or is decorated with another
+    // rendered value, the requested code/version was not found and must not be
+    // replaced with a different catalogue entry.
+    await combobox.fill(value)
+    await waitForFilterResult()
+    const exactLabel = options.locator(':scope > span:first-child').filter({ hasText: new RegExp(`^${escapeRegExp(value)}$`) })
+    const exactCount = await exactLabel.count()
+    if (exactCount > 1) throw new HarnessError('SELECTOR_AMBIGUOUS', `More than one E-3 catalogue option has the exact label ${value}.`)
+    const visibleCount = await options.count()
+    for (let index = 0; index < visibleCount; index += 1) {
+      const row = options.nth(index)
+      const renderedLabels = row.locator(':scope > span')
+      const label = (await renderedLabels.first().innerText()).trim()
+      if (label !== value || await renderedLabels.count() > 1) {
+        throw new HarnessError('SELECTOR_NOT_FOUND', 'The requested E-3 catalogue code/version did not match the visible option details.')
+      }
+    }
+    if (exactCount === 1) {
+      await exactLabel.locator('xpath=..').click()
+      return
+    }
+    throw new HarnessError('SELECTOR_NOT_FOUND', `No E-3 option has the requested label and catalogue hint ${value}.`)
   }
+
+  // Without a catalogue hint, use the exact visible label when possible.
+  await combobox.fill(value)
+  await waitForFilterResult()
   const exactLabel = options.locator(':scope > span:first-child').filter({ hasText: new RegExp(`^${escapeRegExp(value)}$`) })
   const exactCount = await exactLabel.count()
   if (exactCount === 1) {
@@ -198,7 +238,7 @@ export async function inspectFirstDayCorrectionMode(page: ActionPage, input: Per
   return action(page, 'inspectFirstDayCorrectionMode', opts, async () => {
     await enter(page, input, opts)
     if (input.asOf) await page.getByTestId('e3-as-of').fill(input.asOf)
-    await page.getByTestId('e3-amend').and(page.locator(`[data-row-key="${input.contract}"]`)).click()
+    await page.getByTestId('e3-amend').and(page.locator('[data-row-key="' + input.contract + '"]')).click()
     const form = page.getByTestId('dialog-amend-contract')
     await form.waitFor({ state: 'visible' })
     try {
@@ -210,7 +250,7 @@ export async function inspectFirstDayCorrectionMode(page: ActionPage, input: Per
       }
       const effectiveFrom = await form.getByTestId('e3-amend-effective-from').inputValue()
       const dialogText = (await form.innerText()).replace(/\s+/g, ' ').trim()
-      const result = {
+      return {
         person: input.person,
         contract: input.contract,
         originalStart: input.originalStart,
@@ -221,7 +261,6 @@ export async function inspectFirstDayCorrectionMode(page: ActionPage, input: Per
         gradeVisible: await visible('e3-amend-grade'),
         modeText: dialogText,
       }
-      return result
     } finally {
       const cancel = form.getByRole('button', { name: 'إلغاء', exact: true }).or(form.getByTestId('dialog-cancel')).last()
       if (await form.isVisible().catch(() => false) && await cancel.count()) {
@@ -246,14 +285,14 @@ async function selectGrade(form: import('playwright-core').Locator, testId: stri
   if (!id) throw new HarnessError('SELECTOR_NOT_FOUND', `Could not identify E-3 grade ${value}.`)
   await control.selectOption(id)
 }
-export async function createContract(page: ActionPage, input: PersonKey & { site: string; department: string; jobTitle: string; /** Legacy caller hint; the current E-3 picker exposes job-title names only. */ jobTitleCode?: string; attendanceType: string; payRate: string; effectiveFrom: string; effectiveTo?: string; payRateKind?: string; isPrimary?: boolean; workPackage?: string; grade?: string | null }, opts: ActionOptions = {}) {
+export async function createContract(page: ActionPage, input: PersonKey & { site: string; department: string; jobTitle: string; jobTitleCode?: string; attendanceType: string; payRate: string; effectiveFrom: string; effectiveTo?: string; payRateKind?: string; isPrimary?: boolean; workPackage?: string; grade?: string | null }, opts: ActionOptions = {}) {
   return action(page, 'createContract', opts, async () => {
     await enter(page, input, opts)
     await page.getByTestId('e3-add-contract').click()
     const form = page.getByTestId('dialog-add-contract')
     await chooseSearchableField(form.getByTestId('e3-site'), input.site, 'e3-site-option')
     await chooseSearchableField(form.getByTestId('e3-department'), input.department, 'e3-department-option')
-    await chooseSearchableField(form.getByTestId('e3-job-title'), input.jobTitle, 'e3-job-title-option')
+    await chooseSearchableField(form.getByTestId('e3-job-title'), input.jobTitle, 'e3-job-title-option', input.jobTitleCode)
     if (input.grade !== undefined) await selectGrade(form, 'e3-grade', 'الدرجة', input.grade)
     await form.getByTestId('e3-attendance-type').selectOption({ label: input.attendanceType })
     await form.getByTestId('e3-pay-rate').fill(input.payRate)
@@ -292,12 +331,6 @@ export async function amendContract(page: ActionPage, input: PersonKey & { contr
     }
     await form.getByTestId('e3-amend-pay-rate').fill(input.newRate)
     if (input.workPackage !== undefined) {
-      if (input.correctionFromStart) {
-        const packageControl = form.getByTestId('e3-amend-work-package')
-        if (!await packageControl.count() || !await packageControl.isVisible().catch(() => false)) {
-          throw new HarnessError('CONFIGURATION', 'E-3 first-day correction exposes pay rate only; it has no work-package control.')
-        }
-      }
       if (!input.workPackage) await form.getByTestId('e3-amend-work-package').selectOption('')
       else {
         const option = form.getByTestId('e3-amend-work-package').locator('option').filter({ hasText: input.workPackage }).first()

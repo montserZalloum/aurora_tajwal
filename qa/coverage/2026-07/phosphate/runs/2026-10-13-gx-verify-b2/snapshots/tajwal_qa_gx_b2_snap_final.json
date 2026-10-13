@@ -1,0 +1,33 @@
+{
+  "database": "tajwal_qa_gx_b2_snap_final",
+  "template": "tajwal_qa_gx_b2",
+  "stage": "main controls + final N02 repro + preserved client-final classification/refused payroll",
+  "migrationHead": 1281,
+  "createdAfterOwnedStackStopped": true,
+  "sourceInputsChanged": false,
+  "originalClockReadback": {
+    "database": "tajwal_qa_gx_b2",
+    "capturedAt": "2026-10-13T17:11:03.24788+00:00",
+    "cutoff": "2026-10-13T13:58:38.998229+00:00",
+    "originalPunchEvents": 347,
+    "originalPunchClockDigest": "a070399e3df5a2789cb237a64e8afbeb",
+    "originalPunchPairs": 164,
+    "originalPairClockDigest": "996bf53a4371524f5e65eb4bae7d7cac",
+    "completedOriginalJulyInstances": 31,
+    "payrollRuns": 0
+  },
+  "checks": {
+    "eventsUnchanged": true,
+    "pairsUnchanged": true,
+    "originalSheetsCompleted": true,
+    "noPayrollRunCreated": true
+  },
+  "derivedFinalSheetState": "July7 returned at HR after clean N02 repro; prior T16 edit/resubmit proof retained",
+  "payrollObservation": "BLOCKED environment-setup:160 v1 client-final classifications cannot refresh to written-matrix v3; nets unavailable, not zero",
+  "laterReadOnlyVerification": {
+    "artifact": "../data/gx-b2-original-clock-post-recapture.json",
+    "clocksAndOriginalSheetsUnchanged": true,
+    "a14ReasonRefusedWithoutChainChange": true,
+    "stackStopped": true
+  }
+}

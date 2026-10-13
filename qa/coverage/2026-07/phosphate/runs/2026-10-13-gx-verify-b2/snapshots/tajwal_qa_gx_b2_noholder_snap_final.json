@@ -1,0 +1,41 @@
+{
+  "database": "tajwal_qa_gx_b2_noholder_snap_final",
+  "template": "tajwal_qa_gx_b2_noholder",
+  "stage": "G24 no-holder final: July7 client-completed; July8 waiting at client",
+  "migrationHead": 1281,
+  "createdAfterOwnedStackStopped": true,
+  "sourceInputsChanged": false,
+  "originalClockReadback": {
+    "database": "tajwal_qa_gx_b2_noholder",
+    "capturedAt": "2026-10-13T18:41:11.357697+00:00",
+    "cutoff": "2026-10-13T13:58:38.998229+00:00",
+    "originalPunchEvents": 347,
+    "originalPunchClockDigest": "a070399e3df5a2789cb237a64e8afbeb",
+    "originalPunchPairs": 164,
+    "originalPairClockDigest": "996bf53a4371524f5e65eb4bae7d7cac",
+    "completedOriginalJulyInstances": 31,
+    "payrollRuns": 1
+  },
+  "checks": {
+    "eventsUnchanged": true,
+    "pairsUnchanged": true,
+    "originalSheetsCompleted": true
+  },
+  "payroll": {
+    "auditBlockedRunCount": 1,
+    "paymentRunCount": 0,
+    "moneyCreated": false,
+    "paymentRefusal": "409 BlockingItems / unapproved_days"
+  },
+  "billing": {
+    "approvalIncompleteCount": 1,
+    "lineRows": 0,
+    "invoiceDraftCount": 0,
+    "previewBlockers": [
+      "approval_chain_incomplete",
+      "no_lines"
+    ],
+    "exactIssueHttpBranch": "BLOCKED environment-setup; endpoint not called"
+  },
+  "evidence": "../data/gx-b2-g24-no-holder.json"
+}

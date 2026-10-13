@@ -1,0 +1,79 @@
+{
+  "mergeParentBefore": "05c9a966",
+  "integrationParent": "02d04f2d",
+  "branch": "qa/gx-verify-b2",
+  "builds": {
+    "contracts": "PASS",
+    "seed-data": "PASS",
+    "api-runtime": "PASS",
+    "app-vite-runtime": "PASS"
+  },
+  "typechecks": {
+    "tools/e2e": "PASS",
+    "root-tsc-b": "PASS",
+    "api": "PASS"
+  },
+  "database": "tajwal_qa_gx_b2",
+  "migrationApplied": "1282_client_final_classification_coverage",
+  "ownPorts": [
+    3622,
+    4622
+  ],
+  "stacksStopped": true,
+  "authRemoved": true,
+  "smokes": [
+    {
+      "token": "a10-targeting",
+      "result": "PASS",
+      "mode": "live guarded B2 DB / owning U104",
+      "log": "private logs/smoke-a10-targeting.log"
+    },
+    {
+      "token": "a9-fork",
+      "result": "PASS",
+      "mode": "live guarded B2 DB / owning U104",
+      "log": "private logs/smoke-a9-fork.log"
+    },
+    {
+      "token": "a9-fork-id",
+      "result": "PASS",
+      "mode": "existing synthetic DOM fixture; no business DB write",
+      "log": "private logs/smoke-a9-fork-id.log"
+    },
+    {
+      "token": "t2-read-empty",
+      "result": "PASS",
+      "mode": "existing synthetic DOM fixture; no business DB write",
+      "log": "private logs/smoke-t2-read-empty.log"
+    },
+    {
+      "token": "e2-display-name",
+      "result": "PASS",
+      "mode": "existing synthetic DOM fixture; no business DB write",
+      "log": "private logs/smoke-e2-display-name.log"
+    },
+    {
+      "token": "e7-ocr-settlement",
+      "result": "PASS",
+      "mode": "existing synthetic DOM fixture; no business DB write",
+      "log": "private logs/smoke-e7-ocr-settlement.log"
+    },
+    {
+      "token": "r5-pattern-period-fallback",
+      "result": "PASS",
+      "mode": "existing synthetic DOM fixture; no business DB write",
+      "log": "private logs/smoke-r5-pattern-period-fallback.log"
+    }
+  ],
+  "priorAttempt": {
+    "classification": "harness",
+    "result": "superseded",
+    "issues": [
+      "E3 integration inspectors initially omitted during conflict resolution",
+      "assertion-helper narrowing made fresh A10 enabled=false check type-incompatible"
+    ],
+    "resolution": "restore both E3 functions and use non-narrowing runtime check helper; final specified typechecks and smokes all PASS"
+  },
+  "scope": "Merge reconciliation and existing requested smokes only; no new business cases, money computation, or product fixes",
+  "qaSourceInputs": "No source attendance/payroll inputs edited; rule smoke creates a draft and archives only its own test rule."
+}

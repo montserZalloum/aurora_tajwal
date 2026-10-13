@@ -1,0 +1,42 @@
+{
+  "database": "tajwal_qa_gx_b2_noholder",
+  "scenario": "G24 B-2 invoice approval-chain guard reachability",
+  "actor": "U-140/project_manager",
+  "period": "2026-07",
+  "classification": "none",
+  "result": "pass",
+  "preview": {
+    "lineRowCount": 0,
+    "previewLineCount": 0,
+    "blockerKinds": [
+      "approval_chain_incomplete",
+      "no_lines"
+    ],
+    "approvalChainIncompleteCount": 1,
+    "noLinesBlocker": true,
+    "issueControlEnabled": true,
+    "issuePermission": {
+      "status": 200,
+      "canIssue": true
+    },
+    "issuedInvoiceLockedPeriodVisible": false
+  },
+  "issueAction": {
+    "attempted": true,
+    "refused": true,
+    "refusalCode": "InvoiceBlocked",
+    "refusalSource": "preview",
+    "apiStatus": null
+  },
+  "previewApprovalGuard": {
+    "result": "pass",
+    "blockerVisible": true,
+    "actionRefusedAtPreview": true,
+    "exactHttpCodeObserved": null
+  },
+  "exactIssueCodeBranch": {
+    "result": "blocked",
+    "classification": "environment-setup",
+    "reason": "preview has no billable lines and no valid source-backed draft exists; the issue API was not called"
+  }
+}

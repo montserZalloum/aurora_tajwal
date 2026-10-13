@@ -1,0 +1,153 @@
+{
+  "case": "G-16 read-only evidence recapture on the derived July 7 sheet",
+  "database": "tajwal_qa_gx_b2",
+  "fixture": {
+    "source": "DERIVED",
+    "site": "PHOS-SHD",
+    "department": "DERIVED-GX-B2",
+    "date": "2026-07-07",
+    "aliases": [
+      "QA-D01",
+      "QA-D02"
+    ]
+  },
+  "status": "PASS",
+  "privacy": {
+    "rawPersonIds": false,
+    "jobNumbers": false,
+    "nationalIds": false,
+    "recordKeys": false,
+    "screenshotMasking": "native Playwright locator masks for visible job/person controls",
+    "syntheticQaPersonaLabelsMayAppear": true,
+    "t6PersonChoiceMasked": true,
+    "standardHrNativeMasks": {
+      "path": "screenshots/scopeux-g16-recapture-hr-guidance-no-link.png",
+      "maskedJobNumberOccurrences": 0,
+      "maskedProfileSlots": 0,
+      "maskedPersonSelectors": 0
+    },
+    "supervisorNativeMasks": {
+      "path": "screenshots/scopeux-g16-recapture-supervisor-guidance-link.png",
+      "maskedJobNumberOccurrences": 0,
+      "maskedProfileSlots": 0,
+      "maskedPersonSelectors": 0
+    },
+    "t6NativeMasks": {
+      "path": "screenshots/scopeux-g16-recapture-t6-person-day.png",
+      "maskedJobNumberOccurrences": 1,
+      "maskedProfileSlots": 0,
+      "maskedPersonSelectors": 1
+    }
+  },
+  "screenshots": {
+    "standardHrNoT6": "screenshots/scopeux-g16-recapture-hr-guidance-no-link.png",
+    "supervisorGuidanceLink": "screenshots/scopeux-g16-recapture-supervisor-guidance-link.png",
+    "followT6Link": "screenshots/scopeux-g16-recapture-t6-person-day.png",
+    "typedEditorOpen": "screenshots/scopeux-g16-recapture-d02-typed-editor-editor-open.png"
+  },
+  "steps": {
+    "standardHrNoT6": {
+      "expected": "device guidance visible, no T-6 link, no follow",
+      "actual": {
+        "guidanceVisible": true,
+        "linkVisible": false,
+        "followed": false
+      },
+      "verdict": "PASS"
+    },
+    "supervisorGuidanceLink": {
+      "expected": "device guidance visible, T-6 link visible, expected D01 linked, not followed yet",
+      "actual": {
+        "guidanceVisible": true,
+        "linkVisible": true,
+        "linkPersonIdPresent": true,
+        "linkDateMatchesSheet": true,
+        "linkedPersonMatchesExpected": true,
+        "followed": false
+      },
+      "verdict": "PASS"
+    },
+    "followT6Link": {
+      "expected": "T-6 opens for QA-D01 on July 7; private person selector masked in screenshot",
+      "actual": {
+        "followed": true,
+        "destination": "T-6",
+        "expectedPersonSelected": true,
+        "expectedDateSelected": true,
+        "selectedDate": "2026-07-07"
+      },
+      "verdict": "PASS"
+    },
+    "typedEditorReadOnly": {
+      "expected": "pure typed D02 editor opens, exposes the final typed clocks, and cancels without saving",
+      "actual": {
+        "segmentCount": 1,
+        "segments": [
+          {
+            "in_at": "06:03",
+            "out_at": "12:17",
+            "ends_next_day": false,
+            "starts_next_day": false
+          }
+        ]
+      },
+      "finalTypedClocksMatch": true,
+      "verdict": "PASS"
+    }
+  },
+  "startedAt": "2026-10-13T18:55:27.536Z",
+  "preflight": {
+    "matrix": {
+      "effectiveFrom": "2026-07-01",
+      "rows": [
+        {
+          "attendanceType": "\u0634\u0647\u0631\u064a",
+          "multiplier": "1.5000",
+          "enabled": true
+        },
+        {
+          "attendanceType": "\u0634\u0641\u062a\u0627\u062a",
+          "multiplier": "1.2500",
+          "enabled": true
+        },
+        {
+          "attendanceType": "\u064a\u0648\u0645\u064a\u0627\u062a",
+          "multiplier": "1.0000",
+          "enabled": true
+        }
+      ],
+      "matchesWholeJulyArtifact": true
+    },
+    "originalSourceClocks": {
+      "unchangedFromCutoffBaseline": true,
+      "counts": {
+        "punchEvents": 347,
+        "punchPairs": 164
+      }
+    },
+    "d01DeviceClocks": {
+      "unchangedFromG16Baseline": true,
+      "rawEventCount": 2,
+      "pairCount": 1,
+      "automaticAttendanceRows": 1
+    },
+    "returnedSheet": {
+      "sheetCount": 1,
+      "state": "returned",
+      "station": "hr"
+    }
+  },
+  "postflight": {
+    "d01DeviceClocksUnchanged": true,
+    "originalSourceClocksUnchanged": true,
+    "returnedSheetRemainsAtHr": true,
+    "workflow": {
+      "sheetCount": 1,
+      "state": "returned",
+      "station": "hr"
+    }
+  },
+  "classification": null,
+  "finishedAt": "2026-10-13T18:55:35.937Z",
+  "evidenceNote": "Editor-open dialog is retained; automatic post-cancel screenshot was archived as mechanical duplicate."
+}

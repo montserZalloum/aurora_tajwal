@@ -3,13 +3,37 @@ import { choosePerson, onScreen } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
 import type { Locator } from 'playwright-core'
 
-async function choosePatternOption(control: Locator, requested: string): Promise<void> {
+export async function choosePatternOption(page: ActionPage, control: Locator, requested: string, exactPatternId?: string): Promise<void> {
   await control.locator('option').first().waitFor({ state: 'attached' })
+  const testId = await control.getAttribute('data-testid')
+  if (!testId) throw new HarnessError('SELECTOR_NOT_FOUND', 'R-5 pattern selector is missing its data-testid.')
+  if (exactPatternId) {
+    await page.waitForFunction(({ id, patternId }) => {
+      const selector = '[data-testid=' + JSON.stringify(id) + ']'
+      const select = document.querySelector<HTMLSelectElement>(selector)
+      return Array.from(select?.options ?? []).some(option => option.value === patternId)
+    }, { id: testId, patternId: exactPatternId })
+    const exactMatches = await control.locator('option').evaluateAll((nodes, patternId) => nodes
+      .filter(option => (option as HTMLOptionElement).value === patternId).length, exactPatternId)
+    if (exactMatches !== 1) throw new HarnessError('SELECTOR_AMBIGUOUS', 'R-5 exact pattern id did not identify exactly one option.')
+    await control.selectOption(exactPatternId)
+    return
+  }
+  const baseCode = requested.replace(/-\d{4}-\d{2}$/, '')
+  await page.waitForFunction(({ id, requested, baseCode }) => {
+    const selector = '[data-testid=' + JSON.stringify(id) + ']'
+    const select = document.querySelector<HTMLSelectElement>(selector)
+    return Array.from(select?.options ?? []).some(option => {
+      const text = (option.textContent ?? '').trim()
+      return [requested, baseCode].some(target =>
+        option.value === target || text === target || text.endsWith('— ' + target) || text.endsWith(' — ' + target),
+      )
+    })
+  }, { id: testId, requested, baseCode })
   const options = await control.locator('option').evaluateAll(nodes => nodes.map(option => ({
     value: (option as HTMLOptionElement).value,
     text: (option.textContent ?? '').trim(),
   })).filter(option => option.value))
-  const baseCode = requested.replace(/-\d{4}-\d{2}$/, '')
   const matchesFor = (target: string) => options.filter(option =>
     option.value === target || option.text === target || option.text.endsWith(`— ${target}`) || option.text.endsWith(` — ${target}`),
   )
@@ -43,19 +67,7 @@ export async function assign(page: ActionPage, input: { person: string; validFro
     // a one-contract person has only option index 0.
     if (input.contract) await contract.selectOption(input.contract)
     const pattern = dialog.getByTestId('r5-new-pattern')
-    if (input.patternId) {
-      await page.waitForFunction(({ id, requestedId }) => {
-        const select = document.querySelector<HTMLSelectElement>(`[data-testid="${id}"]`)
-        return Array.from(select?.options ?? []).some((option) => option.value === requestedId)
-      }, { id: 'r5-new-pattern', requestedId: input.patternId })
-      await pattern.selectOption(input.patternId)
-    } else {
-      await page.waitForFunction(({ id, requested }) => {
-        const select = document.querySelector<HTMLSelectElement>(`[data-testid="${id}"]`)
-        return Array.from(select?.options ?? []).some((option) => option.value === requested || option.textContent?.trim() === requested || option.textContent?.trim().endsWith(`— ${requested}`))
-      }, { id: 'r5-new-pattern', requested: input.pattern })
-      await choosePatternOption(pattern, input.pattern)
-    }
+    await choosePatternOption(page, pattern, input.pattern, input.patternId)
     return clickAndWaitForApi(dialog.getByTestId('r5-save'), { page, method: 'PUT', urlPattern: '/api/assignments' })
   })
 }
@@ -78,11 +90,11 @@ async function openSegment(page: ActionPage, input: { person: string; pattern: s
   await drawer.waitFor({ state: 'visible' })
   return drawer
 }
-export async function splitAssignment(page: ActionPage, input: { person: string; pattern: string; validFrom: string; date: string; newPattern?: string }, opts: ActionOptions = {}) {
+export async function splitAssignment(page: ActionPage, input: { person: string; pattern: string; validFrom: string; date: string; newPattern?: string; newPatternId?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'R-5', 'splitAssignment', opts, async () => {
     const drawer = await openSegment(page, input)
     await drawer.getByTestId('r5-split-date').fill(input.date)
-    if (input.newPattern) await choosePatternOption(drawer.getByTestId('r5-split-pattern'), input.newPattern)
+    if (input.newPattern) await choosePatternOption(page, drawer.getByTestId('r5-split-pattern'), input.newPattern, input.newPatternId)
     return clickAndWaitForApi(drawer.getByTestId('r5-split'), { page, method: 'PUT', urlPattern: '/api/assignments' })
   })
 }

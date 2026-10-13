@@ -1,0 +1,78 @@
+[
+    {
+        "login": "gx-a-u171a3",
+        "roles": [
+            "external_client_rep"
+        ],
+        "scopes": [
+            {
+                "kind": "client",
+                "name": "شركة مناجم الفوسفات الأردنية"
+            }
+        ]
+    },
+    {
+        "login": "U-112",
+        "roles": [
+            "department_head"
+        ],
+        "scopes": [
+            {
+                "kind": "department",
+                "name": "الفوسفات"
+            },
+            {
+                "kind": "legal_entity",
+                "name": "تجوال"
+            }
+        ]
+    },
+    {
+        "login": "U-121",
+        "roles": [
+            "site_supervisor"
+        ],
+        "scopes": [
+            {
+                "kind": "legal_entity",
+                "name": "تجوال"
+            },
+            {
+                "kind": "site",
+                "name": "الفوسفات — الشيدية"
+            }
+        ]
+    },
+    {
+        "login": "U-133",
+        "roles": [
+            "hr"
+        ],
+        "scopes": [
+            {
+                "kind": "legal_entity",
+                "name": "تجوال"
+            },
+            {
+                "kind": "site",
+                "name": "الفوسفات — الشيدية"
+            }
+        ]
+    },
+    {
+        "login": "U-140",
+        "roles": [
+            "project_manager"
+        ],
+        "scopes": [
+            {
+                "kind": "legal_entity",
+                "name": "تجوال"
+            },
+            {
+                "kind": "site",
+                "name": "الفوسفات — الشيدية"
+            }
+        ]
+    }
+]

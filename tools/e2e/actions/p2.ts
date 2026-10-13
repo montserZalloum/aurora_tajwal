@@ -247,7 +247,12 @@ export async function startPayment(page: ActionPage, input: PayrollScope, opts: 
 }
 
 export async function readRuns(page: ActionPage, _input: object = {}, opts: ActionOptions = {}) {
-  return onScreen(page, 'P-2', 'readRuns', opts, async () => readTable(page.locator('table').first()))
+  return onScreen(page, 'P-2', 'readRuns', opts, async () => {
+    const table = page.locator('table').first()
+    // DataTable's empty-state message is a tbody row, but is not a payroll run.
+    if (await table.getByTestId('p2-row').count() === 0) return []
+    return readTable(table)
+  })
 }
 
 /** Open one existing payroll run by its visible period/kind/sequence and read the rendered payslip summary. */

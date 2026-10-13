@@ -226,11 +226,14 @@ export async function inspectSiteFilterOptions(page: ActionPage, _input: Record<
 }
 
 export async function openItem(page: ActionPage, input: { id: string }, opts: ActionOptions = {}): Promise<QueueItem> {
-  return evidence(page, opts, `T-7 item ${input.id}`, async () => {
-    const row = page.getByTestId('t7-row').filter({ has: page.locator(`[data-row-key="${input.id}"]`) })
-    const fallback = page.locator(`[data-row-key="${input.id}"]`)
-    const target = await row.count() ? row.first() : fallback.first()
-    if (!await target.count()) return openDeepLinkedItemOnPage(page, input.id, opts)
+  return evidence(page, opts, 'T-7 queue item detail', async () => {
+    // Match the keyed queue row itself. A descendant-only `has` filter misses
+    // rows whose key is on the row element, while a global key fallback can
+    // select stale or hidden content left by a different queue filter.
+    const target = page.getByTestId('t7-row').and(page.locator(`[data-row-key="${input.id}"]`))
+    if (!await target.count() || !await target.isVisible().catch(() => false)) {
+      return openDeepLinkedItemOnPage(page, input.id, opts)
+    }
     const selectedAttribute = await target.getAttribute('aria-selected')
     const selected = selectedAttribute === 'true' || (selectedAttribute === null && hasLegacySelectedClass(await target.getAttribute('class') ?? ''))
     const panel = page.locator(`[data-testid="t7-detail"][data-item-id="${input.id}"]`)
@@ -241,16 +244,17 @@ export async function openItem(page: ActionPage, input: { id: string }, opts: Ac
     const responsePromise = selected && alreadyOpen
       ? null
       : apiResponse(page, `/review-queue/${encodeURIComponent(input.id)}`)
-    if (!selected) await target.click()
-    try {
-      await page.waitForFunction(id => [...document.querySelectorAll('[data-testid="t7-row"]')]
-        .some(element => {
-          const row = element as HTMLElement
-          return row.dataset.rowKey === id && (row.getAttribute('aria-selected') === 'true' || (row.getAttribute('aria-selected') === null && row.className.split(/\s+/).includes('bg-blue-50')))
-        }),
-      input.id, { timeout: opts.config?.timeoutMs ?? 15_000 })
-    } catch (cause) {
-      throw new HarnessError('TIMEOUT', `T-7 item ${input.id} did not become selected in the list.`, { cause })
+    // The row click or selection wait can fail before this request is awaited.
+    // Observe rejection immediately so context cleanup cannot mask that failure
+    // with an unhandled page-closed rejection from the pending response waiter.
+    if (responsePromise) void responsePromise.catch(() => undefined)
+    if (!selected) {
+      try {
+        await target.click()
+      } catch (cause) {
+        const kind = cause instanceof Error && cause.name === 'TimeoutError' ? 'TIMEOUT' : 'AUTOMATION'
+        throw new HarnessError(kind, 'T-7 queue row click failed.', { cause })
+      }
     }
     let result = itemResponses.get(page)?.get(input.id)
     if (responsePromise) {
@@ -265,17 +269,22 @@ export async function openItem(page: ActionPage, input: { id: string }, opts: Ac
     }
     if (!result) throw new HarnessError('TIMEOUT', `T-7 detail response for ${input.id} was not captured from the page.`)
     const detailPanel = page.locator(`[data-testid="t7-detail"][data-item-id="${input.id}"]`)
-    let renderedText = ''
-    if (await detailPanel.count()) {
+    try {
       await detailPanel.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 15_000 })
-      renderedText = await detailPanel.innerText()
+    } catch (cause) {
+      throw new HarnessError('TIMEOUT', `T-7 detail panel for ${input.id} did not render.`, { cause })
     }
+    if (result.id !== input.id) throw new HarnessError('AUTOMATION', 'T-7 detail response did not match the requested queue item.')
+    const renderedText = await detailPanel.innerText()
     return { ...result, renderedText }
   })
 }
 
 async function openDeepLinkedItemOnPage(page: ActionPage, id: string, opts: ActionOptions): Promise<QueueItem> {
   const responsePromise = apiResponse(page, `/review-queue/${encodeURIComponent(id)}`)
+  // Navigation/read failures must remain the primary error if the context closes
+  // before the page-owned detail response can arrive.
+  void responsePromise.catch(() => undefined)
   await gotoScreen(page, 'T-7', { item: id }, { config: opts.config })
   const panel = page.locator(`[data-testid="t7-detail"][data-item-id="${id}"]`)
   try {
@@ -294,13 +303,14 @@ async function openDeepLinkedItemOnPage(page: ActionPage, id: string, opts: Acti
     throw new ProductError('API_NON_2XX', `T-7 detail HTTP ${response.status()}`, { status: response.status(), payload })
   }
   const result = await response.json() as QueueItem
+  if (result.id !== id) throw new HarnessError('AUTOMATION', 'T-7 detail response did not match the requested queue item.')
   rememberItemResponse(page, id, result)
   return { ...result, renderedText: await panel.innerText() }
 }
 
 /** Open a T-7 item directly through its supported `?item=` deep link. */
 export async function openDeepLinkedItem(page: ActionPage, input: { id: string }, opts: ActionOptions = {}): Promise<QueueItem> {
-  return evidence(page, opts, `T-7 deep-linked item ${input.id}`, () => openDeepLinkedItemOnPage(page, input.id, opts))
+  return evidence(page, opts, 'T-7 deep-linked queue item', () => openDeepLinkedItemOnPage(page, input.id, opts))
 }
 
 /** Read the resolution controls currently rendered for the selected queue item. */

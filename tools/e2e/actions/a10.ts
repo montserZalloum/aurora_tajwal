@@ -238,11 +238,10 @@ async function fillAndSave(page: ActionPage, input: RuleDraft, existingId?: stri
           const cell = parameterTable.locator(`[name="parameters.${key}.${rowIndex}.${column}"]`).first()
           await cell.waitFor({ state: 'visible' })
           const tag = await cell.evaluate(node => node.tagName.toLowerCase())
-          if (tag === 'select') await cell.selectOption(String(cellValue))
+          if (tag === 'select') await cell.selectOption(cellValue === null ? '' : String(cellValue))
           else if (await cell.getAttribute('type') === 'checkbox') {
-            if (cellValue === true) await cell.check()
-            else await cell.uncheck()
-          } else await cell.fill(String(cellValue))
+            await cell.setChecked(cellValue === true || cellValue === 'true')
+          } else await cell.fill(cellValue === null ? '' : String(cellValue))
         }
       }
       continue
@@ -251,11 +250,10 @@ async function fillAndSave(page: ActionPage, input: RuleDraft, existingId?: stri
     const field = parameterField(key)
     await field.waitFor({ state: 'visible' })
     const tag = await field.evaluate(node => node.tagName.toLowerCase())
-    if (tag === 'select') await field.selectOption(String(value))
+    if (tag === 'select') await field.selectOption(value === null ? '' : String(value))
     else if (await field.getAttribute('type') === 'checkbox') {
-      if (value === true) await field.check()
-      else await field.uncheck()
-    } else await field.fill(Array.isArray(value) ? JSON.stringify(value) : String(value))
+      await field.setChecked(value === true || value === 'true')
+    } else await field.fill(value === null ? '' : Array.isArray(value) ? JSON.stringify(value) : String(value))
   }
   let pickerEvidence: RulePickerEvidence | undefined
   if (expectedGradeLabel) {

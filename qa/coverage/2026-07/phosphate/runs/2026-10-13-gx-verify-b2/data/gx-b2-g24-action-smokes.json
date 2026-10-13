@@ -1,0 +1,61 @@
+{
+  "database": "tajwal_qa_gx_b2_noholder",
+  "scenario": "G24 post-journey A13/A18 registered action smokes",
+  "sequence": "after G24-1 through G24-4, so the added QA client account did not affect zero-holder evidence",
+  "fixture": {
+    "prefix": "QA-B2-SMOKE4",
+    "source": "strict QA account-only seed on the existing no-holder organization",
+    "manifest": "temporary file removed after seed"
+  },
+  "cases": [
+    {
+      "key": "A13-deactivate-user",
+      "result": "pass",
+      "classification": "none",
+      "targetPersona": "pre-provisioned QA-seed HR account",
+      "readback": {
+        "accountCount": 1,
+        "createdByQaSeed": true,
+        "deactivated": true
+      },
+      "registeredSmoke": "PASS",
+      "actorRole": "HR"
+    },
+    {
+      "key": "A18-offboard-client-representative",
+      "result": "pass",
+      "classification": "none",
+      "targetPersona": "pre-provisioned QA-seed client representative",
+      "preflight": {
+        "accountCount": 1,
+        "createdByQaSeed": true,
+        "active": true,
+        "openLinkCount": 1,
+        "clientScopeCount": 1,
+        "earliestClientScope": "2020-01-01",
+        "scopeStartsBeforeToday": true
+      },
+      "readback": {
+        "accountDeactivated": true,
+        "linkOffboarded": true,
+        "reasonRecorded": true
+      },
+      "registeredSmoke": "PASS",
+      "sameDayInvitationUsed": false,
+      "actorRole": "project_manager"
+    }
+  ],
+  "priorNoHolderWarningSmoke": {
+    "result": "pass",
+    "cases": [
+      "D-NH July 7 live T-2 warning/sign/send",
+      "D-NH-BILL July 8 registered T-2 warning smoke"
+    ]
+  },
+  "optionalG24_5": {
+    "result": "not-applicable",
+    "classification": "none",
+    "alternativeEligibleHolderRoleCount": 0
+  },
+  "finalReadback": "run/sql/g24-final-readback-after-smokes.txt"
+}

@@ -1,0 +1,188 @@
+{
+  "caseId": "GX-B2-N02",
+  "scenario": "DERIVED July 7 returned HR holder; T-2 typed segment editor availability",
+  "database": "tajwal_qa_gx_b2",
+  "productChanged": false,
+  "aliases": [
+    "QA-D01",
+    "QA-D02"
+  ],
+  "date": "2026-07-07",
+  "privacy": {
+    "rawPersonIds": false,
+    "jobNumbers": false,
+    "nationalIds": false,
+    "authValues": false,
+    "privateIdListSaved": false
+  },
+  "initialWorkflow": {
+    "state": "at_station",
+    "station": "external_client_rep"
+  },
+  "clientReturn": {
+    "reusedExistingReturn": false,
+    "pendingSheetCount": 1,
+    "matchingDateRows": 1,
+    "rejectControlPresent": true,
+    "rejectionReasonSelected": true,
+    "httpStatus": 200,
+    "returnsToHr": true,
+    "actual": {
+      "state": "returned",
+      "station": "hr"
+    }
+  },
+  "actor": {
+    "alias": "QA-B2-HR-SUPERVISOR",
+    "httpStatus": 200,
+    "hrRole": true,
+    "siteSupervisorRole": true,
+    "t2Manage": true,
+    "t6Manage": true,
+    "exactDepartmentScope": true,
+    "exactEntityScope": true
+  },
+  "g03": {
+    "expected": "The internal returned HR holder with attendance.manage can edit the permitted pure-typed D02 cell in T-2.",
+    "oracle": {
+      "decision": "PD-684",
+      "source": "docs/phases/DECISIONS.md:952",
+      "productSource": "app/src/pages/attendance/T02DailySheet.tsx:248-251,939"
+    },
+    "classification": "product",
+    "severity": "Medium",
+    "workflow": {
+      "state": "returned",
+      "station": "hr"
+    },
+    "permissions": {
+      "httpStatus": 200,
+      "hrRole": true,
+      "siteSupervisorRole": true,
+      "t2Manage": true,
+      "t6Manage": true,
+      "exactDepartmentScope": true,
+      "exactEntityScope": true
+    },
+    "rowState": {
+      "d01AliasVisible": true,
+      "d02AliasVisible": true,
+      "d01": {
+        "recordPresent": true,
+        "origin": "device",
+        "segmentCount": 1
+      },
+      "d02": {
+        "recordPresent": true,
+        "origin": "supervisor_typed",
+        "cellLocked": false,
+        "segmentCount": 1
+      },
+      "returnedSegmentEditorCount": 0,
+      "genericEditControlCount": 1,
+      "genericEditDisabled": true,
+      "screenStatus": "مقفل",
+      "typedBeforeClockMatch": true,
+      "typedAfterClockMatch": true,
+      "actualTypedClocks": [
+        {
+          "in_at": "06:03",
+          "out_at": "12:17",
+          "ends_next_day": false,
+          "starts_next_day": false
+        }
+      ]
+    },
+    "t2Edit": {
+      "verdict": "FAIL",
+      "observation": "The expected T-2 returned segment editor was absent; no write was attempted."
+    },
+    "downstream": {
+      "t16TypedClocksUnchanged": true,
+      "deviceClockDigestsUnchanged": true,
+      "deviceBefore": {
+        "rawEventCount": 2,
+        "rawEventClockDigest": "571d5968054d46405a017dbe035792ce",
+        "pairCount": 1,
+        "pairClockDigest": "ba2a28d9fc1477586e8e9fae0928fd49",
+        "automaticAttendanceRows": 1
+      },
+      "deviceAfter": {
+        "rawEventCount": 2,
+        "rawEventClockDigest": "571d5968054d46405a017dbe035792ce",
+        "pairCount": 1,
+        "pairClockDigest": "ba2a28d9fc1477586e8e9fae0928fd49",
+        "automaticAttendanceRows": 1
+      },
+      "workflowAfter": {
+        "state": "returned",
+        "station": "hr"
+      }
+    },
+    "verdict": "FAIL_PRODUCT_N02"
+  },
+  "traces": {
+    "clientReturn": {
+      "file": "traces/scopeux-gx-b2-n02-client-return.zip",
+      "bytes": 35234,
+      "validation": {
+        "privateMatches": 0,
+        "opaqueIds": 0,
+        "longNumericStrings": 0,
+        "secretPatterns": 0,
+        "unsafeIdFields": 0,
+        "unsafeSecretFields": 0,
+        "traceEntries": 1,
+        "imageEntries": 0,
+        "networkEntries": 0,
+        "resourceEntries": 0
+      }
+    },
+    "hrT2Lock": {
+      "file": "traces/scopeux-gx-b2-n02-hr-t2-lock.zip",
+      "bytes": 154291,
+      "validation": {
+        "privateMatches": 0,
+        "opaqueIds": 0,
+        "longNumericStrings": 0,
+        "secretPatterns": 0,
+        "unsafeIdFields": 0,
+        "unsafeSecretFields": 0,
+        "traceEntries": 1,
+        "imageEntries": 0,
+        "networkEntries": 0,
+        "resourceEntries": 0
+      }
+    }
+  },
+  "screenshot": "screenshots/scopeux-gx-b2-n02-t2-locked-returned.png",
+  "privacyValidation": {
+    "client": {
+      "privateMatches": 0,
+      "opaqueIds": 0,
+        "longNumericStrings": 0,
+      "secretPatterns": 0,
+      "unsafeIdFields": 0,
+      "unsafeSecretFields": 0,
+      "traceEntries": 1,
+      "imageEntries": 0,
+      "networkEntries": 0,
+      "resourceEntries": 0
+    },
+    "hr": {
+      "privateMatches": 0,
+      "opaqueIds": 0,
+        "longNumericStrings": 0,
+      "secretPatterns": 0,
+      "unsafeIdFields": 0,
+      "unsafeSecretFields": 0,
+      "traceEntries": 1,
+      "imageEntries": 0,
+      "networkEntries": 0,
+      "resourceEntries": 0
+    },
+    "privateIdListsSaved": false,
+    "aliasesAreSynthetic": true
+  },
+  "completedAt": "2026-10-13T17:02:23.526Z"
+}
