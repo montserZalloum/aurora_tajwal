@@ -172,3 +172,11 @@ Delta 2 metrics were read from `SMOKE-d2-out/events.jsonl`; relay model and wall
 | codes-L9 (`lanes-codes/L9-e2e`) | new; shared actions through the smoke registry | gpt-6-luna / max (orchestrator: new actions A-16/B-3/T-10/T-11 + product-vs-harness calls) | 99 min | 676 | 105 | 0 (+0) | 0 | 25 action files touched (metric reads 0: cases ran via `actions:smoke --only`) | 59 / 1 / 14 | 19 | 36 | 0 harness filed; 2 product (A-2 nameless refusal — fixed c3a740dc; A-4 all-grades clone 500 — pre-existing on main); 1 environment (full smoke needs C1 alias / `*att*` DB name) |
 
 Cmds/case 36 is high for a 19-case lane: most cases needed a NEW action first (one-time cost); the next run on these screens should reuse them. The A-7 tier locator was repaired in the shared action after repeated hangs.
+
+### gx-adj — general financial adjustments (13 Oct 2026)
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (shots/traces/data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| gx-adj | shared action smoke, maker → checker → cancel | inherited gpt-6.1-sol/high lane; resumed interactive work | 25 min (partial relay telemetry) | 81 (partial) | 14 (partial) | 0 (+0) | 0 | p7.addComponent, p7.approveAdjustment, p7.cancelAdjustment, p4.readPayslip | 1 / 0 / 1 | 1 UI lifecycle | 81 (includes implementation/spec work) | product red proofs retained; own-worker overlap was harness; QA env guard/build setup misses were environment |
+
+Metrics: sibling output `/Users/montaser/projects/corex-customers/tajwal-qa-work/lanes-gx/adj/evidence/lane-metrics.json`. Relay telemetry covers the inherited events only and is not the total of all resumed turns. The implementation tests cover the business matrix separately; commands/case is therefore not a pure UI-efficiency measure. No one-off selector scenario was added: the flow is registered in `tools/e2e/actions/smoke-p7-adjustment.ts`.

@@ -111,3 +111,11 @@ Repro and evidence pointers only. The run file is the source of truth.
 | E-2 status filter, P-2 picker timeout, `leave_tier.id` query, reference-loader second pass | prep setup.md | harness | — |
 | B5 repeat on a frozen run returned 409 | prep code-lane.md | correct behaviour | PD-374. |
 | Former G-24: a sheet sat at a client-rep station that no linked user held (retired 13 Oct 2026; the ID is not reused) | run-01 needs-register item 3b; fix-retest R3 S1/S2 | configuration/operational | PD-714 (owner option D) warns and never blocks: A-14 marks the unstaffed station, T-2 warns on the page and in the send dialog, and T-16 warns about later stations. The fix is configuration. Link an eligible representative through A-18, which C-1 picks up on the next read without a chain change. Or change the live station's role in A-14, which updates the pending sheet's pinned station and is audited. No path skips or auto-approves an unheld station (`approval.service.ts` carry-through needs live eligibility). Payroll and billing gates treat `at_station` as not approved. The no-holder warning has not yet been seen in a run. |
+
+## gx-adj investigation — 13 Oct 2026 (unmerged)
+
+| ID | Symptom | Class | Impact | Lane status | Evidence |
+|---|---|---|---|---|---|
+| G-49 | Advance instalment pointers on superseded completed/halted payment slips can lose the recovery on the latest run | product | wrong money: reported 9 instalments / 995 JOD | FIXED on unmerged issues/gx-adj: basic completed/halted recomputes already passed PD-670, but a failed intervening version stranded the earlier posting. Red→green release scans all provisional owners of any version kind after the frozen payment boundary, also preserving audit→post-audit→payment recovery. | `api/test/gates/p5/general-adjustments.spec.ts`; `/Users/montaser/projects/corex-customers/tajwal-qa-work/lanes-gx/adj/REPORT.md` |
+
+G-19/G-20 are under owner-confirmed general-adjustment requirements (13 Oct); this lane proposes the replacement PD text. G-21 signed P-4 grouping and G-22 historical target periods remain covered by the existing app regressions.
