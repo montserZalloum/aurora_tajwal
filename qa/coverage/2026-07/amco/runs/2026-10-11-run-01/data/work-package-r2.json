@@ -1,0 +1,19 @@
+{
+  "actor": "U-140/project_manager",
+  "action": "@tajwal/e2e/actions a3.createWorkPackage",
+  "decision": "CONVENTION setup for the AMCO July billing scope; PO left blank because none was supplied",
+  "http_status": 201,
+  "response": null,
+  "readback": {
+    "id": "01M4NMX3KZTQEQGM46EDGG1NB5",
+    "client_id": "01M4N7WHT87CCX7EBZXMAER2AQ",
+    "client_code": "AMCO",
+    "commercial_contract_id": "01M4N7WJKKG1N060PNM7GNZ0V2",
+    "commercial_contract_code": "AMCO-2026-07",
+    "name": "AMCO Housekeeping July 2026 — QA billing package",
+    "po_number": null,
+    "valid_from": "2026-07-01",
+    "valid_to": "2026-08-01",
+    "status": "active"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "actor": "U-104",
+  "action": "a10.createRule",
+  "ruleSetId": "01M4QF7R82251VWH2ZAJ3K5K90",
+  "site": {
+    "id": "01M4QCH27Y9FZ0R9ZE97NZ34H6",
+    "name": "تضامن"
+  },
+  "ruleId": "01M4QF8CMDXE4CJ8TXJWJ224AE",
+  "parameters": {
+    "source": "roster_comparison",
+    "enabled": true,
+    "night_bands": [],
+    "time_parsing": "hh:mm",
+    "calendar_base": "roster_comparison",
+    "regular_hours": null,
+    "checkout_bands": [],
+    "date_overrides": [],
+    "partial_hour_unit": "0.1",
+    "standard_day_hours": "10",
+    "weekday_as_holiday": []
+  },
+  "targeting": {
+    "all": [
+      {
+        "op": "eq",
+        "attr": "site",
+        "value": "01M4QCH27Y9FZ0R9ZE97NZ34H6"
+      }
+    ]
+  },
+  "arrayParameterNormalization": {
+    "keys": [
+      "weekday_as_holiday"
+    ],
+    "uiValues": {
+      "weekday_as_holiday": "[]"
+    },
+    "typedValues": {
+      "weekday_as_holiday": []
+    },
+    "refusalStatus": 422
+  }
+}

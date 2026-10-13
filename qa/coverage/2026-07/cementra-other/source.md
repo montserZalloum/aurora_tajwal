@@ -5,4 +5,4 @@
 - **Punches:** **SYNTHETIC** — no device export from the client (owner, 11 Oct 2026). Generate from the daily hours with `qa/coverage/tools/` and save under `punches/`, file name containing `SYNTHETIC`.
 - **Client / site / period:** to fill in from the workbook during the reference step.
 - **Notes:** Same client in 2026-05 — people carried over between months can test continuity (balances, advances).
-- **Status:** NOT STARTED.
+- **Status:** DONE — [run-01](runs/2026-10-13-run-01/REPORT.md) (13 Oct 2026).

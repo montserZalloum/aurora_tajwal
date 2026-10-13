@@ -1,0 +1,104 @@
+{
+  "database": "tajwal_qa_amco_202607_r2",
+  "actor": "U-152",
+  "owner": "U-104 Payroll Accountant",
+  "valid_from": "2026-07-01",
+  "existing": {
+    "legal_entity": 0,
+    "site": 0
+  },
+  "grants": [
+    {
+      "status": 200,
+      "json": {
+        "id": "1c180ed42d873195aa3da1b65a",
+        "realm": "staff",
+        "login": "U-104",
+        "display_name": "أحمد الرياحي",
+        "status": "active",
+        "legal_entity_id": "00000000000000000000000000",
+        "person_id": null,
+        "person_name_ar": null,
+        "person_master_job_number": null,
+        "client_id": null,
+        "last_login_at": "2026-10-11T10:37:51.615Z",
+        "created_at": "2026-10-11T10:24:12.317Z",
+        "is_self": false,
+        "roles": [
+          {
+            "role_id": "d5df016e11a07439d873b5bd37",
+            "code": "payroll_accountant",
+            "name_ar": "محاسب رواتب",
+            "valid_from": "2026-01-01",
+            "valid_to": null,
+            "withdrawn_at": null
+          }
+        ],
+        "scopes": [
+          {
+            "scope_kind": "legal_entity",
+            "scope_ref": "00000000000000000000000000",
+            "scope_label": "تجوال",
+            "valid_from": "2026-07-01",
+            "valid_to": null,
+            "withdrawn_at": null
+          }
+        ]
+      },
+      "url": "http://localhost:4733/api/users/1c180ed42d873195aa3da1b65a/scopes",
+      "method": "PUT"
+    },
+    {
+      "status": 200,
+      "json": {
+        "id": "1c180ed42d873195aa3da1b65a",
+        "realm": "staff",
+        "login": "U-104",
+        "display_name": "أحمد الرياحي",
+        "status": "active",
+        "legal_entity_id": "00000000000000000000000000",
+        "person_id": null,
+        "person_name_ar": null,
+        "person_master_job_number": null,
+        "client_id": null,
+        "last_login_at": "2026-10-11T10:37:51.615Z",
+        "created_at": "2026-10-11T10:24:12.317Z",
+        "is_self": false,
+        "roles": [
+          {
+            "role_id": "d5df016e11a07439d873b5bd37",
+            "code": "payroll_accountant",
+            "name_ar": "محاسب رواتب",
+            "valid_from": "2026-01-01",
+            "valid_to": null,
+            "withdrawn_at": null
+          }
+        ],
+        "scopes": [
+          {
+            "scope_kind": "legal_entity",
+            "scope_ref": "00000000000000000000000000",
+            "scope_label": "تجوال",
+            "valid_from": "2026-07-01",
+            "valid_to": null,
+            "withdrawn_at": null
+          },
+          {
+            "scope_kind": "site",
+            "scope_ref": "01M4N7WK7ZQV1ZYK53F05RJKHW",
+            "scope_label": "AMCO H.K. Housekeeping",
+            "valid_from": "2026-07-01",
+            "valid_to": null,
+            "withdrawn_at": null
+          }
+        ]
+      },
+      "url": "http://localhost:4733/api/users/1c180ed42d873195aa3da1b65a/scopes",
+      "method": "PUT"
+    }
+  ],
+  "readback": {
+    "legal_entity": 1,
+    "site": 1
+  }
+}

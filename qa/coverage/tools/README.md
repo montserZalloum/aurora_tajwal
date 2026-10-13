@@ -5,11 +5,12 @@ Python needs a venv with openpyxl (no system python has it): `tajwal-qa-work/ven
 
 | Tool | Status | Purpose |
 |---|---|---|
-| workbook reader — SALARY/الدوام family | to write (generalise `docs/self-learning/tools/build_phosphate_reference.py`) | Phosphate, Tadamon, JPMC & Shadeeh, Cementra, Cementra Other, GAS, Golden, Maint share the `SALARY` + `الدوام` (+ `Friday`/`Annual`/`Sick`/`سلف`/`خصومات`) layout. One reader with per-workbook column maps, producing `<month>/<client>/reference/employees.json` and a formula self-check. |
-| workbook reader — AMCO | to write | One sheet, three rows per person (`Regular`, `OT`, `OT Holiday`). |
+| workbook reader — SALARY/الدوام family | written — [salary_family_reader.py](salary_family_reader.py); maps: [tadamon-2026-07.json](workbook-maps/tadamon-2026-07.json), [jpmc-shadeeh-2026-07.json](workbook-maps/jpmc-shadeeh-2026-07.json), [cementra-other-2026-07.json](workbook-maps/cementra-other-2026-07.json) | `SALARY` + `الدوام` (+ linked payroll sheets), per-person/day hours and classification cells with provenance, formula recomputation and cross-sheet checks; Cementra Other map assigns each SALARY row to P/S contract and retains `Sick`, `سلف`, `خصومات`, and `7_2026`. |
+| workbook reader — AMCO | written — [amco_reader.py](amco_reader.py) | Reusable by workbook, sheet name and month; writes the employee reference, rules and formula self-check. |
 | workbook reader — Shutdown | to write | `DATA`, `All (Salary)`, `المباشرات`, two advance sheets. |
-| synthetic punch generator | to write | Daily hours → punch file. Rules below. |
-| compare | to write (generalise run-01's `compare/compare.py`) | System payslips vs reference, per line, with the classification columns. |
+| synthetic punch generator | written — [synthetic_punches.py](synthetic_punches.py); configs: [amco.json](punch-configs/amco.json), [tadamon.json](punch-configs/tadamon.json), [jpmc-shadeeh.json](punch-configs/jpmc-shadeeh.json), [cementra-other.json](punch-configs/cementra-other.json) | Daily hours → BioTime-format punch workbook, with a self-check; contract mode emits one Work-Code-attributed pair per positive contract-day and keeps one person badge. Rules below. |
+| compare — AMCO hours | written — [compare_hours.py](compare_hours.py) | Expected vs system payroll/billing classifications per alias × date × class; leaves the adjudication `class` blank, records source/computation status, and excludes money. |
+| compare — salary-family payslips | written — [compare_payslips.py](compare_payslips.py) | Expected workbook/system-by-written-rule money vs payslip amounts, by alias/category; supports person-aggregate slips and per-contract slips for contract-aware oracles, plus normalized salary-family/legacy JSON and an optional category-to-line-type map. |
 
 ## Synthetic punch rules
 
@@ -30,3 +31,4 @@ traceable, not realistic:
    code → start table, and the generator's git revision.
 7. A difference that depends only on the chosen clock times (e.g. night premium, which day an overtime
    hour falls on) is classified `uncertain (synthetic times)`, never `product`.
+8. For distinct concurrent contracts, keep each contract's Work Code and clock pair separate. Map the badge to the person; do not create one badge per contract unless a requirement explicitly makes identifiers contract-scoped.

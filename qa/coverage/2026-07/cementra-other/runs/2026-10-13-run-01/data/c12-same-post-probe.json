@@ -1,0 +1,47 @@
+{
+  "database": "tajwal_qa_cemo_202607",
+  "actor": "U-133 / HR owning role",
+  "sourceRows": {
+    "primary": 42,
+    "second": 47
+  },
+  "condition": "Same person, site, department, job title, attendance type, and effective date; primary then non-primary contract.",
+  "primary": {
+    "id": "01M4T1372S1J1TJRKJXG6E9Z8K",
+    "jobTitle": "الشافطه",
+    "payRate": "1.1250",
+    "payRateKind": "daily",
+    "attendanceType": "يوميات",
+    "isPrimary": true,
+    "effectiveFrom": "2026-07-01"
+  },
+  "secondAttempt": {
+    "status": 409,
+    "json": {
+      "code": "DatedRowStarted",
+      "message_ar": "يوجد عقد آخر لنفس الشخص على نفس الموقع والقسم والمسمى في نفس الفترة",
+      "message_en": "a contract for the same person, site, department and job title already covers part of this period",
+      "details": {
+        "overlapping_contract_id": "01M4T1372S1J1TJRKJXG6E9Z8K"
+      },
+      "trace_id": "01M4T15KGYYHZCEGPSY2J1EDQ8"
+    }
+  },
+  "second": null,
+  "allowed": false,
+  "refusal": {
+    "exactVisibleMessage": "إضافة عقد عمل تشغيلي جديد رفض الخادم حفظ العقد يوجد عقد آخر لنفس الشخص على نفس الموقع والقسم والمسمى في نفس الفترة العقد المتداخل: موظف سمنترا C12 · الشافطه · سمنترا — الأقسام الأخرى · الراجحي-اقسام · 01/07/2026 الموقع * القسم المسمى الوظيفي * الدرجة بدون درجة — يُسعَّر من خانة كل الدرجات اختياري — اترك «بدون درجة» ليُسعَّر العقد من خانة كل الدرجات في A-4 حزمة العمل بدون حزمة عمل بدون حزمة عمل لن يُفوتر هذا العقد اختياري — تُعرض الحزم السارية للعميل والموقع في تاريخ السريان طرف الموظف والراتب نوع الدوام * شهري شفتات يوميات مقطوع ريت أجر الموظف (JOD/يوم) * نصّ عشري كما يخزّنه العمود — لا يُحوَّل إلى رقم في المتصفح أهلية العمل الإضافي مؤهل للعمل الإضافي سعر البيع للعميل لا يُدخَل من هنا: هو في العقد التجاري وقائمة الأسعار (A-1، A-4)، ويراه فريق العقود والمالية. ساري من تاريخ * يوجد عقد آخر لنفس الشخص على نفس الموقع والقسم والمسمى في نفس الفترة — موظف سمنترا C12 · الشافطه · سمنترا — الأقسام الأخرى · الراجحي-اقسام · 01/07/2026 ساري إلى تاريخ (اختياري) الفترة هي ما رفضه الخادم — عدّل التواريخ أو القسم أو المسمى. تعيين كعقد أساسي بدل متكرر على هذا العقد (اختياري — لا يُدمج مع الأجر الأساسي) التداخل يقرّره الخادم — لا يُرفض شيء في المتصفح. إلغاء تثبيت العقد",
+    "alertTexts": [],
+    "apiPayload": {
+      "code": "DatedRowStarted",
+      "message_ar": "يوجد عقد آخر لنفس الشخص على نفس الموقع والقسم والمسمى في نفس الفترة",
+      "message_en": "a contract for the same person, site, department and job title already covers part of this period",
+      "details": {
+        "overlapping_contract_id": "01M4T1372S1J1TJRKJXG6E9Z8K"
+      },
+      "trace_id": "01M4T15KGYYHZCEGPSY2J1EDQ8"
+    },
+    "pathNamedBySystem": null,
+    "followUp": "The E-3 refusal names no alternative path; no E-3 rate-correction path applies to a second concurrent same-post contract. Use the ruled one-primary-contract fallback for C12 only."
+  }
+}

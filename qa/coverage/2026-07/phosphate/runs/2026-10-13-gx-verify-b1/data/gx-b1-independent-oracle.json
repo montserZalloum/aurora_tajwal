@@ -1,0 +1,238 @@
+{
+  "provenance": "Written-rule pricing with audited configured inputs; not complete-source workbook equality",
+  "sources": [
+    "requirements.md BR-2/3/6a/9/10/11/12",
+    "PRD §4.3/§5.5.2",
+    "PD-715",
+    "gx-b1-independent-inputs.json"
+  ],
+  "conditions": [
+    "Written Phosphate rest convention 1.5/1.25/1.0 applied before P-2",
+    "Owner-authorized income-tax-ignore configuration; otherwise calculation is blocked",
+    "Snapshot has no configured approved leave or allowances; absence is a setup/source difference",
+    "Four-decimal HALF_UP at final amount; investigate per-step precision differences separately"
+  ],
+  "rows": [
+    {
+      "alias": "E04",
+      "amounts": {
+        "basic": "952.1154",
+        "overtime": "0.0000",
+        "rest": "420.6354",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "74.2650",
+        "advances": "0.0000",
+        "net": "1298.4857"
+      },
+      "hourlyRateExact": "3.9927419354838709677419354838709677419354838709677",
+      "paidRestEntitlementHoursExact": "38.461538461538461538461538461538461538461538461538",
+      "fixtureExcludedFromExcel": true,
+      "openOwnerQuestionObserveOnly": false,
+      "notes": [
+        "Basic includes monthly paid-rest gap × weighted completion ratio (BR-6a).",
+        "Unapproved OT excluded under configured mandatory authorization (FR-ATT-6); no document invented."
+      ]
+    },
+    {
+      "alias": "E05",
+      "amounts": {
+        "basic": "1107.5649",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "87.7500",
+        "advances": "0.0000",
+        "net": "1019.8149"
+      },
+      "hourlyRateExact": "5.131575",
+      "paidRestEntitlementHoursExact": "0",
+      "fixtureExcludedFromExcel": true,
+      "openOwnerQuestionObserveOnly": false,
+      "notes": [
+        "Unapproved OT excluded under configured mandatory authorization (FR-ATT-6); no document invented."
+      ]
+    },
+    {
+      "alias": "E12",
+      "amounts": {
+        "basic": "729.9240",
+        "overtime": "0.0000",
+        "rest": "122.5118",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "56.8500",
+        "advances": "0.0000",
+        "net": "795.5858"
+      },
+      "hourlyRateExact": "2.3395",
+      "paidRestEntitlementHoursExact": "0",
+      "fixtureExcludedFromExcel": false,
+      "openOwnerQuestionObserveOnly": true,
+      "notes": [
+        "Unapproved OT excluded under configured mandatory authorization (FR-ATT-6); no document invented."
+      ]
+    },
+    {
+      "alias": "E16",
+      "amounts": {
+        "basic": "0.0000",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "0.0000",
+        "advances": "0.0000",
+        "net": "0.0000"
+      },
+      "hourlyRateExact": "1.3888875",
+      "paidRestEntitlementHoursExact": "0",
+      "fixtureExcludedFromExcel": false,
+      "openOwnerQuestionObserveOnly": false,
+      "notes": []
+    },
+    {
+      "alias": "E18",
+      "amounts": {
+        "basic": "938.8788",
+        "overtime": "0.0000",
+        "rest": "221.4319",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "70.9200",
+        "advances": "0.0000",
+        "net": "1089.3907"
+      },
+      "hourlyRateExact": "4.6352941176470588235294117647058823529411764705882",
+      "paidRestEntitlementHoursExact": "0",
+      "fixtureExcludedFromExcel": false,
+      "openOwnerQuestionObserveOnly": true,
+      "notes": [
+        "SS uses existing labelled QA hire-date workaround; real date remains G-32 CLIENT-INPUT.",
+        "Unapproved OT excluded under configured mandatory authorization (FR-ATT-6); no document invented."
+      ]
+    },
+    {
+      "alias": "E20",
+      "amounts": {
+        "basic": "656.6616",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "58.5075",
+        "advances": "0.0000",
+        "net": "598.1541"
+      },
+      "hourlyRateExact": "4.6434523809523809523809523809523809523809523809524",
+      "paidRestEntitlementHoursExact": "0",
+      "fixtureExcludedFromExcel": true,
+      "openOwnerQuestionObserveOnly": false,
+      "notes": [
+        "SS uses existing labelled QA hire-date workaround; real date remains G-32 CLIENT-INPUT.",
+        "Unapproved OT excluded under configured mandatory authorization (FR-ATT-6); no document invented."
+      ]
+    },
+    {
+      "alias": "E25",
+      "amounts": {
+        "basic": "550.5054",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "71.6625",
+        "advances": "0.0000",
+        "net": "478.8429"
+      },
+      "hourlyRateExact": "4.6838235294117647058823529411764705882352941176471",
+      "paidRestEntitlementHoursExact": "0",
+      "fixtureExcludedFromExcel": true,
+      "openOwnerQuestionObserveOnly": false,
+      "notes": [
+        "SS uses existing labelled QA hire-date workaround; real date remains G-32 CLIENT-INPUT.",
+        "Unapproved OT excluded under configured mandatory authorization (FR-ATT-6); no document invented."
+      ]
+    },
+    {
+      "alias": "E27",
+      "amounts": {
+        "basic": "0.0000",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "0.0000",
+        "advances": "0.0000",
+        "net": "0.0000"
+      },
+      "hourlyRateExact": "2.4537",
+      "paidRestEntitlementHoursExact": "0",
+      "fixtureExcludedFromExcel": false,
+      "openOwnerQuestionObserveOnly": true,
+      "notes": []
+    },
+    {
+      "alias": "E37",
+      "amounts": {
+        "basic": "832.6759",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "65.4375",
+        "advances": "0.0000",
+        "net": "767.2384"
+      },
+      "hourlyRateExact": "3.304925",
+      "paidRestEntitlementHoursExact": "0",
+      "fixtureExcludedFromExcel": true,
+      "openOwnerQuestionObserveOnly": false,
+      "notes": [
+        "Unapproved OT excluded under configured mandatory authorization (FR-ATT-6); no document invented."
+      ]
+    },
+    {
+      "alias": "E39",
+      "amounts": {
+        "basic": "745.4012",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "74.7600",
+        "advances": "0.0000",
+        "net": "670.6412"
+      },
+      "hourlyRateExact": "4.8862745098039215686274509803921568627450980392157",
+      "paidRestEntitlementHoursExact": "0",
+      "fixtureExcludedFromExcel": true,
+      "openOwnerQuestionObserveOnly": false,
+      "notes": [
+        "SS uses existing labelled QA hire-date workaround; real date remains G-32 CLIENT-INPUT.",
+        "Unapproved OT excluded under configured mandatory authorization (FR-ATT-6); no document invented."
+      ]
+    },
+    {
+      "alias": "E40",
+      "amounts": {
+        "basic": "0.0000",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "0.0000",
+        "advances": "0.0000",
+        "net": "0.0000"
+      },
+      "hourlyRateExact": "4.5604875",
+      "paidRestEntitlementHoursExact": "0",
+      "fixtureExcludedFromExcel": false,
+      "openOwnerQuestionObserveOnly": false,
+      "notes": [
+        "E40 due 400; zero first-version entitlement caps recovery at zero. DERIVED +500 permits 400 on recompute."
+      ]
+    }
+  ]
+}

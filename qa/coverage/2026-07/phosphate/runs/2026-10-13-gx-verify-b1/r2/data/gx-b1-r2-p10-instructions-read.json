@@ -1,0 +1,164 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "month": "2026-07",
+  "actor": "QA-GX-QB1-PAYROLL",
+  "channels": [
+    {
+      "channel": "cash",
+      "rowCount": 9,
+      "rows": [
+        {
+          "alias": null,
+          "statusLabel": "status",
+          "statusValue": "غير مكتملة",
+          "amountLabel": "amount",
+          "amountValue": "670.64",
+          "completenessLabel": null,
+          "completenessValue": null,
+          "rowFieldLabels": [
+            "emp",
+            "amount",
+            "status",
+            "data",
+            "actions"
+          ]
+        },
+        {
+          "alias": null,
+          "statusLabel": "status",
+          "statusValue": "غير مكتملة",
+          "amountLabel": "amount",
+          "amountValue": "767.23",
+          "completenessLabel": null,
+          "completenessValue": null,
+          "rowFieldLabels": [
+            "emp",
+            "amount",
+            "status",
+            "data",
+            "actions"
+          ]
+        },
+        {
+          "alias": null,
+          "statusLabel": "status",
+          "statusValue": "غير مكتملة",
+          "amountLabel": "amount",
+          "amountValue": "563.84",
+          "completenessLabel": null,
+          "completenessValue": null,
+          "rowFieldLabels": [
+            "emp",
+            "amount",
+            "status",
+            "data",
+            "actions"
+          ]
+        },
+        {
+          "alias": null,
+          "statusLabel": "status",
+          "statusValue": "غير مكتملة",
+          "amountLabel": "amount",
+          "amountValue": "598.15",
+          "completenessLabel": null,
+          "completenessValue": null,
+          "rowFieldLabels": [
+            "emp",
+            "amount",
+            "status",
+            "data",
+            "actions"
+          ]
+        },
+        {
+          "alias": null,
+          "statusLabel": "status",
+          "statusValue": "غير مكتملة",
+          "amountLabel": "amount",
+          "amountValue": "1,089.39",
+          "completenessLabel": null,
+          "completenessValue": null,
+          "rowFieldLabels": [
+            "emp",
+            "amount",
+            "status",
+            "data",
+            "actions"
+          ]
+        },
+        {
+          "alias": null,
+          "statusLabel": "status",
+          "statusValue": "غير مكتملة",
+          "amountLabel": "amount",
+          "amountValue": "795.58",
+          "completenessLabel": null,
+          "completenessValue": null,
+          "rowFieldLabels": [
+            "emp",
+            "amount",
+            "status",
+            "data",
+            "actions"
+          ]
+        },
+        {
+          "alias": null,
+          "statusLabel": "status",
+          "statusValue": "غير مكتملة",
+          "amountLabel": "amount",
+          "amountValue": "1,019.81",
+          "completenessLabel": null,
+          "completenessValue": null,
+          "rowFieldLabels": [
+            "emp",
+            "amount",
+            "status",
+            "data",
+            "actions"
+          ]
+        },
+        {
+          "alias": null,
+          "statusLabel": "status",
+          "statusValue": "غير مكتملة",
+          "amountLabel": "amount",
+          "amountValue": "1,304.62",
+          "completenessLabel": null,
+          "completenessValue": null,
+          "rowFieldLabels": [
+            "emp",
+            "amount",
+            "status",
+            "data",
+            "actions"
+          ]
+        },
+        {
+          "alias": null,
+          "statusLabel": "status",
+          "statusValue": "غير مكتملة",
+          "amountLabel": "amount",
+          "amountValue": "85.00",
+          "completenessLabel": null,
+          "completenessValue": null,
+          "rowFieldLabels": [
+            "emp",
+            "amount",
+            "status",
+            "data",
+            "actions"
+          ]
+        }
+      ]
+    },
+    {
+      "channel": "bank",
+      "rowCount": 0,
+      "rows": []
+    }
+  ],
+  "actionUsed": "p10.readInstructions",
+  "capturedAt": "2026-10-13T17:51:19.977Z"
+}

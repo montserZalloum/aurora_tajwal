@@ -1,0 +1,19 @@
+{
+  "database": "tajwal_qa_tadamon_202607",
+  "apiSessions": [
+    {
+      "database": "tajwal_qa_tadamon_202607",
+      "application": "qa-tadamon-api",
+      "state": "idle"
+    },
+    {
+      "database": "tajwal_qa_tadamon_202607",
+      "application": "qa-tadamon-api",
+      "state": "idle"
+    }
+  ],
+  "actor": "U-152",
+  "apiPort": 3570,
+  "appPort": 4743,
+  "check": "API login and /auth/me, then pg_stat_activity readback of the live API pool session"
+}

@@ -1,0 +1,16 @@
+{
+  "database": "tajwal_qa_amco_202607",
+  "actor": "U-104",
+  "month": "2026-07",
+  "stage": "audit",
+  "run_count_before": 0,
+  "runs": [],
+  "error": {
+    "department_code": "AMCO-D-EXP",
+    "failure_class": "product",
+    "name": "ProductError",
+    "kind": "API_NON_2XX",
+    "message": "The POST request returned HTTP 409.",
+    "prior_runs_completed": 0
+  }
+}

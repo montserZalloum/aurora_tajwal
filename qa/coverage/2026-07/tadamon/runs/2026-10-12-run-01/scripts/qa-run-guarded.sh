@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+EXPECTED="${QA_EXPECTED_DB:-}"
+[[ -n "$EXPECTED" ]] || { echo 'Tadamon guarded psql wrapper refused: QA_EXPECTED_DB is missing.' >&2; exit 2; }
+. "$SCRIPT_DIR/qa-env.sh" "$EXPECTED"
+"$SCRIPT_DIR/guard-db.sh"
+rtk "$@"

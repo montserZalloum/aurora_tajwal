@@ -1,0 +1,267 @@
+{
+  "database": "tajwal_qa_gx_b1",
+  "actor": "U-140/project_manager",
+  "activeSet": {
+    "id": "bb972d7eb886d0b68320bf2da8",
+    "name": "Tajwal — system rule set v1",
+    "kind": "system",
+    "status": "active",
+    "version": 1,
+    "forkedFromId": null,
+    "effectiveFrom": "2026-01-01",
+    "effectiveTo": null,
+    "ruleCount": 29
+  },
+  "activeRuleCount": 29,
+  "activeRestRules": [
+    {
+      "setId": "bb972d7eb886d0b68320bf2da8",
+      "setStatus": "active",
+      "ruleId": "44c8924ea2baf2e0975102374d",
+      "kind": "rest_day_multiplier",
+      "priority": 0,
+      "scopeLevel": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "multiplier": "1.5000"
+      },
+      "template": "default",
+      "templateVersion": 1,
+      "notes": null
+    }
+  ],
+  "activeTaxRules": [
+    {
+      "setId": "bb972d7eb886d0b68320bf2da8",
+      "setStatus": "active",
+      "ruleId": "4a7cc3ebe90e29dbd6e1d82735",
+      "kind": "income_tax",
+      "priority": 0,
+      "scopeLevel": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "method": "annualised_monthly",
+        "applies": true,
+        "enabled": true,
+        "brackets": [],
+        "bracket_source": "table"
+      },
+      "template": "default",
+      "templateVersion": 2,
+      "notes": "unconfirmed — DD-5: income-tax brackets are not in the corpus; shipped default is the Jordan 2026 statutory brackets from public sources, pending the customer's accountant."
+    }
+  ],
+  "draftV2": {
+    "id": "01M4KNB6TCZRZ1RMWE8YZZY7QE",
+    "name": "Tajwal — system rule set v1",
+    "kind": "system",
+    "status": "draft",
+    "version": 2,
+    "forkedFromId": "bb972d7eb886d0b68320bf2da8",
+    "effectiveFrom": null,
+    "effectiveTo": null,
+    "ruleCount": 55
+  },
+  "draftV2RestAndTaxRules": [
+    {
+      "setId": "01M4KNB6TCZRZ1RMWE8YZZY7QE",
+      "setStatus": "draft",
+      "ruleId": "01M4KNB6XH4T1WPVFHAQAW37SR",
+      "kind": "income_tax",
+      "priority": 0,
+      "scopeLevel": 3,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4KNA4WYMXDANX13CJ1AN29N"
+          }
+        ]
+      },
+      "parameters": {
+        "method": "annualised_monthly",
+        "applies": true,
+        "enabled": true,
+        "brackets": [],
+        "bracket_source": "table"
+      },
+      "template": "default",
+      "templateVersion": 2,
+      "notes": "unconfirmed — DD-5: income-tax brackets are not in the corpus; shipped default is the Jordan 2026 statutory brackets from public sources, pending the customer's accountant."
+    },
+    {
+      "setId": "01M4KNB6TCZRZ1RMWE8YZZY7QE",
+      "setStatus": "draft",
+      "ruleId": "01M4KNB6TCTME98N2NTJ6CWP7V",
+      "kind": "income_tax",
+      "priority": 0,
+      "scopeLevel": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "method": "annualised_monthly",
+        "applies": true,
+        "enabled": true,
+        "brackets": [],
+        "bracket_source": "table"
+      },
+      "template": "default",
+      "templateVersion": 2,
+      "notes": "unconfirmed — DD-5: income-tax brackets are not in the corpus; shipped default is the Jordan 2026 statutory brackets from public sources, pending the customer's accountant."
+    },
+    {
+      "setId": "01M4KNB6TCZRZ1RMWE8YZZY7QE",
+      "setStatus": "draft",
+      "ruleId": "01M4KNB6WMAPWT2DAC41HTZ9VN",
+      "kind": "rest_day_multiplier",
+      "priority": 0,
+      "scopeLevel": 3,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4KNA4WYMXDANX13CJ1AN29N"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "multiplier": "1.2500"
+      },
+      "template": "default",
+      "templateVersion": 1,
+      "notes": null
+    },
+    {
+      "setId": "01M4KNB6TCZRZ1RMWE8YZZY7QE",
+      "setStatus": "draft",
+      "ruleId": "01M4KNB6TC7X9JPGMV1EBGCG5W",
+      "kind": "rest_day_multiplier",
+      "priority": 0,
+      "scopeLevel": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "multiplier": "1.5000"
+      },
+      "template": "default",
+      "templateVersion": 1,
+      "notes": null
+    }
+  ],
+  "payrollRunsBefore": [],
+  "attendanceApprovalSheetsBefore": {
+    "distinctDailySheets": 31,
+    "completedDistinctDailySheets": 31,
+    "nonCompletedDistinctDailySheets": 0,
+    "rowsByState": [
+      {
+        "state": "completed",
+        "count": 160
+      }
+    ]
+  },
+  "visibleSets": [
+    {
+      "version": "v2",
+      "name": "Tajwal — system rule set v1",
+      "status": "مسوّدة",
+      "range": "—",
+      "kind": "نظام",
+      "author": "U-104/payroll_accountant",
+      "activatedBy": "—"
+    },
+    {
+      "version": "v2",
+      "name": "Tajwal — system rule set v1",
+      "status": "مسوّدة",
+      "range": "—",
+      "kind": "نظام",
+      "author": "U-104/payroll_accountant",
+      "activatedBy": "—"
+    },
+    {
+      "version": "v1",
+      "name": "Site profile — SHUTDOWN",
+      "status": "مسوّدة",
+      "range": "—",
+      "kind": "بروفايل موقع",
+      "author": "غير معروف seed",
+      "activatedBy": "—"
+    },
+    {
+      "version": "v1",
+      "name": "Site profile — GOLDEN",
+      "status": "مسوّدة",
+      "range": "—",
+      "kind": "بروفايل موقع",
+      "author": "غير معروف seed",
+      "activatedBy": "—"
+    },
+    {
+      "version": "v1",
+      "name": "Site profile — MAINT",
+      "status": "مسوّدة",
+      "range": "—",
+      "kind": "بروفايل موقع",
+      "author": "غير معروف seed",
+      "activatedBy": "—"
+    },
+    {
+      "version": "v1",
+      "name": "Site profile — PHOSPHATE",
+      "status": "مسوّدة",
+      "range": "—",
+      "kind": "بروفايل موقع",
+      "author": "غير معروف seed",
+      "activatedBy": "—"
+    },
+    {
+      "version": "v1",
+      "name": "Tajwal — system rule set v1",
+      "status": "نشط",
+      "range": "01/01/2026مستمر",
+      "kind": "نظام",
+      "author": "غير معروف seed",
+      "activatedBy": "غير معروف system"
+    }
+  ],
+  "actionsUsed": [
+    "a9.readRuleSets"
+  ],
+  "mutationPerformed": false
+}

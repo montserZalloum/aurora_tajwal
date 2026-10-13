@@ -1,0 +1,402 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "actorRole": "owning-payroll-role",
+  "period": "2026-07",
+  "versionKind": "payment",
+  "sequence": 7,
+  "selectedRunId": "01M4V4X1JR3CQ85A155BFNQ49X",
+  "selectedDepartmentId": "01M4KNA61R4N7B0VN7WQBJ37ZX",
+  "ui": {
+    "statusText": "مجمَّد",
+    "visibleRows": 11,
+    "visibleTotals": {
+      "gross": "7,854.4483",
+      "deductions": "960.1525",
+      "net": "6,894.2958"
+    },
+    "undefinedDisplayFields": [
+      {
+        "alias": "E04",
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      {
+        "alias": "E05",
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      {
+        "alias": "E12",
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      {
+        "alias": "E16",
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      {
+        "alias": "E18",
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      {
+        "alias": "E20",
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      {
+        "alias": "E25",
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      {
+        "alias": "E27",
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      {
+        "alias": "E37",
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      {
+        "alias": "E39",
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      {
+        "alias": "E40",
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      }
+    ]
+  },
+  "api": {
+    "status": 200,
+    "totalRowCount": 11,
+    "rows": [
+      {
+        "alias": "E04",
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined",
+        "status": "settled"
+      },
+      {
+        "alias": "E05",
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined",
+        "status": "settled"
+      },
+      {
+        "alias": "E12",
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined",
+        "status": "settled"
+      },
+      {
+        "alias": "E16",
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined",
+        "status": "computed"
+      },
+      {
+        "alias": "E18",
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined",
+        "status": "settled"
+      },
+      {
+        "alias": "E20",
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined",
+        "status": "settled"
+      },
+      {
+        "alias": "E25",
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined",
+        "status": "settled"
+      },
+      {
+        "alias": "E27",
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined",
+        "status": "computed"
+      },
+      {
+        "alias": "E37",
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined",
+        "status": "settled"
+      },
+      {
+        "alias": "E39",
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined",
+        "status": "settled"
+      },
+      {
+        "alias": "E40",
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined",
+        "status": "settled"
+      }
+    ],
+    "totals": {
+      "gross": "7854.4483",
+      "deductions": "960.1525",
+      "net": "6894.2958"
+    }
+  },
+  "sql": {
+    "runCount": 1,
+    "rowCount": 11
+  },
+  "comparisons": [
+    {
+      "alias": "E04",
+      "ui": {
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      "api": {
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      "sql": {
+        "gross": "1378.8933",
+        "deductions": "74.2650",
+        "net": "1304.6283"
+      },
+      "fieldsMatch": false,
+      "apiFieldsMatch": false
+    },
+    {
+      "alias": "E05",
+      "ui": {
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      "api": {
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      "sql": {
+        "gross": "1107.5649",
+        "deductions": "87.7500",
+        "net": "1019.8149"
+      },
+      "fieldsMatch": false,
+      "apiFieldsMatch": false
+    },
+    {
+      "alias": "E12",
+      "ui": {
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      "api": {
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      "sql": {
+        "gross": "852.4358",
+        "deductions": "56.8500",
+        "net": "795.5858"
+      },
+      "fieldsMatch": false,
+      "apiFieldsMatch": false
+    },
+    {
+      "alias": "E16",
+      "ui": {
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      "api": {
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      "sql": {
+        "gross": "0.0000",
+        "deductions": "0.0000",
+        "net": "0.0000"
+      },
+      "fieldsMatch": false,
+      "apiFieldsMatch": false
+    },
+    {
+      "alias": "E18",
+      "ui": {
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      "api": {
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      "sql": {
+        "gross": "1160.3106",
+        "deductions": "70.9200",
+        "net": "1089.3906"
+      },
+      "fieldsMatch": false,
+      "apiFieldsMatch": false
+    },
+    {
+      "alias": "E20",
+      "ui": {
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      "api": {
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      "sql": {
+        "gross": "656.6615",
+        "deductions": "58.5075",
+        "net": "598.1540"
+      },
+      "fieldsMatch": false,
+      "apiFieldsMatch": false
+    },
+    {
+      "alias": "E25",
+      "ui": {
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      "api": {
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      "sql": {
+        "gross": "635.5053",
+        "deductions": "71.6625",
+        "net": "563.8428"
+      },
+      "fieldsMatch": false,
+      "apiFieldsMatch": false
+    },
+    {
+      "alias": "E27",
+      "ui": {
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      "api": {
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      "sql": {
+        "gross": "0.0000",
+        "deductions": "0.0000",
+        "net": "0.0000"
+      },
+      "fieldsMatch": false,
+      "apiFieldsMatch": false
+    },
+    {
+      "alias": "E37",
+      "ui": {
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      "api": {
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      "sql": {
+        "gross": "832.6758",
+        "deductions": "65.4375",
+        "net": "767.2383"
+      },
+      "fieldsMatch": false,
+      "apiFieldsMatch": false
+    },
+    {
+      "alias": "E39",
+      "ui": {
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      "api": {
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      "sql": {
+        "gross": "745.4011",
+        "deductions": "74.7600",
+        "net": "670.6411"
+      },
+      "fieldsMatch": false,
+      "apiFieldsMatch": false
+    },
+    {
+      "alias": "E40",
+      "ui": {
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      "api": {
+        "gross": "undefined",
+        "deductions": "undefined",
+        "net": "undefined"
+      },
+      "sql": {
+        "gross": "485.0000",
+        "deductions": "400.0000",
+        "net": "85.0000"
+      },
+      "fieldsMatch": false,
+      "apiFieldsMatch": false
+    }
+  ],
+  "outcome": "undefined-values-visible-in-p2",
+  "evidenceKey": "p2-existing-run-summary"
+}

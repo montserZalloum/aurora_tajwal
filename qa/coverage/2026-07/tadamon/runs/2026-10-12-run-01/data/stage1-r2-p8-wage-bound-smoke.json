@@ -1,0 +1,57 @@
+{
+  "actor": "U-152",
+  "role": "super_admin (only role allowed payroll.ss.manage_bounds in api/test/authz/matrix.ts)",
+  "database": "tajwal_qa_tadamon_202607_r2_snap_smoke_p8",
+  "result": "created-through-p8-ui",
+  "expectedBound": {
+    "valid_from": "2026-01-01",
+    "valid_to": null,
+    "ceiling": "3733.0000",
+    "floor": null,
+    "employee_rate": "0.075000",
+    "employer_rate": "0.142500",
+    "source": "P-8 manual",
+    "confirmed": false
+  },
+  "writeResponse": {
+    "status": 200,
+    "valid_from": "2026-01-01",
+    "valid_to": null,
+    "ceiling": "3733.0000",
+    "floor": null,
+    "employee_rate": "0.075000",
+    "employer_rate": "0.142500",
+    "source": "P-8 manual",
+    "confirmed": false,
+    "response": {
+      "rows": [
+        {
+          "id": "01M4QV7ZG3SZ2EJ1SVJ7N787FP",
+          "legal_entity_id": "00000000000000000000000000",
+          "valid_from": "2026-01-01",
+          "valid_to": null,
+          "ceiling": "3733.0000",
+          "floor": null,
+          "employee_rate": "0.075000",
+          "employer_rate": "0.142500",
+          "source": "P-8 manual",
+          "confirmed": false
+        }
+      ],
+      "total_row_count": 1,
+      "totals": {}
+    }
+  },
+  "databaseReadback": [
+    {
+      "valid_from": "2026-01-01",
+      "valid_to": null,
+      "ceiling": "3733.0000",
+      "floor": null,
+      "employee_rate": "0.075000",
+      "employer_rate": "0.142500",
+      "source": "P-8 manual",
+      "confirmed": false
+    }
+  ]
+}

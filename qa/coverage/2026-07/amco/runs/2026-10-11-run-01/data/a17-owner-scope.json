@@ -1,0 +1,13 @@
+{
+  "action": "a13.grantScope",
+  "actor": "U-152",
+  "target": "U-112",
+  "purpose": "A-17 legal-entity scope for department-head authorization",
+  "created": true,
+  "login": "U-112",
+  "scope_kind": "legal_entity",
+  "scope_ref": "00000000000000000000000000",
+  "valid_from": "2026-07-01",
+  "valid_to": null,
+  "withdrawn_at": null
+}

@@ -56,6 +56,7 @@ describe('T · daily-sheet approval routing tenancy', () => {
     const chainGet = await foreignActor.get(`/api/approval-chains/${world.chain.chainId}`)
     const fork = await foreignActor.put(`/api/approval-chains/${world.chain.chainId}`).send({
       valid_from: '2028-01-01',
+      reason: 'tenancy probe',
       stations: world.chain.stations.map((station) => ({
         sequence: station.sequence,
         role_id: station.roleId,

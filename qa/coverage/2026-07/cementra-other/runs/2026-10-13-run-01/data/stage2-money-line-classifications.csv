@@ -1,0 +1,305 @@
+alias,contract,salary_row,category,workbook_expected,written_rule_expected,system_actual,delta_vs_workbook,delta_vs_written_rule,comparison_status,class,reason,system_line_ids
+C01,P,28,basic,279,234,234.0000,-45.0000,0.0000,differs,source_inconsistency,System equals the written-rule amount; workbook category/value differs.,01M4TANJ5ZWBJBANMB2ZMDFWZ0
+C01,P,28,overtime,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C01,P,28,rest_day_friday,0,45,0,0,-45,match,product,Expected Friday rest line is absent or short because same-day contract attribution remains blocked (K-007 / proposed G-57).,
+C01,P,28,holiday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C01,P,28,allowances,25,25,25.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJ60EF6AE6Z0JT4NH1RJ
+C01,P,28,salary_difference,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C01,P,28,sick_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C01,P,28,annual_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C01,P,28,advance_recovery,100,100,100.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJBW7H4FEZ629SEE9RE4
+C01,P,28,other_adjustments,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C01,P,28,social_security,21.75,21.75,21.7500,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJBPHCH3N0STZKTGXGJZ
+C01,P,28,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJBSARHNZD38QHF7FHD7
+C01,P,28,gross,304,304,259.0000,-45.0000,-45.0000,differs,product,"Roll-up contains missing K-007 Friday pay; C06:P also demonstrates negative-net computed-slip behavior (proposed G-58), with advance placement contributing.",
+C01,P,28,total_deductions,121.75,121.75,121.7500,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C01,P,28,net,182.25,182.25,137.2500,-45.0000,-45.0000,differs,product,"Roll-up contains missing K-007 Friday pay; C06:P also demonstrates negative-net computed-slip behavior (proposed G-58), with advance placement contributing.",
+C01,P,28,bank_net,182.25,182.25,137.2500,-45.0000,-45.0000,differs,product,"Roll-up contains missing K-007 Friday pay; C06:P also demonstrates negative-net computed-slip behavior (proposed G-58), with advance placement contributing.",
+C01,S,29,basic,279,234,234.0000,-45.0000,0.0000,differs,source_inconsistency,System equals the written-rule amount; workbook category/value differs.,01M4TANJ6CMJDMQXCRE4VT1643
+C01,S,29,overtime,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C01,S,29,rest_day_friday,0,45,0,0,-45,match,product,Expected Friday rest line is absent or short because same-day contract attribution remains blocked (K-007 / proposed G-57).,
+C01,S,29,holiday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C01,S,29,allowances,25,25,25.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJ6DVW3RBRVYWJ60TEZX
+C01,S,29,salary_difference,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C01,S,29,sick_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C01,S,29,annual_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C01,S,29,advance_recovery,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C01,S,29,other_adjustments,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C01,S,29,social_security,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C01,S,29,income_tax,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C01,S,29,gross,304,304,259.0000,-45.0000,-45.0000,differs,product,"Roll-up contains missing K-007 Friday pay; C06:P also demonstrates negative-net computed-slip behavior (proposed G-58), with advance placement contributing.",
+C01,S,29,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C01,S,29,net,304,304,259.0000,-45.0000,-45.0000,differs,product,"Roll-up contains missing K-007 Friday pay; C06:P also demonstrates negative-net computed-slip behavior (proposed G-58), with advance placement contributing.",
+C01,S,29,bank_net,304,304,259.0000,-45.0000,-45.0000,differs,product,"Roll-up contains missing K-007 Friday pay; C06:P also demonstrates negative-net computed-slip behavior (proposed G-58), with advance placement contributing.",
+C02,P,30,basic,171,153,153.0000,-18.0000,0.0000,differs,source_inconsistency,System equals the written-rule amount; workbook category/value differs.,01M4TANJ6ZVT0AFWTQ75F5F7DE
+C02,P,30,overtime,0,18,18.0000,18.0000,0.0000,differs,source_inconsistency,System equals the written-rule amount; workbook category/value differs.,01M4TANJ6ZEM18T1PJWZS8C01C
+C02,P,30,rest_day_friday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C02,P,30,holiday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C02,P,30,allowances,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C02,P,30,salary_difference,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C02,P,30,sick_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C02,P,30,annual_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C02,P,30,advance_recovery,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C02,P,30,other_adjustments,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C02,P,30,social_security,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C02,P,30,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJCMPWD7A82S2RK9CR4R
+C02,P,30,gross,171,171,171.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C02,P,30,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C02,P,30,net,171,171,171.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C02,P,30,bank_net,171,171,171.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C03,P,31,basic,260,260,260.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJ7CG9KMPD0QK732SPSR
+C03,P,31,overtime,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C03,P,31,rest_day_friday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C03,P,31,holiday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C03,P,31,allowances,25,25,25.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJ7DKRQM1J69DP5V93P4
+C03,P,31,salary_difference,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C03,P,31,sick_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C03,P,31,annual_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C03,P,31,advance_recovery,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C03,P,31,other_adjustments,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C03,P,31,social_security,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C03,P,31,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJCZ0FR1ZME68G5CVH0B
+C03,P,31,gross,285,285,285.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C03,P,31,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C03,P,31,net,285,285,285.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C03,P,31,bank_net,285,285,285.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C03,S,44,basic,63,27,27.0000,-36.0000,0.0000,differs,source_inconsistency,System equals the written-rule amount; workbook category/value differs.,01M4TANJ7TFK2YWMQBYTJD4AE5
+C03,S,44,overtime,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C03,S,44,rest_day_friday,0,36,36.0000,36.0000,0.0000,differs,source_inconsistency,System equals the written-rule amount; workbook category/value differs.,01M4TANJ7TK1D5KSE7FC30CX3V
+C03,S,44,holiday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C03,S,44,allowances,2.8846153846153846,2.884615384615384615384615385,2.8846,-0.0000153846153846,-0.000015384615384615384615385,differs,owner_ruling_needed,Exact days/26 amount is stored at four decimal places; fractional quantity display is truncated.,01M4TANJ7VH666T5B8JDAB76SC
+C03,S,44,salary_difference,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C03,S,44,sick_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C03,S,44,annual_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C03,S,44,advance_recovery,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C03,S,44,other_adjustments,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C03,S,44,social_security,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C03,S,44,income_tax,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C03,S,44,gross,65.88461538461539,65.88461538461538461538461538,65.8846,-0.00001538461539,-0.00001538461538461538461538,differs,owner_ruling_needed,Difference is within sub-cent/line-precision bounds; no two-decimal cash difference.,
+C03,S,44,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C03,S,44,net,65.88461538461539,65.88461538461538461538461538,65.8846,-0.00001538461539,-0.00001538461538461538461538,differs,owner_ruling_needed,Difference is within sub-cent/line-precision bounds; no two-decimal cash difference.,
+C03,S,44,bank_net,65.88,65.88,65.8846,0.0046,0.0046,differs,owner_ruling_needed,Difference is within sub-cent/line-precision bounds; no two-decimal cash difference.,
+C04,P,32,basic,396,234,234.0000,-162.0000,0.0000,differs,source_inconsistency,System equals the written-rule amount; workbook category/value differs.,01M4TANJ80K2TG7BCXBMBPWH17
+C04,P,32,overtime,0,153,153.0000,153.0000,0.0000,differs,source_inconsistency,System equals the written-rule amount; workbook category/value differs.,01M4TANJ80FARCFM50EK7002Q4
+C04,P,32,rest_day_friday,0,9,9.0000,9.0000,0.0000,differs,source_inconsistency,System equals the written-rule amount; workbook category/value differs.,01M4TANJ810PAQJ4SRYQCXYXPE
+C04,P,32,holiday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C04,P,32,allowances,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C04,P,32,salary_difference,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C04,P,32,sick_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C04,P,32,annual_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C04,P,32,advance_recovery,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C04,P,32,other_adjustments,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C04,P,32,social_security,21.75,21.75,21.7500,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJDD7FHSSKNNFN2TE6JV
+C04,P,32,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJDFNV9YZJ090R0X5AAX
+C04,P,32,gross,396,396,396.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C04,P,32,total_deductions,21.75,21.75,21.7500,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C04,P,32,net,374.25,374.25,374.2500,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C04,P,32,bank_net,374.25,374.25,374.2500,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C05,P,33,basic,324,216,216.0000,-108.0000,0.0000,differs,source_inconsistency,System equals the written-rule amount; workbook category/value differs.,01M4TANJ85PTRPKXQM8BM2QZMM
+C05,P,33,overtime,0,90,90.0000,90.0000,0.0000,differs,source_inconsistency,System equals the written-rule amount; workbook category/value differs.,01M4TANJ86C2DS1YBDXTQ548HE
+C05,P,33,rest_day_friday,0,18,18.0000,18.0000,0.0000,differs,source_inconsistency,System equals the written-rule amount; workbook category/value differs.,01M4TANJ866NS41YRS6MMJFYRQ
+C05,P,33,holiday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C05,P,33,allowances,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C05,P,33,salary_difference,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C05,P,33,sick_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C05,P,33,annual_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C05,P,33,advance_recovery,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C05,P,33,other_adjustments,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C05,P,33,social_security,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C05,P,33,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJDSW99DRVXHJFN3Z2VG
+C05,P,33,gross,324,324,324.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C05,P,33,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C05,P,33,net,324,324,324.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C05,P,33,bank_net,324,324,324.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C06,P,34,basic,146.25,137.25,137.2500,-9.0000,0.0000,differs,source_inconsistency,System equals the written-rule amount; workbook category/value differs.,01M4TANJ8AQ2YTAEX4XGVFPG8F
+C06,P,34,overtime,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C06,P,34,rest_day_friday,0,9,0,0,-9,match,product,Expected Friday rest line is absent or short because same-day contract attribution remains blocked (K-007 / proposed G-57).,
+C06,P,34,holiday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C06,P,34,allowances,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C06,P,34,salary_difference,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C06,P,34,sick_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C06,P,34,annual_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C06,P,34,advance_recovery,100,100,150.0000,50.0000,50.0000,differs,owner_ruling_needed,Advance recovery is person-level and posted to the primary slip; contract-level P/S allocation needs confirmation.,01M4TANJE984E2YFZ1VMB26W4N
+C06,P,34,other_adjustments,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C06,P,34,social_security,21.75,21.75,21.7500,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJE4EQDD9TK21ZHWHQ1J
+C06,P,34,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJE6FJTEJJHQPYZ60MZ6
+C06,P,34,gross,146.25,146.25,137.2500,-9.0000,-9.0000,differs,product,"Roll-up contains missing K-007 Friday pay; C06:P also demonstrates negative-net computed-slip behavior (proposed G-58), with advance placement contributing.",
+C06,P,34,total_deductions,121.75,121.75,171.7500,50.0000,50.0000,differs,owner_ruling_needed,Advance recovery is person-level and posted to the primary slip; contract-level P/S allocation needs confirmation.,
+C06,P,34,net,24.5,24.5,-34.5000,-59.0000,-59.0000,differs,product,"Roll-up contains missing K-007 Friday pay; C06:P also demonstrates negative-net computed-slip behavior (proposed G-58), with advance placement contributing.",
+C06,P,34,bank_net,24.5,24.5,-34.5000,-59.0000,-59.0000,differs,product,"Roll-up contains missing K-007 Friday pay; C06:P also demonstrates negative-net computed-slip behavior (proposed G-58), with advance placement contributing.",
+C06,S,41,basic,346.5,234,234.0000,-112.5000,0.0000,differs,source_inconsistency,System equals the written-rule amount; workbook category/value differs.,01M4TANJ8N58WFGKAF9XZNP5PB
+C06,S,41,overtime,0,76.5,76.5000,76.5000,0.0000,differs,source_inconsistency,System equals the written-rule amount; workbook category/value differs.,01M4TANJ8NWSSYB9B5XXZB7MW9
+C06,S,41,rest_day_friday,0,36,27.0000,27.0000,-9.0000,differs,product,Expected Friday rest line is absent or short because same-day contract attribution remains blocked (K-007 / proposed G-57).,01M4TANJ8PRWBJ6JHM9V5VXPAR
+C06,S,41,holiday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C06,S,41,allowances,25,25,25.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJ8PHMN0JJ49K4AHQ3BV
+C06,S,41,salary_difference,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C06,S,41,sick_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C06,S,41,annual_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C06,S,41,advance_recovery,50,50,0,-50,-50,differs,owner_ruling_needed,Advance recovery is person-level and posted to the primary slip; contract-level P/S allocation needs confirmation.,
+C06,S,41,other_adjustments,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C06,S,41,social_security,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C06,S,41,income_tax,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C06,S,41,gross,371.5,371.5,362.5000,-9.0000,-9.0000,differs,product,"Roll-up contains missing K-007 Friday pay; C06:P also demonstrates negative-net computed-slip behavior (proposed G-58), with advance placement contributing.",
+C06,S,41,total_deductions,50,50,0.0000,-50.0000,-50.0000,differs,owner_ruling_needed,Advance recovery is person-level and posted to the primary slip; contract-level P/S allocation needs confirmation.,
+C06,S,41,net,321.5,321.5,362.5000,41.0000,41.0000,differs,product,"Roll-up contains missing K-007 Friday pay; C06:P also demonstrates negative-net computed-slip behavior (proposed G-58), with advance placement contributing.",
+C06,S,41,bank_net,321.5,321.5,362.5000,41.0000,41.0000,differs,product,"Roll-up contains missing K-007 Friday pay; C06:P also demonstrates negative-net computed-slip behavior (proposed G-58), with advance placement contributing.",
+C07,P,35,basic,558,468,468.0000,-90.0000,0.0000,differs,source_inconsistency,System equals the written-rule amount; workbook category/value differs.,01M4TANJ925CMMG6VV3E37THX9
+C07,P,35,overtime,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C07,P,35,rest_day_friday,0,90,0,0,-90,match,product,Expected Friday rest line is absent or short because same-day contract attribution remains blocked (K-007 / proposed G-57).,
+C07,P,35,holiday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C07,P,35,allowances,25,25,25.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJ92GP7Q4P2JA7R7G3MT
+C07,P,35,salary_difference,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C07,P,35,sick_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C07,P,35,annual_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C07,P,35,advance_recovery,400,400,400.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJETTNTGAX5GEV21BYZB
+C07,P,35,other_adjustments,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C07,P,35,social_security,21.75,21.75,21.7500,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJEN46RNH2HXSXR07P09
+C07,P,35,income_tax,0,0,1.4000,1.4000,1.4000,differs,owner_ruling_needed,Jordan-2026 tax was loaded as a labelled WORKAROUND; workbook has no corresponding tax deduction.,01M4TANJEQXECCQ75NA59FBTNB
+C07,P,35,gross,583,583,493.0000,-90.0000,-90.0000,differs,product,"Roll-up contains missing K-007 Friday pay; C06:P also demonstrates negative-net computed-slip behavior (proposed G-58), with advance placement contributing.",
+C07,P,35,total_deductions,421.75,421.75,423.1500,1.4000,1.4000,differs,owner_ruling_needed,Advance recovery is person-level and posted to the primary slip; contract-level P/S allocation needs confirmation.,
+C07,P,35,net,161.25,161.25,69.8500,-91.4000,-91.4000,differs,product,"Roll-up contains missing K-007 Friday pay; C06:P also demonstrates negative-net computed-slip behavior (proposed G-58), with advance placement contributing.",
+C07,P,35,bank_net,161.25,161.25,69.8500,-91.4000,-91.4000,differs,product,"Roll-up contains missing K-007 Friday pay; C06:P also demonstrates negative-net computed-slip behavior (proposed G-58), with advance placement contributing.",
+C07,S,36,basic,310,260,260.0000,-50.0000,0.0000,differs,source_inconsistency,System equals the written-rule amount; workbook category/value differs.,01M4TANJ9DBD59ZVCKG261AKG8
+C07,S,36,overtime,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C07,S,36,rest_day_friday,0,50,0,0,-50,match,product,Expected Friday rest line is absent or short because same-day contract attribution remains blocked (K-007 / proposed G-57).,
+C07,S,36,holiday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C07,S,36,allowances,25,25,25.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJ9EQJQKX03SVXJTSJRV
+C07,S,36,salary_difference,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C07,S,36,sick_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C07,S,36,annual_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C07,S,36,advance_recovery,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C07,S,36,other_adjustments,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C07,S,36,social_security,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C07,S,36,income_tax,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C07,S,36,gross,335,335,285.0000,-50.0000,-50.0000,differs,product,"Roll-up contains missing K-007 Friday pay; C06:P also demonstrates negative-net computed-slip behavior (proposed G-58), with advance placement contributing.",
+C07,S,36,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C07,S,36,net,335,335,285.0000,-50.0000,-50.0000,differs,product,"Roll-up contains missing K-007 Friday pay; C06:P also demonstrates negative-net computed-slip behavior (proposed G-58), with advance placement contributing.",
+C07,S,36,bank_net,335,335,285.0000,-50.0000,-50.0000,differs,product,"Roll-up contains missing K-007 Friday pay; C06:P also demonstrates negative-net computed-slip behavior (proposed G-58), with advance placement contributing.",
+C08,P,37,basic,27,27,27.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJ9M7TJNR8A2KQGFB7X2
+C08,P,37,overtime,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C08,P,37,rest_day_friday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C08,P,37,holiday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C08,P,37,allowances,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C08,P,37,salary_difference,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C08,P,37,sick_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C08,P,37,annual_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C08,P,37,advance_recovery,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C08,P,37,other_adjustments,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C08,P,37,social_security,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C08,P,37,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJF5M5KXRXZ5HCJZNJB3
+C08,P,37,gross,27,27,27.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C08,P,37,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C08,P,37,net,27,27,27.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C08,P,37,bank_net,27,27,27.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C08,S,43,basic,99,90,90.0000,-9.0000,0.0000,differs,source_inconsistency,System equals the written-rule amount; workbook category/value differs.,01M4TANJA069RVT4WKC6D6JBRG
+C08,S,43,overtime,0,9,9.0000,9.0000,0.0000,differs,source_inconsistency,System equals the written-rule amount; workbook category/value differs.,01M4TANJA1B9Z6GKRQTCER9BY9
+C08,S,43,rest_day_friday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C08,S,43,holiday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C08,S,43,allowances,9.615384615384617,9.615384615384615384615384615,9.6153,-0.000084615384617,-0.000084615384615384615384615,differs,owner_ruling_needed,Exact days/26 amount is stored at four decimal places; fractional quantity display is truncated.,01M4TANJA1KZPHPY838AQVC2E9
+C08,S,43,salary_difference,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C08,S,43,sick_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C08,S,43,annual_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C08,S,43,advance_recovery,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C08,S,43,other_adjustments,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C08,S,43,social_security,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C08,S,43,income_tax,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C08,S,43,gross,108.61538461538461,108.6153846153846153846153846,108.6153,-0.00008461538461,-0.0000846153846153846153846,differs,owner_ruling_needed,Difference is within sub-cent/line-precision bounds; no two-decimal cash difference.,
+C08,S,43,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C08,S,43,net,108.61538461538461,108.6153846153846153846153846,108.6153,-0.00008461538461,-0.0000846153846153846153846,differs,owner_ruling_needed,Difference is within sub-cent/line-precision bounds; no two-decimal cash difference.,
+C08,S,43,bank_net,108.61,108.61,108.6153,0.0053,0.0053,differs,owner_ruling_needed,Difference is within sub-cent/line-precision bounds; no two-decimal cash difference.,
+C09,P,38,basic,9,9,9.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJA72RKR5PP47BPDNW5M
+C09,P,38,overtime,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C09,P,38,rest_day_friday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C09,P,38,holiday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C09,P,38,allowances,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C09,P,38,salary_difference,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C09,P,38,sick_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C09,P,38,annual_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C09,P,38,advance_recovery,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C09,P,38,other_adjustments,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C09,P,38,social_security,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C09,P,38,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJFF20RB1GAZ9K62J064
+C09,P,38,gross,9,9,9.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C09,P,38,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C09,P,38,net,9,9,9.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C09,P,38,bank_net,9,9,9.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C10,P,39,basic,36,36,36.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJAB0MNBNVRNDCM7CSDV
+C10,P,39,overtime,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C10,P,39,rest_day_friday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C10,P,39,holiday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C10,P,39,allowances,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C10,P,39,salary_difference,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C10,P,39,sick_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C10,P,39,annual_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C10,P,39,advance_recovery,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C10,P,39,other_adjustments,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C10,P,39,social_security,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C10,P,39,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJFW1MGFWQNRVT7PTXPX
+C10,P,39,gross,36,36,36.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C10,P,39,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C10,P,39,net,36,36,36.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C10,P,39,bank_net,36,36,36.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C11,P,40,basic,360,234,234.0000,-126.0000,0.0000,differs,source_inconsistency,System equals the written-rule amount; workbook category/value differs.,01M4TANJAF7X3S2EDEG1EQGS2K
+C11,P,40,overtime,0,126,126.0000,126.0000,0.0000,differs,source_inconsistency,System equals the written-rule amount; workbook category/value differs.,01M4TANJAF7TPYQKQSRQWV4CE2
+C11,P,40,rest_day_friday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C11,P,40,holiday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C11,P,40,allowances,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C11,P,40,salary_difference,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C11,P,40,sick_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C11,P,40,annual_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C11,P,40,advance_recovery,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C11,P,40,other_adjustments,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C11,P,40,social_security,21.75,21.75,21.7500,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJG8JKC96GWH1QV3STMZ
+C11,P,40,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJGAN5DPEWM3S1MP4G0T
+C11,P,40,gross,360,360,360.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C11,P,40,total_deductions,21.75,21.75,21.7500,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C11,P,40,net,338.25,338.25,338.2500,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C11,P,40,bank_net,338.25,338.25,338.2500,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C12,P,42,basic,13.5,13.5,13.5000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJ6R8QYN0T0T65QZ3XK9
+C12,P,42,annual_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C12,P,42,net,15.423076923076924,15.42307692307692307692307692,15.4230,-0.000076923076924,-0.00007692307692307692307692,differs,owner_ruling_needed,Difference is within sub-cent/line-precision bounds; no two-decimal cash difference.,
+C12,P,42,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJC9TFGNGAQAR7YBJ6GC
+C12,P,42,holiday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C12,P,42,allowances,1.9230769230769232,1.923076923076923076923076923,1.9230,-0.0000769230769232,-0.000076923076923076923076923,differs,owner_ruling_needed,Exact days/26 amount is stored at four decimal places; fractional quantity display is truncated.,01M4TANJ6SP60XY67BTTFWMRN3
+C12,P,42,sick_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C12,P,42,bank_net,15.42,15.42,15.4230,0.0030,0.0030,differs,owner_ruling_needed,Difference is within sub-cent/line-precision bounds; no two-decimal cash difference.,
+C12,P,42,advance_recovery,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C12,P,42,gross,15.423076923076924,15.42307692307692307692307692,15.4230,-0.000076923076924,-0.00007692307692307692307692,differs,owner_ruling_needed,Difference is within sub-cent/line-precision bounds; no two-decimal cash difference.,
+C12,P,42,salary_difference,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C12,P,42,rest_day_friday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C12,P,42,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C12,P,42,social_security,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C12,P,42,other_adjustments,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C12,P,42,overtime,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C13,P,45,basic,45,9,9.0000,-36.0000,0.0000,differs,source_inconsistency,System equals the written-rule amount; workbook category/value differs.,01M4TANJATH6MFWHQ2SVPH5RKH
+C13,P,45,overtime,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C13,P,45,rest_day_friday,0,36,36.0000,36.0000,0.0000,differs,source_inconsistency,System equals the written-rule amount; workbook category/value differs.,01M4TANJATRNYGJ71DDFVV2TFQ
+C13,P,45,holiday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C13,P,45,allowances,0.9615384615384616,0.9615384615384615384615384615,0.9615,-0.0000384615384616,-0.0000384615384615384615384615,differs,owner_ruling_needed,Exact days/26 amount is stored at four decimal places; fractional quantity display is truncated.,01M4TANJAV10XZE12T608XH7A2
+C13,P,45,salary_difference,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C13,P,45,sick_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C13,P,45,annual_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C13,P,45,advance_recovery,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C13,P,45,other_adjustments,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C13,P,45,social_security,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C13,P,45,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJGKRF0H3AA3TQE40MZF
+C13,P,45,gross,45.96153846153846,45.96153846153846153846153846,45.9615,-0.00003846153846,-0.00003846153846153846153846,differs,owner_ruling_needed,Difference is within sub-cent/line-precision bounds; no two-decimal cash difference.,
+C13,P,45,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C13,P,45,net,45.96153846153846,45.96153846153846153846153846,45.9615,-0.00003846153846,-0.00003846153846153846153846,differs,owner_ruling_needed,Difference is within sub-cent/line-precision bounds; no two-decimal cash difference.,
+C13,P,45,bank_net,45.96,45.96,45.9615,0.0015,0.0015,differs,owner_ruling_needed,Difference is within sub-cent/line-precision bounds; no two-decimal cash difference.,
+C14,P,46,basic,18,18,18.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJB766ECB42YA87N448Y
+C14,P,46,overtime,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C14,P,46,rest_day_friday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C14,P,46,holiday,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C14,P,46,allowances,1.9230769230769231,1.923076923076923076923076923,1.9230,-0.0000769230769231,-0.000076923076923076923076923,differs,owner_ruling_needed,Exact days/26 amount is stored at four decimal places; fractional quantity display is truncated.,01M4TANJB7ATEP0953TG42M39J
+C14,P,46,salary_difference,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C14,P,46,sick_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C14,P,46,annual_leave_pay,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C14,P,46,advance_recovery,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C14,P,46,other_adjustments,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C14,P,46,social_security,0,0,0,0,0,match,verified,System equals workbook and written-rule expected amounts.,
+C14,P,46,income_tax,0,0,0.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,01M4TANJGW9DGR8Z45S7B538FC
+C14,P,46,gross,19.923076923076923,19.92307692307692307692307692,19.9230,-0.000076923076923,-0.00007692307692307692307692,differs,owner_ruling_needed,Difference is within sub-cent/line-precision bounds; no two-decimal cash difference.,
+C14,P,46,total_deductions,0,0,0.0000,0.0000,0.0000,match,verified,System equals workbook and written-rule expected amounts.,
+C14,P,46,net,19.923076923076923,19.92307692307692307692307692,19.9230,-0.000076923076923,-0.00007692307692307692307692,differs,owner_ruling_needed,Difference is within sub-cent/line-precision bounds; no two-decimal cash difference.,
+C14,P,46,bank_net,19.92,19.92,19.9230,0.0030,0.0030,differs,owner_ruling_needed,Difference is within sub-cent/line-precision bounds; no two-decimal cash difference.,

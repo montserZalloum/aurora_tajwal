@@ -1,0 +1,29 @@
+{
+  "author": "U-104",
+  "activationActor": "U-140",
+  "ruleSetId": "01M4NGMJ4P3KRZN2XVHY77G838",
+  "completeness": {
+    "id": "01M4NH9W5C0TFESK0K9CKRBQPR",
+    "ruleSetId": "01M4NGMJ4P3KRZN2XVHY77G838",
+    "versionHash": "f7f403b18e5191d274294e0979f09e3fbbe95a384d9301fa19d2cd035a0fbefc",
+    "cohortCount": 51,
+    "errorCount": 0,
+    "warningCount": 0,
+    "rows": [],
+    "acknowledgedWarnings": [],
+    "acknowledgedBy": null,
+    "acknowledgedAt": null
+  },
+  "dryRun": {
+    "job_id": "01M4NH9WVC11FT836A3GQNJYDX",
+    "status": "queued"
+  },
+  "preview": {
+    "ruleSet": "01M4NGMJ4P3KRZN2XVHY77G838",
+    "effectiveFrom": "2026-07-01",
+    "allowed": true,
+    "confirmDisabled": true,
+    "message": "سيُعاد احتساب: تموز ٢٠٢٦"
+  },
+  "activated": false
+}

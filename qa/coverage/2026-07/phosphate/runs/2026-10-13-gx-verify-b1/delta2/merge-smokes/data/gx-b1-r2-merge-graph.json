@@ -1,0 +1,1221 @@
+{
+  "scope": "all",
+  "repo": "/Users/montaser/projects/corex-customers/tajwal",
+  "worktree": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gx-qb1",
+  "result": {
+    "summary": {
+      "changed_count": 148,
+      "affected_count": 12,
+      "changed_files": 2301,
+      "risk_level": "high"
+    },
+    "changed_symbols": [
+      {
+        "id": "Function:api/src/money/payroll/allowances/calculator.ts:createAllowanceCalculator",
+        "name": "createAllowanceCalculator",
+        "type": "Function",
+        "filePath": "api/src/money/payroll/allowances/calculator.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Method:api/src/money/payroll/allowances/calculator.ts:createAllowanceCalculator.compute@52:4#2",
+        "name": "compute",
+        "type": "Method",
+        "filePath": "api/src/money/payroll/allowances/calculator.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "TypeAlias:api/src/money/payroll/allowances/calculator.ts:AllowanceWindow",
+        "name": "AllowanceWindow",
+        "type": "TypeAlias",
+        "filePath": "api/src/money/payroll/allowances/calculator.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:api/src/money/payroll/allowances/calculator.ts:AllowanceWindow.scope",
+        "name": "scope",
+        "type": "Property",
+        "filePath": "api/src/money/payroll/allowances/calculator.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:api/src/money/payroll/allowances/calculator.ts:AllowanceWindow.amount",
+        "name": "amount",
+        "type": "Property",
+        "filePath": "api/src/money/payroll/allowances/calculator.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:api/src/money/payroll/allowances/calculator.ts:AllowanceWindow.validFrom",
+        "name": "validFrom",
+        "type": "Property",
+        "filePath": "api/src/money/payroll/allowances/calculator.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:api/src/money/payroll/allowances/calculator.ts:AllowanceWindow.validTo",
+        "name": "validTo",
+        "type": "Property",
+        "filePath": "api/src/money/payroll/allowances/calculator.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:api/src/money/payroll/allowances/calculator.ts:AllowanceWindow.windowFrom",
+        "name": "windowFrom",
+        "type": "Property",
+        "filePath": "api/src/money/payroll/allowances/calculator.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:api/src/money/payroll/allowances/calculator.ts:AllowanceWindow.windowTo",
+        "name": "windowTo",
+        "type": "Property",
+        "filePath": "api/src/money/payroll/allowances/calculator.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:api/src/money/payroll/allowances/calculator.ts:liveWindows",
+        "name": "liveWindows",
+        "type": "Function",
+        "filePath": "api/src/money/payroll/allowances/calculator.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:api/src/money/payroll/allowances/calculator.ts:liveWindows.all@250:68",
+        "name": "all",
+        "type": "Property",
+        "filePath": "api/src/money/payroll/allowances/calculator.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:api/src/money/payroll/allowances/calculator.ts:liveWindows.own@250:11",
+        "name": "own",
+        "type": "Property",
+        "filePath": "api/src/money/payroll/allowances/calculator.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:api/src/money/payroll/allowances/calculator.ts:calendarDays",
+        "name": "calendarDays",
+        "type": "Function",
+        "filePath": "api/src/money/payroll/allowances/calculator.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:api/src/money/payroll/allowances/calculator.ts:segmentsOf",
+        "name": "segmentsOf",
+        "type": "Function",
+        "filePath": "api/src/money/payroll/allowances/calculator.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:api/src/money/payroll/allowances/calculator.ts:segmentsOf.linked@269:2",
+        "name": "linked",
+        "type": "Function",
+        "filePath": "api/src/money/payroll/allowances/calculator.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "TypeAlias:api/src/operations/attendance/grid/classification-coverage-reader.ts:CoverageRow",
+        "name": "CoverageRow",
+        "type": "TypeAlias",
+        "filePath": "api/src/operations/attendance/grid/classification-coverage-reader.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:api/src/operations/attendance/grid/classification-coverage-reader.ts:emptyCounts",
+        "name": "emptyCounts",
+        "type": "Function",
+        "filePath": "api/src/operations/attendance/grid/classification-coverage-reader.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:api/src/operations/attendance/grid/classification-coverage-reader.ts:readAttendanceClassificationCoverage",
+        "name": "readAttendanceClassificationCoverage",
+        "type": "Function",
+        "filePath": "api/src/operations/attendance/grid/classification-coverage-reader.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:api/src/operations/attendance/grid/roster-mismatch-detector.job.ts:detectRosterMismatches",
+        "name": "detectRosterMismatches",
+        "type": "Function",
+        "filePath": "api/src/operations/attendance/grid/roster-mismatch-detector.job.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:api/src/operations/attendance/grid/roster-mismatch-trigger.ts:rosterMismatchRecheck",
+        "name": "rosterMismatchRecheck",
+        "type": "Function",
+        "filePath": "api/src/operations/attendance/grid/roster-mismatch-trigger.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:api/src/operations/attendance/grid/roster-mismatch-trigger.ts:reportBackgroundError",
+        "name": "reportBackgroundError",
+        "type": "Function",
+        "filePath": "api/src/operations/attendance/grid/roster-mismatch-trigger.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "TypeAlias:api/src/operations/classification/coverage.ts:CoverageRow",
+        "name": "CoverageRow",
+        "type": "TypeAlias",
+        "filePath": "api/src/operations/classification/coverage.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:api/src/operations/classification/coverage.ts:toCoverage",
+        "name": "toCoverage",
+        "type": "Function",
+        "filePath": "api/src/operations/classification/coverage.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:api/src/operations/classification/coverage.ts:toCoverage.in_flight_error@79:4",
+        "name": "in_flight_error",
+        "type": "Property",
+        "filePath": "api/src/operations/classification/coverage.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:api/src/operations/classification/coverage.ts:readClassificationCoverage",
+        "name": "readClassificationCoverage",
+        "type": "Function",
+        "filePath": "api/src/operations/classification/coverage.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:app/src/pages/admin/rule-editor/ParamsForm.tsx:ArrayObjectParam",
+        "name": "ArrayObjectParam",
+        "type": "Function",
+        "filePath": "app/src/pages/admin/rule-editor/ParamsForm.tsx",
+        "change_type": "touched"
+      },
+      {
+        "id": "Const:app/src/testids.ts:TESTIDS",
+        "name": "TESTIDS",
+        "type": "Const",
+        "filePath": "app/src/testids.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Const:packages/contracts/src/classification/coverage.ts:classificationCoverageSchema",
+        "name": "classificationCoverageSchema",
+        "type": "Const",
+        "filePath": "packages/contracts/src/classification/coverage.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Section:tools/e2e/ACTIONS.md:L1:`@tajwal/e2e/actions` — business actions per screen",
+        "name": "`@tajwal/e2e/actions` — business actions per screen",
+        "type": "Section",
+        "filePath": "tools/e2e/ACTIONS.md",
+        "change_type": "touched"
+      },
+      {
+        "id": "Section:tools/e2e/ACTIONS.md:L17:Catalogue",
+        "name": "Catalogue",
+        "type": "Section",
+        "filePath": "tools/e2e/ACTIONS.md",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/a10.ts:readRuleEditor",
+        "name": "readRuleEditor",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/a10.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/a10.ts:readRuleEditor.fn@7:56.priority@13:6",
+        "name": "priority",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/a10.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/a10.ts:fillAndSave",
+        "name": "fillAndSave",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/a10.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/a10.ts:createRule",
+        "name": "createRule",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/a10.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/a10.ts:editRule",
+        "name": "editRule",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/a10.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/a11.ts:selectSiteByNameOrCode",
+        "name": "selectSiteByNameOrCode",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/a11.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/a11.ts:cloneProfile",
+        "name": "cloneProfile",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/a11.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/a11.ts:readProfiles",
+        "name": "readProfiles",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/a11.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/a11.ts:applyProfileToSite",
+        "name": "applyProfileToSite",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/a11.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/a13.ts:readRoleCatalog",
+        "name": "readRoleCatalog",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/a13.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/a13.ts:grantScope",
+        "name": "grantScope",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/a13.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/a17.ts:createPersonDayAuthorization",
+        "name": "createPersonDayAuthorization",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/a17.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/a17.ts:createPersonDayAuthorization.run@13:1",
+        "name": "run",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/a17.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/a9.ts:forkRuleSet",
+        "name": "forkRuleSet",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/a9.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/a9.ts:previewActivation",
+        "name": "previewActivation",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/a9.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "TypeAlias:tools/e2e/actions/c1.ts:ClientSheetPeriod",
+        "name": "ClientSheetPeriod",
+        "type": "TypeAlias",
+        "filePath": "tools/e2e/actions/c1.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/c1.ts:ClientSheetKey.date",
+        "name": "date",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/c1.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/c1.ts:ClientSheetKey.department",
+        "name": "department",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/c1.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/c1.ts:ClientSheetKey.month",
+        "name": "month",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/c1.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "TypeAlias:tools/e2e/actions/c1.ts:ClientSheetKey",
+        "name": "ClientSheetKey",
+        "type": "TypeAlias",
+        "filePath": "tools/e2e/actions/c1.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/c1.ts:selectDepartment",
+        "name": "selectDepartment",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/c1.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/c1.ts:sheetCard",
+        "name": "sheetCard",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/c1.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/c1.ts:readClientSheets",
+        "name": "readClientSheets",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/c1.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/c1.ts:approveSheet",
+        "name": "approveSheet",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/c1.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/c1.ts:rejectSheet",
+        "name": "rejectSheet",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/c1.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/e3.ts:enter",
+        "name": "enter",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/e3.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/e3.ts:inspectWorkPackagePicker",
+        "name": "inspectWorkPackagePicker",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/e3.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/e3.ts:inspectWorkPackagePicker.fn@42:56.options@63:6",
+        "name": "options",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/e3.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/e3.ts:inspectWorkPackagePicker.fn@42:56.emptyHint@64:6",
+        "name": "emptyHint",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/e3.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/e3.ts:inspectWorkPackagePicker.fn@42:56.error@65:6",
+        "name": "error",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/e3.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/e3.ts:inspectWorkPackagePicker.fn@42:56.optionsApiStatus@66:6",
+        "name": "optionsApiStatus",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/e3.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/e3.ts:inspectAmendWorkPackagePicker",
+        "name": "inspectAmendWorkPackagePicker",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/e3.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/e3.ts:inspectAmendWorkPackagePicker.fn@72:61.optionsResponse@78:4",
+        "name": "optionsResponse",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/e3.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/e3.ts:inspectAmendWorkPackagePicker.fn@72:61.options@91:6",
+        "name": "options",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/e3.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/e3.ts:inspectAmendWorkPackagePicker.fn@72:61.selectedWorkPackage@92:6",
+        "name": "selectedWorkPackage",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/e3.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/e3.ts:inspectAmendWorkPackagePicker.fn@72:61.emptyHint@93:6",
+        "name": "emptyHint",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/e3.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/e3.ts:inspectAmendWorkPackagePicker.fn@72:61.optionsApiStatus@94:6",
+        "name": "optionsApiStatus",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/e3.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/e3.ts:selectGrade",
+        "name": "selectGrade",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/e3.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/e3.ts:createContract",
+        "name": "createContract",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/e3.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/e3.ts:addAllowance",
+        "name": "addAllowance",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/e3.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/e3.ts:amendAllowance",
+        "name": "amendAllowance",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/e3.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/e3.ts:endAllowance",
+        "name": "endAllowance",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/e3.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/e4.ts:inspectMappingScope",
+        "name": "inspectMappingScope",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/e4.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/e4.ts:inspectMappingScope.run@5:1",
+        "name": "run",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/e4.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/e4.ts:mapUnknownBadge",
+        "name": "mapUnknownBadge",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/e4.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/e4.ts:mapUnknownBadge.run@31:1",
+        "name": "run",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/e4.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/e4.ts:mapUnknownBadge.run@31:11.p@32:2",
+        "name": "p",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/e4.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/e4.ts:mapUnknownBadge.run@31:11.deviceScopeOption@61:111",
+        "name": "deviceScopeOption",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/e4.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/e4.ts:mapUnknownBadge.run@31:11.personAlias@61:53",
+        "name": "personAlias",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/e4.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/e4.ts:mapUnknownBadge.run@31:11.reprocess@61:129",
+        "name": "reprocess",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/e4.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/e4.ts:mapUnknownBadge.run@31:11.scope@61:83",
+        "name": "scope",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/e4.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/e4.ts:mapUnknownBadge.run@31:11.sightingId@61:30",
+        "name": "sightingId",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/e4.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/e4.ts:mapUnknownBadge.run@31:11.siteScopeDefault@61:89",
+        "name": "siteScopeDefault",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/e4.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/e4.ts:mapUnknownBadge.run@31:11.status@61:9",
+        "name": "status",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/e4.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/e4.ts:mapUnknownBadge.run@31:11.visibleSuccess@61:186",
+        "name": "visibleSuccess",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/e4.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/e7.ts:createDraft",
+        "name": "createDraft",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/e7.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/e7.ts:submit",
+        "name": "submit",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/e7.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/e9.ts:planActions",
+        "name": "planActions",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/e9.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/r5.ts:assign",
+        "name": "assign",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/r5.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/r5.ts:readAssignments",
+        "name": "readAssignments",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/r5.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/smoke-fix-retest.ts:runFixRetestActionSmoke",
+        "name": "runFixRetestActionSmoke",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/smoke-fix-retest.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/smoke-fix-retest.ts:runFixRetestActionSmoke.department@70:50",
+        "name": "department",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/smoke-fix-retest.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/smoke-fix-retest.ts:runFixRetestActionSmoke.site@70:22",
+        "name": "site",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/smoke-fix-retest.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/smoke-fix-retest.ts:runFixRetestActionSmoke.department@118:50",
+        "name": "department",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/smoke-fix-retest.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/smoke-fix-retest.ts:runFixRetestActionSmoke.site@118:22",
+        "name": "site",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/smoke-fix-retest.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/smoke.ts:useInvitedQaPassword",
+        "name": "useInvitedQaPassword",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Const:tools/e2e/actions/smoke.ts:site",
+        "name": "site",
+        "type": "Const",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Const:tools/e2e/actions/smoke.ts:browser",
+        "name": "browser",
+        "type": "Const",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Const:tools/e2e/actions/smoke.ts:context",
+        "name": "context",
+        "type": "Const",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Const:tools/e2e/actions/smoke.ts:page",
+        "name": "page",
+        "type": "Const",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Const:tools/e2e/actions/smoke.ts:cases",
+        "name": "cases",
+        "type": "Const",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/smoke.ts:cases.a1",
+        "name": "a1",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/smoke.ts:cases.a1-successor",
+        "name": "a1-successor",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/smoke.ts:cases.a2",
+        "name": "a2",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "TypeAlias:tools/e2e/actions/t1.ts:ManualDayInput",
+        "name": "ManualDayInput",
+        "type": "TypeAlias",
+        "filePath": "tools/e2e/actions/t1.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/t1.ts:ManualDayInput.alias",
+        "name": "alias",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/t1.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/t1.ts:ManualDayInput.contractId",
+        "name": "contractId",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/t1.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/t1.ts:ManualDayInput.date",
+        "name": "date",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/t1.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/t1.ts:ManualDayInput.departmentName",
+        "name": "departmentName",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/t1.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/t1.ts:ManualDayInput.siteName",
+        "name": "siteName",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/t1.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/t1.ts:ManualDayInput.clockIn",
+        "name": "clockIn",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/t1.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/t1.ts:ManualDayInput.clockOut",
+        "name": "clockOut",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/t1.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/t1.ts:ManualDayInput.segments",
+        "name": "segments",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/t1.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/t1.ts:ManualDayInput.note",
+        "name": "note",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/t1.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/t1.ts:ManualDayInput.reasonCode",
+        "name": "reasonCode",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/t1.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/t1.ts:manualSegments",
+        "name": "manualSegments",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/t1.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/t1.ts:fillSegmentEditor",
+        "name": "fillSegmentEditor",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/t1.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/t1.ts:acceptOutOfRosterViaDailySheet",
+        "name": "acceptOutOfRosterViaDailySheet",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/t1.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/t1.ts:acceptOutOfRosterViaDailySheet.run@207:2",
+        "name": "run",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/t1.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/t2.ts:selectDailySheet",
+        "name": "selectDailySheet",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/t2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/t2.ts:readDailySheet",
+        "name": "readDailySheet",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/t2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/t2.ts:readDailySheet.fn@109:55.date@112:13",
+        "name": "date",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/t2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/t2.ts:readDailySheet.fn@109:55.rows@112:108",
+        "name": "rows",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/t2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/t2.ts:readDailySheet.fn@109:55.sheet@112:31",
+        "name": "sheet",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/t2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/t2.ts:readDailySheetReadiness",
+        "name": "readDailySheetReadiness",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/t2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/t2.ts:readDailySheetReadiness.fn@263:64.ready@347:6",
+        "name": "ready",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/t2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/t2.ts:readDailySheetReadiness.fn@263:64.date@348:6",
+        "name": "date",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/t2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/t2.ts:readDailySheetReadiness.fn@263:64.blockers@349:6",
+        "name": "blockers",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/t2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/t2.ts:readDailySheetReadiness.fn@263:64.signDisabled@356:6",
+        "name": "signDisabled",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/t2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/t2.ts:probeReadinessResolutionLinks",
+        "name": "probeReadinessResolutionLinks",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/t2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/t2.ts:createManualWorkerDay",
+        "name": "createManualWorkerDay",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/t2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/t7.ts:QueueListResponse.kinds",
+        "name": "kinds",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/t7.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/t7.ts:QueueListResponse.rows",
+        "name": "rows",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/t7.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/t7.ts:QueueListResponse.total_row_count",
+        "name": "total_row_count",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/t7.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "TypeAlias:tools/e2e/actions/t7.ts:QueueListResponse",
+        "name": "QueueListResponse",
+        "type": "TypeAlias",
+        "filePath": "tools/e2e/actions/t7.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Const:tools/e2e/actions/t7.ts:itemResponses",
+        "name": "itemResponses",
+        "type": "Const",
+        "filePath": "tools/e2e/actions/t7.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/t7.ts:rememberItemResponse",
+        "name": "rememberItemResponse",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/t7.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/t7.ts:hasLegacySelectedClass",
+        "name": "hasLegacySelectedClass",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/t7.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/t7.ts:collectQueuePages",
+        "name": "collectQueuePages",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/t7.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/t7.ts:collectQueuePages.nextResponse@47:4",
+        "name": "nextResponse",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/t7.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/t7.ts:listQueueByKind",
+        "name": "listQueueByKind",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/t7.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/t7.ts:listQueueByKind.fn@59:56.p@94:6",
+        "name": "p",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/t7.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/t7.ts:listQueueByKind.fn@59:56.previous@110:8",
+        "name": "previous",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/t7.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/t7.ts:listQueueByKind.fn@59:56.p@114:4",
+        "name": "p",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/t7.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/t7.ts:openItem",
+        "name": "openItem",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/t7.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/t7.ts:openDeepLinkedItemOnPage",
+        "name": "openDeepLinkedItemOnPage",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/t7.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/t7.ts:deferItem",
+        "name": "deferItem",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/t7.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/t7.ts:escalateItem",
+        "name": "escalateItem",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/t7.ts",
+        "change_type": "touched"
+      }
+    ],
+    "affected_processes": [
+      {
+        "id": "proc_182_runfixretestactionsm",
+        "name": "RunFixRetestActionSmoke → HarnessError",
+        "process_type": "cross_community",
+        "step_count": 7,
+        "changed_steps": [
+          {
+            "symbol": "listQueueByKind",
+            "step": 2
+          },
+          {
+            "symbol": "runFixRetestActionSmoke",
+            "step": 1
+          }
+        ]
+      },
+      {
+        "id": "proc_189_runfixretestactionsm",
+        "name": "RunFixRetestActionSmoke → FirstSet",
+        "process_type": "cross_community",
+        "step_count": 6,
+        "changed_steps": [
+          {
+            "symbol": "listQueueByKind",
+            "step": 2
+          },
+          {
+            "symbol": "runFixRetestActionSmoke",
+            "step": 1
+          }
+        ]
+      },
+      {
+        "id": "proc_190_runfixretestactionsm",
+        "name": "RunFixRetestActionSmoke → RepoRoot",
+        "process_type": "cross_community",
+        "step_count": 6,
+        "changed_steps": [
+          {
+            "symbol": "listQueueByKind",
+            "step": 2
+          },
+          {
+            "symbol": "runFixRetestActionSmoke",
+            "step": 1
+          }
+        ]
+      },
+      {
+        "id": "proc_196_runfixretestactionsm",
+        "name": "RunFixRetestActionSmoke → AmmanTimestamp",
+        "process_type": "cross_community",
+        "step_count": 5,
+        "changed_steps": [
+          {
+            "symbol": "listQueueByKind",
+            "step": 2
+          },
+          {
+            "symbol": "runFixRetestActionSmoke",
+            "step": 1
+          }
+        ]
+      },
+      {
+        "id": "proc_197_runfixretestactionsm",
+        "name": "RunFixRetestActionSmoke → SafeSegment",
+        "process_type": "cross_community",
+        "step_count": 5,
+        "changed_steps": [
+          {
+            "symbol": "listQueueByKind",
+            "step": 2
+          },
+          {
+            "symbol": "runFixRetestActionSmoke",
+            "step": 1
+          }
+        ]
+      },
+      {
+        "id": "proc_198_runfixretestactionsm",
+        "name": "RunFixRetestActionSmoke → ScreenshotPath",
+        "process_type": "cross_community",
+        "step_count": 5,
+        "changed_steps": [
+          {
+            "symbol": "listQueueByKind",
+            "step": 2
+          },
+          {
+            "symbol": "runFixRetestActionSmoke",
+            "step": 1
+          }
+        ]
+      },
+      {
+        "id": "proc_254_runocs2actionsmoke",
+        "name": "RunOcS2ActionSmoke → HarnessError",
+        "process_type": "cross_community",
+        "step_count": 6,
+        "changed_steps": [
+          {
+            "symbol": "acceptOutOfRosterViaDailySheet",
+            "step": 2
+          }
+        ]
+      },
+      {
+        "id": "proc_261_runocs2actionsmoke",
+        "name": "RunOcS2ActionSmoke → FirstSet",
+        "process_type": "cross_community",
+        "step_count": 5,
+        "changed_steps": [
+          {
+            "symbol": "acceptOutOfRosterViaDailySheet",
+            "step": 2
+          }
+        ]
+      },
+      {
+        "id": "proc_262_runocs2actionsmoke",
+        "name": "RunOcS2ActionSmoke → RepoRoot",
+        "process_type": "cross_community",
+        "step_count": 5,
+        "changed_steps": [
+          {
+            "symbol": "acceptOutOfRosterViaDailySheet",
+            "step": 2
+          }
+        ]
+      },
+      {
+        "id": "proc_267_runocs2actionsmoke",
+        "name": "RunOcS2ActionSmoke → AmmanTimestamp",
+        "process_type": "intra_community",
+        "step_count": 4,
+        "changed_steps": [
+          {
+            "symbol": "acceptOutOfRosterViaDailySheet",
+            "step": 2
+          }
+        ]
+      },
+      {
+        "id": "proc_268_runocs2actionsmoke",
+        "name": "RunOcS2ActionSmoke → SafeSegment",
+        "process_type": "intra_community",
+        "step_count": 4,
+        "changed_steps": [
+          {
+            "symbol": "acceptOutOfRosterViaDailySheet",
+            "step": 2
+          }
+        ]
+      },
+      {
+        "id": "proc_269_runocs2actionsmoke",
+        "name": "RunOcS2ActionSmoke → ScreenshotPath",
+        "process_type": "intra_community",
+        "step_count": 4,
+        "changed_steps": [
+          {
+            "symbol": "acceptOutOfRosterViaDailySheet",
+            "step": 2
+          }
+        ]
+      }
+    ]
+  }
+}

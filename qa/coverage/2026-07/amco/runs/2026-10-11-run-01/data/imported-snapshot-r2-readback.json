@@ -1,0 +1,28 @@
+{
+  "database": "tajwal_qa_amco_202607_snap_imported",
+  "clients": 1,
+  "commercial_contracts": 1,
+  "people": 51,
+  "employment_contracts": 51,
+  "patterns": 2,
+  "pattern_assignments": 51,
+  "devices": 1,
+  "mapped_badge_sightings": 51,
+  "open_badge_sightings": 0,
+  "imported_events": 2530,
+  "paired_events": 2530,
+  "pairs": 1265,
+  "open_queue_items": 1021,
+  "open_queue_by_kind": {
+    "unauthorised_overtime": 981,
+    "roster_mismatch": 40
+  },
+  "overtime_authorizations": 0,
+  "overtime_authorizations_by_status": {},
+  "friday_out_of_roster_records": 177,
+  "friday_rest_day_acceptances": 0,
+  "daily_sheets": 0,
+  "daily_sheets_by_status": {},
+  "approval_instances_by_state": {},
+  "other_snapshot_connections": 0
+}

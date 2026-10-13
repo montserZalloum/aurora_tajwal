@@ -1,0 +1,433 @@
+alias,category,status,adjudication_class,workbook_expected,written_rule_expected,system_actual,delta_vs_workbook,delta_vs_written_rule,adjudication_reason,system_line_types,system_line_ids
+J01,basic,match,matched,420,420,420.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""basic""]","[""01M4RHTHW2Z6EWPK1333S9Q4A6""]"
+J01,overtime,match,matched,96,96,96.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""overtime""]","[""01M4RHTHW3GP6YNRSJ3S9HWSJH""]"
+J01,rest_day_friday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J01,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J01,allowances,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J01,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J01,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J01,annual_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J01,advance_recovery,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J01,social_security,match,matched,21.75,,21.7500,0.0000,,System and workbook amount match exactly.,"[""ss_employee""]","[""01M4RHTJ19W6NESDBDXVF5BVVZ""]"
+J01,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J01,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""income_tax""]","[""01M4RHTJ1CM04WZ436RNZ41WPW""]"
+J01,gross,match,matched,516,516,516.0000,0.0000,0.0000,System and workbook amount match exactly.,[],[]
+J01,total_deductions,match,matched,21.75,,21.7500,0.0000,,System and workbook amount match exactly.,[],[]
+J01,net,match,matched,494.25,,494.2500,0.0000,,System and workbook amount match exactly.,[],[]
+J01,bank_net,match,matched,494.25,,494.2500,0.0000,,System and workbook amount match exactly.,[],[]
+J02,basic,differs,harness,503.2258064516129032258064516,503.2258064516129032258064517,600.0000,96.7741935483870967741935484,96.7741935483870967741935483,Monthly paid-rest entitlement is included in the persisted basic line; REF decomposes basic and paid rest.,"[""basic""]","[""01M4RHTRYNGGD7XAQ94112V0CN""]"
+J02,overtime,differs,source_inconsistency,0,235.8870967741935483870967743,235.8870,235.8870,-0.0000967741935483870967743,"System overtime follows the written rule; SALARY AN/cached overtime differs from the positive dawām OT source, including SI-007…014 (and J04’s contradictory OT cells).","[""overtime""]","[""01M4RHTRYQ98HFAEJAF8HX7D55""]"
+J02,rest_day_friday,differs,harness,296.3709677419354767741935484,296.370967741935483870967742,199.5967,-96.7742677419354767741935484,-96.774267741935483870967742,The system folds paid-rest entitlement into basic and reports worked-rest separately; combined basic+rest matches the written-rule amount for this alias.,"[""rest_day_work""]","[""01M4RHTRYQ6PY1EFKGW0EPE985""]"
+J02,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J02,allowances,match,matched,100,100,100.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""allowance_general""]","[""01M4RHTRYREJKG7KXWRJYKF4N0""]"
+J02,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J02,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J02,annual_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J02,advance_recovery,differs,product,50,,0,-50,,G-49 completed-run recompute variant: the latest sequence-2 slip has no advance_repayment line; advance_installment.posted_payslip_line_id still points to the sequence-1 line. See stage3-p2-advance-binding.json.,[],[]
+J02,social_security,match,matched,45,,45.0000,0.0000,,System and workbook amount match exactly.,"[""ss_employee""]","[""01M4RHTS1P13GPDJQGF0538YYP""]"
+J02,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J02,income_tax,differs,environment,0,0,19.2741,19.2741,19.2741,Tax line comes from the labelled unconfirmed G-28 Jordan-2026 workaround.,"[""income_tax""]","[""01M4RHTS1SF6Y3W3Y2K2FFJ882""]"
+J02,gross,differs,source_inconsistency; harness,899.5967741935484,1135.483870967741935483870968,1135.4837,235.8869258064516,-0.000170967741935483870968,Composite gross: weekly BR-6a variance where applicable; source OT conflict where applicable; PAY-J04 / LEAVE-J05 where applicable; exact rule amounts are persisted at 4 dp.,[],[]
+J02,total_deductions,differs,product; environment,95,,64.2741,-30.7259,,Composite deductions: sequence-2 missing advance line where applicable; G-28 tax workaround where applicable; J27 manual BK54 conflicts with the >16-day threshold.,[],[]
+J02,net,differs,product; source_inconsistency; environment,804.5967741935484,,1071.2096,266.6128258064516,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J02,bank_net,differs,product; source_inconsistency; environment,804.59,,1071.2096,266.6196,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J03,basic,match,matched,348.25,348.25,348.2500,0.0000,0.0000,System and workbook amount match exactly.,"[""basic""]","[""01M4RHTHWHH5WPN076QPDKW5X5""]"
+J03,overtime,match,matched,77,77,77.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""overtime""]","[""01M4RHTHWJ7SKJ4ZYYD7CRWCR2""]"
+J03,rest_day_friday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J03,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J03,allowances,differs,harness,40.32258064516129,40.32258064516129032258064516,40.3225,-0.00008064516129,-0.00008064516129032258064516,"The allowance lines are present and exact_amount matches the expected prorated value; amount is persisted at 4 dp, while the comparator uses amount. The JPMC line-map sidecar maps allowance_general/personal/purpose and bonus.","[""allowance_general""]","[""01M4RHTHWJJCZFM2823V38GD1X""]"
+J03,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J03,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J03,annual_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J03,advance_recovery,differs,product,50,,0,-50,,G-49 completed-run recompute variant: the latest sequence-2 slip has no advance_repayment line; advance_installment.posted_payslip_line_id still points to the sequence-1 line. See stage3-p2-advance-binding.json.,[],[]
+J03,social_security,match,matched,21.75,,21.7500,0.0000,,System and workbook amount match exactly.,"[""ss_employee""]","[""01M4RHTJ1VT4AZ63ZXP0GZ3ARN""]"
+J03,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J03,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""income_tax""]","[""01M4RHTJ1X48R58GFED6HP8M5G""]"
+J03,gross,differs,harness,465.5725806451613,465.5725806451612903225806452,465.5725,-0.0000806451613,-0.0000806451612903225806452,Composite gross: weekly BR-6a variance where applicable; source OT conflict where applicable; PAY-J04 / LEAVE-J05 where applicable; exact rule amounts are persisted at 4 dp.,[],[]
+J03,total_deductions,differs,product,71.75,,21.7500,-50.0000,,Composite deductions: sequence-2 missing advance line where applicable; G-28 tax workaround where applicable; J27 manual BK54 conflicts with the >16-day threshold.,[],[]
+J03,net,differs,product,393.8225806451613,,443.8225,49.9999193548387,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J03,bank_net,differs,product,393.82,,443.8225,50.0025,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J04,basic,differs,owner_ruling_needed,627.2727272727273,434,434.0000,-193.2727272727273,0.0000,PAY-J04: SALARY!AV31 is an owner override without an independent instruction.,"[""basic""]","[""01M4RHTHWTJ2CA87QTH3JVFE3V""]"
+J04,overtime,differs,source_inconsistency,0,97,97.0000,97.0000,0.0000,"System overtime follows the written rule; SALARY AN/cached overtime differs from the positive dawām OT source, including SI-007…014 (and J04’s contradictory OT cells).","[""overtime""]","[""01M4RHTHWTSN99137A39V5HHT0""]"
+J04,rest_day_friday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J04,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J04,allowances,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J04,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J04,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J04,annual_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J04,advance_recovery,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J04,social_security,match,matched,21.75,,21.7500,0.0000,,System and workbook amount match exactly.,"[""ss_employee""]","[""01M4RHTJ29KBD1BGV1BATTMR83""]"
+J04,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J04,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""income_tax""]","[""01M4RHTJ2D31BT15QZD7E98F61""]"
+J04,gross,differs,source_inconsistency; owner_ruling_needed; harness,627.2727272727273,531,531.0000,-96.2727272727273,0.0000,Composite gross: weekly BR-6a variance where applicable; source OT conflict where applicable; PAY-J04 / LEAVE-J05 where applicable; exact rule amounts are persisted at 4 dp.,[],[]
+J04,total_deductions,match,matched,21.75,,21.7500,0.0000,,System and workbook amount match exactly.,[],[]
+J04,net,differs,source_inconsistency; owner_ruling_needed,605.5227272727273,,509.2500,-96.2727272727273,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J04,bank_net,differs,source_inconsistency; owner_ruling_needed,605.52,,509.2500,-96.2700,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J05,basic,match,matched,300.125,300.125,300.1250,0.0000,0.0000,System and workbook amount match exactly.,"[""basic""]","[""01M4RHTRYX6P0NBDDBEN889YJ1""]"
+J05,overtime,match,matched,57,57,57.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""overtime""]","[""01M4RHTRYY0N4F1X6268WFX9CT""]"
+J05,rest_day_friday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J05,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J05,allowances,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J05,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J05,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J05,annual_leave_pay,differs,owner_ruling_needed,29,126,0,-29,-126,"LEAVE-J05: 72h leave was not entered pending approval, balance, dates, and tier.",[],[]
+J05,advance_recovery,differs,product,175,,0,-175,,G-49 completed-run recompute variant: the latest sequence-2 slip has no advance_repayment line; advance_installment.posted_payslip_line_id still points to the sequence-1 line. See stage3-p2-advance-binding.json.,[],[]
+J05,social_security,match,matched,21.75,,21.7500,0.0000,,System and workbook amount match exactly.,"[""ss_employee""]","[""01M4RHTS277PQV7PPH8FQXGKJ3""]"
+J05,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J05,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""income_tax""]","[""01M4RHTS2BAQ7B9ENSE8B0WH50""]"
+J05,gross,differs,owner_ruling_needed; harness,386.125,483.125,357.1250,-29.0000,-126.0000,Composite gross: weekly BR-6a variance where applicable; source OT conflict where applicable; PAY-J04 / LEAVE-J05 where applicable; exact rule amounts are persisted at 4 dp.,[],[]
+J05,total_deductions,differs,product,196.75,,21.7500,-175.0000,,Composite deductions: sequence-2 missing advance line where applicable; G-28 tax workaround where applicable; J27 manual BK54 conflicts with the >16-day threshold.,[],[]
+J05,net,differs,product; owner_ruling_needed,189.375,,335.3750,146.0000,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J05,bank_net,differs,product; owner_ruling_needed,189.37,,335.3750,146.0050,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J06,basic,match,matched,392,392,392.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""basic""]","[""01M4RHTHX34F4MKH82GJ8CVZ54""]"
+J06,overtime,match,matched,84,84,84.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""overtime""]","[""01M4RHTHX4DMKGDPH6DYQTNZRV""]"
+J06,rest_day_friday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J06,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J06,allowances,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J06,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J06,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J06,annual_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J06,advance_recovery,differs,product,100,,0,-100,,G-49 completed-run recompute variant: the latest sequence-2 slip has no advance_repayment line; advance_installment.posted_payslip_line_id still points to the sequence-1 line. See stage3-p2-advance-binding.json.,[],[]
+J06,social_security,match,matched,21.75,,21.7500,0.0000,,System and workbook amount match exactly.,"[""ss_employee""]","[""01M4RHTJ2R86890DRZ22VVXFD1""]"
+J06,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J06,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""income_tax""]","[""01M4RHTJ2VMDD7NV8MZDA19WZ2""]"
+J06,gross,match,matched,476,476,476.0000,0.0000,0.0000,System and workbook amount match exactly.,[],[]
+J06,total_deductions,differs,product,121.75,,21.7500,-100.0000,,Composite deductions: sequence-2 missing advance line where applicable; G-28 tax workaround where applicable; J27 manual BK54 conflicts with the >16-day threshold.,[],[]
+J06,net,differs,product,354.25,,454.2500,100.0000,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J06,bank_net,differs,product,354.25,,454.2500,100.0000,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J07,basic,differs,harness,387.0967741935483916129032258,387.0967741935483870967741936,455.9139,68.8171258064516083870967742,68.8171258064516129032258064,Monthly paid-rest entitlement is included in the persisted basic line; REF decomposes basic and paid rest.,"[""basic""]","[""01M4RHTRZBZZ5D8Q8Y7SWP6PPR""]"
+J07,overtime,differs,source_inconsistency,0,181.4516129032258064516129033,181.4516,181.4516,-0.0000129032258064516129033,"System overtime follows the written rule; SALARY AN/cached overtime differs from the positive dawām OT source, including SI-007…014 (and J04’s contradictory OT cells).","[""overtime""]","[""01M4RHTRZCGK7GBNNVEXMYK4QP""]"
+J07,rest_day_friday,differs,product,214.5145161290322683870967742,217.7419354838709677419354839,159.6774,-54.8371161290322683870967742,-58.0645354838709677419354839,G-55: persisted weekly rest differs from the written Sat–Thu BR-6a calculation; accepted off-pattern rest work enters the system numerator. See the adjudication readback.,"[""rest_day_work""]","[""01M4RHTRZCD8EFSR1KGB6Z17T5""]"
+J07,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J07,allowances,differs,harness,74.07407407407408,74.07407407407407407407407407,74.0740,-0.00007407407408,-0.00007407407407407407407407,"The allowance lines are present and exact_amount matches the expected prorated value; amount is persisted at 4 dp, while the comparator uses amount. The JPMC line-map sidecar maps allowance_general/personal/purpose and bonus.","[""allowance_general""]","[""01M4RHTRZEWZ5XAHT0F67B6RPK""]"
+J07,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J07,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J07,annual_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J07,advance_recovery,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J07,social_security,match,matched,0,,0,0,,System and workbook amount match exactly.,[],[]
+J07,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J07,income_tax,differs,environment,0,0,6.0558,6.0558,6.0558,Tax line comes from the labelled unconfirmed G-28 Jordan-2026 workaround.,"[""income_tax""]","[""01M4RHTS2N8PBAZJRE854VCDZD""]"
+J07,gross,differs,product; source_inconsistency; harness,675.6853643966547,860.3643966547192353643966549,871.1169,195.4315356033453,10.7525033452807646356033451,Composite gross: weekly BR-6a variance where applicable; source OT conflict where applicable; PAY-J04 / LEAVE-J05 where applicable; exact rule amounts are persisted at 4 dp.,[],[]
+J07,total_deductions,differs,environment,0,,6.0558,6.0558,,Composite deductions: sequence-2 missing advance line where applicable; G-28 tax workaround where applicable; J27 manual BK54 conflicts with the >16-day threshold.,[],[]
+J07,net,differs,product; source_inconsistency; environment,675.6853643966547,,865.0611,189.3757356033453,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J07,bank_net,differs,product; source_inconsistency; environment,675.68,,865.0611,189.3811,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J08,basic,differs,harness,618.3870967741935483870967742,618.3870967741935483870967741,710.0000,91.6129032258064516129032258,91.6129032258064516129032259,Monthly paid-rest entitlement is included in the persisted basic line; REF decomposes basic and paid rest.,"[""basic""]","[""01M4RHTRZVVSF4PRCDHK2BKVSP""]"
+J08,overtime,differs,source_inconsistency,0,289.8689516129032258064516129,289.8689,289.8689,-0.0000516129032258064516129,"System overtime follows the written rule; SALARY AN/cached overtime differs from the positive dawām OT source, including SI-007…014 (and J04’s contradictory OT cells).","[""overtime""]","[""01M4RHTRZW8RXEV6W4PWAKY301""]"
+J08,rest_day_friday,differs,harness,280.5645161290322516129032258,280.564516129032258064516129,188.9516,-91.6129161290322516129032258,-91.612916129032258064516129,The system folds paid-rest entitlement into basic and reports worked-rest separately; combined basic+rest matches the written-rule amount for this alias.,"[""rest_day_work""]","[""01M4RHTRZWQB54DB6E0JAS2RFE""]"
+J08,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J08,allowances,match,matched,284,284,284.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""allowance_general""]","[""01M4RHTRZXG3W1BPRY55ZZTN37""]"
+J08,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J08,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J08,annual_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J08,advance_recovery,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J08,social_security,match,matched,53.25,,53.2500,0.0000,,System and workbook amount match exactly.,"[""ss_employee""]","[""01M4RHTS32A3ZM2VK39WCAN8S0""]"
+J08,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J08,income_tax,differs,environment,0,0,51.4487,51.4487,51.4487,Tax line comes from the labelled unconfirmed G-28 Jordan-2026 workaround.,"[""income_tax""]","[""01M4RHTS34EEDG1YP95SVB4GE6""]"
+J08,gross,differs,source_inconsistency; harness,1182.9516129032259,1472.820564516129032258064516,1472.8205,289.8688870967741,-0.000064516129032258064516,Composite gross: weekly BR-6a variance where applicable; source OT conflict where applicable; PAY-J04 / LEAVE-J05 where applicable; exact rule amounts are persisted at 4 dp.,[],[]
+J08,total_deductions,differs,environment,53.25,,104.6987,51.4487,,Composite deductions: sequence-2 missing advance line where applicable; G-28 tax workaround where applicable; J27 manual BK54 conflicts with the >16-day threshold.,[],[]
+J08,net,differs,source_inconsistency; environment,1129.7016129032259,,1368.1218,238.4201870967741,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J08,bank_net,differs,source_inconsistency; environment,1129.7,,1368.1218,238.4218,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J09,basic,differs,harness,609.6774193548387096774193548,609.6774193548387096774193548,700.0000,90.3225806451612903225806452,90.3225806451612903225806452,Monthly paid-rest entitlement is included in the persisted basic line; REF decomposes basic and paid rest.,"[""basic""]","[""01M4RHTS08V6JXWQ0RY317A8TN""]"
+J09,overtime,differs,source_inconsistency,0,285.7862903225806451612903225,285.7862,285.7862,-0.0000903225806451612903225,"System overtime follows the written rule; SALARY AN/cached overtime differs from the positive dawām OT source, including SI-007…014 (and J04’s contradictory OT cells).","[""overtime""]","[""01M4RHTS0ASK801GR5AXP1NG0P""]"
+J09,rest_day_friday,differs,harness,276.6129032258064703225806452,276.6129032258064516129032258,186.2903,-90.3226032258064703225806452,-90.3226032258064516129032258,The system folds paid-rest entitlement into basic and reports worked-rest separately; combined basic+rest matches the written-rule amount for this alias.,"[""rest_day_work""]","[""01M4RHTS0A0MSZG9FSQCDC508A""]"
+J09,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J09,allowances,match,matched,200,200,200.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""allowance_general""]","[""01M4RHTS0AN4444NAYMZ7E67RD""]"
+J09,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J09,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J09,annual_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J09,advance_recovery,differs,product,200,,0,-200,,G-49 completed-run recompute variant: the latest sequence-2 slip has no advance_repayment line; advance_installment.posted_payslip_line_id still points to the sequence-1 line. See stage3-p2-advance-binding.json.,[],[]
+J09,social_security,match,matched,52.5,,52.5000,0.0000,,System and workbook amount match exactly.,"[""ss_employee""]","[""01M4RHTS3HGGMC9D2GR8XSHC0X""]"
+J09,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J09,income_tax,differs,environment,0,0,41.3743,41.3743,41.3743,Tax line comes from the labelled unconfirmed G-28 Jordan-2026 workaround.,"[""income_tax""]","[""01M4RHTS3KKPNY7GTFX63FFJ97""]"
+J09,gross,differs,source_inconsistency; harness,1086.2903225806451,1372.076612903225806451612903,1372.0765,285.7861774193549,-0.000112903225806451612903,Composite gross: weekly BR-6a variance where applicable; source OT conflict where applicable; PAY-J04 / LEAVE-J05 where applicable; exact rule amounts are persisted at 4 dp.,[],[]
+J09,total_deductions,differs,product; environment,252.5,,93.8743,-158.6257,,Composite deductions: sequence-2 missing advance line where applicable; G-28 tax workaround where applicable; J27 manual BK54 conflicts with the >16-day threshold.,[],[]
+J09,net,differs,product; source_inconsistency; environment,833.7903225806451,,1278.2022,444.4118774193549,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J09,bank_net,differs,product; source_inconsistency; environment,833.79,,1278.2022,444.4122,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J10,basic,differs,harness,407.6612903225806161290322581,407.6612903225806451612903226,476.4784,68.8171096774193838709677419,68.8171096774193548387096774,Monthly paid-rest entitlement is included in the persisted basic line; REF decomposes basic and paid rest.,"[""basic""]","[""01M4RHTHXJT55M07YGA4BGNGXA""]"
+J10,overtime,differs,source_inconsistency,0,122.4798387096774193548387097,122.4798,122.4798,-0.0000387096774193548387097,"System overtime follows the written rule; SALARY AN/cached overtime differs from the positive dawām OT source, including SI-007…014 (and J04’s contradictory OT cells).","[""overtime""]","[""01M4RHTHXMKFVRTAM91C3SDRPR""]"
+J10,rest_day_friday,differs,product,107.6603225806451638709677419,110.3005865102639296187683285,39.9193,-67.7410225806451638709677419,-70.3812865102639296187683285,G-55: persisted weekly rest differs from the written Sat–Thu BR-6a calculation; accepted off-pattern rest work enters the system numerator. See the adjudication readback.,"[""rest_day_work""]","[""01M4RHTHXMBFFCRHT4P83HM07N""]"
+J10,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J10,allowances,differs,harness,85.18518518518519,85.18518518518518518518518519,85.1851,-0.00008518518519,-0.00008518518518518518518519,"The allowance lines are present and exact_amount matches the expected prorated value; amount is persisted at 4 dp, while the comparator uses amount. The JPMC line-map sidecar maps allowance_general/personal/purpose and bonus.","[""allowance_general""]","[""01M4RHTHXMW08WE4HD87DH5NA4""]"
+J10,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J10,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J10,annual_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J10,advance_recovery,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J10,social_security,match,matched,0,,0,0,,System and workbook amount match exactly.,[],[]
+J10,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J10,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""income_tax""]","[""01M4RHTJ36FZJXACG3Y0W8D9HH""]"
+J10,gross,differs,product; source_inconsistency; harness,600.506798088411,725.626900727707179320082546,724.0626,123.555801911589,-1.564300727707179320082546,Composite gross: weekly BR-6a variance where applicable; source OT conflict where applicable; PAY-J04 / LEAVE-J05 where applicable; exact rule amounts are persisted at 4 dp.,[],[]
+J10,total_deductions,match,matched,0,,0.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J10,net,differs,product; source_inconsistency,600.506798088411,,724.0626,123.555801911589,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J10,bank_net,differs,product; source_inconsistency,600.5,,724.0626,123.5626,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J11,basic,match,matched,371,371,371.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""basic""]","[""01M4RHTHXVZGCM8EHQQ6AP3XTK""]"
+J11,overtime,match,matched,78,78,78.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""overtime""]","[""01M4RHTHXV3X7ARDESM33VAMB5""]"
+J11,rest_day_friday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J11,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J11,allowances,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J11,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J11,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J11,annual_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J11,advance_recovery,differs,product,100,,0,-100,,G-49 completed-run recompute variant: the latest sequence-2 slip has no advance_repayment line; advance_installment.posted_payslip_line_id still points to the sequence-1 line. See stage3-p2-advance-binding.json.,[],[]
+J11,social_security,match,matched,21.75,,21.7500,0.0000,,System and workbook amount match exactly.,"[""ss_employee""]","[""01M4RHTJ3H7M82ZYRCNSQ0T1ZQ""]"
+J11,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J11,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""income_tax""]","[""01M4RHTJ3K3WB5BCYNK3ZG91VF""]"
+J11,gross,match,matched,449,449,449.0000,0.0000,0.0000,System and workbook amount match exactly.,[],[]
+J11,total_deductions,differs,product,121.75,,21.7500,-100.0000,,Composite deductions: sequence-2 missing advance line where applicable; G-28 tax workaround where applicable; J27 manual BK54 conflicts with the >16-day threshold.,[],[]
+J11,net,differs,product,327.25,,427.2500,100.0000,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J11,bank_net,differs,product,327.25,,427.2500,100.0000,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J12,basic,match,matched,434,434,434.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""basic""]","[""01M4RHTHY04SHBFAG0ES5NTXY7""]"
+J12,overtime,match,matched,104,104,104.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""overtime""]","[""01M4RHTHY0C9PZSG0VYEZ3RTXQ""]"
+J12,rest_day_friday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J12,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J12,allowances,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J12,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J12,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J12,annual_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J12,advance_recovery,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J12,social_security,match,matched,0,,0,0,,System and workbook amount match exactly.,[],[]
+J12,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J12,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""income_tax""]","[""01M4RHTJ3YZAH9E3R6FGJGAP0G""]"
+J12,gross,match,matched,538,538,538.0000,0.0000,0.0000,System and workbook amount match exactly.,[],[]
+J12,total_deductions,match,matched,0,,0.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J12,net,match,matched,538,,538.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J12,bank_net,match,matched,538,,538.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J13,basic,match,matched,434,434,434.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""basic""]","[""01M4RHTS0GYZPWMS3QZ72MKD4E""]"
+J13,overtime,match,matched,101,101,101.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""overtime""]","[""01M4RHTS0GV3N60E9T2MGEWWHQ""]"
+J13,rest_day_friday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J13,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J13,allowances,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J13,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J13,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J13,annual_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J13,advance_recovery,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J13,social_security,match,matched,0,,0,0,,System and workbook amount match exactly.,[],[]
+J13,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J13,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""income_tax""]","[""01M4RHTS3YFPWPRZEBT6VX2ZFD""]"
+J13,gross,match,matched,535,535,535.0000,0.0000,0.0000,System and workbook amount match exactly.,[],[]
+J13,total_deductions,match,matched,0,,0.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J13,net,match,matched,535,,535.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J13,bank_net,match,matched,535,,535.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J14,basic,differs,harness,117.741935483870941935483871,117.7419354838709677419354838,170.5278,52.785864516129058064516129,52.7858645161290322580645162,Monthly paid-rest entitlement is included in the persisted basic line; REF decomposes basic and paid rest.,"[""basic""]","[""01M4RHTHYEZVZVWK9MQGSPJ5HN""]"
+J14,overtime,differs,harness,18.14516129032258,18.14516129032258064516129032,18.1451,-0.00006129032258,-0.00006129032258064516129032,The exact_amount matches the written-rule amount; the stored amount is truncated to four decimals.,"[""overtime""]","[""01M4RHTHYF0EK8AXTHDS1H3E1Z""]"
+J14,rest_day_friday,differs,harness,60.21451612903225806451612902,52.78592375366568914956011728,0,-60.21451612903225806451612902,-52.78592375366568914956011728,The system folds paid-rest entitlement into basic and reports worked-rest separately; combined basic+rest matches the written-rule amount for this alias.,[],[]
+J14,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J14,allowances,differs,harness,45.45454545454545,45.45454545454545454545454545,45.4545,-0.00004545454545,-0.00004545454545454545454545,"The allowance lines are present and exact_amount matches the expected prorated value; amount is persisted at 4 dp, while the comparator uses amount. The JPMC line-map sidecar maps allowance_general/personal/purpose and bonus.","[""allowance_general""]","[""01M4RHTHYG655E2S2BR17AT3Y4""]"
+J14,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J14,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J14,annual_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J14,advance_recovery,match,matched,200,,200.0000,0.0000,,System and workbook amount match exactly.,"[""advance_repayment""]","[""01M4RHTJ4A0PG4YAHTFYYGMBWY""]"
+J14,social_security,match,matched,0,,0,0,,System and workbook amount match exactly.,[],[]
+J14,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J14,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""income_tax""]","[""01M4RHTJ48N9Q2T4XKAJQVZF7R""]"
+J14,gross,differs,harness,241.55615835777127,234.1275659824046920821114368,234.1274,-7.42875835777127,-0.0001659824046920821114368,Composite gross: weekly BR-6a variance where applicable; source OT conflict where applicable; PAY-J04 / LEAVE-J05 where applicable; exact rule amounts are persisted at 4 dp.,[],[]
+J14,total_deductions,match,matched,200,,200.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J14,net,differs,harness,41.55615835777127,,34.1274,-7.42875835777127,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J14,bank_net,differs,harness,41.55,,34.1274,-7.4226,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J15,basic,match,matched,388.5,388.5,388.5000,0.0000,0.0000,System and workbook amount match exactly.,"[""basic""]","[""01M4RHTHYR143DGDQDE2ADA20Q""]"
+J15,overtime,match,matched,78,78,78.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""overtime""]","[""01M4RHTHYR7EMXZAPQBQRJHCWJ""]"
+J15,rest_day_friday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J15,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J15,allowances,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J15,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J15,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J15,annual_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J15,advance_recovery,differs,product,70,,0,-70,,G-49 completed-run recompute variant: the latest sequence-2 slip has no advance_repayment line; advance_installment.posted_payslip_line_id still points to the sequence-1 line. See stage3-p2-advance-binding.json.,[],[]
+J15,social_security,match,matched,21.75,,21.7500,0.0000,,System and workbook amount match exactly.,"[""ss_employee""]","[""01M4RHTJ4SKZXHE0CKMBYA29Q2""]"
+J15,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J15,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""income_tax""]","[""01M4RHTJ4VDY2RV6MF7R9GSYXV""]"
+J15,gross,match,matched,466.5,466.5,466.5000,0.0000,0.0000,System and workbook amount match exactly.,[],[]
+J15,total_deductions,differs,product,91.75,,21.7500,-70.0000,,Composite deductions: sequence-2 missing advance line where applicable; G-28 tax workaround where applicable; J27 manual BK54 conflicts with the >16-day threshold.,[],[]
+J15,net,differs,product,374.75,,444.7500,70.0000,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J15,bank_net,differs,product,374.75,,444.7500,70.0000,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J16,basic,match,matched,420,420,420.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""basic""]","[""01M4RHTHYYDJPY8XBDBPTCN2VW""]"
+J16,overtime,match,matched,101,101,101.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""overtime""]","[""01M4RHTHYYZ82PRKRPAN2CX43S""]"
+J16,rest_day_friday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J16,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J16,allowances,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J16,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J16,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J16,annual_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J16,advance_recovery,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J16,social_security,match,matched,0,,0,0,,System and workbook amount match exactly.,[],[]
+J16,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J16,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""income_tax""]","[""01M4RHTJ56ZR3ZKG49YQJ7A8BK""]"
+J16,gross,match,matched,521,521,521.0000,0.0000,0.0000,System and workbook amount match exactly.,[],[]
+J16,total_deductions,match,matched,0,,0.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J16,net,match,matched,521,,521.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J16,bank_net,match,matched,521,,521.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J17,basic,match,matched,420,420,420.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""basic""]","[""01M4RHTHZ2AMJYZ20GDS4VWX2Z""]"
+J17,overtime,match,matched,87,87,87.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""overtime""]","[""01M4RHTHZ2EG6FGMND2YSQYDE2""]"
+J17,rest_day_friday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J17,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J17,allowances,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J17,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J17,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J17,annual_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J17,advance_recovery,differs,product,200,,0,-200,,G-49 completed-run recompute variant: the latest sequence-2 slip has no advance_repayment line; advance_installment.posted_payslip_line_id still points to the sequence-1 line. See stage3-p2-advance-binding.json.,[],[]
+J17,social_security,match,matched,21.75,,21.7500,0.0000,,System and workbook amount match exactly.,"[""ss_employee""]","[""01M4RHTJ5K7WC7HV5E1QW0JK3R""]"
+J17,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J17,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""income_tax""]","[""01M4RHTJ5N46QW88S0K9HFFNB0""]"
+J17,gross,match,matched,507,507,507.0000,0.0000,0.0000,System and workbook amount match exactly.,[],[]
+J17,total_deductions,differs,product,221.75,,21.7500,-200.0000,,Composite deductions: sequence-2 missing advance line where applicable; G-28 tax workaround where applicable; J27 manual BK54 conflicts with the >16-day threshold.,[],[]
+J17,net,differs,product,285.25,,485.2500,200.0000,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J17,bank_net,differs,product,285.25,,485.2500,200.0000,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J18,basic,match,matched,434,434,434.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""basic""]","[""01M4RHTHZ7CEE92FZ3FHPZ9WCC""]"
+J18,overtime,match,matched,93,93,93.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""overtime""]","[""01M4RHTHZ74Z3KVW9NS42WRKXB""]"
+J18,rest_day_friday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J18,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J18,allowances,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J18,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J18,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J18,annual_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J18,advance_recovery,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J18,social_security,match,matched,0,,0,0,,System and workbook amount match exactly.,[],[]
+J18,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J18,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""income_tax""]","[""01M4RHTJ61VVRT0QS022RFMZK5""]"
+J18,gross,match,matched,527,527,527.0000,0.0000,0.0000,System and workbook amount match exactly.,[],[]
+J18,total_deductions,match,matched,0,,0.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J18,net,match,matched,527,,527.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J18,bank_net,match,matched,527,,527.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J19,basic,match,matched,434,434,434.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""basic""]","[""01M4RHTHZCZ0FPKGY4ZQAF3XFV""]"
+J19,overtime,match,matched,104,104,104.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""overtime""]","[""01M4RHTHZDQNHKKEGFTEERJ4HC""]"
+J19,rest_day_friday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J19,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J19,allowances,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J19,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J19,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J19,annual_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J19,advance_recovery,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J19,social_security,match,matched,0,,0,0,,System and workbook amount match exactly.,[],[]
+J19,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J19,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""income_tax""]","[""01M4RHTJ6BM8QXETCRXXK0VS7R""]"
+J19,gross,match,matched,538,538,538.0000,0.0000,0.0000,System and workbook amount match exactly.,[],[]
+J19,total_deductions,match,matched,0,,0.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J19,net,match,matched,538,,538.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J19,bank_net,match,matched,538,,538.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J20,basic,differs,harness,217.7419354838709367741935484,217.7419354838709677419354838,312.7565,95.0145645161290632258064516,95.0145645161290322580645162,Monthly paid-rest entitlement is included in the persisted basic line; REF decomposes basic and paid rest.,"[""basic""]","[""01M4RHTS0M3S85AEBYVJPJJ57W""]"
+J20,overtime,differs,source_inconsistency,0,6.048387096774193548387096774,6.0483,6.0483,-0.000087096774193548387096774,"System overtime follows the written rule; SALARY AN/cached overtime differs from the positive dawām OT source, including SI-007…014 (and J04’s contradictory OT cells).","[""overtime""]","[""01M4RHTS0NSKEWW7SG1374N65J""]"
+J20,rest_day_friday,differs,harness,103.2258064516129032258064516,95.01466275659824046920821112,0,-103.2258064516129032258064516,-95.01466275659824046920821112,The system folds paid-rest entitlement into basic and reports worked-rest separately; combined basic+rest matches the written-rule amount for this alias.,[],[]
+J20,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J20,allowances,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J20,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J20,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J20,annual_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J20,advance_recovery,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J20,social_security,match,matched,30,,30.0000,0.0000,,System and workbook amount match exactly.,"[""ss_employee""]","[""01M4RHTS4BQKTB60W31JCZ5B8W""]"
+J20,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J20,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""income_tax""]","[""01M4RHTS4DEQT1F5SP3444ZC5H""]"
+J20,gross,differs,source_inconsistency; harness,320.96774193548384,318.8049853372434017595307917,318.8048,-2.16294193548384,-0.0001853372434017595307917,Composite gross: weekly BR-6a variance where applicable; source OT conflict where applicable; PAY-J04 / LEAVE-J05 where applicable; exact rule amounts are persisted at 4 dp.,[],[]
+J20,total_deductions,match,matched,30,,30.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J20,net,differs,source_inconsistency; harness,290.96774193548384,,288.8048,-2.16294193548384,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J20,bank_net,differs,source_inconsistency; harness,290.96,,288.8048,-2.1552,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J21,basic,differs,harness,387.0967741935484,387.0967741935483870967741936,561.2903,174.1935258064516,174.1935258064516129032258064,Monthly paid-rest entitlement is included in the persisted basic line; REF decomposes basic and paid rest.,"[""basic""]","[""01M4RHTHZW5KG26ZKAG2QPB75W""]"
+J21,overtime,differs,source_inconsistency,81.65322580645162,18.14516129032258064516129033,18.1451,-63.50812580645162,-0.00006129032258064516129033,"System overtime follows the written rule; SALARY AN/cached overtime differs from the positive dawām OT source, including SI-007…014 (and J04’s contradictory OT cells).","[""overtime""]","[""01M4RHTHZZWAT2C1WCZC2ZGSKK""]"
+J21,rest_day_friday,differs,product,180.645,256.3416422287390029325513197,97.9838,-82.6612,-158.3578422287390029325513197,G-55: persisted weekly rest differs from the written Sat–Thu BR-6a calculation; accepted off-pattern rest work enters the system numerator. See the adjudication readback.,"[""rest_day_work""]","[""01M4RHTHZZ631TYEM8T47FRYVS""]"
+J21,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J21,allowances,differs,harness,431.8181818181818,431.8181818181818181818181818,431.8181,-0.0000818181818,-0.0000818181818181818181818,"The allowance lines are present and exact_amount matches the expected prorated value; amount is persisted at 4 dp, while the comparator uses amount. The JPMC line-map sidecar maps allowance_general/personal/purpose and bonus.","[""allowance_general"", ""allowance_personal""]","[""01M4RHTHZZ3AKZ3CB7CFX52EFC"", ""01M4RHTJ00P1TTWGFM3V2TMZQT""]"
+J21,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J21,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J21,annual_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J21,advance_recovery,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J21,social_security,match,matched,45,,45.0000,0.0000,,System and workbook amount match exactly.,"[""ss_employee""]","[""01M4RHTJ6Q6T87EKSQ5KAXNCP0""]"
+J21,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J21,income_tax,differs,environment,0,0,17.9618,17.9618,17.9618,Tax line comes from the labelled unconfirmed G-28 Jordan-2026 workaround.,"[""income_tax""]","[""01M4RHTJ6S4R9Q0CYVWZ99C2F1""]"
+J21,gross,differs,product; source_inconsistency; harness,1081.2131818181817,1093.401759530791788856304985,1109.2373,28.0241181818183,15.835540469208211143695015,Composite gross: weekly BR-6a variance where applicable; source OT conflict where applicable; PAY-J04 / LEAVE-J05 where applicable; exact rule amounts are persisted at 4 dp.,[],[]
+J21,total_deductions,differs,environment,45,,62.9618,17.9618,,Composite deductions: sequence-2 missing advance line where applicable; G-28 tax workaround where applicable; J27 manual BK54 conflicts with the >16-day threshold.,[],[]
+J21,net,differs,product; source_inconsistency; environment,1036.2131818181817,,1046.2755,10.0623181818183,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J21,bank_net,differs,product; source_inconsistency; environment,1036.21,,1046.2755,10.0655,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J22,basic,match,matched,434,434,434.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""basic""]","[""01M4RHTS0SCBPWZG3CXZ5RN1KT""]"
+J22,overtime,match,matched,97,97,97.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""overtime""]","[""01M4RHTS0TDY0Q6QGN266ZSDFZ""]"
+J22,rest_day_friday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J22,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J22,allowances,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J22,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J22,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J22,annual_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J22,advance_recovery,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J22,social_security,match,matched,0,,0,0,,System and workbook amount match exactly.,[],[]
+J22,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J22,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""income_tax""]","[""01M4RHTS4SCC63C55YFPE69BR3""]"
+J22,gross,match,matched,531,531,531.0000,0.0000,0.0000,System and workbook amount match exactly.,[],[]
+J22,total_deductions,match,matched,0,,0.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J22,net,match,matched,531,,531.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J22,bank_net,match,matched,531,,531.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J23,basic,match,matched,434,434,434.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""basic""]","[""01M4RHTS0YAQCCJTYFX4C56D8N""]"
+J23,overtime,match,matched,101,101,101.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""overtime""]","[""01M4RHTS0ZA5TVPZHT3NJ0R7VN""]"
+J23,rest_day_friday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J23,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J23,allowances,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J23,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J23,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J23,annual_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J23,advance_recovery,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J23,social_security,match,matched,0,,0,0,,System and workbook amount match exactly.,[],[]
+J23,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J23,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""income_tax""]","[""01M4RHTS55VY6PHPTAC8DQKCF1""]"
+J23,gross,match,matched,535,535,535.0000,0.0000,0.0000,System and workbook amount match exactly.,[],[]
+J23,total_deductions,match,matched,0,,0.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J23,net,match,matched,535,,535.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J23,bank_net,match,matched,535,,535.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J24,basic,match,matched,434,434,434.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""basic""]","[""01M4RHTS14X994JVZXKE6JBD19""]"
+J24,overtime,match,matched,104,104,104.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""overtime""]","[""01M4RHTS14ZNGDC7STXVYKDQDT""]"
+J24,rest_day_friday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J24,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J24,allowances,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J24,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J24,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J24,annual_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J24,advance_recovery,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J24,social_security,match,matched,0,,0,0,,System and workbook amount match exactly.,[],[]
+J24,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J24,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""income_tax""]","[""01M4RHTS5GDB2S3DH348MQGXFJ""]"
+J24,gross,match,matched,538,538,538.0000,0.0000,0.0000,System and workbook amount match exactly.,[],[]
+J24,total_deductions,match,matched,0,,0.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J24,net,match,matched,538,,538.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J24,bank_net,match,matched,538,,538.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J25,basic,match,matched,434,434,434.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""basic""]","[""01M4RHTJ097G8W03R3Y6CXJQJ2""]"
+J25,overtime,match,matched,93,93,93.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""overtime""]","[""01M4RHTJ099EMMBKEDR37NSN5C""]"
+J25,rest_day_friday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J25,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J25,allowances,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J25,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J25,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J25,annual_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J25,advance_recovery,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J25,social_security,match,matched,0,,0,0,,System and workbook amount match exactly.,[],[]
+J25,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J25,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""income_tax""]","[""01M4RHTJ76SWEJEBDSAS43S7C0""]"
+J25,gross,match,matched,527,527,527.0000,0.0000,0.0000,System and workbook amount match exactly.,[],[]
+J25,total_deductions,match,matched,0,,0.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J25,net,match,matched,527,,527.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J25,bank_net,match,matched,527,,527.0000,0.0000,,System and workbook amount match exactly.,[],[]
+J26,basic,match,matched,350,350,350.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""basic""]","[""01M4RHTS19NCVKWG42G07YKEA9""]"
+J26,overtime,match,matched,79,79,79.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""overtime""]","[""01M4RHTS1AT5VW26718B4G3A9X""]"
+J26,rest_day_friday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J26,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J26,allowances,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J26,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J26,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J26,annual_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J26,advance_recovery,differs,product,50,,0,-50,,G-49 completed-run recompute variant: the latest sequence-2 slip has no advance_repayment line; advance_installment.posted_payslip_line_id still points to the sequence-1 line. See stage3-p2-advance-binding.json.,[],[]
+J26,social_security,match,matched,21.75,,21.7500,0.0000,,System and workbook amount match exactly.,"[""ss_employee""]","[""01M4RHTS5VGQF0JCNA8W7CCVGJ""]"
+J26,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J26,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""income_tax""]","[""01M4RHTS5Y7KAJH45P7J7Q2R59""]"
+J26,gross,match,matched,429,429,429.0000,0.0000,0.0000,System and workbook amount match exactly.,[],[]
+J26,total_deductions,differs,product,71.75,,21.7500,-50.0000,,Composite deductions: sequence-2 missing advance line where applicable; G-28 tax workaround where applicable; J27 manual BK54 conflicts with the >16-day threshold.,[],[]
+J26,net,differs,product,357.25,,407.2500,50.0000,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J26,bank_net,differs,product,357.25,,407.2500,50.0000,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J27,basic,differs,harness,270.9677419354838856451612903,270.9677419354838709677419355,311.1111,40.1433580645161143548387097,40.1433580645161290322580645,Monthly paid-rest entitlement is included in the persisted basic line; REF decomposes basic and paid rest.,"[""basic""]","[""01M4RHTJ0Q7AGZSAZ27V2Q7C53""]"
+J27,overtime,differs,source_inconsistency,0,127.0161290322580645161290323,127.0161,127.0161,-0.0000290322580645161290323,"System overtime follows the written rule; SALARY AN/cached overtime differs from the positive dawām OT source, including SI-007…014 (and J04’s contradictory OT cells).","[""overtime""]","[""01M4RHTJ0RT9E2R1FFFZ2JF821""]"
+J27,rest_day_friday,differs,product,32.25798387096774435483870968,41.93548387096774193548387097,0,-32.25798387096774435483870968,-41.93548387096774193548387097,G-55: persisted weekly rest differs from the written Sat–Thu BR-6a calculation; accepted off-pattern rest work enters the system numerator. See the adjudication readback.,[],[]
+J27,holiday,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J27,allowances,differs,harness,51.85185185185185,51.85185185185185185185185185,51.8518,-0.00005185185185,-0.00005185185185185185185185,"The allowance lines are present and exact_amount matches the expected prorated value; amount is persisted at 4 dp, while the comparator uses amount. The JPMC line-map sidecar maps allowance_general/personal/purpose and bonus.","[""allowance_general""]","[""01M4RHTJ0RRP9H1N5TNVYCWMQT""]"
+J27,salary_difference,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J27,sick_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J27,annual_leave_pay,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J27,advance_recovery,match,matched,0,0,0,0,0,System and workbook amount match exactly.,[],[]
+J27,social_security,differs,source_inconsistency,45,,0,-45,,J27 SALARY!BK54=45 is a manual value; 14 qualifying days do not meet the configured >16-day threshold.,[],[]
+J27,other_deductions,not_comparable,harness,0,,,,,The expected category has no comparable system line; this is not a product claim.,[],[]
+J27,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,System and workbook amount match exactly.,"[""income_tax""]","[""01M4RHTJ7FHM2654TX9Y1BEHC9""]"
+J27,gross,differs,product; source_inconsistency; harness,355.0775776583035,491.7712066905615292712066906,489.9790,134.9014223416965,-1.7922066905615292712066906,Composite gross: weekly BR-6a variance where applicable; source OT conflict where applicable; PAY-J04 / LEAVE-J05 where applicable; exact rule amounts are persisted at 4 dp.,[],[]
+J27,total_deductions,differs,source_inconsistency,45,,0.0000,-45.0000,,Composite deductions: sequence-2 missing advance line where applicable; G-28 tax workaround where applicable; J27 manual BK54 conflicts with the >16-day threshold.,[],[]
+J27,net,differs,product; source_inconsistency,310.0775776583035,,489.9790,179.9014223416965,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]
+J27,bank_net,differs,product; source_inconsistency,310.07,,489.9790,179.9090,,"Net composite inherits the listed missing advance, weekly-rest, OT-source, tax, owner-ruling, or 4-dp persistence cause; see row components and readbacks.",[],[]

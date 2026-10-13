@@ -1,0 +1,12 @@
+{
+  "actor": "U-121/site supervisor",
+  "fixture": {
+    "alias": "A01",
+    "date": "2026-07-01",
+    "departmentCode": "AMCO-D-EXP"
+  },
+  "visibleRows": 35,
+  "selectedDepartment": "Expact Housekeeping",
+  "materialised": "open",
+  "signEnabled": true
+}

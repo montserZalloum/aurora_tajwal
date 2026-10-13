@@ -1,0 +1,7 @@
+{
+  "snapshot": "tajwal_qa_tadamon_202607_r2_snap_imported",
+  "stage": "imported",
+  "source_database": "tajwal_qa_tadamon_202607_r2",
+  "git_rev": "0286b3614841018175f20869d3ad7927c369ec06",
+  "created_at_utc": "2026-10-12T09:06:51.435280+00:00"
+}

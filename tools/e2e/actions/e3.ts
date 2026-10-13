@@ -27,17 +27,41 @@ export async function chooseSearchableField(control: import('playwright-core').L
   if (matchHint) {
     await combobox.fill(matchHint)
     await waitForFilterResult()
-    const matches = options.filter({ hasText: matchHint })
+    const matches = options.filter({ hasText: new RegExp(`${escapeRegExp(matchHint)}$`) })
     const count = await matches.count()
-    if (count > 1) throw new HarnessError('SELECTOR_AMBIGUOUS', 'More than one E-3 option matched its catalogue hint.')
+    if (count > 1) throw new HarnessError('SELECTOR_AMBIGUOUS', 'More than one E-3 option matched its catalogue version hint.')
     if (count === 1) {
       await matches.click()
       return
     }
+
+    // Some catalogues render only the label (the current E-3 job-title list is
+    // one). Permit that fallback only for one exact, undecorated label. If the
+    // requested label has a visible hint line or is decorated with another
+    // rendered value, the requested code/version was not found and must not be
+    // replaced with a different catalogue entry.
+    await combobox.fill(value)
+    await waitForFilterResult()
+    const exactLabel = options.locator(':scope > span:first-child').filter({ hasText: new RegExp(`^${escapeRegExp(value)}$`) })
+    const exactCount = await exactLabel.count()
+    if (exactCount > 1) throw new HarnessError('SELECTOR_AMBIGUOUS', `More than one E-3 catalogue option has the exact label ${value}.`)
+    const visibleCount = await options.count()
+    for (let index = 0; index < visibleCount; index += 1) {
+      const row = options.nth(index)
+      const renderedLabels = row.locator(':scope > span')
+      const label = (await renderedLabels.first().innerText()).trim()
+      if (label !== value || await renderedLabels.count() > 1) {
+        throw new HarnessError('SELECTOR_NOT_FOUND', 'The requested E-3 catalogue code/version did not match the visible option details.')
+      }
+    }
+    if (exactCount === 1) {
+      await exactLabel.locator('xpath=..').click()
+      return
+    }
+    throw new HarnessError('SELECTOR_NOT_FOUND', `No E-3 option has the requested label and catalogue hint ${value}.`)
   }
-  // E-3 job-title options render the Arabic label without a code hint. If the
-  // code is not searchable, retry by the exact visible label instead of waiting
-  // on an impossible match.
+
+  // Without a catalogue hint, use the exact visible label when possible.
   await combobox.fill(value)
   await waitForFilterResult()
   const exactLabel = options.locator(':scope > span:first-child').filter({ hasText: new RegExp(`^${escapeRegExp(value)}$`) })
@@ -70,6 +94,71 @@ export async function readContracts(page: ActionPage, input: PersonKey & { asOf?
       table.locator('tbody tr').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-row-key') ?? '')),
     ])
     return { person: input.person, asOf: await page.getByTestId('e3-as-of').inputValue(), contracts: contracts.map((contract, index) => ({ ...contract, id: ids[index] ?? '' })) }
+  })
+}
+/** Opens E-3's create form and reads the visible pay-model, rate, and rate-unit requirements without saving. */
+export async function inspectCreateContractForm(page: ActionPage, input: PersonKey, opts: ActionOptions = {}) {
+  return action(page, 'inspectCreateContractForm', opts, async () => {
+    await enter(page, input, opts)
+    await page.getByTestId('e3-add-contract').click()
+    const form = page.getByTestId('dialog-add-contract')
+    await form.waitFor({ state: 'visible' })
+
+    const options = async (testId: string) => form.getByTestId(testId).locator('option').evaluateAll(rows => rows.map(option => ({
+      value: (option as HTMLOptionElement).value,
+      label: (option.textContent ?? '').trim(),
+      disabled: (option as HTMLOptionElement).disabled,
+    })))
+    const attributes = async (testId: string) => {
+      const control = form.getByTestId(testId)
+      return control.evaluate(element => ({
+        required: (element as HTMLInputElement).required,
+        disabled: (element as HTMLInputElement).disabled,
+        value: (element as HTMLInputElement).value,
+        type: element instanceof HTMLInputElement ? element.type : 'select',
+        min: element.getAttribute('min'),
+        step: element.getAttribute('step'),
+        placeholder: element.getAttribute('placeholder'),
+      }))
+    }
+    const modelControl = form.getByTestId('e3-attendance-type')
+    const defaultModel = await modelControl.inputValue()
+    const payModelOptions = await options('e3-attendance-type')
+    const payModelRequiredByLabel = (await form.locator('label').filter({ hasText: 'نوع الدوام' }).first().innerText()).includes('*')
+    const modelRequirements: Array<Record<string, unknown>> = []
+    let configurableUnitOptions: Array<{ value: string; label: string; disabled: boolean }> = []
+    for (const model of payModelOptions) {
+      await modelControl.selectOption(model.value)
+      const rateLabel = (await form.locator('label').filter({ hasText: 'ريت أجر الموظف' }).first().innerText()).trim()
+      const unitControl = form.getByTestId('e3-pay-rate-kind')
+      const unitVisible = (await unitControl.count()) > 0 && await unitControl.isVisible()
+      const unitLabel = unitVisible ? (await form.locator('label').filter({ hasText: 'وحدة الأجر' }).first().innerText()).trim() : ''
+      const unitAttributes = unitVisible
+        ? await attributes('e3-pay-rate-kind')
+        : { required: false, disabled: false, value: '', type: 'select' }
+      const unitOptions = unitVisible ? await options('e3-pay-rate-kind') : []
+      if (model.value === 'مقطوع') configurableUnitOptions = unitOptions
+      modelRequirements.push({
+        value: model.value,
+        label: model.label,
+        rateLabel,
+        rateUnit: { visible: unitVisible, label: unitLabel, requiredByLabel: unitLabel.includes('*'), ...unitAttributes, options: unitOptions },
+      })
+    }
+    await modelControl.selectOption(defaultModel)
+    const defaultUnitControl = form.getByTestId('e3-pay-rate-kind')
+    const defaultUnitVisible = (await defaultUnitControl.count()) > 0 && await defaultUnitControl.isVisible()
+    const rateLabel = (await form.locator('label').filter({ hasText: 'ريت أجر الموظف' }).first().innerText()).trim()
+    const defaultUnitLabel = defaultUnitVisible ? (await form.locator('label').filter({ hasText: 'وحدة الأجر' }).first().innerText()).trim() : ''
+    return {
+      payModel: { labelAr: 'نوع الدوام', requiredByLabel: payModelRequiredByLabel, ...(await attributes('e3-attendance-type')), selected: defaultModel, options: payModelOptions, requirementsByModel: modelRequirements },
+      rate: { labelAr: 'ريت أجر الموظف', visibleLabel: rateLabel, requiredByLabel: rateLabel.includes('*'), ...(await attributes('e3-pay-rate')) },
+      rateUnit: {
+        labelAr: 'وحدة الأجر', selectedModel: defaultModel, visibleForSelectedModel: defaultUnitVisible, requiredByLabel: defaultUnitLabel.includes('*'),
+        ...(defaultUnitVisible ? await attributes('e3-pay-rate-kind') : { required: false, disabled: false, value: '', type: 'select' }),
+        options: configurableUnitOptions,
+      },
+    }
   })
 }
 /** Opens E-3's create dialog and returns the package labels/hint without writing a contract. */
@@ -141,6 +230,43 @@ export async function inspectAmendWorkPackagePicker(page: ActionPage, input: Per
       selectedWorkPackage: await selector.locator('option:checked').textContent(),
       emptyHint: await hint.count() ? await hint.textContent() : null,
       optionsApiStatus,
+    }
+  })
+}
+/** Reads the explicit N-6 first-day correction form without saving; reports which contract terms remain editable. */
+export async function inspectFirstDayCorrectionMode(page: ActionPage, input: PersonKey & { contract: string; originalStart: string; asOf?: string }, opts: ActionOptions = {}) {
+  return action(page, 'inspectFirstDayCorrectionMode', opts, async () => {
+    await enter(page, input, opts)
+    if (input.asOf) await page.getByTestId('e3-as-of').fill(input.asOf)
+    await page.getByTestId('e3-amend').and(page.locator('[data-row-key="' + input.contract + '"]')).click()
+    const form = page.getByTestId('dialog-amend-contract')
+    await form.waitFor({ state: 'visible' })
+    try {
+      const correction = form.getByTestId('e3-correct-rate-from-start')
+      await correction.setChecked(true)
+      const visible = async (testId: string) => {
+        const control = form.getByTestId(testId)
+        return await control.count() > 0 && await control.isVisible().catch(() => false)
+      }
+      const effectiveFrom = await form.getByTestId('e3-amend-effective-from').inputValue()
+      const dialogText = (await form.innerText()).replace(/\s+/g, ' ').trim()
+      return {
+        person: input.person,
+        contract: input.contract,
+        originalStart: input.originalStart,
+        correctionChecked: await correction.isChecked(),
+        effectiveFrom,
+        payRateVisible: await visible('e3-amend-pay-rate'),
+        workPackageVisible: await visible('e3-amend-work-package'),
+        gradeVisible: await visible('e3-amend-grade'),
+        modeText: dialogText,
+      }
+    } finally {
+      const cancel = form.getByRole('button', { name: 'إلغاء', exact: true }).or(form.getByTestId('dialog-cancel')).last()
+      if (await form.isVisible().catch(() => false) && await cancel.count()) {
+        await cancel.click()
+        await form.waitFor({ state: 'hidden' })
+      }
     }
   })
 }

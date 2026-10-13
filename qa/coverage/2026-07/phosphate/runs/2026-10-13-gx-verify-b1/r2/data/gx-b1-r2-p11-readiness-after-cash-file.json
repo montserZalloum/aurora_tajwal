@@ -1,0 +1,20 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "period": "2026-07",
+  "scope": "Phosphate July department resolved through the first P-2 selected period",
+  "actor": "QA-GX-QB1-PAYROLL",
+  "actionUsed": "p11.readReadiness",
+  "readiness": {
+    "status": "مفتوح",
+    "paymentRun": "أحدث نسخة دفع مجمّدة — التسوية والصرف يسبقان إقفال الشهر\n§2.17",
+    "workflow": "اكتملت خطوات الصرف — يمكن إقفال الشهر\nالترتيب: P-2 تجميد النسخة النهائية ← P-12 التسوية ← P-10 ملفات الصرف ← P-11 إقفال الشهر.",
+    "proposeEnabled": true,
+    "approveEnabled": true,
+    "blockerCount": 0,
+    "blockerKinds": [],
+    "approvalBlockerCount": 0,
+    "approvalBlockerStates": {},
+    "noChainSummaryPresent": false
+  },
+  "capturedAt": "2026-10-13T18:08:02.806Z"
+}

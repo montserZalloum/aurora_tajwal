@@ -1,0 +1,29 @@
+{
+  "database": "tajwal_qa_jpmc_202607",
+  "actor": "U-140/project manager",
+  "outcomes": [
+    {
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "period": "2026-07",
+      "target": {
+        "jobNumber": "90002",
+        "date": "2026-07-01"
+      },
+      "result": "not-offered",
+      "recordId": "01M4R6FRH24HCZKR33E7GJTM0V"
+    },
+    {
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "period": "2026-07",
+      "target": {
+        "jobNumber": "90001",
+        "date": "2026-07-01"
+      },
+      "result": "not-offered",
+      "recordId": "01M4R6FPA3XECKSN8BFA8ABXNF"
+    }
+  ],
+  "targetSqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-jpmc/qa/coverage/2026-07/jpmc-shadeeh/runs/2026-10-12-run-01/sql/1791816197400-stage1-jpmc-t1-classification-targets.txt"
+}

@@ -1,0 +1,1 @@
+{"actions" : ["create","approve","update","approve","void"], "events" : 5, "every_event_has_actor" : true, "every_event_has_after" : true, "every_event_has_reason" : true, "distinct_actors" : 2}

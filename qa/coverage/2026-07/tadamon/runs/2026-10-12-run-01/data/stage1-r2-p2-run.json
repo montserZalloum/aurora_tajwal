@@ -1,0 +1,67 @@
+{
+  "database": "tajwal_qa_tadamon_202607_r2",
+  "actor": "U-104/payroll_accountant",
+  "site": "تضامن",
+  "department": "تضامن",
+  "department_id": "01M4QCH35EEMAPAMGME3Q74TCG",
+  "period": "2026-07",
+  "stage": "audit",
+  "prior_run": {
+    "id": "01M4QRMN4MYQPWMZ4RHWBJ6BRW",
+    "version_kind": "audit",
+    "sequence": 1,
+    "status": "halted",
+    "computed_at": "2026-10-12T09:55:57.675823+00:00"
+  },
+  "action_result": {
+    "id": "01M4QVA3HPKPEMS236GM2RNEMD",
+    "status": "مكتمل",
+    "halts": [],
+    "response": {
+      "run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+      "job_id": "01M4QVA3HPKPEMS236GM2RNEMD"
+    }
+  },
+  "action_error": null,
+  "id": "01M4QVA3HPKPEMS236GM2RNEMD",
+  "sequence": 2,
+  "status": "مكتمل",
+  "halts": [],
+  "response": {
+    "run_id": "01M4QVA3HPKPEMS236GM2RNEMD",
+    "job_id": "01M4QVA3HPKPEMS236GM2RNEMD"
+  },
+  "persisted_runs": [
+    {
+      "id": "01M4QVA3HPKPEMS236GM2RNEMD",
+      "version_kind": "audit",
+      "sequence": 2,
+      "status": "completed",
+      "computed_at": "2026-10-12T10:42:37.757198+00:00"
+    }
+  ],
+  "history": [
+    {
+      "id": "01M4QRMN4MYQPWMZ4RHWBJ6BRW",
+      "version_kind": "audit",
+      "sequence": 1,
+      "status": "halted",
+      "computed_at": "2026-10-12T09:55:57.675823+00:00"
+    },
+    {
+      "id": "01M4QVA3HPKPEMS236GM2RNEMD",
+      "version_kind": "audit",
+      "sequence": 2,
+      "status": "completed",
+      "computed_at": "2026-10-12T10:42:37.757198+00:00"
+    }
+  ],
+  "recompute_run": {
+    "id": "01M4QVA3HPKPEMS236GM2RNEMD",
+    "version_kind": "audit",
+    "sequence": 2,
+    "status": "completed",
+    "computed_at": "2026-10-12T10:42:37.757198+00:00"
+  },
+  "close_or_payment_actions": 0
+}

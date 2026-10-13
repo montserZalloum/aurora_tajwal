@@ -1,0 +1,13 @@
+{
+  "database": "tajwal_qa_tadamon_202607_snap_imported",
+  "apiSessions": [
+    {
+      "database": "tajwal_qa_tadamon_202607_snap_imported",
+      "application": "qa-tadamon-api",
+      "state": "idle"
+    }
+  ],
+  "actor": "U-152",
+  "apiPort": 3570,
+  "appPort": 4743
+}

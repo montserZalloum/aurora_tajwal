@@ -1,0 +1,5 @@
+{
+  "database": "tajwal_qa_tadamon_202607",
+  "check": "SELECT current_database() through apiPool()",
+  "apiPort": 3570
+}

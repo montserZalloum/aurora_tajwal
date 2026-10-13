@@ -1,0 +1,423 @@
+{
+  "database": "tajwal_qa_cemo_202607",
+  "actor": "U-121 / site supervisor / field preparer",
+  "scope": {
+    "site": "سمنترا — الأقسام الأخرى",
+    "department": "الراجحي-اقسام"
+  },
+  "outcomes": [
+    {
+      "date": "2026-07-01",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-02",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-03",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-04",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-05",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-06",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-07",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-08",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-09",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-10",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-11",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-12",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-13",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-14",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-15",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-16",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-17",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-18",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-19",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-20",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-21",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-22",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-23",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-24",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-25",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-26",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-27",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-28",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-29",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-30",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-31",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    }
+  ],
+  "uiPasses": 31,
+  "uiBlocked": 0,
+  "uiFailures": 0,
+  "readback": {
+    "database": "tajwal_qa_cemo_202607",
+    "count": 31,
+    "sheets": [
+      {
+        "date": "2026-07-01",
+        "id": "01M4TF07E0328BPWPFXEWY8XQM",
+        "status": "open",
+        "attendanceRecords": 16
+      },
+      {
+        "date": "2026-07-02",
+        "id": "01M4TF08YFA2231FB66GJJWXE5",
+        "status": "open",
+        "attendanceRecords": 13
+      },
+      {
+        "date": "2026-07-03",
+        "id": "01M4TEXMD4ATW840GHPQCX2VFG",
+        "status": "open",
+        "attendanceRecords": 6
+      },
+      {
+        "date": "2026-07-04",
+        "id": "01M4TF0BSJQ1EYG4M0KT1CY4B6",
+        "status": "open",
+        "attendanceRecords": 11
+      },
+      {
+        "date": "2026-07-05",
+        "id": "01M4TF0D6X2WVQMCJ0S4S5Y60Q",
+        "status": "open",
+        "attendanceRecords": 13
+      },
+      {
+        "date": "2026-07-06",
+        "id": "01M4TF0EMA5TQPZTHJS0DE1BH6",
+        "status": "open",
+        "attendanceRecords": 13
+      },
+      {
+        "date": "2026-07-07",
+        "id": "01M4TF0G2ADB10TQTRVHV85YGT",
+        "status": "open",
+        "attendanceRecords": 11
+      },
+      {
+        "date": "2026-07-08",
+        "id": "01M4TF0HE75N565VEBFRWE6N99",
+        "status": "open",
+        "attendanceRecords": 11
+      },
+      {
+        "date": "2026-07-09",
+        "id": "01M4TF0JVWPRYM182PZPQS320W",
+        "status": "open",
+        "attendanceRecords": 10
+      },
+      {
+        "date": "2026-07-10",
+        "id": "01M4TEXQ0N1A7H0HMJMR33C7Y7",
+        "status": "open",
+        "attendanceRecords": 6
+      },
+      {
+        "date": "2026-07-11",
+        "id": "01M4TF0NMAMJH1KAKERGZZ5S3R",
+        "status": "open",
+        "attendanceRecords": 11
+      },
+      {
+        "date": "2026-07-12",
+        "id": "01M4TF0Q0ZCXX4675X4HPG1WQ3",
+        "status": "open",
+        "attendanceRecords": 10
+      },
+      {
+        "date": "2026-07-13",
+        "id": "01M4TF0R7Z4KRJQ3B1ST136QQA",
+        "status": "open",
+        "attendanceRecords": 11
+      },
+      {
+        "date": "2026-07-14",
+        "id": "01M4TF0SPZYTYTG5A3QRTNYM1S",
+        "status": "open",
+        "attendanceRecords": 11
+      },
+      {
+        "date": "2026-07-15",
+        "id": "01M4TF0V45Z9J6V2N6YQNCC8WC",
+        "status": "open",
+        "attendanceRecords": 11
+      },
+      {
+        "date": "2026-07-16",
+        "id": "01M4TF0WHEDTNAGTAJSC95GZWH",
+        "status": "open",
+        "attendanceRecords": 11
+      },
+      {
+        "date": "2026-07-17",
+        "id": "01M4TEXSGKH2CXFV7823PT4J22",
+        "status": "open",
+        "attendanceRecords": 7
+      },
+      {
+        "date": "2026-07-18",
+        "id": "01M4TF0ZBHZZ2E4XS8XVWDR4DF",
+        "status": "open",
+        "attendanceRecords": 10
+      },
+      {
+        "date": "2026-07-19",
+        "id": "01M4TF10KX00002EMBX5GRAMBK",
+        "status": "open",
+        "attendanceRecords": 11
+      },
+      {
+        "date": "2026-07-20",
+        "id": "01M4TF123G3SNR4Z154B9CE2ZE",
+        "status": "open",
+        "attendanceRecords": 10
+      },
+      {
+        "date": "2026-07-21",
+        "id": "01M4TF13GRS93A1Y6P5GZXSAMH",
+        "status": "open",
+        "attendanceRecords": 10
+      },
+      {
+        "date": "2026-07-22",
+        "id": "01M4TF14Y6R3FS0ME0Z7RY19NK",
+        "status": "open",
+        "attendanceRecords": 10
+      },
+      {
+        "date": "2026-07-23",
+        "id": "01M4TF16CDCYRKP1QRRCJFHNVJ",
+        "status": "open",
+        "attendanceRecords": 12
+      },
+      {
+        "date": "2026-07-24",
+        "id": "01M4TEXW00DQNEEY5EEPGYBGF5",
+        "status": "open",
+        "attendanceRecords": 8
+      },
+      {
+        "date": "2026-07-25",
+        "id": "01M4TF196Q3H0T5TFB8BGD0G3H",
+        "status": "open",
+        "attendanceRecords": 11
+      },
+      {
+        "date": "2026-07-26",
+        "id": "01M4TF1AKCXJ321PPD65S5H8HC",
+        "status": "open",
+        "attendanceRecords": 11
+      },
+      {
+        "date": "2026-07-27",
+        "id": "01M4TF1C08TX834Q89ZNXZRE27",
+        "status": "open",
+        "attendanceRecords": 12
+      },
+      {
+        "date": "2026-07-28",
+        "id": "01M4TF1DDJ332ZWVA6F3PE6B5W",
+        "status": "open",
+        "attendanceRecords": 10
+      },
+      {
+        "date": "2026-07-29",
+        "id": "01M4TF1ETK9R21E3MHNP9G74BX",
+        "status": "open",
+        "attendanceRecords": 10
+      },
+      {
+        "date": "2026-07-30",
+        "id": "01M4TF1G617DEZ297RERSCB2CX",
+        "status": "open",
+        "attendanceRecords": 11
+      },
+      {
+        "date": "2026-07-31",
+        "id": "01M4TEXYFHJZCYR999GA896NVH",
+        "status": "open",
+        "attendanceRecords": 7
+      }
+    ]
+  },
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-cemo/qa/coverage/2026-07/cementra-other/runs/2026-10-13-run-01/sql/1791889558126-stage3-cemo-t2-daily-sheet-preparation-readback.txt"
+}

@@ -1,0 +1,16 @@
+{
+  "buildCommit": "1edb58dafa29bcbbebea9e5001f1f5ffb290e24b",
+  "database": "tajwal_qa_amco_202607",
+  "actorRole": "HR",
+  "token": "e4-map-raw-badge",
+  "status": "PASS",
+  "result": {
+    "alias": "A01",
+    "rawBadge": "AMCO-A01",
+    "punchCount": 60,
+    "jobNumber": "90000",
+    "mappedPersonId": "01M4N8494T4AS9GJSGQ0A7CAWZ",
+    "exactBadgeTarget": true,
+    "exactJobNumber": true
+  }
+}

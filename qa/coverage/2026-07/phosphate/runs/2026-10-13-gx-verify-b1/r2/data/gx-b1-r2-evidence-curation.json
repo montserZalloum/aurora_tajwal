@@ -1,0 +1,106 @@
+{
+  "selectedScreenshots": [
+    {
+      "path": "screenshots/gx-b1-r2-p4-e20-pending-no-effect.png",
+      "bytes": 171769
+    },
+    {
+      "path": "screenshots/gx-b1-r2-p4-e20-edit-retains-minus102.png",
+      "bytes": 171008
+    },
+    {
+      "path": "screenshots/gx-b1-r2-p4-e20-cancelled-zero-effect.png",
+      "bytes": 171975
+    },
+    {
+      "path": "screenshots/gx-b1-r2-p7-stale-slip-create-refusal-after.png",
+      "bytes": 194068
+    },
+    {
+      "path": "screenshots/gx-b1-r2-g6-pending-freeze-refusal.png",
+      "bytes": 144892
+    },
+    {
+      "path": "screenshots/gx-b1-p12-settlement-e40.png",
+      "bytes": 164080
+    },
+    {
+      "path": "screenshots/gx-b1-r2-p12-zero-assembly-e27.png",
+      "bytes": 165690
+    },
+    {
+      "path": "screenshots/gx-b1-r2-g34-bank-missing-iban-refusal.png",
+      "bytes": 4793
+    },
+    {
+      "path": "screenshots/gx-b1-r2-p10-cash-file-generated.png",
+      "bytes": 40063
+    },
+    {
+      "path": "screenshots/gx-b1-r2-p11-period-closed.png",
+      "bytes": 879
+    },
+    {
+      "path": "screenshots/gx-b1-r2-p7-postclose-ui-create.png",
+      "bytes": 206849
+    },
+    {
+      "path": "screenshots/p2-existing-run-summary-after.png",
+      "bytes": 155501
+    }
+  ],
+  "selectedSqlReadbacks": [
+    "1791909015428-gx-b1-first-p2-all-cohort-slips-and-lines.txt",
+    "1791910130541-gx-b1-r2-a6-derived-category-readback.txt",
+    "1791910453103-gx-b1-r2-checker-scope-readback.txt",
+    "1791910591948-gx-b1-r2-p7-current-state.txt",
+    "1791910780086-gx-b1-r2-p7-complete-lifecycle-audit.txt",
+    "1791910983101-gx-b1-r2-checker-scope-readback.txt",
+    "1791911419952-gx-b1-r2-g20-audit-recompute-run-slips-adjustmen.txt",
+    "1791911421165-gx-b1-r2-g20-post-audit-run-slips-adjustments-ad.txt",
+    "1791911422399-gx-b1-r2-g20-payment-run-slips-adjustments-advan.txt",
+    "1791911423626-gx-b1-r2-g20-payment-recompute-run-slips-adjustm.txt",
+    "1791911754072-gx-b1-r2-g27-concurrency-readback.txt",
+    "1791912479539-gx-b1-r2-g27-serial-payment-readback.txt",
+    "1791912503214-p7-edit-smoke-audit.txt",
+    "1791912786145-gx-b1-r2-g6-pending-freeze-readback.txt",
+    "1791912839350-gx-b1-r2-g6-positive-restore-readback.txt",
+    "1791912910918-gx-b1-r2-g6-final-positive-readback.txt",
+    "1791912941821-gx-b1-r2-g6-successful-freeze-readback.txt",
+    "1791913077540-p12-e40-settlement-readback.txt",
+    "1791913373280-gx-b1-r2-p12-final-readback.txt",
+    "1791913431789-gx-b1-r2-p12-final-readback.txt",
+    "1791913472605-gx-b1-r2-p12-final-readback.txt",
+    "1791913678367-gx-b1-r2-g34-bank-profile-after-refusal.txt",
+    "1791913772783-gx-b1-r2-g34-bank-profile-after-refusal.txt",
+    "1791914572024-gx-b1-r2-p10-cash-setup-preflight.txt",
+    "1791914596478-gx-b1-r2-p10-cash-setup-preflight.txt",
+    "1791914613123-gx-b1-r2-p10-generated-cash-file-readback.txt",
+    "1791914879811-gx-b1-r2-p11-department-label.txt",
+    "1791915090450-gx-b1-r2-p11-close-department-label.txt",
+    "1791915098601-gx-b1-r2-p11-closed-business-readback.txt",
+    "1791915204177-smoke-aliases.txt",
+    "1791915559691-gx-b1-r2-postclose-july-august-run-readback.txt",
+    "1791915636202-gx-b1-r2-p2-closed-july-no-new-run-readback.txt",
+    "1791915836559-gx-b1-r2-august-correction-and-july-preservation.txt",
+    "1791916277650-gx-b1-r2-reopen-department-label.txt",
+    "1791916277675-gx-b1-r2-u140-reopen-preflight.txt",
+    "1791916397189-gx-b1-r2-reopen-reason-options.txt",
+    "1791916519694-gx-b1-r2-reopen-reason-setup-preflight.txt",
+    "1791916536283-gx-b1-r2-reopen-reason-setup-readback.txt",
+    "1791916948464-gx-b1-r2-billing-scope-readback.txt",
+    "1791917208493-gx-b1-r2-p2-existing-run-summary-source.txt",
+    "1791917223184-gx-b1-r2-p2-existing-run-summary-source.txt",
+    "1791917515399-gx-b1-r2-p2-existing-run-summary-source.txt",
+    "1791919330364-gx-b1-r2-p2-existing-run-summary-source.txt"
+  ],
+  "privacy": "Parent visually reviewed selected screenshots. They contain synthetic E aliases, test job numbers, pseudonymous QA-role labels or aggregate-only/native masks/crops; identity-bearing U-104/U-133/U-140 full-page screenshots remain private/ignored. JSON/SQL key scan has no authentication/national-ID/SS-number/personal-name values. Opaque record IDs identify tested business outcomes.",
+  "tracePolicy": "No trace ZIP committed; originals remain private/local. Full traces restricted to suspected defects/high-risk verification.",
+  "oneOffSelectorExceptions": "Run-local direct DOM reads locate evidence regions/refusal text or assert captured state; business navigation/dialog/API waits live in the shared library. Run-local source calculators/readback/snapshot/runtime scripts are one-time fixture audits, not duplicate UI flows.",
+  "rawJourneyLogs": "Private logs/action-journey-log.md and logs/final-recapture-action-log.md; committed journey-log.md has nine business-case rows.",
+  "evidenceLimits": [
+    "Initial maker403 is assertion-backed; raw response body was not persisted.",
+    "G33 explicit source-basis warning/refusal was not demonstrated.",
+    "R2 bank UI refusal is generic; specific field paths are API evidence."
+  ]
+}

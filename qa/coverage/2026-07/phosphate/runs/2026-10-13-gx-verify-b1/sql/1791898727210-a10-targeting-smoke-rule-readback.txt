@@ -1,0 +1,1 @@
+{"id" : "01M4TQRTKT4V1RF52VK4GQ9C3X", "targeting" : {"all": [{"op": "eq", "attr": "site", "value": "01M4KNA4WYMXDANX13CJ1AN29N"}, {"op": "eq", "attr": "attendance_type", "value": "شهري"}]}, "parameters" : {"enabled": true, "multiplier": "1.2345"}, "notes" : "QB1 A10 target-array smoke 1791898692111"}

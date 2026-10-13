@@ -1,0 +1,286 @@
+{
+  "client": "jpmc-shadeeh",
+  "period": "2026-07",
+  "rules": [
+    {
+      "rule_id": "WB-01",
+      "rule": "Aliases J01–J27 follow non-empty SALARY rows 28–54 in row order.",
+      "source": [
+        "SALARY!B28:B54"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "WB-02",
+      "rule": "Required hours are the sum of the selected July pattern row; patterns are M=26/208, K=31/248, M1=22/176, and M2–M5=27/216 at 8 hours per rostered day.",
+      "source": [
+        "SALARY!B4:AJ10",
+        "SALARY!E28:E54",
+        "SALARY!AL28:AL54"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-03",
+      "rule": "The live salary grid F:AJ is retained separately from الدوام daily hours and classifications, with both cell sources.",
+      "source": [
+        "SALARY!F28:AJ54",
+        "الدوام!D2:AH28",
+        "الدوام!AK2:FK28"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-04",
+      "rule": "The attendance type is the SALARY AU value: شهري or يوميات.",
+      "source": [
+        "SALARY!AU28:AU54"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-05",
+      "rule": "The workbook monthly basic formula prices AM plus manual Friday/rest-ratio hours AP at salary/(8×SALARY!A3); daily wage basic is AM/8×14, except the manually overridden AV31 formula.",
+      "source": [
+        "SALARY!AV28:AV54",
+        "SALARY!A3"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-06",
+      "rule": "The workbook prices monthly OT at salary/(8×A3)×1.25 and daily-wage OT at 1 JOD per AN hour; missing AN formulas/cells and their effects are reported as source inconsistencies.",
+      "source": [
+        "SALARY!AN28:AN54",
+        "SALARY!AW28:AW54"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-07",
+      "rule": "The workbook prices monthly rest-day work at salary/(8×A3)×1.5 and daily-wage rest work at 1 JOD per AQ hour; public-holiday pay is AO×salary/(8×A3)×1.5.",
+      "source": [
+        "SALARY!AO28:AY54"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-08",
+      "rule": "The workbook general allowance is prorated by positive basic-classification days divided by the pattern workday count; personal allowance BB is a manual input and BD sums BA:BC.",
+      "source": [
+        "SALARY!BA28:BD54",
+        "الدوام!AK2:BO28",
+        "SALARY!B4:C10"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-09",
+      "rule": "Sick hours BF sum Sick!C by employee name; sick pay BG and annual pay BI use salary/3 over 8×31 hours, except SALARY row 32 uses 8×30 for BI.",
+      "source": [
+        "SALARY!BF28:BI54",
+        "Sick!B2:C10",
+        "SALARY!A3"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-10",
+      "rule": "Gross BJ sums AV+AZ+BD+BE+BG+BI; SS BK uses 7.5% of C only when COUNT(F:AJ)>16; missing formulas and manual overrides remain source evidence.",
+      "source": [
+        "SALARY!BJ28:BK54",
+        "SALARY!F28:AJ54"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-11",
+      "rule": "Current advance BL is a VLOOKUP of employee number BY into سلف!A:C; BM old advance, BN other deduction, and BB are manual entries; BO sums the deductions and BP is net.",
+      "source": [
+        "SALARY!BL28:BP54",
+        "SALARY!BY28:BY54",
+        "سلف!A2:D165"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-12",
+      "rule": "BU is TRUNC(BP,2), toward zero; bank, Swift and IBAN fields are excluded from output.",
+      "source": [
+        "SALARY!BU28:BV54",
+        "SALARY!BR28:BS54"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-13",
+      "rule": "Roster!C contains raw location labels الأبيض and الشيدية; normalizing these to JPMC and Shadeeh is a setup convention, not a workbook label. Some people have two rows/sites and five SALARY people have no roster row.",
+      "source": [
+        "Roster!B3:D30"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "WB-14",
+      "rule": "The live Friday sheet uses manual F1–F6 slots AN:AS, their sum AT, total/rest-ratio value AU and an Eid lump AV; SALARY AP links to Friday AU.",
+      "source": [
+        "Friday!AN27:AW53",
+        "SALARY!AP28:AP54"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-15",
+      "rule": "Sheet1 and Sheet1 (2) are stale pasted copies; they are audited for divergence but are not used as the live source.",
+      "source": [
+        "Sheet1",
+        "Sheet1 (2)",
+        "SALARY!F28:BU54"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-16",
+      "rule": "The workbook BK formula-presence audit finds 12 missing formula cells (rows 34, 37, 39–41, 43, 45–46, 49–52) and one manual value BK54=45; the cell-level verification report says 12 deletions, despite the corpus unit overview comment saying nine.",
+      "source": [
+        "SALARY!BK34",
+        "SALARY!BK37",
+        "SALARY!BK39:BK41",
+        "SALARY!BK43",
+        "SALARY!BK45:BK46",
+        "SALARY!BK49:BK52",
+        "SALARY!BK54",
+        "verification-scripts/07/jpmc-shadeeh/JPMC & Shadeeh Salary_7_2026 — تقرير التحقق.txt §3",
+        "tools/corpus/units/07-jpmc-shadeeh.py:451"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WR-01",
+      "rule": "Classification follows BR-1: basic=min(actual,roster), OT is workday excess, rest-day work is actual hours on an unrostered day, and PH work is classified separately.",
+      "source": [
+        "docs/requirements.md BR-1",
+        "tools/corpus/units/07-jpmc-shadeeh.py"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-02",
+      "rule": "Monthly overtime uses the same basic hourly denominator multiplied by 1.25 when authorized; JPMC daily-wage fixed-site basic is 14 JOD per 8 hours and OT is flat 1 JOD/hour.",
+      "source": [
+        "docs/requirements.md BR-3",
+        "docs/requirements.md FR-ATT-6",
+        "docs/PRD.md §4.6",
+        "tools/corpus/units/07-jpmc-shadeeh.py"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-03",
+      "rule": "Paid weekly rest is monthly-only and is derived as (8×calendar days−roster hours)×completion ratio; default ratio is weighted weekly worked roster days / available roster days in Saturday–Thursday weeks, with zero minimum qualifying days.",
+      "source": [
+        "docs/requirements.md BR-6/BR-6a",
+        "docs/PRD.md §9.1",
+        "tools/corpus/units/07-jpmc-shadeeh.py"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-04",
+      "rule": "Monthly rest-day work uses the configured 1.5 multiplier; daily-wage rest work is flat 1 JOD per hour. No July PH hours are present in the workbook.",
+      "source": [
+        "docs/requirements.md BR-2",
+        "tools/corpus/units/07-jpmc-shadeeh.py",
+        "SALARY!AO28:AO54",
+        "الدوام!EF2:FK28"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-05",
+      "rule": "Allowance is general allowance×(days with basic>0/pattern days); personal allowance is not prorated.",
+      "source": [
+        "docs/requirements.md BR-11"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-06",
+      "rule": "SS default enrollment is monthly regardless of worked days and daily-wage at 16 or more attendance days; the registered SS wage and enrollment must come from the client; 7.5% employee contribution is a default subject to override.",
+      "source": [
+        "docs/requirements.md BR-9/BR-9a/BR-9d",
+        "qa/coverage/GAPS.md G-50"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-07",
+      "rule": "Leave pay is roster hours on the approved leave day×basic hourly rate×leave tier; July workbook annual hours are recorded, but leave balance, approval and tier are not supplied.",
+      "source": [
+        "docs/requirements.md BR-10a/BR-10b"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-08",
+      "rule": "Only posted advance repayments reduce the balance; future scheduled installments do not.",
+      "source": [
+        "docs/requirements.md BR-12",
+        "docs/phases/DECISIONS.md PD-402"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-09",
+      "rule": "Bank net is truncated toward zero to two decimals, not rounded.",
+      "source": [
+        "docs/requirements.md BR-13"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-10",
+      "rule": "Income tax is out of scope under the current ruling; no tax line is expected.",
+      "source": [
+        "qa/coverage/GAPS.md G-28"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WR-11",
+      "rule": "No overtime premium is paid without per-contract overtime authorization; the default configuration is eligible.",
+      "source": [
+        "docs/requirements.md FR-ATT-6",
+        "docs/requirements.md BR-21"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "CAL-01",
+      "rule": "No Jordanian public holiday falls in July 2026; no person-day receives a PH marker or PH hours in the source workbook.",
+      "source": [
+        "SALARY!F28:AJ54",
+        "الدوام!EF2:FK28",
+        "https://www.exchange.jo/ar/nbdht-n-albwrst/mn-nhn/alutl-alrsmyt",
+        "https://exchange.jo/en/Corporate-Profile/About-Us/Official-Holiday"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "SYN-01",
+      "rule": "Synthetic punches use one continuous In/Out pair for each positive-hour day and no punches for zero-hour days; times are aligned to the shift table in punches/README.md.",
+      "source": [
+        "qa/coverage/tools/README.md synthetic punch rules 2–5"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "READER-01",
+      "rule": "Each formula in the mapped SALARY employee rows is independently recomputed from workbook inputs and compared with its cached value.",
+      "source": [
+        "formula cells in SALARY employee rows"
+      ],
+      "flag": "derived"
+    }
+  ]
+}

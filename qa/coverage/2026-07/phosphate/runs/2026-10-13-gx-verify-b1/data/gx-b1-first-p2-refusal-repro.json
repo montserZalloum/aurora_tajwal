@@ -1,0 +1,78 @@
+{
+  "database": "tajwal_qa_gx_b1",
+  "actor": "U-104/payroll_accountant",
+  "case": "P-2 first July audit after completed activation refresh",
+  "period": "2026-07",
+  "stage": "audit",
+  "role": "U-104/payroll_accountant",
+  "expected": "P-2 can price July using the latest approved client-final attendance/classification values while applying the active effective payroll matrix; PD-702 says payroll continues to read approved values.",
+  "actual": "P-2 refused before creating a run because all 160 July classification coverage records were considered stale after the effective system rule-set version advanced from 1 to 2.",
+  "downstreamImpact": "Blocks July P-2 and dependent payroll-sourced adjustment/recompute, advance recovery, freeze/settlement, close, and post-payroll billing proof. Billing can start independently; the separate July billing probe completed an empty run and its scope is under review.",
+  "severity": "high",
+  "ownerRulings": [
+    "docs/phases/DECISIONS.md:967 (PD-701: no post-final correction or return path)",
+    "docs/phases/DECISIONS.md:968 (PD-702: preserve client-final classification; payroll continues to read approved values)"
+  ],
+  "rootCauseReadback": "All 160 July classification coverage records are client-final, with stored system rule-set version 1 and effective version 2; classifier version is 2 in both stored and current data. The completed activation refresh processed 0 rows and recorded client_final_skipped=160. Coverage freshness still treats the ruleset mismatch as stale.",
+  "readiness": {
+    "a12PostActivation": {
+      "reportLoaded": false,
+      "rowCount": 0,
+      "rows": []
+    },
+    "p1JulyDashboardRows": [
+      {
+        "dept": "الفوسفاتالفوسفات — الشيدية",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "1",
+        "blocking": "تصنيف الشهر غير مكتمل1محاسب رواتب2026-07 · الفوسفات",
+        "alert": "69ي"
+      }
+    ],
+    "p2SelectedPeriod": {
+      "month": "2026-07",
+      "scope": "01M4KNA61R4N7B0VN7WQBJ37ZX",
+      "value": "01M4KNA61R4N7B0VN7WQBJ37ZX|2026-07"
+    },
+    "p2BlockersBeforeRun": []
+  },
+  "result": {
+    "outcome": "refused-before-run-creation",
+    "httpStatus": 409,
+    "code": "ClassificationIncomplete",
+    "messageEn": "payroll run start refused because classification coverage is incomplete: unassessed work days must be recorded or resolved by an absence policy",
+    "traceId": "01M4TT1EC8MDH4NVRFV6AW2346",
+    "details": {
+      "missing": 0,
+      "stale": 160,
+      "halted": 0,
+      "unassessedDays": 0,
+      "totalGaps": 160,
+      "firstGapDate": "2026-07-01",
+      "firstGapKind": "stale"
+    },
+    "runCreated": false
+  },
+  "class": "product",
+  "evidence": {
+    "eventTraceCompactRetainedLocallyNotForCommit": "traces/qb1-p2-july-first-audit-refusal-events.zip",
+    "fullTraceRetainedLocallyNotForCommit": "traces/qb1-p2-july-first-audit-refusal-repro.zip",
+    "beforeScreenshotRetainedLocallyNotForCommit": "screenshots/qb1-p2-july-first-audit-refusal-repro-before.png",
+    "afterScreenshotRetainedLocallyNotForCommit": "screenshots/qb1-p2-july-first-audit-refusal-repro-after.png",
+    "classificationReadback": "data/gx-b1-classification-alias-root-cause.json",
+    "classificationSql": "sql/1791901598200-gx-b1-classification-alias-root-cause-readback.txt",
+    "maskedRefusalScreenshot": "screenshots/qb1-p2-july-classification-refusal-masked.png",
+    "maskedScreenshotMetadata": "data/gx-b1-p2-masked-refusal-screenshot.json",
+    "forensicCropNote": "New native Playwright viewport clip excludes the global account header and sidebar identity card; original traces/screenshots remain local and unaltered."
+  },
+  "actionsUsed": [
+    "a12.readCompleteness",
+    "p1.readCycleDashboard",
+    "p2.selectPeriod",
+    "p2.readBlockers",
+    "p2.runPayroll"
+  ],
+  "capturedAt": "2026-10-13T14:18:08.455Z"
+}

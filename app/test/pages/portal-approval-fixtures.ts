@@ -300,7 +300,7 @@ function requestValid(call: ApiCall): boolean {
 export function installPortalMock(
   kind: 'daily' | 'monthly',
   permissions = meExternal.permissions,
-  options: { batchStatus?: number; outOfScopeDepartmentId?: string } = {},
+  options: { batchStatus?: number; outOfScopeDepartmentId?: string; sheetOverrides?: Partial<ClientPortalSheet> } = {},
 ) {
   const calls: ApiCall[] = []
   const validationFailures: ApiCall[] = []
@@ -329,7 +329,11 @@ export function installPortalMock(
       status = 403
       response = { code: 'PermissionDenied', message_ar: 'ليست لديك صلاحية لهذا القسم', message_en: 'department is outside scope' }
     }
-    else if (method === 'GET' && route.pathname === `/api/portal/client/sheets/${kind}`) response = clientSheetResponseSchema.parse(clientSheetResponse(route.searchParams.get('with_receipt') === 'true'))
+    else if (method === 'GET' && route.pathname === `/api/portal/client/sheets/${kind}`) {
+      const served = clientSheetResponse(route.searchParams.get('with_receipt') === 'true')
+      response = clientSheetResponseSchema.parse({ ...served, sheets: served.sheets.map((sheet) => sheet.daily_sheet_id === PORTAL_IDS.internalSheet
+        ? { ...sheet, ...options.sheetOverrides } : sheet) })
+    }
     else if (method === 'GET' && route.pathname === `/api/approvals/daily_sheet/${PORTAL_IDS.sheet}/history`) response = historyResponseSchema.parse(historyResponse)
     else if (method === 'POST' && route.pathname === `/api/approvals/${PORTAL_IDS.clientStation}/act`) response = actResponse
     else if (method === 'POST' && route.pathname === `/api/approvals/${PORTAL_IDS.clientStation}/reject`) response = rejectResponse

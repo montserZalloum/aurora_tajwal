@@ -1,0 +1,34 @@
+{
+  "database": "tajwal_qa_gx_b1",
+  "actor": "U-104/payroll_accountant",
+  "actionsUsed": [
+    "p2.selectPeriod",
+    "p2.runPayroll"
+  ],
+  "result": {
+    "outcome": "refused-before-run-creation",
+    "status": 409,
+    "code": "ClassificationIncomplete",
+    "refusalMessageArabic": "لا يمكن بدء الرواتب قبل اكتمال تصنيف أيام الدوام: أيام دوام لم تُحسم بعد، سجّل الحضور أو احسم اليوم من سياسة الغياب"
+  },
+  "pageChecks": {
+    "refusalCalloutVisible": true,
+    "refusalCount160Visible": true,
+    "julySelected": true,
+    "auditSelected": true,
+    "zeroRunsVisible": true
+  },
+  "screenshot": "screenshots/qb1-p2-july-classification-refusal-masked.png",
+  "forensicCrop": {
+    "method": "native Playwright viewport screenshot clip",
+    "clip": {
+      "x": 0,
+      "y": 65,
+      "width": 1190,
+      "height": 720
+    },
+    "rationale": "Excludes the global account header and sidebar identity card while preserving the refusal callout, selected July period, and empty payroll-runs list.",
+    "originalsAltered": false
+  },
+  "capturedAt": "2026-10-13T14:42:05.263Z"
+}

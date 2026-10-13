@@ -1,0 +1,366 @@
+{
+  "currentCallerReview": {
+    "p3": [
+      "central smoke p3 case",
+      "smoke-p3-version-ids.ts",
+      "g20-recompute/readbacks",
+      "august-correction"
+    ],
+    "e2": [
+      "smoke-e2-hire-date-read.ts"
+    ],
+    "p2": [
+      "smoke-p2-existing-run-summary.ts"
+    ],
+    "p7": [
+      "smoke-p7-direct-probes.ts",
+      "smoke-p7-adjustment-action-state.ts",
+      "historical fail-closed p7-lifecycle provenance"
+    ]
+  },
+  "contextReview": {
+    "status": "found",
+    "symbol": {
+      "uid": "Function:tools/e2e/actions/p3.ts:readComparison",
+      "name": "readComparison",
+      "kind": "Function",
+      "filePath": "tools/e2e/actions/p3.ts",
+      "startLine": 29,
+      "endLine": 82
+    },
+    "epistemic": "exact",
+    "incoming": {},
+    "outgoing": {
+      "calls": [
+        {
+          "uid": "Class:tools/e2e/errors.ts:HarnessError",
+          "name": "HarnessError",
+          "filePath": "tools/e2e/errors.ts"
+        },
+        {
+          "uid": "Class:tools/e2e/errors.ts:ProductError",
+          "name": "ProductError",
+          "filePath": "tools/e2e/errors.ts"
+        },
+        {
+          "uid": "Function:packages/contracts/src/common.ts:dateString",
+          "name": "dateString",
+          "filePath": "packages/contracts/src/common.ts"
+        },
+        {
+          "uid": "Function:tools/e2e/actions/_ui.ts:onScreen",
+          "name": "onScreen",
+          "filePath": "tools/e2e/actions/_ui.ts"
+        },
+        {
+          "uid": "Function:tools/e2e/actions/_ui.ts:readTable",
+          "name": "readTable",
+          "filePath": "tools/e2e/actions/_ui.ts"
+        },
+        {
+          "uid": "Function:tools/e2e/actions/p3.ts:readComparison.fn@36:63.alreadyLoaded@42:6",
+          "name": "alreadyLoaded",
+          "filePath": "tools/e2e/actions/p3.ts"
+        },
+        {
+          "uid": "Function:tools/e2e/actions/p3.ts:versionOption",
+          "name": "versionOption",
+          "filePath": "tools/e2e/actions/p3.ts"
+        },
+        {
+          "uid": "Function:tools/e2e/actions/t8.ts:createAdjustment.run@54:12.json@73:4",
+          "name": "json",
+          "filePath": "tools/e2e/actions/t8.ts"
+        }
+      ],
+      "accesses": [
+        {
+          "uid": "Property:tools/e2e/actions/p3.ts:versionOption.label@24:45",
+          "name": "label",
+          "filePath": "tools/e2e/actions/p3.ts"
+        },
+        {
+          "uid": "Property:tools/e2e/actions/p3.ts:versionOption.label@24:45",
+          "name": "label",
+          "filePath": "tools/e2e/actions/p3.ts"
+        },
+        {
+          "uid": "Property:tools/e2e/actions/p3.ts:versionOption.picker@24:11",
+          "name": "picker",
+          "filePath": "tools/e2e/actions/p3.ts"
+        },
+        {
+          "uid": "Property:tools/e2e/actions/p3.ts:versionOption.picker@24:11",
+          "name": "picker",
+          "filePath": "tools/e2e/actions/p3.ts"
+        },
+        {
+          "uid": "Property:tools/e2e/actions/p3.ts:versionOption.picker@24:11",
+          "name": "picker",
+          "filePath": "tools/e2e/actions/p3.ts"
+        },
+        {
+          "uid": "Property:tools/e2e/actions/p3.ts:versionOption.picker@24:11",
+          "name": "picker",
+          "filePath": "tools/e2e/actions/p3.ts"
+        },
+        {
+          "uid": "Property:tools/e2e/actions/p3.ts:versionOption.value@24:19",
+          "name": "value",
+          "filePath": "tools/e2e/actions/p3.ts"
+        },
+        {
+          "uid": "Property:tools/e2e/actions/p3.ts:versionOption.value@24:19",
+          "name": "value",
+          "filePath": "tools/e2e/actions/p3.ts"
+        },
+        {
+          "uid": "Property:tools/e2e/actions/p3.ts:versionOption.value@24:19",
+          "name": "value",
+          "filePath": "tools/e2e/actions/p3.ts"
+        },
+        {
+          "uid": "Property:tools/e2e/actions/p3.ts:versionOption.value@24:19",
+          "name": "value",
+          "filePath": "tools/e2e/actions/p3.ts"
+        },
+        {
+          "uid": "Property:tools/e2e/actions/p3.ts:versionOption.value@24:19",
+          "name": "value",
+          "filePath": "tools/e2e/actions/p3.ts"
+        },
+        {
+          "uid": "Property:tools/e2e/actions/p3.ts:versionOption.value@24:19",
+          "name": "value",
+          "filePath": "tools/e2e/actions/p3.ts"
+        },
+        {
+          "uid": "Property:tools/e2e/actions/p3.ts:versionOption.value@24:19",
+          "name": "value",
+          "filePath": "tools/e2e/actions/p3.ts"
+        },
+        {
+          "uid": "Property:tools/e2e/actions/p3.ts:versionOption.value@24:19",
+          "name": "value",
+          "filePath": "tools/e2e/actions/p3.ts"
+        }
+      ],
+      "uses": [
+        {
+          "uid": "TypeAlias:tools/e2e/actions/p3.ts:VersionKey",
+          "name": "VersionKey",
+          "filePath": "tools/e2e/actions/p3.ts"
+        },
+        {
+          "uid": "TypeAlias:tools/e2e/actions/p3.ts:VersionKey",
+          "name": "VersionKey",
+          "filePath": "tools/e2e/actions/p3.ts"
+        }
+      ]
+    },
+    "processes": [],
+    "staleness": {
+      "status": "behind",
+      "commitsBehind": 62,
+      "hint": "\u26a0\ufe0f Index is 62 commits behind HEAD. Run analyze tool to update."
+    }
+  },
+  "analysis": {
+    "summary": {
+      "changed_count": 24,
+      "affected_count": 0,
+      "changed_files": 186,
+      "risk_level": "low"
+    },
+    "changed_symbols": [
+      {
+        "id": "Section:tools/e2e/ACTIONS.md:L1:`@tajwal/e2e/actions` \u2014 business actions per screen",
+        "name": "`@tajwal/e2e/actions` \u2014 business actions per screen",
+        "type": "Section",
+        "filePath": "tools/e2e/ACTIONS.md",
+        "change_type": "touched"
+      },
+      {
+        "id": "Section:tools/e2e/ACTIONS.md:L17:Catalogue",
+        "name": "Catalogue",
+        "type": "Section",
+        "filePath": "tools/e2e/ACTIONS.md",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/p3.ts:VersionKey.kind",
+        "name": "kind",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/p3.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/p3.ts:VersionKey.sequence",
+        "name": "sequence",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/p3.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "TypeAlias:tools/e2e/actions/p3.ts:VersionKey",
+        "name": "VersionKey",
+        "type": "TypeAlias",
+        "filePath": "tools/e2e/actions/p3.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/p3.ts:versionOption",
+        "name": "versionOption",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/p3.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/p3.ts:readComparison",
+        "name": "readComparison",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/p3.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/p3.ts:readComparison.captureDiff@30:2",
+        "name": "captureDiff",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/p3.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/p3.ts:readComparison.fn@36:63.totals@74:8",
+        "name": "totals",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/p3.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/p3.ts:readComparison.fn@36:63.rows@75:8",
+        "name": "rows",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/p3.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Const:tools/e2e/actions/smoke.ts:aliasSql",
+        "name": "aliasSql",
+        "type": "Const",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/smoke.ts:Person.id",
+        "name": "id",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/smoke.ts:Person.job",
+        "name": "job",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "TypeAlias:tools/e2e/actions/smoke.ts:Person",
+        "name": "Person",
+        "type": "TypeAlias",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Const:tools/e2e/actions/smoke.ts:C1",
+        "name": "C1",
+        "type": "Const",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/smoke.ts:fn@103:20.id@104:45",
+        "name": "id",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/smoke.ts:fn@103:20.job@104:36",
+        "name": "job",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Const:tools/e2e/actions/smoke.ts:department",
+        "name": "department",
+        "type": "Const",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Const:tools/e2e/actions/smoke.ts:site",
+        "name": "site",
+        "type": "Const",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Const:tools/e2e/actions/smoke.ts:browser",
+        "name": "browser",
+        "type": "Const",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Const:tools/e2e/actions/smoke.ts:context",
+        "name": "context",
+        "type": "Const",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Const:tools/e2e/actions/smoke.ts:page",
+        "name": "page",
+        "type": "Const",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Const:tools/e2e/actions/smoke.ts:cases",
+        "name": "cases",
+        "type": "Const",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/smoke.ts:cases.a1",
+        "name": "a1",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      }
+    ],
+    "affected_processes": []
+  },
+  "review": {
+    "scope": "all",
+    "worktree": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gx-qb1",
+    "indexRepo": "/Users/montaser/projects/corex-customers/tajwal",
+    "canonicalIndexCommitsBehind": 62,
+    "partial": false,
+    "truncated": false,
+    "warning": "LOW mapped result is not an all-clear: new actions/scripts are unindexed, and stale line mappings can include shifted unchanged symbols. UNKNOWN pre-edit lookups were confirmed by current text searches. Shared QA actions only; product code not edited.",
+    "validation": "Registered live smokes, exact-ID/action-state/payslip response probes and final TypeScript checks passed; confirmed product bugs remain reported.",
+    "mergeRisk": "Earlier integration merge analysis was HIGH: 148 mapped symbols/12 flows; incoming code and mapped flow contexts reviewed and warning retained.",
+    "finalStagedRecheck": {
+      "changed_count": 24,
+      "affected_count": 0,
+      "changed_files": 186,
+      "risk_level": "low",
+      "partial": false,
+      "truncated": false
+    }
+  }
+}

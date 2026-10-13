@@ -1,0 +1,60 @@
+{
+  "database": "tajwal_qa_amco_202607_r2b",
+  "period": "2026-07",
+  "source": "Read-only SQL from active rule/rule_set rows; income_tax template defaults from packages/contracts/src/rules/templates/income_tax.ts",
+  "active_income_tax_rules": [
+    {
+      "rule_id": "01M4NNPZ776JTZ6E3BS8RCX5XR",
+      "rule_set_id": "01M4NNPZ770WGQDCYQ8NDY693R",
+      "rule_set_name": "Tajwal — system rule set v1",
+      "rule_set_kind": "system",
+      "rule_set_status": "active",
+      "rule_set_version": 2,
+      "scope_level": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "method": "annualised_monthly",
+        "applies": true,
+        "enabled": true,
+        "brackets": [],
+        "bracket_source": "table"
+      }
+    },
+    {
+      "rule_id": "01M4NNPZAGJ3AGTWZT1EMNT0ET",
+      "rule_set_id": "01M4NNPZ770WGQDCYQ8NDY693R",
+      "rule_set_name": "Tajwal — system rule set v1",
+      "rule_set_kind": "system",
+      "rule_set_status": "active",
+      "rule_set_version": 2,
+      "scope_level": 3,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4N7WK7ZQV1ZYK53F05RJKHW"
+          }
+        ]
+      },
+      "parameters": {
+        "method": "annualised_monthly",
+        "applies": true,
+        "enabled": true,
+        "brackets": [],
+        "bracket_source": "table"
+      }
+    }
+  ],
+  "template_applies_default": true,
+  "effective_applies": true,
+  "result": "Active income_tax rule is enabled unless parameters.applies is explicitly false."
+}

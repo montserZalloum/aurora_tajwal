@@ -1,0 +1,11 @@
+{
+  "database": "tajwal_qa_tadamon_202607_snap_imported",
+  "actor": "U-133/HR",
+  "token": "e4-map-scope",
+  "status": "PASS",
+  "mutated": false,
+  "openSightingCount": 35,
+  "siteScopeDefault": true,
+  "deviceScopeOption": "هذا الجهاز فقط (استثناء)",
+  "deviceScopeExplicit": true
+}

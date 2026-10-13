@@ -22,6 +22,29 @@ afterEach(() => {
 })
 
 describe('C-2 client approval by sheet', () => {
+  it.each([
+    { state: 'completed', atClient: false, label: 'مكتمل' },
+    { state: 'returned', atClient: false, label: 'معاد إلى محطة سابقة' },
+    { state: 'returned', atClient: true, label: 'معاد إلى ممثل العميل' },
+    { state: 'no_chain', atClient: false, label: 'لا يوجد مسار اعتماد' },
+    { state: 'unsigned', atClient: false, label: 'لم يصل بعد' },
+    { state: 'at_station', atClient: false, label: 'بانتظار محطة أخرى' },
+    { state: 'at_station', atClient: true, label: 'ممثل العميل' },
+  ] as const)('uses truthful station copy for $state (at client: $atClient)', async ({ state, atClient, label }) => {
+    installPortalMock('monthly', undefined, { sheetOverrides: {
+      state, at_client_station: atClient, action_station_id: atClient ? PORTAL_IDS.clientStation : null,
+    } })
+    mount()
+
+    const sheets = await screen.findAllByTestId('c2-sheet')
+    const sheet = sheets.find((card) => card.getAttribute('data-row-key') === PORTAL_IDS.internalSheet)!
+    expect(within(sheet).getByText(`المحطة: ${label}`)).toBeTruthy()
+    if (!atClient) {
+      expect(within(sheet).queryByTestId('c2-approve-open')).toBeNull()
+      expect(within(sheet).queryByTestId('c2-reject-open')).toBeNull()
+    }
+  })
+
   it('reads the Amman month and renders read-only worker rows with one card per sheet', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-08-31T22:30:00Z'))

@@ -1,0 +1,68 @@
+{
+  "actor": "U-152",
+  "ruleSets": [
+    {
+      "version": "v1",
+      "name": "Site profile — SHUTDOWN",
+      "status": "مسوّدة",
+      "range": "—",
+      "kind": "بروفايل موقع",
+      "author": "غير معروف seed",
+      "activatedBy": "—"
+    },
+    {
+      "version": "v1",
+      "name": "Site profile — GOLDEN",
+      "status": "مسوّدة",
+      "range": "—",
+      "kind": "بروفايل موقع",
+      "author": "غير معروف seed",
+      "activatedBy": "—"
+    },
+    {
+      "version": "v1",
+      "name": "Site profile — MAINT",
+      "status": "مسوّدة",
+      "range": "—",
+      "kind": "بروفايل موقع",
+      "author": "غير معروف seed",
+      "activatedBy": "—"
+    },
+    {
+      "version": "v1",
+      "name": "Site profile — PHOSPHATE",
+      "status": "مسوّدة",
+      "range": "—",
+      "kind": "بروفايل موقع",
+      "author": "غير معروف seed",
+      "activatedBy": "—"
+    },
+    {
+      "version": "v1",
+      "name": "Tajwal — system rule set v1",
+      "status": "نشط",
+      "range": "01/01/2026مستمر",
+      "kind": "نظام",
+      "author": "غير معروف seed",
+      "activatedBy": "غير معروف system"
+    }
+  ],
+  "profiles": [
+    {
+      "id": "1359444acb798cda44770253fd",
+      "text": "الشت داون — دورة مقطوعةالمعاملاتتطبيق على موقعاستنساخدورة مقطوعة، 12 ساعة، ÷12 (كما في موقع SHD، requirements.md §9.1، \"shutdown flat ÷12\"). حشد موسمي — عمالة الشت داون.مجموعة القواعدSite profile — SHUTDOWNلم يُفعَّلبروفايل أصليأُنشئ 12/10/2026"
+    },
+    {
+      "id": "08edb1b33a84d3a654c1ae749b",
+      "text": "الصيانة — يومياتالمعاملاتتطبيق على موقعاستنساخيوميات — الأجر بالساعة على نسبة ثابتة 18/16 (requirements.md §9.1، \"hardcoded ratio\"). بلا علاوة عطلة رسمية في العيّنة المرصودة (PH multiplier معطّل).مجموعة القواعدSite profile — MAINTلم يُفعَّلبروفايل أصليأُنشئ 12/10/2026"
+    },
+    {
+      "id": "a4d4009368bca08af5d6ad0054",
+      "text": "الفوسفات — شفتاتالمعاملاتتطبيق على موقعاستنساخشفتات دوّارة — الأجر ÷ المطلوب، العلاوات ÷ 248 (كما في موقع الفوسفات — الشيدية / JPMC، requirements.md §9.1). نموذج الأجر الفعلي \"shifts\" لم يُسجَّل بعد كقالب (يصل في المرحلة 5)؛ قاعدة pay_model هنا تستخدم قالب monthly الوحيد المتاح في المرحلة 0.مجموعة القواعدSite profile — PHOSPHATEلم يُفعَّلبروفايل أصليأُنشئ 12/10/2026"
+    },
+    {
+      "id": "491cf339709f3b37b0561e979a",
+      "text": "المثلث الذهبي — يومياتالمعاملاتتطبيق على موقعاستنساخيوميات — (الأساسي ÷ 12) × (الراتب ÷ 27)، كما في موقع GLD (المثلث الذهبي، requirements.md §9.1). بلا علاوة عطلة رسمية في العيّنة المرصودة (PH multiplier معطّل).مجموعة القواعدSite profile — GOLDENلم يُفعَّلبروفايل أصليأُنشئ 12/10/2026"
+    }
+  ]
+}

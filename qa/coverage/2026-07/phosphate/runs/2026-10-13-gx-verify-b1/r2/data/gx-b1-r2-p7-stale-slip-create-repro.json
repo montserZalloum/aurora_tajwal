@@ -1,0 +1,15 @@
+{
+  "alias": "E25",
+  "actor": "QA-GX-QB1-PAYROLL",
+  "targetPeriod": "2026-07",
+  "action": "p7.addComponent",
+  "expected": "P-7 create on the July period resolves the latest computed payslip and accepts a valid one-off request, or refuses for a reason other than stale payslip selection.",
+  "actual": {
+    "status": 409,
+    "code": "ValidationFailed",
+    "messageEn": "adjustments must address the latest computed slip",
+    "suppliedPayslipId": "01M4V46XE5WV0N03T977GS3JXA",
+    "latestPayslipId": "01M4V46WVDW6GJ5KK2J69G1QBR"
+  },
+  "trace": "traces/GX-B1-R2-P7-stale-slip-create-refusal.zip"
+}

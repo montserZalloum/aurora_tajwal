@@ -1,0 +1,29 @@
+{
+  "database": "tajwal_qa_amco_202607",
+  "actor": "U-104",
+  "period": "2026-07",
+  "run_count_before": 0,
+  "scopes": [
+    {
+      "code": "AMCO-D-EXP",
+      "label": "Expact Housekeeping",
+      "month": "2026-07",
+      "scope": "01M4N7WM2V0DKW8N7N0VANWFVK",
+      "value": "01M4N7WM2V0DKW8N7N0VANWFVK|2026-07"
+    },
+    {
+      "code": "AMCO-D-HK",
+      "label": "Housekeeping",
+      "month": "2026-07",
+      "scope": "01M4N7WMWB2D5H71KDXVF97SPV",
+      "value": "01M4N7WMWB2D5H71KDXVF97SPV|2026-07"
+    },
+    {
+      "code": "AMCO-D-SV",
+      "label": "SV",
+      "month": "2026-07",
+      "scope": "01M4N7WNNZJZ1XKB679TJSJ9FS",
+      "value": "01M4N7WNNZJZ1XKB679TJSJ9FS|2026-07"
+    }
+  ]
+}

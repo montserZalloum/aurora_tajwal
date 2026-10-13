@@ -1,0 +1,386 @@
+{
+  "database": "tajwal_qa_jpmc_202607",
+  "batch": {
+    "id": "01M4R63XA2JFYGJZBC1BPP9QFS",
+    "label": "JPMC-JUL26-OPENING-ADV",
+    "as_of": "2026-07-01",
+    "source": "customer",
+    "status": "posted"
+  },
+  "advance_plans": [
+    {
+      "alias": "J02",
+      "source_ref": "ADV-J02",
+      "voucher_no": "ADV-J02",
+      "channel": "bank",
+      "principal": "50.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-07",
+          "amount": "50.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "J03",
+      "source_ref": "ADV-J03",
+      "voucher_no": "ADV-J03",
+      "channel": "bank",
+      "principal": "50.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-07",
+          "amount": "50.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "J05",
+      "source_ref": "ADV-J05",
+      "voucher_no": "ADV-J05",
+      "channel": "bank",
+      "principal": "175.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-07",
+          "amount": "175.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "J06",
+      "source_ref": "ADV-J06",
+      "voucher_no": "ADV-J06",
+      "channel": "bank",
+      "principal": "100.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-07",
+          "amount": "100.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "J09",
+      "source_ref": "ADV-J09",
+      "voucher_no": "ADV-J09",
+      "channel": "bank",
+      "principal": "200.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-07",
+          "amount": "200.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "J11",
+      "source_ref": "ADV-J11",
+      "voucher_no": "ADV-J11",
+      "channel": "bank",
+      "principal": "100.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-07",
+          "amount": "100.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "J14",
+      "source_ref": "ADV-J14",
+      "voucher_no": "ADV-J14",
+      "channel": "bank",
+      "principal": "200.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-07",
+          "amount": "200.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "J15",
+      "source_ref": "ADV-J15",
+      "voucher_no": "ADV-J15",
+      "channel": "bank",
+      "principal": "70.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-07",
+          "amount": "70.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "J17",
+      "source_ref": "ADV-J17",
+      "voucher_no": "ADV-J17",
+      "channel": "bank",
+      "principal": "200.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-07",
+          "amount": "200.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "J26",
+      "source_ref": "ADV-J26",
+      "voucher_no": "ADV-J26",
+      "channel": "bank",
+      "principal": "50.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-07",
+          "amount": "50.0000",
+          "state": "scheduled"
+        }
+      ]
+    }
+  ],
+  "hire_date_plans": [
+    {
+      "source_ref": "JPMC-HIRE-J02",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "source_ref": "JPMC-HIRE-J03",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "source_ref": "JPMC-HIRE-J05",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "source_ref": "JPMC-HIRE-J06",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "source_ref": "JPMC-HIRE-J09",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "source_ref": "JPMC-HIRE-J11",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "source_ref": "JPMC-HIRE-J14",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "source_ref": "JPMC-HIRE-J15",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "source_ref": "JPMC-HIRE-J17",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "source_ref": "JPMC-HIRE-J26",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    }
+  ],
+  "controls": [
+    {
+      "key": "advances_outstanding_total",
+      "value": "1195.0000",
+      "status": "match"
+    },
+    {
+      "key": "advances_total",
+      "value": "1195.0000",
+      "status": "match"
+    },
+    {
+      "key": "advances_withheld_total",
+      "value": "0.0000",
+      "status": "match"
+    },
+    {
+      "key": "hire_date_verified_count",
+      "value": "10.0000",
+      "status": "match"
+    },
+    {
+      "key": "in_flight_transfer_count",
+      "value": "0.0000",
+      "status": "match"
+    },
+    {
+      "key": "open_review_item_count",
+      "value": "0.0000",
+      "status": "match"
+    },
+    {
+      "key": "persons_in_batch_count",
+      "value": "10.0000",
+      "status": "match"
+    },
+    {
+      "key": "ss_registered_wage_total",
+      "value": "0.0000",
+      "status": "match"
+    },
+    {
+      "key": "suspense_held_total",
+      "value": "0.0000",
+      "status": "match"
+    },
+    {
+      "key": "withheld_unvouchered_total",
+      "value": "0.0000",
+      "status": "match"
+    }
+  ],
+  "convention": {
+    "principal": "Use the matching سلف!C amount for J11/J14; use July SALARY BL or BM for the other recipients.",
+    "installment": "One July 2026 installment equal to the SALARY BL/BM amount; no later installment schedule was supplied.",
+    "advanceEvidence": "ADV-* is the client-input marker specified for this QA run; it is not represented as an external voucher document.",
+    "channel": "Read back from E-9 UI default; not supplied by the workbook.",
+    "hireDate": "2026-01-01 is the exact E-2 placeholder; verified in E-9 as a labelled convention, not actual client input.",
+    "controls": "QA-derived from the REF plans and not independent customer control totals."
+  },
+  "inputPlans": [
+    {
+      "alias": "J02",
+      "jobNumber": "90001",
+      "sourceRef": "ADV-J02",
+      "voucherNo": "ADV-J02",
+      "principal": "50.0000",
+      "july": "50.0000",
+      "salaryCell": "BL29",
+      "principalSource": "SALARY!BL29"
+    },
+    {
+      "alias": "J03",
+      "jobNumber": "90002",
+      "sourceRef": "ADV-J03",
+      "voucherNo": "ADV-J03",
+      "principal": "50.0000",
+      "july": "50.0000",
+      "salaryCell": "BL30",
+      "principalSource": "SALARY!BL30"
+    },
+    {
+      "alias": "J05",
+      "jobNumber": "90004",
+      "sourceRef": "ADV-J05",
+      "voucherNo": "ADV-J05",
+      "principal": "175.0000",
+      "july": "175.0000",
+      "salaryCell": "BL32",
+      "principalSource": "SALARY!BL32"
+    },
+    {
+      "alias": "J06",
+      "jobNumber": "90005",
+      "sourceRef": "ADV-J06",
+      "voucherNo": "ADV-J06",
+      "principal": "100.0000",
+      "july": "100.0000",
+      "salaryCell": "BL33",
+      "principalSource": "SALARY!BL33"
+    },
+    {
+      "alias": "J09",
+      "jobNumber": "90008",
+      "sourceRef": "ADV-J09",
+      "voucherNo": "ADV-J09",
+      "principal": "200.0000",
+      "july": "200.0000",
+      "salaryCell": "BM36",
+      "principalSource": "SALARY!BM36"
+    },
+    {
+      "alias": "J11",
+      "jobNumber": "90010",
+      "sourceRef": "ADV-J11",
+      "voucherNo": "ADV-J11",
+      "principal": "100.0000",
+      "july": "100.0000",
+      "salaryCell": "BL38",
+      "principalSource": "سلف!C62; employee-number match; D62 remaining_balance is blank"
+    },
+    {
+      "alias": "J14",
+      "jobNumber": "90013",
+      "sourceRef": "ADV-J14",
+      "voucherNo": "ADV-J14",
+      "principal": "200.0000",
+      "july": "200.0000",
+      "salaryCell": "BL41",
+      "principalSource": "سلف!C78; employee-number match; D78 remaining_balance is blank"
+    },
+    {
+      "alias": "J15",
+      "jobNumber": "90014",
+      "sourceRef": "ADV-J15",
+      "voucherNo": "ADV-J15",
+      "principal": "70.0000",
+      "july": "70.0000",
+      "salaryCell": "BL42",
+      "principalSource": "SALARY!BL42"
+    },
+    {
+      "alias": "J17",
+      "jobNumber": "90016",
+      "sourceRef": "ADV-J17",
+      "voucherNo": "ADV-J17",
+      "principal": "200.0000",
+      "july": "200.0000",
+      "salaryCell": "BM44",
+      "principalSource": "SALARY!BM44"
+    },
+    {
+      "alias": "J26",
+      "jobNumber": "90025",
+      "sourceRef": "ADV-J26",
+      "voucherNo": "ADV-J26",
+      "principal": "50.0000",
+      "july": "50.0000",
+      "salaryCell": "BL53",
+      "principalSource": "SALARY!BL53"
+    }
+  ]
+}

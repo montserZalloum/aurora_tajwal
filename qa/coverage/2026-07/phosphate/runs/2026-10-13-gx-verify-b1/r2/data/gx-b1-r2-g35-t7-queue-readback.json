@@ -1,0 +1,17 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "actorRole": "authorized-scoped-project-manager",
+  "action": "t7.listQueueByKind",
+  "kind": "unpaired_punch",
+  "site": "Phosphate cohort site",
+  "liveRows": 0,
+  "cohortRows": [],
+  "fixtureDisposition": {
+    "discarded": 14,
+    "orphanOutDiscarded": 5,
+    "unpairedInDiscarded": 9,
+    "sourceOwnerReasonPersisted": false,
+    "source": "2026-10-13-gx-verify-b1/data/gx-b1-stage-a-fixture-disposition.json"
+  },
+  "interpretation": "The product readback shows only currently open queue rows. Stage-A disposed these strays as QA fixtures; that disposition is not source-owner evidence. G-35 remains CLIENT-INPUT, with no fixture records reintroduced or source decisions manufactured."
+}

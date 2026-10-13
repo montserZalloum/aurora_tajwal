@@ -1,0 +1,17 @@
+{
+  "execution": "ongoing parent relay stream plus native workers",
+  "parentCountsAtCapture": {
+    "commands": 69,
+    "nonZeroExits": 6,
+    "scriptReruns": 1,
+    "commandsPerSmokeInvocation": 10
+  },
+  "countsComplete": false,
+  "nativeChildCoverageGuaranteed": false,
+  "modelsAndWall": "unavailable without finished result",
+  "smokeInvocations": 7,
+  "businessCasesAdded": 0,
+  "artifacts": "2 prefix-matching private screenshots; curated aggregate summaries retained separately",
+  "counterLimits": "actions executed via shared smoke registry, not direct namespace references in run JS; shell wrappers are outside smoke prefix",
+  "resultJsonWrittenByUs": false
+}

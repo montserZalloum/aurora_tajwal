@@ -1,0 +1,81 @@
+{
+  "database": "tajwal_qa_gx_b1",
+  "actor": "U-140 / project manager",
+  "action": "t2.readDailySheetGridCell",
+  "observations": [
+    {
+      "alias": "E04",
+      "date": "2026-07-16",
+      "outcome": "observed",
+      "recordPresent": true,
+      "hours": "9.8",
+      "segmentCount": 1,
+      "segments": [
+        {
+          "inAmman": "20:13",
+          "outAmman": "06:02",
+          "inAtUtc": "2026-07-16T17:13:00.000Z",
+          "outAtUtc": "2026-07-17T03:02:00.000Z",
+          "durationSeconds": 35340,
+          "origin": "device"
+        }
+      ]
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-06",
+      "outcome": "observed",
+      "recordPresent": true,
+      "hours": "14",
+      "segmentCount": 1,
+      "segments": [
+        {
+          "inAmman": "05:59",
+          "outAmman": "19:58",
+          "inAtUtc": "2026-07-06T02:59:00.000Z",
+          "outAtUtc": "2026-07-06T16:58:00.000Z",
+          "durationSeconds": 50340,
+          "origin": "device"
+        }
+      ]
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-29",
+      "outcome": "observed",
+      "recordPresent": true,
+      "hours": "13.1",
+      "segmentCount": 1,
+      "segments": [
+        {
+          "inAmman": "05:31",
+          "outAmman": "18:38",
+          "inAtUtc": "2026-07-29T02:31:00.000Z",
+          "outAtUtc": "2026-07-29T15:38:00.000Z",
+          "durationSeconds": 47220,
+          "origin": "device"
+        }
+      ]
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-05",
+      "outcome": "observed",
+      "recordPresent": true,
+      "hours": "11.9",
+      "segmentCount": 1,
+      "segments": [
+        {
+          "inAmman": "06:06",
+          "outAmman": "18:00",
+          "inAtUtc": "2026-07-05T03:06:00.000Z",
+          "outAtUtc": "2026-07-05T15:00:00.000Z",
+          "durationSeconds": 42840,
+          "origin": "device"
+        }
+      ]
+    }
+  ],
+  "interpretation": "Read-only T-2 UI-backed cell observations. Preserve the visible punch-derived exact seconds and typed-source differences under PD-697; G-31 remains CLIENT-INPUT pending source evidence. This sample does not alter attendance inputs.",
+  "screenshot": "screenshots/gx-b1-g31-t2-readiness-masked.png"
+}

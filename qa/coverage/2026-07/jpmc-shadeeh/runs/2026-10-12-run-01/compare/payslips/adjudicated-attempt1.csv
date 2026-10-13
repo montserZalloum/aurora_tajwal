@@ -1,0 +1,433 @@
+alias,category,status,adjudication_class,workbook_expected,written_rule_expected,system_actual,delta_vs_workbook,delta_vs_written_rule,adjudication_reason,system_line_types,system_line_ids
+J01,basic,match,matched,420,420,420.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""basic""]","[""01M4RCZ335C0RB6MWXQSF9EJX5""]"
+J01,overtime,match,matched,96,96,96.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""overtime""]","[""01M4RCZ33612BV737MP10GR693""]"
+J01,rest_day_friday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J01,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J01,allowances,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J01,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J01,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J01,annual_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J01,advance_recovery,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J01,social_security,match,matched,21.75,,21.7500,0.0000,,Matches REF within comparator tolerance.,"[""ss_employee""]","[""01M4RCZ368J5AGAK8131G9NCP4""]"
+J01,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J01,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""income_tax""]","[""01M4RCZ36BHZ4AMWC4BYEDS67Y""]"
+J01,gross,match,matched,516,516,516.0000,0.0000,0.0000,Matches REF within comparator tolerance.,[],[]
+J01,total_deductions,match,matched,21.75,,21.7500,0.0000,,Matches REF within comparator tolerance.,[],[]
+J01,net,match,matched,494.25,,494.2500,0.0000,,Matches REF within comparator tolerance.,[],[]
+J01,bank_net,match,matched,494.25,,494.2500,0.0000,,Matches REF within comparator tolerance.,[],[]
+J02,basic,differs,harness,503.2258064516129032258064516,503.2258064516129032258064517,600.0000,96.7741935483870967741935484,96.7741935483870967741935483,System monthly basic line includes paid rest; REF decomposes basic + weekly-rest amount.,"[""basic""]","[""01M4RCZPKGDEKWTS0VCAQ76D97""]"
+J02,overtime,differs,source_inconsistency,0,235.8870967741935483870967743,235.8870,235.8870,-0.0000967741935483870967743,System matches written-rule OT; workbook AN cached/formula values are missing/contradictory.,"[""overtime""]","[""01M4RCZPKKVVM6NBZKC8V3F5S3""]"
+J02,rest_day_friday,differs,harness,296.3709677419354767741935484,296.370967741935483870967742,199.5967,-96.7742677419354767741935484,-96.774267741935483870967742,REF combines monthly paid rest and worked-rest money; system stores rest entitlement quantity separately and prices worked rest on its own line.,"[""rest_day_work""]","[""01M4RCZPKK6ZPB4KZ18NWY1QNA""]"
+J02,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J02,allowances,differs,input,100,100,0,-100,-100,No E-3 contract_allowance records were entered; source allowance inputs were not provisioned.,[],[]
+J02,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J02,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J02,annual_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J02,advance_recovery,match,matched,50,,50.0000,0.0000,,Matches REF within comparator tolerance.,"[""advance_repayment""]","[""01M4RCZPP98BW9SK1AQY8AHNT5""]"
+J02,social_security,match,matched,45,,45.0000,0.0000,,Matches REF within comparator tolerance.,"[""ss_employee""]","[""01M4RCZPP12KC7MH9GH2AZSNR8""]"
+J02,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J02,income_tax,differs,environment,0,0,14.2741,14.2741,14.2741,Tax is from the labelled unconfirmed G-28 Jordan-2026 workaround.,"[""income_tax""]","[""01M4RCZPP5HP7KQ1380E5S4PRC""]"
+J02,gross,differs,input,899.5967741935484,1135.483870967741935483870968,1035.4837,135.8869258064516,-100.000170967741935483870968,input: missing 100 JOD allowance; residual truncation.,[],[]
+J02,total_deductions,differs,environment,95,,109.2741,14.2741,,Unconfirmed G-28 tax workaround line.,[],[]
+J02,net,differs,input,804.5967741935484,,926.2096,121.6128258064516,,input: missing 100 JOD allowance; residual truncation.,[],[]
+J02,bank_net,differs,input,804.59,,926.2096,121.6196,,input: missing 100 JOD allowance; residual truncation.,[],[]
+J03,basic,match,matched,348.25,348.25,348.2500,0.0000,0.0000,Matches REF within comparator tolerance.,"[""basic""]","[""01M4RCZ33BP1ZJ6BTQ7ASGHQ7P""]"
+J03,overtime,match,matched,77,77,77.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""overtime""]","[""01M4RCZ33B4R44X41XX8Q69QB9""]"
+J03,rest_day_friday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J03,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J03,allowances,differs,input,40.32258064516129,40.32258064516129032258064516,0,-40.32258064516129,-40.32258064516129032258064516,No E-3 contract_allowance records were entered; source allowance inputs were not provisioned.,[],[]
+J03,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J03,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J03,annual_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J03,advance_recovery,match,matched,50,,50.0000,0.0000,,Matches REF within comparator tolerance.,"[""advance_repayment""]","[""01M4RCZ370RD8K7XHE392QTXST""]"
+J03,social_security,match,matched,21.75,,21.7500,0.0000,,Matches REF within comparator tolerance.,"[""ss_employee""]","[""01M4RCZ36V8MW6KV659D2EN3X1""]"
+J03,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J03,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""income_tax""]","[""01M4RCZ36XKPJSY2VH9G3BTDAY""]"
+J03,gross,differs,input,465.5725806451613,465.5725806451612903225806452,425.2500,-40.3225806451613,-40.3225806451612903225806452,input: missing 40.3226 JOD allowance.,[],[]
+J03,total_deductions,match,matched,71.75,,71.7500,0.0000,,Matches REF within comparator tolerance.,[],[]
+J03,net,differs,input,393.8225806451613,,353.5000,-40.3225806451613,,input: missing 40.3226 JOD allowance.,[],[]
+J03,bank_net,differs,input,393.82,,353.5000,-40.3200,,input: missing 40.3226 JOD allowance.,[],[]
+J04,basic,differs,source_inconsistency,627.2727272727273,434,434.0000,-193.2727272727273,0.0000,J04 SALARY!AV31 workbook override conflicts with instructed 14 JOD/8h fixed site rate.,"[""basic""]","[""01M4RCZ33G5AQ871MCAKNYRT8D""]"
+J04,overtime,differs,source_inconsistency,0,97,97.0000,97.0000,0.0000,System matches written-rule OT; workbook AN cached/formula values are missing/contradictory.,"[""overtime""]","[""01M4RCZ33GE3A34P00RCD8Y8QV""]"
+J04,rest_day_friday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J04,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J04,allowances,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J04,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J04,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J04,annual_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J04,advance_recovery,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J04,social_security,match,matched,21.75,,21.7500,0.0000,,Matches REF within comparator tolerance.,"[""ss_employee""]","[""01M4RCZ37C2BRBJ9EKCYRJZ5SA""]"
+J04,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J04,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""income_tax""]","[""01M4RCZ37F9P0KC41NW4VXXHFV""]"
+J04,gross,differs,source_inconsistency,627.2727272727273,531,531.0000,-96.2727272727273,0.0000,source_inconsistency: SALARY!AV31 override.,[],[]
+J04,total_deductions,match,matched,21.75,,21.7500,0.0000,,Matches REF within comparator tolerance.,[],[]
+J04,net,differs,source_inconsistency,605.5227272727273,,509.2500,-96.2727272727273,,source_inconsistency: SALARY!AV31 override.,[],[]
+J04,bank_net,differs,source_inconsistency,605.52,,509.2500,-96.2700,,source_inconsistency: SALARY!AV31 override.,[],[]
+J05,basic,match,matched,300.125,300.125,300.1250,0.0000,0.0000,Matches REF within comparator tolerance.,"[""basic""]","[""01M4RCZPKTV5F4WNW882D27V22""]"
+J05,overtime,match,matched,57,57,57.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""overtime""]","[""01M4RCZPKT5N4CB95M8A69HE6V""]"
+J05,rest_day_friday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J05,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J05,allowances,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J05,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J05,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J05,annual_leave_pay,differs,owner_ruling_needed,29,126,0,-29,-126,LEAVE-J05: leave not entered pending approval/balance/dates/tier.,[],[]
+J05,advance_recovery,match,matched,175,,175.0000,0.0000,,Matches REF within comparator tolerance.,"[""advance_repayment""]","[""01M4RCZPPW1QMGEDBV02FTSKW8""]"
+J05,social_security,match,matched,21.75,,21.7500,0.0000,,Matches REF within comparator tolerance.,"[""ss_employee""]","[""01M4RCZPPPHQS7QDFSQ6XX21S1""]"
+J05,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J05,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""income_tax""]","[""01M4RCZPPT9MARXNRHDPQ521A9""]"
+J05,gross,differs,owner_ruling_needed,386.125,483.125,357.1250,-29.0000,-126.0000,owner_ruling_needed: LEAVE-J05 omitted.,[],[]
+J05,total_deductions,match,matched,196.75,,196.7500,0.0000,,Matches REF within comparator tolerance.,[],[]
+J05,net,differs,owner_ruling_needed,189.375,,160.3750,-29.0000,,owner_ruling_needed: LEAVE-J05 omitted.,[],[]
+J05,bank_net,differs,owner_ruling_needed,189.37,,160.3750,-28.9950,,owner_ruling_needed: LEAVE-J05 omitted.,[],[]
+J06,basic,match,matched,392,392,392.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""basic""]","[""01M4RCZ33N65VKXQ543VBSG08V""]"
+J06,overtime,match,matched,84,84,84.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""overtime""]","[""01M4RCZ33NCZSN9V2055982J03""]"
+J06,rest_day_friday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J06,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J06,allowances,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J06,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J06,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J06,annual_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J06,advance_recovery,match,matched,100,,100.0000,0.0000,,Matches REF within comparator tolerance.,"[""advance_repayment""]","[""01M4RCZ382B4RMK4KGHJYV92FC""]"
+J06,social_security,match,matched,21.75,,21.7500,0.0000,,Matches REF within comparator tolerance.,"[""ss_employee""]","[""01M4RCZ37X6HQ5K9FRBVPQ1PEZ""]"
+J06,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J06,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""income_tax""]","[""01M4RCZ3800AH93FYM95PTN0ED""]"
+J06,gross,match,matched,476,476,476.0000,0.0000,0.0000,Matches REF within comparator tolerance.,[],[]
+J06,total_deductions,match,matched,121.75,,121.7500,0.0000,,Matches REF within comparator tolerance.,[],[]
+J06,net,match,matched,354.25,,354.2500,0.0000,,Matches REF within comparator tolerance.,[],[]
+J06,bank_net,match,matched,354.25,,354.2500,0.0000,,Matches REF within comparator tolerance.,[],[]
+J07,basic,differs,harness,387.0967741935483916129032258,387.0967741935483870967741936,455.9139,68.8171258064516083870967742,68.8171258064516129032258064,System monthly basic line includes paid rest; REF decomposes basic + weekly-rest amount.,"[""basic""]","[""01M4RCZPKZA1DDDYH2GK70YNP4""]"
+J07,overtime,differs,source_inconsistency,0,181.4516129032258064516129033,181.4516,181.4516,-0.0000129032258064516129033,System matches written-rule OT; workbook AN cached/formula values are missing/contradictory.,"[""overtime""]","[""01M4RCZPM27QQV8A6BTYANDBE0""]"
+J07,rest_day_friday,differs,harness,214.5145161290322683870967742,217.7419354838709677419354839,159.6774,-54.8371161290322683870967742,-58.0645354838709677419354839,REF combines monthly paid rest and worked-rest money; system stores rest entitlement quantity separately and prices worked rest on its own line.,"[""rest_day_work""]","[""01M4RCZPM2SPZNV6CGQAC7DGJQ""]"
+J07,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J07,allowances,differs,input,74.07407407407408,74.07407407407407407407407407,0,-74.07407407407408,-74.07407407407407407407407407,No E-3 contract_allowance records were entered; source allowance inputs were not provisioned.,[],[]
+J07,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J07,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J07,annual_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J07,advance_recovery,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J07,social_security,match,matched,0,,0,0,,Matches REF within comparator tolerance.,[],[]
+J07,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J07,income_tax,differs,environment,0,0,2.3521,2.3521,2.3521,Tax is from the labelled unconfirmed G-28 Jordan-2026 workaround.,"[""income_tax""]","[""01M4RCZPQC9B74JSBAHEYW7NAD""]"
+J07,gross,differs,input; owner_ruling_needed,675.6853643966547,860.3643966547192353643966549,797.0429,121.3575356033453,-63.3214966547192353643966549,input: missing 74.0741 JOD allowance; owner review: rest candidate differs 4.4442 h.,[],[]
+J07,total_deductions,differs,environment,0,,2.3521,2.3521,,Unconfirmed G-28 tax workaround line.,[],[]
+J07,net,differs,input; owner_ruling_needed,675.6853643966547,,794.6908,119.0054356033453,,input: missing 74.0741 JOD allowance; owner review: rest candidate differs 4.4442 h.,[],[]
+J07,bank_net,differs,input; owner_ruling_needed,675.68,,794.6908,119.0108,,input: missing 74.0741 JOD allowance; owner review: rest candidate differs 4.4442 h.,[],[]
+J08,basic,differs,harness,618.3870967741935483870967742,618.3870967741935483870967741,710.0000,91.6129032258064516129032258,91.6129032258064516129032259,System monthly basic line includes paid rest; REF decomposes basic + weekly-rest amount.,"[""basic""]","[""01M4RCZPM8QPV53J3CSCGAT55E""]"
+J08,overtime,differs,source_inconsistency,0,289.8689516129032258064516129,289.8689,289.8689,-0.0000516129032258064516129,System matches written-rule OT; workbook AN cached/formula values are missing/contradictory.,"[""overtime""]","[""01M4RCZPM9V8CV6KE26NDBM7JR""]"
+J08,rest_day_friday,differs,harness,280.5645161290322516129032258,280.564516129032258064516129,188.9516,-91.6129161290322516129032258,-91.612916129032258064516129,REF combines monthly paid rest and worked-rest money; system stores rest entitlement quantity separately and prices worked rest on its own line.,"[""rest_day_work""]","[""01M4RCZPMAZRMPW8WJZZRMHC7K""]"
+J08,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J08,allowances,differs,input,284,284,0,-284,-284,No E-3 contract_allowance records were entered; source allowance inputs were not provisioned.,[],[]
+J08,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J08,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J08,annual_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J08,advance_recovery,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J08,social_security,match,matched,53.25,,53.2500,0.0000,,Matches REF within comparator tolerance.,"[""ss_employee""]","[""01M4RCZPQWDK3F8S47F0MMFJYM""]"
+J08,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J08,income_tax,differs,environment,0,0,23.0487,23.0487,23.0487,Tax is from the labelled unconfirmed G-28 Jordan-2026 workaround.,"[""income_tax""]","[""01M4RCZPR0M5TVA410AHM6Y2GX""]"
+J08,gross,differs,input,1182.9516129032259,1472.820564516129032258064516,1188.8205,5.8688870967741,-284.000064516129032258064516,input: missing 284 JOD allowance.,[],[]
+J08,total_deductions,differs,environment,53.25,,76.2987,23.0487,,Unconfirmed G-28 tax workaround line.,[],[]
+J08,net,differs,input,1129.7016129032259,,1112.5218,-17.1798129032259,,input: missing 284 JOD allowance.,[],[]
+J08,bank_net,differs,input,1129.7,,1112.5218,-17.1782,,input: missing 284 JOD allowance.,[],[]
+J09,basic,differs,harness,609.6774193548387096774193548,609.6774193548387096774193548,700.0000,90.3225806451612903225806452,90.3225806451612903225806452,System monthly basic line includes paid rest; REF decomposes basic + weekly-rest amount.,"[""basic""]","[""01M4RCZPME5CY4HNZFZH9VCR9B""]"
+J09,overtime,differs,source_inconsistency,0,285.7862903225806451612903225,285.7862,285.7862,-0.0000903225806451612903225,System matches written-rule OT; workbook AN cached/formula values are missing/contradictory.,"[""overtime""]","[""01M4RCZPMFJG5EY35HA367S61B""]"
+J09,rest_day_friday,differs,harness,276.6129032258064703225806452,276.6129032258064516129032258,186.2903,-90.3226032258064703225806452,-90.3226032258064516129032258,REF combines monthly paid rest and worked-rest money; system stores rest entitlement quantity separately and prices worked rest on its own line.,"[""rest_day_work""]","[""01M4RCZPMFDGDBQJVX449M1QBF""]"
+J09,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J09,allowances,differs,input,200,200,0,-200,-200,No E-3 contract_allowance records were entered; source allowance inputs were not provisioned.,[],[]
+J09,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J09,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J09,annual_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J09,advance_recovery,match,matched,200,,200.0000,0.0000,,Matches REF within comparator tolerance.,"[""advance_repayment""]","[""01M4RCZPRS1DDW7YN0B9KF4KMD""]"
+J09,social_security,match,matched,52.5,,52.5000,0.0000,,Matches REF within comparator tolerance.,"[""ss_employee""]","[""01M4RCZPRM465J1N13E03GG121""]"
+J09,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J09,income_tax,differs,environment,0,0,21.3743,21.3743,21.3743,Tax is from the labelled unconfirmed G-28 Jordan-2026 workaround.,"[""income_tax""]","[""01M4RCZPRP8X0F1A7P9SPKBK9Y""]"
+J09,gross,differs,input,1086.2903225806451,1372.076612903225806451612903,1172.0765,85.7861774193549,-200.000112903225806451612903,input: missing 200 JOD allowance.,[],[]
+J09,total_deductions,differs,environment,252.5,,273.8743,21.3743,,Unconfirmed G-28 tax workaround line.,[],[]
+J09,net,differs,input,833.7903225806451,,898.2022,64.4118774193549,,input: missing 200 JOD allowance.,[],[]
+J09,bank_net,differs,input,833.79,,898.2022,64.4122,,input: missing 200 JOD allowance.,[],[]
+J10,basic,differs,harness,407.6612903225806161290322581,407.6612903225806451612903226,476.4784,68.8171096774193838709677419,68.8171096774193548387096774,System monthly basic line includes paid rest; REF decomposes basic + weekly-rest amount.,"[""basic""]","[""01M4RCZ33VJ4BWDC1EMJER9TE1""]"
+J10,overtime,differs,source_inconsistency,0,122.4798387096774193548387097,122.4798,122.4798,-0.0000387096774193548387097,System matches written-rule OT; workbook AN cached/formula values are missing/contradictory.,"[""overtime""]","[""01M4RCZ33WT85CDV0RZNMCEZ5H""]"
+J10,rest_day_friday,differs,harness,107.6603225806451638709677419,110.3005865102639296187683285,39.9193,-67.7410225806451638709677419,-70.3812865102639296187683285,REF combines monthly paid rest and worked-rest money; system stores rest entitlement quantity separately and prices worked rest on its own line.,"[""rest_day_work""]","[""01M4RCZ33WX6F97KDRH676EXNP""]"
+J10,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J10,allowances,differs,input,85.18518518518519,85.18518518518518518518518519,0,-85.18518518518519,-85.18518518518518518518518519,No E-3 contract_allowance records were entered; source allowance inputs were not provisioned.,[],[]
+J10,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J10,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J10,annual_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J10,advance_recovery,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J10,social_security,match,matched,0,,0,0,,Matches REF within comparator tolerance.,[],[]
+J10,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J10,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""income_tax""]","[""01M4RCZ38J2D27DC63TKHHW8JB""]"
+J10,gross,differs,input; owner_ruling_needed,600.506798088411,725.626900727707179320082546,638.8775,38.370701911589,-86.749400727707179320082546,input: missing 85.1852 JOD allowance; owner review: rest candidate differs 0.6467 h.,[],[]
+J10,total_deductions,match,matched,0,,0.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J10,net,differs,input; owner_ruling_needed,600.506798088411,,638.8775,38.370701911589,,input: missing 85.1852 JOD allowance; owner review: rest candidate differs 0.6467 h.,[],[]
+J10,bank_net,differs,input; owner_ruling_needed,600.5,,638.8775,38.3775,,input: missing 85.1852 JOD allowance; owner review: rest candidate differs 0.6467 h.,[],[]
+J11,basic,match,matched,371,371,371.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""basic""]","[""01M4RCZ341M7YJSGF0WA5RJM01""]"
+J11,overtime,match,matched,78,78,78.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""overtime""]","[""01M4RCZ341E119EBENJM7G962N""]"
+J11,rest_day_friday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J11,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J11,allowances,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J11,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J11,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J11,annual_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J11,advance_recovery,match,matched,100,,100.0000,0.0000,,Matches REF within comparator tolerance.,"[""advance_repayment""]","[""01M4RCZ395BJFQDCWF5GXTT30X""]"
+J11,social_security,match,matched,21.75,,21.7500,0.0000,,Matches REF within comparator tolerance.,"[""ss_employee""]","[""01M4RCZ390YY9BJ16SE2ASQ7AZ""]"
+J11,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J11,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""income_tax""]","[""01M4RCZ3927EYET889CVY8BAVD""]"
+J11,gross,match,matched,449,449,449.0000,0.0000,0.0000,Matches REF within comparator tolerance.,[],[]
+J11,total_deductions,match,matched,121.75,,121.7500,0.0000,,Matches REF within comparator tolerance.,[],[]
+J11,net,match,matched,327.25,,327.2500,0.0000,,Matches REF within comparator tolerance.,[],[]
+J11,bank_net,match,matched,327.25,,327.2500,0.0000,,Matches REF within comparator tolerance.,[],[]
+J12,basic,match,matched,434,434,434.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""basic""]","[""01M4RCZ34607Z37SC5E1A8Q7S4""]"
+J12,overtime,match,matched,104,104,104.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""overtime""]","[""01M4RCZ346SY5CFZAGTRC8RT5H""]"
+J12,rest_day_friday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J12,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J12,allowances,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J12,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J12,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J12,annual_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J12,advance_recovery,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J12,social_security,match,matched,0,,0,0,,Matches REF within comparator tolerance.,[],[]
+J12,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J12,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""income_tax""]","[""01M4RCZ39J2Y56EAG4NWQK9NPC""]"
+J12,gross,match,matched,538,538,538.0000,0.0000,0.0000,Matches REF within comparator tolerance.,[],[]
+J12,total_deductions,match,matched,0,,0.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J12,net,match,matched,538,,538.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J12,bank_net,match,matched,538,,538.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J13,basic,match,matched,434,434,434.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""basic""]","[""01M4RCZPMNBCHNGTTF2HS8GFZP""]"
+J13,overtime,match,matched,101,101,101.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""overtime""]","[""01M4RCZPMNX22S1NVRHB0D5Z6Z""]"
+J13,rest_day_friday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J13,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J13,allowances,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J13,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J13,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J13,annual_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J13,advance_recovery,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J13,social_security,match,matched,0,,0,0,,Matches REF within comparator tolerance.,[],[]
+J13,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J13,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""income_tax""]","[""01M4RCZPS7QW5S1FT78NTYQEZQ""]"
+J13,gross,match,matched,535,535,535.0000,0.0000,0.0000,Matches REF within comparator tolerance.,[],[]
+J13,total_deductions,match,matched,0,,0.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J13,net,match,matched,535,,535.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J13,bank_net,match,matched,535,,535.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J14,basic,differs,harness,117.741935483870941935483871,117.7419354838709677419354838,170.5278,52.785864516129058064516129,52.7858645161290322580645162,System monthly basic line includes paid rest; REF decomposes basic + weekly-rest amount.,"[""basic""]","[""01M4RCZ34BQE9GNCSM82QQ5DX6""]"
+J14,overtime,differs,source_inconsistency,18.14516129032258,18.14516129032258064516129032,18.1451,-0.00006129032258,-0.00006129032258064516129032,System matches written-rule OT; workbook AN cached/formula values are missing/contradictory.,"[""overtime""]","[""01M4RCZ34CZ105K8VNTQ66P8Q5""]"
+J14,rest_day_friday,differs,harness,60.21451612903225806451612902,52.78592375366568914956011728,0,-60.21451612903225806451612902,-52.78592375366568914956011728,REF combines monthly paid rest and worked-rest money; system stores rest entitlement quantity separately and prices worked rest on its own line.,[],[]
+J14,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J14,allowances,differs,input,45.45454545454545,45.45454545454545454545454545,0,-45.45454545454545,-45.45454545454545454545454545,No E-3 contract_allowance records were entered; source allowance inputs were not provisioned.,[],[]
+J14,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J14,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J14,annual_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J14,advance_recovery,differs,owner_ruling_needed,200,,0,-200,,J14 200 JOD installment > pre-advance net 188.6729; whole installment deferred.,[],[]
+J14,social_security,match,matched,0,,0,0,,Matches REF within comparator tolerance.,[],[]
+J14,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J14,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""income_tax""]","[""01M4RCZ39X1FJ7PRXPRSR45CCY""]"
+J14,gross,differs,input,241.55615835777127,234.1275659824046920821114368,188.6729,-52.88325835777127,-45.4546659824046920821114368,input: missing 45.4545 JOD allowance.,[],[]
+J14,total_deductions,differs,owner_ruling_needed,200,,0.0000,-200.0000,,Whole J14 installment deferred because it exceeds net.,[],[]
+J14,net,differs,input,41.55615835777127,,188.6729,147.11674164222873,,input: missing 45.4545 JOD allowance.,[],[]
+J14,bank_net,differs,input,41.55,,188.6729,147.1229,,input: missing 45.4545 JOD allowance.,[],[]
+J15,basic,match,matched,388.5,388.5,388.5000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""basic""]","[""01M4RCZ34MB38YP61A94WSAAC2""]"
+J15,overtime,match,matched,78,78,78.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""overtime""]","[""01M4RCZ34NNSW9DFMWVS8D89G5""]"
+J15,rest_day_friday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J15,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J15,allowances,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J15,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J15,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J15,annual_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J15,advance_recovery,match,matched,70,,70.0000,0.0000,,Matches REF within comparator tolerance.,"[""advance_repayment""]","[""01M4RCZ3AF25FB49SEHAA00WPV""]"
+J15,social_security,match,matched,21.75,,21.7500,0.0000,,Matches REF within comparator tolerance.,"[""ss_employee""]","[""01M4RCZ3A9YJBVBJYPA63WTJXC""]"
+J15,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J15,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""income_tax""]","[""01M4RCZ3ADBBGS36WFR8J74F1T""]"
+J15,gross,match,matched,466.5,466.5,466.5000,0.0000,0.0000,Matches REF within comparator tolerance.,[],[]
+J15,total_deductions,match,matched,91.75,,91.7500,0.0000,,Matches REF within comparator tolerance.,[],[]
+J15,net,match,matched,374.75,,374.7500,0.0000,,Matches REF within comparator tolerance.,[],[]
+J15,bank_net,match,matched,374.75,,374.7500,0.0000,,Matches REF within comparator tolerance.,[],[]
+J16,basic,match,matched,420,420,420.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""basic""]","[""01M4RCZ34S04YFPC5R3S030XSE""]"
+J16,overtime,match,matched,101,101,101.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""overtime""]","[""01M4RCZ34TCKX443B6294QJ09G""]"
+J16,rest_day_friday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J16,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J16,allowances,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J16,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J16,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J16,annual_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J16,advance_recovery,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J16,social_security,match,matched,0,,0,0,,Matches REF within comparator tolerance.,[],[]
+J16,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J16,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""income_tax""]","[""01M4RCZ3AWB0M4X6MHWQTY48SD""]"
+J16,gross,match,matched,521,521,521.0000,0.0000,0.0000,Matches REF within comparator tolerance.,[],[]
+J16,total_deductions,match,matched,0,,0.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J16,net,match,matched,521,,521.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J16,bank_net,match,matched,521,,521.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J17,basic,match,matched,420,420,420.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""basic""]","[""01M4RCZ34Y3B6RWFEXDVPKH8BB""]"
+J17,overtime,match,matched,87,87,87.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""overtime""]","[""01M4RCZ34Y2C1SHB49G517P84P""]"
+J17,rest_day_friday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J17,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J17,allowances,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J17,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J17,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J17,annual_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J17,advance_recovery,match,matched,200,,200.0000,0.0000,,Matches REF within comparator tolerance.,"[""advance_repayment""]","[""01M4RCZ3BEWBP37V9SHVT5SRH6""]"
+J17,social_security,match,matched,21.75,,21.7500,0.0000,,Matches REF within comparator tolerance.,"[""ss_employee""]","[""01M4RCZ3B8V1QQ3Y6460CQBFX0""]"
+J17,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J17,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""income_tax""]","[""01M4RCZ3BB7AGHRJ65QJH4MM53""]"
+J17,gross,match,matched,507,507,507.0000,0.0000,0.0000,Matches REF within comparator tolerance.,[],[]
+J17,total_deductions,match,matched,221.75,,221.7500,0.0000,,Matches REF within comparator tolerance.,[],[]
+J17,net,match,matched,285.25,,285.2500,0.0000,,Matches REF within comparator tolerance.,[],[]
+J17,bank_net,match,matched,285.25,,285.2500,0.0000,,Matches REF within comparator tolerance.,[],[]
+J18,basic,match,matched,434,434,434.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""basic""]","[""01M4RCZ3535ZXSKS709QPGKNVA""]"
+J18,overtime,match,matched,93,93,93.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""overtime""]","[""01M4RCZ353EERBBDEE8MR690G2""]"
+J18,rest_day_friday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J18,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J18,allowances,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J18,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J18,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J18,annual_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J18,advance_recovery,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J18,social_security,match,matched,0,,0,0,,Matches REF within comparator tolerance.,[],[]
+J18,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J18,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""income_tax""]","[""01M4RCZ3BVHZDSQ01MS3M4GZ65""]"
+J18,gross,match,matched,527,527,527.0000,0.0000,0.0000,Matches REF within comparator tolerance.,[],[]
+J18,total_deductions,match,matched,0,,0.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J18,net,match,matched,527,,527.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J18,bank_net,match,matched,527,,527.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J19,basic,match,matched,434,434,434.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""basic""]","[""01M4RCZ357XVS1QFXVGQSYXTHJ""]"
+J19,overtime,match,matched,104,104,104.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""overtime""]","[""01M4RCZ3588GMHP11929PE618H""]"
+J19,rest_day_friday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J19,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J19,allowances,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J19,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J19,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J19,annual_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J19,advance_recovery,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J19,social_security,match,matched,0,,0,0,,Matches REF within comparator tolerance.,[],[]
+J19,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J19,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""income_tax""]","[""01M4RCZ3C6E9PRN30KMA8AG8BA""]"
+J19,gross,match,matched,538,538,538.0000,0.0000,0.0000,Matches REF within comparator tolerance.,[],[]
+J19,total_deductions,match,matched,0,,0.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J19,net,match,matched,538,,538.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J19,bank_net,match,matched,538,,538.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J20,basic,differs,harness,217.7419354838709367741935484,217.7419354838709677419354838,312.7565,95.0145645161290632258064516,95.0145645161290322580645162,System monthly basic line includes paid rest; REF decomposes basic + weekly-rest amount.,"[""basic""]","[""01M4RCZPMVV06ZMCGQMYMGKDVM""]"
+J20,overtime,differs,source_inconsistency,0,6.048387096774193548387096774,6.0483,6.0483,-0.000087096774193548387096774,System matches written-rule OT; workbook AN cached/formula values are missing/contradictory.,"[""overtime""]","[""01M4RCZPMWQJRMSRWN1EGJD8RD""]"
+J20,rest_day_friday,differs,harness,103.2258064516129032258064516,95.01466275659824046920821112,0,-103.2258064516129032258064516,-95.01466275659824046920821112,REF combines monthly paid rest and worked-rest money; system stores rest entitlement quantity separately and prices worked rest on its own line.,[],[]
+J20,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J20,allowances,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J20,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J20,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J20,annual_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J20,advance_recovery,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J20,social_security,match,matched,30,,30.0000,0.0000,,Matches REF within comparator tolerance.,"[""ss_employee""]","[""01M4RCZPST52P3S2JMGHWVVJPW""]"
+J20,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J20,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""income_tax""]","[""01M4RCZPSZRFW6WX6FT78TMEFG""]"
+J20,gross,differs,harness,320.96774193548384,318.8049853372434017595307917,318.8048,-2.16294193548384,-0.0001853372434017595307917,harness: exact gross reconciles; 4dp stored amount leaves 0.000185 JOD.,[],[]
+J20,total_deductions,match,matched,30,,30.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J20,net,differs,harness,290.96774193548384,,288.8048,-2.16294193548384,,harness: exact gross reconciles; 4dp stored amount leaves 0.000185 JOD.,[],[]
+J20,bank_net,differs,harness,290.96,,288.8048,-2.1552,,harness: exact gross reconciles; 4dp stored amount leaves 0.000185 JOD.,[],[]
+J21,basic,differs,harness,387.0967741935484,387.0967741935483870967741936,561.2903,174.1935258064516,174.1935258064516129032258064,System monthly basic line includes paid rest; REF decomposes basic + weekly-rest amount.,"[""basic""]","[""01M4RCZ35DBH6611BTM1C8S504""]"
+J21,overtime,differs,source_inconsistency,81.65322580645162,18.14516129032258064516129033,18.1451,-63.50812580645162,-0.00006129032258064516129033,System matches written-rule OT; workbook AN cached/formula values are missing/contradictory.,"[""overtime""]","[""01M4RCZ35FQRWCTMFEH5VDX3VQ""]"
+J21,rest_day_friday,differs,harness,180.645,256.3416422287390029325513197,97.9838,-82.6612,-158.3578422287390029325513197,REF combines monthly paid rest and worked-rest money; system stores rest entitlement quantity separately and prices worked rest on its own line.,"[""rest_day_work""]","[""01M4RCZ35G4WRCDGWBS8D8T7AQ""]"
+J21,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J21,allowances,differs,input,431.8181818181818,431.8181818181818181818181818,0,-431.8181818181818,-431.8181818181818181818181818,No E-3 contract_allowance records were entered; source allowance inputs were not provisioned.,[],[]
+J21,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J21,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J21,annual_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J21,advance_recovery,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J21,social_security,match,matched,45,,45.0000,0.0000,,Matches REF within comparator tolerance.,"[""ss_employee""]","[""01M4RCZ3CHTJBG8AR3RS0AHBDT""]"
+J21,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J21,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""income_tax""]","[""01M4RCZ3CK5JXN58QRQMAAW1H7""]"
+J21,gross,differs,input; owner_ruling_needed,1081.2131818181817,1093.401759530791788856304985,677.4192,-403.7939818181817,-415.982559530791788856304985,input: missing 431.8182 JOD allowance; owner review: rest candidate differs 6.5455 h.,[],[]
+J21,total_deductions,match,matched,45,,45.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J21,net,differs,input; owner_ruling_needed,1036.2131818181817,,632.4192,-403.7939818181817,,input: missing 431.8182 JOD allowance; owner review: rest candidate differs 6.5455 h.,[],[]
+J21,bank_net,differs,input; owner_ruling_needed,1036.21,,632.4192,-403.7908,,input: missing 431.8182 JOD allowance; owner review: rest candidate differs 6.5455 h.,[],[]
+J22,basic,match,matched,434,434,434.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""basic""]","[""01M4RCZPN297YX7GD77RRZ75EE""]"
+J22,overtime,match,matched,97,97,97.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""overtime""]","[""01M4RCZPN2QN1C6DDHYJFB2RBT""]"
+J22,rest_day_friday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J22,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J22,allowances,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J22,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J22,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J22,annual_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J22,advance_recovery,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J22,social_security,match,matched,0,,0,0,,Matches REF within comparator tolerance.,[],[]
+J22,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J22,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""income_tax""]","[""01M4RCZPTDZV2WZRFAVPE1SNQP""]"
+J22,gross,match,matched,531,531,531.0000,0.0000,0.0000,Matches REF within comparator tolerance.,[],[]
+J22,total_deductions,match,matched,0,,0.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J22,net,match,matched,531,,531.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J22,bank_net,match,matched,531,,531.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J23,basic,match,matched,434,434,434.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""basic""]","[""01M4RCZPN92EFS0FV3QH0ZGC7G""]"
+J23,overtime,match,matched,101,101,101.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""overtime""]","[""01M4RCZPN90QT8F7941SBTG4BK""]"
+J23,rest_day_friday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J23,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J23,allowances,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J23,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J23,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J23,annual_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J23,advance_recovery,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J23,social_security,match,matched,0,,0,0,,Matches REF within comparator tolerance.,[],[]
+J23,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J23,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""income_tax""]","[""01M4RCZPTV6TMMRDPMRCSXX4BZ""]"
+J23,gross,match,matched,535,535,535.0000,0.0000,0.0000,Matches REF within comparator tolerance.,[],[]
+J23,total_deductions,match,matched,0,,0.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J23,net,match,matched,535,,535.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J23,bank_net,match,matched,535,,535.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J24,basic,match,matched,434,434,434.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""basic""]","[""01M4RCZPNEAQWDN6HMJ7825TYZ""]"
+J24,overtime,match,matched,104,104,104.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""overtime""]","[""01M4RCZPNFXE3MJJX9NGNY80PT""]"
+J24,rest_day_friday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J24,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J24,allowances,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J24,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J24,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J24,annual_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J24,advance_recovery,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J24,social_security,match,matched,0,,0,0,,Matches REF within comparator tolerance.,[],[]
+J24,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J24,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""income_tax""]","[""01M4RCZPV7A6R9616R1X4E3FF0""]"
+J24,gross,match,matched,538,538,538.0000,0.0000,0.0000,Matches REF within comparator tolerance.,[],[]
+J24,total_deductions,match,matched,0,,0.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J24,net,match,matched,538,,538.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J24,bank_net,match,matched,538,,538.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J25,basic,match,matched,434,434,434.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""basic""]","[""01M4RCZ35MHMRJ0QF0SEH22XDJ""]"
+J25,overtime,match,matched,93,93,93.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""overtime""]","[""01M4RCZ35MHSN8AYHZ1WX9ACKF""]"
+J25,rest_day_friday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J25,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J25,allowances,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J25,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J25,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J25,annual_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J25,advance_recovery,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J25,social_security,match,matched,0,,0,0,,Matches REF within comparator tolerance.,[],[]
+J25,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J25,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""income_tax""]","[""01M4RCZ3CYF00QGRX7FV48Q6FV""]"
+J25,gross,match,matched,527,527,527.0000,0.0000,0.0000,Matches REF within comparator tolerance.,[],[]
+J25,total_deductions,match,matched,0,,0.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J25,net,match,matched,527,,527.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J25,bank_net,match,matched,527,,527.0000,0.0000,,Matches REF within comparator tolerance.,[],[]
+J26,basic,match,matched,350,350,350.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""basic""]","[""01M4RCZPNJC4DV3BMSGZWVXKBT""]"
+J26,overtime,match,matched,79,79,79.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""overtime""]","[""01M4RCZPNKQQ0KK8EKJ85BC5FR""]"
+J26,rest_day_friday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J26,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J26,allowances,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J26,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J26,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J26,annual_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J26,advance_recovery,match,matched,50,,50.0000,0.0000,,Matches REF within comparator tolerance.,"[""advance_repayment""]","[""01M4RCZPVTMS35FPJSXSVZNKFA""]"
+J26,social_security,match,matched,21.75,,21.7500,0.0000,,Matches REF within comparator tolerance.,"[""ss_employee""]","[""01M4RCZPVP4FK9NGX87G28JGJ6""]"
+J26,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J26,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""income_tax""]","[""01M4RCZPVRY9C1XVC4J763FPDP""]"
+J26,gross,match,matched,429,429,429.0000,0.0000,0.0000,Matches REF within comparator tolerance.,[],[]
+J26,total_deductions,match,matched,71.75,,71.7500,0.0000,,Matches REF within comparator tolerance.,[],[]
+J26,net,match,matched,357.25,,357.2500,0.0000,,Matches REF within comparator tolerance.,[],[]
+J26,bank_net,match,matched,357.25,,357.2500,0.0000,,Matches REF within comparator tolerance.,[],[]
+J27,basic,differs,harness,270.9677419354838856451612903,270.9677419354838709677419355,311.1111,40.1433580645161143548387097,40.1433580645161290322580645,System monthly basic line includes paid rest; REF decomposes basic + weekly-rest amount.,"[""basic""]","[""01M4RCZ35RW0GWW35333T8AES7""]"
+J27,overtime,differs,source_inconsistency,0,127.0161290322580645161290323,127.0161,127.0161,-0.0000290322580645161290323,System matches written-rule OT; workbook AN cached/formula values are missing/contradictory.,"[""overtime""]","[""01M4RCZ35SEKMMCY1FMDRB9B2R""]"
+J27,rest_day_friday,differs,harness,32.25798387096774435483870968,41.93548387096774193548387097,0,-32.25798387096774435483870968,-41.93548387096774193548387097,REF combines monthly paid rest and worked-rest money; system stores rest entitlement quantity separately and prices worked rest on its own line.,[],[]
+J27,holiday,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J27,allowances,differs,input,51.85185185185185,51.85185185185185185185185185,0,-51.85185185185185,-51.85185185185185185185185185,No E-3 contract_allowance records were entered; source allowance inputs were not provisioned.,[],[]
+J27,salary_difference,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J27,sick_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J27,annual_leave_pay,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J27,advance_recovery,match,matched,0,0,0,0,0,Matches REF within comparator tolerance.,[],[]
+J27,social_security,differs,source_inconsistency,45,,0,-45,,J27 manual SALARY!BK54=45 conflicts with >16 days; 14 days yields no coverage.,[],[]
+J27,other_deductions,not_comparable,harness,0,,,,,No system line mapping for other_deductions; not a product variance.,[],[]
+J27,income_tax,match,matched,0,0,0.0000,0.0000,0.0000,Matches REF within comparator tolerance.,"[""income_tax""]","[""01M4RCZ3D86SRKYSCHWP6B8S7R""]"
+J27,gross,differs,input; owner_ruling_needed,355.0775776583035,491.7712066905615292712066906,438.1272,83.0496223416965,-53.6440066905615292712066906,input: missing 51.8519 JOD allowance; source/rest review.,[],[]
+J27,total_deductions,differs,source_inconsistency,45,,0.0000,-45.0000,,Manual BK54=45 vs instructed >16 threshold; 14 days.,[],[]
+J27,net,differs,input; owner_ruling_needed,310.0775776583035,,438.1272,128.0496223416965,,input: missing 51.8519 JOD allowance; source/rest review.,[],[]
+J27,bank_net,differs,input; owner_ruling_needed,310.07,,438.1272,128.0572,,input: missing 51.8519 JOD allowance; source/rest review.,[],[]

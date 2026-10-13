@@ -1,0 +1,11 @@
+# GX-B1 identity-safe evidence
+
+Seeded QA account display labels are represented in reports as `U-104/payroll_accountant` and `U-140/project_manager_approver`.
+
+Final parent audit also mapped the two `visibleSets[].author` labels in `gx-b1-convention-preflight.json` to these role aliases using the activation response mapping. The untouched preflight response is retained outside the run folder at `.e2e-artifacts/ignoredprivate/gx-b1-convention-preflight-raw.json` and is not committed.
+
+- `gx-b1-convention-activation.json` has the created/activated actor IDs and display labels mapped to those role aliases. The untouched raw response was moved outside the run folder to `.e2e-artifacts/ignoredprivate/gx-b1-convention-activation-raw.json`; do not commit that file.
+- Use `screenshots/qb1-a9-active-rule-set-masked.png` and `screenshots/qb1-a9-active-summary-masked.png` for A-9 evidence. They were recaptured through `a9.readRuleSets` with viewport clips that omit the global user header and author/activation columns. The old screenshots are unchanged and remain local only.
+- Use `screenshots/qb1-a10-monthly-masked.png`, `qb1-a10-shifts-masked.png`, `qb1-a10-daily-masked.png`, and `qb1-a10-tax-masked.png` for A-10 evidence. They were recaptured through `a10.readRuleEditor` with viewport clips that omit the global user header and sidebar. The old screenshots are unchanged and remain local only.
+- Use `screenshots/qb1-p2-july-classification-refusal-masked.png` for the P-2 refusal UI proof. It was recaptured through `p2.selectPeriod` and `p2.runPayroll` as a native Playwright viewport clip (x=0, y=65, 1190×720), omitting the account header and sidebar identity card while preserving the red 160-day refusal, July selection, and empty runs list. Its crop is a forensic evidence exception; original screenshots and traces were not altered and remain local only. The event-only ZIP is 40,364 bytes and includes the seeded display label; a scan found no Bearer credential pattern, access-token key, refresh-token key, or password field. The original full trace is 1.8 MB and must remain uncommitted.
+- All masked A-9/A-10 screenshots are under 100 KB. No screenshot in the run folder exceeds the lane's 1 MB limit.

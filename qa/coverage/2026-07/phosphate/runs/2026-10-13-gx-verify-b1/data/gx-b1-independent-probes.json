@@ -1,0 +1,98 @@
+{
+  "database": "tajwal_qa_gx_b1",
+  "preflight": {
+    "database": "tajwal_qa_gx_b1",
+    "julyPayrollRuns": 0,
+    "julyPayrollSlips": 0,
+    "julySettlements": 0,
+    "julyPaymentInstructions": 0
+  },
+  "probes": {
+    "billing": {
+      "outcome": "completed-empty-run",
+      "class": "environment-setup",
+      "blockingClass": "environment-setup",
+      "reason": "The selected PHOSPHATE-2026 commercial contract has zero cohort work-package links and zero attendance candidates, so the completed run cannot demonstrate approved-only pricing.",
+      "actor": "U-104 / billing",
+      "contractScope": "Phosphate July active contract selected in B-1",
+      "period": "2026-07",
+      "httpStatus": 200,
+      "apiStatus": null,
+      "approvalIncomplete": 0,
+      "visibleSummaryPresent": true,
+      "readback": {
+        "billingRunRows": 1,
+        "runStatus": "complete",
+        "counts": {
+          "held": 0,
+          "no_rate": 0,
+          "records": 0,
+          "approval_incomplete": 0,
+          "lines_by_hour_class": {},
+          "approval_incomplete_by_reason": {},
+          "approval_no_chain_departments": []
+        },
+        "lineRows": 0,
+        "attendanceLineRows": 0,
+        "attendanceLinesWithApprovalBasis": 0,
+        "attendanceLinesMissingApprovalBasis": 0
+      },
+      "scopeReadbackArtifact": "data/gx-b1-billing-scope-readback.json",
+      "approvalBasisCheck": {
+        "outcome": "not-demonstrated",
+        "reason": "There are zero attendance lines; zero missing approval fields is vacuous."
+      },
+      "completedEmptyRunSubproof": {
+        "outcome": "PASS",
+        "httpStatus": 200,
+        "runStatus": "complete",
+        "recordCount": 0,
+        "lineRows": 0
+      },
+      "verdict": "BLOCKED"
+    },
+    "p12Readiness": {
+      "actor": "U-104 / payroll",
+      "alias": "E40",
+      "period": "2026-07",
+      "readinessVisible": true,
+      "assemblyEnabled": false,
+      "settlementEnabled": false,
+      "readinessText": "التسوية بانتظار تجميد نسخة الدفع لا توجد قسائم للشخص المختار في هذه الفترة.",
+      "noSettlementMutation": true
+    },
+    "typedPunchExample": {
+      "outcome": "BLOCKED",
+      "class": "harness",
+      "alias": "E12",
+      "date": "2026-07-29",
+      "error": "HarnessError"
+    },
+    "typedPunchRetest": {
+      "outcome": "observed",
+      "class": "uncertain",
+      "blockingClass": "client-input",
+      "readbackArtifact": "data/gx-b1-g31-t2-readback.json",
+      "aliasesObserved": [
+        "E04",
+        "E05",
+        "E12",
+        "E18"
+      ],
+      "limitation": "Read-only T-2 UI confirms current device-punch segments and exact seconds for four examples without changing inputs. G-31 remains CLIENT-INPUT; the displayed values do not establish whether typed or device hours are authoritative or prove a safe reconciliation decision.",
+      "sourceStatus": "CLIENT-INPUT"
+    },
+    "unpairedPunchQueue": {
+      "actor": "U-140 / project manager",
+      "kind": "unpaired_punch",
+      "visibleRows": 0,
+      "aliases": [],
+      "siteFiltered": false,
+      "limitation": "Queue is the live visible product read; the Stage-A snapshot manifest separately records fixture-discarded punch aliases and their disposition reason.",
+      "outcome": "BLOCKED",
+      "class": "uncertain",
+      "sourceStatus": "CLIENT-INPUT"
+    }
+  },
+  "capturedAt": "2026-10-13T14:36:10.726Z"
+}

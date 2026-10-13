@@ -1,0 +1,393 @@
+{
+  "database": "tajwal_qa_amco_202607_r2b",
+  "source_snapshot": "tajwal_qa_amco_202607_r2_snap_computed",
+  "inventory": {
+    "approved_people": 51,
+    "employment_contracts": 102,
+    "contract_rows_by_package_and_start": [
+      {
+        "effective_from": "2026-07-01",
+        "package_attached": false,
+        "rows": 51
+      },
+      {
+        "effective_from": "2026-07-02",
+        "package_attached": true,
+        "rows": 51
+      }
+    ],
+    "imported_events": 2530,
+    "paired_punches": 1265,
+    "attendance_records": 1265,
+    "classification_rows": 1265,
+    "classification_classifier_versions": {
+      "2": 1265
+    },
+    "classification_sources": {
+      "checkout_threshold": 1265
+    },
+    "july_1_package_scope": {
+      "false": 42
+    },
+    "daily_sheets_by_status": {
+      "supervisor_signed": 87
+    },
+    "review_queues_by_kind_and_status": [
+      {
+        "kind": "roster_mismatch",
+        "status": "open",
+        "rows": 51
+      },
+      {
+        "kind": "roster_mismatch",
+        "status": "resolved",
+        "rows": 149
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "status": "resolved",
+        "rows": 1923
+      },
+      {
+        "kind": "unknown_badge",
+        "status": "resolved",
+        "rows": 51
+      }
+    ],
+    "overtime_authorizations_by_scope_and_status": [
+      {
+        "scope_kind": "department_period",
+        "status": "authorised",
+        "rows": 3
+      }
+    ],
+    "payroll_runs": [
+      {
+        "id": "01M4NRBD3QEJF2VH0AP244KR7P",
+        "department_code": "AMCO-D-EXP",
+        "status": "halted",
+        "version_kind": "audit",
+        "halts": [
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N8494T4AS9GJSGQ0A7CAWZ",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N84DN9N5V28B9AE8E7Y114",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N84J6ZSE0WYWTZF0RNN9Y5",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N84VAQ0GFDDDP2CF3PRAP5",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N84ZTWMBFRHCJ6JHAZQXF9",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N854DMCEYBQZ9KV0M878W9",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N85DFPCAGA4AH4X30AC9ZD",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N85HZ44NDHV6Y6WBCY4X7M",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N85PEQX1SGNJWH1DKE3X59",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N863ZYX017EB5PWBV1C76D",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N868HZ77VPVCGGA9MYP9C3",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N86HMJ08R8QQZFHTSM9K39",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N86TNPGXC1ZTWF73MCKJB2",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N86Z6ZAC3PJSWYK7K9ZY9X",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N8785MX0HC7RPN6M38EVAN",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N87CNCCN9M5NTWG2WM1P4P",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N87H6BYK4670XBM5FJ48YY",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N87YPVK5E952PSAM65GTAG",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N8835YQGKPZPG7QSGYQ3FK",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N887Q23DPB36Y51HYBK4F2",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N88C6G7EY3KSRFWMFNN9F9",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N88GS5P8JECJ4B9E2MHBNY",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N88NB2QZ1PD2K9X2WG17YF",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N88SW19XT8NSHJZ6VJ1XWD",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N892YFQYXXPWZ1FH03S0EY",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N89BZDMAZPG5YK844PJ1BR",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N89GDJDMY1FGEQF0SNGTK9",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N89MX4KJ5VQQ63RP5A2WW8",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N8A2HSA8HY9Q2XFAYMW56C",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N8A72XH3E7Q8ZF73D3SP3J",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N8ABKQ3K48K9CDV9NEZS7E",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N8AG6MWK1TYKWH8D02ZA6Q",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N8AMSAYDK62ZRC879YQT36",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N8AS977SB2YZBSM7DH3KGN",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N8AXW09NP8B7PQEYNN84BM",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          }
+        ],
+        "payslips": 70
+      },
+      {
+        "id": "01M4NRBF9AQCB1XA4TRVGDCRXQ",
+        "department_code": "AMCO-D-HK",
+        "status": "halted",
+        "version_kind": "audit",
+        "halts": [
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N84PRR14RHY28PQB07C2DG",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N858WX5CJ5QTKB24X93YEH",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N85V17TGCDKZ9KM6VKFSNE",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N85ZGKQNS00FX9RNNJ1H8M",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N86D43VTQDS5FWWT07KZX8",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N86P4C3H6K9A9V4G8A802M",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N873NV0ZSSZ8BH18QK71HG",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N87NKJ1ME71DZHXTSXRGZ9",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N87T53VMXBEC06KNW7VKHB",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N88YEKJA2XRZ3JFRWQVEPE",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N89SFQ0DA2F7S9FMJ7Y6ST",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N89Y28TY09JMC25PMAS1HH",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N8B29ZGYH15SWR7AFEFTSE",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N8B6SXJ5NM991PXM4QF1FY",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          },
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N8BB9GQ1AK2PHX7XAHT7TE",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          }
+        ],
+        "payslips": 30
+      },
+      {
+        "id": "01M4NRBGMMR6W1G240XQHT60E1",
+        "department_code": "AMCO-D-SV",
+        "status": "halted",
+        "version_kind": "audit",
+        "halts": [
+          {
+            "reason": "tax_brackets_empty",
+            "person_id": "01M4N897FKQZH1Q8EKMXGCCVHZ",
+            "queue_item_id": "01M4NRBE60XGD2E374HQRFP9PG"
+          }
+        ],
+        "payslips": 2
+      }
+    ],
+    "billing_runs": [
+      {
+        "id": "01M4NRG142TB54W94S15Q4ZMTX",
+        "scope_kind": "commercial_contract",
+        "status": "complete",
+        "lines": 2165,
+        "class_totals": [
+          {
+            "hour_class": "overtime",
+            "records": 942,
+            "quantity_seconds": 7164000
+          },
+          {
+            "hour_class": "overtime_holiday",
+            "records": 177,
+            "quantity_seconds": 6332400
+          },
+          {
+            "hour_class": "regular",
+            "records": 1046,
+            "quantity_seconds": 29950200
+          }
+        ]
+      }
+    ],
+    "effective_july_tax_brackets": 0,
+    "july_invoices": 0,
+    "a01_contract_rows": [
+      {
+        "id": "01M4NBHA030G7GD56WGVT7HKEX",
+        "from": "2026-07-01",
+        "to": "2026-07-02",
+        "package_id": null,
+        "package_name": null
+      },
+      {
+        "id": "01M4NN8T2HDYD2QXBK25R9YB6S",
+        "from": "2026-07-02",
+        "to": null,
+        "package_id": "01M4NMX3KZTQEQGM46EDGG1NB5",
+        "package_name": "AMCO Housekeeping July 2026 — QA billing package"
+      }
+    ]
+  },
+  "checked_by": "read-only SQL before r2b delta-3 mutations"
+}

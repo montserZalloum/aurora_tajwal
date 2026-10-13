@@ -87,7 +87,7 @@ Record Run 03's lanes as new rows. If commands per case do not fall, the first p
 | C: payroll → settlement → disbursement → close → post-close | new; reused 26 actions | unavailable | unavailable | 0* | 0* | 25 (+0) | 15† | 26 | 20 / 0 / 0 | 4 | 0* | 9 harness events / 1 new product (R03-003; R03-002 inherited) |
 | RT: R03-002 residual / R03-003 / oracle + open-period delta on `41d78378` | targeted retest; shared T-5/T-7/P-11 actions | unavailable | unavailable | 0* | 0* | 11 (+1 SQL) | 14‡ | 11 | 7 / 0 / 16 | 4 | 0* | 0 harness / 1 known product workflow gap (approval route); R03-003 remains unverified; R03-004 pre-existing environment baseline |
 
-\* `events.jsonl` was empty because these lanes were driven interactively. The event-derived zeros for commands, failures, reruns and commands/case are not total shell/work counts; wall time and model are unavailable.  
+\* `events.jsonl` was empty because these lanes were driven interactively. The event-derived zeros for commands, failures, reruns and commands/case are not total shell/work counts; wall time and model are unavailable.
 † Static grep counted 15 run-script lines containing direct Playwright selectors, used for read-only control-state and form diagnostics. Business mutations still went through the shared actions. Lane C command output is preserved in `qa/full-lifecycle-runs/2026-09-30-run-03/data/lane-c-metrics.json`.
 
 ‡ RT's static selector scan counted 14 lines in its RT/RTD helper scripts; these inspected UI state, period options and gate text only. Business mutations still went through the shared actions. Full RT metrics output is in `qa/full-lifecycle-runs/2026-09-30-run-03/data/lane-rtd-metrics.json`.
@@ -202,3 +202,113 @@ Metrics: sibling output `/Users/montaser/projects/corex-customers/tajwal-qa-work
 | gx-qb2 | shared actions; owning-role live journeys + focused smokes; native workers | parent inherited; new-flow workers gpt-6-luna/max | unavailable | 566 (partial parent stream) | 51 (partial) | 39 (+4), all namespaces; prefix tool 12 (+4) | 37 static diagnostic/privacy call sites | 70 static references; prefix tool34; 36 action/smoke files changed | 19 / 3 private sanitized / 59 | 8:5PASS/2BLOCKED/1FAIL | 71 (partial) | Harness selector/configuration/oracle retries corrected in shared actions or superseded; product Medium GX-B2-N02 and additional Low GX-B2-N01; scope/billing exact HTTP branches blocked by setup |
 
 Metrics were run by root with the requested gx-b2 prefix. Parent `events.jsonl` is a real ongoing stream; its captured counts cover completed parent commands and do not guarantee native-child coverage. No finished `result.json` exists, so model/wall and complete totals are unavailable. Prefix counts omit scopeux artifacts and the classification namespace; all-run counts are a static inventory, not runtime action totals. Commands/case is high; remaining scenario selectors and repeated fixture diagnostics should move further into reusable actions. This lane does not claim an efficiency improvement. Raw and supplemental metrics are in `qa/coverage/2026-07/phosphate/runs/2026-10-13-gx-verify-b2/data/`; the case report records monetary limits, five sign/readiness timings, original-clock preservation and action smokes.
+
+### gx-qb1 — Stage-B money lifecycle, 13 Oct 2026
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector call sites | Shared actions | Evidence (shots/traces/data) | Cases | Cmds/case | Classification |
+|---|---|---|---|---:|---:|---|---:|---|---|---:|---:|---|
+| gx-qb1 | Shared business actions; isolated snapshot; reviewed interactive workers | gpt-6-luna/max workers (instructed); relay unavailable | unavailable | 168* | 12* | 17 (+2) | 6 evidence-only assertions/crop locators | 20 invoked; tool counts 15 static namespace refs | 43 / 4 / 28 local; 12 masked shots, no ZIP committed | 9 | 19* | 1 high product defect (client-final freshness); 1 FAIL + 8 BLOCKED groups; billing setup has no cohort work-package bindings |
+
+*Measured by the parent with `lane-metrics.mjs`, using the existing real `lanes-gx/qb1/events.jsonl` and an empty prefix to cover all run prefixes. No `result.json` exists; counts are captured relay events, not total root/child/resumed work. Folder artifact counts include private/ignored originals, before metrics/audit metadata were added. Static action references include an unexecuted P-4 branch and miss named imports/shared smokes. Six direct selector call sites are five P-2 evidence assertions and one A-9 screenshot-region locator; business navigation and mutations use the library. Repeated harness errors prompted shared A-9/P-2 action repairs. A-10/A-9 and G-27 refusal smokes passed; P-7 edit and P-12 assembly smokes remain blocked, not verified. Raw metrics and limits: `qa/coverage/2026-07/phosphate/runs/2026-10-13-gx-verify-b1/data/gx-b1-lane-metrics{,-notes}.json`; report in the same run folder.*
+
+### M. AMCO Housekeeping July 2026 coverage run 01 — 11 Oct 2026, build `1edb58da` (SYNTHETIC punches)
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (shots / traces / data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---:|---:|---:|---|---:|---|---|---:|---:|---|
+| AMCO-REF: reader, reference, expected, synthetic punch generator (no stack) | relay; no UI | gpt-6-luna / max | see lane | — | — | 3 shared tools in `qa/coverage/tools/` | 0 | — | — | 10 | — | 0 / 0 |
+| AMCO-UI stage 1 (world) | relay; shared actions | gpt-6-luna / max | 36 min | 132 | 22 | 6 created | 0 | 4 action files touched | — | 10 | 13 | harness retries only |
+| AMCO-UI delta 1 (attempt 1: contracts → sheets → compute) | relay; shared actions | gpt-6-luna / max | 197 min | 841 | 142 | 36 created, 23 edited | 1 (`page.screenshot`) | 12 action files touched | — | 10 | 84 | ended at P-2 409 = our sequencing (G-41 residue) |
+| AMCO-UI delta 2 (redo from `_snap_imported`) | relay; shared actions | gpt-6-luna / max | 90 min | 366 | 50 | 24 created | 0 | 2 action files touched | — | 10 | 37 | 1 product (G-42) |
+| AMCO-UI delta 3 (first-day package, tax workaround, invoice) | relay; shared actions | gpt-6-luna / max | 36 min | 133 | 12 | 11 created | 0 | 2 action files touched | — | 10 | 13 | 1 missing-feature (G-43) |
+| **UI total** | | | **359 min** | **1,472** | **226** | 77 | 1 | 20 | see run folder | 10 | 147 | |
+
+The metrics script found no prefixed evidence files (`evidence` = 0) because the lane's file names do not carry the stage prefix;
+the run folder holds the screenshots, traces (local only) and data files. Delta 1's commands per case (84) came from the
+attempt that later had to be redone: one sequencing error (rules activated after client-final) cost a full redo. Briefs for a
+client with billing rules must order **work package → rule set/profile → contracts → import → sheets** from the start.
+
+### N. Tadamon July 2026 coverage run — r2 delta 2 (12 Oct 2026, synthetic punches)
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts | Selector calls in run scripts | Shared actions used | Evidence (screenshots / traces / data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---:|---:|---:|---|---:|---:|---|---:|---:|---|
+| TAD-UI delta 2 (`lanes-tadamon/ui/out-d2`) | relay; shared actions | unavailable (`result.json` absent) | unavailable | 346 | 74 | 6 created / 4 edited (event data) | 0 | 4 shared action files touched; 0 action references discovered by the `stage1` filename prefix | 34 / 0 / 30 | 30 | 12 | 74 non-zero command events are raw relay telemetry, not a count of failed business cases. T-7 zero-row suspicion was reclassified as harness and fixed; no product defect filed at this checkpoint. |
+
+The delta-2 lane metrics are [`delta2-lane-metrics.json`](coverage/2026-07/tadamon/runs/2026-10-12-run-01/data/delta2-lane-metrics.json). Model and wall time are unavailable because `out-d2` has no `result.json`. The `stage1` prefix yields 64 run-folder artifacts (34 screenshots and 30 data files); the lane script name filter finds no stage-prefixed run scripts, so its action-reference count is 0. Delta 3 later resolved the hire-date input, posted the advances, and completed the single r2 P-2.
+
+### O. Tadamon July 2026 coverage run — r2 delta 3 final (12 Oct 2026)
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts | Selector calls in run scripts | Shared actions used | Evidence (screenshots / traces / data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---:|---:|---:|---|---:|---:|---|---:|---:|---|
+| TAD-UI delta 3 (`lanes-tadamon/ui/out-d3`) | relay; shared actions | unavailable (`result.json` absent) | unavailable | 77 | 9 | 2 created / 0 stage1 files in run folder | 0 | 0 references found by the stage1 run-script scan | 35 / 0 / 36 | 30 | 3 | 9 nonzero command events are raw relay telemetry, not failed business cases; no new shared actions changed and no product defect was filed. |
+
+The final lane metrics are [`stage1-lane-metrics.json`](coverage/2026-07/tadamon/runs/2026-10-12-run-01/data/stage1-lane-metrics.json). `out-d3` has no `result.json`, so model and wall time are unavailable. The metrics scan found 71 stage-prefixed artifacts and no stage-prefixed run-folder scripts or SQL files; the authorized E-2 action calls and other business actions are documented in the journey log and evidence rather than discovered from those run-script names. P-2 was run once and the stack was stopped after the computed snapshot.
+
+### P. Tadamon July 2026 coverage run — whole programme (orchestrator, 12 Oct 2026)
+
+All lanes Codex `gpt-6-luna` / `max` (owner's instruction for this run). Wall times from the relay `result.json` files (written after the lane rows above).
+
+| Lane | Wall (min) | Outcome |
+|---|---:|---|
+| TAD-MERGE (main + AMCO branch, 6 conflicts in shared actions) | 21 | merge 759fb550; tools/e2e + app typecheck green |
+| TAD-REF (salary-family reader, cases, expected, synthetic punches) | 44 | 36 people, 900/900 formulas, 164 SIs, K-037…K-044 |
+| TAD-UI stage 0 (stack + merged-action smokes) | 21 | 7 PASS (2 after harness fixes), rest N/A on p0 |
+| TAD-UI delta 1 (world → import → sheets → P-2) | 134 | P-2 halted 35/36 — **our input** (BR-6a rest proration left on) |
+| TAD-UI delta 2 (redo from `_snap_world` with Tadamon pay rules) | 76 | stopped at E-9 (no hire date) |
+| TAD-UI delta 3 (hire dates, advances, P-2) | 36 | 27 computed, 9 halted (no SS bound) |
+| TAD-UI delta 4 (P-8 bound, recompute, compare) | 30 | 36/36 computed; G-48, G-49 product (orchestrator-verified) |
+| **Total** | **362** | 2 avoidable rounds (delta 1 input, delta 3 prerequisite) → PROMPT.md lessons 15–18 |
+
+### Q. JPMC & Shadeeh July 2026 coverage — UI stage 0 (12 Oct 2026)
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (screenshots / traces / data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---|---:|---:|---|---:|---|---|---:|---:|---|
+| JPMC-UI stage 0: isolated stack + T-10 smoke | interactive; Tadamon stack recipe; shared smoke registry | unavailable (primary Codex session; no relay telemetry) | unavailable | 0* | 0* | 16 setup/lifecycle scripts in folder; 0 stage-prefixed script matches (+0 SQL scripts) | 0 | `t10.inspectUnprovisionedCapture` (smoke registry; metric reference scan = 0) | 1 / 0 / 5 | 1 | 0* | 1/1 smoke PASS; runner cleanup handled with held shell; one relative tsconfig invocation corrected; 0 product defects |
+
+* This was driven interactively without delegate `result.json` or populated `events.jsonl`. `lane-metrics.mjs` therefore reports event-derived zero command counts and zero action references; these are not the total shell work. Its stage0-prefix scan counted the smoke screenshot and five data files. The model choice was the current primary Codex session because this was routine stack setup plus one existing shared-action smoke; no delegation or action changes were needed. Raw metrics: `qa/coverage/2026-07/jpmc-shadeeh/runs/2026-10-12-run-01/data/stage0-lane-metrics.json`.
+
+### R. JPMC & Shadeeh July 2026 coverage run — whole programme (orchestrator, 12 Oct 2026)
+
+All lanes Codex `gpt-6-luna` / `max` (owner's instruction). Wall from relay `result.json`; commands from `lane-metrics.mjs` per delta out-dir
+(the stage-0 row above under-reports: the lane read no events). No merge lane: the branch fast-forwarded onto the Tadamon branch.
+
+| Lane | Wall (min) | Commands / failed | Outcome |
+|---|---:|---:|---|
+| JPMC-REF (reader map, cases, expected, synthetic punches) | 51 | — | 27 people, 799/799 formulas, SI-001…032, K-045/K-046 |
+| JPMC-UI stage 0 (stack + t10 smoke) | 25 | — | stack 3580/4753, `_snap_p0` |
+| JPMC-UI delta 1 (world → rules → import → sheets) | 186 | 584 / 76 | stopped before P-2 to ask the per-site run scope (by design: one run per department cell) |
+| JPMC-UI delta 2 (P-2 per site, compare, deliverables) | 74 | 187 / 23 | 27/27 computed; allowances missing = **our input** (brief did not list them) |
+| JPMC-UI delta 3 (allowances, BR-6a adjudication) | 21 | 102 / 14 | did not recompute (read "new sequence" as a new run) → G-55 |
+| JPMC-UI delta 4 (sequence-2 recompute, final compare) | 19 | 65 / 10 | 27/27; G-49 completed-run variant (orchestrator-verified) |
+| **Total** | **376** | 938 / 123 | 2 avoidable rounds (allowances not briefed; recompute = next P-2 sequence not stated) → PROMPT.md lessons 19–20 |
+
+### S. Cementra Other July 2026 coverage — UI stage 0 (13 Oct 2026)
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (screenshots / traces / data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---:|---:|---:|---|---:|---|---|---:|---:|---|
+| CEMO-UI stage 0: isolated stack + T-10 smoke | interactive; JPMC stack recipe; shared smoke registry | unavailable (primary Codex session; no relay telemetry) | unavailable | 0* | 0* | 16 setup/lifecycle scripts in folder; 0 stage-prefixed script matches (+0 SQL scripts) | 0 | `t10.inspectUnprovisionedCapture` (smoke registry; metric reference scan = 0) | 1 / 0 / 5 | 1 | 0* | 1/1 smoke PASS; one relative `tsx` path invocation corrected; 0 product defects |
+
+* This was driven interactively without delegate `result.json` or populated `events.jsonl`. `lane-metrics.mjs` therefore reports event-derived zero command counts and zero action references; these are not the total shell work. Its stage0-prefix scan counted the smoke screenshot and five data files. The model choice was the current primary Codex session because this was routine stack setup plus one existing shared-action smoke; no delegation or action changes were needed. Raw metrics: `qa/coverage/2026-07/cementra-other/runs/2026-10-13-run-01/data/stage0-lane-metrics.json`.
+
+### T. Cementra Other July 2026 coverage — UI delta 1, pre-import world (13 Oct 2026)
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (screenshots / traces / data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---:|---:|---:|---|---:|---|---|---:|---:|---|
+| CEMO-UI delta 1: world → `_snap_world`; import not run | interactive; shared actions | unavailable (primary Codex session; no relay telemetry) | unavailable | 0* | 0* | 32 files under `scripts/`; 801 under `sql/` (0 stage1-prefix matches) | 4 direct refusal-text reads in the one-time E-3 probes | shared action library; new E-4 manual identifier action + smoke (metric reference scan = 0) | 49 / 0 / 12 | 1 | 0* | C12 same-title second contract HTTP 409 → primary-only fallback; 1/1 new-action smoke PASS; no import; 0 confirmed product defects |
+
+* This was driven interactively without delegate `result.json` or populated `events.jsonl`. `lane-metrics.mjs` reports event-derived zero command counts, zero action references, and zero commands/case; those are not the total shell work. Its stage1-prefix scan counted 49 screenshots and 12 data files. The four selector reads were limited to capturing the unique E-3 refusal text after the shared action submitted each probe. Metrics: `qa/coverage/2026-07/cementra-other/runs/2026-10-13-run-01/data/stage1-lane-metrics.json`; world readback: `qa/coverage/2026-07/cementra-other/runs/2026-10-13-run-01/system/world.json`.
+
+### U. GX-QB1 Delta 2 — money lifecycle on G-63 fix (13 Oct 2026)
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (screenshots / traces / data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---:|---:|---:|---|---:|---|---|---:|---:|---|
+| GX-QB1 R2: merge verification and full money lifecycle | shared actions; parent review + four workers | workers gpt-6-luna/max; metric telemetry unavailable | unavailable | 306* | 20* | 38 (+5) prefix matches; 41 (+6) whole R2 folder | 4 evidence reads/crops | 29 static references; additional registered readers/smokes listed in REPORT | 77 / 4 / 48 prefix scan; commit selects 12 shots / 0 traces / 43 SQL readbacks | 9 | 34* | 4 PASS / 2 product FAIL / 3 BLOCKED; shared harness repairs and setup/source limits documented |
+
+* Parent command: `node tools/e2e/bench/lane-metrics.mjs --lane /Users/montaser/projects/corex-customers/tajwal-qa-work/lanes-gx/qb1-r2 --run qa/coverage/2026-07/phosphate/runs/2026-10-13-gx-verify-b1/r2 --prefix gx-b1-r2 --cases 9 --json`. Raw metrics/limits: `r2/data/gx-b1-r2-lane-metrics.json` and `gx-b1-r2-lane-metrics-notes.json` under the run. Counts are partial relay events; one static script rerun does not count every root/worker retry, and model/wall values require a `result.json` deliberately absent from the out-dir. Prefix counts exclude generic registered-smoke artifacts, merge-smokes and timestamped SQL evidence. Four direct selectors only capture business-outcome evidence, with reusable UI flows in the library. Workers used luna/max for new actions, merge review, oracle adjudication and defect diagnosis. Rising commands/case signals harness/setup cost, but incomplete telemetry cannot prove a comparable efficiency change. Product F01 is inconsistent current-slip selection after concurrent starts; F02 is P-2 row money serialized as `undefined`. Reopen/billing setup and missing-source visibility remain explicitly blocked. P-12 assembly measured 9.33656 seconds for 11 rows; this is not a scale benchmark.
+
+### gx-qb2 delta 3 — shared-action merge validation
+
+| Lane | Scope | Wall/model | Parent commands / non-zero exits | Validation | Evidence / limits |
+|---|---|---|---|---|---|
+| gx-qb2-r3 | Merge12 shared-action/catalogue/benchmark conflicts; no new business cases | unavailable; native Luna/max reconciliation workers |69 /6 at capture, partial;1 rerun | contracts/seed-data builds; harness/root/API typechecks;7 requested smoke invocations PASS | Registry invokes shared actions;2 shell wrappers and0 run-selector calls. Live U104 fork/targeting on B2 only; other requested smokes are existing synthetic DOM fixtures. Raw logs/screenshots/IDs stay private. |
+
+The real parent event stream is ongoing; full totals and native-child coverage are unavailable. Prefix counters omit registry action references and shell wrappers and are not zero-action claims. Initial missing E3 exports and A10 assertion narrowing were harness merge errors, corrected before the final passing checks. All pre-existing benchmark rows from both merge parents remain. Full report: `lanes-gx/qb2-r3/REPORT.md`; curated validation: `qa/coverage/2026-07/phosphate/runs/2026-10-13-gx-verify-b2-r3/data/merge-validation.json`.

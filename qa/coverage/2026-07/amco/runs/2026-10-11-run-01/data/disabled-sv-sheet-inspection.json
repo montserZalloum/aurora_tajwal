@@ -1,0 +1,23 @@
+{
+  "actor": "U-121/site supervisor",
+  "date": "2026-07-01",
+  "departmentCode": "AMCO-D-SV",
+  "department": "SV",
+  "readiness": {
+    "ready": true,
+    "date": "2026-07-01",
+    "blockers": [],
+    "signDisabled": false,
+    "signReason": "",
+    "panelBlockerCount": 0
+  },
+  "attendance": {
+    "count": 1,
+    "payableSeconds": 39600,
+    "outOfRoster": 0,
+    "unacceptedOutOfRoster": 0,
+    "recordIds": [
+      "01M4NBRZ8H2076DM7M47GAH2A9"
+    ]
+  }
+}

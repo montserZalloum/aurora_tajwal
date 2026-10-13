@@ -1,0 +1,3141 @@
+{
+  "oracle": "gx-b1-r2-independent-written-rule-calculator",
+  "version": 1,
+  "period": "2026-07",
+  "provenance": {
+    "sourceReadback": "gx-b1-r2-independent-source.json",
+    "sourceSha256": "3afe18e65adb070299b03ef6d4059f9cac1a6a834b0b502173bd899bd0eab6f5",
+    "sourceDatabase": "tajwal_qa_gx_b1_snap_final",
+    "sourceCapturedAt": "2026-10-13T16:48:09.358629+00:00",
+    "noPayrollOutputsRead": true,
+    "inputs": [
+      "approved daily classification and raw roster inputs from the pre-P2 readback",
+      "effective-dated employment/contract rates and SS registration",
+      "nullable allowance rows retained without an allowance_type inner join",
+      "July due advance instalments and active Phosphate rule inputs"
+    ]
+  },
+  "formulaBasis": [
+    "requirements.md BR-6a: paid rest hours = max(0, 8 * employed days - PH-inclusive roster hours) * configured completion ratio; weekly ratio is weighted worked days / own-roster available days, capped at 1",
+    "requirements.md BR-9a: statutory SS coverage by employment type, first employment month threshold for monthly-salaried workers, and 16 distinct attendance days for daily workers",
+    "requirements.md BR-11: personal allowance is never prorated",
+    "Overtime is priced only when authorized; source daily actual-minus-basic/rest/PH seconds reconcile exactly to classified unauthorized overtime on all 11 people, so authorized seconds and expected overtime pay are zero under the required-authorization rule",
+    "docs/PRD.md §5.5.1-§5.5.2, §5.5.5-§5.5.6, PRD-INV-6, PD-383/429; Phosphate rest matrix monthly 1.50 / shifts 1.25 / daily 1.00"
+  ],
+  "rounding": "No rounding. Truncate each line toward zero to 4 dp; settlement payable is shown separately at TRUNC(net,2).",
+  "fixtureExcludedAliases": [
+    "E04",
+    "E05",
+    "E20",
+    "E25",
+    "E37",
+    "E39"
+  ],
+  "ownerQuestionAliases": [
+    "E12",
+    "E18",
+    "E27"
+  ],
+  "ownerQuestionAliasNotes": {
+    "E27": "C24 zero attendance"
+  },
+  "people": [
+    {
+      "alias": "E04",
+      "attendanceType": "شهري",
+      "payRateKind": "monthly",
+      "rawInputs": {
+        "hireDate": "2026-07-01",
+        "ssEnrolled": true,
+        "ssEnrolledFrom": "2026-07-01",
+        "ssRegisteredWage": "990.2000",
+        "contractPayRate": "990.2000",
+        "employedDays": 31,
+        "basicSeconds": 720000,
+        "restDayWorkSeconds": 252840,
+        "unauthorisedOvertimeSeconds": 898140,
+        "authorisedOvertimeSeconds": 0,
+        "unauthorisedOvertimePrice": "0.0000",
+        "payrollRequiredSeconds": "748800",
+        "personalAllowanceWindows": [],
+        "julyAdvanceInstallments": [],
+        "distinctAttendanceDates": [
+          "2026-07-01",
+          "2026-07-02",
+          "2026-07-03",
+          "2026-07-04",
+          "2026-07-05",
+          "2026-07-06",
+          "2026-07-07",
+          "2026-07-08",
+          "2026-07-09",
+          "2026-07-10",
+          "2026-07-11",
+          "2026-07-12",
+          "2026-07-13",
+          "2026-07-14",
+          "2026-07-15",
+          "2026-07-16",
+          "2026-07-17",
+          "2026-07-18",
+          "2026-07-19",
+          "2026-07-20",
+          "2026-07-21",
+          "2026-07-22",
+          "2026-07-23",
+          "2026-07-24",
+          "2026-07-25",
+          "2026-07-26",
+          "2026-07-28",
+          "2026-07-29",
+          "2026-07-30"
+        ],
+        "weeklyRestProrationInputs": {
+          "weeks": [
+            {
+              "weekStartSaturday": "2026-06-27",
+              "datesInPeriod": [
+                "2026-07-01",
+                "2026-07-02",
+                "2026-07-03"
+              ],
+              "workedDays": 3,
+              "availableDays": 2,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-04",
+              "datesInPeriod": [
+                "2026-07-04",
+                "2026-07-05",
+                "2026-07-06",
+                "2026-07-07",
+                "2026-07-08",
+                "2026-07-09",
+                "2026-07-10"
+              ],
+              "workedDays": 7,
+              "availableDays": 6,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-11",
+              "datesInPeriod": [
+                "2026-07-11",
+                "2026-07-12",
+                "2026-07-13",
+                "2026-07-14",
+                "2026-07-15",
+                "2026-07-16",
+                "2026-07-17"
+              ],
+              "workedDays": 7,
+              "availableDays": 6,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-18",
+              "datesInPeriod": [
+                "2026-07-18",
+                "2026-07-19",
+                "2026-07-20",
+                "2026-07-21",
+                "2026-07-22",
+                "2026-07-23",
+                "2026-07-24"
+              ],
+              "workedDays": 7,
+              "availableDays": 6,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-25",
+              "datesInPeriod": [
+                "2026-07-25",
+                "2026-07-26",
+                "2026-07-27",
+                "2026-07-28",
+                "2026-07-29",
+                "2026-07-30",
+                "2026-07-31"
+              ],
+              "workedDays": 5,
+              "availableDays": 6,
+              "includedInWeightedRatio": true
+            }
+          ],
+          "workedDays": 29,
+          "availableDays": 26,
+          "rawRatio": "1.1153846153846153846153846153846153846153846153846",
+          "appliedRatio": "1"
+        }
+      },
+      "derived": {
+        "basicHourlyRate": "3.9927419354838709677419354838709677419354838709677",
+        "restMultiplier": "1.5000",
+        "restEntitlementSeconds": "144000",
+        "restEntitlementGapSeconds": "144000",
+        "incomeTaxApplies": false,
+        "socialSecurityCovered": true,
+        "socialSecurityDistinctAttendanceDays": 29,
+        "firstEmploymentMonth": true,
+        "grossBeforeDeductions": "1378.8933",
+        "netBeforeAdvance": "1304.6283",
+        "lineAmountTruncation": "TRUNC toward zero at 4 dp per payslip line",
+        "settlementNetPayable": "1304.62"
+      },
+      "rulesUsed": {
+        "overtimeAuthorizationMode": "required",
+        "overtimeSourceReconciliation": "actualSeconds - basicSeconds - restDaySeconds - holidaySeconds equals unauthorisedOvertimeSeconds for every source day; authorised residual is zero",
+        "nominalDayHours": "8",
+        "restProration": "weighted-weekly-Saturday-start; roster-assigned days available; worked/available capped at 1",
+        "restMultiplier": "1.5000",
+        "restEntitlementGapSeconds": "144000",
+        "restEntitlementSeconds": "144000"
+      },
+      "resolvedRuleInputs": [
+        {
+          "ruleInputKey": "63a366f1713f18fd",
+          "kind": "ot_authorization",
+          "scopeLevel": 0,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              }
+            ]
+          },
+          "parameters": {
+            "mode": "required",
+            "enabled": true,
+            "threshold_hours_per_period": "0.0000"
+          }
+        },
+        {
+          "ruleInputKey": "f7d2ffef46c7ece1",
+          "kind": "pay_model",
+          "scopeLevel": 0,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              }
+            ]
+          },
+          "parameters": {
+            "salary": "600.0000",
+            "enabled": true,
+            "denominator_hours_per_day": 8
+          }
+        },
+        {
+          "ruleInputKey": "0c8062b4b173ffe7",
+          "kind": "rest_proration",
+          "scopeLevel": 0,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              }
+            ]
+          },
+          "parameters": {
+            "enabled": true,
+            "weighting": "weekly",
+            "nominal_day_hours": 8,
+            "min_qualifying_days": 0,
+            "partial_week_handling": "weighted"
+          }
+        },
+        {
+          "ruleInputKey": "bd6f29b605eb00c5",
+          "kind": "rest_day_multiplier",
+          "scopeLevel": 3,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "site",
+                "value": "01M4KNA4WYMXDANX13CJ1AN29N"
+              },
+              {
+                "op": "eq",
+                "attr": "attendance_type",
+                "value": "شهري"
+              }
+            ]
+          },
+          "parameters": {
+            "enabled": true,
+            "multiplier": "1.5000"
+          }
+        },
+        {
+          "ruleInputKey": "acdb467b5cd92e4f",
+          "kind": "income_tax",
+          "scopeLevel": 3,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "site",
+                "value": "01M4KNA4WYMXDANX13CJ1AN29N"
+              }
+            ]
+          },
+          "parameters": {
+            "method": "annualised_monthly",
+            "applies": false,
+            "enabled": true,
+            "brackets": [],
+            "bracket_source": "table"
+          }
+        },
+        {
+          "ruleInputKey": "bcea7d330f15866b",
+          "kind": "ss_policy",
+          "scopeLevel": 0,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              }
+            ]
+          },
+          "parameters": {
+            "mode": "by_employment_type",
+            "enabled": true,
+            "pot_source": "registered_wage",
+            "day_threshold": 16,
+            "employee_rate": "0.0750",
+            "employer_rate": "0.1425",
+            "min_distinct_days": 16,
+            "threshold_operator": "gte",
+            "first_month_threshold": 16,
+            "counted_entitled_states": []
+          }
+        }
+      ],
+      "expected": {
+        "basic": "958.2580",
+        "overtime": "0.0000",
+        "rest": "420.6353",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "74.2650",
+        "advances": "0.0000",
+        "net": "1304.6283",
+        "employerSsDisplay": "141.1035",
+        "tax": "0.0000"
+      },
+      "comparisonDisposition": "fixture-excluded-from-Excel-equality",
+      "excludedFromExcelEquality": true,
+      "openOwnerQuestionObserveOnly": false,
+      "ownerQuestion": null
+    },
+    {
+      "alias": "E05",
+      "attendanceType": "يوميات",
+      "payRateKind": "daily",
+      "rawInputs": {
+        "hireDate": "2026-07-01",
+        "ssEnrolled": true,
+        "ssEnrolledFrom": "2026-07-01",
+        "ssRegisteredWage": "1170.0000",
+        "contractPayRate": "41.0526",
+        "employedDays": 31,
+        "basicSeconds": 777000,
+        "restDayWorkSeconds": 0,
+        "unauthorisedOvertimeSeconds": 114240,
+        "authorisedOvertimeSeconds": 0,
+        "unauthorisedOvertimePrice": "0.0000",
+        "payrollRequiredSeconds": "820800",
+        "personalAllowanceWindows": [],
+        "julyAdvanceInstallments": [],
+        "distinctAttendanceDates": [
+          "2026-07-05",
+          "2026-07-06",
+          "2026-07-07",
+          "2026-07-08",
+          "2026-07-09",
+          "2026-07-10",
+          "2026-07-11",
+          "2026-07-12",
+          "2026-07-13",
+          "2026-07-14",
+          "2026-07-19",
+          "2026-07-20",
+          "2026-07-21",
+          "2026-07-23",
+          "2026-07-24",
+          "2026-07-25",
+          "2026-07-26",
+          "2026-07-27",
+          "2026-07-28"
+        ],
+        "weeklyRestProrationInputs": {
+          "weeks": [
+            {
+              "weekStartSaturday": "2026-06-27",
+              "datesInPeriod": [
+                "2026-07-01",
+                "2026-07-02",
+                "2026-07-03"
+              ],
+              "workedDays": 0,
+              "availableDays": 0,
+              "includedInWeightedRatio": false
+            },
+            {
+              "weekStartSaturday": "2026-07-04",
+              "datesInPeriod": [
+                "2026-07-04",
+                "2026-07-05",
+                "2026-07-06",
+                "2026-07-07",
+                "2026-07-08",
+                "2026-07-09",
+                "2026-07-10"
+              ],
+              "workedDays": 6,
+              "availableDays": 6,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-11",
+              "datesInPeriod": [
+                "2026-07-11",
+                "2026-07-12",
+                "2026-07-13",
+                "2026-07-14",
+                "2026-07-15",
+                "2026-07-16",
+                "2026-07-17"
+              ],
+              "workedDays": 4,
+              "availableDays": 4,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-18",
+              "datesInPeriod": [
+                "2026-07-18",
+                "2026-07-19",
+                "2026-07-20",
+                "2026-07-21",
+                "2026-07-22",
+                "2026-07-23",
+                "2026-07-24"
+              ],
+              "workedDays": 5,
+              "availableDays": 6,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-25",
+              "datesInPeriod": [
+                "2026-07-25",
+                "2026-07-26",
+                "2026-07-27",
+                "2026-07-28",
+                "2026-07-29",
+                "2026-07-30",
+                "2026-07-31"
+              ],
+              "workedDays": 4,
+              "availableDays": 4,
+              "includedInWeightedRatio": true
+            }
+          ],
+          "workedDays": 19,
+          "availableDays": 20,
+          "rawRatio": "0.95",
+          "appliedRatio": "0.95"
+        }
+      },
+      "derived": {
+        "basicHourlyRate": "5.131575",
+        "restMultiplier": "1.0000",
+        "restEntitlementSeconds": "0",
+        "restEntitlementGapSeconds": null,
+        "incomeTaxApplies": false,
+        "socialSecurityCovered": true,
+        "socialSecurityDistinctAttendanceDays": 19,
+        "firstEmploymentMonth": true,
+        "grossBeforeDeductions": "1107.5649",
+        "netBeforeAdvance": "1019.8149",
+        "lineAmountTruncation": "TRUNC toward zero at 4 dp per payslip line",
+        "settlementNetPayable": "1019.81"
+      },
+      "rulesUsed": {
+        "overtimeAuthorizationMode": "required",
+        "overtimeSourceReconciliation": "actualSeconds - basicSeconds - restDaySeconds - holidaySeconds equals unauthorisedOvertimeSeconds for every source day; authorised residual is zero",
+        "dailyRateSource": "personal_flat_day",
+        "dailyDivisorHours": "8",
+        "restEntitlementSeconds": "0",
+        "restMultiplier": "1.0000"
+      },
+      "resolvedRuleInputs": [
+        {
+          "ruleInputKey": "63a366f1713f18fd",
+          "kind": "ot_authorization",
+          "scopeLevel": 0,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              }
+            ]
+          },
+          "parameters": {
+            "mode": "required",
+            "enabled": true,
+            "threshold_hours_per_period": "0.0000"
+          }
+        },
+        {
+          "ruleInputKey": "bb0c88eda3ac5061",
+          "kind": "pay_model",
+          "scopeLevel": 0,
+          "priority": 1,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              },
+              {
+                "op": "eq",
+                "attr": "attendance_type",
+                "value": "يوميات"
+              }
+            ]
+          },
+          "parameters": {
+            "enabled": true,
+            "days_param": 27,
+            "day_divisor": 8,
+            "ot_rule_ref": null,
+            "rate_source": "personal_flat_day",
+            "fixed_site_rate": "0.0000",
+            "ratio_numerator": "1.0000",
+            "ratio_denominator": "1.0000"
+          }
+        },
+        {
+          "ruleInputKey": "d9d4d3d4332b6491",
+          "kind": "rest_day_multiplier",
+          "scopeLevel": 3,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "site",
+                "value": "01M4KNA4WYMXDANX13CJ1AN29N"
+              },
+              {
+                "op": "eq",
+                "attr": "attendance_type",
+                "value": "يوميات"
+              }
+            ]
+          },
+          "parameters": {
+            "enabled": true,
+            "multiplier": "1.0000"
+          }
+        },
+        {
+          "ruleInputKey": "acdb467b5cd92e4f",
+          "kind": "income_tax",
+          "scopeLevel": 3,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "site",
+                "value": "01M4KNA4WYMXDANX13CJ1AN29N"
+              }
+            ]
+          },
+          "parameters": {
+            "method": "annualised_monthly",
+            "applies": false,
+            "enabled": true,
+            "brackets": [],
+            "bracket_source": "table"
+          }
+        },
+        {
+          "ruleInputKey": "bcea7d330f15866b",
+          "kind": "ss_policy",
+          "scopeLevel": 0,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              }
+            ]
+          },
+          "parameters": {
+            "mode": "by_employment_type",
+            "enabled": true,
+            "pot_source": "registered_wage",
+            "day_threshold": 16,
+            "employee_rate": "0.0750",
+            "employer_rate": "0.1425",
+            "min_distinct_days": 16,
+            "threshold_operator": "gte",
+            "first_month_threshold": 16,
+            "counted_entitled_states": []
+          }
+        }
+      ],
+      "expected": {
+        "basic": "1107.5649",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "87.7500",
+        "advances": "0.0000",
+        "net": "1019.8149",
+        "employerSsDisplay": "166.7250",
+        "tax": "0.0000"
+      },
+      "comparisonDisposition": "fixture-excluded-from-Excel-equality",
+      "excludedFromExcelEquality": true,
+      "openOwnerQuestionObserveOnly": false,
+      "ownerQuestion": null
+    },
+    {
+      "alias": "E12",
+      "attendanceType": "يوميات",
+      "payRateKind": "daily",
+      "rawInputs": {
+        "hireDate": "2026-07-01",
+        "ssEnrolled": true,
+        "ssEnrolledFrom": "2026-07-01",
+        "ssRegisteredWage": "758.0000",
+        "contractPayRate": "18.7160",
+        "employedDays": 31,
+        "basicSeconds": 1123200,
+        "restDayWorkSeconds": 188520,
+        "unauthorisedOvertimeSeconds": 97320,
+        "authorisedOvertimeSeconds": 0,
+        "unauthorisedOvertimePrice": "0.0000",
+        "payrollRequiredSeconds": "1166400",
+        "personalAllowanceWindows": [],
+        "julyAdvanceInstallments": [],
+        "distinctAttendanceDates": [
+          "2026-07-01",
+          "2026-07-02",
+          "2026-07-04",
+          "2026-07-05",
+          "2026-07-06",
+          "2026-07-07",
+          "2026-07-08",
+          "2026-07-09",
+          "2026-07-10",
+          "2026-07-11",
+          "2026-07-12",
+          "2026-07-13",
+          "2026-07-14",
+          "2026-07-15",
+          "2026-07-16",
+          "2026-07-17",
+          "2026-07-18",
+          "2026-07-19",
+          "2026-07-20",
+          "2026-07-21",
+          "2026-07-22",
+          "2026-07-23",
+          "2026-07-24",
+          "2026-07-25",
+          "2026-07-26",
+          "2026-07-27",
+          "2026-07-28",
+          "2026-07-29",
+          "2026-07-30",
+          "2026-07-31"
+        ],
+        "weeklyRestProrationInputs": {
+          "weeks": [
+            {
+              "weekStartSaturday": "2026-06-27",
+              "datesInPeriod": [
+                "2026-07-01",
+                "2026-07-02",
+                "2026-07-03"
+              ],
+              "workedDays": 2,
+              "availableDays": 3,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-04",
+              "datesInPeriod": [
+                "2026-07-04",
+                "2026-07-05",
+                "2026-07-06",
+                "2026-07-07",
+                "2026-07-08",
+                "2026-07-09",
+                "2026-07-10"
+              ],
+              "workedDays": 7,
+              "availableDays": 7,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-11",
+              "datesInPeriod": [
+                "2026-07-11",
+                "2026-07-12",
+                "2026-07-13",
+                "2026-07-14",
+                "2026-07-15",
+                "2026-07-16",
+                "2026-07-17"
+              ],
+              "workedDays": 7,
+              "availableDays": 7,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-18",
+              "datesInPeriod": [
+                "2026-07-18",
+                "2026-07-19",
+                "2026-07-20",
+                "2026-07-21",
+                "2026-07-22",
+                "2026-07-23",
+                "2026-07-24"
+              ],
+              "workedDays": 7,
+              "availableDays": 7,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-25",
+              "datesInPeriod": [
+                "2026-07-25",
+                "2026-07-26",
+                "2026-07-27",
+                "2026-07-28",
+                "2026-07-29",
+                "2026-07-30",
+                "2026-07-31"
+              ],
+              "workedDays": 7,
+              "availableDays": 3,
+              "includedInWeightedRatio": true
+            }
+          ],
+          "workedDays": 30,
+          "availableDays": 27,
+          "rawRatio": "1.1111111111111111111111111111111111111111111111111",
+          "appliedRatio": "1"
+        }
+      },
+      "derived": {
+        "basicHourlyRate": "2.3395",
+        "restMultiplier": "1.0000",
+        "restEntitlementSeconds": "0",
+        "restEntitlementGapSeconds": null,
+        "incomeTaxApplies": false,
+        "socialSecurityCovered": true,
+        "socialSecurityDistinctAttendanceDays": 30,
+        "firstEmploymentMonth": true,
+        "grossBeforeDeductions": "852.4358",
+        "netBeforeAdvance": "795.5858",
+        "lineAmountTruncation": "TRUNC toward zero at 4 dp per payslip line",
+        "settlementNetPayable": "795.58"
+      },
+      "rulesUsed": {
+        "overtimeAuthorizationMode": "required",
+        "overtimeSourceReconciliation": "actualSeconds - basicSeconds - restDaySeconds - holidaySeconds equals unauthorisedOvertimeSeconds for every source day; authorised residual is zero",
+        "dailyRateSource": "personal_flat_day",
+        "dailyDivisorHours": "8",
+        "restEntitlementSeconds": "0",
+        "restMultiplier": "1.0000"
+      },
+      "resolvedRuleInputs": [
+        {
+          "ruleInputKey": "63a366f1713f18fd",
+          "kind": "ot_authorization",
+          "scopeLevel": 0,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              }
+            ]
+          },
+          "parameters": {
+            "mode": "required",
+            "enabled": true,
+            "threshold_hours_per_period": "0.0000"
+          }
+        },
+        {
+          "ruleInputKey": "bb0c88eda3ac5061",
+          "kind": "pay_model",
+          "scopeLevel": 0,
+          "priority": 1,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              },
+              {
+                "op": "eq",
+                "attr": "attendance_type",
+                "value": "يوميات"
+              }
+            ]
+          },
+          "parameters": {
+            "enabled": true,
+            "days_param": 27,
+            "day_divisor": 8,
+            "ot_rule_ref": null,
+            "rate_source": "personal_flat_day",
+            "fixed_site_rate": "0.0000",
+            "ratio_numerator": "1.0000",
+            "ratio_denominator": "1.0000"
+          }
+        },
+        {
+          "ruleInputKey": "d9d4d3d4332b6491",
+          "kind": "rest_day_multiplier",
+          "scopeLevel": 3,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "site",
+                "value": "01M4KNA4WYMXDANX13CJ1AN29N"
+              },
+              {
+                "op": "eq",
+                "attr": "attendance_type",
+                "value": "يوميات"
+              }
+            ]
+          },
+          "parameters": {
+            "enabled": true,
+            "multiplier": "1.0000"
+          }
+        },
+        {
+          "ruleInputKey": "acdb467b5cd92e4f",
+          "kind": "income_tax",
+          "scopeLevel": 3,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "site",
+                "value": "01M4KNA4WYMXDANX13CJ1AN29N"
+              }
+            ]
+          },
+          "parameters": {
+            "method": "annualised_monthly",
+            "applies": false,
+            "enabled": true,
+            "brackets": [],
+            "bracket_source": "table"
+          }
+        },
+        {
+          "ruleInputKey": "bcea7d330f15866b",
+          "kind": "ss_policy",
+          "scopeLevel": 0,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              }
+            ]
+          },
+          "parameters": {
+            "mode": "by_employment_type",
+            "enabled": true,
+            "pot_source": "registered_wage",
+            "day_threshold": 16,
+            "employee_rate": "0.0750",
+            "employer_rate": "0.1425",
+            "min_distinct_days": 16,
+            "threshold_operator": "gte",
+            "first_month_threshold": 16,
+            "counted_entitled_states": []
+          }
+        }
+      ],
+      "expected": {
+        "basic": "729.9240",
+        "overtime": "0.0000",
+        "rest": "122.5118",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "56.8500",
+        "advances": "0.0000",
+        "net": "795.5858",
+        "employerSsDisplay": "108.0150",
+        "tax": "0.0000"
+      },
+      "comparisonDisposition": "observe-only-owner-question",
+      "excludedFromExcelEquality": false,
+      "openOwnerQuestionObserveOnly": true,
+      "ownerQuestion": "Record the system value; no workbook PASS/FAIL"
+    },
+    {
+      "alias": "E16",
+      "attendanceType": "يوميات",
+      "payRateKind": "daily",
+      "rawInputs": {
+        "hireDate": "2026-07-01",
+        "ssEnrolled": true,
+        "ssEnrolledFrom": "2026-07-01",
+        "ssRegisteredWage": "450.0000",
+        "contractPayRate": "11.1111",
+        "employedDays": 31,
+        "basicSeconds": 0,
+        "restDayWorkSeconds": 0,
+        "unauthorisedOvertimeSeconds": 0,
+        "authorisedOvertimeSeconds": 0,
+        "unauthorisedOvertimePrice": "0.0000",
+        "payrollRequiredSeconds": "1166400",
+        "personalAllowanceWindows": [],
+        "julyAdvanceInstallments": [],
+        "distinctAttendanceDates": [],
+        "weeklyRestProrationInputs": {
+          "weeks": [
+            {
+              "weekStartSaturday": "2026-06-27",
+              "datesInPeriod": [
+                "2026-07-01",
+                "2026-07-02",
+                "2026-07-03"
+              ],
+              "workedDays": 0,
+              "availableDays": 3,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-04",
+              "datesInPeriod": [
+                "2026-07-04",
+                "2026-07-05",
+                "2026-07-06",
+                "2026-07-07",
+                "2026-07-08",
+                "2026-07-09",
+                "2026-07-10"
+              ],
+              "workedDays": 0,
+              "availableDays": 7,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-11",
+              "datesInPeriod": [
+                "2026-07-11",
+                "2026-07-12",
+                "2026-07-13",
+                "2026-07-14",
+                "2026-07-15",
+                "2026-07-16",
+                "2026-07-17"
+              ],
+              "workedDays": 0,
+              "availableDays": 7,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-18",
+              "datesInPeriod": [
+                "2026-07-18",
+                "2026-07-19",
+                "2026-07-20",
+                "2026-07-21",
+                "2026-07-22",
+                "2026-07-23",
+                "2026-07-24"
+              ],
+              "workedDays": 0,
+              "availableDays": 7,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-25",
+              "datesInPeriod": [
+                "2026-07-25",
+                "2026-07-26",
+                "2026-07-27",
+                "2026-07-28",
+                "2026-07-29",
+                "2026-07-30",
+                "2026-07-31"
+              ],
+              "workedDays": 0,
+              "availableDays": 3,
+              "includedInWeightedRatio": true
+            }
+          ],
+          "workedDays": 0,
+          "availableDays": 27,
+          "rawRatio": "0",
+          "appliedRatio": "0"
+        }
+      },
+      "derived": {
+        "basicHourlyRate": "1.3888875",
+        "restMultiplier": "1.0000",
+        "restEntitlementSeconds": "0",
+        "restEntitlementGapSeconds": null,
+        "incomeTaxApplies": false,
+        "socialSecurityCovered": false,
+        "socialSecurityDistinctAttendanceDays": 0,
+        "firstEmploymentMonth": true,
+        "grossBeforeDeductions": "0.0000",
+        "netBeforeAdvance": "0.0000",
+        "lineAmountTruncation": "TRUNC toward zero at 4 dp per payslip line",
+        "settlementNetPayable": "0.00"
+      },
+      "rulesUsed": {
+        "overtimeAuthorizationMode": "required",
+        "overtimeSourceReconciliation": "actualSeconds - basicSeconds - restDaySeconds - holidaySeconds equals unauthorisedOvertimeSeconds for every source day; authorised residual is zero",
+        "dailyRateSource": "personal_flat_day",
+        "dailyDivisorHours": "8",
+        "restEntitlementSeconds": "0",
+        "restMultiplier": "1.0000"
+      },
+      "resolvedRuleInputs": [
+        {
+          "ruleInputKey": "63a366f1713f18fd",
+          "kind": "ot_authorization",
+          "scopeLevel": 0,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              }
+            ]
+          },
+          "parameters": {
+            "mode": "required",
+            "enabled": true,
+            "threshold_hours_per_period": "0.0000"
+          }
+        },
+        {
+          "ruleInputKey": "bb0c88eda3ac5061",
+          "kind": "pay_model",
+          "scopeLevel": 0,
+          "priority": 1,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              },
+              {
+                "op": "eq",
+                "attr": "attendance_type",
+                "value": "يوميات"
+              }
+            ]
+          },
+          "parameters": {
+            "enabled": true,
+            "days_param": 27,
+            "day_divisor": 8,
+            "ot_rule_ref": null,
+            "rate_source": "personal_flat_day",
+            "fixed_site_rate": "0.0000",
+            "ratio_numerator": "1.0000",
+            "ratio_denominator": "1.0000"
+          }
+        },
+        {
+          "ruleInputKey": "d9d4d3d4332b6491",
+          "kind": "rest_day_multiplier",
+          "scopeLevel": 3,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "site",
+                "value": "01M4KNA4WYMXDANX13CJ1AN29N"
+              },
+              {
+                "op": "eq",
+                "attr": "attendance_type",
+                "value": "يوميات"
+              }
+            ]
+          },
+          "parameters": {
+            "enabled": true,
+            "multiplier": "1.0000"
+          }
+        },
+        {
+          "ruleInputKey": "acdb467b5cd92e4f",
+          "kind": "income_tax",
+          "scopeLevel": 3,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "site",
+                "value": "01M4KNA4WYMXDANX13CJ1AN29N"
+              }
+            ]
+          },
+          "parameters": {
+            "method": "annualised_monthly",
+            "applies": false,
+            "enabled": true,
+            "brackets": [],
+            "bracket_source": "table"
+          }
+        },
+        {
+          "ruleInputKey": "bcea7d330f15866b",
+          "kind": "ss_policy",
+          "scopeLevel": 0,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              }
+            ]
+          },
+          "parameters": {
+            "mode": "by_employment_type",
+            "enabled": true,
+            "pot_source": "registered_wage",
+            "day_threshold": 16,
+            "employee_rate": "0.0750",
+            "employer_rate": "0.1425",
+            "min_distinct_days": 16,
+            "threshold_operator": "gte",
+            "first_month_threshold": 16,
+            "counted_entitled_states": []
+          }
+        }
+      ],
+      "expected": {
+        "basic": "0.0000",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "0.0000",
+        "advances": "0.0000",
+        "net": "0.0000",
+        "employerSsDisplay": "0.0000",
+        "tax": "0.0000"
+      },
+      "comparisonDisposition": "written-rule-comparison",
+      "excludedFromExcelEquality": false,
+      "openOwnerQuestionObserveOnly": false,
+      "ownerQuestion": null
+    },
+    {
+      "alias": "E18",
+      "attendanceType": "شفتات",
+      "payRateKind": "monthly",
+      "rawInputs": {
+        "hireDate": "2026-06-30",
+        "ssEnrolled": true,
+        "ssEnrolledFrom": "2026-07-01",
+        "ssRegisteredWage": "945.6000",
+        "contractPayRate": "945.6000",
+        "employedDays": 31,
+        "basicSeconds": 729180,
+        "restDayWorkSeconds": 137580,
+        "unauthorisedOvertimeSeconds": 99780,
+        "authorisedOvertimeSeconds": 0,
+        "unauthorisedOvertimePrice": "0.0000",
+        "payrollRequiredSeconds": "734400",
+        "personalAllowanceWindows": [],
+        "julyAdvanceInstallments": [],
+        "distinctAttendanceDates": [
+          "2026-07-01",
+          "2026-07-02",
+          "2026-07-03",
+          "2026-07-04",
+          "2026-07-05",
+          "2026-07-06",
+          "2026-07-07",
+          "2026-07-12",
+          "2026-07-13",
+          "2026-07-14",
+          "2026-07-15",
+          "2026-07-16",
+          "2026-07-17",
+          "2026-07-18",
+          "2026-07-19",
+          "2026-07-20",
+          "2026-07-21",
+          "2026-07-26",
+          "2026-07-27",
+          "2026-07-28",
+          "2026-07-29",
+          "2026-07-30",
+          "2026-07-31"
+        ],
+        "weeklyRestProrationInputs": {
+          "weeks": [
+            {
+              "weekStartSaturday": "2026-06-27",
+              "datesInPeriod": [
+                "2026-07-01",
+                "2026-07-02",
+                "2026-07-03"
+              ],
+              "workedDays": 3,
+              "availableDays": 3,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-04",
+              "datesInPeriod": [
+                "2026-07-04",
+                "2026-07-05",
+                "2026-07-06",
+                "2026-07-07",
+                "2026-07-08",
+                "2026-07-09",
+                "2026-07-10"
+              ],
+              "workedDays": 4,
+              "availableDays": 2,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-11",
+              "datesInPeriod": [
+                "2026-07-11",
+                "2026-07-12",
+                "2026-07-13",
+                "2026-07-14",
+                "2026-07-15",
+                "2026-07-16",
+                "2026-07-17"
+              ],
+              "workedDays": 6,
+              "availableDays": 6,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-18",
+              "datesInPeriod": [
+                "2026-07-18",
+                "2026-07-19",
+                "2026-07-20",
+                "2026-07-21",
+                "2026-07-22",
+                "2026-07-23",
+                "2026-07-24"
+              ],
+              "workedDays": 4,
+              "availableDays": 2,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-25",
+              "datesInPeriod": [
+                "2026-07-25",
+                "2026-07-26",
+                "2026-07-27",
+                "2026-07-28",
+                "2026-07-29",
+                "2026-07-30",
+                "2026-07-31"
+              ],
+              "workedDays": 6,
+              "availableDays": 6,
+              "includedInWeightedRatio": true
+            }
+          ],
+          "workedDays": 23,
+          "availableDays": 19,
+          "rawRatio": "1.2105263157894736842105263157894736842105263157895",
+          "appliedRatio": "1"
+        }
+      },
+      "derived": {
+        "basicHourlyRate": "4.6352941176470588235294117647058823529411764705882",
+        "restMultiplier": "1.2500",
+        "restEntitlementSeconds": "0",
+        "restEntitlementGapSeconds": null,
+        "incomeTaxApplies": false,
+        "socialSecurityCovered": true,
+        "socialSecurityDistinctAttendanceDays": 23,
+        "firstEmploymentMonth": false,
+        "grossBeforeDeductions": "1160.3106",
+        "netBeforeAdvance": "1089.3906",
+        "lineAmountTruncation": "TRUNC toward zero at 4 dp per payslip line",
+        "settlementNetPayable": "1089.39"
+      },
+      "rulesUsed": {
+        "overtimeAuthorizationMode": "required",
+        "overtimeSourceReconciliation": "actualSeconds - basicSeconds - restDaySeconds - holidaySeconds equals unauthorisedOvertimeSeconds for every source day; authorised residual is zero",
+        "payrollRequiredSeconds": "734400",
+        "payrollRequiredHours": "204",
+        "requiredDenominatorCrossCheck": "raw roster pattern sum matches source projection",
+        "restEntitlementSeconds": "0",
+        "restMultiplier": "1.2500"
+      },
+      "resolvedRuleInputs": [
+        {
+          "ruleInputKey": "63a366f1713f18fd",
+          "kind": "ot_authorization",
+          "scopeLevel": 0,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              }
+            ]
+          },
+          "parameters": {
+            "mode": "required",
+            "enabled": true,
+            "threshold_hours_per_period": "0.0000"
+          }
+        },
+        {
+          "ruleInputKey": "dbe3b95998edccd8",
+          "kind": "pay_model",
+          "scopeLevel": 0,
+          "priority": 1,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              },
+              {
+                "op": "eq",
+                "attr": "attendance_type",
+                "value": "شفتات"
+              }
+            ]
+          },
+          "parameters": {
+            "enabled": true,
+            "premium_denominator_hours": "0.0000",
+            "premium_denominator_source": "basic"
+          }
+        },
+        {
+          "ruleInputKey": "9e0464a3cc0223d0",
+          "kind": "rest_day_multiplier",
+          "scopeLevel": 3,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "site",
+                "value": "01M4KNA4WYMXDANX13CJ1AN29N"
+              },
+              {
+                "op": "eq",
+                "attr": "attendance_type",
+                "value": "شفتات"
+              }
+            ]
+          },
+          "parameters": {
+            "enabled": true,
+            "multiplier": "1.2500"
+          }
+        },
+        {
+          "ruleInputKey": "acdb467b5cd92e4f",
+          "kind": "income_tax",
+          "scopeLevel": 3,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "site",
+                "value": "01M4KNA4WYMXDANX13CJ1AN29N"
+              }
+            ]
+          },
+          "parameters": {
+            "method": "annualised_monthly",
+            "applies": false,
+            "enabled": true,
+            "brackets": [],
+            "bracket_source": "table"
+          }
+        },
+        {
+          "ruleInputKey": "bcea7d330f15866b",
+          "kind": "ss_policy",
+          "scopeLevel": 0,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              }
+            ]
+          },
+          "parameters": {
+            "mode": "by_employment_type",
+            "enabled": true,
+            "pot_source": "registered_wage",
+            "day_threshold": 16,
+            "employee_rate": "0.0750",
+            "employer_rate": "0.1425",
+            "min_distinct_days": 16,
+            "threshold_operator": "gte",
+            "first_month_threshold": 16,
+            "counted_entitled_states": []
+          }
+        }
+      ],
+      "expected": {
+        "basic": "938.8788",
+        "overtime": "0.0000",
+        "rest": "221.4318",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "70.9200",
+        "advances": "0.0000",
+        "net": "1089.3906",
+        "employerSsDisplay": "134.7480",
+        "tax": "0.0000"
+      },
+      "comparisonDisposition": "observe-only-owner-question",
+      "excludedFromExcelEquality": false,
+      "openOwnerQuestionObserveOnly": true,
+      "ownerQuestion": "Record the system value; no workbook PASS/FAIL"
+    },
+    {
+      "alias": "E20",
+      "attendanceType": "شفتات",
+      "payRateKind": "monthly",
+      "rawInputs": {
+        "hireDate": "2026-06-30",
+        "ssEnrolled": true,
+        "ssEnrolledFrom": "2026-07-01",
+        "ssRegisteredWage": "780.1000",
+        "contractPayRate": "780.1000",
+        "employedDays": 31,
+        "basicSeconds": 509100,
+        "restDayWorkSeconds": 0,
+        "unauthorisedOvertimeSeconds": 2040,
+        "authorisedOvertimeSeconds": 0,
+        "unauthorisedOvertimePrice": "0.0000",
+        "payrollRequiredSeconds": "604800",
+        "personalAllowanceWindows": [],
+        "julyAdvanceInstallments": [],
+        "distinctAttendanceDates": [
+          "2026-07-07",
+          "2026-07-08",
+          "2026-07-09",
+          "2026-07-10",
+          "2026-07-11",
+          "2026-07-12",
+          "2026-07-19",
+          "2026-07-20",
+          "2026-07-21",
+          "2026-07-22",
+          "2026-07-23",
+          "2026-07-24",
+          "2026-07-25",
+          "2026-07-26"
+        ],
+        "weeklyRestProrationInputs": {
+          "weeks": [
+            {
+              "weekStartSaturday": "2026-06-27",
+              "datesInPeriod": [
+                "2026-07-01",
+                "2026-07-02",
+                "2026-07-03"
+              ],
+              "workedDays": 0,
+              "availableDays": 0,
+              "includedInWeightedRatio": false
+            },
+            {
+              "weekStartSaturday": "2026-07-04",
+              "datesInPeriod": [
+                "2026-07-04",
+                "2026-07-05",
+                "2026-07-06",
+                "2026-07-07",
+                "2026-07-08",
+                "2026-07-09",
+                "2026-07-10"
+              ],
+              "workedDays": 4,
+              "availableDays": 6,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-11",
+              "datesInPeriod": [
+                "2026-07-11",
+                "2026-07-12",
+                "2026-07-13",
+                "2026-07-14",
+                "2026-07-15",
+                "2026-07-16",
+                "2026-07-17"
+              ],
+              "workedDays": 2,
+              "availableDays": 2,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-18",
+              "datesInPeriod": [
+                "2026-07-18",
+                "2026-07-19",
+                "2026-07-20",
+                "2026-07-21",
+                "2026-07-22",
+                "2026-07-23",
+                "2026-07-24"
+              ],
+              "workedDays": 6,
+              "availableDays": 6,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-25",
+              "datesInPeriod": [
+                "2026-07-25",
+                "2026-07-26",
+                "2026-07-27",
+                "2026-07-28",
+                "2026-07-29",
+                "2026-07-30",
+                "2026-07-31"
+              ],
+              "workedDays": 2,
+              "availableDays": 2,
+              "includedInWeightedRatio": true
+            }
+          ],
+          "workedDays": 14,
+          "availableDays": 16,
+          "rawRatio": "0.875",
+          "appliedRatio": "0.875"
+        }
+      },
+      "derived": {
+        "basicHourlyRate": "4.6434523809523809523809523809523809523809523809524",
+        "restMultiplier": "1.2500",
+        "restEntitlementSeconds": "0",
+        "restEntitlementGapSeconds": null,
+        "incomeTaxApplies": false,
+        "socialSecurityCovered": true,
+        "socialSecurityDistinctAttendanceDays": 14,
+        "firstEmploymentMonth": false,
+        "grossBeforeDeductions": "656.6615",
+        "netBeforeAdvance": "598.1540",
+        "lineAmountTruncation": "TRUNC toward zero at 4 dp per payslip line",
+        "settlementNetPayable": "598.15"
+      },
+      "rulesUsed": {
+        "overtimeAuthorizationMode": "required",
+        "overtimeSourceReconciliation": "actualSeconds - basicSeconds - restDaySeconds - holidaySeconds equals unauthorisedOvertimeSeconds for every source day; authorised residual is zero",
+        "payrollRequiredSeconds": "604800",
+        "payrollRequiredHours": "168",
+        "requiredDenominatorCrossCheck": "raw roster pattern sum matches source projection",
+        "restEntitlementSeconds": "0",
+        "restMultiplier": "1.2500"
+      },
+      "resolvedRuleInputs": [
+        {
+          "ruleInputKey": "63a366f1713f18fd",
+          "kind": "ot_authorization",
+          "scopeLevel": 0,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              }
+            ]
+          },
+          "parameters": {
+            "mode": "required",
+            "enabled": true,
+            "threshold_hours_per_period": "0.0000"
+          }
+        },
+        {
+          "ruleInputKey": "dbe3b95998edccd8",
+          "kind": "pay_model",
+          "scopeLevel": 0,
+          "priority": 1,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              },
+              {
+                "op": "eq",
+                "attr": "attendance_type",
+                "value": "شفتات"
+              }
+            ]
+          },
+          "parameters": {
+            "enabled": true,
+            "premium_denominator_hours": "0.0000",
+            "premium_denominator_source": "basic"
+          }
+        },
+        {
+          "ruleInputKey": "9e0464a3cc0223d0",
+          "kind": "rest_day_multiplier",
+          "scopeLevel": 3,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "site",
+                "value": "01M4KNA4WYMXDANX13CJ1AN29N"
+              },
+              {
+                "op": "eq",
+                "attr": "attendance_type",
+                "value": "شفتات"
+              }
+            ]
+          },
+          "parameters": {
+            "enabled": true,
+            "multiplier": "1.2500"
+          }
+        },
+        {
+          "ruleInputKey": "acdb467b5cd92e4f",
+          "kind": "income_tax",
+          "scopeLevel": 3,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "site",
+                "value": "01M4KNA4WYMXDANX13CJ1AN29N"
+              }
+            ]
+          },
+          "parameters": {
+            "method": "annualised_monthly",
+            "applies": false,
+            "enabled": true,
+            "brackets": [],
+            "bracket_source": "table"
+          }
+        },
+        {
+          "ruleInputKey": "bcea7d330f15866b",
+          "kind": "ss_policy",
+          "scopeLevel": 0,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              }
+            ]
+          },
+          "parameters": {
+            "mode": "by_employment_type",
+            "enabled": true,
+            "pot_source": "registered_wage",
+            "day_threshold": 16,
+            "employee_rate": "0.0750",
+            "employer_rate": "0.1425",
+            "min_distinct_days": 16,
+            "threshold_operator": "gte",
+            "first_month_threshold": 16,
+            "counted_entitled_states": []
+          }
+        }
+      ],
+      "expected": {
+        "basic": "656.6615",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "58.5075",
+        "advances": "0.0000",
+        "net": "598.1540",
+        "employerSsDisplay": "111.1642",
+        "tax": "0.0000"
+      },
+      "comparisonDisposition": "fixture-excluded-from-Excel-equality",
+      "excludedFromExcelEquality": true,
+      "openOwnerQuestionObserveOnly": false,
+      "ownerQuestion": null
+    },
+    {
+      "alias": "E25",
+      "attendanceType": "شفتات",
+      "payRateKind": "monthly",
+      "rawInputs": {
+        "hireDate": "2026-06-30",
+        "ssEnrolled": true,
+        "ssEnrolledFrom": "2026-07-01",
+        "ssRegisteredWage": "955.5000",
+        "contractPayRate": "955.5000",
+        "employedDays": 31,
+        "basicSeconds": 423120,
+        "restDayWorkSeconds": 0,
+        "unauthorisedOvertimeSeconds": 18300,
+        "authorisedOvertimeSeconds": 0,
+        "unauthorisedOvertimePrice": "0.0000",
+        "payrollRequiredSeconds": "734400",
+        "personalAllowanceWindows": [
+          {
+            "scope": "personal",
+            "amount": "50.0000",
+            "validFrom": "2026-07-01",
+            "validTo": null,
+            "allowanceTypeIdPresent": false,
+            "proration": "none-personal-allowance"
+          }
+        ],
+        "julyAdvanceInstallments": [],
+        "distinctAttendanceDates": [
+          "2026-07-12",
+          "2026-07-13",
+          "2026-07-14",
+          "2026-07-16",
+          "2026-07-17",
+          "2026-07-18",
+          "2026-07-19",
+          "2026-07-26",
+          "2026-07-28",
+          "2026-07-29",
+          "2026-07-30"
+        ],
+        "weeklyRestProrationInputs": {
+          "weeks": [
+            {
+              "weekStartSaturday": "2026-06-27",
+              "datesInPeriod": [
+                "2026-07-01",
+                "2026-07-02",
+                "2026-07-03"
+              ],
+              "workedDays": 0,
+              "availableDays": 3,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-04",
+              "datesInPeriod": [
+                "2026-07-04",
+                "2026-07-05",
+                "2026-07-06",
+                "2026-07-07",
+                "2026-07-08",
+                "2026-07-09",
+                "2026-07-10"
+              ],
+              "workedDays": 0,
+              "availableDays": 1,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-11",
+              "datesInPeriod": [
+                "2026-07-11",
+                "2026-07-12",
+                "2026-07-13",
+                "2026-07-14",
+                "2026-07-15",
+                "2026-07-16",
+                "2026-07-17"
+              ],
+              "workedDays": 5,
+              "availableDays": 6,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-18",
+              "datesInPeriod": [
+                "2026-07-18",
+                "2026-07-19",
+                "2026-07-20",
+                "2026-07-21",
+                "2026-07-22",
+                "2026-07-23",
+                "2026-07-24"
+              ],
+              "workedDays": 2,
+              "availableDays": 2,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-25",
+              "datesInPeriod": [
+                "2026-07-25",
+                "2026-07-26",
+                "2026-07-27",
+                "2026-07-28",
+                "2026-07-29",
+                "2026-07-30",
+                "2026-07-31"
+              ],
+              "workedDays": 4,
+              "availableDays": 6,
+              "includedInWeightedRatio": true
+            }
+          ],
+          "workedDays": 11,
+          "availableDays": 18,
+          "rawRatio": "0.61111111111111111111111111111111111111111111111111",
+          "appliedRatio": "0.61111111111111111111111111111111111111111111111111"
+        }
+      },
+      "derived": {
+        "basicHourlyRate": "4.6838235294117647058823529411764705882352941176471",
+        "restMultiplier": "1.2500",
+        "restEntitlementSeconds": "0",
+        "restEntitlementGapSeconds": null,
+        "incomeTaxApplies": false,
+        "socialSecurityCovered": true,
+        "socialSecurityDistinctAttendanceDays": 11,
+        "firstEmploymentMonth": false,
+        "grossBeforeDeductions": "600.5053",
+        "netBeforeAdvance": "528.8428",
+        "lineAmountTruncation": "TRUNC toward zero at 4 dp per payslip line",
+        "settlementNetPayable": "528.84"
+      },
+      "rulesUsed": {
+        "overtimeAuthorizationMode": "required",
+        "overtimeSourceReconciliation": "actualSeconds - basicSeconds - restDaySeconds - holidaySeconds equals unauthorisedOvertimeSeconds for every source day; authorised residual is zero",
+        "payrollRequiredSeconds": "734400",
+        "payrollRequiredHours": "204",
+        "requiredDenominatorCrossCheck": "raw roster pattern sum matches source projection",
+        "restEntitlementSeconds": "0",
+        "restMultiplier": "1.2500"
+      },
+      "resolvedRuleInputs": [
+        {
+          "ruleInputKey": "63a366f1713f18fd",
+          "kind": "ot_authorization",
+          "scopeLevel": 0,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              }
+            ]
+          },
+          "parameters": {
+            "mode": "required",
+            "enabled": true,
+            "threshold_hours_per_period": "0.0000"
+          }
+        },
+        {
+          "ruleInputKey": "dbe3b95998edccd8",
+          "kind": "pay_model",
+          "scopeLevel": 0,
+          "priority": 1,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              },
+              {
+                "op": "eq",
+                "attr": "attendance_type",
+                "value": "شفتات"
+              }
+            ]
+          },
+          "parameters": {
+            "enabled": true,
+            "premium_denominator_hours": "0.0000",
+            "premium_denominator_source": "basic"
+          }
+        },
+        {
+          "ruleInputKey": "9e0464a3cc0223d0",
+          "kind": "rest_day_multiplier",
+          "scopeLevel": 3,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "site",
+                "value": "01M4KNA4WYMXDANX13CJ1AN29N"
+              },
+              {
+                "op": "eq",
+                "attr": "attendance_type",
+                "value": "شفتات"
+              }
+            ]
+          },
+          "parameters": {
+            "enabled": true,
+            "multiplier": "1.2500"
+          }
+        },
+        {
+          "ruleInputKey": "acdb467b5cd92e4f",
+          "kind": "income_tax",
+          "scopeLevel": 3,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "site",
+                "value": "01M4KNA4WYMXDANX13CJ1AN29N"
+              }
+            ]
+          },
+          "parameters": {
+            "method": "annualised_monthly",
+            "applies": false,
+            "enabled": true,
+            "brackets": [],
+            "bracket_source": "table"
+          }
+        },
+        {
+          "ruleInputKey": "bcea7d330f15866b",
+          "kind": "ss_policy",
+          "scopeLevel": 0,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              }
+            ]
+          },
+          "parameters": {
+            "mode": "by_employment_type",
+            "enabled": true,
+            "pot_source": "registered_wage",
+            "day_threshold": 16,
+            "employee_rate": "0.0750",
+            "employer_rate": "0.1425",
+            "min_distinct_days": 16,
+            "threshold_operator": "gte",
+            "first_month_threshold": 16,
+            "counted_entitled_states": []
+          }
+        }
+      ],
+      "expected": {
+        "basic": "550.5053",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "50.0000",
+        "ss": "71.6625",
+        "advances": "0.0000",
+        "net": "528.8428",
+        "employerSsDisplay": "136.1587",
+        "tax": "0.0000"
+      },
+      "comparisonDisposition": "fixture-excluded-from-Excel-equality",
+      "excludedFromExcelEquality": true,
+      "openOwnerQuestionObserveOnly": false,
+      "ownerQuestion": null
+    },
+    {
+      "alias": "E27",
+      "attendanceType": "يوميات",
+      "payRateKind": "daily",
+      "rawInputs": {
+        "hireDate": "2026-07-01",
+        "ssEnrolled": true,
+        "ssEnrolledFrom": "2026-07-01",
+        "ssRegisteredWage": "795.0000",
+        "contractPayRate": "19.6296",
+        "employedDays": 31,
+        "basicSeconds": 0,
+        "restDayWorkSeconds": 0,
+        "unauthorisedOvertimeSeconds": 0,
+        "authorisedOvertimeSeconds": 0,
+        "unauthorisedOvertimePrice": "0.0000",
+        "payrollRequiredSeconds": "1166400",
+        "personalAllowanceWindows": [],
+        "julyAdvanceInstallments": [],
+        "distinctAttendanceDates": [],
+        "weeklyRestProrationInputs": {
+          "weeks": [
+            {
+              "weekStartSaturday": "2026-06-27",
+              "datesInPeriod": [
+                "2026-07-01",
+                "2026-07-02",
+                "2026-07-03"
+              ],
+              "workedDays": 0,
+              "availableDays": 3,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-04",
+              "datesInPeriod": [
+                "2026-07-04",
+                "2026-07-05",
+                "2026-07-06",
+                "2026-07-07",
+                "2026-07-08",
+                "2026-07-09",
+                "2026-07-10"
+              ],
+              "workedDays": 0,
+              "availableDays": 7,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-11",
+              "datesInPeriod": [
+                "2026-07-11",
+                "2026-07-12",
+                "2026-07-13",
+                "2026-07-14",
+                "2026-07-15",
+                "2026-07-16",
+                "2026-07-17"
+              ],
+              "workedDays": 0,
+              "availableDays": 7,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-18",
+              "datesInPeriod": [
+                "2026-07-18",
+                "2026-07-19",
+                "2026-07-20",
+                "2026-07-21",
+                "2026-07-22",
+                "2026-07-23",
+                "2026-07-24"
+              ],
+              "workedDays": 0,
+              "availableDays": 7,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-25",
+              "datesInPeriod": [
+                "2026-07-25",
+                "2026-07-26",
+                "2026-07-27",
+                "2026-07-28",
+                "2026-07-29",
+                "2026-07-30",
+                "2026-07-31"
+              ],
+              "workedDays": 0,
+              "availableDays": 3,
+              "includedInWeightedRatio": true
+            }
+          ],
+          "workedDays": 0,
+          "availableDays": 27,
+          "rawRatio": "0",
+          "appliedRatio": "0"
+        }
+      },
+      "derived": {
+        "basicHourlyRate": "2.4537",
+        "restMultiplier": "1.0000",
+        "restEntitlementSeconds": "0",
+        "restEntitlementGapSeconds": null,
+        "incomeTaxApplies": false,
+        "socialSecurityCovered": false,
+        "socialSecurityDistinctAttendanceDays": 0,
+        "firstEmploymentMonth": true,
+        "grossBeforeDeductions": "0.0000",
+        "netBeforeAdvance": "0.0000",
+        "lineAmountTruncation": "TRUNC toward zero at 4 dp per payslip line",
+        "settlementNetPayable": "0.00"
+      },
+      "rulesUsed": {
+        "overtimeAuthorizationMode": "required",
+        "overtimeSourceReconciliation": "actualSeconds - basicSeconds - restDaySeconds - holidaySeconds equals unauthorisedOvertimeSeconds for every source day; authorised residual is zero",
+        "dailyRateSource": "personal_flat_day",
+        "dailyDivisorHours": "8",
+        "restEntitlementSeconds": "0",
+        "restMultiplier": "1.0000"
+      },
+      "resolvedRuleInputs": [
+        {
+          "ruleInputKey": "63a366f1713f18fd",
+          "kind": "ot_authorization",
+          "scopeLevel": 0,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              }
+            ]
+          },
+          "parameters": {
+            "mode": "required",
+            "enabled": true,
+            "threshold_hours_per_period": "0.0000"
+          }
+        },
+        {
+          "ruleInputKey": "bb0c88eda3ac5061",
+          "kind": "pay_model",
+          "scopeLevel": 0,
+          "priority": 1,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              },
+              {
+                "op": "eq",
+                "attr": "attendance_type",
+                "value": "يوميات"
+              }
+            ]
+          },
+          "parameters": {
+            "enabled": true,
+            "days_param": 27,
+            "day_divisor": 8,
+            "ot_rule_ref": null,
+            "rate_source": "personal_flat_day",
+            "fixed_site_rate": "0.0000",
+            "ratio_numerator": "1.0000",
+            "ratio_denominator": "1.0000"
+          }
+        },
+        {
+          "ruleInputKey": "d9d4d3d4332b6491",
+          "kind": "rest_day_multiplier",
+          "scopeLevel": 3,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "site",
+                "value": "01M4KNA4WYMXDANX13CJ1AN29N"
+              },
+              {
+                "op": "eq",
+                "attr": "attendance_type",
+                "value": "يوميات"
+              }
+            ]
+          },
+          "parameters": {
+            "enabled": true,
+            "multiplier": "1.0000"
+          }
+        },
+        {
+          "ruleInputKey": "acdb467b5cd92e4f",
+          "kind": "income_tax",
+          "scopeLevel": 3,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "site",
+                "value": "01M4KNA4WYMXDANX13CJ1AN29N"
+              }
+            ]
+          },
+          "parameters": {
+            "method": "annualised_monthly",
+            "applies": false,
+            "enabled": true,
+            "brackets": [],
+            "bracket_source": "table"
+          }
+        },
+        {
+          "ruleInputKey": "bcea7d330f15866b",
+          "kind": "ss_policy",
+          "scopeLevel": 0,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              }
+            ]
+          },
+          "parameters": {
+            "mode": "by_employment_type",
+            "enabled": true,
+            "pot_source": "registered_wage",
+            "day_threshold": 16,
+            "employee_rate": "0.0750",
+            "employer_rate": "0.1425",
+            "min_distinct_days": 16,
+            "threshold_operator": "gte",
+            "first_month_threshold": 16,
+            "counted_entitled_states": []
+          }
+        }
+      ],
+      "expected": {
+        "basic": "0.0000",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "0.0000",
+        "advances": "0.0000",
+        "net": "0.0000",
+        "employerSsDisplay": "0.0000",
+        "tax": "0.0000"
+      },
+      "comparisonDisposition": "observe-only-owner-question",
+      "excludedFromExcelEquality": false,
+      "openOwnerQuestionObserveOnly": true,
+      "ownerQuestion": "Record the system value; no workbook PASS/FAIL"
+    },
+    {
+      "alias": "E37",
+      "attendanceType": "يوميات",
+      "payRateKind": "daily",
+      "rawInputs": {
+        "hireDate": "2026-07-01",
+        "ssEnrolled": true,
+        "ssEnrolledFrom": "2026-07-01",
+        "ssRegisteredWage": "872.5000",
+        "contractPayRate": "26.4394",
+        "employedDays": 31,
+        "basicSeconds": 907020,
+        "restDayWorkSeconds": 0,
+        "unauthorisedOvertimeSeconds": 18660,
+        "authorisedOvertimeSeconds": 0,
+        "unauthorisedOvertimePrice": "0.0000",
+        "payrollRequiredSeconds": "950400",
+        "personalAllowanceWindows": [],
+        "julyAdvanceInstallments": [],
+        "distinctAttendanceDates": [
+          "2026-07-01",
+          "2026-07-02",
+          "2026-07-03",
+          "2026-07-04",
+          "2026-07-05",
+          "2026-07-06",
+          "2026-07-07",
+          "2026-07-12",
+          "2026-07-13",
+          "2026-07-14",
+          "2026-07-15",
+          "2026-07-16",
+          "2026-07-17",
+          "2026-07-18",
+          "2026-07-19",
+          "2026-07-20",
+          "2026-07-26",
+          "2026-07-27",
+          "2026-07-28",
+          "2026-07-29",
+          "2026-07-30"
+        ],
+        "weeklyRestProrationInputs": {
+          "weeks": [
+            {
+              "weekStartSaturday": "2026-06-27",
+              "datesInPeriod": [
+                "2026-07-01",
+                "2026-07-02",
+                "2026-07-03"
+              ],
+              "workedDays": 3,
+              "availableDays": 3,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-04",
+              "datesInPeriod": [
+                "2026-07-04",
+                "2026-07-05",
+                "2026-07-06",
+                "2026-07-07",
+                "2026-07-08",
+                "2026-07-09",
+                "2026-07-10"
+              ],
+              "workedDays": 4,
+              "availableDays": 4,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-11",
+              "datesInPeriod": [
+                "2026-07-11",
+                "2026-07-12",
+                "2026-07-13",
+                "2026-07-14",
+                "2026-07-15",
+                "2026-07-16",
+                "2026-07-17"
+              ],
+              "workedDays": 6,
+              "availableDays": 6,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-18",
+              "datesInPeriod": [
+                "2026-07-18",
+                "2026-07-19",
+                "2026-07-20",
+                "2026-07-21",
+                "2026-07-22",
+                "2026-07-23",
+                "2026-07-24"
+              ],
+              "workedDays": 3,
+              "availableDays": 3,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-25",
+              "datesInPeriod": [
+                "2026-07-25",
+                "2026-07-26",
+                "2026-07-27",
+                "2026-07-28",
+                "2026-07-29",
+                "2026-07-30",
+                "2026-07-31"
+              ],
+              "workedDays": 5,
+              "availableDays": 6,
+              "includedInWeightedRatio": true
+            }
+          ],
+          "workedDays": 21,
+          "availableDays": 22,
+          "rawRatio": "0.95454545454545454545454545454545454545454545454545",
+          "appliedRatio": "0.95454545454545454545454545454545454545454545454545"
+        }
+      },
+      "derived": {
+        "basicHourlyRate": "3.304925",
+        "restMultiplier": "1.0000",
+        "restEntitlementSeconds": "0",
+        "restEntitlementGapSeconds": null,
+        "incomeTaxApplies": false,
+        "socialSecurityCovered": true,
+        "socialSecurityDistinctAttendanceDays": 21,
+        "firstEmploymentMonth": true,
+        "grossBeforeDeductions": "832.6758",
+        "netBeforeAdvance": "767.2383",
+        "lineAmountTruncation": "TRUNC toward zero at 4 dp per payslip line",
+        "settlementNetPayable": "767.23"
+      },
+      "rulesUsed": {
+        "overtimeAuthorizationMode": "required",
+        "overtimeSourceReconciliation": "actualSeconds - basicSeconds - restDaySeconds - holidaySeconds equals unauthorisedOvertimeSeconds for every source day; authorised residual is zero",
+        "dailyRateSource": "personal_flat_day",
+        "dailyDivisorHours": "8",
+        "restEntitlementSeconds": "0",
+        "restMultiplier": "1.0000"
+      },
+      "resolvedRuleInputs": [
+        {
+          "ruleInputKey": "63a366f1713f18fd",
+          "kind": "ot_authorization",
+          "scopeLevel": 0,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              }
+            ]
+          },
+          "parameters": {
+            "mode": "required",
+            "enabled": true,
+            "threshold_hours_per_period": "0.0000"
+          }
+        },
+        {
+          "ruleInputKey": "bb0c88eda3ac5061",
+          "kind": "pay_model",
+          "scopeLevel": 0,
+          "priority": 1,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              },
+              {
+                "op": "eq",
+                "attr": "attendance_type",
+                "value": "يوميات"
+              }
+            ]
+          },
+          "parameters": {
+            "enabled": true,
+            "days_param": 27,
+            "day_divisor": 8,
+            "ot_rule_ref": null,
+            "rate_source": "personal_flat_day",
+            "fixed_site_rate": "0.0000",
+            "ratio_numerator": "1.0000",
+            "ratio_denominator": "1.0000"
+          }
+        },
+        {
+          "ruleInputKey": "d9d4d3d4332b6491",
+          "kind": "rest_day_multiplier",
+          "scopeLevel": 3,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "site",
+                "value": "01M4KNA4WYMXDANX13CJ1AN29N"
+              },
+              {
+                "op": "eq",
+                "attr": "attendance_type",
+                "value": "يوميات"
+              }
+            ]
+          },
+          "parameters": {
+            "enabled": true,
+            "multiplier": "1.0000"
+          }
+        },
+        {
+          "ruleInputKey": "acdb467b5cd92e4f",
+          "kind": "income_tax",
+          "scopeLevel": 3,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "site",
+                "value": "01M4KNA4WYMXDANX13CJ1AN29N"
+              }
+            ]
+          },
+          "parameters": {
+            "method": "annualised_monthly",
+            "applies": false,
+            "enabled": true,
+            "brackets": [],
+            "bracket_source": "table"
+          }
+        },
+        {
+          "ruleInputKey": "bcea7d330f15866b",
+          "kind": "ss_policy",
+          "scopeLevel": 0,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              }
+            ]
+          },
+          "parameters": {
+            "mode": "by_employment_type",
+            "enabled": true,
+            "pot_source": "registered_wage",
+            "day_threshold": 16,
+            "employee_rate": "0.0750",
+            "employer_rate": "0.1425",
+            "min_distinct_days": 16,
+            "threshold_operator": "gte",
+            "first_month_threshold": 16,
+            "counted_entitled_states": []
+          }
+        }
+      ],
+      "expected": {
+        "basic": "832.6758",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "65.4375",
+        "advances": "0.0000",
+        "net": "767.2383",
+        "employerSsDisplay": "124.3312",
+        "tax": "0.0000"
+      },
+      "comparisonDisposition": "fixture-excluded-from-Excel-equality",
+      "excludedFromExcelEquality": true,
+      "openOwnerQuestionObserveOnly": false,
+      "ownerQuestion": null
+    },
+    {
+      "alias": "E39",
+      "attendanceType": "شفتات",
+      "payRateKind": "monthly",
+      "rawInputs": {
+        "hireDate": "2026-06-30",
+        "ssEnrolled": true,
+        "ssEnrolledFrom": "2026-07-01",
+        "ssRegisteredWage": "996.8000",
+        "contractPayRate": "996.8000",
+        "employedDays": 31,
+        "basicSeconds": 549180,
+        "restDayWorkSeconds": 0,
+        "unauthorisedOvertimeSeconds": 45720,
+        "authorisedOvertimeSeconds": 0,
+        "unauthorisedOvertimePrice": "0.0000",
+        "payrollRequiredSeconds": "734400",
+        "personalAllowanceWindows": [],
+        "julyAdvanceInstallments": [],
+        "distinctAttendanceDates": [
+          "2026-07-01",
+          "2026-07-02",
+          "2026-07-03",
+          "2026-07-04",
+          "2026-07-15",
+          "2026-07-16",
+          "2026-07-17",
+          "2026-07-18",
+          "2026-07-26",
+          "2026-07-27",
+          "2026-07-28",
+          "2026-07-29",
+          "2026-07-30"
+        ],
+        "weeklyRestProrationInputs": {
+          "weeks": [
+            {
+              "weekStartSaturday": "2026-06-27",
+              "datesInPeriod": [
+                "2026-07-01",
+                "2026-07-02",
+                "2026-07-03"
+              ],
+              "workedDays": 3,
+              "availableDays": 3,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-04",
+              "datesInPeriod": [
+                "2026-07-04",
+                "2026-07-05",
+                "2026-07-06",
+                "2026-07-07",
+                "2026-07-08",
+                "2026-07-09",
+                "2026-07-10"
+              ],
+              "workedDays": 1,
+              "availableDays": 1,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-11",
+              "datesInPeriod": [
+                "2026-07-11",
+                "2026-07-12",
+                "2026-07-13",
+                "2026-07-14",
+                "2026-07-15",
+                "2026-07-16",
+                "2026-07-17"
+              ],
+              "workedDays": 3,
+              "availableDays": 6,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-18",
+              "datesInPeriod": [
+                "2026-07-18",
+                "2026-07-19",
+                "2026-07-20",
+                "2026-07-21",
+                "2026-07-22",
+                "2026-07-23",
+                "2026-07-24"
+              ],
+              "workedDays": 1,
+              "availableDays": 1,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-25",
+              "datesInPeriod": [
+                "2026-07-25",
+                "2026-07-26",
+                "2026-07-27",
+                "2026-07-28",
+                "2026-07-29",
+                "2026-07-30",
+                "2026-07-31"
+              ],
+              "workedDays": 5,
+              "availableDays": 6,
+              "includedInWeightedRatio": true
+            }
+          ],
+          "workedDays": 13,
+          "availableDays": 17,
+          "rawRatio": "0.76470588235294117647058823529411764705882352941176",
+          "appliedRatio": "0.76470588235294117647058823529411764705882352941176"
+        }
+      },
+      "derived": {
+        "basicHourlyRate": "4.8862745098039215686274509803921568627450980392157",
+        "restMultiplier": "1.2500",
+        "restEntitlementSeconds": "0",
+        "restEntitlementGapSeconds": null,
+        "incomeTaxApplies": false,
+        "socialSecurityCovered": true,
+        "socialSecurityDistinctAttendanceDays": 13,
+        "firstEmploymentMonth": false,
+        "grossBeforeDeductions": "745.4011",
+        "netBeforeAdvance": "670.6411",
+        "lineAmountTruncation": "TRUNC toward zero at 4 dp per payslip line",
+        "settlementNetPayable": "670.64"
+      },
+      "rulesUsed": {
+        "overtimeAuthorizationMode": "required",
+        "overtimeSourceReconciliation": "actualSeconds - basicSeconds - restDaySeconds - holidaySeconds equals unauthorisedOvertimeSeconds for every source day; authorised residual is zero",
+        "payrollRequiredSeconds": "734400",
+        "payrollRequiredHours": "204",
+        "requiredDenominatorCrossCheck": "raw roster pattern sum matches source projection",
+        "restEntitlementSeconds": "0",
+        "restMultiplier": "1.2500"
+      },
+      "resolvedRuleInputs": [
+        {
+          "ruleInputKey": "63a366f1713f18fd",
+          "kind": "ot_authorization",
+          "scopeLevel": 0,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              }
+            ]
+          },
+          "parameters": {
+            "mode": "required",
+            "enabled": true,
+            "threshold_hours_per_period": "0.0000"
+          }
+        },
+        {
+          "ruleInputKey": "dbe3b95998edccd8",
+          "kind": "pay_model",
+          "scopeLevel": 0,
+          "priority": 1,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              },
+              {
+                "op": "eq",
+                "attr": "attendance_type",
+                "value": "شفتات"
+              }
+            ]
+          },
+          "parameters": {
+            "enabled": true,
+            "premium_denominator_hours": "0.0000",
+            "premium_denominator_source": "basic"
+          }
+        },
+        {
+          "ruleInputKey": "9e0464a3cc0223d0",
+          "kind": "rest_day_multiplier",
+          "scopeLevel": 3,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "site",
+                "value": "01M4KNA4WYMXDANX13CJ1AN29N"
+              },
+              {
+                "op": "eq",
+                "attr": "attendance_type",
+                "value": "شفتات"
+              }
+            ]
+          },
+          "parameters": {
+            "enabled": true,
+            "multiplier": "1.2500"
+          }
+        },
+        {
+          "ruleInputKey": "acdb467b5cd92e4f",
+          "kind": "income_tax",
+          "scopeLevel": 3,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "site",
+                "value": "01M4KNA4WYMXDANX13CJ1AN29N"
+              }
+            ]
+          },
+          "parameters": {
+            "method": "annualised_monthly",
+            "applies": false,
+            "enabled": true,
+            "brackets": [],
+            "bracket_source": "table"
+          }
+        },
+        {
+          "ruleInputKey": "bcea7d330f15866b",
+          "kind": "ss_policy",
+          "scopeLevel": 0,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              }
+            ]
+          },
+          "parameters": {
+            "mode": "by_employment_type",
+            "enabled": true,
+            "pot_source": "registered_wage",
+            "day_threshold": 16,
+            "employee_rate": "0.0750",
+            "employer_rate": "0.1425",
+            "min_distinct_days": 16,
+            "threshold_operator": "gte",
+            "first_month_threshold": 16,
+            "counted_entitled_states": []
+          }
+        }
+      ],
+      "expected": {
+        "basic": "745.4011",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "0.0000",
+        "ss": "74.7600",
+        "advances": "0.0000",
+        "net": "670.6411",
+        "employerSsDisplay": "142.0440",
+        "tax": "0.0000"
+      },
+      "comparisonDisposition": "fixture-excluded-from-Excel-equality",
+      "excludedFromExcelEquality": true,
+      "openOwnerQuestionObserveOnly": false,
+      "ownerQuestion": null
+    },
+    {
+      "alias": "E40",
+      "attendanceType": "يوميات",
+      "payRateKind": "daily",
+      "rawInputs": {
+        "hireDate": "2026-07-01",
+        "ssEnrolled": true,
+        "ssEnrolledFrom": "2026-07-01",
+        "ssRegisteredWage": "1131.0000",
+        "contractPayRate": "36.4839",
+        "employedDays": 31,
+        "basicSeconds": 0,
+        "restDayWorkSeconds": 0,
+        "unauthorisedOvertimeSeconds": 0,
+        "authorisedOvertimeSeconds": 0,
+        "unauthorisedOvertimePrice": "0.0000",
+        "payrollRequiredSeconds": "892800",
+        "personalAllowanceWindows": [
+          {
+            "scope": "personal",
+            "amount": "485.0000",
+            "validFrom": "2026-07-01",
+            "validTo": null,
+            "allowanceTypeIdPresent": false,
+            "proration": "none-personal-allowance"
+          }
+        ],
+        "julyAdvanceInstallments": [
+          {
+            "amount": "400.0000",
+            "posted": false,
+            "sequence": 6,
+            "cancelled": false,
+            "duePeriod": "2026-07",
+            "advanceStatus": "disbursed",
+            "recoveryStatus": "none"
+          }
+        ],
+        "distinctAttendanceDates": [],
+        "weeklyRestProrationInputs": {
+          "weeks": [
+            {
+              "weekStartSaturday": "2026-06-27",
+              "datesInPeriod": [
+                "2026-07-01",
+                "2026-07-02",
+                "2026-07-03"
+              ],
+              "workedDays": 0,
+              "availableDays": 3,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-04",
+              "datesInPeriod": [
+                "2026-07-04",
+                "2026-07-05",
+                "2026-07-06",
+                "2026-07-07",
+                "2026-07-08",
+                "2026-07-09",
+                "2026-07-10"
+              ],
+              "workedDays": 0,
+              "availableDays": 7,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-11",
+              "datesInPeriod": [
+                "2026-07-11",
+                "2026-07-12",
+                "2026-07-13",
+                "2026-07-14",
+                "2026-07-15",
+                "2026-07-16",
+                "2026-07-17"
+              ],
+              "workedDays": 0,
+              "availableDays": 7,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-18",
+              "datesInPeriod": [
+                "2026-07-18",
+                "2026-07-19",
+                "2026-07-20",
+                "2026-07-21",
+                "2026-07-22",
+                "2026-07-23",
+                "2026-07-24"
+              ],
+              "workedDays": 0,
+              "availableDays": 7,
+              "includedInWeightedRatio": true
+            },
+            {
+              "weekStartSaturday": "2026-07-25",
+              "datesInPeriod": [
+                "2026-07-25",
+                "2026-07-26",
+                "2026-07-27",
+                "2026-07-28",
+                "2026-07-29",
+                "2026-07-30",
+                "2026-07-31"
+              ],
+              "workedDays": 0,
+              "availableDays": 7,
+              "includedInWeightedRatio": true
+            }
+          ],
+          "workedDays": 0,
+          "availableDays": 31,
+          "rawRatio": "0",
+          "appliedRatio": "0"
+        }
+      },
+      "derived": {
+        "basicHourlyRate": "4.5604875",
+        "restMultiplier": "1.0000",
+        "restEntitlementSeconds": "0",
+        "restEntitlementGapSeconds": null,
+        "incomeTaxApplies": false,
+        "socialSecurityCovered": false,
+        "socialSecurityDistinctAttendanceDays": 0,
+        "firstEmploymentMonth": true,
+        "grossBeforeDeductions": "485.0000",
+        "netBeforeAdvance": "485.0000",
+        "lineAmountTruncation": "TRUNC toward zero at 4 dp per payslip line",
+        "settlementNetPayable": "85.00"
+      },
+      "rulesUsed": {
+        "overtimeAuthorizationMode": "required",
+        "overtimeSourceReconciliation": "actualSeconds - basicSeconds - restDaySeconds - holidaySeconds equals unauthorisedOvertimeSeconds for every source day; authorised residual is zero",
+        "dailyRateSource": "personal_flat_day",
+        "dailyDivisorHours": "8",
+        "restEntitlementSeconds": "0",
+        "restMultiplier": "1.0000"
+      },
+      "resolvedRuleInputs": [
+        {
+          "ruleInputKey": "63a366f1713f18fd",
+          "kind": "ot_authorization",
+          "scopeLevel": 0,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              }
+            ]
+          },
+          "parameters": {
+            "mode": "required",
+            "enabled": true,
+            "threshold_hours_per_period": "0.0000"
+          }
+        },
+        {
+          "ruleInputKey": "bb0c88eda3ac5061",
+          "kind": "pay_model",
+          "scopeLevel": 0,
+          "priority": 1,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              },
+              {
+                "op": "eq",
+                "attr": "attendance_type",
+                "value": "يوميات"
+              }
+            ]
+          },
+          "parameters": {
+            "enabled": true,
+            "days_param": 27,
+            "day_divisor": 8,
+            "ot_rule_ref": null,
+            "rate_source": "personal_flat_day",
+            "fixed_site_rate": "0.0000",
+            "ratio_numerator": "1.0000",
+            "ratio_denominator": "1.0000"
+          }
+        },
+        {
+          "ruleInputKey": "d9d4d3d4332b6491",
+          "kind": "rest_day_multiplier",
+          "scopeLevel": 3,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "site",
+                "value": "01M4KNA4WYMXDANX13CJ1AN29N"
+              },
+              {
+                "op": "eq",
+                "attr": "attendance_type",
+                "value": "يوميات"
+              }
+            ]
+          },
+          "parameters": {
+            "enabled": true,
+            "multiplier": "1.0000"
+          }
+        },
+        {
+          "ruleInputKey": "acdb467b5cd92e4f",
+          "kind": "income_tax",
+          "scopeLevel": 3,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "site",
+                "value": "01M4KNA4WYMXDANX13CJ1AN29N"
+              }
+            ]
+          },
+          "parameters": {
+            "method": "annualised_monthly",
+            "applies": false,
+            "enabled": true,
+            "brackets": [],
+            "bracket_source": "table"
+          }
+        },
+        {
+          "ruleInputKey": "bcea7d330f15866b",
+          "kind": "ss_policy",
+          "scopeLevel": 0,
+          "priority": 0,
+          "targetingCriteria": {
+            "all": [
+              {
+                "op": "eq",
+                "attr": "legal_entity",
+                "value": "TAJWAL"
+              }
+            ]
+          },
+          "parameters": {
+            "mode": "by_employment_type",
+            "enabled": true,
+            "pot_source": "registered_wage",
+            "day_threshold": 16,
+            "employee_rate": "0.0750",
+            "employer_rate": "0.1425",
+            "min_distinct_days": 16,
+            "threshold_operator": "gte",
+            "first_month_threshold": 16,
+            "counted_entitled_states": []
+          }
+        }
+      ],
+      "expected": {
+        "basic": "0.0000",
+        "overtime": "0.0000",
+        "rest": "0.0000",
+        "leave": "0.0000",
+        "allowances": "485.0000",
+        "ss": "0.0000",
+        "advances": "400.0000",
+        "net": "85.0000",
+        "employerSsDisplay": "0.0000",
+        "tax": "0.0000"
+      },
+      "comparisonDisposition": "written-rule-comparison",
+      "excludedFromExcelEquality": false,
+      "openOwnerQuestionObserveOnly": false,
+      "ownerQuestion": null
+    }
+  ]
+}

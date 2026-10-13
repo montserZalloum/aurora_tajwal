@@ -1,0 +1,53 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "actor": "QA-GX-QB1-PAYROLL",
+  "month": "2026-07",
+  "expected": "both same-owner direct start requests refuse with PeriodClosed; no July run is created",
+  "probe": {
+    "month": "2026-07",
+    "scope": "01M4KNA61R4N7B0VN7WQBJ37ZX",
+    "versionKind": "audit",
+    "distinctIdempotencyKeys": true,
+    "outcome": "both-refused",
+    "attempts": [
+      {
+        "httpStatus": 409,
+        "errorCode": "PeriodClosed",
+        "retryable": false,
+        "runId": null,
+        "sequence": null,
+        "runStatus": null,
+        "terminal": false,
+        "readStatus": null
+      },
+      {
+        "httpStatus": 409,
+        "errorCode": "PeriodClosed",
+        "retryable": false,
+        "runId": null,
+        "sequence": null,
+        "runStatus": null,
+        "terminal": false,
+        "readStatus": null
+      }
+    ]
+  },
+  "sqlReadback": {
+    "database": "tajwal_qa_gx_b1r2",
+    "period": {
+      "status": "closed",
+      "snapshotRunId": "01M4V4X1JR3CQ85A155BFNQ49X",
+      "reopenedCount": 0
+    },
+    "julyRunCount": 10,
+    "latestJulyPaymentRun": {
+      "id": "01M4V4X1JR3CQ85A155BFNQ49X",
+      "sequence": 7,
+      "status": "frozen",
+      "frozen": true
+    }
+  },
+  "sqlReadbackArtifact": "sql/1791915636202-gx-b1-r2-p2-closed-july-no-new-run-readback.txt",
+  "actionUsed": "p2.probeDirectConcurrentStarts",
+  "capturedAt": "2026-10-13T18:20:36.203Z"
+}

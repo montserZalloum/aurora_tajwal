@@ -1,0 +1,10 @@
+{
+  "database": "tajwal_qa_cemo_202607",
+  "command": "rtk proxy bash qa/coverage/2026-07/cementra-other/runs/2026-10-13-run-01/scripts/stop-stack.sh tajwal_qa_cemo_202607",
+  "stopOutput": "Stopped Cementra Other stack; ports 3590 and 4763 are clear.",
+  "apiPort": 3590,
+  "apiListeners": [],
+  "appPort": 4763,
+  "appListeners": [],
+  "result": "stopped; both ports clear"
+}

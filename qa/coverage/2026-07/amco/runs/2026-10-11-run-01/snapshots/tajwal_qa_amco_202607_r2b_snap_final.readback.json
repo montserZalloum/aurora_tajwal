@@ -1,0 +1,23 @@
+{
+  "database": "tajwal_qa_amco_202607_r2b_snap_final",
+  "stage": "final",
+  "counts": {
+    "clients": 1,
+    "commercial_contracts": 1,
+    "sites": 1,
+    "departments": 4,
+    "job_titles": 4,
+    "chains": 1,
+    "people": 51,
+    "employment_contracts": 102,
+    "imported_events": 2530,
+    "paired_events": 2530,
+    "pairs": 1265,
+    "open_badge_sightings": 0,
+    "mapped_badge_sightings": 51,
+    "open_queue_items": 51,
+    "open_queue_by_kind": {
+      "roster_mismatch": 51
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "target": "Function:tools/e2e/actions/a9.ts:forkRuleSet",
+  "direction": "upstream",
+  "graphRepository": "/Users/montaser/projects/corex-customers/tajwal",
+  "worktreeRepositoryRegistered": false,
+  "impact": {
+    "impactedCount": 0,
+    "risk": "UNKNOWN",
+    "riskSharedAxes": "UNKNOWN",
+    "direct": 0,
+    "processesAffected": 0,
+    "modulesAffected": 0,
+    "staleness": "behind",
+    "commitsBehind": 62,
+    "riskReason": "No callers resolved; absent graph edges can miss plain-object property or module-scope reference calls."
+  },
+  "textSearchAfterGraph": {
+    "searchedWorktreePaths": [
+      "tools/e2e/actions",
+      "qa/coverage/2026-07/phosphate/runs/2026-10-13-gx-verify-b1"
+    ],
+    "definition": "tools/e2e/actions/a9.ts:13",
+    "directInvocation": "tools/e2e/actions/smoke-a9-fork.ts:67",
+    "otherMatches": [
+      "tools/e2e/actions/a9.ts:14 (action label)",
+      "qa/coverage/2026-07/phosphate/runs/2026-10-13-gx-verify-b1/journey-log.md (journey labels)",
+      "qa/coverage/2026-07/phosphate/runs/2026-10-13-gx-verify-b1/scripts/gx-b1-convention.ts:265 (action inventory label)",
+      "qa/coverage/2026-07/phosphate/runs/2026-10-13-gx-verify-b1/data/gx-b1-convention-preactivation.json:1658 (action inventory label)"
+    ]
+  },
+  "assessment": "The one concrete caller is the isolated A-9 fork smoke. UNKNOWN is unresolved and was not treated as LOW. The graph index belongs to the parent checkout and is 62 commits behind; the QB1 worktree is not registered. No product code was changed."
+}

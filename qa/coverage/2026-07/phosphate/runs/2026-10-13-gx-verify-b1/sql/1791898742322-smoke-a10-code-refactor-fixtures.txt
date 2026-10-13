@@ -1,0 +1,1 @@
+{"ruleSetId" : "01M4KNB6TCZRZ1RMWE8YZZY7QE", "ruleSetName" : "Tajwal — system rule set v1", "tagName" : "حشد موسمي", "gradeLabel" : null, "templateLabel" : "default · v4"}

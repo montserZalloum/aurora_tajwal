@@ -1,0 +1,4182 @@
+{
+  "meta": {
+    "period": "2026-07",
+    "sheet": "7-2026",
+    "method": "Recompute formula cells from formula-less daily inputs and compare with openpyxl cached values.",
+    "money_included": false
+  },
+  "summary": {
+    "employee_count": 51,
+    "days_in_month": 31,
+    "person_days": 1581,
+    "raw_class_input_cells": 4743,
+    "formula_cells_checked": 281,
+    "formula_cells_found": 281,
+    "expected_formula_cells": 281,
+    "formula_mismatches": 0,
+    "total_row_formula_cells_checked": 128,
+    "total_row_formula_mismatches": 0,
+    "totals_row_conservation_checks": 32,
+    "totals_row_conservation_mismatches": 0,
+    "class_conservation_mismatches": 0,
+    "grid_rule_violation_count": 0,
+    "source_inconsistency_count": 10
+  },
+  "monthly_totals": {
+    "regular": {
+      "hours": "8655.5",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ163"
+      },
+      "flag": "reference"
+    },
+    "ot": {
+      "hours": "2071",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ164"
+      },
+      "flag": "reference"
+    },
+    "ot_holiday": {
+      "hours": "1759",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ165"
+      },
+      "flag": "reference"
+    },
+    "total": {
+      "hours": "12485.5",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ162"
+      },
+      "flag": "reference"
+    }
+  },
+  "formula_checks": [
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ9"
+      },
+      "formula": "=SUM(E9:AI9)",
+      "cached_hours": "197",
+      "recomputed_hours": "197",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ10"
+      },
+      "formula": "=SUM(E10:AI10)",
+      "cached_hours": "48",
+      "recomputed_hours": "48",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ11"
+      },
+      "formula": "=SUM(E11:AI11)",
+      "cached_hours": "50",
+      "recomputed_hours": "50",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ12"
+      },
+      "formula": "=SUM(E12:AI12)",
+      "cached_hours": "184",
+      "recomputed_hours": "184",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ13"
+      },
+      "formula": "=SUM(E13:AI13)",
+      "cached_hours": "46",
+      "recomputed_hours": "46",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ14"
+      },
+      "formula": "=SUM(E14:AI14)",
+      "cached_hours": "40",
+      "recomputed_hours": "40",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ15"
+      },
+      "formula": "=SUM(E15:AI15)",
+      "cached_hours": "208",
+      "recomputed_hours": "208",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ16"
+      },
+      "formula": "=SUM(E16:AI16)",
+      "cached_hours": "52",
+      "recomputed_hours": "52",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ17"
+      },
+      "formula": "=SUM(E17:AI17)",
+      "cached_hours": "50",
+      "recomputed_hours": "50",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ18"
+      },
+      "formula": "=SUM(E18:AI18)",
+      "cached_hours": "182",
+      "recomputed_hours": "182",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ19"
+      },
+      "formula": "=SUM(E19:AI19)",
+      "cached_hours": "22",
+      "recomputed_hours": "22",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ20"
+      },
+      "formula": "=SUM(E20:AI20)",
+      "cached_hours": "33",
+      "recomputed_hours": "33",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ21"
+      },
+      "formula": "=SUM(E21:AI21)",
+      "cached_hours": "208",
+      "recomputed_hours": "208",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ22"
+      },
+      "formula": "=SUM(E22:AI22)",
+      "cached_hours": "52",
+      "recomputed_hours": "52",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ23"
+      },
+      "formula": "=SUM(E23:AI23)",
+      "cached_hours": "50",
+      "recomputed_hours": "50",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ24"
+      },
+      "formula": "=SUM(E24:AI24)",
+      "cached_hours": "208",
+      "recomputed_hours": "208",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ25"
+      },
+      "formula": "=SUM(E25:AI25)",
+      "cached_hours": "52",
+      "recomputed_hours": "52",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ26"
+      },
+      "formula": "=SUM(E26:AI26)",
+      "cached_hours": "50",
+      "recomputed_hours": "50",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ27"
+      },
+      "formula": "=SUM(E27:AI27)",
+      "cached_hours": "184",
+      "recomputed_hours": "184",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ28"
+      },
+      "formula": "=SUM(E28:AI28)",
+      "cached_hours": "46",
+      "recomputed_hours": "46",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ29"
+      },
+      "formula": "=SUM(E29:AI29)",
+      "cached_hours": "48",
+      "recomputed_hours": "48",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ30"
+      },
+      "formula": "=SUM(E30:AI30)",
+      "cached_hours": "48",
+      "recomputed_hours": "48",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ31"
+      },
+      "formula": "=SUM(E31:AI31)",
+      "cached_hours": "8",
+      "recomputed_hours": "8",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ32"
+      },
+      "formula": "=SUM(E32:AI32)",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ33"
+      },
+      "formula": "=SUM(E33:AI33)",
+      "cached_hours": "184",
+      "recomputed_hours": "184",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ34"
+      },
+      "formula": "=SUM(E34:AI34)",
+      "cached_hours": "46",
+      "recomputed_hours": "46",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ35"
+      },
+      "formula": "=SUM(E35:AI35)",
+      "cached_hours": "48",
+      "recomputed_hours": "48",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ36"
+      },
+      "formula": "=SUM(E36:AI36)",
+      "cached_hours": "175",
+      "recomputed_hours": "175",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ37"
+      },
+      "formula": "=SUM(E37:AI37)",
+      "cached_hours": "42",
+      "recomputed_hours": "42",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ38"
+      },
+      "formula": "=SUM(E38:AI38)",
+      "cached_hours": "38",
+      "recomputed_hours": "38",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ39"
+      },
+      "formula": "=SUM(E39:AI39)",
+      "cached_hours": "166",
+      "recomputed_hours": "166",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ40"
+      },
+      "formula": "=SUM(E40:AI40)",
+      "cached_hours": "54",
+      "recomputed_hours": "54",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ41"
+      },
+      "formula": "=SUM(E41:AI41)",
+      "cached_hours": "15",
+      "recomputed_hours": "15",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ42"
+      },
+      "formula": "=SUM(E42:AI42)",
+      "cached_hours": "139.5",
+      "recomputed_hours": "139.5",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ43"
+      },
+      "formula": "=SUM(E43:AI43)",
+      "cached_hours": "30",
+      "recomputed_hours": "30",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ44"
+      },
+      "formula": "=SUM(E44:AI44)",
+      "cached_hours": "10",
+      "recomputed_hours": "10",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ45"
+      },
+      "formula": "=SUM(E45:AI45)",
+      "cached_hours": "131",
+      "recomputed_hours": "131",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ46"
+      },
+      "formula": "=SUM(E46:AI46)",
+      "cached_hours": "24",
+      "recomputed_hours": "24",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ47"
+      },
+      "formula": "=SUM(E47:AI47)",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ48"
+      },
+      "formula": "=SUM(E48:AI48)",
+      "cached_hours": "208",
+      "recomputed_hours": "208",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ49"
+      },
+      "formula": "=SUM(E49:AI49)",
+      "cached_hours": "53",
+      "recomputed_hours": "53",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ50"
+      },
+      "formula": "=SUM(E50:AI50)",
+      "cached_hours": "50",
+      "recomputed_hours": "50",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ51"
+      },
+      "formula": "=SUM(E51:AI51)",
+      "cached_hours": "40",
+      "recomputed_hours": "40",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ52"
+      },
+      "formula": "=SUM(E52:AI52)",
+      "cached_hours": "11",
+      "recomputed_hours": "11",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ53"
+      },
+      "formula": "=SUM(E53:AI53)",
+      "cached_hours": "10",
+      "recomputed_hours": "10",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ54"
+      },
+      "formula": "=SUM(E54:AI54)",
+      "cached_hours": "112",
+      "recomputed_hours": "112",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ55"
+      },
+      "formula": "=SUM(E55:AI55)",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ56"
+      },
+      "formula": "=SUM(E56:AI56)",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ57"
+      },
+      "formula": "=SUM(E57:AI57)",
+      "cached_hours": "208",
+      "recomputed_hours": "208",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ58"
+      },
+      "formula": "=SUM(E58:AI58)",
+      "cached_hours": "54",
+      "recomputed_hours": "54",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ59"
+      },
+      "formula": "=SUM(E59:AI59)",
+      "cached_hours": "52",
+      "recomputed_hours": "52",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ60"
+      },
+      "formula": "=SUM(E60:AI60)",
+      "cached_hours": "134",
+      "recomputed_hours": "134",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ61"
+      },
+      "formula": "=SUM(E61:AI61)",
+      "cached_hours": "6",
+      "recomputed_hours": "6",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ62"
+      },
+      "formula": "=SUM(E62:AI62)",
+      "cached_hours": "10",
+      "recomputed_hours": "10",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ63"
+      },
+      "formula": "=SUM(E63:AI63)",
+      "cached_hours": "200",
+      "recomputed_hours": "200",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ64"
+      },
+      "formula": "=SUM(E64:AI64)",
+      "cached_hours": "50",
+      "recomputed_hours": "50",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ65"
+      },
+      "formula": "=SUM(E65:AI65)",
+      "cached_hours": "50",
+      "recomputed_hours": "50",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ66"
+      },
+      "formula": "=SUM(E66:AI66)",
+      "cached_hours": "174",
+      "recomputed_hours": "174",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ67"
+      },
+      "formula": "=SUM(E67:AI67)",
+      "cached_hours": "45",
+      "recomputed_hours": "45",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ68"
+      },
+      "formula": "=SUM(E68:AI68)",
+      "cached_hours": "41",
+      "recomputed_hours": "41",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ69"
+      },
+      "formula": "=SUM(E69:AI69)",
+      "cached_hours": "160",
+      "recomputed_hours": "160",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ70"
+      },
+      "formula": "=SUM(E70:AI70)",
+      "cached_hours": "40",
+      "recomputed_hours": "40",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ71"
+      },
+      "formula": "=SUM(E71:AI71)",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ72"
+      },
+      "formula": "=SUM(E72:AI72)",
+      "cached_hours": "208",
+      "recomputed_hours": "208",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ73"
+      },
+      "formula": "=SUM(E73:AI73)",
+      "cached_hours": "54",
+      "recomputed_hours": "54",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ74"
+      },
+      "formula": "=SUM(E74:AI74)",
+      "cached_hours": "51",
+      "recomputed_hours": "51",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ75"
+      },
+      "formula": "=SUM(E75:AI75)",
+      "cached_hours": "148",
+      "recomputed_hours": "148",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ76"
+      },
+      "formula": "=SUM(E76:AI76)",
+      "cached_hours": "34",
+      "recomputed_hours": "34",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ77"
+      },
+      "formula": "=SUM(E77:AI77)",
+      "cached_hours": "40",
+      "recomputed_hours": "40",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ78"
+      },
+      "formula": "=SUM(E78:AI78)",
+      "cached_hours": "208",
+      "recomputed_hours": "208",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ79"
+      },
+      "formula": "=SUM(E79:AI79)",
+      "cached_hours": "54",
+      "recomputed_hours": "54",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ80"
+      },
+      "formula": "=SUM(E80:AI80)",
+      "cached_hours": "50",
+      "recomputed_hours": "50",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ81"
+      },
+      "formula": "=SUM(E81:AI81)",
+      "cached_hours": "158",
+      "recomputed_hours": "158",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ82"
+      },
+      "formula": "=SUM(E82:AI82)",
+      "cached_hours": "33",
+      "recomputed_hours": "33",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ83"
+      },
+      "formula": "=SUM(E83:AI83)",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ84"
+      },
+      "formula": "=SUM(E84:AI84)",
+      "cached_hours": "30",
+      "recomputed_hours": "30",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ85"
+      },
+      "formula": "=SUM(E85:AI85)",
+      "cached_hours": "2",
+      "recomputed_hours": "2",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ86"
+      },
+      "formula": "=SUM(E86:AI86)",
+      "cached_hours": "10",
+      "recomputed_hours": "10",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ87"
+      },
+      "formula": "=SUM(E87:AI87)",
+      "cached_hours": "208",
+      "recomputed_hours": "208",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ88"
+      },
+      "formula": "=SUM(E88:AI88)",
+      "cached_hours": "78",
+      "recomputed_hours": "78",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ89"
+      },
+      "formula": "=SUM(E89:AI89)",
+      "cached_hours": "55",
+      "recomputed_hours": "55",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ90"
+      },
+      "formula": "=SUM(E90:AI90)",
+      "cached_hours": "104",
+      "recomputed_hours": "104",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ91"
+      },
+      "formula": "=SUM(E91:AI91)",
+      "cached_hours": "27",
+      "recomputed_hours": "27",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ92"
+      },
+      "formula": "=SUM(E92:AI92)",
+      "cached_hours": "10",
+      "recomputed_hours": "10",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ93"
+      },
+      "formula": "=SUM(E93:AI93)",
+      "cached_hours": "48",
+      "recomputed_hours": "48",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ94"
+      },
+      "formula": "=SUM(E94:AI94)",
+      "cached_hours": "12",
+      "recomputed_hours": "12",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ95"
+      },
+      "formula": "=SUM(E95:AI95)",
+      "cached_hours": "20",
+      "recomputed_hours": "20",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ96"
+      },
+      "formula": "=SUM(E96:AI96)",
+      "cached_hours": "204",
+      "recomputed_hours": "204",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ97"
+      },
+      "formula": "=SUM(E97:AI97)",
+      "cached_hours": "51",
+      "recomputed_hours": "51",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ98"
+      },
+      "formula": "=SUM(E98:AI98)",
+      "cached_hours": "50",
+      "recomputed_hours": "50",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ99"
+      },
+      "formula": "=SUM(E99:AI99)",
+      "cached_hours": "208",
+      "recomputed_hours": "208",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ100"
+      },
+      "formula": "=SUM(E100:AI100)",
+      "cached_hours": "74",
+      "recomputed_hours": "74",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ101"
+      },
+      "formula": "=SUM(E101:AI101)",
+      "cached_hours": "53",
+      "recomputed_hours": "53",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ102"
+      },
+      "formula": "=SUM(E102:AI102)",
+      "cached_hours": "208",
+      "recomputed_hours": "208",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ103"
+      },
+      "formula": "=SUM(E103:AI103)",
+      "cached_hours": "52",
+      "recomputed_hours": "52",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ104"
+      },
+      "formula": "=SUM(E104:AI104)",
+      "cached_hours": "40",
+      "recomputed_hours": "40",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ105"
+      },
+      "formula": "=SUM(E105:AI105)",
+      "cached_hours": "200",
+      "recomputed_hours": "200",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ106"
+      },
+      "formula": "=SUM(E106:AI106)",
+      "cached_hours": "50",
+      "recomputed_hours": "50",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ107"
+      },
+      "formula": "=SUM(E107:AI107)",
+      "cached_hours": "50",
+      "recomputed_hours": "50",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ108"
+      },
+      "formula": "=SUM(E108:AI108)",
+      "cached_hours": "160",
+      "recomputed_hours": "160",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ109"
+      },
+      "formula": "=SUM(E109:AI109)",
+      "cached_hours": "4",
+      "recomputed_hours": "4",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ110"
+      },
+      "formula": "=SUM(E110:AI110)",
+      "cached_hours": "15",
+      "recomputed_hours": "15",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ111"
+      },
+      "formula": "=SUM(E111:AI111)",
+      "cached_hours": "208",
+      "recomputed_hours": "208",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ112"
+      },
+      "formula": "=SUM(E112:AI112)",
+      "cached_hours": "56",
+      "recomputed_hours": "56",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ113"
+      },
+      "formula": "=SUM(E113:AI113)",
+      "cached_hours": "52",
+      "recomputed_hours": "52",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ114"
+      },
+      "formula": "=SUM(E114:AI114)",
+      "cached_hours": "200",
+      "recomputed_hours": "200",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ115"
+      },
+      "formula": "=SUM(E115:AI115)",
+      "cached_hours": "72",
+      "recomputed_hours": "72",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ116"
+      },
+      "formula": "=SUM(E116:AI116)",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ117"
+      },
+      "formula": "=SUM(E117:AI117)",
+      "cached_hours": "208",
+      "recomputed_hours": "208",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ118"
+      },
+      "formula": "=SUM(E118:AI118)",
+      "cached_hours": "53",
+      "recomputed_hours": "53",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ119"
+      },
+      "formula": "=SUM(E119:AI119)",
+      "cached_hours": "50",
+      "recomputed_hours": "50",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ120"
+      },
+      "formula": "=SUM(E120:AI120)",
+      "cached_hours": "200",
+      "recomputed_hours": "200",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ121"
+      },
+      "formula": "=SUM(E121:AI121)",
+      "cached_hours": "51",
+      "recomputed_hours": "51",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ122"
+      },
+      "formula": "=SUM(E122:AI122)",
+      "cached_hours": "50",
+      "recomputed_hours": "50",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ123"
+      },
+      "formula": "=SUM(E123:AI123)",
+      "cached_hours": "208",
+      "recomputed_hours": "208",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ124"
+      },
+      "formula": "=SUM(E124:AI124)",
+      "cached_hours": "52",
+      "recomputed_hours": "52",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ125"
+      },
+      "formula": "=SUM(E125:AI125)",
+      "cached_hours": "50",
+      "recomputed_hours": "50",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ126"
+      },
+      "formula": "=SUM(E126:AI126)",
+      "cached_hours": "166",
+      "recomputed_hours": "166",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ127"
+      },
+      "formula": "=SUM(E127:AI127)",
+      "cached_hours": "34",
+      "recomputed_hours": "34",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ128"
+      },
+      "formula": "=SUM(E128:AI128)",
+      "cached_hours": "28",
+      "recomputed_hours": "28",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ129"
+      },
+      "formula": "=SUM(E129:AI129)",
+      "cached_hours": "200",
+      "recomputed_hours": "200",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ130"
+      },
+      "formula": "=SUM(E130:AI130)",
+      "cached_hours": "42",
+      "recomputed_hours": "42",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ131"
+      },
+      "formula": "=SUM(E131:AI131)",
+      "cached_hours": "48",
+      "recomputed_hours": "48",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ132"
+      },
+      "formula": "=SUM(E132:AI132)",
+      "cached_hours": "208",
+      "recomputed_hours": "208",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ133"
+      },
+      "formula": "=SUM(E133:AI133)",
+      "cached_hours": "52",
+      "recomputed_hours": "52",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ134"
+      },
+      "formula": "=SUM(E134:AI134)",
+      "cached_hours": "50",
+      "recomputed_hours": "50",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ135"
+      },
+      "formula": "=SUM(E135:AI135)",
+      "cached_hours": "200",
+      "recomputed_hours": "200",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ136"
+      },
+      "formula": "=SUM(E136:AI136)",
+      "cached_hours": "50",
+      "recomputed_hours": "50",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ137"
+      },
+      "formula": "=SUM(E137:AI137)",
+      "cached_hours": "50",
+      "recomputed_hours": "50",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ138"
+      },
+      "formula": "=SUM(E138:AI138)",
+      "cached_hours": "192",
+      "recomputed_hours": "192",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ139"
+      },
+      "formula": "=SUM(E139:AI139)",
+      "cached_hours": "49",
+      "recomputed_hours": "49",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ140"
+      },
+      "formula": "=SUM(E140:AI140)",
+      "cached_hours": "50",
+      "recomputed_hours": "50",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ141"
+      },
+      "formula": "=SUM(E141:AI141)",
+      "cached_hours": "207",
+      "recomputed_hours": "207",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ142"
+      },
+      "formula": "=SUM(E142:AI142)",
+      "cached_hours": "50",
+      "recomputed_hours": "50",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ143"
+      },
+      "formula": "=SUM(E143:AI143)",
+      "cached_hours": "52",
+      "recomputed_hours": "52",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ144"
+      },
+      "formula": "=SUM(E144:AI144)",
+      "cached_hours": "208",
+      "recomputed_hours": "208",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ145"
+      },
+      "formula": "=SUM(E145:AI145)",
+      "cached_hours": "53",
+      "recomputed_hours": "53",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ146"
+      },
+      "formula": "=SUM(E146:AI146)",
+      "cached_hours": "39",
+      "recomputed_hours": "39",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ147"
+      },
+      "formula": "=SUM(E147:AI147)",
+      "cached_hours": "208",
+      "recomputed_hours": "208",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ148"
+      },
+      "formula": "=SUM(E148:AI148)",
+      "cached_hours": "53",
+      "recomputed_hours": "53",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ149"
+      },
+      "formula": "=SUM(E149:AI149)",
+      "cached_hours": "51",
+      "recomputed_hours": "51",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ150"
+      },
+      "formula": "=SUM(E150:AI150)",
+      "cached_hours": "200",
+      "recomputed_hours": "200",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ151"
+      },
+      "formula": "=SUM(E151:AI151)",
+      "cached_hours": "50",
+      "recomputed_hours": "50",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ152"
+      },
+      "formula": "=SUM(E152:AI152)",
+      "cached_hours": "50",
+      "recomputed_hours": "50",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ153"
+      },
+      "formula": "=SUM(E153:AI153)",
+      "cached_hours": "108",
+      "recomputed_hours": "108",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ154"
+      },
+      "formula": "=SUM(E154:AI154)",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ155"
+      },
+      "formula": "=SUM(E155:AI155)",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ156"
+      },
+      "formula": "=SUM(E156:AI156)",
+      "cached_hours": "8",
+      "recomputed_hours": "8",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ157"
+      },
+      "formula": "=SUM(E157:AI157)",
+      "cached_hours": "2",
+      "recomputed_hours": "2",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ158"
+      },
+      "formula": "=SUM(E158:AI158)",
+      "cached_hours": "10",
+      "recomputed_hours": "10",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ159"
+      },
+      "formula": "=SUM(E159:AI159)",
+      "cached_hours": "184",
+      "recomputed_hours": "184",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ160"
+      },
+      "formula": "=SUM(E160:AI160)",
+      "cached_hours": "46",
+      "recomputed_hours": "46",
+      "passed": true
+    },
+    {
+      "check_kind": "employee_class_row_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ161"
+      },
+      "formula": "=SUM(E161:AI161)",
+      "cached_hours": "40",
+      "recomputed_hours": "40",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "E162"
+      },
+      "formula": "=SUM(E9:E161)",
+      "cached_hours": "417",
+      "recomputed_hours": "417",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "E163"
+      },
+      "formula": "=E9+E12+E15+E18+E21+E24+E27+E30+E33+E36+E39+E42+E45+E48+E51+E54+E57+E60+E63+E66+E69+E72+E75+E78+E81+E84+E87+E90+E93+E96+E99+E102+E105+E108+E111+E114+E117+E120+E123+E126+E129+E135+E138+E141+E144+E147+E150+E153+E156+E159+E132",
+      "cached_hours": "336",
+      "recomputed_hours": "336",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "E164"
+      },
+      "formula": "=E10+E13+E16+E19+E22+E25+E28+E31+E34+E37+E40+E43+E46+E49+E52+E55+E58+E61+E64+E67+E70+E73+E76+E79+E82+E85+E88+E91+E94+E97+E100+E103+E106+E109+E112+E115+E118+E121+E124+E127+E130+E136+E139+E142+E145+E148+E151+E154+E157+E160+E133",
+      "cached_hours": "81",
+      "recomputed_hours": "81",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "E165"
+      },
+      "formula": "=E11+E14+E17+E20+E23+E26+E29+E32+E35+E38+E41+E44+E47+E50+E53+E56+E59+E62+E65+E68+E71+E74+E77+E80+E83+E86+E89+E92+E95+E98+E101+E104+E107+E110+E113+E116+E119+E122+E125+E128+E131+E137+E140+E143+E146+E149+E152+E155+E158+E161+E134",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "F162"
+      },
+      "formula": "=SUM(F9:F161)",
+      "cached_hours": "429",
+      "recomputed_hours": "429",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "F163"
+      },
+      "formula": "=F9+F12+F15+F18+F21+F24+F27+F30+F33+F36+F39+F42+F45+F48+F51+F54+F57+F60+F63+F66+F69+F72+F75+F78+F81+F84+F87+F90+F93+F96+F99+F102+F105+F108+F111+F114+F117+F120+F123+F126+F129+F135+F138+F141+F144+F147+F150+F153+F156+F159+F132",
+      "cached_hours": "347",
+      "recomputed_hours": "347",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "F164"
+      },
+      "formula": "=F10+F13+F16+F19+F22+F25+F28+F31+F34+F37+F40+F43+F46+F49+F52+F55+F58+F61+F64+F67+F70+F73+F76+F79+F82+F85+F88+F91+F94+F97+F100+F103+F106+F109+F112+F115+F118+F121+F124+F127+F130+F136+F139+F142+F145+F148+F151+F154+F157+F160+F133",
+      "cached_hours": "82",
+      "recomputed_hours": "82",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "F165"
+      },
+      "formula": "=F11+F14+F17+F20+F23+F26+F29+F32+F35+F38+F41+F44+F47+F50+F53+F56+F59+F62+F65+F68+F71+F74+F77+F80+F83+F86+F89+F92+F95+F98+F101+F104+F107+F110+F113+F116+F119+F122+F125+F128+F131+F137+F140+F143+F146+F149+F152+F155+F158+F161+F134",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "G162"
+      },
+      "formula": "=SUM(G9:G161)",
+      "cached_hours": "369",
+      "recomputed_hours": "369",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "G163"
+      },
+      "formula": "=G9+G12+G15+G18+G21+G24+G27+G30+G33+G36+G39+G42+G45+G48+G51+G54+G57+G60+G63+G66+G69+G72+G75+G78+G81+G84+G87+G90+G93+G96+G99+G102+G105+G108+G111+G114+G117+G120+G123+G126+G129+G135+G138+G141+G144+G147+G150+G153+G156+G159+G132",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "G164"
+      },
+      "formula": "=G10+G13+G16+G19+G22+G25+G28+G31+G34+G37+G40+G43+G46+G49+G52+G55+G58+G61+G64+G67+G70+G73+G76+G79+G82+G85+G88+G91+G94+G97+G100+G103+G106+G109+G112+G115+G118+G121+G124+G127+G130+G136+G139+G142+G145+G148+G151+G154+G157+G160+G133",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "G165"
+      },
+      "formula": "=G11+G14+G17+G20+G23+G26+G29+G32+G35+G38+G41+G44+G47+G50+G53+G56+G59+G62+G65+G68+G71+G74+G77+G80+G83+G86+G89+G92+G95+G98+G101+G104+G107+G110+G113+G116+G119+G122+G125+G128+G131+G137+G140+G143+G146+G149+G152+G155+G158+G161+G134",
+      "cached_hours": "369",
+      "recomputed_hours": "369",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "H162"
+      },
+      "formula": "=SUM(H9:H161)",
+      "cached_hours": "414",
+      "recomputed_hours": "414",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "H163"
+      },
+      "formula": "=H9+H12+H15+H18+H21+H24+H27+H30+H33+H36+H39+H42+H45+H48+H51+H54+H57+H60+H63+H66+H69+H72+H75+H78+H81+H84+H87+H90+H93+H96+H99+H102+H105+H108+H111+H114+H117+H120+H123+H126+H129+H135+H138+H141+H144+H147+H150+H153+H156+H159+H132",
+      "cached_hours": "333",
+      "recomputed_hours": "333",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "H164"
+      },
+      "formula": "=H10+H13+H16+H19+H22+H25+H28+H31+H34+H37+H40+H43+H46+H49+H52+H55+H58+H61+H64+H67+H70+H73+H76+H79+H82+H85+H88+H91+H94+H97+H100+H103+H106+H109+H112+H115+H118+H121+H124+H127+H130+H136+H139+H142+H145+H148+H151+H154+H157+H160+H133",
+      "cached_hours": "81",
+      "recomputed_hours": "81",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "H165"
+      },
+      "formula": "=H11+H14+H17+H20+H23+H26+H29+H32+H35+H38+H41+H44+H47+H50+H53+H56+H59+H62+H65+H68+H71+H74+H77+H80+H83+H86+H89+H92+H95+H98+H101+H104+H107+H110+H113+H116+H119+H122+H125+H128+H131+H137+H140+H143+H146+H149+H152+H155+H158+H161+H134",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "I162"
+      },
+      "formula": "=SUM(I9:I161)",
+      "cached_hours": "405",
+      "recomputed_hours": "405",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "I163"
+      },
+      "formula": "=I9+I12+I15+I18+I21+I24+I27+I30+I33+I36+I39+I42+I45+I48+I51+I54+I57+I60+I63+I66+I69+I72+I75+I78+I81+I84+I87+I90+I93+I96+I99+I102+I105+I108+I111+I114+I117+I120+I123+I126+I129+I135+I138+I141+I144+I147+I150+I153+I156+I159+I132",
+      "cached_hours": "331",
+      "recomputed_hours": "331",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "I164"
+      },
+      "formula": "=I10+I13+I16+I19+I22+I25+I28+I31+I34+I37+I40+I43+I46+I49+I52+I55+I58+I61+I64+I67+I70+I73+I76+I79+I82+I85+I88+I91+I94+I97+I100+I103+I106+I109+I112+I115+I118+I121+I124+I127+I130+I136+I139+I142+I145+I148+I151+I154+I157+I160+I133",
+      "cached_hours": "74",
+      "recomputed_hours": "74",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "I165"
+      },
+      "formula": "=I11+I14+I17+I20+I23+I26+I29+I32+I35+I38+I41+I44+I47+I50+I53+I56+I59+I62+I65+I68+I71+I74+I77+I80+I83+I86+I89+I92+I95+I98+I101+I104+I107+I110+I113+I116+I119+I122+I125+I128+I131+I137+I140+I143+I146+I149+I152+I155+I158+I161+I134",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "J162"
+      },
+      "formula": "=SUM(J9:J161)",
+      "cached_hours": "426",
+      "recomputed_hours": "426",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "J163"
+      },
+      "formula": "=J9+J12+J15+J18+J21+J24+J27+J30+J33+J36+J39+J42+J45+J48+J51+J54+J57+J60+J63+J66+J69+J72+J75+J78+J81+J84+J87+J90+J93+J96+J99+J102+J105+J108+J111+J114+J117+J120+J123+J126+J129+J135+J138+J141+J144+J147+J150+J153+J156+J159+J132",
+      "cached_hours": "344",
+      "recomputed_hours": "344",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "J164"
+      },
+      "formula": "=J10+J13+J16+J19+J22+J25+J28+J31+J34+J37+J40+J43+J46+J49+J52+J55+J58+J61+J64+J67+J70+J73+J76+J79+J82+J85+J88+J91+J94+J97+J100+J103+J106+J109+J112+J115+J118+J121+J124+J127+J130+J136+J139+J142+J145+J148+J151+J154+J157+J160+J133",
+      "cached_hours": "82",
+      "recomputed_hours": "82",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "J165"
+      },
+      "formula": "=J11+J14+J17+J20+J23+J26+J29+J32+J35+J38+J41+J44+J47+J50+J53+J56+J59+J62+J65+J68+J71+J74+J77+J80+J83+J86+J89+J92+J95+J98+J101+J104+J107+J110+J113+J116+J119+J122+J125+J128+J131+J137+J140+J143+J146+J149+J152+J155+J158+J161+J134",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "K162"
+      },
+      "formula": "=SUM(K9:K161)",
+      "cached_hours": "420",
+      "recomputed_hours": "420",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "K163"
+      },
+      "formula": "=K9+K12+K15+K18+K21+K24+K27+K30+K33+K36+K39+K42+K45+K48+K51+K54+K57+K60+K63+K66+K69+K72+K75+K78+K81+K84+K87+K90+K93+K96+K99+K102+K105+K108+K111+K114+K117+K120+K123+K126+K129+K135+K138+K141+K144+K147+K150+K153+K156+K159+K132",
+      "cached_hours": "344",
+      "recomputed_hours": "344",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "K164"
+      },
+      "formula": "=K10+K13+K16+K19+K22+K25+K28+K31+K34+K37+K40+K43+K46+K49+K52+K55+K58+K61+K64+K67+K70+K73+K76+K79+K82+K85+K88+K91+K94+K97+K100+K103+K106+K109+K112+K115+K118+K121+K124+K127+K130+K136+K139+K142+K145+K148+K151+K154+K157+K160+K133",
+      "cached_hours": "76",
+      "recomputed_hours": "76",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "K165"
+      },
+      "formula": "=K11+K14+K17+K20+K23+K26+K29+K32+K35+K38+K41+K44+K47+K50+K53+K56+K59+K62+K65+K68+K71+K74+K77+K80+K83+K86+K89+K92+K95+K98+K101+K104+K107+K110+K113+K116+K119+K122+K125+K128+K131+K137+K140+K143+K146+K149+K152+K155+K158+K161+K134",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "L162"
+      },
+      "formula": "=SUM(L9:L161)",
+      "cached_hours": "430",
+      "recomputed_hours": "430",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "L163"
+      },
+      "formula": "=L9+L12+L15+L18+L21+L24+L27+L30+L33+L36+L39+L42+L45+L48+L51+L54+L57+L60+L63+L66+L69+L72+L75+L78+L81+L84+L87+L90+L93+L96+L99+L102+L105+L108+L111+L114+L117+L120+L123+L126+L129+L135+L138+L141+L144+L147+L150+L153+L156+L159+L132",
+      "cached_hours": "344",
+      "recomputed_hours": "344",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "L164"
+      },
+      "formula": "=L10+L13+L16+L19+L22+L25+L28+L31+L34+L37+L40+L43+L46+L49+L52+L55+L58+L61+L64+L67+L70+L73+L76+L79+L82+L85+L88+L91+L94+L97+L100+L103+L106+L109+L112+L115+L118+L121+L124+L127+L130+L136+L139+L142+L145+L148+L151+L154+L157+L160+L133",
+      "cached_hours": "86",
+      "recomputed_hours": "86",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "L165"
+      },
+      "formula": "=L11+L14+L17+L20+L23+L26+L29+L32+L35+L38+L41+L44+L47+L50+L53+L56+L59+L62+L65+L68+L71+L74+L77+L80+L83+L86+L89+L92+L95+L98+L101+L104+L107+L110+L113+L116+L119+L122+L125+L128+L131+L137+L140+L143+L146+L149+L152+L155+L158+L161+L134",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "M162"
+      },
+      "formula": "=SUM(M9:M161)",
+      "cached_hours": "412",
+      "recomputed_hours": "412",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "M163"
+      },
+      "formula": "=M9+M12+M15+M18+M21+M24+M27+M30+M33+M36+M39+M42+M45+M48+M51+M54+M57+M60+M63+M66+M69+M72+M75+M78+M81+M84+M87+M90+M93+M96+M99+M102+M105+M108+M111+M114+M117+M120+M123+M126+M129+M135+M138+M141+M144+M147+M150+M153+M156+M159+M132",
+      "cached_hours": "334",
+      "recomputed_hours": "334",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "M164"
+      },
+      "formula": "=M10+M13+M16+M19+M22+M25+M28+M31+M34+M37+M40+M43+M46+M49+M52+M55+M58+M61+M64+M67+M70+M73+M76+M79+M82+M85+M88+M91+M94+M97+M100+M103+M106+M109+M112+M115+M118+M121+M124+M127+M130+M136+M139+M142+M145+M148+M151+M154+M157+M160+M133",
+      "cached_hours": "78",
+      "recomputed_hours": "78",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "M165"
+      },
+      "formula": "=M11+M14+M17+M20+M23+M26+M29+M32+M35+M38+M41+M44+M47+M50+M53+M56+M59+M62+M65+M68+M71+M74+M77+M80+M83+M86+M89+M92+M95+M98+M101+M104+M107+M110+M113+M116+M119+M122+M125+M128+M131+M137+M140+M143+M146+M149+M152+M155+M158+M161+M134",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "N162"
+      },
+      "formula": "=SUM(N9:N161)",
+      "cached_hours": "349",
+      "recomputed_hours": "349",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "N163"
+      },
+      "formula": "=N9+N12+N15+N18+N21+N24+N27+N30+N33+N36+N39+N42+N45+N48+N51+N54+N57+N60+N63+N66+N69+N72+N75+N78+N81+N84+N87+N90+N93+N96+N99+N102+N105+N108+N111+N114+N117+N120+N123+N126+N129+N135+N138+N141+N144+N147+N150+N153+N156+N159+N132",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "N164"
+      },
+      "formula": "=N10+N13+N16+N19+N22+N25+N28+N31+N34+N37+N40+N43+N46+N49+N52+N55+N58+N61+N64+N67+N70+N73+N76+N79+N82+N85+N88+N91+N94+N97+N100+N103+N106+N109+N112+N115+N118+N121+N124+N127+N130+N136+N139+N142+N145+N148+N151+N154+N157+N160+N133",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "N165"
+      },
+      "formula": "=N11+N14+N17+N20+N23+N26+N29+N32+N35+N38+N41+N44+N47+N50+N53+N56+N59+N62+N65+N68+N71+N74+N77+N80+N83+N86+N89+N92+N95+N98+N101+N104+N107+N110+N113+N116+N119+N122+N125+N128+N131+N137+N140+N143+N146+N149+N152+N155+N158+N161+N134",
+      "cached_hours": "349",
+      "recomputed_hours": "349",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "O162"
+      },
+      "formula": "=SUM(O9:O161)",
+      "cached_hours": "361",
+      "recomputed_hours": "361",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "O163"
+      },
+      "formula": "=O9+O12+O15+O18+O21+O24+O27+O30+O33+O36+O39+O42+O45+O48+O51+O54+O57+O60+O63+O66+O69+O72+O75+O78+O81+O84+O87+O90+O93+O96+O99+O102+O105+O108+O111+O114+O117+O120+O123+O126+O129+O135+O138+O141+O144+O147+O150+O153+O156+O159+O132",
+      "cached_hours": "296",
+      "recomputed_hours": "296",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "O164"
+      },
+      "formula": "=O10+O13+O16+O19+O22+O25+O28+O31+O34+O37+O40+O43+O46+O49+O52+O55+O58+O61+O64+O67+O70+O73+O76+O79+O82+O85+O88+O91+O94+O97+O100+O103+O106+O109+O112+O115+O118+O121+O124+O127+O130+O136+O139+O142+O145+O148+O151+O154+O157+O160+O133",
+      "cached_hours": "65",
+      "recomputed_hours": "65",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "O165"
+      },
+      "formula": "=O11+O14+O17+O20+O23+O26+O29+O32+O35+O38+O41+O44+O47+O50+O53+O56+O59+O62+O65+O68+O71+O74+O77+O80+O83+O86+O89+O92+O95+O98+O101+O104+O107+O110+O113+O116+O119+O122+O125+O128+O131+O137+O140+O143+O146+O149+O152+O155+O158+O161+O134",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "P162"
+      },
+      "formula": "=SUM(P9:P161)",
+      "cached_hours": "345",
+      "recomputed_hours": "345",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "P163"
+      },
+      "formula": "=P9+P12+P15+P18+P21+P24+P27+P30+P33+P36+P39+P42+P45+P48+P51+P54+P57+P60+P63+P66+P69+P72+P75+P78+P81+P84+P87+P90+P93+P96+P99+P102+P105+P108+P111+P114+P117+P120+P123+P126+P129+P135+P138+P141+P144+P147+P150+P153+P156+P159+P132",
+      "cached_hours": "280",
+      "recomputed_hours": "280",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "P164"
+      },
+      "formula": "=P10+P13+P16+P19+P22+P25+P28+P31+P34+P37+P40+P43+P46+P49+P52+P55+P58+P61+P64+P67+P70+P73+P76+P79+P82+P85+P88+P91+P94+P97+P100+P103+P106+P109+P112+P115+P118+P121+P124+P127+P130+P136+P139+P142+P145+P148+P151+P154+P157+P160+P133",
+      "cached_hours": "65",
+      "recomputed_hours": "65",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "P165"
+      },
+      "formula": "=P11+P14+P17+P20+P23+P26+P29+P32+P35+P38+P41+P44+P47+P50+P53+P56+P59+P62+P65+P68+P71+P74+P77+P80+P83+P86+P89+P92+P95+P98+P101+P104+P107+P110+P113+P116+P119+P122+P125+P128+P131+P137+P140+P143+P146+P149+P152+P155+P158+P161+P134",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "Q162"
+      },
+      "formula": "=SUM(Q9:Q161)",
+      "cached_hours": "388",
+      "recomputed_hours": "388",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "Q163"
+      },
+      "formula": "=Q9+Q12+Q15+Q18+Q21+Q24+Q27+Q30+Q33+Q36+Q39+Q42+Q45+Q48+Q51+Q54+Q57+Q60+Q63+Q66+Q69+Q72+Q75+Q78+Q81+Q84+Q87+Q90+Q93+Q96+Q99+Q102+Q105+Q108+Q111+Q114+Q117+Q120+Q123+Q126+Q129+Q135+Q138+Q141+Q144+Q147+Q150+Q153+Q156+Q159+Q132",
+      "cached_hours": "312",
+      "recomputed_hours": "312",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "Q164"
+      },
+      "formula": "=Q10+Q13+Q16+Q19+Q22+Q25+Q28+Q31+Q34+Q37+Q40+Q43+Q46+Q49+Q52+Q55+Q58+Q61+Q64+Q67+Q70+Q73+Q76+Q79+Q82+Q85+Q88+Q91+Q94+Q97+Q100+Q103+Q106+Q109+Q112+Q115+Q118+Q121+Q124+Q127+Q130+Q136+Q139+Q142+Q145+Q148+Q151+Q154+Q157+Q160+Q133",
+      "cached_hours": "76",
+      "recomputed_hours": "76",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "Q165"
+      },
+      "formula": "=Q11+Q14+Q17+Q20+Q23+Q26+Q29+Q32+Q35+Q38+Q41+Q44+Q47+Q50+Q53+Q56+Q59+Q62+Q65+Q68+Q71+Q74+Q77+Q80+Q83+Q86+Q89+Q92+Q95+Q98+Q101+Q104+Q107+Q110+Q113+Q116+Q119+Q122+Q125+Q128+Q131+Q137+Q140+Q143+Q146+Q149+Q152+Q155+Q158+Q161+Q134",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "R162"
+      },
+      "formula": "=SUM(R9:R161)",
+      "cached_hours": "396",
+      "recomputed_hours": "396",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "R163"
+      },
+      "formula": "=R9+R12+R15+R18+R21+R24+R27+R30+R33+R36+R39+R42+R45+R48+R51+R54+R57+R60+R63+R66+R69+R72+R75+R78+R81+R84+R87+R90+R93+R96+R99+R102+R105+R108+R111+R114+R117+R120+R123+R126+R129+R135+R138+R141+R144+R147+R150+R153+R156+R159+R132",
+      "cached_hours": "318",
+      "recomputed_hours": "318",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "R164"
+      },
+      "formula": "=R10+R13+R16+R19+R22+R25+R28+R31+R34+R37+R40+R43+R46+R49+R52+R55+R58+R61+R64+R67+R70+R73+R76+R79+R82+R85+R88+R91+R94+R97+R100+R103+R106+R109+R112+R115+R118+R121+R124+R127+R130+R136+R139+R142+R145+R148+R151+R154+R157+R160+R133",
+      "cached_hours": "78",
+      "recomputed_hours": "78",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "R165"
+      },
+      "formula": "=R11+R14+R17+R20+R23+R26+R29+R32+R35+R38+R41+R44+R47+R50+R53+R56+R59+R62+R65+R68+R71+R74+R77+R80+R83+R86+R89+R92+R95+R98+R101+R104+R107+R110+R113+R116+R119+R122+R125+R128+R131+R137+R140+R143+R146+R149+R152+R155+R158+R161+R134",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "S162"
+      },
+      "formula": "=SUM(S9:S161)",
+      "cached_hours": "418",
+      "recomputed_hours": "418",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "S163"
+      },
+      "formula": "=S9+S12+S15+S18+S21+S24+S27+S30+S33+S36+S39+S42+S45+S48+S51+S54+S57+S60+S63+S66+S69+S72+S75+S78+S81+S84+S87+S90+S93+S96+S99+S102+S105+S108+S111+S114+S117+S120+S123+S126+S129+S135+S138+S141+S144+S147+S150+S153+S156+S159+S132",
+      "cached_hours": "336",
+      "recomputed_hours": "336",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "S164"
+      },
+      "formula": "=S10+S13+S16+S19+S22+S25+S28+S31+S34+S37+S40+S43+S46+S49+S52+S55+S58+S61+S64+S67+S70+S73+S76+S79+S82+S85+S88+S91+S94+S97+S100+S103+S106+S109+S112+S115+S118+S121+S124+S127+S130+S136+S139+S142+S145+S148+S151+S154+S157+S160+S133",
+      "cached_hours": "82",
+      "recomputed_hours": "82",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "S165"
+      },
+      "formula": "=S11+S14+S17+S20+S23+S26+S29+S32+S35+S38+S41+S44+S47+S50+S53+S56+S59+S62+S65+S68+S71+S74+S77+S80+S83+S86+S89+S92+S95+S98+S101+S104+S107+S110+S113+S116+S119+S122+S125+S128+S131+S137+S140+S143+S146+S149+S152+S155+S158+S161+S134",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "T162"
+      },
+      "formula": "=SUM(T9:T161)",
+      "cached_hours": "433",
+      "recomputed_hours": "433",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "T163"
+      },
+      "formula": "=T9+T12+T15+T18+T21+T24+T27+T30+T33+T36+T39+T42+T45+T48+T51+T54+T57+T60+T63+T66+T69+T72+T75+T78+T81+T84+T87+T90+T93+T96+T99+T102+T105+T108+T111+T114+T117+T120+T123+T126+T129+T135+T138+T141+T144+T147+T150+T153+T156+T159+T132",
+      "cached_hours": "351",
+      "recomputed_hours": "351",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "T164"
+      },
+      "formula": "=T10+T13+T16+T19+T22+T25+T28+T31+T34+T37+T40+T43+T46+T49+T52+T55+T58+T61+T64+T67+T70+T73+T76+T79+T82+T85+T88+T91+T94+T97+T100+T103+T106+T109+T112+T115+T118+T121+T124+T127+T130+T136+T139+T142+T145+T148+T151+T154+T157+T160+T133",
+      "cached_hours": "82",
+      "recomputed_hours": "82",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "T165"
+      },
+      "formula": "=T11+T14+T17+T20+T23+T26+T29+T32+T35+T38+T41+T44+T47+T50+T53+T56+T59+T62+T65+T68+T71+T74+T77+T80+T83+T86+T89+T92+T95+T98+T101+T104+T107+T110+T113+T116+T119+T122+T125+T128+T131+T137+T140+T143+T146+T149+T152+T155+T158+T161+T134",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "U162"
+      },
+      "formula": "=SUM(U9:U161)",
+      "cached_hours": "360",
+      "recomputed_hours": "360",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "U163"
+      },
+      "formula": "=U9+U12+U15+U18+U21+U24+U27+U30+U33+U36+U39+U42+U45+U48+U51+U54+U57+U60+U63+U66+U69+U72+U75+U78+U81+U84+U87+U90+U93+U96+U99+U102+U105+U108+U111+U114+U117+U120+U123+U126+U129+U135+U138+U141+U144+U147+U150+U153+U156+U159+U132",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "U164"
+      },
+      "formula": "=U10+U13+U16+U19+U22+U25+U28+U31+U34+U37+U40+U43+U46+U49+U52+U55+U58+U61+U64+U67+U70+U73+U76+U79+U82+U85+U88+U91+U94+U97+U100+U103+U106+U109+U112+U115+U118+U121+U124+U127+U130+U136+U139+U142+U145+U148+U151+U154+U157+U160+U133",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "U165"
+      },
+      "formula": "=U11+U14+U17+U20+U23+U26+U29+U32+U35+U38+U41+U44+U47+U50+U53+U56+U59+U62+U65+U68+U71+U74+U77+U80+U83+U86+U89+U92+U95+U98+U101+U104+U107+U110+U113+U116+U119+U122+U125+U128+U131+U137+U140+U143+U146+U149+U152+U155+U158+U161+U134",
+      "cached_hours": "360",
+      "recomputed_hours": "360",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "V162"
+      },
+      "formula": "=SUM(V9:V161)",
+      "cached_hours": "393",
+      "recomputed_hours": "393",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "V163"
+      },
+      "formula": "=V9+V12+V15+V18+V21+V24+V27+V30+V33+V36+V39+V42+V45+V48+V51+V54+V57+V60+V63+V66+V69+V72+V75+V78+V81+V84+V87+V90+V93+V96+V99+V102+V105+V108+V111+V114+V117+V120+V123+V126+V129+V135+V138+V141+V144+V147+V150+V153+V156+V159+V132",
+      "cached_hours": "312",
+      "recomputed_hours": "312",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "V164"
+      },
+      "formula": "=V10+V13+V16+V19+V22+V25+V28+V31+V34+V37+V40+V43+V46+V49+V52+V55+V58+V61+V64+V67+V70+V73+V76+V79+V82+V85+V88+V91+V94+V97+V100+V103+V106+V109+V112+V115+V118+V121+V124+V127+V130+V136+V139+V142+V145+V148+V151+V154+V157+V160+V133",
+      "cached_hours": "81",
+      "recomputed_hours": "81",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "V165"
+      },
+      "formula": "=V11+V14+V17+V20+V23+V26+V29+V32+V35+V38+V41+V44+V47+V50+V53+V56+V59+V62+V65+V68+V71+V74+V77+V80+V83+V86+V89+V92+V95+V98+V101+V104+V107+V110+V113+V116+V119+V122+V125+V128+V131+V137+V140+V143+V146+V149+V152+V155+V158+V161+V134",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "W162"
+      },
+      "formula": "=SUM(W9:W161)",
+      "cached_hours": "428",
+      "recomputed_hours": "428",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "W163"
+      },
+      "formula": "=W9+W12+W15+W18+W21+W24+W27+W30+W33+W36+W39+W42+W45+W48+W51+W54+W57+W60+W63+W66+W69+W72+W75+W78+W81+W84+W87+W90+W93+W96+W99+W102+W105+W108+W111+W114+W117+W120+W123+W126+W129+W135+W138+W141+W144+W147+W150+W153+W156+W159+W132",
+      "cached_hours": "344",
+      "recomputed_hours": "344",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "W164"
+      },
+      "formula": "=W10+W13+W16+W19+W22+W25+W28+W31+W34+W37+W40+W43+W46+W49+W52+W55+W58+W61+W64+W67+W70+W73+W76+W79+W82+W85+W88+W91+W94+W97+W100+W103+W106+W109+W112+W115+W118+W121+W124+W127+W130+W136+W139+W142+W145+W148+W151+W154+W157+W160+W133",
+      "cached_hours": "84",
+      "recomputed_hours": "84",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "W165"
+      },
+      "formula": "=W11+W14+W17+W20+W23+W26+W29+W32+W35+W38+W41+W44+W47+W50+W53+W56+W59+W62+W65+W68+W71+W74+W77+W80+W83+W86+W89+W92+W95+W98+W101+W104+W107+W110+W113+W116+W119+W122+W125+W128+W131+W137+W140+W143+W146+W149+W152+W155+W158+W161+W134",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "X162"
+      },
+      "formula": "=SUM(X9:X161)",
+      "cached_hours": "440",
+      "recomputed_hours": "440",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "X163"
+      },
+      "formula": "=X9+X12+X15+X18+X21+X24+X27+X30+X33+X36+X39+X42+X45+X48+X51+X54+X57+X60+X63+X66+X69+X72+X75+X78+X81+X84+X87+X90+X93+X96+X99+X102+X105+X108+X111+X114+X117+X120+X123+X126+X129+X135+X138+X141+X144+X147+X150+X153+X156+X159+X132",
+      "cached_hours": "352",
+      "recomputed_hours": "352",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "X164"
+      },
+      "formula": "=X10+X13+X16+X19+X22+X25+X28+X31+X34+X37+X40+X43+X46+X49+X52+X55+X58+X61+X64+X67+X70+X73+X76+X79+X82+X85+X88+X91+X94+X97+X100+X103+X106+X109+X112+X115+X118+X121+X124+X127+X130+X136+X139+X142+X145+X148+X151+X154+X157+X160+X133",
+      "cached_hours": "88",
+      "recomputed_hours": "88",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "X165"
+      },
+      "formula": "=X11+X14+X17+X20+X23+X26+X29+X32+X35+X38+X41+X44+X47+X50+X53+X56+X59+X62+X65+X68+X71+X74+X77+X80+X83+X86+X89+X92+X95+X98+X101+X104+X107+X110+X113+X116+X119+X122+X125+X128+X131+X137+X140+X143+X146+X149+X152+X155+X158+X161+X134",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "Y162"
+      },
+      "formula": "=SUM(Y9:Y161)",
+      "cached_hours": "418",
+      "recomputed_hours": "418",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "Y163"
+      },
+      "formula": "=Y9+Y12+Y15+Y18+Y21+Y24+Y27+Y30+Y33+Y36+Y39+Y42+Y45+Y48+Y51+Y54+Y57+Y60+Y63+Y66+Y69+Y72+Y75+Y78+Y81+Y84+Y87+Y90+Y93+Y96+Y99+Y102+Y105+Y108+Y111+Y114+Y117+Y120+Y123+Y126+Y129+Y135+Y138+Y141+Y144+Y147+Y150+Y153+Y156+Y159+Y132",
+      "cached_hours": "340",
+      "recomputed_hours": "340",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "Y164"
+      },
+      "formula": "=Y10+Y13+Y16+Y19+Y22+Y25+Y28+Y31+Y34+Y37+Y40+Y43+Y46+Y49+Y52+Y55+Y58+Y61+Y64+Y67+Y70+Y73+Y76+Y79+Y82+Y85+Y88+Y91+Y94+Y97+Y100+Y103+Y106+Y109+Y112+Y115+Y118+Y121+Y124+Y127+Y130+Y136+Y139+Y142+Y145+Y148+Y151+Y154+Y157+Y160+Y133",
+      "cached_hours": "78",
+      "recomputed_hours": "78",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "Y165"
+      },
+      "formula": "=Y11+Y14+Y17+Y20+Y23+Y26+Y29+Y32+Y35+Y38+Y41+Y44+Y47+Y50+Y53+Y56+Y59+Y62+Y65+Y68+Y71+Y74+Y77+Y80+Y83+Y86+Y89+Y92+Y95+Y98+Y101+Y104+Y107+Y110+Y113+Y116+Y119+Y122+Y125+Y128+Y131+Y137+Y140+Y143+Y146+Y149+Y152+Y155+Y158+Y161+Y134",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "Z162"
+      },
+      "formula": "=SUM(Z9:Z161)",
+      "cached_hours": "414",
+      "recomputed_hours": "414",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "Z163"
+      },
+      "formula": "=Z9+Z12+Z15+Z18+Z21+Z24+Z27+Z30+Z33+Z36+Z39+Z42+Z45+Z48+Z51+Z54+Z57+Z60+Z63+Z66+Z69+Z72+Z75+Z78+Z81+Z84+Z87+Z90+Z93+Z96+Z99+Z102+Z105+Z108+Z111+Z114+Z117+Z120+Z123+Z126+Z129+Z135+Z138+Z141+Z144+Z147+Z150+Z153+Z156+Z159+Z132",
+      "cached_hours": "336",
+      "recomputed_hours": "336",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "Z164"
+      },
+      "formula": "=Z10+Z13+Z16+Z19+Z22+Z25+Z28+Z31+Z34+Z37+Z40+Z43+Z46+Z49+Z52+Z55+Z58+Z61+Z64+Z67+Z70+Z73+Z76+Z79+Z82+Z85+Z88+Z91+Z94+Z97+Z100+Z103+Z106+Z109+Z112+Z115+Z118+Z121+Z124+Z127+Z130+Z136+Z139+Z142+Z145+Z148+Z151+Z154+Z157+Z160+Z133",
+      "cached_hours": "78",
+      "recomputed_hours": "78",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "Z165"
+      },
+      "formula": "=Z11+Z14+Z17+Z20+Z23+Z26+Z29+Z32+Z35+Z38+Z41+Z44+Z47+Z50+Z53+Z56+Z59+Z62+Z65+Z68+Z71+Z74+Z77+Z80+Z83+Z86+Z89+Z92+Z95+Z98+Z101+Z104+Z107+Z110+Z113+Z116+Z119+Z122+Z125+Z128+Z131+Z137+Z140+Z143+Z146+Z149+Z152+Z155+Z158+Z161+Z134",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AA162"
+      },
+      "formula": "=SUM(AA9:AA161)",
+      "cached_hours": "397",
+      "recomputed_hours": "397",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AA163"
+      },
+      "formula": "=AA9+AA12+AA15+AA18+AA21+AA24+AA27+AA30+AA33+AA36+AA39+AA42+AA45+AA48+AA51+AA54+AA57+AA60+AA63+AA66+AA69+AA72+AA75+AA78+AA81+AA84+AA87+AA90+AA93+AA96+AA99+AA102+AA105+AA108+AA111+AA114+AA117+AA120+AA123+AA126+AA129+AA135+AA138+AA141+AA144+AA147+AA150+AA153+AA156+AA159+AA132",
+      "cached_hours": "322",
+      "recomputed_hours": "322",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AA164"
+      },
+      "formula": "=AA10+AA13+AA16+AA19+AA22+AA25+AA28+AA31+AA34+AA37+AA40+AA43+AA46+AA49+AA52+AA55+AA58+AA61+AA64+AA67+AA70+AA73+AA76+AA79+AA82+AA85+AA88+AA91+AA94+AA97+AA100+AA103+AA106+AA109+AA112+AA115+AA118+AA121+AA124+AA127+AA130+AA136+AA139+AA142+AA145+AA148+AA151+AA154+AA157+AA160+AA133",
+      "cached_hours": "75",
+      "recomputed_hours": "75",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AA165"
+      },
+      "formula": "=AA11+AA14+AA17+AA20+AA23+AA26+AA29+AA32+AA35+AA38+AA41+AA44+AA47+AA50+AA53+AA56+AA59+AA62+AA65+AA68+AA71+AA74+AA77+AA80+AA83+AA86+AA89+AA92+AA95+AA98+AA101+AA104+AA107+AA110+AA113+AA116+AA119+AA122+AA125+AA128+AA131+AA137+AA140+AA143+AA146+AA149+AA152+AA155+AA158+AA161+AA134",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AB162"
+      },
+      "formula": "=SUM(AB9:AB161)",
+      "cached_hours": "335",
+      "recomputed_hours": "335",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AB163"
+      },
+      "formula": "=AB9+AB12+AB15+AB18+AB21+AB24+AB27+AB30+AB33+AB36+AB39+AB42+AB45+AB48+AB51+AB54+AB57+AB60+AB63+AB66+AB69+AB72+AB75+AB78+AB81+AB84+AB87+AB90+AB93+AB96+AB99+AB102+AB105+AB108+AB111+AB114+AB117+AB120+AB123+AB126+AB129+AB135+AB138+AB141+AB144+AB147+AB150+AB153+AB156+AB159+AB132",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AB164"
+      },
+      "formula": "=AB10+AB13+AB16+AB19+AB22+AB25+AB28+AB31+AB34+AB37+AB40+AB43+AB46+AB49+AB52+AB55+AB58+AB61+AB64+AB67+AB70+AB73+AB76+AB79+AB82+AB85+AB88+AB91+AB94+AB97+AB100+AB103+AB106+AB109+AB112+AB115+AB118+AB121+AB124+AB127+AB130+AB136+AB139+AB142+AB145+AB148+AB151+AB154+AB157+AB160+AB133",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AB165"
+      },
+      "formula": "=AB11+AB14+AB17+AB20+AB23+AB26+AB29+AB32+AB35+AB38+AB41+AB44+AB47+AB50+AB53+AB56+AB59+AB62+AB65+AB68+AB71+AB74+AB77+AB80+AB83+AB86+AB89+AB92+AB95+AB98+AB101+AB104+AB107+AB110+AB113+AB116+AB119+AB122+AB125+AB128+AB131+AB137+AB140+AB143+AB146+AB149+AB152+AB155+AB158+AB161+AB134",
+      "cached_hours": "335",
+      "recomputed_hours": "335",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AC162"
+      },
+      "formula": "=SUM(AC9:AC161)",
+      "cached_hours": "410",
+      "recomputed_hours": "410",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AC163"
+      },
+      "formula": "=AC9+AC12+AC15+AC18+AC21+AC24+AC27+AC30+AC33+AC36+AC39+AC42+AC45+AC48+AC51+AC54+AC57+AC60+AC63+AC66+AC69+AC72+AC75+AC78+AC81+AC84+AC87+AC90+AC93+AC96+AC99+AC102+AC105+AC108+AC111+AC114+AC117+AC120+AC123+AC126+AC129+AC135+AC138+AC141+AC144+AC147+AC150+AC153+AC156+AC159+AC132",
+      "cached_hours": "328",
+      "recomputed_hours": "328",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AC164"
+      },
+      "formula": "=AC10+AC13+AC16+AC19+AC22+AC25+AC28+AC31+AC34+AC37+AC40+AC43+AC46+AC49+AC52+AC55+AC58+AC61+AC64+AC67+AC70+AC73+AC76+AC79+AC82+AC85+AC88+AC91+AC94+AC97+AC100+AC103+AC106+AC109+AC112+AC115+AC118+AC121+AC124+AC127+AC130+AC136+AC139+AC142+AC145+AC148+AC151+AC154+AC157+AC160+AC133",
+      "cached_hours": "82",
+      "recomputed_hours": "82",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AC165"
+      },
+      "formula": "=AC11+AC14+AC17+AC20+AC23+AC26+AC29+AC32+AC35+AC38+AC41+AC44+AC47+AC50+AC53+AC56+AC59+AC62+AC65+AC68+AC71+AC74+AC77+AC80+AC83+AC86+AC89+AC92+AC95+AC98+AC101+AC104+AC107+AC110+AC113+AC116+AC119+AC122+AC125+AC128+AC131+AC137+AC140+AC143+AC146+AC149+AC152+AC155+AC158+AC161+AC134",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AD162"
+      },
+      "formula": "=SUM(AD9:AD161)",
+      "cached_hours": "436",
+      "recomputed_hours": "436",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AD163"
+      },
+      "formula": "=AD9+AD12+AD15+AD18+AD21+AD24+AD27+AD30+AD33+AD36+AD39+AD42+AD45+AD48+AD51+AD54+AD57+AD60+AD63+AD66+AD69+AD72+AD75+AD78+AD81+AD84+AD87+AD90+AD93+AD96+AD99+AD102+AD105+AD108+AD111+AD114+AD117+AD120+AD123+AD126+AD129+AD135+AD138+AD141+AD144+AD147+AD150+AD153+AD156+AD159+AD132",
+      "cached_hours": "350",
+      "recomputed_hours": "350",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AD164"
+      },
+      "formula": "=AD10+AD13+AD16+AD19+AD22+AD25+AD28+AD31+AD34+AD37+AD40+AD43+AD46+AD49+AD52+AD55+AD58+AD61+AD64+AD67+AD70+AD73+AD76+AD79+AD82+AD85+AD88+AD91+AD94+AD97+AD100+AD103+AD106+AD109+AD112+AD115+AD118+AD121+AD124+AD127+AD130+AD136+AD139+AD142+AD145+AD148+AD151+AD154+AD157+AD160+AD133",
+      "cached_hours": "86",
+      "recomputed_hours": "86",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AD165"
+      },
+      "formula": "=AD11+AD14+AD17+AD20+AD23+AD26+AD29+AD32+AD35+AD38+AD41+AD44+AD47+AD50+AD53+AD56+AD59+AD62+AD65+AD68+AD71+AD74+AD77+AD80+AD83+AD86+AD89+AD92+AD95+AD98+AD101+AD104+AD107+AD110+AD113+AD116+AD119+AD122+AD125+AD128+AD131+AD137+AD140+AD143+AD146+AD149+AD152+AD155+AD158+AD161+AD134",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AE162"
+      },
+      "formula": "=SUM(AE9:AE161)",
+      "cached_hours": "417",
+      "recomputed_hours": "417",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AE163"
+      },
+      "formula": "=AE9+AE12+AE15+AE18+AE21+AE24+AE27+AE30+AE33+AE36+AE39+AE42+AE45+AE48+AE51+AE54+AE57+AE60+AE63+AE66+AE69+AE72+AE75+AE78+AE81+AE84+AE87+AE90+AE93+AE96+AE99+AE102+AE105+AE108+AE111+AE114+AE117+AE120+AE123+AE126+AE129+AE135+AE138+AE141+AE144+AE147+AE150+AE153+AE156+AE159+AE132",
+      "cached_hours": "336",
+      "recomputed_hours": "336",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AE164"
+      },
+      "formula": "=AE10+AE13+AE16+AE19+AE22+AE25+AE28+AE31+AE34+AE37+AE40+AE43+AE46+AE49+AE52+AE55+AE58+AE61+AE64+AE67+AE70+AE73+AE76+AE79+AE82+AE85+AE88+AE91+AE94+AE97+AE100+AE103+AE106+AE109+AE112+AE115+AE118+AE121+AE124+AE127+AE130+AE136+AE139+AE142+AE145+AE148+AE151+AE154+AE157+AE160+AE133",
+      "cached_hours": "81",
+      "recomputed_hours": "81",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AE165"
+      },
+      "formula": "=AE11+AE14+AE17+AE20+AE23+AE26+AE29+AE32+AE35+AE38+AE41+AE44+AE47+AE50+AE53+AE56+AE59+AE62+AE65+AE68+AE71+AE74+AE77+AE80+AE83+AE86+AE89+AE92+AE95+AE98+AE101+AE104+AE107+AE110+AE113+AE116+AE119+AE122+AE125+AE128+AE131+AE137+AE140+AE143+AE146+AE149+AE152+AE155+AE158+AE161+AE134",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AF162"
+      },
+      "formula": "=SUM(AF9:AF161)",
+      "cached_hours": "425.5",
+      "recomputed_hours": "425.5",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AF163"
+      },
+      "formula": "=AF9+AF12+AF15+AF18+AF21+AF24+AF27+AF30+AF33+AF36+AF39+AF42+AF45+AF48+AF51+AF54+AF57+AF60+AF63+AF66+AF69+AF72+AF75+AF78+AF81+AF84+AF87+AF90+AF93+AF96+AF99+AF102+AF105+AF108+AF111+AF114+AF117+AF120+AF123+AF126+AF129+AF135+AF138+AF141+AF144+AF147+AF150+AF153+AF156+AF159+AF132",
+      "cached_hours": "342.5",
+      "recomputed_hours": "342.5",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AF164"
+      },
+      "formula": "=AF10+AF13+AF16+AF19+AF22+AF25+AF28+AF31+AF34+AF37+AF40+AF43+AF46+AF49+AF52+AF55+AF58+AF61+AF64+AF67+AF70+AF73+AF76+AF79+AF82+AF85+AF88+AF91+AF94+AF97+AF100+AF103+AF106+AF109+AF112+AF115+AF118+AF121+AF124+AF127+AF130+AF136+AF139+AF142+AF145+AF148+AF151+AF154+AF157+AF160+AF133",
+      "cached_hours": "83",
+      "recomputed_hours": "83",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AF165"
+      },
+      "formula": "=AF11+AF14+AF17+AF20+AF23+AF26+AF29+AF32+AF35+AF38+AF41+AF44+AF47+AF50+AF53+AF56+AF59+AF62+AF65+AF68+AF71+AF74+AF77+AF80+AF83+AF86+AF89+AF92+AF95+AF98+AF101+AF104+AF107+AF110+AF113+AF116+AF119+AF122+AF125+AF128+AF131+AF137+AF140+AF143+AF146+AF149+AF152+AF155+AF158+AF161+AF134",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AG162"
+      },
+      "formula": "=SUM(AG9:AG161)",
+      "cached_hours": "437",
+      "recomputed_hours": "437",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AG163"
+      },
+      "formula": "=AG9+AG12+AG15+AG18+AG21+AG24+AG27+AG30+AG33+AG36+AG39+AG42+AG45+AG48+AG51+AG54+AG57+AG60+AG63+AG66+AG69+AG72+AG75+AG78+AG81+AG84+AG87+AG90+AG93+AG96+AG99+AG102+AG105+AG108+AG111+AG114+AG117+AG120+AG123+AG126+AG129+AG135+AG138+AG141+AG144+AG147+AG150+AG153+AG156+AG159+AG132",
+      "cached_hours": "352",
+      "recomputed_hours": "352",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AG164"
+      },
+      "formula": "=AG10+AG13+AG16+AG19+AG22+AG25+AG28+AG31+AG34+AG37+AG40+AG43+AG46+AG49+AG52+AG55+AG58+AG61+AG64+AG67+AG70+AG73+AG76+AG79+AG82+AG85+AG88+AG91+AG94+AG97+AG100+AG103+AG106+AG109+AG112+AG115+AG118+AG121+AG124+AG127+AG130+AG136+AG139+AG142+AG145+AG148+AG151+AG154+AG157+AG160+AG133",
+      "cached_hours": "85",
+      "recomputed_hours": "85",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AG165"
+      },
+      "formula": "=AG11+AG14+AG17+AG20+AG23+AG26+AG29+AG32+AG35+AG38+AG41+AG44+AG47+AG50+AG53+AG56+AG59+AG62+AG65+AG68+AG71+AG74+AG77+AG80+AG83+AG86+AG89+AG92+AG95+AG98+AG101+AG104+AG107+AG110+AG113+AG116+AG119+AG122+AG125+AG128+AG131+AG137+AG140+AG143+AG146+AG149+AG152+AG155+AG158+AG161+AG134",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AH162"
+      },
+      "formula": "=SUM(AH9:AH161)",
+      "cached_hours": "417",
+      "recomputed_hours": "417",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AH163"
+      },
+      "formula": "=AH9+AH12+AH15+AH18+AH21+AH24+AH27+AH30+AH33+AH36+AH39+AH42+AH45+AH48+AH51+AH54+AH57+AH60+AH63+AH66+AH69+AH72+AH75+AH78+AH81+AH84+AH87+AH90+AH93+AH96+AH99+AH102+AH105+AH108+AH111+AH114+AH117+AH120+AH123+AH126+AH129+AH135+AH138+AH141+AH144+AH147+AH150+AH153+AH156+AH159+AH132",
+      "cached_hours": "335",
+      "recomputed_hours": "335",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AH164"
+      },
+      "formula": "=AH10+AH13+AH16+AH19+AH22+AH25+AH28+AH31+AH34+AH37+AH40+AH43+AH46+AH49+AH52+AH55+AH58+AH61+AH64+AH67+AH70+AH73+AH76+AH79+AH82+AH85+AH88+AH91+AH94+AH97+AH100+AH103+AH106+AH109+AH112+AH115+AH118+AH121+AH124+AH127+AH130+AH136+AH139+AH142+AH145+AH148+AH151+AH154+AH157+AH160+AH133",
+      "cached_hours": "82",
+      "recomputed_hours": "82",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AH165"
+      },
+      "formula": "=AH11+AH14+AH17+AH20+AH23+AH26+AH29+AH32+AH35+AH38+AH41+AH44+AH47+AH50+AH53+AH56+AH59+AH62+AH65+AH68+AH71+AH74+AH77+AH80+AH83+AH86+AH89+AH92+AH95+AH98+AH101+AH104+AH107+AH110+AH113+AH116+AH119+AH122+AH125+AH128+AH131+AH137+AH140+AH143+AH146+AH149+AH152+AH155+AH158+AH161+AH134",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AI162"
+      },
+      "formula": "=SUM(AI9:AI161)",
+      "cached_hours": "346",
+      "recomputed_hours": "346",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AI163"
+      },
+      "formula": "=AI9+AI12+AI15+AI18+AI21+AI24+AI27+AI30+AI33+AI36+AI39+AI42+AI45+AI48+AI51+AI54+AI57+AI60+AI63+AI66+AI69+AI72+AI75+AI78+AI81+AI84+AI87+AI90+AI93+AI96+AI99+AI102+AI105+AI108+AI111+AI114+AI117+AI120+AI123+AI126+AI129+AI135+AI138+AI141+AI144+AI147+AI150+AI153+AI156+AI159+AI132",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AI164"
+      },
+      "formula": "=AI10+AI13+AI16+AI19+AI22+AI25+AI28+AI31+AI34+AI37+AI40+AI43+AI46+AI49+AI52+AI55+AI58+AI61+AI64+AI67+AI70+AI73+AI76+AI79+AI82+AI85+AI88+AI91+AI94+AI97+AI100+AI103+AI106+AI109+AI112+AI115+AI118+AI121+AI124+AI127+AI130+AI136+AI139+AI142+AI145+AI148+AI151+AI154+AI157+AI160+AI133",
+      "cached_hours": "0",
+      "recomputed_hours": "0",
+      "passed": true
+    },
+    {
+      "check_kind": "daily_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AI165"
+      },
+      "formula": "=AI11+AI14+AI17+AI20+AI23+AI26+AI29+AI32+AI35+AI38+AI41+AI44+AI47+AI50+AI53+AI56+AI59+AI62+AI65+AI68+AI71+AI74+AI77+AI80+AI83+AI86+AI89+AI92+AI95+AI98+AI101+AI104+AI107+AI110+AI113+AI116+AI119+AI122+AI125+AI128+AI131+AI137+AI140+AI143+AI146+AI149+AI152+AI155+AI158+AI161+AI134",
+      "cached_hours": "346",
+      "recomputed_hours": "346",
+      "passed": true
+    },
+    {
+      "check_kind": "monthly_all_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ162"
+      },
+      "formula": "=SUM(E162:AI162)",
+      "cached_hours": "12485.5",
+      "recomputed_hours": "12485.5",
+      "passed": true
+    },
+    {
+      "check_kind": "monthly_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ163"
+      },
+      "formula": "=AJ9+AJ12+AJ15+AJ18+AJ21+AJ24+AJ27+AJ30+AJ33+AJ36+AJ39+AJ42+AJ45+AJ48+AJ51+AJ54+AJ57+AJ60+AJ63+AJ66+AJ69+AJ72+AJ75+AJ78+AJ81+AJ84+AJ87+AJ90+AJ93+AJ96+AJ99+AJ102+AJ105+AJ108+AJ111+AJ114+AJ117+AJ120+AJ123+AJ126+AJ129+AJ135+AJ138+AJ141+AJ144+AJ147+AJ150+AJ153+AJ156+AJ159+AJ132",
+      "cached_hours": "8655.5",
+      "recomputed_hours": "8655.5",
+      "passed": true
+    },
+    {
+      "check_kind": "monthly_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ164"
+      },
+      "formula": "=AJ10+AJ13+AJ16+AJ19+AJ22+AJ25+AJ28+AJ31+AJ34+AJ37+AJ40+AJ43+AJ46+AJ49+AJ52+AJ55+AJ58+AJ61+AJ64+AJ67+AJ70+AJ73+AJ76+AJ79+AJ82+AJ85+AJ88+AJ91+AJ94+AJ97+AJ100+AJ103+AJ106+AJ109+AJ112+AJ115+AJ118+AJ121+AJ124+AJ127+AJ130+AJ136+AJ139+AJ142+AJ145+AJ148+AJ151+AJ154+AJ157+AJ160+AJ133",
+      "cached_hours": "2071",
+      "recomputed_hours": "2071",
+      "passed": true
+    },
+    {
+      "check_kind": "monthly_class_total",
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ165"
+      },
+      "formula": "=AJ11+AJ14+AJ17+AJ20+AJ23+AJ26+AJ29+AJ32+AJ35+AJ38+AJ41+AJ44+AJ47+AJ50+AJ53+AJ56+AJ59+AJ62+AJ65+AJ68+AJ71+AJ74+AJ77+AJ80+AJ83+AJ86+AJ89+AJ92+AJ95+AJ98+AJ101+AJ104+AJ107+AJ110+AJ113+AJ116+AJ119+AJ122+AJ125+AJ128+AJ131+AJ137+AJ140+AJ143+AJ146+AJ149+AJ152+AJ155+AJ158+AJ161+AJ134",
+      "cached_hours": "1759",
+      "recomputed_hours": "1759",
+      "passed": true
+    }
+  ],
+  "class_conservation": {
+    "person_days_checked": 1581,
+    "mismatches": []
+  },
+  "totals_row_conservation": [
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "E162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "E163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "E164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "E165"
+        }
+      ],
+      "all_class_hours": "417",
+      "per_class_sum_hours": "417",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "F162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "F163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "F164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "F165"
+        }
+      ],
+      "all_class_hours": "429",
+      "per_class_sum_hours": "429",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "G162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "G163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "G164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "G165"
+        }
+      ],
+      "all_class_hours": "369",
+      "per_class_sum_hours": "369",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "H162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "H163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "H164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "H165"
+        }
+      ],
+      "all_class_hours": "414",
+      "per_class_sum_hours": "414",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "I162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "I163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "I164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "I165"
+        }
+      ],
+      "all_class_hours": "405",
+      "per_class_sum_hours": "405",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "J162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "J163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "J164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "J165"
+        }
+      ],
+      "all_class_hours": "426",
+      "per_class_sum_hours": "426",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "K162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "K163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "K164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "K165"
+        }
+      ],
+      "all_class_hours": "420",
+      "per_class_sum_hours": "420",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "L162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "L163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "L164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "L165"
+        }
+      ],
+      "all_class_hours": "430",
+      "per_class_sum_hours": "430",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "M162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "M163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "M164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "M165"
+        }
+      ],
+      "all_class_hours": "412",
+      "per_class_sum_hours": "412",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "N162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "N163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "N164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "N165"
+        }
+      ],
+      "all_class_hours": "349",
+      "per_class_sum_hours": "349",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "O162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "O163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "O164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "O165"
+        }
+      ],
+      "all_class_hours": "361",
+      "per_class_sum_hours": "361",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "P162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "P163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "P164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "P165"
+        }
+      ],
+      "all_class_hours": "345",
+      "per_class_sum_hours": "345",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "Q162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "Q163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "Q164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "Q165"
+        }
+      ],
+      "all_class_hours": "388",
+      "per_class_sum_hours": "388",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "R162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "R163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "R164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "R165"
+        }
+      ],
+      "all_class_hours": "396",
+      "per_class_sum_hours": "396",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "S162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "S163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "S164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "S165"
+        }
+      ],
+      "all_class_hours": "418",
+      "per_class_sum_hours": "418",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "T162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "T163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "T164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "T165"
+        }
+      ],
+      "all_class_hours": "433",
+      "per_class_sum_hours": "433",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "U162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "U163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "U164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "U165"
+        }
+      ],
+      "all_class_hours": "360",
+      "per_class_sum_hours": "360",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "V162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "V163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "V164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "V165"
+        }
+      ],
+      "all_class_hours": "393",
+      "per_class_sum_hours": "393",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "W162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "W163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "W164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "W165"
+        }
+      ],
+      "all_class_hours": "428",
+      "per_class_sum_hours": "428",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "X162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "X163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "X164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "X165"
+        }
+      ],
+      "all_class_hours": "440",
+      "per_class_sum_hours": "440",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "Y162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "Y163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "Y164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "Y165"
+        }
+      ],
+      "all_class_hours": "418",
+      "per_class_sum_hours": "418",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "Z162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "Z163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "Z164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "Z165"
+        }
+      ],
+      "all_class_hours": "414",
+      "per_class_sum_hours": "414",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AA162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "AA163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "AA164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "AA165"
+        }
+      ],
+      "all_class_hours": "397",
+      "per_class_sum_hours": "397",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AB162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "AB163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "AB164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "AB165"
+        }
+      ],
+      "all_class_hours": "335",
+      "per_class_sum_hours": "335",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AC162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "AC163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "AC164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "AC165"
+        }
+      ],
+      "all_class_hours": "410",
+      "per_class_sum_hours": "410",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AD162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "AD163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "AD164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "AD165"
+        }
+      ],
+      "all_class_hours": "436",
+      "per_class_sum_hours": "436",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AE162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "AE163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "AE164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "AE165"
+        }
+      ],
+      "all_class_hours": "417",
+      "per_class_sum_hours": "417",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AF162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "AF163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "AF164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "AF165"
+        }
+      ],
+      "all_class_hours": "425.5",
+      "per_class_sum_hours": "425.5",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AG162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "AG163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "AG164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "AG165"
+        }
+      ],
+      "all_class_hours": "437",
+      "per_class_sum_hours": "437",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AH162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "AH163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "AH164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "AH165"
+        }
+      ],
+      "all_class_hours": "417",
+      "per_class_sum_hours": "417",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AI162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "AI163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "AI164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "AI165"
+        }
+      ],
+      "all_class_hours": "346",
+      "per_class_sum_hours": "346",
+      "passed": true
+    },
+    {
+      "source": {
+        "sheet": "7-2026",
+        "cell": "AJ162"
+      },
+      "class_total_sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "AJ163"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "AJ164"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "AJ165"
+        }
+      ],
+      "all_class_hours": "12485.5",
+      "per_class_sum_hours": "12485.5",
+      "passed": true
+    }
+  ],
+  "grid_checks": {
+    "overlapping_regular_or_ot_and_ot_holiday": {
+      "count": 0,
+      "violations": []
+    },
+    "ot_holiday_on_non_friday": {
+      "count": 0,
+      "violations": []
+    },
+    "regular_or_ot_on_friday": {
+      "count": 0,
+      "violations": []
+    },
+    "ot_without_regular": {
+      "count": 0,
+      "violations": []
+    }
+  },
+  "external_baseline": {
+    "sources": [
+      "tools/corpus/units/07-amco-housekeeping.py",
+      "verification-scripts/07/amco-housekeeping/تحقق برمجي.md",
+      "verification-scripts/07/amco-housekeeping/AMCO Housekeeping 7-2026 — تقرير التحقق.txt"
+    ],
+    "reported_formula_cells": 281,
+    "reported_signed_person_days": 1581,
+    "reported_signed_grid_arithmetic_differences": 0,
+    "reported_signed_grid_notation_differences": 3,
+    "reported_signed_paper_total": "12484.9",
+    "observed": {
+      "employee_count": 51,
+      "person_days": 1581,
+      "formula_cells": 281,
+      "regular": "8655.5",
+      "ot": "2071",
+      "ot_holiday": "1759",
+      "total": "12485.5"
+    },
+    "expected": {
+      "employee_count": 51,
+      "person_days": 1581,
+      "formula_cells": 281,
+      "regular": "8655.5",
+      "ot": "2071",
+      "ot_holiday": "1759",
+      "total": "12485.5"
+    },
+    "passed": true,
+    "scope_note": "The committed verification report is the independent cross-check for the signed PDF; this reader recomputes workbook formula values but does not OCR or re-transcribe the PDF."
+  },
+  "source_inconsistencies": [
+    {
+      "id": "AMCO-GRID-01",
+      "class": "source_inconsistency",
+      "kind": "employee_name_has_surrounding_whitespace",
+      "detail": "The source name contains leading or trailing whitespace; the raw value is retained.",
+      "sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "B87",
+          "value": "عبدالعال سالم عبدالرحيم علي "
+        }
+      ],
+      "alias": "A27"
+    },
+    {
+      "id": "AMCO-GRID-02",
+      "class": "source_inconsistency",
+      "kind": "category_differs_within_employee_block",
+      "detail": "Category cells differ within the three-row block: ['Housekeeping', 'Housekeeping', 'housekeeping'].",
+      "sources": [
+        {
+          "sheet": "7-2026",
+          "cell": "C129",
+          "value": "Housekeeping"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "C130",
+          "value": "Housekeeping"
+        },
+        {
+          "sheet": "7-2026",
+          "cell": "C131",
+          "value": "housekeeping"
+        }
+      ],
+      "alias": "A41"
+    },
+    {
+      "id": "AMCO-PAPER-01",
+      "class": "source_inconsistency",
+      "kind": "signed_paper_hhmm_written_as_decimal",
+      "detail": "The signed sheet writes 4.3 as clock-style decimal notation; the workbook records 4.5 decimal hours. This is a notation/source discrepancy, not a cached-formula mismatch.",
+      "sources": [
+        {
+          "file": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.pdf",
+          "page": 3,
+          "date": "2026-07-02",
+          "written_value": "4.3"
+        },
+        {
+          "file": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.xlsx",
+          "sheet": "7-2026",
+          "cell": "F42",
+          "value": "4.5"
+        }
+      ],
+      "alias": "A12",
+      "date": "2026-07-02"
+    },
+    {
+      "id": "AMCO-PAPER-02",
+      "class": "source_inconsistency",
+      "kind": "signed_paper_hhmm_written_as_decimal",
+      "detail": "The signed sheet writes 6.3 as clock-style decimal notation; the workbook records 6.5 decimal hours. This is a notation/source discrepancy, not a cached-formula mismatch.",
+      "sources": [
+        {
+          "file": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.pdf",
+          "page": 3,
+          "date": "2026-07-02",
+          "written_value": "6.3"
+        },
+        {
+          "file": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.xlsx",
+          "sheet": "7-2026",
+          "cell": "F45",
+          "value": "6.5"
+        }
+      ],
+      "alias": "A13",
+      "date": "2026-07-02"
+    },
+    {
+      "id": "AMCO-PAPER-03",
+      "class": "source_inconsistency",
+      "kind": "signed_paper_hhmm_written_as_decimal",
+      "detail": "The signed sheet writes 6.3 as clock-style decimal notation; the workbook records 6.5 decimal hours. This is a notation/source discrepancy, not a cached-formula mismatch.",
+      "sources": [
+        {
+          "file": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.pdf",
+          "page": 29,
+          "date": "2026-07-28",
+          "written_value": "6.3"
+        },
+        {
+          "file": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.xlsx",
+          "sheet": "7-2026",
+          "cell": "AF45",
+          "value": "6.5"
+        }
+      ],
+      "alias": "A13",
+      "date": "2026-07-28"
+    },
+    {
+      "id": "AMCO-PAPER-04",
+      "class": "source_inconsistency",
+      "kind": "signed_month_total_differs_from_workbook",
+      "detail": "The 31 signed-sheet totals sum to 12484.9 hours; the workbook total is 12485.5 hours, a 0.6-hour difference attributable to the three notation cells AMCO-PAPER-01 through AMCO-PAPER-03.",
+      "sources": [
+        {
+          "file": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.pdf",
+          "section": "verification-scripts/07/amco-housekeeping/تحقق برمجي.md §1",
+          "total_hours": "12484.9"
+        },
+        {
+          "file": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.xlsx",
+          "sheet": "7-2026",
+          "cell": "AJ162",
+          "total_hours": "12485.5"
+        }
+      ]
+    },
+    {
+      "id": "AMCO-PAPER-05",
+      "class": "source_inconsistency",
+      "kind": "daily_sheet_headcount_disagrees_with_working_rows",
+      "detail": "The 2026-07-12 sheet prints 36 people while its working rows and printed 280 regular hours support 35; the workbook grid uses the working rows.",
+      "sources": [
+        {
+          "file": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.pdf",
+          "page": 13,
+          "date": "2026-07-12",
+          "printed_people": 36,
+          "working_rows": 35,
+          "printed_regular_hours": "280"
+        },
+        {
+          "file": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.xlsx",
+          "sheet": "7-2026",
+          "cell": "E162:AI162",
+          "note": "Monthly daily totals, not a per-day headcount column"
+        }
+      ]
+    },
+    {
+      "id": "AMCO-PAPER-06",
+      "class": "source_inconsistency",
+      "kind": "signed_sheet_name_has_no_workbook_block",
+      "detail": "The 2026-07-01 signed sheet lists BASAR MAHER MUFIJH ALMAISH as OFF; this person is absent from all 51 workbook blocks and the other 30 sheets.",
+      "sources": [
+        {
+          "file": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.pdf",
+          "page": 2,
+          "date": "2026-07-01",
+          "name": "بشار ماهر مفلح المعيش",
+          "latin_name": "BASAR MAHER MUFIJH ALMAISH",
+          "status": "OFF"
+        },
+        {
+          "file": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.xlsx",
+          "sheet": "7-2026",
+          "cell": "B9:B161",
+          "note": "No matching name"
+        }
+      ]
+    },
+    {
+      "id": "AMCO-PAPER-07",
+      "class": "source_inconsistency",
+      "kind": "blank_consolidated_days_do_not_identify_absence_or_employment",
+      "detail": "Five people first appear after July 1 and two stop appearing before July 31; the audit also found 111 employee-days absent from the signed sheet roster. Blank workbook cells do not distinguish absence, not-yet-employed, departure, or an omitted daily row.",
+      "sources": [
+        {
+          "file": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.pdf",
+          "section": "verification-scripts/07/amco-housekeeping/تحقق برمجي.md §4",
+          "first_appearances": {
+            "A26": 2,
+            "A16": 6,
+            "A28": 16,
+            "A29": 24,
+            "A15": 26
+          },
+          "last_appearances": {
+            "A50": 5,
+            "A26": 15
+          },
+          "unlisted_employee_days": 111
+        },
+        {
+          "file": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.xlsx",
+          "sheet": "7-2026",
+          "cells": "daily grid E:AI"
+        }
+      ]
+    },
+    {
+      "id": "AMCO-PAPER-08",
+      "class": "source_inconsistency",
+      "kind": "daily_job_code_not_preserved_in_monthly_category",
+      "detail": "The signed daily sheets show employee A27 as SV on July 10, 13, 17, 24 and 31 while supervisor A36 is OFF; the workbook retains A27 under Expact Housekeeping on all three rows.",
+      "sources": [
+        {
+          "file": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.pdf",
+          "section": "verification-scripts/07/amco-housekeeping/تحقق برمجي.md §6",
+          "alias": "A27",
+          "job_code": "SV",
+          "dates": [
+            "2026-07-10",
+            "2026-07-13",
+            "2026-07-17",
+            "2026-07-24",
+            "2026-07-31"
+          ]
+        },
+        {
+          "file": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.xlsx",
+          "sheet": "7-2026",
+          "cell": "C87:C89",
+          "category": "Expact Housekeeping"
+        },
+        {
+          "file": "docs/files-sent-from-them/AMCO Housekeeping 7-2026.xlsx",
+          "sheet": "7-2026",
+          "cell": "C114:C116",
+          "category": "SV"
+        }
+      ],
+      "alias": "A27"
+    }
+  ],
+  "source_limitations": [
+    "Blank workbook days contain no hours but do not identify absence, not-yet-employed status, or a missing daily-sheet row.",
+    "The signed PDF is scanned. This self-check cross-references the committed verification report and does not OCR the PDF.",
+    "The workbook carries invoice hours only; no payroll compensation or billing rate is inferred."
+  ],
+  "passed": true
+}

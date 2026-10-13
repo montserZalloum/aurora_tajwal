@@ -1,0 +1,3 @@
+database|total_rows|effective_for_july_2026
+tajwal_qa_tadamon_202607_r2|0|0
+(1 row)

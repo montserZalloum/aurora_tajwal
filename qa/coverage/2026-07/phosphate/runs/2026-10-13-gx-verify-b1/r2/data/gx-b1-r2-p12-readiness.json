@@ -1,0 +1,110 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "month": "2026-07",
+  "actor": "QA-GX-QB1-PAYROLL",
+  "results": [
+    {
+      "alias": "E04",
+      "readinessVisible": true,
+      "readinessText": "جاهز للتسوية أحدث نسخة دفع مجمّدة. اعتمد التسويات هنا، ثم جهّز ملفات الدفع في P-10، وبعدها اقترح الإقفال في P-11.",
+      "assembleControlPresent": true,
+      "assembleEnabled": true,
+      "settleControlPresent": false,
+      "settleEnabled": false
+    },
+    {
+      "alias": "E05",
+      "readinessVisible": true,
+      "readinessText": "جاهز للتسوية أحدث نسخة دفع مجمّدة. اعتمد التسويات هنا، ثم جهّز ملفات الدفع في P-10، وبعدها اقترح الإقفال في P-11.",
+      "assembleControlPresent": true,
+      "assembleEnabled": true,
+      "settleControlPresent": false,
+      "settleEnabled": false
+    },
+    {
+      "alias": "E12",
+      "readinessVisible": true,
+      "readinessText": "جاهز للتسوية أحدث نسخة دفع مجمّدة. اعتمد التسويات هنا، ثم جهّز ملفات الدفع في P-10، وبعدها اقترح الإقفال في P-11.",
+      "assembleControlPresent": true,
+      "assembleEnabled": true,
+      "settleControlPresent": false,
+      "settleEnabled": false
+    },
+    {
+      "alias": "E16",
+      "readinessVisible": true,
+      "readinessText": "جاهز للتسوية أحدث نسخة دفع مجمّدة. اعتمد التسويات هنا، ثم جهّز ملفات الدفع في P-10، وبعدها اقترح الإقفال في P-11.",
+      "assembleControlPresent": true,
+      "assembleEnabled": true,
+      "settleControlPresent": false,
+      "settleEnabled": false
+    },
+    {
+      "alias": "E18",
+      "readinessVisible": true,
+      "readinessText": "جاهز للتسوية أحدث نسخة دفع مجمّدة. اعتمد التسويات هنا، ثم جهّز ملفات الدفع في P-10، وبعدها اقترح الإقفال في P-11.",
+      "assembleControlPresent": true,
+      "assembleEnabled": true,
+      "settleControlPresent": false,
+      "settleEnabled": false
+    },
+    {
+      "alias": "E20",
+      "readinessVisible": true,
+      "readinessText": "جاهز للتسوية أحدث نسخة دفع مجمّدة. اعتمد التسويات هنا، ثم جهّز ملفات الدفع في P-10، وبعدها اقترح الإقفال في P-11.",
+      "assembleControlPresent": true,
+      "assembleEnabled": true,
+      "settleControlPresent": false,
+      "settleEnabled": false
+    },
+    {
+      "alias": "E25",
+      "readinessVisible": true,
+      "readinessText": "جاهز للتسوية أحدث نسخة دفع مجمّدة. اعتمد التسويات هنا، ثم جهّز ملفات الدفع في P-10، وبعدها اقترح الإقفال في P-11.",
+      "assembleControlPresent": true,
+      "assembleEnabled": true,
+      "settleControlPresent": false,
+      "settleEnabled": false
+    },
+    {
+      "alias": "E27",
+      "readinessVisible": true,
+      "readinessText": "جاهز للتسوية أحدث نسخة دفع مجمّدة. اعتمد التسويات هنا، ثم جهّز ملفات الدفع في P-10، وبعدها اقترح الإقفال في P-11.",
+      "assembleControlPresent": true,
+      "assembleEnabled": true,
+      "settleControlPresent": false,
+      "settleEnabled": false
+    },
+    {
+      "alias": "E37",
+      "readinessVisible": true,
+      "readinessText": "جاهز للتسوية أحدث نسخة دفع مجمّدة. اعتمد التسويات هنا، ثم جهّز ملفات الدفع في P-10، وبعدها اقترح الإقفال في P-11.",
+      "assembleControlPresent": true,
+      "assembleEnabled": true,
+      "settleControlPresent": false,
+      "settleEnabled": false
+    },
+    {
+      "alias": "E39",
+      "readinessVisible": true,
+      "readinessText": "جاهز للتسوية أحدث نسخة دفع مجمّدة. اعتمد التسويات هنا، ثم جهّز ملفات الدفع في P-10، وبعدها اقترح الإقفال في P-11.",
+      "assembleControlPresent": true,
+      "assembleEnabled": true,
+      "settleControlPresent": false,
+      "settleEnabled": false
+    },
+    {
+      "alias": "E40",
+      "readinessVisible": true,
+      "readinessText": "جاهز للتسوية أحدث نسخة دفع مجمّدة. اعتمد التسويات هنا، ثم جهّز ملفات الدفع في P-10، وبعدها اقترح الإقفال في P-11.",
+      "assembleControlPresent": true,
+      "assembleEnabled": true,
+      "settleControlPresent": false,
+      "settleEnabled": false
+    }
+  ],
+  "totalFullActionMs": 6890.93,
+  "evidence": "screenshots/gx-b1-r2-p12-zero-E27-readiness.png",
+  "actionUsed": "p12.readRunReadiness",
+  "capturedAt": "2026-10-13T17:37:21.437Z"
+}

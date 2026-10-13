@@ -1,0 +1,180 @@
+# tadamon 2026-07 workbook self-check
+
+Source: `docs/files-sent-from-them/Tadamon_Salary 7 2026.xlsx`. Employee rows: 36.
+
+## Checks
+
+- SALARY formula cells recomputed: 900/900 pass; 0 cached-value mismatch(es).
+- Cross-sheet checks: 380/395 pass; 15 mismatch(es).
+- Cross-sheet checks cover attendance totals and daily classifications, allowances, Friday, Annual/Sick daily totals, and advances.
+- Employee counts by sheet: SALARY=36; الدوام=36; البدلات=36; Friday=36; Annual=36; Sick=36; السلف=36; SITE=34.
+- K-202 allowance/SITE evidence: PASS; `البدلات!AL` nonzero=0, SALARY BA nonzero=0, SITE!D numeric values=0.
+
+## Source inconsistencies
+
+- `SI-001` `SITE_roster_count_differs_from_SALARY` — workbook-wide; SITE_roster_count_differs_from_SALARY.
+- `SI-002` `attendance_type_missing` — T01, T02, T03, T04, T05, T06, T07, T08, T09, T10, T11, T12, T13, T14, T15, T16, T17, T18, T19, T20, T21, T22, T23, T24, T25, T26, T27, T28, T29, T30, T31, T32, T33, T34, T35, T36; attendance_type_missing.
+- `SI-003` `department_trailing_whitespace` — T01, T02, T03, T04, T05, T06, T07, T08, T09, T10, T11, T12, T13, T14, T15, T16, T17, T18, T19, T20, T21, T22, T23, T24, T25, T26, T27, T28, T29, T30, T31, T32, T33, T34, T35, T36; department_trailing_whitespace.
+- `SI-004` `duplicate_employee_number` — T06, T27; duplicate_employee_number.
+- `SI-005` `job_title_trailing_whitespace` — T19; job_title_trailing_whitespace.
+- `SI-006` `job_title_trailing_whitespace` — T25; job_title_trailing_whitespace.
+- `SI-007` `job_title_trailing_whitespace` — T31; job_title_trailing_whitespace.
+- `SI-008` `job_title_trailing_whitespace` — T35; job_title_trailing_whitespace.
+- `SI-009` `social_security_base_missing_for_qualifying_row` — T01; social_security_base_missing_for_qualifying_row.
+- `SI-010` `SITE_roster_disagrees_with_SALARY` — T02; SITE_roster_disagrees_with_SALARY.
+- `SI-011` `social_security_base_missing_for_qualifying_row` — T02; social_security_base_missing_for_qualifying_row.
+- `SI-012` `SITE_roster_disagrees_with_SALARY` — T03; SITE_roster_disagrees_with_SALARY.
+- `SI-013` `payroll_link_targets_different_person` — T03; payroll_link_targets_different_person.
+- `SI-014` `payroll_link_targets_different_person` — T03; payroll_link_targets_different_person.
+- `SI-015` `payroll_link_targets_different_person` — T03; payroll_link_targets_different_person.
+- `SI-016` `social_security_base_missing_for_qualifying_row` — T03; social_security_base_missing_for_qualifying_row.
+- `SI-017` `payroll_link_targets_different_person` — T04; payroll_link_targets_different_person.
+- `SI-018` `payroll_link_targets_different_person` — T04; payroll_link_targets_different_person.
+- `SI-019` `payroll_link_targets_different_person` — T04; payroll_link_targets_different_person.
+- `SI-020` `social_security_base_missing_for_qualifying_row` — T04; social_security_base_missing_for_qualifying_row.
+- `SI-021` `payroll_link_targets_different_person` — T05; payroll_link_targets_different_person.
+- `SI-022` `payroll_link_targets_different_person` — T05; payroll_link_targets_different_person.
+- `SI-023` `payroll_link_targets_different_person` — T05; payroll_link_targets_different_person.
+- `SI-024` `social_security_base_missing_for_qualifying_row` — T05; social_security_base_missing_for_qualifying_row.
+- `SI-025` `payroll_link_targets_different_person` — T06; payroll_link_targets_different_person.
+- `SI-026` `payroll_link_targets_different_person` — T06; payroll_link_targets_different_person.
+- `SI-027` `payroll_link_targets_different_person` — T06; payroll_link_targets_different_person.
+- `SI-028` `social_security_base_missing_for_qualifying_row` — T06; social_security_base_missing_for_qualifying_row.
+- `SI-029` `SITE_roster_disagrees_with_SALARY` — T07; SITE_roster_disagrees_with_SALARY.
+- `SI-030` `payroll_link_targets_different_person` — T07; payroll_link_targets_different_person.
+- `SI-031` `payroll_link_targets_different_person` — T07; payroll_link_targets_different_person.
+- `SI-032` `payroll_link_targets_different_person` — T07; payroll_link_targets_different_person.
+- `SI-033` `social_security_base_missing_for_qualifying_row` — T07; social_security_base_missing_for_qualifying_row.
+- `SI-034` `payroll_link_targets_different_person` — T08; payroll_link_targets_different_person.
+- `SI-035` `payroll_link_targets_different_person` — T08; payroll_link_targets_different_person.
+- `SI-036` `payroll_link_targets_different_person` — T08; payroll_link_targets_different_person.
+- `SI-037` `social_security_base_missing_for_qualifying_row` — T08; social_security_base_missing_for_qualifying_row.
+- `SI-038` `SITE_roster_disagrees_with_SALARY` — T09; SITE_roster_disagrees_with_SALARY.
+- `SI-039` `payroll_link_targets_different_person` — T09; payroll_link_targets_different_person.
+- `SI-040` `payroll_link_targets_different_person` — T09; payroll_link_targets_different_person.
+- `SI-041` `payroll_link_targets_different_person` — T09; payroll_link_targets_different_person.
+- `SI-042` `SITE_roster_disagrees_with_SALARY` — T10; SITE_roster_disagrees_with_SALARY.
+- `SI-043` `payroll_link_targets_different_person` — T10; payroll_link_targets_different_person.
+- `SI-044` `payroll_link_targets_different_person` — T10; payroll_link_targets_different_person.
+- `SI-045` `payroll_link_targets_different_person` — T10; payroll_link_targets_different_person.
+- `SI-046` `payroll_link_targets_different_person` — T11; payroll_link_targets_different_person.
+- `SI-047` `payroll_link_targets_different_person` — T11; payroll_link_targets_different_person.
+- `SI-048` `payroll_link_targets_different_person` — T11; payroll_link_targets_different_person.
+- `SI-049` `social_security_base_missing_for_qualifying_row` — T11; social_security_base_missing_for_qualifying_row.
+- `SI-050` `SITE_roster_disagrees_with_SALARY` — T12; SITE_roster_disagrees_with_SALARY.
+- `SI-051` `payroll_link_targets_different_person` — T12; payroll_link_targets_different_person.
+- `SI-052` `payroll_link_targets_different_person` — T12; payroll_link_targets_different_person.
+- `SI-053` `payroll_link_targets_different_person` — T12; payroll_link_targets_different_person.
+- `SI-054` `payroll_link_targets_different_person` — T13; payroll_link_targets_different_person.
+- `SI-055` `payroll_link_targets_different_person` — T13; payroll_link_targets_different_person.
+- `SI-056` `payroll_link_targets_different_person` — T13; payroll_link_targets_different_person.
+- `SI-057` `salary_employee_not_found_in_SITE_roster` — T13; salary_employee_not_found_in_SITE_roster.
+- `SI-058` `payroll_link_targets_different_person` — T14; payroll_link_targets_different_person.
+- `SI-059` `payroll_link_targets_different_person` — T14; payroll_link_targets_different_person.
+- `SI-060` `payroll_link_targets_different_person` — T14; payroll_link_targets_different_person.
+- `SI-061` `social_security_base_missing_for_qualifying_row` — T14; social_security_base_missing_for_qualifying_row.
+- `SI-062` `payroll_link_targets_different_person` — T15; payroll_link_targets_different_person.
+- `SI-063` `payroll_link_targets_different_person` — T15; payroll_link_targets_different_person.
+- `SI-064` `payroll_link_targets_different_person` — T15; payroll_link_targets_different_person.
+- `SI-065` `social_security_base_missing_for_qualifying_row` — T15; social_security_base_missing_for_qualifying_row.
+- `SI-066` `payroll_link_targets_different_person` — T16; payroll_link_targets_different_person.
+- `SI-067` `payroll_link_targets_different_person` — T16; payroll_link_targets_different_person.
+- `SI-068` `payroll_link_targets_different_person` — T16; payroll_link_targets_different_person.
+- `SI-069` `social_security_base_missing_for_qualifying_row` — T16; social_security_base_missing_for_qualifying_row.
+- `SI-070` `payroll_link_targets_different_person` — T17; payroll_link_targets_different_person.
+- `SI-071` `payroll_link_targets_different_person` — T17; payroll_link_targets_different_person.
+- `SI-072` `payroll_link_targets_different_person` — T17; payroll_link_targets_different_person.
+- `SI-073` `social_security_base_missing_for_qualifying_row` — T17; social_security_base_missing_for_qualifying_row.
+- `SI-074` `SITE_roster_disagrees_with_SALARY` — T18; SITE_roster_disagrees_with_SALARY.
+- `SI-075` `payroll_link_targets_different_person` — T18; payroll_link_targets_different_person.
+- `SI-076` `payroll_link_targets_different_person` — T18; payroll_link_targets_different_person.
+- `SI-077` `payroll_link_targets_different_person` — T18; payroll_link_targets_different_person.
+- `SI-078` `social_security_base_missing_for_qualifying_row` — T18; social_security_base_missing_for_qualifying_row.
+- `SI-079` `SITE_roster_disagrees_with_SALARY` — T19; SITE_roster_disagrees_with_SALARY.
+- `SI-080` `payroll_link_targets_different_person` — T19; payroll_link_targets_different_person.
+- `SI-081` `payroll_link_targets_different_person` — T19; payroll_link_targets_different_person.
+- `SI-082` `payroll_link_targets_different_person` — T19; payroll_link_targets_different_person.
+- `SI-083` `payroll_link_targets_different_person` — T20; payroll_link_targets_different_person.
+- `SI-084` `payroll_link_targets_different_person` — T20; payroll_link_targets_different_person.
+- `SI-085` `payroll_link_targets_different_person` — T20; payroll_link_targets_different_person.
+- `SI-086` `social_security_base_missing_for_qualifying_row` — T20; social_security_base_missing_for_qualifying_row.
+- `SI-087` `payroll_link_targets_different_person` — T21; payroll_link_targets_different_person.
+- `SI-088` `payroll_link_targets_different_person` — T21; payroll_link_targets_different_person.
+- `SI-089` `payroll_link_targets_different_person` — T21; payroll_link_targets_different_person.
+- `SI-090` `social_security_base_missing_for_qualifying_row` — T21; social_security_base_missing_for_qualifying_row.
+- `SI-091` `SITE_roster_disagrees_with_SALARY` — T22; SITE_roster_disagrees_with_SALARY.
+- `SI-092` `payroll_link_targets_different_person` — T22; payroll_link_targets_different_person.
+- `SI-093` `payroll_link_targets_different_person` — T22; payroll_link_targets_different_person.
+- `SI-094` `payroll_link_targets_different_person` — T22; payroll_link_targets_different_person.
+- `SI-095` `payroll_link_targets_different_person` — T23; payroll_link_targets_different_person.
+- `SI-096` `payroll_link_targets_different_person` — T23; payroll_link_targets_different_person.
+- `SI-097` `payroll_link_targets_different_person` — T23; payroll_link_targets_different_person.
+- `SI-098` `social_security_base_missing_for_qualifying_row` — T23; social_security_base_missing_for_qualifying_row.
+- `SI-099` `SITE_roster_disagrees_with_SALARY` — T24; SITE_roster_disagrees_with_SALARY.
+- `SI-100` `payroll_link_targets_different_person` — T24; payroll_link_targets_different_person.
+- `SI-101` `payroll_link_targets_different_person` — T24; payroll_link_targets_different_person.
+- `SI-102` `payroll_link_targets_different_person` — T24; payroll_link_targets_different_person.
+- `SI-103` `SITE_roster_disagrees_with_SALARY` — T25; SITE_roster_disagrees_with_SALARY.
+- `SI-104` `payroll_link_targets_different_person` — T25; payroll_link_targets_different_person.
+- `SI-105` `payroll_link_targets_different_person` — T25; payroll_link_targets_different_person.
+- `SI-106` `payroll_link_targets_different_person` — T25; payroll_link_targets_different_person.
+- `SI-107` `SITE_roster_disagrees_with_SALARY` — T26; SITE_roster_disagrees_with_SALARY.
+- `SI-108` `payroll_link_targets_different_person` — T26; payroll_link_targets_different_person.
+- `SI-109` `payroll_link_targets_different_person` — T26; payroll_link_targets_different_person.
+- `SI-110` `payroll_link_targets_different_person` — T26; payroll_link_targets_different_person.
+- `SI-111` `social_security_base_missing_for_qualifying_row` — T26; social_security_base_missing_for_qualifying_row.
+- `SI-112` `SITE_roster_disagrees_with_SALARY` — T27; SITE_roster_disagrees_with_SALARY.
+- `SI-113` `payroll_link_targets_different_person` — T27; payroll_link_targets_different_person.
+- `SI-114` `payroll_link_targets_different_person` — T27; payroll_link_targets_different_person.
+- `SI-115` `payroll_link_targets_different_person` — T27; payroll_link_targets_different_person.
+- `SI-116` `payroll_link_targets_different_person` — T27; payroll_link_targets_different_person.
+- `SI-117` `payroll_link_targets_different_person` — T28; payroll_link_targets_different_person.
+- `SI-118` `payroll_link_targets_different_person` — T28; payroll_link_targets_different_person.
+- `SI-119` `payroll_link_targets_different_person` — T28; payroll_link_targets_different_person.
+- `SI-120` `payroll_link_targets_different_person` — T28; payroll_link_targets_different_person.
+- `SI-121` `social_security_base_missing_for_qualifying_row` — T28; social_security_base_missing_for_qualifying_row.
+- `SI-122` `SITE_roster_disagrees_with_SALARY` — T29; SITE_roster_disagrees_with_SALARY.
+- `SI-123` `payroll_link_targets_different_person` — T29; payroll_link_targets_different_person.
+- `SI-124` `payroll_link_targets_different_person` — T29; payroll_link_targets_different_person.
+- `SI-125` `payroll_link_targets_different_person` — T29; payroll_link_targets_different_person.
+- `SI-126` `payroll_link_targets_different_person` — T29; payroll_link_targets_different_person.
+- `SI-127` `payroll_link_targets_different_person` — T30; payroll_link_targets_different_person.
+- `SI-128` `payroll_link_targets_different_person` — T30; payroll_link_targets_different_person.
+- `SI-129` `payroll_link_targets_different_person` — T30; payroll_link_targets_different_person.
+- `SI-130` `payroll_link_targets_different_person` — T30; payroll_link_targets_different_person.
+- `SI-131` `social_security_base_missing_for_qualifying_row` — T30; social_security_base_missing_for_qualifying_row.
+- `SI-132` `SITE_roster_disagrees_with_SALARY` — T31; SITE_roster_disagrees_with_SALARY.
+- `SI-133` `payroll_link_targets_different_person` — T31; payroll_link_targets_different_person.
+- `SI-134` `payroll_link_targets_different_person` — T31; payroll_link_targets_different_person.
+- `SI-135` `payroll_link_targets_different_person` — T31; payroll_link_targets_different_person.
+- `SI-136` `payroll_link_targets_different_person` — T31; payroll_link_targets_different_person.
+- `SI-137` `social_security_base_missing_for_qualifying_row` — T31; social_security_base_missing_for_qualifying_row.
+- `SI-138` `SITE_roster_name_truncated_or_annotated` — T32; SITE_roster_name_truncated_or_annotated.
+- `SI-139` `payroll_link_targets_different_person` — T32; payroll_link_targets_different_person.
+- `SI-140` `payroll_link_targets_different_person` — T32; payroll_link_targets_different_person.
+- `SI-141` `payroll_link_targets_different_person` — T32; payroll_link_targets_different_person.
+- `SI-142` `payroll_link_targets_different_person` — T32; payroll_link_targets_different_person.
+- `SI-143` `social_security_base_missing_for_qualifying_row` — T32; social_security_base_missing_for_qualifying_row.
+- `SI-144` `payroll_link_targets_different_person` — T33; payroll_link_targets_different_person.
+- `SI-145` `payroll_link_targets_different_person` — T33; payroll_link_targets_different_person.
+- `SI-146` `payroll_link_targets_different_person` — T33; payroll_link_targets_different_person.
+- `SI-147` `payroll_link_targets_different_person` — T33; payroll_link_targets_different_person.
+- `SI-148` `social_security_base_missing_for_qualifying_row` — T33; social_security_base_missing_for_qualifying_row.
+- `SI-149` `payroll_link_targets_different_person` — T34; payroll_link_targets_different_person.
+- `SI-150` `payroll_link_targets_different_person` — T34; payroll_link_targets_different_person.
+- `SI-151` `payroll_link_targets_different_person` — T34; payroll_link_targets_different_person.
+- `SI-152` `payroll_link_targets_different_person` — T34; payroll_link_targets_different_person.
+- `SI-153` `social_security_base_missing_for_qualifying_row` — T34; social_security_base_missing_for_qualifying_row.
+- `SI-154` `payroll_link_targets_different_person` — T35; payroll_link_targets_different_person.
+- `SI-155` `payroll_link_targets_different_person` — T35; payroll_link_targets_different_person.
+- `SI-156` `payroll_link_targets_different_person` — T35; payroll_link_targets_different_person.
+- `SI-157` `payroll_link_targets_different_person` — T35; payroll_link_targets_different_person.
+- `SI-158` `social_security_base_missing_for_qualifying_row` — T35; social_security_base_missing_for_qualifying_row.
+- `SI-159` `payroll_link_targets_different_person` — T36; payroll_link_targets_different_person.
+- `SI-160` `payroll_link_targets_different_person` — T36; payroll_link_targets_different_person.
+- `SI-161` `payroll_link_targets_different_person` — T36; payroll_link_targets_different_person.
+- `SI-162` `payroll_link_targets_different_person` — T36; payroll_link_targets_different_person.
+- `SI-163` `salary_employee_not_found_in_SITE_roster` — T36; salary_employee_not_found_in_SITE_roster.
+- `SI-164` `social_security_base_missing_for_qualifying_row` — T36; social_security_base_missing_for_qualifying_row.
+
+Full cell-level evidence: [`self-check.json`](self-check.json).

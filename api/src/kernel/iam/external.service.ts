@@ -854,12 +854,13 @@ class PgExternalUserService implements ExternalUserService {
         [userAccountId, actor.userAccountId],
       )
 
-      // spec §2.9: every data_scope closes valid_to = today (0005's half-open dating).
-      // `withdrawn_at` too (0110): a date alone closes at MIDNIGHT, and an offboarding —
-      // like every other withdrawal 0110 was written for — takes effect NOW.
+      // A-13's withdrawal rule: keep the granted dates for a scope starting today or
+      // later, because valid_from < valid_to forbids closing it to today. The timestamp
+      // ends access NOW; scopes that started earlier also close their dated range.
       await tx.query(
         `UPDATE data_scope
-            SET valid_to = $2::date, withdrawn_at = now()
+            SET valid_to = CASE WHEN $2::date > valid_from THEN $2::date ELSE valid_to END,
+                withdrawn_at = now()
           WHERE user_account_id = $1 AND withdrawn_at IS NULL
             AND (valid_to IS NULL OR valid_to > $2::date)`,
         [userAccountId, asOf],

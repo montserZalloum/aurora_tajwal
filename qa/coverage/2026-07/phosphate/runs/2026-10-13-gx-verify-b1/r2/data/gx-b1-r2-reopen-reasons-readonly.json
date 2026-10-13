@@ -1,0 +1,35 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "departmentHasLegalEntity": true,
+  "payrollReasons": [
+    {
+      "code": "payroll.classification_override",
+      "label": "احتساب الرواتب رغم نقص تصنيف أيام الدوام",
+      "requiresNote": true
+    },
+    {
+      "code": "payroll.negative_net.employer_absorbs",
+      "label": "صافي سالب — تتحمله الشركة",
+      "requiresNote": true
+    },
+    {
+      "code": "payroll.negative_net.carry_forward",
+      "label": "صافي سالب — ترحيل",
+      "requiresNote": true
+    },
+    {
+      "code": "payroll.negative_net.documented_suspension",
+      "label": "صافي سالب — تعليق موثّق",
+      "requiresNote": true
+    }
+  ],
+  "closeReasons": [
+    {
+      "code": "close.override_blocker",
+      "label": "إقفال الشهر رغم وجود بنود معلّقة",
+      "requiresNote": true
+    }
+  ],
+  "sqlReadbackArtifact": "sql/1791916397189-gx-b1-r2-reopen-reason-options.txt",
+  "capturedAt": "2026-10-13T18:33:17.189Z"
+}

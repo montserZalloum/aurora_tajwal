@@ -1,0 +1,453 @@
+{
+  "phase": "final pre-commit",
+  "scope": "all",
+  "repo": "/Users/montaser/projects/corex-customers/tajwal",
+  "worktree": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gx-qb1",
+  "indexLimitation": "Canonical index is 62 commits behind; new action/smoke symbols require source review. UNKNOWN impact was supplemented by text caller checks.",
+  "result": {
+    "summary": {
+      "changed_count": 49,
+      "affected_count": 7,
+      "changed_files": 92,
+      "risk_level": "high"
+    },
+    "changed_symbols": [
+      {
+        "id": "Function:app/src/pages/payroll/P07Settlements.tsx:Screen",
+        "name": "Screen",
+        "type": "Function",
+        "filePath": "app/src/pages/payroll/P07Settlements.tsx",
+        "change_type": "touched"
+      },
+      {
+        "id": "Const:app/src/testids.ts:TESTIDS",
+        "name": "TESTIDS",
+        "type": "Const",
+        "filePath": "app/src/testids.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Section:tools/e2e/ACTIONS.md:L1:`@tajwal/e2e/actions` — business actions per screen",
+        "name": "`@tajwal/e2e/actions` — business actions per screen",
+        "type": "Section",
+        "filePath": "tools/e2e/ACTIONS.md",
+        "change_type": "touched"
+      },
+      {
+        "id": "Section:tools/e2e/ACTIONS.md:L17:Catalogue",
+        "name": "Catalogue",
+        "type": "Section",
+        "filePath": "tools/e2e/ACTIONS.md",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/a10.ts:readRuleEditor",
+        "name": "readRuleEditor",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/a10.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/a10.ts:readRuleEditor.fn@7:56.kind@11:6",
+        "name": "kind",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/a10.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/a10.ts:readRuleEditor.fn@7:56.template@12:6",
+        "name": "template",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/a10.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/a10.ts:readRuleEditor.fn@7:56.priority@13:6",
+        "name": "priority",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/a10.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/a10.ts:readRuleEditor.fn@7:56.notes@14:6",
+        "name": "notes",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/a10.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/a10.ts:fillAndSave",
+        "name": "fillAndSave",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/a10.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/a10.ts:createRule",
+        "name": "createRule",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/a10.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/a10.ts:editRule",
+        "name": "editRule",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/a10.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/a10.ts:archiveRule",
+        "name": "archiveRule",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/a10.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/a9.ts:forkRuleSet",
+        "name": "forkRuleSet",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/a9.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/p12.ts:readRunReadiness",
+        "name": "readRunReadiness",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/p12.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/p12.ts:readRunReadiness.fn@9:142.readinessVisible@20:6",
+        "name": "readinessVisible",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/p12.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/p12.ts:readRunReadiness.fn@9:142.readinessText@21:6",
+        "name": "readinessText",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/p12.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/p12.ts:readRunReadiness.fn@9:142.assembleControlPresent@22:6",
+        "name": "assembleControlPresent",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/p12.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/p12.ts:readRunReadiness.fn@9:142.settleControlPresent@23:6",
+        "name": "settleControlPresent",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/p12.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/p12.ts:readRunReadiness.fn@9:142.assembleEnabled@24:6",
+        "name": "assembleEnabled",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/p12.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/p12.ts:readRunReadiness.fn@9:142.settleEnabled@25:6",
+        "name": "settleEnabled",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/p12.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/p12.ts:peopleForAll",
+        "name": "peopleForAll",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/p12.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/p12.ts:settle",
+        "name": "settle",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/p12.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/p2.ts:runRowBySequence",
+        "name": "runRowBySequence",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/p2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/p2.ts:freezeRun",
+        "name": "freezeRun",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/p2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/p2.ts:freezeRun.fn@60:50.reason@79:33",
+        "name": "reason",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/p2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/p2.ts:freezeRun.fn@60:50.response@79:73",
+        "name": "response",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/p2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/p2.ts:freezeRun.fn@60:50.runId@79:13",
+        "name": "runId",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/p2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/p2.ts:freezeRun.fn@60:50.status@79:55",
+        "name": "status",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/p2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/p2.ts:startPayment",
+        "name": "startPayment",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/p2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/p2.ts:startPayment.refused@87:13",
+        "name": "refused",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/p2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/p2.ts:startPayment.response@87:38",
+        "name": "response",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/p2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/p2.ts:startPayment.refused@93:6",
+        "name": "refused",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/p2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/p2.ts:startPayment.code@94:6",
+        "name": "code",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/p2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/p2.ts:startPayment.status@95:6",
+        "name": "status",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/p2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/p2.ts:startPayment.message@96:6",
+        "name": "message",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/p2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/p2.ts:startPayment.details@97:6",
+        "name": "details",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/p2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/p2.ts:startPayment.response@98:6",
+        "name": "response",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/p2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/p2.ts:readRuns",
+        "name": "readRuns",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/p2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/p2.ts:readBlockers",
+        "name": "readBlockers",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/p2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Function:tools/e2e/actions/p2.ts:proposeNegativeNetDecision",
+        "name": "proposeNegativeNetDecision",
+        "type": "Function",
+        "filePath": "tools/e2e/actions/p2.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Const:tools/e2e/actions/smoke.ts:needsLegacyFixture",
+        "name": "needsLegacyFixture",
+        "type": "Const",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Const:tools/e2e/actions/smoke.ts:aliasSql",
+        "name": "aliasSql",
+        "type": "Const",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/smoke.ts:Person.id",
+        "name": "id",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/smoke.ts:Person.job",
+        "name": "job",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "TypeAlias:tools/e2e/actions/smoke.ts:Person",
+        "name": "Person",
+        "type": "TypeAlias",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Const:tools/e2e/actions/smoke.ts:C1",
+        "name": "C1",
+        "type": "Const",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/smoke.ts:fn@103:20.id@104:45",
+        "name": "id",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      },
+      {
+        "id": "Property:tools/e2e/actions/smoke.ts:fn@103:20.job@104:36",
+        "name": "job",
+        "type": "Property",
+        "filePath": "tools/e2e/actions/smoke.ts",
+        "change_type": "touched"
+      }
+    ],
+    "affected_processes": [
+      {
+        "id": "proc_662_screen",
+        "name": "Screen → IsoInstant",
+        "process_type": "cross_community",
+        "step_count": 9,
+        "changed_steps": [
+          {
+            "symbol": "Screen",
+            "step": 1
+          }
+        ]
+      },
+      {
+        "id": "proc_715_screen",
+        "name": "Screen → ValidPage",
+        "process_type": "cross_community",
+        "step_count": 4,
+        "changed_steps": [
+          {
+            "symbol": "Screen",
+            "step": 1
+          }
+        ]
+      },
+      {
+        "id": "proc_735_screen",
+        "name": "Screen → WithCredentials",
+        "process_type": "cross_community",
+        "step_count": 8,
+        "changed_steps": [
+          {
+            "symbol": "Screen",
+            "step": 1
+          }
+        ]
+      },
+      {
+        "id": "proc_738_screen",
+        "name": "Screen → MissingScopeContext",
+        "process_type": "cross_community",
+        "step_count": 7,
+        "changed_steps": [
+          {
+            "symbol": "Screen",
+            "step": 1
+          }
+        ]
+      },
+      {
+        "id": "proc_741_screen",
+        "name": "Screen → DomainError",
+        "process_type": "cross_community",
+        "step_count": 6,
+        "changed_steps": [
+          {
+            "symbol": "Screen",
+            "step": 1
+          }
+        ]
+      },
+      {
+        "id": "proc_745_screen",
+        "name": "Screen → ArrayValue",
+        "process_type": "cross_community",
+        "step_count": 7,
+        "changed_steps": [
+          {
+            "symbol": "Screen",
+            "step": 1
+          }
+        ]
+      },
+      {
+        "id": "proc_758_screen",
+        "name": "Screen → Required",
+        "process_type": "cross_community",
+        "step_count": 8,
+        "changed_steps": [
+          {
+            "symbol": "Screen",
+            "step": 1
+          }
+        ]
+      }
+    ]
+  },
+  "review": {
+    "riskWarning": "HIGH aggregate risk was reported to the user and retained; not waived by shared axes.",
+    "affectedFlows": "All seven listed flows begin at P07Settlements Screen. Current diff adds test IDs and an inert wrapper around the sign control; no event handler, API call, business rule or permission change.",
+    "sourceEvidence": "app/src/pages/payroll/P07Settlements.tsx staged diff manually reviewed; TESTIDS additions only. Stale line mappings also point to unchanged functions after inserted action code, so mapped symbols are not a literal edit inventory.",
+    "validation": "packages/contracts build, api/app/root TypeScript checks and P07 7/7 UI component tests passed. Live A9/A10/G27 refusal-path smokes passed. P7 edit and P12 assembly registered smokes remain blocked by missing payroll slips; no successful money lifecycle claim.",
+    "indexLimits": "62 commits behind current checkout. New probe/edit/assembly and smoke symbols are not indexed; UNKNOWN impact results were supplemented with current source callers/dispatcher checks. No result partial/truncated flags were present."
+  }
+}

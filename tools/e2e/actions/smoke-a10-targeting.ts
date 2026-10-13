@@ -1,56 +1,162 @@
-import assert from 'node:assert/strict'
 import { closeContext, createContext, launchBrowser, loadConfig, loginAs, readonlyQuery } from '../index.js'
 import { HarnessError } from '../errors.js'
-import * as a10 from './a10.js'
+import { readRuleEditor, createRule, editRule, archiveRule } from './a10.js'
 
-/** Live A-10 scope/parameter roundtrip; writes only one disposable draft rule. */
+type RuleCondition = { attribute: string; operator: string; value: unknown }
+type PersistedCondition = { attr: string; op: string; value: unknown }
+type SmokeRule = {
+  id: string
+  targeting: { all?: PersistedCondition[] }
+  parameters: { enabled?: unknown; multiplier?: unknown }
+  archived: boolean
+}
+
+function requireCheck(condition: boolean, message: string): void {
+  if (!condition) throw new Error(message)
+}
+
+function uiConditionsMatch(actual: unknown, expected: RuleCondition[]): boolean {
+  if (!Array.isArray(actual) || actual.length !== expected.length) return false
+  return actual.every((condition, index) => {
+    const row = condition as Partial<RuleCondition>
+    const wanted = expected[index]!
+    return row.attribute === wanted.attribute && row.operator === wanted.operator && row.value === wanted.value
+  })
+}
+
+function sqlConditionsMatch(actual: unknown, expected: PersistedCondition[]): boolean {
+  if (!Array.isArray(actual) || actual.length !== expected.length) return false
+  return actual.every((condition, index) => {
+    const row = condition as Partial<PersistedCondition>
+    const wanted = expected[index]!
+    return row.attr === wanted.attr && row.op === wanted.op && row.value === wanted.value
+  })
+}
+
+/** One guarded live smoke for compound A-10 targeting, UI/SQL readback, and template fields. */
 export async function runA10TargetingSmoke() {
   const config = loadConfig()
   const explicitExpectedDb = process.env.TAJWAL_E2E_EXPECTED_DB?.trim() || process.env.QA_EXPECTED_DB?.trim()
-  if (explicitExpectedDb !== 'tajwal_qa_gx_b2' || config.expectedDb !== explicitExpectedDb) {
-    throw new HarnessError('CONFIGURATION', 'A-10 targeting smoke requires the explicit tajwal_qa_gx_b2 QA clone.')
+  if (!explicitExpectedDb?.startsWith('tajwal_qa_') || config.expectedDb !== explicitExpectedDb) {
+    throw new HarnessError('CONFIGURATION', 'A-10 targeting smoke requires an explicit expected tajwal_qa_* QA clone.')
   }
-  const fixture = JSON.parse(readonlyQuery(`SELECT json_build_object(
+
+  const requestedRuleSetId = process.env.TAJWAL_E2E_A10_RULE_SET_ID?.trim() || undefined
+  const requestedSiteId = process.env.TAJWAL_E2E_A10_SITE_ID?.trim() || undefined
+  if (Boolean(requestedRuleSetId) !== Boolean(requestedSiteId)) {
+    throw new HarnessError('CONFIGURATION', 'A-10 targeting smoke needs both rule-set and site fixture IDs, or neither.')
+  }
+  const idPattern = /^[0-9A-HJKMNP-TV-Z]{26}$/
+  if ((requestedRuleSetId && !idPattern.test(requestedRuleSetId)) || (requestedSiteId && !idPattern.test(requestedSiteId))) {
+    throw new HarnessError('CONFIGURATION', 'A-10 targeting smoke fixture IDs must be valid ULIDs.')
+  }
+
+  const appHealth = await fetch(`${config.appUrl}/api/health`)
+  const apiHealth = await fetch(`${config.apiUrl}/api/health`)
+  if (!appHealth.ok || appHealth.headers.get('x-qa-upstream-port') !== String(config.apiPort) || !apiHealth.ok) {
+    throw new HarnessError('CONFIGURATION', 'A-10 targeting smoke needs the configured QA app and API to be healthy.')
+  }
+
+  const siteLookup = requestedSiteId
+    ? `(SELECT id FROM site WHERE id='${requestedSiteId}' AND archived_at IS NULL)`
+    : '(SELECT id FROM site WHERE archived_at IS NULL ORDER BY name_ar,id LIMIT 1)'
+  const ruleSetFilter = requestedRuleSetId
+    ? `rs.id='${requestedRuleSetId}'`
+    : `rs.kind='system' AND rs.status='draft'`
+  const fixtureRaw = readonlyQuery(`SELECT json_build_object(
     'ruleSetId',rs.id,
-    'site',(SELECT name_ar FROM site WHERE archived_at IS NULL ORDER BY name_ar LIMIT 1),
+    'ruleSetStatus',rs.status,
+    'siteId',${siteLookup},
     'template',(SELECT code || ' · v' || template_version FROM rule_template WHERE kind='rest_day_multiplier' AND retired_at IS NULL ORDER BY template_version DESC LIMIT 1))
-    FROM rule_set rs WHERE rs.kind='system' AND rs.status IN ('draft','dry_run_ready') ORDER BY rs.created_at DESC LIMIT 1`,
-    {config,name:'gx-b2-a10-targeting-smoke-fixture'}).result) as {ruleSetId:string;site:string;template:string}
-  assert(fixture.ruleSetId && fixture.site && fixture.template, 'A-10 smoke needs a mutable draft and a live site/template.')
-  const notes = `QA A10 targeting smoke ${Date.now()}`
-  const read = () => JSON.parse(readonlyQuery(`SELECT COALESCE(json_agg(json_build_object('id',id,'targeting',targeting,'parameters',parameters,'archived',archived_at IS NOT NULL)),'[]'::json) FROM rule WHERE rule_set_id='${fixture.ruleSetId}' AND notes='${notes}'`,
-    {config,name:'gx-b2-a10-targeting-smoke-readback'}).result) as Array<{id:string;targeting:{all:Array<{attr:string;value:string}>};parameters:{enabled:boolean;multiplier:string};archived:boolean}>
+    FROM rule_set rs WHERE ${ruleSetFilter} AND rs.status='draft' ORDER BY rs.created_at DESC LIMIT 1`,
+    { config, name: 'a10-targeting-smoke-fixture' }).result.trim()
+  if (!fixtureRaw) throw new HarnessError('CONFIGURATION', 'A-10 targeting smoke needs a mutable draft, active site, and rest-day template.')
+  const fixture = JSON.parse(fixtureRaw) as { ruleSetId: string | null; ruleSetStatus: string | null; siteId: string | null; template: string | null }
+  if (!fixture.ruleSetId || fixture.ruleSetStatus !== 'draft' || !fixture.siteId || !fixture.template) {
+    throw new HarnessError('CONFIGURATION', 'A-10 targeting smoke could not resolve the requested clone fixtures.')
+  }
+
+  const note = `QB2 A10 targeting smoke ${Date.now()}`
+  const read = (): SmokeRule[] => {
+    const raw = readonlyQuery(`SELECT COALESCE(json_agg(json_build_object(
+      'id',id,'targeting',targeting,'parameters',parameters,'archived',archived_at IS NOT NULL)),'[]'::json)
+      FROM rule WHERE rule_set_id='${fixture.ruleSetId}' AND notes='${note}'`,
+      { config, name: 'a10-targeting-smoke-readback' }).result.trim()
+    return JSON.parse(raw) as SmokeRule[]
+  }
+
   const browser = await launchBrowser(config)
-  const context = await createContext(browser,{config,userId:'U-104'})
+  let context: Awaited<ReturnType<typeof createContext>> | undefined
   let page: Awaited<ReturnType<typeof loginAs>> | undefined
+  let createdRuleId: string | undefined
   let createAttempted = false
   let operationError: unknown
   try {
-    page = await loginAs(context,'U-104',config)
-    const draft = {kind:'rest_day_multiplier',template:fixture.template,ruleSetId:fixture.ruleSetId,priority:71,
-      targeting:{conditions:[{attribute:'site',operator:'eq',value:fixture.site},{attribute:'attendance_type',operator:'eq',value:'شفتات'}]},
-      parameters:{enabled:true,multiplier:'1.2500'},notes}
+    context = await createContext(browser, { config, userId: 'U-104' })
+    page = await loginAs(context, 'U-104', config)
+    requireCheck(read().length === 0, 'A-10 targeting smoke found a note collision before creation.')
+
+    const initialConditions: RuleCondition[] = [
+      { attribute: 'site', operator: 'eq', value: fixture.siteId },
+      { attribute: 'attendance_type', operator: 'eq', value: 'يوميات' },
+    ]
+    const initialSqlConditions: PersistedCondition[] = [
+      { attr: 'site', op: 'eq', value: fixture.siteId },
+      { attr: 'attendance_type', op: 'eq', value: 'يوميات' },
+    ]
+    const draft = {
+      kind: 'rest_day_multiplier',
+      template: fixture.template,
+      ruleSetId: fixture.ruleSetId,
+      priority: 71,
+      targeting: { conditions: initialConditions },
+      parameters: { enabled: true, multiplier: '1.2345' },
+      notes: note,
+    }
+
     createAttempted = true
-    await a10.createRule(page,draft,{config})
+    const created = await createRule(page, draft, { config })
+    requireCheck(created.status >= 200 && created.status < 300, 'A-10 targeting smoke create did not succeed.')
     let rows = read()
-    assert.equal(rows.length,1)
-    const id = rows[0]!.id
-    assert.equal(rows[0]!.targeting.all.length,2)
-    assert.deepEqual(rows[0]!.targeting.all.map(c=>c.attr),['site','attendance_type'])
-    assert.equal(rows[0]!.targeting.all[1]!.value,'شفتات')
-    assert.equal(rows[0]!.parameters.enabled,true)
-    assert.equal(Number(rows[0]!.parameters.multiplier),1.25)
-    await a10.editRule(page,{...draft,ruleId:id,targeting:{conditions:[{attribute:'site',operator:'eq',value:fixture.site},{attribute:'attendance_type',operator:'eq',value:'شهري'}]},parameters:{enabled:false,multiplier:'1.5000'}},{config})
+    requireCheck(rows.length === 1 && !rows[0]!.archived, 'A-10 targeting smoke create did not persist one active rule.')
+    createdRuleId = rows[0]!.id
+    const createdUi = await readRuleEditor(page, { ruleSetId: fixture.ruleSetId, ruleId: createdRuleId }, { config })
+    requireCheck(uiConditionsMatch(createdUi.targeting.conditions, initialConditions), 'A-10 create UI readback did not preserve both targeting conditions in order.')
+    requireCheck(sqlConditionsMatch(rows[0]!.targeting.all, initialSqlConditions), 'A-10 create SQL readback did not preserve both targeting conditions in order.')
+    requireCheck(rows[0]!.parameters.enabled === true && Number(rows[0]!.parameters.multiplier) === 1.2345,
+      'A-10 create SQL readback did not preserve the four-decimal enabled/multiplier template parameters.')
+
+    const replacementConditions: RuleCondition[] = [
+      { attribute: 'site', operator: 'eq', value: fixture.siteId },
+      { attribute: 'attendance_type', operator: 'eq', value: 'شهري' },
+    ]
+    const replacementSqlConditions: PersistedCondition[] = [
+      { attr: 'site', op: 'eq', value: fixture.siteId },
+      { attr: 'attendance_type', op: 'eq', value: 'شهري' },
+    ]
+    const edited = await editRule(page, {
+      ...draft,
+      ruleId: createdRuleId,
+      targeting: { conditions: replacementConditions },
+      parameters: { enabled: false, multiplier: '1.5000' },
+    }, { config })
+    requireCheck(edited.status >= 200 && edited.status < 300, 'A-10 targeting smoke edit did not succeed.')
+    const editedUi = await readRuleEditor(page, { ruleSetId: fixture.ruleSetId, ruleId: createdRuleId }, { config })
+    requireCheck(uiConditionsMatch(editedUi.targeting.conditions, replacementConditions), 'A-10 edit UI readback did not replace the targeted attendance type.')
     rows = read()
-    assert.equal(rows.length,1)
-    assert.equal(rows[0]!.id,id)
-    assert.equal(rows[0]!.targeting.all.length,2)
-    assert.equal(rows[0]!.targeting.all[1]!.value,'شهري')
-    assert.equal(rows[0]!.parameters.enabled,false)
-    assert.equal(Number(rows[0]!.parameters.multiplier),1.5)
-    await a10.archiveRule(page,{ruleSetId:fixture.ruleSetId,ruleId:id},{config})
-    assert.equal(read()[0]!.archived,true)
-    process.stdout.write('PASS a10-targeting: exact site/type AND scope, numeric/boolean roundtrip, stable id, archived cleanup\n')
+    requireCheck(rows.length === 1 && rows[0]!.id === createdRuleId && !rows[0]!.archived,
+      'A-10 targeting smoke edit changed the rule identity or active-row count.')
+    requireCheck(sqlConditionsMatch(rows[0]!.targeting.all, replacementSqlConditions), 'A-10 edit SQL readback did not replace the targeting conjunction in order.')
+    requireCheck(rows[0]!.parameters.enabled === false && Number(rows[0]!.parameters.multiplier) === 1.5,
+      'A-10 edit SQL readback did not preserve the updated template parameters.')
+
+    const archived = await archiveRule(page, { ruleSetId: fixture.ruleSetId, ruleId: createdRuleId }, { config })
+    requireCheck(archived.status >= 200 && archived.status < 300, 'A-10 targeting smoke archive did not succeed.')
+    rows = read()
+    requireCheck(rows.length === 1 && rows[0]!.id === createdRuleId && rows[0]!.archived,
+      'A-10 targeting smoke archive readback did not find its rule archived.')
+    createdRuleId = undefined
+    process.stdout.write('PASS a10-targeting: compound site/type replace, UI/SQL readback, parameter roundtrip, stable id, archived cleanup\n')
   } catch (error) {
     operationError = error
     throw error
@@ -59,10 +165,10 @@ export async function runA10TargetingSmoke() {
     try {
       if (createAttempted && page) {
         for (const row of read()) {
-          if (row.archived) continue
-          await a10.archiveRule(page,{ruleSetId:fixture.ruleSetId,ruleId:row.id},{config})
-          if (!read().some((current) => current.id === row.id && current.archived)) {
-            throw new Error('A-10 targeting smoke cleanup did not archive its disposable rule.')
+          if (row.archived || (createdRuleId && row.id !== createdRuleId)) continue
+          await archiveRule(page, { ruleSetId: fixture.ruleSetId, ruleId: row.id }, { config })
+          if (!read().some(current => current.id === row.id && current.archived)) {
+            throw new Error('A-10 targeting smoke cleanup did not archive its created rule.')
           }
         }
       }
@@ -70,7 +176,7 @@ export async function runA10TargetingSmoke() {
       cleanupError = error
     }
     try {
-      await closeContext(context)
+      if (context) await closeContext(context)
     } catch (error) {
       cleanupError ??= error
     } finally {
@@ -81,6 +187,6 @@ export async function runA10TargetingSmoke() {
       }
     }
     if (cleanupError && !operationError) throw cleanupError
-    if (cleanupError && operationError) process.stderr.write('WARN a10-targeting smoke could not complete disposable-rule cleanup after a prior failure\n')
+    if (cleanupError && operationError) process.stderr.write('WARN a10-targeting smoke cleanup failed after an earlier failure\n')
   }
 }

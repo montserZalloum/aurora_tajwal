@@ -1,0 +1,68 @@
+{
+  "database": "tajwal_qa_jpmc_202607",
+  "period": "2026-07",
+  "readOnly": true,
+  "preflight": {
+    "database": "tajwal_qa_jpmc_202607",
+    "scopes": [
+      {
+        "site_id": "01M4R2PQRQYHQAXSMKVE8G76EH",
+        "site_name": "الأبيض",
+        "department_id": "01M4R2PRP6WY1881PFJSMCN04R",
+        "department_name": "Belt JPMC",
+        "accounting_period_id": null,
+        "period_status": null,
+        "attendance_records": 424,
+        "daily_sheets": 31,
+        "approved_sheets": 31,
+        "approval_instances_completed": 31,
+        "payroll_runs": 0,
+        "payslips": 0
+      },
+      {
+        "site_id": "01M4R2PSEDS4BNQMMK8DM24CG7",
+        "site_name": "الشيدية",
+        "department_id": "01M4R2PTAAFZ555YG1C3K7YMPV",
+        "department_name": "Belt JPMC",
+        "accounting_period_id": null,
+        "period_status": null,
+        "attendance_records": 307,
+        "daily_sheets": 31,
+        "approved_sheets": 31,
+        "approval_instances_completed": 31,
+        "payroll_runs": 0,
+        "payslips": 0
+      }
+    ],
+    "july_tax_brackets": 6,
+    "ss_wage_bounds": 1,
+    "posted_advance_plans": 10,
+    "posted_hire_date_plans": 10
+  },
+  "ui": [
+    {
+      "site": "الأبيض",
+      "department": "Belt JPMC",
+      "departmentId": "01M4R2PRP6WY1881PFJSMCN04R",
+      "selected": {
+        "month": "2026-07",
+        "scope": "01M4R2PRP6WY1881PFJSMCN04R",
+        "value": "01M4R2PRP6WY1881PFJSMCN04R|2026-07"
+      },
+      "startEnabled": true,
+      "preexistingRunBlockers": []
+    },
+    {
+      "site": "الشيدية",
+      "department": "Belt JPMC",
+      "departmentId": "01M4R2PTAAFZ555YG1C3K7YMPV",
+      "selected": {
+        "month": "2026-07",
+        "scope": "01M4R2PTAAFZ555YG1C3K7YMPV",
+        "value": "01M4R2PTAAFZ555YG1C3K7YMPV|2026-07"
+      },
+      "startEnabled": true,
+      "preexistingRunBlockers": []
+    }
+  ]
+}

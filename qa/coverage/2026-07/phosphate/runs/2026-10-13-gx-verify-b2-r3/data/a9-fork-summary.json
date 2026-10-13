@@ -1,0 +1,13 @@
+{
+  "actor": "U-104/payroll_accountant",
+  "database": "tajwal_qa_gx_b2",
+  "sourceStatus": "active",
+  "draftStatus": "draft",
+  "draftDistinctFromSource": true,
+  "creatorLogin": "U-104",
+  "ruleCountsEqual": true,
+  "copiedRuleDifferences": 0,
+  "forkActionPerformed": true,
+  "activationPerformed": false,
+  "identityValuesOmitted": true
+}

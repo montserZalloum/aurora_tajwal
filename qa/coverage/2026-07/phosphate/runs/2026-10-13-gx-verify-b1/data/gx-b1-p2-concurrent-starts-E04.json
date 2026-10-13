@@ -1,0 +1,60 @@
+{
+  "alias": "E04",
+  "month": "2026-07",
+  "versionKind": "audit",
+  "outcome": "both-refused",
+  "attempts": [
+    {
+      "httpStatus": 409,
+      "errorCode": "ClassificationIncomplete",
+      "retryable": false,
+      "sequence": null,
+      "runStatus": null,
+      "terminal": false,
+      "readStatus": null
+    },
+    {
+      "httpStatus": 409,
+      "errorCode": "ClassificationIncomplete",
+      "retryable": false,
+      "sequence": null,
+      "runStatus": null,
+      "terminal": false,
+      "readStatus": null
+    }
+  ],
+  "readback": {
+    "database": "tajwal_qa_gx_b1",
+    "acceptedRunRows": 0,
+    "sameMonthRunRows": 0,
+    "distinctDepartments": 0,
+    "distinctSequences": 0,
+    "runStatuses": [],
+    "slipRows": 0,
+    "duplicateContractSlips": 0,
+    "lineRows": 0,
+    "duplicatePayableAttendancePosts": 0,
+    "duplicateSlipLineSequences": 0,
+    "advanceRepaymentLines": 0,
+    "advanceOwnerRows": 0,
+    "duplicateAdvanceOwnerGroups": 0,
+    "advanceInstallmentOwnerRows": 0,
+    "duplicateAdvanceInstallmentPosts": 0
+  },
+  "checks": {
+    "distinctIdempotencyKeys": true,
+    "noUnexpectedServerError": true,
+    "startsResolvedAsDistinctSequencesOrCleanRefusal": true,
+    "sqlConnectedToGuardedDatabase": true,
+    "runRowsMatchAcceptedResponses": true,
+    "sameDepartmentMonth": true,
+    "sequenceRowsMatchAcceptedResponses": true,
+    "noDuplicateContractSlips": true,
+    "noDuplicateAttendanceLinePosts": true,
+    "noDuplicateSlipLineSequences": true,
+    "noDuplicateAdvanceOwners": true,
+    "noDuplicateAdvanceInstallmentPosts": true
+  },
+  "scopeDisplay": "Phosphate July cohort department selected through P-2",
+  "coverageLimit": "Both starts refused before run creation; duplicate allocation and posting checks are zero-row safety checks only."
+}

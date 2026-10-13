@@ -1,0 +1,7 @@
+auth/
+logs/
+traces/
+screenshots/
+sql/
+*.pid
+data/gx-b1-a9-fork-action-smoke.json

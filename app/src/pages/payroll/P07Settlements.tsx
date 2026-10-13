@@ -255,7 +255,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       render: (r) => (
         <div className="flex gap-1">
           {r.readOnly && <Badge tone="slate">نسخة للقراءة فقط</Badge>}
-          {!r.readOnly && r.status !== 'cancelled' && <Button variant="secondary" icon={<Pencil className="w-3 h-3" />} onClick={() => startEdit(r)}>تعديل</Button>}
+          {!r.readOnly && r.status !== 'cancelled' && <Button data-testid={TESTIDS.p7.edit(r.id)} variant="secondary" icon={<Pencil className="w-3 h-3" />} onClick={() => startEdit(r)}>تعديل</Button>}
           {!r.readOnly && r.status === 'pending' && <Button data-testid={TESTIDS.p7.approve(r.id)} onClick={() => { approve.reset(); setDecisionReason(''); setDecision({ row: r, action: 'approve' }) }}>اعتماد</Button>}
           {!r.readOnly && r.status !== 'cancelled' && <Button data-testid={TESTIDS.p7.cancel(r.id)} onClick={() => { cancel.reset(); setDecisionReason(''); setDecision({ row: r, action: 'cancel' }) }}>إلغاء البند</Button>}
         </div>
@@ -395,6 +395,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       <Modal
         open={!!editTarget}
+        data-testid={TESTIDS.p7.editDialog}
         onClose={() => setEditTarget(null)}
         title="تعديل بند تسوية"
         icon={<Pencil className="w-4 h-4" />}
@@ -402,7 +403,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={
           <>
             <Button onClick={() => setEditTarget(null)}>إلغاء</Button>
-            <Button variant="primary" onClick={submitEdit} disabled={update.isPending || !fCategory || !fReason.trim()}>حفظ</Button>
+            <Button data-testid={TESTIDS.p7.editSubmit} variant="primary" onClick={submitEdit} disabled={update.isPending || !fCategory || !fReason.trim()}>حفظ</Button>
           </>
         }
       >
@@ -410,7 +411,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <>
             <ReadOnly label="الموظف" value={personName.get(editTarget.personId) ?? '—'} />
             <Field label="الفئة">
-              <Select value={fCategory} onChange={(e) => setFCategory(e.target.value)}>
+              <Select data-testid={TESTIDS.p7.editCategory} value={fCategory} onChange={(e) => setFCategory(e.target.value)}>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>{c.name_ar}</option>
                 ))}
@@ -418,23 +419,25 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </Field>
             <div className="grid grid-cols-3 gap-2">
               <Field label="الإشارة">
-                <Segmented
-                  value={fSign}
-                  onChange={setFSign}
-                  options={[{ value: '+', label: 'إضافة (+)' }, { value: '-', label: 'خصم (−)' }]}
-                />
+                <div data-testid={TESTIDS.p7.editSign}>
+                  <Segmented
+                    value={fSign}
+                    onChange={setFSign}
+                    options={[{ value: '+', label: 'إضافة (+)' }, { value: '-', label: 'خصم (−)' }]}
+                  />
+                </div>
               </Field>
               <Field label="المبلغ" className="col-span-2">
-                <Input numeric type="number" min={0} step={0.0001} value={fAmount} onChange={(e) => setFAmount(e.target.value)} />
+                <Input data-testid={TESTIDS.p7.editAmount} numeric type="number" min={0} step={0.0001} value={fAmount} onChange={(e) => setFAmount(e.target.value)} />
               </Field>
             </div>
             <Field label="الفترة المستهدفة">
-              <Select value={fPeriod} onChange={(e) => setFPeriod(e.target.value)}>
+              <Select data-testid={TESTIDS.p7.editTargetPeriod} value={fPeriod} onChange={(e) => setFPeriod(e.target.value)}>
                 {periodOptions.map((p) => <option key={p} value={p}>{p}</option>)}
               </Select>
             </Field>
             <Field label="السبب" required>
-              <Textarea value={fReason} onChange={(e) => setFReason(e.target.value)} placeholder="سبب التسوية…" />
+              <Textarea data-testid={TESTIDS.p7.editReason} value={fReason} onChange={(e) => setFReason(e.target.value)} placeholder="سبب التسوية…" />
             </Field>
             {update.isError && (
               <Callout tone="red" title="تعذّر تحديث التسوية">{messageOf(update.error)}</Callout>

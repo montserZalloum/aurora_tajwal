@@ -1,0 +1,45 @@
+{
+  "database": "tajwal_qa_amco_202607_r2",
+  "actor": "U-104/payroll_accountant",
+  "action": "@tajwal/e2e/actions a11.applyProfileToSite",
+  "scope": "site_profile → AMCO-HK-SITE; A-11 copies the template rules into a dated system draft, which remains the activatable A-9 set",
+  "response": {
+    "status": 201,
+    "json": {
+      "rule_set_id": "01M4NNPZ770WGQDCYQ8NDY693R",
+      "site_id": "01M4N7WK7ZQV1ZYK53F05RJKHW",
+      "retargeted_rule_count": 26,
+      "trace_id": "01M4NNPZ6SDMXB37BQ9E53VNG5"
+    },
+    "url": "http://localhost:4733/api/site-profiles/01M4NNJ42GHSPWK23CS432ENGF/apply",
+    "method": "POST"
+  },
+  "beforeSite": {
+    "id": "01M4N7WK7ZQV1ZYK53F05RJKHW",
+    "code": "AMCO-HK-SITE",
+    "name_ar": "AMCO H.K. Housekeeping",
+    "profile_id": null
+  },
+  "afterSite": {
+    "site_id": "01M4N7WK7ZQV1ZYK53F05RJKHW",
+    "code": "AMCO-HK-SITE",
+    "name_ar": "AMCO H.K. Housekeeping",
+    "profile_id": "01M4NNJ42GHSPWK23CS432ENGF",
+    "profile_code": "PHOSPHATE-K2A5SR",
+    "profile_rule_set_id": "01M4NNJ42GJGHA3C8Z1MH3T37Y"
+  },
+  "latestDraft": {
+    "id": "01M4NNPZ770WGQDCYQ8NDY693R",
+    "kind": "system",
+    "status": "draft",
+    "name": "Tajwal — system rule set v1",
+    "version": 2,
+    "effective_from": null,
+    "forked_from_id": "bb972d7eb886d0b68320bf2da8",
+    "rule_count": 55
+  },
+  "profileRuleKinds": [
+    "billing_ot",
+    "classification_source"
+  ]
+}

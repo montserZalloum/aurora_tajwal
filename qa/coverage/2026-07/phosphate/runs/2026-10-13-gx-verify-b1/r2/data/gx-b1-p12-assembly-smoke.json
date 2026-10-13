@@ -1,0 +1,43 @@
+{
+  "alias": "E40",
+  "month": "2026-07",
+  "assembly": {
+    "httpStatus": 201,
+    "settlementStatus": "assembled",
+    "payslipRows": 1,
+    "apiClickToResponseMs": 126.11,
+    "fullActionMs": 916.67
+  },
+  "settlement": {
+    "httpStatus": 201,
+    "status": "settled",
+    "paymentInstructionCreated": true,
+    "apiClickToResponseMs": 100.38
+  },
+  "sqlReadback": {
+    "personMatches": 1,
+    "latestFrozenRuns": 1,
+    "expectedSlipCount": 1,
+    "settlementRows": 1,
+    "settledRows": 1,
+    "settlementStatus": "settled",
+    "settlementSlipCount": 1,
+    "slipSetMatches": true,
+    "instructionRows": 1,
+    "uniqueInstructionSettlements": 1
+  },
+  "checks": {
+    "assemblyAccepted": true,
+    "assemblyStatusAssembled": true,
+    "assemblyRowsMatchFixture": true,
+    "settlementAccepted": true,
+    "settlementStatusSettled": true,
+    "paymentInstructionCreated": true,
+    "onePersonMatch": true,
+    "frozenPaymentRunPresent": true,
+    "expectedSlipRowsMatchFixture": true,
+    "oneLiveSettlement": true,
+    "settlementSlipSetMatchesLatestFrozenRun": true,
+    "onePaymentInstruction": true
+  }
+}

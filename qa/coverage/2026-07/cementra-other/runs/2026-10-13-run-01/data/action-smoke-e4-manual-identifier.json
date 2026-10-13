@@ -1,0 +1,40 @@
+{
+  "database": "tajwal_qa_cemo_202607_snap_smoke_e4_manual",
+  "actor": "U-133 / HR owning role",
+  "action": "e4.createManualBadgeIdentifier",
+  "status": 201,
+  "input": {
+    "personAlias": "C01",
+    "personJobNumber": "90000",
+    "rawBadge": "CEMO-OTHER-C01",
+    "siteId": "01M4T0F87N2160BGS7HJHT908X",
+    "siteName": "سمنترا — الأقسام الأخرى",
+    "validFrom": "2026-07-01",
+    "scope": "site"
+  },
+  "actionResult": {
+    "status": 201,
+    "personId": "01M4T0M6Y402SB398QZMRHGY3F",
+    "personAlias": "C01",
+    "personJobNumber": "90000",
+    "rawBadge": "CEMO-OTHER-C01",
+    "siteId": "01M4T0F87N2160BGS7HJHT908X",
+    "siteName": "سمنترا — الأقسام الأخرى",
+    "validFrom": "2026-07-01",
+    "siteScopeDefault": true,
+    "selectedSite": "سمنترا — الأقسام الأخرى"
+  },
+  "readback": {
+    "id": "01M4T4YNCKFV1F63NRGYCJMNXP",
+    "personId": "01M4T0M6Y402SB398QZMRHGY3F",
+    "kind": "client_badge",
+    "value": "CEMO-OTHER-C01",
+    "scopeDeviceSerial": null,
+    "scopeSiteId": "01M4T0F87N2160BGS7HJHT908X",
+    "validFrom": "2026-07-01",
+    "validTo": null,
+    "source": "e4_manual_mapping",
+    "personJobNumber": "90000",
+    "personName": "موظف سمنترا C01"
+  }
+}

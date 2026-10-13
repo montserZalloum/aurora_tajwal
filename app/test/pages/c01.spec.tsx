@@ -22,6 +22,29 @@ afterEach(() => {
 })
 
 describe('C-1 client approval by sheet', () => {
+  it.each([
+    { state: 'completed', atClient: false, label: 'مكتمل' },
+    { state: 'returned', atClient: false, label: 'معاد إلى محطة سابقة' },
+    { state: 'returned', atClient: true, label: 'معاد إلى ممثل العميل' },
+    { state: 'no_chain', atClient: false, label: 'لا يوجد مسار اعتماد' },
+    { state: 'unsigned', atClient: false, label: 'لم يصل بعد' },
+    { state: 'at_station', atClient: false, label: 'بانتظار محطة أخرى' },
+    { state: 'at_station', atClient: true, label: 'ممثل العميل' },
+  ] as const)('uses truthful station copy for $state (at client: $atClient)', async ({ state, atClient, label }) => {
+    installPortalMock('daily', undefined, { sheetOverrides: {
+      state, at_client_station: atClient, action_station_id: atClient ? PORTAL_IDS.clientStation : null,
+    } })
+    mount()
+
+    const sheets = await screen.findAllByTestId('c1-sheet')
+    const sheet = sheets.find((card) => card.getAttribute('data-row-key') === PORTAL_IDS.internalSheet)!
+    expect(within(sheet).getByText(`المحطة: ${label}`)).toBeTruthy()
+    if (!atClient) {
+      expect(within(sheet).queryByTestId('c1-approve-open')).toBeNull()
+      expect(within(sheet).queryByTestId('c1-reject-open')).toBeNull()
+    }
+  })
+
   it('shows the served sheet path and renders actions per sheet rather than per worker', async () => {
     const mock = installPortalMock('daily')
     mount()

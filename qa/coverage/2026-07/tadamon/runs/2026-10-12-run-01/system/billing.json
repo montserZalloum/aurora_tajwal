@@ -1,0 +1,12 @@
+{
+  "meta": {
+    "source": "not_applicable: payroll-only convention; no work package, price list, B-1, or invoice in this run",
+    "run_id": null,
+    "status": "not_run_by_scope",
+    "candidate_records": 0,
+    "line_count": 0,
+    "attendance_records_in_scope": 0,
+    "no_candidate_reason": "Orchestrator CONVENTION 2: client is not billed; no sale rate/price list is present in source."
+  },
+  "records": []
+}

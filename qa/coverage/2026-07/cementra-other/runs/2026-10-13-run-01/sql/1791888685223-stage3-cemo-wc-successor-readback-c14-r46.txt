@@ -1,0 +1,1 @@
+{"id" : "01M4TE6Y44NMJ0Q9F0QCTQ58JA", "deviceWorkCode" : "CEMO-P", "effectiveFrom" : "2026-07-02", "effectiveTo" : null, "payRate" : "1.1250", "isPrimary" : true, "status" : "active", "supersedesContractId" : "01M4T1MX4XX98T7V18PDJ4YZ3T"}

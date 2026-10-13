@@ -32,6 +32,9 @@ export const TESTIDS = {
   p7: {
     filterPerson: 'p7-filter-person', periodFilter: 'p7-period-filter', row: 'p7-row', create: 'p7-create', createSubmit: 'p7-create-submit', category: 'p7-category', sign: 'p7-sign',
     amount: 'p7-amount', targetPeriod: 'p7-target-period', reason: 'p7-reason',
+    edit: (id: string) => `p7-edit-${id}`, editDialog: 'p7-edit-dialog', editCategory: 'p7-edit-category',
+    editSign: 'p7-edit-sign', editAmount: 'p7-edit-amount', editTargetPeriod: 'p7-edit-target-period',
+    editReason: 'p7-edit-reason', editSubmit: 'p7-edit-submit',
     decisionReason: 'p7-decision-reason', decisionSubmit: 'p7-decision-submit',
     approve: (id: string) => `p7-approve-${id}`, cancel: (id: string) => `p7-cancel-${id}`,
   },
@@ -146,6 +149,7 @@ export const TESTIDS = {
     groupAll: 'a10-group-all', groupAny: 'a10-group-any', removeGroup: 'a10-remove-group', conditionOption: 'a10-condition-option',
     conditionFrom: 'a10-condition-from', conditionTo: 'a10-condition-to',
     parameterRow: 'a10-row', parameterCell: 'a10-cell', parameterValue: 'a10-parameter-value', parameterField: 'a10-parameter-field',
+    parameterTable: (name: string) => `a10-parameter-table-${name.replaceAll('_', '-')}`,
     addParameterRow: 'a10-add-parameter-row', removeParameterRow: 'a10-remove-parameter-row',
     archiveDialog: 'dialog-archive-rule',
     // PD-673 R9 / §12.0b A-9/A-10 — the warning and the reason it makes mandatory.

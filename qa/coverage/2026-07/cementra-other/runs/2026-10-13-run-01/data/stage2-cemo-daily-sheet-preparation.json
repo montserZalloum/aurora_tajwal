@@ -1,0 +1,423 @@
+{
+  "database": "tajwal_qa_cemo_202607",
+  "actor": "U-121 / site supervisor / field preparer",
+  "scope": {
+    "site": "سمنترا — الأقسام الأخرى",
+    "department": "الراجحي-اقسام"
+  },
+  "outcomes": [
+    {
+      "date": "2026-07-01",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-02",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-03",
+      "result": "BLOCKED",
+      "errorName": "ProductError",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-07-03; blockers=attribution_ambiguous,out_of_roster_not_accepted."
+    },
+    {
+      "date": "2026-07-04",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-05",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-06",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-07",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-08",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-09",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-10",
+      "result": "BLOCKED",
+      "errorName": "ProductError",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-07-10; blockers=attribution_ambiguous,attribution_ambiguous."
+    },
+    {
+      "date": "2026-07-11",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-12",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-13",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-14",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-15",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-16",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-17",
+      "result": "BLOCKED",
+      "errorName": "ProductError",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-07-17; blockers=attribution_ambiguous,attribution_ambiguous."
+    },
+    {
+      "date": "2026-07-18",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-19",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-20",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-21",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-22",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-23",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-24",
+      "result": "BLOCKED",
+      "errorName": "ProductError",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-07-24; blockers=attribution_ambiguous,attribution_ambiguous."
+    },
+    {
+      "date": "2026-07-25",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-26",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-27",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-28",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-29",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-30",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-07-31",
+      "result": "BLOCKED",
+      "errorName": "ProductError",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-07-31; blockers=attribution_ambiguous,attribution_ambiguous,attribution_ambiguous."
+    }
+  ],
+  "uiPasses": 26,
+  "uiBlocked": 5,
+  "uiFailures": 0,
+  "readback": {
+    "database": "tajwal_qa_cemo_202607",
+    "count": 31,
+    "sheets": [
+      {
+        "date": "2026-07-01",
+        "id": "01M4T9Z4FM373QCK1K9SD6TJA8",
+        "status": "open",
+        "attendanceRecords": 16
+      },
+      {
+        "date": "2026-07-02",
+        "id": "01M4T9Z5XXPC3AX6P3F9XHMAQY",
+        "status": "open",
+        "attendanceRecords": 13
+      },
+      {
+        "date": "2026-07-03",
+        "id": "01M4T9HP952CZGQSS7DJ3PKJRQ",
+        "status": "open",
+        "attendanceRecords": 3
+      },
+      {
+        "date": "2026-07-04",
+        "id": "01M4TA2PBHJNQV6ZTMS73HA2NX",
+        "status": "open",
+        "attendanceRecords": 11
+      },
+      {
+        "date": "2026-07-05",
+        "id": "01M4TA2QM47VWW1MYAGPN9F8T8",
+        "status": "open",
+        "attendanceRecords": 13
+      },
+      {
+        "date": "2026-07-06",
+        "id": "01M4TA2RS105RHYBX305D22TZJ",
+        "status": "open",
+        "attendanceRecords": 13
+      },
+      {
+        "date": "2026-07-07",
+        "id": "01M4TA2T4V7G5M0VTCWC7QPQDJ",
+        "status": "open",
+        "attendanceRecords": 11
+      },
+      {
+        "date": "2026-07-08",
+        "id": "01M4TA2VD6PGTJBPBM4T9TBYRY",
+        "status": "open",
+        "attendanceRecords": 11
+      },
+      {
+        "date": "2026-07-09",
+        "id": "01M4TA2WQMQPSYFCPX34CMFF1E",
+        "status": "open",
+        "attendanceRecords": 10
+      },
+      {
+        "date": "2026-07-10",
+        "id": "01M4T9HQFM85TPP0977W5JD05F",
+        "status": "open",
+        "attendanceRecords": 2
+      },
+      {
+        "date": "2026-07-11",
+        "id": "01M4TA2ZA2TTFNWTY52HQS0D9M",
+        "status": "open",
+        "attendanceRecords": 11
+      },
+      {
+        "date": "2026-07-12",
+        "id": "01M4TA30JNSFPEZ84ZG3H4FZEA",
+        "status": "open",
+        "attendanceRecords": 10
+      },
+      {
+        "date": "2026-07-13",
+        "id": "01M4TA31V94Z4VE26JJZD5K4ZY",
+        "status": "open",
+        "attendanceRecords": 11
+      },
+      {
+        "date": "2026-07-14",
+        "id": "01M4TA334FCATP78B6W12MA6DT",
+        "status": "open",
+        "attendanceRecords": 11
+      },
+      {
+        "date": "2026-07-15",
+        "id": "01M4TA34DBM8N236JEHQJ11WJE",
+        "status": "open",
+        "attendanceRecords": 11
+      },
+      {
+        "date": "2026-07-16",
+        "id": "01M4TA35NZMA3TDDDYYXGEYX9B",
+        "status": "open",
+        "attendanceRecords": 11
+      },
+      {
+        "date": "2026-07-17",
+        "id": "01M4T9HVZC90G7BFQ72Q70Z997",
+        "status": "open",
+        "attendanceRecords": 3
+      },
+      {
+        "date": "2026-07-18",
+        "id": "01M4TA387NRT33FQJGFFYMKG47",
+        "status": "open",
+        "attendanceRecords": 10
+      },
+      {
+        "date": "2026-07-19",
+        "id": "01M4TA39G0WSCSMJ735Y94RFD6",
+        "status": "open",
+        "attendanceRecords": 11
+      },
+      {
+        "date": "2026-07-20",
+        "id": "01M4TA3ARNXMHS76RMJS62461C",
+        "status": "open",
+        "attendanceRecords": 10
+      },
+      {
+        "date": "2026-07-21",
+        "id": "01M4TA3C1AZVY78BARTJSQ57Y5",
+        "status": "open",
+        "attendanceRecords": 10
+      },
+      {
+        "date": "2026-07-22",
+        "id": "01M4TA3D834G7ZJ47VBT6WXT3M",
+        "status": "open",
+        "attendanceRecords": 10
+      },
+      {
+        "date": "2026-07-23",
+        "id": "01M4TA3EK2DGC2RQTNVEZZWF84",
+        "status": "open",
+        "attendanceRecords": 12
+      },
+      {
+        "date": "2026-07-24",
+        "id": "01M4T9HRQX6DB999J8B9T19D5Z",
+        "status": "open",
+        "attendanceRecords": 4
+      },
+      {
+        "date": "2026-07-25",
+        "id": "01M4TA3H5DM966PH8M25AGJQ0K",
+        "status": "open",
+        "attendanceRecords": 11
+      },
+      {
+        "date": "2026-07-26",
+        "id": "01M4TA3JFVRMPM33QTH8PDS17Y",
+        "status": "open",
+        "attendanceRecords": 11
+      },
+      {
+        "date": "2026-07-27",
+        "id": "01M4TA3KRQTBKS7R48260AW1XJ",
+        "status": "open",
+        "attendanceRecords": 12
+      },
+      {
+        "date": "2026-07-28",
+        "id": "01M4TA3N3V2HY0Q6MFF8EX9XYW",
+        "status": "open",
+        "attendanceRecords": 10
+      },
+      {
+        "date": "2026-07-29",
+        "id": "01M4TA3PE1YK80WZ3KTM53AZ2C",
+        "status": "open",
+        "attendanceRecords": 10
+      },
+      {
+        "date": "2026-07-30",
+        "id": "01M4TA3QQKE3RKY39VK8BG3EE5",
+        "status": "open",
+        "attendanceRecords": 11
+      },
+      {
+        "date": "2026-07-31",
+        "id": "01M4T9HSVHJ7T708DPSVHX0E2Z",
+        "status": "open",
+        "attendanceRecords": 1
+      }
+    ]
+  },
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-cemo/qa/coverage/2026-07/cementra-other/runs/2026-10-13-run-01/sql/1791884388311-stage2-cemo-t2-daily-sheet-preparation-readback.txt"
+}

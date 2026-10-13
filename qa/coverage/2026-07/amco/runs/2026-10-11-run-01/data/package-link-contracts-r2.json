@@ -1,0 +1,324 @@
+{
+  "database": "tajwal_qa_amco_202607_r2",
+  "actor": "U-133/HR",
+  "decision": "CONVENTION package linkage from 2026-07-02 because E-3 rejected original first day",
+  "package": {
+    "id": "01M4NMX3KZTQEQGM46EDGG1NB5",
+    "name": "AMCO Housekeeping July 2026 — QA billing package"
+  },
+  "operations": [
+    {
+      "alias": "A01",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 29
+    },
+    {
+      "alias": "A02",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 26
+    },
+    {
+      "alias": "A03",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 30
+    },
+    {
+      "alias": "A04",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 26
+    },
+    {
+      "alias": "A05",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 30
+    },
+    {
+      "alias": "A06",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 30
+    },
+    {
+      "alias": "A07",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 27
+    },
+    {
+      "alias": "A08",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 5
+    },
+    {
+      "alias": "A09",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 27
+    },
+    {
+      "alias": "A10",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 25
+    },
+    {
+      "alias": "A11",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 22
+    },
+    {
+      "alias": "A12",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 18
+    },
+    {
+      "alias": "A13",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 16
+    },
+    {
+      "alias": "A14",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 30
+    },
+    {
+      "alias": "A15",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 6
+    },
+    {
+      "alias": "A16",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 14
+    },
+    {
+      "alias": "A17",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 30
+    },
+    {
+      "alias": "A18",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 17
+    },
+    {
+      "alias": "A19",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 29
+    },
+    {
+      "alias": "A20",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 25
+    },
+    {
+      "alias": "A21",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 19
+    },
+    {
+      "alias": "A22",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 30
+    },
+    {
+      "alias": "A23",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 23
+    },
+    {
+      "alias": "A24",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 30
+    },
+    {
+      "alias": "A25",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 19
+    },
+    {
+      "alias": "A26",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 5
+    },
+    {
+      "alias": "A27",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 30
+    },
+    {
+      "alias": "A28",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 14
+    },
+    {
+      "alias": "A29",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 8
+    },
+    {
+      "alias": "A30",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 30
+    },
+    {
+      "alias": "A31",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 30
+    },
+    {
+      "alias": "A32",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 29
+    },
+    {
+      "alias": "A33",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 29
+    },
+    {
+      "alias": "A34",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 23
+    },
+    {
+      "alias": "A35",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 30
+    },
+    {
+      "alias": "A36",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 24
+    },
+    {
+      "alias": "A37",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 30
+    },
+    {
+      "alias": "A38",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 29
+    },
+    {
+      "alias": "A39",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 30
+    },
+    {
+      "alias": "A40",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 23
+    },
+    {
+      "alias": "A41",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 29
+    },
+    {
+      "alias": "A42",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 30
+    },
+    {
+      "alias": "A43",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 29
+    },
+    {
+      "alias": "A44",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 28
+    },
+    {
+      "alias": "A45",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 30
+    },
+    {
+      "alias": "A46",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 29
+    },
+    {
+      "alias": "A47",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 30
+    },
+    {
+      "alias": "A48",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 29
+    },
+    {
+      "alias": "A49",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 14
+    },
+    {
+      "alias": "A50",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 2
+    },
+    {
+      "alias": "A51",
+      "status": "PASS",
+      "http_status": 201,
+      "record_count": 26
+    }
+  ],
+  "readback": {
+    "package_contracts": 51,
+    "attendance_linked": 0,
+    "attendance_via_contract": 1223,
+    "attendance_unlinked_july1": 42,
+    "attendance_unlinked_july2_plus": 0
+  }
+}

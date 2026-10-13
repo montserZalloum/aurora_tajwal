@@ -1,0 +1,89 @@
+{
+  "database": "tajwal_qa_tadamon_202607_r2",
+  "actor": "U-104/payroll_accountant",
+  "site": "تضامن",
+  "department": "تضامن",
+  "department_id": "01M4QCH35EEMAPAMGME3Q74TCG",
+  "period": "2026-07",
+  "stage": "audit",
+  "action_result": {
+    "actor": "U-104/payroll_accountant",
+    "site": "تضامن",
+    "department": "تضامن",
+    "month": "2026-07",
+    "stage": "audit",
+    "id": "01M4QRMN4MYQPWMZ4RHWBJ6BRW",
+    "status": "محجوب",
+    "halts": [
+      {
+        "reason": "وعاء ضمان مفقود",
+        "rule": "BR-9d",
+        "person": "رواد بلال حسن أبو ثابت90008",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "وعاء ضمان مفقود",
+        "rule": "BR-9d",
+        "person": "سعد حمد جريذي العمامره90009",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "وعاء ضمان مفقود",
+        "rule": "BR-9d",
+        "person": "عبدالرحمن فايز الطراونة90011",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "وعاء ضمان مفقود",
+        "rule": "BR-9d",
+        "person": "فايز سلامة على الملطعه90018",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "وعاء ضمان مفقود",
+        "rule": "BR-9d",
+        "person": "كريم عبد الكريم أبو عرار90021",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "وعاء ضمان مفقود",
+        "rule": "BR-9d",
+        "person": "محمد توفيق سالم السويطي 90023",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "وعاء ضمان مفقود",
+        "rule": "BR-9d",
+        "person": "محمد سالم خليل جودالحق90024",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "وعاء ضمان مفقود",
+        "rule": "BR-9d",
+        "person": "محمد محمود احمد الشلبي 90026",
+        "queue": "بلا عنصر طابور"
+      },
+      {
+        "reason": "وعاء ضمان مفقود",
+        "rule": "BR-9d",
+        "person": "معتز محمد حسين الكوز90028",
+        "queue": "بلا عنصر طابور"
+      }
+    ],
+    "response": {
+      "run_id": "01M4QRMN4MYQPWMZ4RHWBJ6BRW",
+      "job_id": "01M4QRMN4MYQPWMZ4RHWBJ6BRW"
+    }
+  },
+  "action_error": null,
+  "persisted_runs": [
+    {
+      "id": "01M4QRMN4MYQPWMZ4RHWBJ6BRW",
+      "version_kind": "audit",
+      "sequence": 1,
+      "status": "halted",
+      "computed_at": "2026-10-12T09:55:57.675823+00:00"
+    }
+  ],
+  "close_or_payment_actions": 0
+}

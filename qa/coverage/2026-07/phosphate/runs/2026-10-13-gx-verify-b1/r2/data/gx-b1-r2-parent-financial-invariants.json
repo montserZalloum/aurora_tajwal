@@ -1,0 +1,19 @@
+{
+  "database": "tajwal_qa_gx_b1r2",
+  "comparisonSource": "gx-b1-r2-parent-closed-state.json",
+  "method": "Exact original run slip/line IDs and money values; complete old payment-instruction/file row fingerprints; all period/kind allocation duplicate aggregates.",
+  "checks": {
+    "closedJulyFinancialFingerprintsUnchanged": true,
+    "JulystillClosed": true,
+    "AugustOpen": true,
+    "NoDuplicateRunSequences": true,
+    "NoDuplicateContractSlips": true,
+    "NoDuplicateActiveDeductionOwners": true,
+    "NoDanglingAdvancePointers": true,
+    "JulynineInstructionsUnchanged": true,
+    "JulyOneGeneratedCashFileUnchanged": true,
+    "JulypreservedCoverage": true,
+    "NoPendingAdjustments": true
+  },
+  "frozenBoundaryNote": "No July reopen occurred: missing seeded reason and forbidden super-admin-only setup. No successor July settlement or payment was created."
+}

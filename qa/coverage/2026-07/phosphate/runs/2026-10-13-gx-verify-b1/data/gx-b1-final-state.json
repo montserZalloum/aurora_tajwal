@@ -1,0 +1,18 @@
+{
+  "phase": "Parent final verification after stack stop and snapshot; read-only",
+  "scope": "July lane state; allPayslipLines/allPostedAdvanceInstallments are whole-clone totals",
+  "readback": {
+    "database": "tajwal_qa_gx_b1",
+    "julyPayrollRuns": 0,
+    "julyPayslips": 0,
+    "allPayslipLines": 0,
+    "pendingAdjustmentRows": 0,
+    "julySettlements": 0,
+    "julyPaymentInstructions": 0,
+    "julyAdvanceOwnerRows": 0,
+    "allPostedAdvanceInstallments": 0,
+    "julyBillingRuns": 1,
+    "julyCompleteBillingRuns": 1,
+    "julyBillingLines": 0
+  }
+}
