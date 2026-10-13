@@ -172,3 +172,11 @@ Delta 2 metrics were read from `SMOKE-d2-out/events.jsonl`; relay model and wall
 | codes-L9 (`lanes-codes/L9-e2e`) | new; shared actions through the smoke registry | gpt-6-luna / max (orchestrator: new actions A-16/B-3/T-10/T-11 + product-vs-harness calls) | 99 min | 676 | 105 | 0 (+0) | 0 | 25 action files touched (metric reads 0: cases ran via `actions:smoke --only`) | 59 / 1 / 14 | 19 | 36 | 0 harness filed; 2 product (A-2 nameless refusal — fixed c3a740dc; A-4 all-grades clone 500 — pre-existing on main); 1 environment (full smoke needs C1 alias / `*att*` DB name) |
 
 Cmds/case 36 is high for a 19-case lane: most cases needed a NEW action first (one-time cost); the next run on these screens should reuse them. The A-7 tier locator was repaired in the shared action after repeated hangs.
+
+### gx-c1 · G-30 approval evidence reconciliation (13 Oct 2026)
+
+| Lane | Style | Model | Wall | Commands | Failed | Disposable scripts | Shared actions | Evidence | Cases | Cmds/case | Classification |
+|---|---|---|---|---:|---:|---:|---|---|---:|---:|---|
+| gx-c1 | API/SQL investigation + existing UI reads | inherited lane; no agents delegated | unavailable | 60* | 7* | 3 archived + 1 discarded setup probe | c1.readClientSheets, c1.readHistory; none changed | 1 screenshot, 5 result JSONs, no retained trace | 1 | 60* | Original discrepancy: harness chronology; no confirmed product defect. Probe harness errors corrected; optional extra-date setup refused by readiness. |
+
+*Partial relay telemetry at reporting time from `lanes-gx/c1/evidence/lane-metrics.json`; wall/model/final command totals are unavailable until the relay finishes. Its artifact/action counters report zero/unavailable because this investigation stores sanitized JSON/PNG under `evidence/`, uses local ignored probes, and runs tools through orchestration. Counts above state the actual artifacts and actions, not those missing counters. Commands/case include graph indexing, documentation, builds and specs; disposable probes bind the supplied snapshot and reuse C-1 actions for every UI read. No new reusable UI flow was needed. Full findings: `docs/handoffs/gx-c1-investigation.md` and relay `REPORT.md`.*
