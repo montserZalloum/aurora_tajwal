@@ -1,0 +1,61 @@
+alias,job_number,attendance_type,pattern,salary_C,contract_rate,rate_unit,general_D,personal_BB,bonus_BC,salary_difference_BE,current_advance_BL,old_principal_BM_plus_BQ,old_instalment_BM,remaining_old_BQ,ss_BK,ss_enrolled,registered_wage,contract_start,contract_end,hire_date,hire_date_reason
+M01,90000,يوميات,K,290,9.0000,daily JOD/day (8 hours),,,,,0,0.0000,,,,False,0.0000,2026-05-01,,2026-05-01,
+M02,90001,يوميات,K,290,9.0000,daily JOD/day (8 hours),,,,,10,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M03,90002,يوميات,K,290,9.0000,daily JOD/day (8 hours),,60,,,100,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M04,90003,شهري,M,290,290.0000,monthly JOD/month,,,,,200,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M05,90004,شهري,M,290,290.0000,monthly JOD/month,,,,,0,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-05-01,
+M06,90005,شهري,M,290,290.0000,monthly JOD/month,,,,,0,0.0000,,,0,False,0.0000,2026-05-18,,2026-05-18,
+M07,90006,يوميات,K,290,9.0000,daily JOD/day (8 hours),,,,,100,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M08,90007,يوميات,K,290,9.0000,daily JOD/day (8 hours),,,,,50,0.0000,,,,False,0.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M09,90008,شهري,M,290,290.0000,monthly JOD/month,,,,,20,0.0000,,,0,False,0.0000,2026-05-11,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M10,90009,يوميات,K,290,9.0000,daily JOD/day (8 hours),,,,,0,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-05-01,
+M11,90010,شهري,M,290,290.0000,monthly JOD/month,,,,,0,0.0000,,,0,False,0.0000,2026-05-11,,2026-05-11,
+M12,90011,شهري,M,290,290.0000,monthly JOD/month,25,,,,150,100.0000,100,,21.75,True,290.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M13,90012,شهري,M,290,290.0000,monthly JOD/month,,,,,0,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-05-01,
+M14,90013,شهري,M,290,290.0000,monthly JOD/month,,,,,100,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M15,90014,شهري,M,290,290.0000,monthly JOD/month,,,,,0,0.0000,,,0,False,0.0000,2026-05-18,,2026-05-18,
+M16,90015,شهري,M,290,290.0000,monthly JOD/month,,,,,200,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M17,90016,شهري,M,290,290.0000,monthly JOD/month,,,,,0,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-05-01,
+M18,90017,يوميات,K,290,9.0000,daily JOD/day (8 hours),,,,,0,325.0000,100,225,21.75,True,290.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M19,90018,شهري,M,290,290.0000,monthly JOD/month,,,,,0,0.0000,,,0,False,0.0000,2026-05-19,,2026-05-19,
+M20,90019,شهري,M,290,290.0000,monthly JOD/month,25,,,,0,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-05-01,
+M21,90020,يوميات,K,290,9.0000,daily JOD/day (8 hours),,,,,0,0.0000,,,,False,0.0000,2026-05-01,,2026-05-01,
+M22,90021,يوميات,K,290,9.0000,daily JOD/day (8 hours),,,,,0,0.0000,,,,False,0.0000,2026-05-01,,2026-05-01,
+M23,90022,شهري,M,290,290.0000,monthly JOD/month,,,,,0,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-05-01,
+M24,90023,شهري,M,290,290.0000,monthly JOD/month,,,,24.166666666666686,10,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M25,90024,شهري,M,290,290.0000,monthly JOD/month,25,,,,0,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-05-01,
+M26,90025,شهري,M,290,290.0000,monthly JOD/month,,,,,0,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-05-01,
+M27,90026,يوميات,K,290,9.0000,daily JOD/day (8 hours),,,,,50,0.0000,,,,False,0.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M28,90027,شهري,M,290,290.0000,monthly JOD/month,,,,,0,0.0000,,,0,False,0.0000,2026-05-18,,2026-05-18,
+M29,90028,يوميات,K,290,9.0000,daily JOD/day (8 hours),,,,,50,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M30,90029,شهري,M,290,290.0000,monthly JOD/month,,,,21.75,0,0.0000,,,0,False,0.0000,2026-05-01,,2026-05-01,
+M31,90030,شهري,M,290,290.0000,monthly JOD/month,,,,,100,0.0000,,,0,False,0.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M32,90031,شهري,M,290,290.0000,monthly JOD/month,,,,12.083333333333371,100,0.0000,,,0,False,0.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M33,90032,شهري,M,290,290.0000,monthly JOD/month,25,,,,50,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M34,90033,شهري,M,290,290.0000,monthly JOD/month,25,,,,0,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-05-01,
+M35,90034,شهري,M,290,290.0000,monthly JOD/month,,,,,150,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M36,90035,شهري,M,290,290.0000,monthly JOD/month,,,,,0,0.0000,,,0,False,0.0000,2026-05-18,,2026-05-18,
+M37,90036,يوميات,K,290,9.0000,daily JOD/day (8 hours),,,,,100,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M38,90037,شهري,M,290,290.0000,monthly JOD/month,,,,,0,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-05-01,
+M39,90038,يوميات,K,290,9.0000,daily JOD/day (8 hours),,,,9,0,0.0000,,,,False,0.0000,2026-05-01,,2026-05-01,
+M40,90039,يوميات,K,290,9.0000,daily JOD/day (8 hours),,,,,100,0.0000,,,,False,0.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M41,90040,شهري,M,290,290.0000,monthly JOD/month,,,,,0,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-05-01,
+M42,90041,شهري,M,290,290.0000,monthly JOD/month,,,,,0,0.0000,,,0,False,0.0000,2026-05-10,,2026-05-10,
+M43,90042,شهري,M,290,290.0000,monthly JOD/month,,,,,0,0.0000,,,,False,0.0000,2026-05-01,,2026-05-01,
+M44,90043,شهري,M,290,290.0000,monthly JOD/month,,,,24.16666666666663,0,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-05-01,
+M45,90044,يوميات,K,290,9.0000,daily JOD/day (8 hours),,,,,50,0.0000,,,,False,0.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M46,90045,يوميات,K,290,9.0000,daily JOD/day (8 hours),,,,21.75,0,0.0000,,,,False,0.0000,2026-05-01,,2026-05-01,
+M47,90046,شهري,M,290,290.0000,monthly JOD/month,,40,,,0,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-05-01,
+M48,90047,يوميات,K,290,9.0000,daily JOD/day (8 hours),,,,,50,0.0000,,,,False,0.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M49,90048,يوميات,K,290,9.0000,daily JOD/day (8 hours),,,,,100,0.0000,,,,False,0.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M50,90049,يوميات,K,290,9.0000,daily JOD/day (8 hours),,,,,150,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M51,90050,شهري,M,290,290.0000,monthly JOD/month,,,,11.273750000000007,0,0.0000,,,0,False,0.0000,2026-05-12,,2026-05-12,
+M52,90051,شهري,M,290,290.0000,monthly JOD/month,,,,12.083333333333371,0,0.0000,,,0,False,0.0000,2026-05-01,,2026-05-01,
+M53,90052,شهري,M,290,290.0000,monthly JOD/month,,,,,0,100.0000,100,,21.75,True,290.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M54,90053,يوميات,K,290,9.0000,daily JOD/day (8 hours),,,,,0,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-05-01,
+M55,90054,شهري,M,290,290.0000,monthly JOD/month,,,,12.083333333333371,80,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M56,90055,يوميات,K,290,9.0000,daily JOD/day (8 hours),,32,,,100,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M57,90056,شهري,M,290,290.0000,monthly JOD/month,,,,-40,0,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-05-01,
+M58,90057,يوميات,K,290,9.0000,daily JOD/day (8 hours),,,,,0,0.0000,,,,False,0.0000,2026-05-01,,2026-05-01,
+M59,90058,شهري,M,290,290.0000,monthly JOD/month,,,,,50,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)
+M60,90059,شهري,M,290,290.0000,monthly JOD/month,,,,,150,0.0000,,,21.75,True,290.0000,2026-05-01,,2026-01-01,QA placeholder — hire date is a client input (Cementra May 2026 coverage)

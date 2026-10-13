@@ -154,7 +154,8 @@ async function fillAndSave(page: ActionPage, input: RuleDraft, existingId?: stri
     else if (await field.getAttribute('type') === 'checkbox') {
       if (value === true) await field.check()
       else await field.uncheck()
-    } else await field.fill(Array.isArray(value) ? JSON.stringify(value) : String(value))
+    } else if (value === null) await field.fill('')
+    else await field.fill(Array.isArray(value) ? JSON.stringify(value) : String(value))
   }
   let pickerEvidence: RulePickerEvidence | undefined
   if (expectedGradeLabel) {

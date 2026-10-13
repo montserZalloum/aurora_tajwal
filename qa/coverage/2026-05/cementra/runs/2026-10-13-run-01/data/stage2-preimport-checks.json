@@ -1,0 +1,224 @@
+{
+  "database": "tajwal_qa_cem05_202605",
+  "actors": "U-152 / A-14 and A-18 admin read paths; U-140 / A-15 project manager; U-104 / payroll accountant P-7 read",
+  "labels": {
+    "chain": {
+      "readback": {
+        "versions": [
+          {
+            "key": "01M4TX3CPK3MXY7XMZAT622H5N",
+            "text": "سارية من 01/05/2026\nسارية حالياً"
+          }
+        ],
+        "selected": "العميل «شركة سمنترا (Cementra)»\n\nCementra Other July 2026 daily-sheet approval chain\n\nسارية من 01/05/2026\nسارية حالياً\nمشرف الموقع\nمطلوبة\nاعتماد واحد\nقيد الاعتماد: 0\nتجاوزت المهلة: 0\n\nمن مشرف الموقع: رئيس القسم\n\nرئيس القسم\nمطلوبة\nاعتماد واحد\nالمهلة 24 ساعة\nقيد الاعتماد: 0\nتجاوزت المهلة: 0\n\nمن رئيس القسم: الموارد البشرية\n\nالموارد البشرية\nمطلوبة\nاعتماد واحد\nالمهلة 24 ساعة\nقيد الاعتماد: 0\nتجاوزت المهلة: 0\n\nمن الموارد البشرية: ممثل العميل\n\nممثل العميل\nمطلوبة\nاعتماد واحد\nالمهلة 24 ساعة\nقيد الاعتماد: 0\nتجاوزت المهلة: 0\n\nمن ممثل العميل: لا توجد محطة تالية\n\nتعديل خصائص المحطات الحالية\nإنشاء إصدار جديد"
+      },
+      "editControlVisible": true,
+      "dialogVisible": true,
+      "dialogInputs": [
+        {
+          "testId": "a14-role-input",
+          "label": "دور المحطة 1",
+          "value": "مشرف الموقع"
+        },
+        {
+          "testId": "a14-mode",
+          "label": null,
+          "value": "single"
+        },
+        {
+          "testId": "a14-sla",
+          "label": null,
+          "value": ""
+        },
+        {
+          "testId": "a14-escalation-input",
+          "label": "دور تصعيد المحطة 1",
+          "value": "بلا تصعيد"
+        },
+        {
+          "testId": "a14-role-input",
+          "label": "دور المحطة 2",
+          "value": "رئيس القسم"
+        },
+        {
+          "testId": "a14-mode",
+          "label": null,
+          "value": "single"
+        },
+        {
+          "testId": "a14-sla",
+          "label": null,
+          "value": "24"
+        },
+        {
+          "testId": "a14-escalation-input",
+          "label": "دور تصعيد المحطة 2",
+          "value": "بلا تصعيد"
+        },
+        {
+          "testId": "a14-role-input",
+          "label": "دور المحطة 3",
+          "value": "الموارد البشرية"
+        },
+        {
+          "testId": "a14-mode",
+          "label": null,
+          "value": "single"
+        },
+        {
+          "testId": "a14-sla",
+          "label": null,
+          "value": "24"
+        },
+        {
+          "testId": "a14-escalation-input",
+          "label": "دور تصعيد المحطة 3",
+          "value": "بلا تصعيد"
+        },
+        {
+          "testId": "a14-role-input",
+          "label": "دور المحطة 4",
+          "value": "ممثل العميل"
+        },
+        {
+          "testId": "a14-mode",
+          "label": null,
+          "value": "single"
+        },
+        {
+          "testId": "a14-sla",
+          "label": null,
+          "value": "24"
+        },
+        {
+          "testId": "a14-escalation-input",
+          "label": "دور تصعيد المحطة 4",
+          "value": "بلا تصعيد"
+        }
+      ]
+    },
+    "device": {
+      "actor": "U-140 / project manager / A-15 owning role",
+      "readback": [
+        {
+          "state": "بلا بيانات اعتماد",
+          "device": "Cementra May 2026 Syntheticالرقم التسلسلي: CEM05-MAY-SYNTH-01 — BioTime",
+          "site": "سمنترا — الراجحي",
+          "loc": "Synthetic punch source for Cementra Other; badge identities follow the REF manifest.",
+          "enrolled": "13/10/2026",
+          "source": "الجهاز نفسه",
+          "poll": "15 د",
+          "conn": "سحب آلي—",
+          "badges": "0"
+        }
+      ],
+      "matchingRowText": "بلا بيانات اعتماد\t\nCementra May 2026 Synthetic\nالرقم التسلسلي: CEM05-MAY-SYNTH-01 — BioTime\n\tسمنترا — الراجحي\tSynthetic punch source for Cementra Other; badge identities follow the REF manifest.\t13/10/2026\tالجهاز نفسه\t15 د\t\nسحب آلي\n—\n\t0",
+      "matchingRowButtons": []
+    },
+    "representative": {
+      "text": "هوية خارجية — دورة حياة، لا تسجيل دخول عابر §3.2.9 · FR-WFL-2 ممثل العميل موظَّف لدى العميل نفسه، لذلك لا يُلغيه أي حدث موارد بشرية داخل Tajwal. كل حساب خارجي يحمل موعد إعادة تحقق (افتراضياً كل 90 يوماً)، والصمت يُعطِّل: مرور الموعد يوقف الحساب ولا يمدّده. العدّاد يُحسب على الخادم بتوقيت عمّان، وهذه الشاشة تعرضه ولا تعيد حسابه. ممثلو العميل 1 التفويضات ممثلون نشطون 1 موقوفون 0 بانتهاء المهلة أو بانتهاء عقد العميل بانتظار إعادة التحقق قريباً 0 خلال 7 أيام حسب عدّاد الخادم دعوات معلَّقة 0 لم يبدأ عدّاد إعادة التحقق بعد ممثلو العميل بحث العميل كل العملاء شركة سمنترا (Cementra) الحالة الكل مدعو نشط موقوف أُنهي دعوة ممثل جديد §3.2.9 · FR-WFL-2 الممثل الحساب الحالة الكفيل لدى العميل إعادة التحقق إجراء Cementra Other QA Client Representative شركة سمنترا (Cementra) qa-cem05-clientrep@example.test qa-cem05-clientrep نشط لم يُسمَّ كفيل بعد 11/01/2027 بعد 90 يوماً إعادة التحقق إنهاء الخدمة محسوب عن 1 ممثلاً",
+      "buttons": [
+        {
+          "testId": null,
+          "title": null,
+          "aria": null,
+          "text": "ممثلو العميل1"
+        },
+        {
+          "testId": null,
+          "title": null,
+          "aria": null,
+          "text": "التفويضات"
+        },
+        {
+          "testId": null,
+          "title": null,
+          "aria": null,
+          "text": "دعوة ممثل جديد"
+        },
+        {
+          "testId": null,
+          "title": null,
+          "aria": null,
+          "text": "إعادة التحقق"
+        },
+        {
+          "testId": null,
+          "title": null,
+          "aria": null,
+          "text": "إنهاء الخدمة"
+        }
+      ],
+      "editFields": [
+        {
+          "testId": null,
+          "label": null,
+          "value": ""
+        },
+        {
+          "testId": null,
+          "label": null,
+          "value": ""
+        },
+        {
+          "testId": null,
+          "label": null,
+          "value": "الكل"
+        }
+      ]
+    },
+    "p7BeforeImport": {
+      "actor": "U-104 / payroll accountant",
+      "text": "صفوف التسويات 0 الإجمالي المحسوب للخادم بنود موجبة 0 فروقات لصالح العامل (±) بنود سالبة 0 فروقات خصم (±) فئات المخالصة 2 A-6 · settlement-categories التسويات والفروقات المصنَّفة DS-58 كل فرق في هذا النظام مصنَّف بفئة من مرجعية A-6 ومبلغ موقَّع (± ) — لا أرقام حرة ولا فئات نصية. المعروض من نوع بند تسوية فقط. الموظف الفئة المبلغ ± الفترة المستهدفة النوع الحالة السبب إجراء لا توجد بيانات محسوب عن 0 تسوية"
+    }
+  },
+  "categoryRowsBefore": [
+    {
+      "name": "فروقات — Cementra May 2026 (+)",
+      "sign": "يُضاف",
+      "usage": "0",
+      "actions": ""
+    },
+    {
+      "name": "فروقات — Cementra May 2026 (−)",
+      "sign": "يُخصم",
+      "usage": "0",
+      "actions": ""
+    }
+  ],
+  "categoriesCreated": [],
+  "categoriesRecoveredAfterFirstAttempt": [
+    {
+      "nameAr": "فروقات — Cementra May 2026 (+)",
+      "sign": 1
+    },
+    {
+      "nameAr": "فروقات — Cementra May 2026 (−)",
+      "sign": -1
+    }
+  ],
+  "categoryReadback": [
+    {
+      "id": "01M4V2XF4BVNGTA2EYXFM72TA4",
+      "nameAr": "فروقات — Cementra May 2026 (+)",
+      "sign": 1
+    },
+    {
+      "id": "01M4V2XFYV8FPZKX9KNF17RNEK",
+      "nameAr": "فروقات — Cementra May 2026 (−)",
+      "sign": -1
+    }
+  ],
+  "p7TargetPeriodAndCategoryOffer": {
+    "actor": "U-104 / payroll accountant",
+    "text": "صفوف التسويات 0 الإجمالي المحسوب للخادم بنود موجبة 0 فروقات لصالح العامل (±) بنود سالبة 0 فروقات خصم (±) فئات المخالصة 2 A-6 · settlement-categories التسويات والفروقات المصنَّفة DS-58 كل فرق في هذا النظام مصنَّف بفئة من مرجعية A-6 ومبلغ موقَّع (± ) — لا أرقام حرة ولا فئات نصية. المعروض من نوع بند تسوية فقط. الموظف الفئة المبلغ ± الفترة المستهدفة النوع الحالة السبب إجراء لا توجد بيانات محسوب عن 0 تسوية"
+  },
+  "screenshots": [
+    "stage2-a14-cem05-chain-label-read",
+    "stage2-a15-cem05-device-label-read",
+    "stage2-a18-cem05-representative-label-read",
+    "stage2-a6-cem05-settlement-categories-before",
+    "stage2-p7-cem05-category-and-period-offer"
+  ],
+  "adjustmentStatus": "No P-7 amount was entered before the import. A-6 settlement category lookup was populated for both signs. First attempt created the rows but failed its readback using a non-existent retired_at column; retry read back and reused them. P-7 period availability was read from the owning UI."
+}

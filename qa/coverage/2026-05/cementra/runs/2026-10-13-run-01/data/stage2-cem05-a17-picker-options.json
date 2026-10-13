@@ -1,0 +1,518 @@
+{
+  "database": "tajwal_qa_cem05_202605",
+  "actor": "U-112",
+  "url": "http://localhost:4773/admin/ot-authorisations",
+  "before": {
+    "site": [
+      {
+        "value": "01M4TX2MJD269GN9CPC659WD1Y",
+        "text": "سمنترا — الراجحي"
+      }
+    ],
+    "department": [
+      {
+        "value": "01M4TX2NJE15M57C4RX7N0Z44Q",
+        "text": "الراجحي"
+      }
+    ],
+    "person": [
+      {
+        "value": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+        "text": "موظف سمنترا M01 — 90000"
+      },
+      {
+        "value": "01M4TX3KB2YMEM23J561CG7K9Y",
+        "text": "موظف سمنترا M02 — 90001"
+      },
+      {
+        "value": "01M4TX3QWWAMTM09F9W6BBRRJB",
+        "text": "موظف سمنترا M03 — 90002"
+      },
+      {
+        "value": "01M4TX3WFDJ56QPBE1329AQ365",
+        "text": "موظف سمنترا M04 — 90003"
+      },
+      {
+        "value": "01M4TX41260TJE7TZ8BWQVQRX3",
+        "text": "موظف سمنترا M05 — 90004"
+      },
+      {
+        "value": "01M4TX45M4BX26P9GZPH4A0548",
+        "text": "موظف سمنترا M06 — 90005"
+      },
+      {
+        "value": "01M4TX4A6ASRD99W3QZZM994Q1",
+        "text": "موظف سمنترا M07 — 90006"
+      },
+      {
+        "value": "01M4TX4ERGMRVCYDAQQ8VZBX15",
+        "text": "موظف سمنترا M08 — 90007"
+      },
+      {
+        "value": "01M4TX4KAJN79V9D9E6TA5Z8SV",
+        "text": "موظف سمنترا M09 — 90008"
+      },
+      {
+        "value": "01M4TX4QWWY6ZM04PW0SCWYJA3",
+        "text": "موظف سمنترا M10 — 90009"
+      },
+      {
+        "value": "01M4TX4WF4CZCF5XP7149H5NMF",
+        "text": "موظف سمنترا M11 — 90010"
+      },
+      {
+        "value": "01M4TX511S5M8H70P1GZ1W0A8T",
+        "text": "موظف سمنترا M12 — 90011"
+      },
+      {
+        "value": "01M4TX55JCYQJWDWXHTJMY53HF",
+        "text": "موظف سمنترا M13 — 90012"
+      },
+      {
+        "value": "01M4TX5A2QHDMVYS9C0YEW1ZJV",
+        "text": "موظف سمنترا M14 — 90013"
+      },
+      {
+        "value": "01M4TX5EN1TR4Y74MTK3WSD340",
+        "text": "موظف سمنترا M15 — 90014"
+      },
+      {
+        "value": "01M4TX5K89BC7F06P9RFAH9622",
+        "text": "موظف سمنترا M16 — 90015"
+      },
+      {
+        "value": "01M4TX5QPGMX94C72A40WR83B5",
+        "text": "موظف سمنترا M17 — 90016"
+      },
+      {
+        "value": "01M4TX5W9326YP21MN1P8C7T3C",
+        "text": "موظف سمنترا M18 — 90017"
+      },
+      {
+        "value": "01M4TX60SDX7APZCKKTWTB98FQ",
+        "text": "موظف سمنترا M19 — 90018"
+      },
+      {
+        "value": "01M4TX659NA4ZHCFB0XJTHK5BW",
+        "text": "موظف سمنترا M20 — 90019"
+      },
+      {
+        "value": "01M4TX69VQQTB32KB0VAW7MBD2",
+        "text": "موظف سمنترا M21 — 90020"
+      },
+      {
+        "value": "01M4TX6EERAVHD0GMZ4EM70FPH",
+        "text": "موظف سمنترا M22 — 90021"
+      },
+      {
+        "value": "01M4TX6K15ZPJNCFFYHESNXKJZ",
+        "text": "موظف سمنترا M23 — 90022"
+      },
+      {
+        "value": "01M4TX6QMFV1CEB8J209AXXJSK",
+        "text": "موظف سمنترا M24 — 90023"
+      },
+      {
+        "value": "01M4TX6W5ZB3M3GVKSAD7AQYAG",
+        "text": "موظف سمنترا M25 — 90024"
+      },
+      {
+        "value": "01M4TX70QPXM3CGMK68YJ0XMQ2",
+        "text": "موظف سمنترا M26 — 90025"
+      },
+      {
+        "value": "01M4TX75BVD0RXQ5J35DCAADT2",
+        "text": "موظف سمنترا M27 — 90026"
+      },
+      {
+        "value": "01M4TX79TMF3EHJCNXX60VHMTK",
+        "text": "موظف سمنترا M28 — 90027"
+      },
+      {
+        "value": "01M4TX7EBZB3S1CSFNBF4DNG89",
+        "text": "موظف سمنترا M29 — 90028"
+      },
+      {
+        "value": "01M4TX7JYV0GK1A2KXJ2Z6GT6H",
+        "text": "موظف سمنترا M30 — 90029"
+      },
+      {
+        "value": "01M4TX7QDR9V7WG0WPQVVH550Z",
+        "text": "موظف سمنترا M31 — 90030"
+      },
+      {
+        "value": "01M4TX7W09WRX697SDD6H90669",
+        "text": "موظف سمنترا M32 — 90031"
+      },
+      {
+        "value": "01M4TX80H8014W232NQGNQSPM9",
+        "text": "موظف سمنترا M33 — 90032"
+      },
+      {
+        "value": "01M4TX851GFHQRT7KBS0MMFKR5",
+        "text": "موظف سمنترا M34 — 90033"
+      },
+      {
+        "value": "01M4TX89MEVPXP6Y6H8PE3RDGB",
+        "text": "موظف سمنترا M35 — 90034"
+      },
+      {
+        "value": "01M4TX8E7DFXDW5PX7Q51G003N",
+        "text": "موظف سمنترا M36 — 90035"
+      },
+      {
+        "value": "01M4TX8JT9W1YWED5KJC2X3DVJ",
+        "text": "موظف سمنترا M37 — 90036"
+      },
+      {
+        "value": "01M4TX8QCXCJVC8Z90CJGWXMBV",
+        "text": "موظف سمنترا M38 — 90037"
+      },
+      {
+        "value": "01M4TX8VWYVZFZA6EBTENPS1JT",
+        "text": "موظف سمنترا M39 — 90038"
+      },
+      {
+        "value": "01M4TX90FB33PXN55HN7K65W7G",
+        "text": "موظف سمنترا M40 — 90039"
+      },
+      {
+        "value": "01M4TX951KNHXFGJH7Z2B7PF4P",
+        "text": "موظف سمنترا M41 — 90040"
+      },
+      {
+        "value": "01M4TX99K0G1WSBKJDA277KZSH",
+        "text": "موظف سمنترا M42 — 90041"
+      },
+      {
+        "value": "01M4TX9E5TA6SF1FPH8TAK1DNN",
+        "text": "موظف سمنترا M43 — 90042"
+      },
+      {
+        "value": "01M4TX9JNP271VDF38ZQ1Y80PV",
+        "text": "موظف سمنترا M44 — 90043"
+      },
+      {
+        "value": "01M4TX9Q9C65Q9A6QG0XF8XR6Q",
+        "text": "موظف سمنترا M45 — 90044"
+      },
+      {
+        "value": "01M4TX9VVWYT01609ZF338F8MC",
+        "text": "موظف سمنترا M46 — 90045"
+      },
+      {
+        "value": "01M4TXA0C5XBRMBDFDH037REDK",
+        "text": "موظف سمنترا M47 — 90046"
+      },
+      {
+        "value": "01M4TXA4YVY12QWRRR265RMHN1",
+        "text": "موظف سمنترا M48 — 90047"
+      },
+      {
+        "value": "01M4TXA9HCD8CAAQ6N0XCCCHNQ",
+        "text": "موظف سمنترا M49 — 90048"
+      },
+      {
+        "value": "01M4TXAE4BW4ZZTJ8KXBH51ANP",
+        "text": "موظف سمنترا M50 — 90049"
+      },
+      {
+        "value": "01M4TXAJQ39KW3DRMYYS3BJETK",
+        "text": "موظف سمنترا M51 — 90050"
+      },
+      {
+        "value": "01M4TXAQ9Y87BXA67HHNXNVV2A",
+        "text": "موظف سمنترا M52 — 90051"
+      },
+      {
+        "value": "01M4TXAVW79FV5EW8Z46VZ1CK2",
+        "text": "موظف سمنترا M53 — 90052"
+      },
+      {
+        "value": "01M4TXB0FWRFRSM3BYMXEW62HA",
+        "text": "موظف سمنترا M54 — 90053"
+      },
+      {
+        "value": "01M4TXB52AX9F4WGQRJMGCQG2H",
+        "text": "موظف سمنترا M55 — 90054"
+      },
+      {
+        "value": "01M4TXB9MRH859ZWHA6P90HAHD",
+        "text": "موظف سمنترا M56 — 90055"
+      },
+      {
+        "value": "01M4TXBE8116AQ91S2M4M9PM1M",
+        "text": "موظف سمنترا M57 — 90056"
+      },
+      {
+        "value": "01M4TXBJRMZ8SWPBHMMY3278GP",
+        "text": "موظف سمنترا M58 — 90057"
+      },
+      {
+        "value": "01M4TXBQBPGBHMYCVSC753K978",
+        "text": "موظف سمنترا M59 — 90058"
+      },
+      {
+        "value": "01M4TXBVW471S02B9AK26N93DD",
+        "text": "موظف سمنترا M60 — 90059"
+      }
+    ]
+  },
+  "after": {
+    "site": [
+      {
+        "value": "01M4TX2MJD269GN9CPC659WD1Y",
+        "text": "سمنترا — الراجحي"
+      }
+    ],
+    "department": [
+      {
+        "value": "01M4TX2NJE15M57C4RX7N0Z44Q",
+        "text": "الراجحي"
+      }
+    ],
+    "person": [
+      {
+        "value": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+        "text": "موظف سمنترا M01 — 90000"
+      },
+      {
+        "value": "01M4TX3KB2YMEM23J561CG7K9Y",
+        "text": "موظف سمنترا M02 — 90001"
+      },
+      {
+        "value": "01M4TX3QWWAMTM09F9W6BBRRJB",
+        "text": "موظف سمنترا M03 — 90002"
+      },
+      {
+        "value": "01M4TX3WFDJ56QPBE1329AQ365",
+        "text": "موظف سمنترا M04 — 90003"
+      },
+      {
+        "value": "01M4TX41260TJE7TZ8BWQVQRX3",
+        "text": "موظف سمنترا M05 — 90004"
+      },
+      {
+        "value": "01M4TX45M4BX26P9GZPH4A0548",
+        "text": "موظف سمنترا M06 — 90005"
+      },
+      {
+        "value": "01M4TX4A6ASRD99W3QZZM994Q1",
+        "text": "موظف سمنترا M07 — 90006"
+      },
+      {
+        "value": "01M4TX4ERGMRVCYDAQQ8VZBX15",
+        "text": "موظف سمنترا M08 — 90007"
+      },
+      {
+        "value": "01M4TX4KAJN79V9D9E6TA5Z8SV",
+        "text": "موظف سمنترا M09 — 90008"
+      },
+      {
+        "value": "01M4TX4QWWY6ZM04PW0SCWYJA3",
+        "text": "موظف سمنترا M10 — 90009"
+      },
+      {
+        "value": "01M4TX4WF4CZCF5XP7149H5NMF",
+        "text": "موظف سمنترا M11 — 90010"
+      },
+      {
+        "value": "01M4TX511S5M8H70P1GZ1W0A8T",
+        "text": "موظف سمنترا M12 — 90011"
+      },
+      {
+        "value": "01M4TX55JCYQJWDWXHTJMY53HF",
+        "text": "موظف سمنترا M13 — 90012"
+      },
+      {
+        "value": "01M4TX5A2QHDMVYS9C0YEW1ZJV",
+        "text": "موظف سمنترا M14 — 90013"
+      },
+      {
+        "value": "01M4TX5EN1TR4Y74MTK3WSD340",
+        "text": "موظف سمنترا M15 — 90014"
+      },
+      {
+        "value": "01M4TX5K89BC7F06P9RFAH9622",
+        "text": "موظف سمنترا M16 — 90015"
+      },
+      {
+        "value": "01M4TX5QPGMX94C72A40WR83B5",
+        "text": "موظف سمنترا M17 — 90016"
+      },
+      {
+        "value": "01M4TX5W9326YP21MN1P8C7T3C",
+        "text": "موظف سمنترا M18 — 90017"
+      },
+      {
+        "value": "01M4TX60SDX7APZCKKTWTB98FQ",
+        "text": "موظف سمنترا M19 — 90018"
+      },
+      {
+        "value": "01M4TX659NA4ZHCFB0XJTHK5BW",
+        "text": "موظف سمنترا M20 — 90019"
+      },
+      {
+        "value": "01M4TX69VQQTB32KB0VAW7MBD2",
+        "text": "موظف سمنترا M21 — 90020"
+      },
+      {
+        "value": "01M4TX6EERAVHD0GMZ4EM70FPH",
+        "text": "موظف سمنترا M22 — 90021"
+      },
+      {
+        "value": "01M4TX6K15ZPJNCFFYHESNXKJZ",
+        "text": "موظف سمنترا M23 — 90022"
+      },
+      {
+        "value": "01M4TX6QMFV1CEB8J209AXXJSK",
+        "text": "موظف سمنترا M24 — 90023"
+      },
+      {
+        "value": "01M4TX6W5ZB3M3GVKSAD7AQYAG",
+        "text": "موظف سمنترا M25 — 90024"
+      },
+      {
+        "value": "01M4TX70QPXM3CGMK68YJ0XMQ2",
+        "text": "موظف سمنترا M26 — 90025"
+      },
+      {
+        "value": "01M4TX75BVD0RXQ5J35DCAADT2",
+        "text": "موظف سمنترا M27 — 90026"
+      },
+      {
+        "value": "01M4TX79TMF3EHJCNXX60VHMTK",
+        "text": "موظف سمنترا M28 — 90027"
+      },
+      {
+        "value": "01M4TX7EBZB3S1CSFNBF4DNG89",
+        "text": "موظف سمنترا M29 — 90028"
+      },
+      {
+        "value": "01M4TX7JYV0GK1A2KXJ2Z6GT6H",
+        "text": "موظف سمنترا M30 — 90029"
+      },
+      {
+        "value": "01M4TX7QDR9V7WG0WPQVVH550Z",
+        "text": "موظف سمنترا M31 — 90030"
+      },
+      {
+        "value": "01M4TX7W09WRX697SDD6H90669",
+        "text": "موظف سمنترا M32 — 90031"
+      },
+      {
+        "value": "01M4TX80H8014W232NQGNQSPM9",
+        "text": "موظف سمنترا M33 — 90032"
+      },
+      {
+        "value": "01M4TX851GFHQRT7KBS0MMFKR5",
+        "text": "موظف سمنترا M34 — 90033"
+      },
+      {
+        "value": "01M4TX89MEVPXP6Y6H8PE3RDGB",
+        "text": "موظف سمنترا M35 — 90034"
+      },
+      {
+        "value": "01M4TX8E7DFXDW5PX7Q51G003N",
+        "text": "موظف سمنترا M36 — 90035"
+      },
+      {
+        "value": "01M4TX8JT9W1YWED5KJC2X3DVJ",
+        "text": "موظف سمنترا M37 — 90036"
+      },
+      {
+        "value": "01M4TX8QCXCJVC8Z90CJGWXMBV",
+        "text": "موظف سمنترا M38 — 90037"
+      },
+      {
+        "value": "01M4TX8VWYVZFZA6EBTENPS1JT",
+        "text": "موظف سمنترا M39 — 90038"
+      },
+      {
+        "value": "01M4TX90FB33PXN55HN7K65W7G",
+        "text": "موظف سمنترا M40 — 90039"
+      },
+      {
+        "value": "01M4TX951KNHXFGJH7Z2B7PF4P",
+        "text": "موظف سمنترا M41 — 90040"
+      },
+      {
+        "value": "01M4TX99K0G1WSBKJDA277KZSH",
+        "text": "موظف سمنترا M42 — 90041"
+      },
+      {
+        "value": "01M4TX9E5TA6SF1FPH8TAK1DNN",
+        "text": "موظف سمنترا M43 — 90042"
+      },
+      {
+        "value": "01M4TX9JNP271VDF38ZQ1Y80PV",
+        "text": "موظف سمنترا M44 — 90043"
+      },
+      {
+        "value": "01M4TX9Q9C65Q9A6QG0XF8XR6Q",
+        "text": "موظف سمنترا M45 — 90044"
+      },
+      {
+        "value": "01M4TX9VVWYT01609ZF338F8MC",
+        "text": "موظف سمنترا M46 — 90045"
+      },
+      {
+        "value": "01M4TXA0C5XBRMBDFDH037REDK",
+        "text": "موظف سمنترا M47 — 90046"
+      },
+      {
+        "value": "01M4TXA4YVY12QWRRR265RMHN1",
+        "text": "موظف سمنترا M48 — 90047"
+      },
+      {
+        "value": "01M4TXA9HCD8CAAQ6N0XCCCHNQ",
+        "text": "موظف سمنترا M49 — 90048"
+      },
+      {
+        "value": "01M4TXAE4BW4ZZTJ8KXBH51ANP",
+        "text": "موظف سمنترا M50 — 90049"
+      },
+      {
+        "value": "01M4TXAJQ39KW3DRMYYS3BJETK",
+        "text": "موظف سمنترا M51 — 90050"
+      },
+      {
+        "value": "01M4TXAQ9Y87BXA67HHNXNVV2A",
+        "text": "موظف سمنترا M52 — 90051"
+      },
+      {
+        "value": "01M4TXAVW79FV5EW8Z46VZ1CK2",
+        "text": "موظف سمنترا M53 — 90052"
+      },
+      {
+        "value": "01M4TXB0FWRFRSM3BYMXEW62HA",
+        "text": "موظف سمنترا M54 — 90053"
+      },
+      {
+        "value": "01M4TXB52AX9F4WGQRJMGCQG2H",
+        "text": "موظف سمنترا M55 — 90054"
+      },
+      {
+        "value": "01M4TXB9MRH859ZWHA6P90HAHD",
+        "text": "موظف سمنترا M56 — 90055"
+      },
+      {
+        "value": "01M4TXBE8116AQ91S2M4M9PM1M",
+        "text": "موظف سمنترا M57 — 90056"
+      },
+      {
+        "value": "01M4TXBJRMZ8SWPBHMMY3278GP",
+        "text": "موظف سمنترا M58 — 90057"
+      },
+      {
+        "value": "01M4TXBQBPGBHMYCVSC753K978",
+        "text": "موظف سمنترا M59 — 90058"
+      },
+      {
+        "value": "01M4TXBVW471S02B9AK26N93DD",
+        "text": "موظف سمنترا M60 — 90059"
+      }
+    ]
+  },
+  "visibleText": "تفويض عمل إضافي جديد FR-ATT-6 النطاق * شخص-يوم شخص-فترة عقد قسم حزمة عمل الموقع * سمنترا — الراجحي القسم — يُقيَّد به الاعتراف * الراجحي الموظف المفوَّض عليه * موظف سمنترا M01 — 90000 موظف سمنترا M02 — 90001 موظف سمنترا M03 — 90002 موظف سمنترا M04 — 90003 موظف سمنترا M05 — 90004 موظف سمنترا M06 — 90005 موظف سمنترا M07 — 90006 موظف سمنترا M08 — 90007 موظف سمنترا M09 — 90008 موظف سمنترا M10 — 90009 موظف سمنترا M11 — 90010 موظف سمنترا M12 — 90011 موظف سمنترا M13 — 90012 موظف سمنترا M14 — 90013 موظف سمنترا M15 — 90014 موظف سمنترا M16 — 90015 موظف سمنترا M17 — 90016 موظف سمنترا M18 — 90017 موظف سمنترا M19 — 90018 موظف سمنترا M20 — 90019 موظف سمنترا M21 — 90020 موظف سمنترا M22 — 90021 موظف سمنترا M23 — 90022 موظف سمنترا M24 — 90023 موظف سمنترا M25 — 90024 موظف سمنترا M26 — 90025 موظف سمنترا M27 — 90026 موظف سمنترا M28 — 90027 موظف سمنترا M29 — 90028 موظف سمنترا M30 — 90029 موظف سمنترا M31 — 90030 موظف سمنترا M32 — 90031 موظف سمنترا M33 — 90032 موظف سمنترا M34 — 90033 موظف سمنترا M35 — 90034 موظف سمنترا M36 — 90035 موظف سمنترا M37 — 90036 موظف سمنترا M38 — 90037 موظف سمنترا M39 — 90038 موظف سمنترا M40 — 90039 موظف سمنترا M41 — 90040 موظف سمنترا M42 — 90041 موظف سمنترا M43 — 90042 موظف سمنترا M44 — 90043 موظف سمنترا M45 — 90044 موظف سمنترا M46 — 90045 موظف سمنترا M47 — 90046 موظف سمنترا M48 — 90047 موظف سمنترا M49 — 90048 موظف سمنترا M50 — 90049 موظف سمنترا M51 — 90050 موظف سمنترا M52 — 90051 موظف سمنترا M53 — 90052 موظف سمنترا M54 — 90053 موظف سمنترا M55 — 90054 موظف سمنترا M56 — 90055 موظف سمنترا M57 — 90056 موظف سمنترا M58 — 90057 موظف سمنترا M59 — 90058 موظف سمنترا M60 — 90059 التاريخ * سقف الساعات اتركه فارغًا لتفويض مفتوح السقف — الصفر حظر وليس سقفًا السبب * تفويض العمل الإضافي وفق OT-AUTH — Cementra May 2026 coverage مقدِّم الطلب * أحمد الرياحي ريم الشوابكة سامي العبادي عبدالله الطراونة فادي النسور من طاقم العمل طلب هذه الساعات — يجب أن يختلف عن المفوِّض (أنت)؛ لا يظهر حسابك في القائمة لهذا السبب ملاحظة تُحفظ مع القيد ولا يمكن تحريرها لاحقًا المستند المساند (إلزامي — لا يُحفظ التفويض بدونه، PRD-INV-21) * لا يمكن حفظ التفويض قبل إرفاق مستند مساند. إلغاء حفظ التفويض"
+}

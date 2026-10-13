@@ -1,0 +1,17 @@
+{
+  "holiday_allowance": [
+    "holiday_allowance",
+    "public_holiday_allowance",
+    "ph_allowance"
+  ],
+  "other_deductions": [
+    "other_deduction",
+    "penalty",
+    "deduction",
+    "other_adjustment"
+  ],
+  "allowances": [
+    "allowance_general",
+    "allowance_personal"
+  ]
+}

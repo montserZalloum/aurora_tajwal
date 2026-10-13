@@ -1,0 +1,3625 @@
+{
+  "database": "tajwal_qa_cem05_202605",
+  "actor": "U-140/project_manager; T-7 item detail reader",
+  "source": "Deep-linked every 18 site-listed over_20h_span item and every 19 global over_16h_person_day item; no queue resolution was submitted.",
+  "counts": {
+    "wanted": 37,
+    "detailRead": 37,
+    "errors": 0
+  },
+  "details": [
+    {
+      "item": {
+        "id": "01M4V34X4P2D943P4824RRXQRJ",
+        "kind": "over_20h_span",
+        "alias": "M01",
+        "date": "2026-05-18",
+        "origin": "site-filtered T-7 list + read-only DB"
+      },
+      "detail": {
+        "id": "01M4V34X4P2D943P4824RRXQRJ",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_20h_span",
+        "severity": "normal",
+        "subject_ref": {
+          "punch_pair_id": "01M4V34X3CPCTQBDX59N6S2W4Q"
+        },
+        "subject": "موظف سمنترا M01 · 90000 · 18/05/2026",
+        "subject_key": "3152ba61d69bfee98984a7b377275b20",
+        "evidence": {
+          "entry_date": "2026-05-18",
+          "duration_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+        "site_name_ar": "سمنترا — الراجحي",
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+        "person_name_ar": "موظف سمنترا M01",
+        "job_no": "90000",
+        "entry_date_label": "18/05/2026",
+        "import_batch_id": "01M4V34WVCVFPXJ9Y3X9E2P2CA",
+        "detected_at": "2026-10-13T16:57:18.667Z",
+        "aged_since": "2026-10-13T16:57:18.667Z",
+        "due_at": "2026-10-15T16:57:18.667Z",
+        "age": {
+          "seconds": 951
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DK09JYEPRRXEJMVS01Q",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T16:57:18.667Z",
+        "updated_at": "2026-10-13T16:57:18.667Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "امتداد يتجاوز 20 ساعة\nموظف سمنترا M01 · 90000 · 18/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90000\nالاسم\nموظف سمنترا M01\nالموقع\nسمنترا — الراجحي\nالقسم\n—\nالتاريخ\n18/05/2026\nالعمر\n0.2\nموعد الاستحقاق\n15/10/2026 19:57\nالأدلة\nمفتاح تقني: entry_date\n2026-05-18\nمفتاح تقني: duration_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V34X4P3WSCZ5Y5PY90PQCN",
+        "kind": "over_20h_span",
+        "alias": "M01",
+        "date": "2026-05-21",
+        "origin": "site-filtered T-7 list + read-only DB"
+      },
+      "detail": {
+        "id": "01M4V34X4P3WSCZ5Y5PY90PQCN",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_20h_span",
+        "severity": "normal",
+        "subject_ref": {
+          "punch_pair_id": "01M4V34X3EJZBD3HQFFMWK3XQG"
+        },
+        "subject": "موظف سمنترا M01 · 90000 · 21/05/2026",
+        "subject_key": "2c0381865dc4ac003438bced72a69429",
+        "evidence": {
+          "entry_date": "2026-05-21",
+          "duration_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+        "site_name_ar": "سمنترا — الراجحي",
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+        "person_name_ar": "موظف سمنترا M01",
+        "job_no": "90000",
+        "entry_date_label": "21/05/2026",
+        "import_batch_id": "01M4V34WVCVFPXJ9Y3X9E2P2CA",
+        "detected_at": "2026-10-13T16:57:18.667Z",
+        "aged_since": "2026-10-13T16:57:18.667Z",
+        "due_at": "2026-10-15T16:57:18.667Z",
+        "age": {
+          "seconds": 951
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DK09JYEPRRXEJMVS01Q",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T16:57:18.667Z",
+        "updated_at": "2026-10-13T16:57:18.667Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "امتداد يتجاوز 20 ساعة\nموظف سمنترا M01 · 90000 · 21/05/2026\n\nلا توجد قاعدة\n\nالرقم الوظيفي\n90000\nالاسم\nموظف سمنترا M01\nالموقع\nسمنترا — الراجحي\nالقسم\n—\nالتاريخ\n21/05/2026\nالعمر\n0.2\nموعد الاستحقاق\n15/10/2026 19:57\nالأدلة\nمفتاح تقني: entry_date\n2026-05-21\nمفتاح تقني: duration_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V34X4PWMK8F2PHWQVSPY55",
+        "kind": "over_20h_span",
+        "alias": "M01",
+        "date": "2026-05-30",
+        "origin": "site-filtered T-7 list + read-only DB"
+      },
+      "detail": {
+        "id": "01M4V34X4PWMK8F2PHWQVSPY55",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_20h_span",
+        "severity": "normal",
+        "subject_ref": {
+          "punch_pair_id": "01M4V34X3JXPBTG6S9DQX4NRW5"
+        },
+        "subject": "موظف سمنترا M01 · 90000 · 30/05/2026",
+        "subject_key": "d009a37830cf4383bf7abbdaff89c073",
+        "evidence": {
+          "entry_date": "2026-05-30",
+          "duration_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+        "site_name_ar": "سمنترا — الراجحي",
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+        "person_name_ar": "موظف سمنترا M01",
+        "job_no": "90000",
+        "entry_date_label": "30/05/2026",
+        "import_batch_id": "01M4V34WVCVFPXJ9Y3X9E2P2CA",
+        "detected_at": "2026-10-13T16:57:18.667Z",
+        "aged_since": "2026-10-13T16:57:18.667Z",
+        "due_at": "2026-10-15T16:57:18.667Z",
+        "age": {
+          "seconds": 952
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DK09JYEPRRXEJMVS01Q",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T16:57:18.667Z",
+        "updated_at": "2026-10-13T16:57:18.667Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "امتداد يتجاوز 20 ساعة\nموظف سمنترا M01 · 90000 · 30/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90000\nالاسم\nموظف سمنترا M01\nالموقع\nسمنترا — الراجحي\nالقسم\n—\nالتاريخ\n30/05/2026\nالعمر\n0.2\nموعد الاستحقاق\n15/10/2026 19:57\nالأدلة\nمفتاح تقني: entry_date\n2026-05-30\nمفتاح تقني: duration_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V34X4PYW9PHZN7NB4GP03K",
+        "kind": "over_20h_span",
+        "alias": "M01",
+        "date": "2026-05-11",
+        "origin": "site-filtered T-7 list + read-only DB"
+      },
+      "detail": {
+        "id": "01M4V34X4PYW9PHZN7NB4GP03K",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_20h_span",
+        "severity": "normal",
+        "subject_ref": {
+          "punch_pair_id": "01M4V34X34E2M2WV3HVDSRCX7C"
+        },
+        "subject": "موظف سمنترا M01 · 90000 · 11/05/2026",
+        "subject_key": "eecaf705805c09f0cb8c8905d577bb55",
+        "evidence": {
+          "entry_date": "2026-05-11",
+          "duration_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+        "site_name_ar": "سمنترا — الراجحي",
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+        "person_name_ar": "موظف سمنترا M01",
+        "job_no": "90000",
+        "entry_date_label": "11/05/2026",
+        "import_batch_id": "01M4V34WVCVFPXJ9Y3X9E2P2CA",
+        "detected_at": "2026-10-13T16:57:18.667Z",
+        "aged_since": "2026-10-13T16:57:18.667Z",
+        "due_at": "2026-10-15T16:57:18.667Z",
+        "age": {
+          "seconds": 953
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DK09JYEPRRXEJMVS01Q",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T16:57:18.667Z",
+        "updated_at": "2026-10-13T16:57:18.667Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "امتداد يتجاوز 20 ساعة\nموظف سمنترا M01 · 90000 · 11/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90000\nالاسم\nموظف سمنترا M01\nالموقع\nسمنترا — الراجحي\nالقسم\n—\nالتاريخ\n11/05/2026\nالعمر\n0.2\nموعد الاستحقاق\n15/10/2026 19:57\nالأدلة\nمفتاح تقني: entry_date\n2026-05-11\nمفتاح تقني: duration_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3F3060NCM498N6RG7DSSZ",
+        "kind": "over_20h_span",
+        "alias": "M18",
+        "date": "2026-05-30",
+        "origin": "site-filtered T-7 list + read-only DB"
+      },
+      "detail": {
+        "id": "01M4V3F3060NCM498N6RG7DSSZ",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_20h_span",
+        "severity": "normal",
+        "subject_ref": {
+          "punch_pair_id": "01M4V3F25S7W121G602VQTEDE9"
+        },
+        "subject": "موظف سمنترا M18 · 90017 · 30/05/2026",
+        "subject_key": "c23bfe8d07dfc3f6395764ff92970df9",
+        "evidence": {
+          "entry_date": "2026-05-30",
+          "duration_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+        "site_name_ar": "سمنترا — الراجحي",
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX5W9326YP21MN1P8C7T3C",
+        "person_name_ar": "موظف سمنترا M18",
+        "job_no": "90017",
+        "entry_date_label": "30/05/2026",
+        "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+        "detected_at": "2026-10-13T17:02:51.488Z",
+        "aged_since": "2026-10-13T17:02:51.488Z",
+        "due_at": "2026-10-15T17:02:51.488Z",
+        "age": {
+          "seconds": 620
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DK09JYEPRRXEJMVS01Q",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:02:51.488Z",
+        "updated_at": "2026-10-13T17:02:51.488Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "امتداد يتجاوز 20 ساعة\nموظف سمنترا M18 · 90017 · 30/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90017\nالاسم\nموظف سمنترا M18\nالموقع\nسمنترا — الراجحي\nالقسم\n—\nالتاريخ\n30/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:02\nالأدلة\nمفتاح تقني: entry_date\n2026-05-30\nمفتاح تقني: duration_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3F3062FYJGTSJEJQEBY3M",
+        "kind": "over_20h_span",
+        "alias": "M48",
+        "date": "2026-05-30",
+        "origin": "site-filtered T-7 list + read-only DB"
+      },
+      "detail": {
+        "id": "01M4V3F3062FYJGTSJEJQEBY3M",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_20h_span",
+        "severity": "normal",
+        "subject_ref": {
+          "punch_pair_id": "01M4V3F2904CHSW558X2K9BGKA"
+        },
+        "subject": "موظف سمنترا M48 · 90047 · 30/05/2026",
+        "subject_key": "2b44117f46190716aa7d89f5104ef7c9",
+        "evidence": {
+          "entry_date": "2026-05-30",
+          "duration_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+        "site_name_ar": "سمنترا — الراجحي",
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TXA4YVY12QWRRR265RMHN1",
+        "person_name_ar": "موظف سمنترا M48",
+        "job_no": "90047",
+        "entry_date_label": "30/05/2026",
+        "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+        "detected_at": "2026-10-13T17:02:51.488Z",
+        "aged_since": "2026-10-13T17:02:51.488Z",
+        "due_at": "2026-10-15T17:02:51.488Z",
+        "age": {
+          "seconds": 621
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DK09JYEPRRXEJMVS01Q",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:02:51.488Z",
+        "updated_at": "2026-10-13T17:02:51.488Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "امتداد يتجاوز 20 ساعة\nموظف سمنترا M48 · 90047 · 30/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90047\nالاسم\nموظف سمنترا M48\nالموقع\nسمنترا — الراجحي\nالقسم\n—\nالتاريخ\n30/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:02\nالأدلة\nمفتاح تقني: entry_date\n2026-05-30\nمفتاح تقني: duration_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3F30684WP58BGPDZXBB4E",
+        "kind": "over_20h_span",
+        "alias": "M29",
+        "date": "2026-05-31",
+        "origin": "site-filtered T-7 list + read-only DB"
+      },
+      "detail": {
+        "id": "01M4V3F30684WP58BGPDZXBB4E",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_20h_span",
+        "severity": "normal",
+        "subject_ref": {
+          "punch_pair_id": "01M4V3F2HQWZ7EMH0MARCW9A6G"
+        },
+        "subject": "موظف سمنترا M29 · 90028 · 31/05/2026",
+        "subject_key": "9718c3ea6d0f89c4cc623c62d5aacd30",
+        "evidence": {
+          "entry_date": "2026-05-31",
+          "duration_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+        "site_name_ar": "سمنترا — الراجحي",
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX7EBZB3S1CSFNBF4DNG89",
+        "person_name_ar": "موظف سمنترا M29",
+        "job_no": "90028",
+        "entry_date_label": "31/05/2026",
+        "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+        "detected_at": "2026-10-13T17:02:51.488Z",
+        "aged_since": "2026-10-13T17:02:51.488Z",
+        "due_at": "2026-10-15T17:02:51.488Z",
+        "age": {
+          "seconds": 622
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DK09JYEPRRXEJMVS01Q",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:02:51.488Z",
+        "updated_at": "2026-10-13T17:02:51.488Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "امتداد يتجاوز 20 ساعة\nموظف سمنترا M29 · 90028 · 31/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90028\nالاسم\nموظف سمنترا M29\nالموقع\nسمنترا — الراجحي\nالقسم\n—\nالتاريخ\n31/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:02\nالأدلة\nمفتاح تقني: entry_date\n2026-05-31\nمفتاح تقني: duration_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3F3069DXWEVVGRPTS9H6C",
+        "kind": "over_20h_span",
+        "alias": "M53",
+        "date": "2026-05-12",
+        "origin": "site-filtered T-7 list + read-only DB"
+      },
+      "detail": {
+        "id": "01M4V3F3069DXWEVVGRPTS9H6C",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_20h_span",
+        "severity": "normal",
+        "subject_ref": {
+          "punch_pair_id": "01M4V3F2QEYB2JFJXZEDD3VP9Q"
+        },
+        "subject": "موظف سمنترا M53 · 90052 · 12/05/2026",
+        "subject_key": "65235d400c126abc96a540e1b50111a3",
+        "evidence": {
+          "entry_date": "2026-05-12",
+          "duration_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+        "site_name_ar": "سمنترا — الراجحي",
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TXAVW79FV5EW8Z46VZ1CK2",
+        "person_name_ar": "موظف سمنترا M53",
+        "job_no": "90052",
+        "entry_date_label": "12/05/2026",
+        "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+        "detected_at": "2026-10-13T17:02:51.488Z",
+        "aged_since": "2026-10-13T17:02:51.488Z",
+        "due_at": "2026-10-15T17:02:51.488Z",
+        "age": {
+          "seconds": 622
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DK09JYEPRRXEJMVS01Q",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:02:51.488Z",
+        "updated_at": "2026-10-13T17:02:51.488Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "امتداد يتجاوز 20 ساعة\nموظف سمنترا M53 · 90052 · 12/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90052\nالاسم\nموظف سمنترا M53\nالموقع\nسمنترا — الراجحي\nالقسم\n—\nالتاريخ\n12/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:02\nالأدلة\nمفتاح تقني: entry_date\n2026-05-12\nمفتاح تقني: duration_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3F306DDE2ZQWSXSPTAM0P",
+        "kind": "over_20h_span",
+        "alias": "M46",
+        "date": "2026-05-30",
+        "origin": "site-filtered T-7 list + read-only DB"
+      },
+      "detail": {
+        "id": "01M4V3F306DDE2ZQWSXSPTAM0P",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_20h_span",
+        "severity": "normal",
+        "subject_ref": {
+          "punch_pair_id": "01M4V3F28B2WHRTX4RS3CGAG22"
+        },
+        "subject": "موظف سمنترا M46 · 90045 · 30/05/2026",
+        "subject_key": "e61b17d08a086ac37a216ba11df5be34",
+        "evidence": {
+          "entry_date": "2026-05-30",
+          "duration_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+        "site_name_ar": "سمنترا — الراجحي",
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX9VVWYT01609ZF338F8MC",
+        "person_name_ar": "موظف سمنترا M46",
+        "job_no": "90045",
+        "entry_date_label": "30/05/2026",
+        "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+        "detected_at": "2026-10-13T17:02:51.488Z",
+        "aged_since": "2026-10-13T17:02:51.488Z",
+        "due_at": "2026-10-15T17:02:51.488Z",
+        "age": {
+          "seconds": 623
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DK09JYEPRRXEJMVS01Q",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:02:51.488Z",
+        "updated_at": "2026-10-13T17:02:51.488Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "امتداد يتجاوز 20 ساعة\nموظف سمنترا M46 · 90045 · 30/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90045\nالاسم\nموظف سمنترا M46\nالموقع\nسمنترا — الراجحي\nالقسم\n—\nالتاريخ\n30/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:02\nالأدلة\nمفتاح تقني: entry_date\n2026-05-30\nمفتاح تقني: duration_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3F306DQ4VT5W8B0KTCPMV",
+        "kind": "over_20h_span",
+        "alias": "M26",
+        "date": "2026-05-20",
+        "origin": "site-filtered T-7 list + read-only DB"
+      },
+      "detail": {
+        "id": "01M4V3F306DQ4VT5W8B0KTCPMV",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_20h_span",
+        "severity": "normal",
+        "subject_ref": {
+          "punch_pair_id": "01M4V3F2H2FDGSD016XE1W3F5G"
+        },
+        "subject": "موظف سمنترا M26 · 90025 · 20/05/2026",
+        "subject_key": "5cdeb40cd05c8e63b9cf7f456c83870c",
+        "evidence": {
+          "entry_date": "2026-05-20",
+          "duration_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+        "site_name_ar": "سمنترا — الراجحي",
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX70QPXM3CGMK68YJ0XMQ2",
+        "person_name_ar": "موظف سمنترا M26",
+        "job_no": "90025",
+        "entry_date_label": "20/05/2026",
+        "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+        "detected_at": "2026-10-13T17:02:51.488Z",
+        "aged_since": "2026-10-13T17:02:51.488Z",
+        "due_at": "2026-10-15T17:02:51.488Z",
+        "age": {
+          "seconds": 623
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DK09JYEPRRXEJMVS01Q",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:02:51.488Z",
+        "updated_at": "2026-10-13T17:02:51.488Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "امتداد يتجاوز 20 ساعة\nموظف سمنترا M26 · 90025 · 20/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90025\nالاسم\nموظف سمنترا M26\nالموقع\nسمنترا — الراجحي\nالقسم\n—\nالتاريخ\n20/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:02\nالأدلة\nمفتاح تقني: entry_date\n2026-05-20\nمفتاح تقني: duration_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3F306GDN1TAEF7HF85VVY",
+        "kind": "over_20h_span",
+        "alias": "M48",
+        "date": "2026-05-11",
+        "origin": "site-filtered T-7 list + read-only DB"
+      },
+      "detail": {
+        "id": "01M4V3F306GDN1TAEF7HF85VVY",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_20h_span",
+        "severity": "normal",
+        "subject_ref": {
+          "punch_pair_id": "01M4V3F28PCQ5CCE5WRB3E8S91"
+        },
+        "subject": "موظف سمنترا M48 · 90047 · 11/05/2026",
+        "subject_key": "ad330a396a1d223ba0e82249f6cc4047",
+        "evidence": {
+          "entry_date": "2026-05-11",
+          "duration_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+        "site_name_ar": "سمنترا — الراجحي",
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TXA4YVY12QWRRR265RMHN1",
+        "person_name_ar": "موظف سمنترا M48",
+        "job_no": "90047",
+        "entry_date_label": "11/05/2026",
+        "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+        "detected_at": "2026-10-13T17:02:51.488Z",
+        "aged_since": "2026-10-13T17:02:51.488Z",
+        "due_at": "2026-10-15T17:02:51.488Z",
+        "age": {
+          "seconds": 624
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DK09JYEPRRXEJMVS01Q",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:02:51.488Z",
+        "updated_at": "2026-10-13T17:02:51.488Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "امتداد يتجاوز 20 ساعة\nموظف سمنترا M48 · 90047 · 11/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90047\nالاسم\nموظف سمنترا M48\nالموقع\nسمنترا — الراجحي\nالقسم\n—\nالتاريخ\n11/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:02\nالأدلة\nمفتاح تقني: entry_date\n2026-05-11\nمفتاح تقني: duration_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3F306PB2V4M49NK6XT7MD",
+        "kind": "over_20h_span",
+        "alias": "M08",
+        "date": "2026-05-16",
+        "origin": "site-filtered T-7 list + read-only DB"
+      },
+      "detail": {
+        "id": "01M4V3F306PB2V4M49NK6XT7MD",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_20h_span",
+        "severity": "normal",
+        "subject_ref": {
+          "punch_pair_id": "01M4V3F24WPFFQAQG89Q5WPEKD"
+        },
+        "subject": "موظف سمنترا M08 · 90007 · 16/05/2026",
+        "subject_key": "7b99b3907abd5cb48b591741d6adf9bf",
+        "evidence": {
+          "entry_date": "2026-05-16",
+          "duration_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+        "site_name_ar": "سمنترا — الراجحي",
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX4ERGMRVCYDAQQ8VZBX15",
+        "person_name_ar": "موظف سمنترا M08",
+        "job_no": "90007",
+        "entry_date_label": "16/05/2026",
+        "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+        "detected_at": "2026-10-13T17:02:51.488Z",
+        "aged_since": "2026-10-13T17:02:51.488Z",
+        "due_at": "2026-10-15T17:02:51.488Z",
+        "age": {
+          "seconds": 624
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DK09JYEPRRXEJMVS01Q",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:02:51.488Z",
+        "updated_at": "2026-10-13T17:02:51.488Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "امتداد يتجاوز 20 ساعة\nموظف سمنترا M08 · 90007 · 16/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90007\nالاسم\nموظف سمنترا M08\nالموقع\nسمنترا — الراجحي\nالقسم\n—\nالتاريخ\n16/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:02\nالأدلة\nمفتاح تقني: entry_date\n2026-05-16\nمفتاح تقني: duration_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3F306RHSPA56FXA10N8K9",
+        "kind": "over_20h_span",
+        "alias": "M40",
+        "date": "2026-05-11",
+        "origin": "site-filtered T-7 list + read-only DB"
+      },
+      "detail": {
+        "id": "01M4V3F306RHSPA56FXA10N8K9",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_20h_span",
+        "severity": "normal",
+        "subject_ref": {
+          "punch_pair_id": "01M4V3F2N7E4RTEP9AMB43G1CB"
+        },
+        "subject": "موظف سمنترا M40 · 90039 · 11/05/2026",
+        "subject_key": "a959d707cb12692bc3a3f05f40abf788",
+        "evidence": {
+          "entry_date": "2026-05-11",
+          "duration_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+        "site_name_ar": "سمنترا — الراجحي",
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX90FB33PXN55HN7K65W7G",
+        "person_name_ar": "موظف سمنترا M40",
+        "job_no": "90039",
+        "entry_date_label": "11/05/2026",
+        "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+        "detected_at": "2026-10-13T17:02:51.488Z",
+        "aged_since": "2026-10-13T17:02:51.488Z",
+        "due_at": "2026-10-15T17:02:51.488Z",
+        "age": {
+          "seconds": 625
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DK09JYEPRRXEJMVS01Q",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:02:51.488Z",
+        "updated_at": "2026-10-13T17:02:51.488Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "امتداد يتجاوز 20 ساعة\nموظف سمنترا M40 · 90039 · 11/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90039\nالاسم\nموظف سمنترا M40\nالموقع\nسمنترا — الراجحي\nالقسم\n—\nالتاريخ\n11/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:02\nالأدلة\nمفتاح تقني: entry_date\n2026-05-11\nمفتاح تقني: duration_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3F306SRGG3FX152SZ8FJ1",
+        "kind": "over_20h_span",
+        "alias": "M46",
+        "date": "2026-05-10",
+        "origin": "site-filtered T-7 list + read-only DB"
+      },
+      "detail": {
+        "id": "01M4V3F306SRGG3FX152SZ8FJ1",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_20h_span",
+        "severity": "normal",
+        "subject_ref": {
+          "punch_pair_id": "01M4V3F2831GFF38162Q7GR1RN"
+        },
+        "subject": "موظف سمنترا M46 · 90045 · 10/05/2026",
+        "subject_key": "b40a92ed2ea159d726ee81a3b1723679",
+        "evidence": {
+          "entry_date": "2026-05-10",
+          "duration_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+        "site_name_ar": "سمنترا — الراجحي",
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX9VVWYT01609ZF338F8MC",
+        "person_name_ar": "موظف سمنترا M46",
+        "job_no": "90045",
+        "entry_date_label": "10/05/2026",
+        "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+        "detected_at": "2026-10-13T17:02:51.488Z",
+        "aged_since": "2026-10-13T17:02:51.488Z",
+        "due_at": "2026-10-15T17:02:51.488Z",
+        "age": {
+          "seconds": 626
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DK09JYEPRRXEJMVS01Q",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:02:51.488Z",
+        "updated_at": "2026-10-13T17:02:51.488Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "امتداد يتجاوز 20 ساعة\nموظف سمنترا M46 · 90045 · 10/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90045\nالاسم\nموظف سمنترا M46\nالموقع\nسمنترا — الراجحي\nالقسم\n—\nالتاريخ\n10/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:02\nالأدلة\nمفتاح تقني: entry_date\n2026-05-10\nمفتاح تقني: duration_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3F306TAYMZVMM334PZXDH",
+        "kind": "over_20h_span",
+        "alias": "M40",
+        "date": "2026-05-18",
+        "origin": "site-filtered T-7 list + read-only DB"
+      },
+      "detail": {
+        "id": "01M4V3F306TAYMZVMM334PZXDH",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_20h_span",
+        "severity": "normal",
+        "subject_ref": {
+          "punch_pair_id": "01M4V3F2NA66AX44F02A46BJ1N"
+        },
+        "subject": "موظف سمنترا M40 · 90039 · 18/05/2026",
+        "subject_key": "ee328e70ef845d95bba71d12fffb8193",
+        "evidence": {
+          "entry_date": "2026-05-18",
+          "duration_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+        "site_name_ar": "سمنترا — الراجحي",
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX90FB33PXN55HN7K65W7G",
+        "person_name_ar": "موظف سمنترا M40",
+        "job_no": "90039",
+        "entry_date_label": "18/05/2026",
+        "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+        "detected_at": "2026-10-13T17:02:51.488Z",
+        "aged_since": "2026-10-13T17:02:51.488Z",
+        "due_at": "2026-10-15T17:02:51.488Z",
+        "age": {
+          "seconds": 626
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DK09JYEPRRXEJMVS01Q",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:02:51.488Z",
+        "updated_at": "2026-10-13T17:02:51.488Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "امتداد يتجاوز 20 ساعة\nموظف سمنترا M40 · 90039 · 18/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90039\nالاسم\nموظف سمنترا M40\nالموقع\nسمنترا — الراجحي\nالقسم\n—\nالتاريخ\n18/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:02\nالأدلة\nمفتاح تقني: entry_date\n2026-05-18\nمفتاح تقني: duration_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3F306THX9WHHF7KBWB0KH",
+        "kind": "over_20h_span",
+        "alias": "M18",
+        "date": "2026-05-10",
+        "origin": "site-filtered T-7 list + read-only DB"
+      },
+      "detail": {
+        "id": "01M4V3F306THX9WHHF7KBWB0KH",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_20h_span",
+        "severity": "normal",
+        "subject_ref": {
+          "punch_pair_id": "01M4V3F25HCFPKER6ERRP6VMTC"
+        },
+        "subject": "موظف سمنترا M18 · 90017 · 10/05/2026",
+        "subject_key": "f59396e70f996764d126286c7e1ce608",
+        "evidence": {
+          "entry_date": "2026-05-10",
+          "duration_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+        "site_name_ar": "سمنترا — الراجحي",
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX5W9326YP21MN1P8C7T3C",
+        "person_name_ar": "موظف سمنترا M18",
+        "job_no": "90017",
+        "entry_date_label": "10/05/2026",
+        "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+        "detected_at": "2026-10-13T17:02:51.488Z",
+        "aged_since": "2026-10-13T17:02:51.488Z",
+        "due_at": "2026-10-15T17:02:51.488Z",
+        "age": {
+          "seconds": 627
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DK09JYEPRRXEJMVS01Q",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:02:51.488Z",
+        "updated_at": "2026-10-13T17:02:51.488Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "امتداد يتجاوز 20 ساعة\nموظف سمنترا M18 · 90017 · 10/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90017\nالاسم\nموظف سمنترا M18\nالموقع\nسمنترا — الراجحي\nالقسم\n—\nالتاريخ\n10/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:02\nالأدلة\nمفتاح تقني: entry_date\n2026-05-10\nمفتاح تقني: duration_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3F306ZDGYEQ6K6CQYRB2R",
+        "kind": "over_20h_span",
+        "alias": "M14",
+        "date": "2026-05-19",
+        "origin": "site-filtered T-7 list + read-only DB"
+      },
+      "detail": {
+        "id": "01M4V3F306ZDGYEQ6K6CQYRB2R",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_20h_span",
+        "severity": "normal",
+        "subject_ref": {
+          "punch_pair_id": "01M4V3F2EE7DSKBD76R58DD1WK"
+        },
+        "subject": "موظف سمنترا M14 · 90013 · 19/05/2026",
+        "subject_key": "df5c41c18120f6e330d3a194225fc0e9",
+        "evidence": {
+          "entry_date": "2026-05-19",
+          "duration_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+        "site_name_ar": "سمنترا — الراجحي",
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX5A2QHDMVYS9C0YEW1ZJV",
+        "person_name_ar": "موظف سمنترا M14",
+        "job_no": "90013",
+        "entry_date_label": "19/05/2026",
+        "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+        "detected_at": "2026-10-13T17:02:51.488Z",
+        "aged_since": "2026-10-13T17:02:51.488Z",
+        "due_at": "2026-10-15T17:02:51.488Z",
+        "age": {
+          "seconds": 628
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DK09JYEPRRXEJMVS01Q",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:02:51.488Z",
+        "updated_at": "2026-10-13T17:02:51.488Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "امتداد يتجاوز 20 ساعة\nموظف سمنترا M14 · 90013 · 19/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90013\nالاسم\nموظف سمنترا M14\nالموقع\nسمنترا — الراجحي\nالقسم\n—\nالتاريخ\n19/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:02\nالأدلة\nمفتاح تقني: entry_date\n2026-05-19\nمفتاح تقني: duration_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3F306ZNVD5MRT3J2DZ6X7",
+        "kind": "over_20h_span",
+        "alias": "M26",
+        "date": "2026-05-12",
+        "origin": "site-filtered T-7 list + read-only DB"
+      },
+      "detail": {
+        "id": "01M4V3F306ZNVD5MRT3J2DZ6X7",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_20h_span",
+        "severity": "normal",
+        "subject_ref": {
+          "punch_pair_id": "01M4V3F2GXH7AJJNFCXBVZKJSD"
+        },
+        "subject": "موظف سمنترا M26 · 90025 · 12/05/2026",
+        "subject_key": "9a4e8b85537e2057063f87971047186e",
+        "evidence": {
+          "entry_date": "2026-05-12",
+          "duration_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+        "site_name_ar": "سمنترا — الراجحي",
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX70QPXM3CGMK68YJ0XMQ2",
+        "person_name_ar": "موظف سمنترا M26",
+        "job_no": "90025",
+        "entry_date_label": "12/05/2026",
+        "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+        "detected_at": "2026-10-13T17:02:51.488Z",
+        "aged_since": "2026-10-13T17:02:51.488Z",
+        "due_at": "2026-10-15T17:02:51.488Z",
+        "age": {
+          "seconds": 628
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DK09JYEPRRXEJMVS01Q",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:02:51.488Z",
+        "updated_at": "2026-10-13T17:02:51.488Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "امتداد يتجاوز 20 ساعة\nموظف سمنترا M26 · 90025 · 12/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90025\nالاسم\nموظف سمنترا M26\nالموقع\nسمنترا — الراجحي\nالقسم\n—\nالتاريخ\n12/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:02\nالأدلة\nمفتاح تقني: entry_date\n2026-05-12\nمفتاح تقني: duration_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V34YD4V1FBHKSGD5AZGC17",
+        "kind": "over_16h_person_day",
+        "alias": "M01",
+        "date": "2026-05-11",
+        "origin": "T-7 rail count + read-only DB global item; site_id is null"
+      },
+      "detail": {
+        "id": "01M4V34YD4V1FBHKSGD5AZGC17",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_16h_person_day",
+        "severity": "normal",
+        "subject_ref": {
+          "person_id": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+          "entry_date": "2026-05-11"
+        },
+        "subject": "موظف سمنترا M01 · 90000 · 11/05/2026",
+        "subject_key": "fde760b6af076b067daa493c619e66e0",
+        "evidence": {
+          "contributions": [
+            {
+              "in_at": "2026-05-11T05:00:00.000Z",
+              "out_at": "2026-05-12T05:00:00.000Z",
+              "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+              "payable_seconds": 86400,
+              "attendance_record_id": "01M4V34XK1YKW587189C4V5JZ8",
+              "employment_contract_id": "01M4TYDH4F8Q21FYSYHX67VE5W"
+            }
+          ],
+          "threshold_seconds": 57600,
+          "total_payable_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": null,
+        "site_name_ar": null,
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+        "person_name_ar": "موظف سمنترا M01",
+        "job_no": "90000",
+        "entry_date_label": "11/05/2026",
+        "import_batch_id": null,
+        "detected_at": "2026-10-13T16:57:20.028Z",
+        "aged_since": "2026-10-13T16:57:20.028Z",
+        "due_at": "2026-10-15T16:57:20.028Z",
+        "age": {
+          "seconds": 960
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DGFF7KEB1T769TF0SM5",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T16:57:20.028Z",
+        "updated_at": "2026-10-13T16:57:20.028Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "يوم شخص يتجاوز 16 ساعة\nموظف سمنترا M01 · 90000 · 11/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90000\nالاسم\nموظف سمنترا M01\nالموقع\n—\nالقسم\n—\nالتاريخ\n11/05/2026\nالعمر\n0.2\nموعد الاستحقاق\n15/10/2026 19:57\nالأدلة\nمفتاح تقني: contributions\n[{\"in_at\":\"2026-05-11T05:00:00.000Z\",\"out_at\":\"2026-05-12T05:00:00.000Z\",\"site_id\":\"01M4TX2MJD269GN9CPC659WD1Y\",\"payable_seconds\":86400,\"attendance_record_id\":\"01M4V34XK1YKW587189C4V5JZ8\",\"employment_contract_id\":\"01M4TYDH4F8Q21FYSYHX67VE5W\"}]\nمفتاح تقني: threshold_seconds\n57600\nمفتاح تقني: total_payable_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V34YE5GWMFAV4W9ESBGVEE",
+        "kind": "over_16h_person_day",
+        "alias": "M01",
+        "date": "2026-05-18",
+        "origin": "T-7 rail count + read-only DB global item; site_id is null"
+      },
+      "detail": {
+        "id": "01M4V34YE5GWMFAV4W9ESBGVEE",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_16h_person_day",
+        "severity": "normal",
+        "subject_ref": {
+          "person_id": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+          "entry_date": "2026-05-18"
+        },
+        "subject": "موظف سمنترا M01 · 90000 · 18/05/2026",
+        "subject_key": "98217170ab93ba337e8136852b310d8c",
+        "evidence": {
+          "contributions": [
+            {
+              "in_at": "2026-05-18T05:00:00.000Z",
+              "out_at": "2026-05-19T05:00:00.000Z",
+              "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+              "payable_seconds": 86400,
+              "attendance_record_id": "01M4V34XY65D5ZY0A4MPE17RCQ",
+              "employment_contract_id": "01M4TYDH4F8Q21FYSYHX67VE5W"
+            }
+          ],
+          "threshold_seconds": 57600,
+          "total_payable_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": null,
+        "site_name_ar": null,
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+        "person_name_ar": "موظف سمنترا M01",
+        "job_no": "90000",
+        "entry_date_label": "18/05/2026",
+        "import_batch_id": null,
+        "detected_at": "2026-10-13T16:57:20.062Z",
+        "aged_since": "2026-10-13T16:57:20.062Z",
+        "due_at": "2026-10-15T16:57:20.062Z",
+        "age": {
+          "seconds": 961
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DGFF7KEB1T769TF0SM5",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T16:57:20.062Z",
+        "updated_at": "2026-10-13T16:57:20.062Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "يوم شخص يتجاوز 16 ساعة\nموظف سمنترا M01 · 90000 · 18/05/2026\n\nلا توجد قاعدة\n\nالرقم الوظيفي\n90000\nالاسم\nموظف سمنترا M01\nالموقع\n—\nالقسم\n—\nالتاريخ\n18/05/2026\nالعمر\n0.2\nموعد الاستحقاق\n15/10/2026 19:57\nالأدلة\nمفتاح تقني: contributions\n[{\"in_at\":\"2026-05-18T05:00:00.000Z\",\"out_at\":\"2026-05-19T05:00:00.000Z\",\"site_id\":\"01M4TX2MJD269GN9CPC659WD1Y\",\"payable_seconds\":86400,\"attendance_record_id\":\"01M4V34XY65D5ZY0A4MPE17RCQ\",\"employment_contract_id\":\"01M4TYDH4F8Q21FYSYHX67VE5W\"}]\nمفتاح تقني: threshold_seconds\n57600\nمفتاح تقني: total_payable_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V34YEDG58EDM2ABEHXDRBH",
+        "kind": "over_16h_person_day",
+        "alias": "M01",
+        "date": "2026-05-19",
+        "origin": "T-7 rail count + read-only DB global item; site_id is null"
+      },
+      "detail": {
+        "id": "01M4V34YEDG58EDM2ABEHXDRBH",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_16h_person_day",
+        "severity": "normal",
+        "subject_ref": {
+          "person_id": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+          "entry_date": "2026-05-19"
+        },
+        "subject": "موظف سمنترا M01 · 90000 · 19/05/2026",
+        "subject_key": "a0bd77c8ea03038349c2bff88371a9c5",
+        "evidence": {
+          "contributions": [
+            {
+              "in_at": "2026-05-19T05:00:00.000Z",
+              "out_at": "2026-05-19T23:00:00.000Z",
+              "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+              "payable_seconds": 64800,
+              "attendance_record_id": "01M4V34XZVJE3TKBQ18ZK9JK0A",
+              "employment_contract_id": "01M4TYDH4F8Q21FYSYHX67VE5W"
+            }
+          ],
+          "threshold_seconds": 57600,
+          "total_payable_seconds": 64800
+        },
+        "candidates": null,
+        "site_id": null,
+        "site_name_ar": null,
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+        "person_name_ar": "موظف سمنترا M01",
+        "job_no": "90000",
+        "entry_date_label": "19/05/2026",
+        "import_batch_id": null,
+        "detected_at": "2026-10-13T16:57:20.074Z",
+        "aged_since": "2026-10-13T16:57:20.074Z",
+        "due_at": "2026-10-15T16:57:20.074Z",
+        "age": {
+          "seconds": 962
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DGFF7KEB1T769TF0SM5",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T16:57:20.074Z",
+        "updated_at": "2026-10-13T16:57:20.074Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "يوم شخص يتجاوز 16 ساعة\nموظف سمنترا M01 · 90000 · 19/05/2026\n\nلا توجد قاعدة\n\nالرقم الوظيفي\n90000\nالاسم\nموظف سمنترا M01\nالموقع\n—\nالقسم\n—\nالتاريخ\n19/05/2026\nالعمر\n0.2\nموعد الاستحقاق\n15/10/2026 19:57\nالأدلة\nمفتاح تقني: contributions\n[{\"in_at\":\"2026-05-19T05:00:00.000Z\",\"out_at\":\"2026-05-19T23:00:00.000Z\",\"site_id\":\"01M4TX2MJD269GN9CPC659WD1Y\",\"payable_seconds\":64800,\"attendance_record_id\":\"01M4V34XZVJE3TKBQ18ZK9JK0A\",\"employment_contract_id\":\"01M4TYDH4F8Q21FYSYHX67VE5W\"}]\nمفتاح تقني: threshold_seconds\n57600\nمفتاح تقني: total_payable_seconds\n64800\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V34YEV8PWK4Y34XJRG47YJ",
+        "kind": "over_16h_person_day",
+        "alias": "M01",
+        "date": "2026-05-21",
+        "origin": "T-7 rail count + read-only DB global item; site_id is null"
+      },
+      "detail": {
+        "id": "01M4V34YEV8PWK4Y34XJRG47YJ",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_16h_person_day",
+        "severity": "normal",
+        "subject_ref": {
+          "person_id": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+          "entry_date": "2026-05-21"
+        },
+        "subject": "موظف سمنترا M01 · 90000 · 21/05/2026",
+        "subject_key": "136cacfc34edf54eb6dd00a1700450fa",
+        "evidence": {
+          "contributions": [
+            {
+              "in_at": "2026-05-21T05:00:00.000Z",
+              "out_at": "2026-05-22T05:00:00.000Z",
+              "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+              "payable_seconds": 86400,
+              "attendance_record_id": "01M4V34Y2JDN6AJ4XJ33E9NS3H",
+              "employment_contract_id": "01M4TYDH4F8Q21FYSYHX67VE5W"
+            }
+          ],
+          "threshold_seconds": 57600,
+          "total_payable_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": null,
+        "site_name_ar": null,
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+        "person_name_ar": "موظف سمنترا M01",
+        "job_no": "90000",
+        "entry_date_label": "21/05/2026",
+        "import_batch_id": null,
+        "detected_at": "2026-10-13T16:57:20.085Z",
+        "aged_since": "2026-10-13T16:57:20.085Z",
+        "due_at": "2026-10-15T16:57:20.085Z",
+        "age": {
+          "seconds": 962
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DGFF7KEB1T769TF0SM5",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T16:57:20.085Z",
+        "updated_at": "2026-10-13T16:57:20.085Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "يوم شخص يتجاوز 16 ساعة\nموظف سمنترا M01 · 90000 · 21/05/2026\n\nلا توجد قاعدة\n\nالرقم الوظيفي\n90000\nالاسم\nموظف سمنترا M01\nالموقع\n—\nالقسم\n—\nالتاريخ\n21/05/2026\nالعمر\n0.2\nموعد الاستحقاق\n15/10/2026 19:57\nالأدلة\nمفتاح تقني: contributions\n[{\"in_at\":\"2026-05-21T05:00:00.000Z\",\"out_at\":\"2026-05-22T05:00:00.000Z\",\"site_id\":\"01M4TX2MJD269GN9CPC659WD1Y\",\"payable_seconds\":86400,\"attendance_record_id\":\"01M4V34Y2JDN6AJ4XJ33E9NS3H\",\"employment_contract_id\":\"01M4TYDH4F8Q21FYSYHX67VE5W\"}]\nمفتاح تقني: threshold_seconds\n57600\nمفتاح تقني: total_payable_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3FJRB6Q6W3K7TQYVSQBXP",
+        "kind": "over_16h_person_day",
+        "alias": "M18",
+        "date": "2026-05-10",
+        "origin": "T-7 rail count + read-only DB global item; site_id is null"
+      },
+      "detail": {
+        "id": "01M4V3FJRB6Q6W3K7TQYVSQBXP",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_16h_person_day",
+        "severity": "normal",
+        "subject_ref": {
+          "person_id": "01M4TX5W9326YP21MN1P8C7T3C",
+          "entry_date": "2026-05-10"
+        },
+        "subject": "موظف سمنترا M18 · 90017 · 10/05/2026",
+        "subject_key": "363cf5bf6705c4d119157f772df7153f",
+        "evidence": {
+          "contributions": [
+            {
+              "in_at": "2026-05-10T05:00:00.000Z",
+              "out_at": "2026-05-11T05:00:00.000Z",
+              "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+              "payable_seconds": 86400,
+              "attendance_record_id": "01M4V3F4WPE819FJ47FFYNDE09",
+              "employment_contract_id": "01M4TYE59MTBWBAJABCEM6YCR8"
+            }
+          ],
+          "threshold_seconds": 57600,
+          "total_payable_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": null,
+        "site_name_ar": null,
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX5W9326YP21MN1P8C7T3C",
+        "person_name_ar": "موظف سمنترا M18",
+        "job_no": "90017",
+        "entry_date_label": "10/05/2026",
+        "import_batch_id": null,
+        "detected_at": "2026-10-13T17:03:08.547Z",
+        "aged_since": "2026-10-13T17:03:08.547Z",
+        "due_at": "2026-10-15T17:03:08.547Z",
+        "age": {
+          "seconds": 614
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DGFF7KEB1T769TF0SM5",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:03:08.547Z",
+        "updated_at": "2026-10-13T17:03:08.547Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "يوم شخص يتجاوز 16 ساعة\nموظف سمنترا M18 · 90017 · 10/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90017\nالاسم\nموظف سمنترا M18\nالموقع\n—\nالقسم\n—\nالتاريخ\n10/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:03\nالأدلة\nمفتاح تقني: contributions\n[{\"in_at\":\"2026-05-10T05:00:00.000Z\",\"out_at\":\"2026-05-11T05:00:00.000Z\",\"site_id\":\"01M4TX2MJD269GN9CPC659WD1Y\",\"payable_seconds\":86400,\"attendance_record_id\":\"01M4V3F4WPE819FJ47FFYNDE09\",\"employment_contract_id\":\"01M4TYE59MTBWBAJABCEM6YCR8\"}]\nمفتاح تقني: threshold_seconds\n57600\nمفتاح تقني: total_payable_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3FJRZKYA7ZQN0M3FNFCMA",
+        "kind": "over_16h_person_day",
+        "alias": "M08",
+        "date": "2026-05-16",
+        "origin": "T-7 rail count + read-only DB global item; site_id is null"
+      },
+      "detail": {
+        "id": "01M4V3FJRZKYA7ZQN0M3FNFCMA",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_16h_person_day",
+        "severity": "normal",
+        "subject_ref": {
+          "person_id": "01M4TX4ERGMRVCYDAQQ8VZBX15",
+          "entry_date": "2026-05-16"
+        },
+        "subject": "موظف سمنترا M08 · 90007 · 16/05/2026",
+        "subject_key": "05b2cea3562a26ef26bee160fd67094d",
+        "evidence": {
+          "contributions": [
+            {
+              "in_at": "2026-05-16T05:00:00.000Z",
+              "out_at": "2026-05-17T05:00:00.000Z",
+              "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+              "payable_seconds": 86400,
+              "attendance_record_id": "01M4V3F3R6T15JQAP76W2QX8CK",
+              "employment_contract_id": "01M4TYDSCY9DMCHWM43P4V3SX4"
+            }
+          ],
+          "threshold_seconds": 57600,
+          "total_payable_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": null,
+        "site_name_ar": null,
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX4ERGMRVCYDAQQ8VZBX15",
+        "person_name_ar": "موظف سمنترا M08",
+        "job_no": "90007",
+        "entry_date_label": "16/05/2026",
+        "import_batch_id": null,
+        "detected_at": "2026-10-13T17:03:08.572Z",
+        "aged_since": "2026-10-13T17:03:08.572Z",
+        "due_at": "2026-10-15T17:03:08.572Z",
+        "age": {
+          "seconds": 615
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DGFF7KEB1T769TF0SM5",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:03:08.572Z",
+        "updated_at": "2026-10-13T17:03:08.572Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "يوم شخص يتجاوز 16 ساعة\nموظف سمنترا M08 · 90007 · 16/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90007\nالاسم\nموظف سمنترا M08\nالموقع\n—\nالقسم\n—\nالتاريخ\n16/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:03\nالأدلة\nمفتاح تقني: contributions\n[{\"in_at\":\"2026-05-16T05:00:00.000Z\",\"out_at\":\"2026-05-17T05:00:00.000Z\",\"site_id\":\"01M4TX2MJD269GN9CPC659WD1Y\",\"payable_seconds\":86400,\"attendance_record_id\":\"01M4V3F3R6T15JQAP76W2QX8CK\",\"employment_contract_id\":\"01M4TYDSCY9DMCHWM43P4V3SX4\"}]\nمفتاح تقني: threshold_seconds\n57600\nمفتاح تقني: total_payable_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3FJWV9GG5EMYZYGY36TMX",
+        "kind": "over_16h_person_day",
+        "alias": "M46",
+        "date": "2026-05-10",
+        "origin": "T-7 rail count + read-only DB global item; site_id is null"
+      },
+      "detail": {
+        "id": "01M4V3FJWV9GG5EMYZYGY36TMX",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_16h_person_day",
+        "severity": "normal",
+        "subject_ref": {
+          "person_id": "01M4TX9VVWYT01609ZF338F8MC",
+          "entry_date": "2026-05-10"
+        },
+        "subject": "موظف سمنترا M46 · 90045 · 10/05/2026",
+        "subject_key": "3b99dc28bb3c54f6b6e8868519ef8762",
+        "evidence": {
+          "contributions": [
+            {
+              "in_at": "2026-05-10T05:00:00.000Z",
+              "out_at": "2026-05-11T05:00:00.000Z",
+              "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+              "payable_seconds": 86400,
+              "attendance_record_id": "01M4V3F4YQDA95HQCWG953F750",
+              "employment_contract_id": "01M4TYF55PSW6WYXWYV5AA74FT"
+            }
+          ],
+          "threshold_seconds": 57600,
+          "total_payable_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": null,
+        "site_name_ar": null,
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX9VVWYT01609ZF338F8MC",
+        "person_name_ar": "موظف سمنترا M46",
+        "job_no": "90045",
+        "entry_date_label": "10/05/2026",
+        "import_batch_id": null,
+        "detected_at": "2026-10-13T17:03:08.691Z",
+        "aged_since": "2026-10-13T17:03:08.691Z",
+        "due_at": "2026-10-15T17:03:08.691Z",
+        "age": {
+          "seconds": 616
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DGFF7KEB1T769TF0SM5",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:03:08.691Z",
+        "updated_at": "2026-10-13T17:03:08.691Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "يوم شخص يتجاوز 16 ساعة\nموظف سمنترا M46 · 90045 · 10/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90045\nالاسم\nموظف سمنترا M46\nالموقع\n—\nالقسم\n—\nالتاريخ\n10/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:03\nالأدلة\nمفتاح تقني: contributions\n[{\"in_at\":\"2026-05-10T05:00:00.000Z\",\"out_at\":\"2026-05-11T05:00:00.000Z\",\"site_id\":\"01M4TX2MJD269GN9CPC659WD1Y\",\"payable_seconds\":86400,\"attendance_record_id\":\"01M4V3F4YQDA95HQCWG953F750\",\"employment_contract_id\":\"01M4TYF55PSW6WYXWYV5AA74FT\"}]\nمفتاح تقني: threshold_seconds\n57600\nمفتاح تقني: total_payable_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3FJX1VHTXF087W5Z7B5HT",
+        "kind": "over_16h_person_day",
+        "alias": "M48",
+        "date": "2026-05-11",
+        "origin": "T-7 rail count + read-only DB global item; site_id is null"
+      },
+      "detail": {
+        "id": "01M4V3FJX1VHTXF087W5Z7B5HT",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_16h_person_day",
+        "severity": "normal",
+        "subject_ref": {
+          "person_id": "01M4TXA4YVY12QWRRR265RMHN1",
+          "entry_date": "2026-05-11"
+        },
+        "subject": "موظف سمنترا M48 · 90047 · 11/05/2026",
+        "subject_key": "b1941527aa8d0cf0acabc1779afc9836",
+        "evidence": {
+          "contributions": [
+            {
+              "in_at": "2026-05-11T05:00:00.000Z",
+              "out_at": "2026-05-12T05:00:00.000Z",
+              "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+              "payable_seconds": 86400,
+              "attendance_record_id": "01M4V3F4QZSXC53Z9M4R3QZEB6",
+              "employment_contract_id": "01M4TYF76A4SKPYD567J7CBWEE"
+            }
+          ],
+          "threshold_seconds": 57600,
+          "total_payable_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": null,
+        "site_name_ar": null,
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TXA4YVY12QWRRR265RMHN1",
+        "person_name_ar": "موظف سمنترا M48",
+        "job_no": "90047",
+        "entry_date_label": "11/05/2026",
+        "import_batch_id": null,
+        "detected_at": "2026-10-13T17:03:08.695Z",
+        "aged_since": "2026-10-13T17:03:08.695Z",
+        "due_at": "2026-10-15T17:03:08.695Z",
+        "age": {
+          "seconds": 616
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DGFF7KEB1T769TF0SM5",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:03:08.695Z",
+        "updated_at": "2026-10-13T17:03:08.695Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "يوم شخص يتجاوز 16 ساعة\nموظف سمنترا M48 · 90047 · 11/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90047\nالاسم\nموظف سمنترا M48\nالموقع\n—\nالقسم\n—\nالتاريخ\n11/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:03\nالأدلة\nمفتاح تقني: contributions\n[{\"in_at\":\"2026-05-11T05:00:00.000Z\",\"out_at\":\"2026-05-12T05:00:00.000Z\",\"site_id\":\"01M4TX2MJD269GN9CPC659WD1Y\",\"payable_seconds\":86400,\"attendance_record_id\":\"01M4V3F4QZSXC53Z9M4R3QZEB6\",\"employment_contract_id\":\"01M4TYF76A4SKPYD567J7CBWEE\"}]\nمفتاح تقني: threshold_seconds\n57600\nمفتاح تقني: total_payable_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3FJY2FRXPFN3NARNZ9M5G",
+        "kind": "over_16h_person_day",
+        "alias": "M46",
+        "date": "2026-05-16",
+        "origin": "T-7 rail count + read-only DB global item; site_id is null"
+      },
+      "detail": {
+        "id": "01M4V3FJY2FRXPFN3NARNZ9M5G",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_16h_person_day",
+        "severity": "normal",
+        "subject_ref": {
+          "person_id": "01M4TX9VVWYT01609ZF338F8MC",
+          "entry_date": "2026-05-16"
+        },
+        "subject": "موظف سمنترا M46 · 90045 · 16/05/2026",
+        "subject_key": "d3f8c32e29a257d5620e26c59f9191eb",
+        "evidence": {
+          "contributions": [
+            {
+              "in_at": "2026-05-16T05:00:00.000Z",
+              "out_at": "2026-05-17T01:00:00.000Z",
+              "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+              "payable_seconds": 72000,
+              "attendance_record_id": "01M4V3F592V6XJZS4FQAYZV4KQ",
+              "employment_contract_id": "01M4TYF55PSW6WYXWYV5AA74FT"
+            }
+          ],
+          "threshold_seconds": 57600,
+          "total_payable_seconds": 72000
+        },
+        "candidates": null,
+        "site_id": null,
+        "site_name_ar": null,
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX9VVWYT01609ZF338F8MC",
+        "person_name_ar": "موظف سمنترا M46",
+        "job_no": "90045",
+        "entry_date_label": "16/05/2026",
+        "import_batch_id": null,
+        "detected_at": "2026-10-13T17:03:08.731Z",
+        "aged_since": "2026-10-13T17:03:08.731Z",
+        "due_at": "2026-10-15T17:03:08.731Z",
+        "age": {
+          "seconds": 617
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DGFF7KEB1T769TF0SM5",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:03:08.731Z",
+        "updated_at": "2026-10-13T17:03:08.731Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "يوم شخص يتجاوز 16 ساعة\nموظف سمنترا M46 · 90045 · 16/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90045\nالاسم\nموظف سمنترا M46\nالموقع\n—\nالقسم\n—\nالتاريخ\n16/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:03\nالأدلة\nمفتاح تقني: contributions\n[{\"in_at\":\"2026-05-16T05:00:00.000Z\",\"out_at\":\"2026-05-17T01:00:00.000Z\",\"site_id\":\"01M4TX2MJD269GN9CPC659WD1Y\",\"payable_seconds\":72000,\"attendance_record_id\":\"01M4V3F592V6XJZS4FQAYZV4KQ\",\"employment_contract_id\":\"01M4TYF55PSW6WYXWYV5AA74FT\"}]\nمفتاح تقني: threshold_seconds\n57600\nمفتاح تقني: total_payable_seconds\n72000\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3FJY54QSHJ4M6P5W66XZ3",
+        "kind": "over_16h_person_day",
+        "alias": "M49",
+        "date": "2026-05-17",
+        "origin": "T-7 rail count + read-only DB global item; site_id is null"
+      },
+      "detail": {
+        "id": "01M4V3FJY54QSHJ4M6P5W66XZ3",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_16h_person_day",
+        "severity": "normal",
+        "subject_ref": {
+          "person_id": "01M4TXA9HCD8CAAQ6N0XCCCHNQ",
+          "entry_date": "2026-05-17"
+        },
+        "subject": "موظف سمنترا M49 · 90048 · 17/05/2026",
+        "subject_key": "d1b9eedc68687cdfde7e6e5565c528fb",
+        "evidence": {
+          "contributions": [
+            {
+              "in_at": "2026-05-17T05:00:00.000Z",
+              "out_at": "2026-05-18T01:00:00.000Z",
+              "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+              "payable_seconds": 72000,
+              "attendance_record_id": "01M4V3F3T7VZVPB910Z3006QCN",
+              "employment_contract_id": "01M4TYF86K0HGMXCAFHDDTYCY0"
+            }
+          ],
+          "threshold_seconds": 57600,
+          "total_payable_seconds": 72000
+        },
+        "candidates": null,
+        "site_id": null,
+        "site_name_ar": null,
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TXA9HCD8CAAQ6N0XCCCHNQ",
+        "person_name_ar": "موظف سمنترا M49",
+        "job_no": "90048",
+        "entry_date_label": "17/05/2026",
+        "import_batch_id": null,
+        "detected_at": "2026-10-13T17:03:08.737Z",
+        "aged_since": "2026-10-13T17:03:08.737Z",
+        "due_at": "2026-10-15T17:03:08.737Z",
+        "age": {
+          "seconds": 617
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DGFF7KEB1T769TF0SM5",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:03:08.737Z",
+        "updated_at": "2026-10-13T17:03:08.737Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "يوم شخص يتجاوز 16 ساعة\nموظف سمنترا M49 · 90048 · 17/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90048\nالاسم\nموظف سمنترا M49\nالموقع\n—\nالقسم\n—\nالتاريخ\n17/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:03\nالأدلة\nمفتاح تقني: contributions\n[{\"in_at\":\"2026-05-17T05:00:00.000Z\",\"out_at\":\"2026-05-18T01:00:00.000Z\",\"site_id\":\"01M4TX2MJD269GN9CPC659WD1Y\",\"payable_seconds\":72000,\"attendance_record_id\":\"01M4V3F3T7VZVPB910Z3006QCN\",\"employment_contract_id\":\"01M4TYF86K0HGMXCAFHDDTYCY0\"}]\nمفتاح تقني: threshold_seconds\n57600\nمفتاح تقني: total_payable_seconds\n72000\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3FK6N5E531E3ZX2SJ3SP1",
+        "kind": "over_16h_person_day",
+        "alias": "M14",
+        "date": "2026-05-17",
+        "origin": "T-7 rail count + read-only DB global item; site_id is null"
+      },
+      "detail": {
+        "id": "01M4V3FK6N5E531E3ZX2SJ3SP1",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_16h_person_day",
+        "severity": "normal",
+        "subject_ref": {
+          "person_id": "01M4TX5A2QHDMVYS9C0YEW1ZJV",
+          "entry_date": "2026-05-17"
+        },
+        "subject": "موظف سمنترا M14 · 90013 · 17/05/2026",
+        "subject_key": "6533673644fb95dfb157424d8fbef7f6",
+        "evidence": {
+          "contributions": [
+            {
+              "in_at": "2026-05-17T05:00:00.000Z",
+              "out_at": "2026-05-18T01:00:00.000Z",
+              "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+              "payable_seconds": 72000,
+              "attendance_record_id": "01M4V3F7ZY5649VAS9QQ7J7XBK",
+              "employment_contract_id": "01M4TYE0FF7T3SXY20WQVGGHP9"
+            }
+          ],
+          "threshold_seconds": 57600,
+          "total_payable_seconds": 72000
+        },
+        "candidates": null,
+        "site_id": null,
+        "site_name_ar": null,
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX5A2QHDMVYS9C0YEW1ZJV",
+        "person_name_ar": "موظف سمنترا M14",
+        "job_no": "90013",
+        "entry_date_label": "17/05/2026",
+        "import_batch_id": null,
+        "detected_at": "2026-10-13T17:03:09.006Z",
+        "aged_since": "2026-10-13T17:03:09.006Z",
+        "due_at": "2026-10-15T17:03:09.006Z",
+        "age": {
+          "seconds": 618
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DGFF7KEB1T769TF0SM5",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:03:09.006Z",
+        "updated_at": "2026-10-13T17:03:09.006Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "يوم شخص يتجاوز 16 ساعة\nموظف سمنترا M14 · 90013 · 17/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90013\nالاسم\nموظف سمنترا M14\nالموقع\n—\nالقسم\n—\nالتاريخ\n17/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:03\nالأدلة\nمفتاح تقني: contributions\n[{\"in_at\":\"2026-05-17T05:00:00.000Z\",\"out_at\":\"2026-05-18T01:00:00.000Z\",\"site_id\":\"01M4TX2MJD269GN9CPC659WD1Y\",\"payable_seconds\":72000,\"attendance_record_id\":\"01M4V3F7ZY5649VAS9QQ7J7XBK\",\"employment_contract_id\":\"01M4TYE0FF7T3SXY20WQVGGHP9\"}]\nمفتاح تقني: threshold_seconds\n57600\nمفتاح تقني: total_payable_seconds\n72000\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3FK72P9B0SPMZKGBXS7KA",
+        "kind": "over_16h_person_day",
+        "alias": "M14",
+        "date": "2026-05-19",
+        "origin": "T-7 rail count + read-only DB global item; site_id is null"
+      },
+      "detail": {
+        "id": "01M4V3FK72P9B0SPMZKGBXS7KA",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_16h_person_day",
+        "severity": "normal",
+        "subject_ref": {
+          "person_id": "01M4TX5A2QHDMVYS9C0YEW1ZJV",
+          "entry_date": "2026-05-19"
+        },
+        "subject": "موظف سمنترا M14 · 90013 · 19/05/2026",
+        "subject_key": "179f38b094edd38d8ad82c2958329f9e",
+        "evidence": {
+          "contributions": [
+            {
+              "in_at": "2026-05-19T05:00:00.000Z",
+              "out_at": "2026-05-20T05:00:00.000Z",
+              "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+              "payable_seconds": 86400,
+              "attendance_record_id": "01M4V3F828VVJ6E7PNTEEK6GBX",
+              "employment_contract_id": "01M4TYE0FF7T3SXY20WQVGGHP9"
+            }
+          ],
+          "threshold_seconds": 57600,
+          "total_payable_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": null,
+        "site_name_ar": null,
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX5A2QHDMVYS9C0YEW1ZJV",
+        "person_name_ar": "موظف سمنترا M14",
+        "job_no": "90013",
+        "entry_date_label": "19/05/2026",
+        "import_batch_id": null,
+        "detected_at": "2026-10-13T17:03:09.019Z",
+        "aged_since": "2026-10-13T17:03:09.019Z",
+        "due_at": "2026-10-15T17:03:09.019Z",
+        "age": {
+          "seconds": 618
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DGFF7KEB1T769TF0SM5",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:03:09.019Z",
+        "updated_at": "2026-10-13T17:03:09.019Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "يوم شخص يتجاوز 16 ساعة\nموظف سمنترا M14 · 90013 · 19/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90013\nالاسم\nموظف سمنترا M14\nالموقع\n—\nالقسم\n—\nالتاريخ\n19/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:03\nالأدلة\nمفتاح تقني: contributions\n[{\"in_at\":\"2026-05-19T05:00:00.000Z\",\"out_at\":\"2026-05-20T05:00:00.000Z\",\"site_id\":\"01M4TX2MJD269GN9CPC659WD1Y\",\"payable_seconds\":86400,\"attendance_record_id\":\"01M4V3F828VVJ6E7PNTEEK6GBX\",\"employment_contract_id\":\"01M4TYE0FF7T3SXY20WQVGGHP9\"}]\nمفتاح تقني: threshold_seconds\n57600\nمفتاح تقني: total_payable_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3FKD7P5W7FTRDAFBS3ZKC",
+        "kind": "over_16h_person_day",
+        "alias": "M26",
+        "date": "2026-05-12",
+        "origin": "T-7 rail count + read-only DB global item; site_id is null"
+      },
+      "detail": {
+        "id": "01M4V3FKD7P5W7FTRDAFBS3ZKC",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_16h_person_day",
+        "severity": "normal",
+        "subject_ref": {
+          "person_id": "01M4TX70QPXM3CGMK68YJ0XMQ2",
+          "entry_date": "2026-05-12"
+        },
+        "subject": "موظف سمنترا M26 · 90025 · 12/05/2026",
+        "subject_key": "d6da03dbd53e3ba1998ac3ef6f2e13e5",
+        "evidence": {
+          "contributions": [
+            {
+              "in_at": "2026-05-12T05:00:00.000Z",
+              "out_at": "2026-05-13T05:00:00.000Z",
+              "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+              "payable_seconds": 86400,
+              "attendance_record_id": "01M4V3F8V8Q8M497AVVYN1STDC",
+              "employment_contract_id": "01M4TYEESSHHC3A8CNVK3FPAZP"
+            }
+          ],
+          "threshold_seconds": 57600,
+          "total_payable_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": null,
+        "site_name_ar": null,
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX70QPXM3CGMK68YJ0XMQ2",
+        "person_name_ar": "موظف سمنترا M26",
+        "job_no": "90025",
+        "entry_date_label": "12/05/2026",
+        "import_batch_id": null,
+        "detected_at": "2026-10-13T17:03:09.212Z",
+        "aged_since": "2026-10-13T17:03:09.212Z",
+        "due_at": "2026-10-15T17:03:09.212Z",
+        "age": {
+          "seconds": 619
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DGFF7KEB1T769TF0SM5",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:03:09.212Z",
+        "updated_at": "2026-10-13T17:03:09.212Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "يوم شخص يتجاوز 16 ساعة\nموظف سمنترا M26 · 90025 · 12/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90025\nالاسم\nموظف سمنترا M26\nالموقع\n—\nالقسم\n—\nالتاريخ\n12/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:03\nالأدلة\nمفتاح تقني: contributions\n[{\"in_at\":\"2026-05-12T05:00:00.000Z\",\"out_at\":\"2026-05-13T05:00:00.000Z\",\"site_id\":\"01M4TX2MJD269GN9CPC659WD1Y\",\"payable_seconds\":86400,\"attendance_record_id\":\"01M4V3F8V8Q8M497AVVYN1STDC\",\"employment_contract_id\":\"01M4TYEESSHHC3A8CNVK3FPAZP\"}]\nمفتاح تقني: threshold_seconds\n57600\nمفتاح تقني: total_payable_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3FKEJKFH2NCG08JV0FESD",
+        "kind": "over_16h_person_day",
+        "alias": "M26",
+        "date": "2026-05-20",
+        "origin": "T-7 rail count + read-only DB global item; site_id is null"
+      },
+      "detail": {
+        "id": "01M4V3FKEJKFH2NCG08JV0FESD",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_16h_person_day",
+        "severity": "normal",
+        "subject_ref": {
+          "person_id": "01M4TX70QPXM3CGMK68YJ0XMQ2",
+          "entry_date": "2026-05-20"
+        },
+        "subject": "موظف سمنترا M26 · 90025 · 20/05/2026",
+        "subject_key": "21997ee1a278c97f250d80fed96f4ea7",
+        "evidence": {
+          "contributions": [
+            {
+              "in_at": "2026-05-20T05:00:00.000Z",
+              "out_at": "2026-05-21T05:00:00.000Z",
+              "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+              "payable_seconds": 86400,
+              "attendance_record_id": "01M4V3F95ZNZ9PFCCSVF0CAGKX",
+              "employment_contract_id": "01M4TYEESSHHC3A8CNVK3FPAZP"
+            }
+          ],
+          "threshold_seconds": 57600,
+          "total_payable_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": null,
+        "site_name_ar": null,
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX70QPXM3CGMK68YJ0XMQ2",
+        "person_name_ar": "موظف سمنترا M26",
+        "job_no": "90025",
+        "entry_date_label": "20/05/2026",
+        "import_batch_id": null,
+        "detected_at": "2026-10-13T17:03:09.258Z",
+        "aged_since": "2026-10-13T17:03:09.258Z",
+        "due_at": "2026-10-15T17:03:09.258Z",
+        "age": {
+          "seconds": 619
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DGFF7KEB1T769TF0SM5",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:03:09.258Z",
+        "updated_at": "2026-10-13T17:03:09.258Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "يوم شخص يتجاوز 16 ساعة\nموظف سمنترا M26 · 90025 · 20/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90025\nالاسم\nموظف سمنترا M26\nالموقع\n—\nالقسم\n—\nالتاريخ\n20/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:03\nالأدلة\nمفتاح تقني: contributions\n[{\"in_at\":\"2026-05-20T05:00:00.000Z\",\"out_at\":\"2026-05-21T05:00:00.000Z\",\"site_id\":\"01M4TX2MJD269GN9CPC659WD1Y\",\"payable_seconds\":86400,\"attendance_record_id\":\"01M4V3F95ZNZ9PFCCSVF0CAGKX\",\"employment_contract_id\":\"01M4TYEESSHHC3A8CNVK3FPAZP\"}]\nمفتاح تقني: threshold_seconds\n57600\nمفتاح تقني: total_payable_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3FKFSV59JG9YJAVN32Z4H",
+        "kind": "over_16h_person_day",
+        "alias": "M29",
+        "date": "2026-05-31",
+        "origin": "T-7 rail count + read-only DB global item; site_id is null"
+      },
+      "detail": {
+        "id": "01M4V3FKFSV59JG9YJAVN32Z4H",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_16h_person_day",
+        "severity": "normal",
+        "subject_ref": {
+          "person_id": "01M4TX7EBZB3S1CSFNBF4DNG89",
+          "entry_date": "2026-05-31"
+        },
+        "subject": "موظف سمنترا M29 · 90028 · 31/05/2026",
+        "subject_key": "371642882f6fd571d4d6c89177567211",
+        "evidence": {
+          "contributions": [
+            {
+              "in_at": "2026-05-31T05:00:00.000Z",
+              "out_at": "2026-06-01T05:00:00.000Z",
+              "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+              "payable_seconds": 86400,
+              "attendance_record_id": "01M4V3FATVSCVWKVD5H6MSNZNW",
+              "employment_contract_id": "01M4TYEJ6CJFW5R1R96J1CX5JK"
+            }
+          ],
+          "threshold_seconds": 57600,
+          "total_payable_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": null,
+        "site_name_ar": null,
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX7EBZB3S1CSFNBF4DNG89",
+        "person_name_ar": "موظف سمنترا M29",
+        "job_no": "90028",
+        "entry_date_label": "31/05/2026",
+        "import_batch_id": null,
+        "detected_at": "2026-10-13T17:03:09.299Z",
+        "aged_since": "2026-10-13T17:03:09.299Z",
+        "due_at": "2026-10-15T17:03:09.299Z",
+        "age": {
+          "seconds": 620
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DGFF7KEB1T769TF0SM5",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:03:09.299Z",
+        "updated_at": "2026-10-13T17:03:09.299Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "يوم شخص يتجاوز 16 ساعة\nموظف سمنترا M29 · 90028 · 31/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90028\nالاسم\nموظف سمنترا M29\nالموقع\n—\nالقسم\n—\nالتاريخ\n31/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:03\nالأدلة\nمفتاح تقني: contributions\n[{\"in_at\":\"2026-05-31T05:00:00.000Z\",\"out_at\":\"2026-06-01T05:00:00.000Z\",\"site_id\":\"01M4TX2MJD269GN9CPC659WD1Y\",\"payable_seconds\":86400,\"attendance_record_id\":\"01M4V3FATVSCVWKVD5H6MSNZNW\",\"employment_contract_id\":\"01M4TYEJ6CJFW5R1R96J1CX5JK\"}]\nمفتاح تقني: threshold_seconds\n57600\nمفتاح تقني: total_payable_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3FKM4Y3X2MC4AYECCBQCH",
+        "kind": "over_16h_person_day",
+        "alias": "M40",
+        "date": "2026-05-11",
+        "origin": "T-7 rail count + read-only DB global item; site_id is null"
+      },
+      "detail": {
+        "id": "01M4V3FKM4Y3X2MC4AYECCBQCH",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_16h_person_day",
+        "severity": "normal",
+        "subject_ref": {
+          "person_id": "01M4TX90FB33PXN55HN7K65W7G",
+          "entry_date": "2026-05-11"
+        },
+        "subject": "موظف سمنترا M40 · 90039 · 11/05/2026",
+        "subject_key": "df695bbf738c140ba2ca45c547fdbc0c",
+        "evidence": {
+          "contributions": [
+            {
+              "in_at": "2026-05-11T05:00:00.000Z",
+              "out_at": "2026-05-12T05:00:00.000Z",
+              "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+              "payable_seconds": 86400,
+              "attendance_record_id": "01M4V3F68DMXWSGYHHKTKZR8FT",
+              "employment_contract_id": "01M4TYEYJGKGNH97KTJZFDYRJ7"
+            }
+          ],
+          "threshold_seconds": 57600,
+          "total_payable_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": null,
+        "site_name_ar": null,
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX90FB33PXN55HN7K65W7G",
+        "person_name_ar": "موظف سمنترا M40",
+        "job_no": "90039",
+        "entry_date_label": "11/05/2026",
+        "import_batch_id": null,
+        "detected_at": "2026-10-13T17:03:09.440Z",
+        "aged_since": "2026-10-13T17:03:09.440Z",
+        "due_at": "2026-10-15T17:03:09.440Z",
+        "age": {
+          "seconds": 621
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DGFF7KEB1T769TF0SM5",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:03:09.440Z",
+        "updated_at": "2026-10-13T17:03:09.440Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "يوم شخص يتجاوز 16 ساعة\nموظف سمنترا M40 · 90039 · 11/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90039\nالاسم\nموظف سمنترا M40\nالموقع\n—\nالقسم\n—\nالتاريخ\n11/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:03\nالأدلة\nمفتاح تقني: contributions\n[{\"in_at\":\"2026-05-11T05:00:00.000Z\",\"out_at\":\"2026-05-12T05:00:00.000Z\",\"site_id\":\"01M4TX2MJD269GN9CPC659WD1Y\",\"payable_seconds\":86400,\"attendance_record_id\":\"01M4V3F68DMXWSGYHHKTKZR8FT\",\"employment_contract_id\":\"01M4TYEYJGKGNH97KTJZFDYRJ7\"}]\nمفتاح تقني: threshold_seconds\n57600\nمفتاح تقني: total_payable_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3FKNETASJ7HB8QWJARKBN",
+        "kind": "over_16h_person_day",
+        "alias": "M40",
+        "date": "2026-05-18",
+        "origin": "T-7 rail count + read-only DB global item; site_id is null"
+      },
+      "detail": {
+        "id": "01M4V3FKNETASJ7HB8QWJARKBN",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_16h_person_day",
+        "severity": "normal",
+        "subject_ref": {
+          "person_id": "01M4TX90FB33PXN55HN7K65W7G",
+          "entry_date": "2026-05-18"
+        },
+        "subject": "موظف سمنترا M40 · 90039 · 18/05/2026",
+        "subject_key": "403da85367359d4e5df1940bf65ab1d3",
+        "evidence": {
+          "contributions": [
+            {
+              "in_at": "2026-05-18T05:00:00.000Z",
+              "out_at": "2026-05-19T05:00:00.000Z",
+              "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+              "payable_seconds": 86400,
+              "attendance_record_id": "01M4V3F6MZX43FS672RYFEKE5K",
+              "employment_contract_id": "01M4TYEYJGKGNH97KTJZFDYRJ7"
+            }
+          ],
+          "threshold_seconds": 57600,
+          "total_payable_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": null,
+        "site_name_ar": null,
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TX90FB33PXN55HN7K65W7G",
+        "person_name_ar": "موظف سمنترا M40",
+        "job_no": "90039",
+        "entry_date_label": "18/05/2026",
+        "import_batch_id": null,
+        "detected_at": "2026-10-13T17:03:09.476Z",
+        "aged_since": "2026-10-13T17:03:09.476Z",
+        "due_at": "2026-10-15T17:03:09.476Z",
+        "age": {
+          "seconds": 621
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DGFF7KEB1T769TF0SM5",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:03:09.476Z",
+        "updated_at": "2026-10-13T17:03:09.476Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "يوم شخص يتجاوز 16 ساعة\nموظف سمنترا M40 · 90039 · 18/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90039\nالاسم\nموظف سمنترا M40\nالموقع\n—\nالقسم\n—\nالتاريخ\n18/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:03\nالأدلة\nمفتاح تقني: contributions\n[{\"in_at\":\"2026-05-18T05:00:00.000Z\",\"out_at\":\"2026-05-19T05:00:00.000Z\",\"site_id\":\"01M4TX2MJD269GN9CPC659WD1Y\",\"payable_seconds\":86400,\"attendance_record_id\":\"01M4V3F6MZX43FS672RYFEKE5K\",\"employment_contract_id\":\"01M4TYEYJGKGNH97KTJZFDYRJ7\"}]\nمفتاح تقني: threshold_seconds\n57600\nمفتاح تقني: total_payable_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3FKR8NX49N1K0CZPQ00RB",
+        "kind": "over_16h_person_day",
+        "alias": "M53",
+        "date": "2026-05-12",
+        "origin": "T-7 rail count + read-only DB global item; site_id is null"
+      },
+      "detail": {
+        "id": "01M4V3FKR8NX49N1K0CZPQ00RB",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_16h_person_day",
+        "severity": "normal",
+        "subject_ref": {
+          "person_id": "01M4TXAVW79FV5EW8Z46VZ1CK2",
+          "entry_date": "2026-05-12"
+        },
+        "subject": "موظف سمنترا M53 · 90052 · 12/05/2026",
+        "subject_key": "dbb9a31da0fc0a24a61e80e41ac7f72d",
+        "evidence": {
+          "contributions": [
+            {
+              "in_at": "2026-05-12T05:00:00.000Z",
+              "out_at": "2026-05-13T05:00:00.000Z",
+              "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+              "payable_seconds": 86400,
+              "attendance_record_id": "01M4V3FD5WENMBNRMEF4FGN1J4",
+              "employment_contract_id": "01M4TYFC98Y378RT7BF601CFK7"
+            }
+          ],
+          "threshold_seconds": 57600,
+          "total_payable_seconds": 86400
+        },
+        "candidates": null,
+        "site_id": null,
+        "site_name_ar": null,
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TXAVW79FV5EW8Z46VZ1CK2",
+        "person_name_ar": "موظف سمنترا M53",
+        "job_no": "90052",
+        "entry_date_label": "12/05/2026",
+        "import_batch_id": null,
+        "detected_at": "2026-10-13T17:03:09.572Z",
+        "aged_since": "2026-10-13T17:03:09.572Z",
+        "due_at": "2026-10-15T17:03:09.572Z",
+        "age": {
+          "seconds": 622
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DGFF7KEB1T769TF0SM5",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:03:09.572Z",
+        "updated_at": "2026-10-13T17:03:09.572Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "يوم شخص يتجاوز 16 ساعة\nموظف سمنترا M53 · 90052 · 12/05/2026\n\nلا توجد قاعدة\n\nالرقم الوظيفي\n90052\nالاسم\nموظف سمنترا M53\nالموقع\n—\nالقسم\n—\nالتاريخ\n12/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:03\nالأدلة\nمفتاح تقني: contributions\n[{\"in_at\":\"2026-05-12T05:00:00.000Z\",\"out_at\":\"2026-05-13T05:00:00.000Z\",\"site_id\":\"01M4TX2MJD269GN9CPC659WD1Y\",\"payable_seconds\":86400,\"attendance_record_id\":\"01M4V3FD5WENMBNRMEF4FGN1J4\",\"employment_contract_id\":\"01M4TYFC98Y378RT7BF601CFK7\"}]\nمفتاح تقني: threshold_seconds\n57600\nمفتاح تقني: total_payable_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    },
+    {
+      "item": {
+        "id": "01M4V3FKS3R6KYPDZX31QNQCZ4",
+        "kind": "over_16h_person_day",
+        "alias": "M55",
+        "date": "2026-05-16",
+        "origin": "T-7 rail count + read-only DB global item; site_id is null"
+      },
+      "detail": {
+        "id": "01M4V3FKS3R6KYPDZX31QNQCZ4",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "over_16h_person_day",
+        "severity": "normal",
+        "subject_ref": {
+          "person_id": "01M4TXB52AX9F4WGQRJMGCQG2H",
+          "entry_date": "2026-05-16"
+        },
+        "subject": "موظف سمنترا M55 · 90054 · 16/05/2026",
+        "subject_key": "1904b8d7d9c9d5eecec5cbbb51116817",
+        "evidence": {
+          "contributions": [
+            {
+              "in_at": "2026-05-16T05:00:00.000Z",
+              "out_at": "2026-05-17T01:00:00.000Z",
+              "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+              "payable_seconds": 72000,
+              "attendance_record_id": "01M4V3F7KK1B26T3QXPERMHDF6",
+              "employment_contract_id": "01M4TYFE9SRJ9SWT48S1H10X0N"
+            }
+          ],
+          "threshold_seconds": 57600,
+          "total_payable_seconds": 72000
+        },
+        "candidates": null,
+        "site_id": null,
+        "site_name_ar": null,
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M4TXB52AX9F4WGQRJMGCQG2H",
+        "person_name_ar": "موظف سمنترا M55",
+        "job_no": "90054",
+        "entry_date_label": "16/05/2026",
+        "import_batch_id": null,
+        "detected_at": "2026-10-13T17:03:09.593Z",
+        "aged_since": "2026-10-13T17:03:09.593Z",
+        "due_at": "2026-10-15T17:03:09.593Z",
+        "age": {
+          "seconds": 622
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4V05DGFF7KEB1T769TF0SM5",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-13T17:03:09.593Z",
+        "updated_at": "2026-10-13T17:03:09.593Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "يوم شخص يتجاوز 16 ساعة\nموظف سمنترا M55 · 90054 · 16/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90054\nالاسم\nموظف سمنترا M55\nالموقع\n—\nالقسم\n—\nالتاريخ\n16/05/2026\nالعمر\n0.1\nموعد الاستحقاق\n15/10/2026 20:03\nالأدلة\nمفتاح تقني: contributions\n[{\"in_at\":\"2026-05-16T05:00:00.000Z\",\"out_at\":\"2026-05-17T01:00:00.000Z\",\"site_id\":\"01M4TX2MJD269GN9CPC659WD1Y\",\"payable_seconds\":72000,\"attendance_record_id\":\"01M4V3F7KK1B26T3QXPERMHDF6\",\"employment_contract_id\":\"01M4TYFE9SRJ9SWT48S1H10X0N\"}]\nمفتاح تقني: threshold_seconds\n57600\nمفتاح تقني: total_payable_seconds\n72000\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nCementra Other QA Client Representative\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+      },
+      "controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "detailRead": "PASS"
+    }
+  ]
+}

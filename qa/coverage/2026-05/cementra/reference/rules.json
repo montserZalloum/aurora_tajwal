@@ -1,0 +1,321 @@
+{
+  "client": "cementra",
+  "period": "2026-05",
+  "rules": [
+    {
+      "rule_id": "WB-01",
+      "rule": "Aliases M01–M61 identify the 61 SALARY rows in row order. Employee numbers are unique; the normalized name for M20 and M61 is duplicated, so these row aliases stay separate pending identity confirmation.",
+      "source": [
+        "SALARY!A28:B88"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "WB-02",
+      "rule": "SALARY row r links to الدوام row r−26 and Friday row r−1. The daily sheet row 62 repeats row 21's attendance formulas/results; SALARY row 88 has no daily hours and is outside the salary totals range 28:87.",
+      "source": [
+        "SALARY!F28:AJ88",
+        "الدوام!D2:AH62",
+        "Friday!F27:AJ87",
+        "SALARY totals rows 28:87"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-03",
+      "rule": "Pattern M has 21 ordinary rostered days × 8 h = 168 required hours and four non-PH blank Fridays. PH codes cover 25–30 May; May 29 is still the M Friday rest day with 0 own-pattern hours, so the five other PH dates contribute 40 h. K has 31 rostered days × 8 h = 248 and no rest/PH codes.",
+      "source": [
+        "SALARY!E4:AJ5",
+        "SALARY!E28:E88",
+        "tools/corpus/units/05-cementra-main.py"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WB-04",
+      "rule": "Attendance type is SALARY AU: شهري is monthly and يوميات is daily wage; source count is 39 monthly and 22 daily rows (row 88 is monthly but has no pattern/pay rate).",
+      "source": [
+        "SALARY!AU28:AU88",
+        "tools/corpus/units/05-cementra-main.py"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-05",
+      "rule": "All SALARY formula cells in rows 28–88 are recomputed from workbook inputs; cached values are compared within 1e-9. Literal, missing, and hand-entered cells remain separate source evidence.",
+      "source": [
+        "SALARY!AK28:CA88"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WB-06",
+      "rule": "Monthly AV=(C/(8×31))×(AM+AP); daily AV=AM×18/16. Monthly AW=AN×(C/248)×1.25; daily AW=AN×18/16 (same rate).",
+      "source": [
+        "SALARY!AV28:AW88",
+        "SALARY!A3",
+        "tools/corpus/units/05-cementra-main.py"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-07",
+      "rule": "Public-holiday work AX=AO×(C/248)×1.5. Rest-day work AY is monthly AQ×(C/248)×1.5 and daily AQ×1.0; AZ sums AW+AY+AX.",
+      "source": [
+        "SALARY!AX28:AZ88",
+        "tools/corpus/units/05-cementra-main.py"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-08",
+      "rule": "Monthly Friday AU is the six-slot weekly ratio plus the AV Eid lump; the historical 48-hour Eid lump is included in basic AV at ×1, while worked PH hours stack in AX. Friday AV has 48 h for 36 M rows and blank/0 for M19 (1 attended May day) and M36 (2 days). Thirty-one 48-hour rows have zero or one attended PH day, so the cutoff is not based on PH-block attendance alone. M16 and M33 also retain 48 h despite no post-block attendance; this workbook does not consistently apply the written continuity condition.",
+      "source": [
+        "Friday!AN27:AV87",
+        "SALARY!AP28:AP88",
+        "SALARY!AV28:AV88",
+        "SALARY!F28:AJ87",
+        "verification-scripts/05/cementra-main/Cementra Salary_5_2026 — تقرير التحقق.txt"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-09",
+      "rule": "Friday paid-rest ratio slots use 8 h for 6 worked days, 6.66 for 5, 5.33 for 4, 4 for 3, else 0; rows F1 and F6 have no formula, and 22 daily rows lack F3–F5 formulas. Daily wage does not use AP in AV.",
+      "source": [
+        "Friday!AN27:AS87",
+        "Friday!AU27:AU87",
+        "verification-scripts/05/cementra-main/Cementra Salary_5_2026 — تقرير التحقق.txt"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-10",
+      "rule": "BA general allowance is D × positive basic-classification days ÷ pattern days (M=21, K=31); BA44 is manual 25 and BA86 is 25/21. BD sums BA:BC. BB personal allowance and BC bonus are separate manual amounts.",
+      "source": [
+        "SALARY!D28:D88",
+        "SALARY!BA28:BD88",
+        "الدوام!AK2:BO62",
+        "tools/corpus/units/05-cementra-main.py"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-11",
+      "rule": "SS formula threshold is at least 16 numeric SALARY day cells and the base is C×7.5%; the reference rule is ≥16 attendance days on registered wage 290. Thirteen BK formula cells are deleted, ten would qualify and omit 217.50 JOD.",
+      "source": [
+        "SALARY!F28:AJ88",
+        "SALARY!BK28:BK88",
+        "tools/corpus/units/05-cementra-main.py"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-12",
+      "rule": "BG sick pay and BI annual pay use the workbook ÷3 identity. Sick! has no exact cohort names; SALARY BF60 manually records 72 sick hours and BG60 pays the amount. Annual-hour inputs BH are zero.",
+      "source": [
+        "Sick!B2:C28",
+        "SALARY!BF28:BI88",
+        "tools/corpus/units/05-cementra-main.py"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-13",
+      "rule": "Current advances BL are looked up by SALARY BY reference number into سلف A:C unless the salary cell is hand-entered; BM old advance and BQ remaining balances are manual. Three BL rows differ from the ledger lookup. Two exact-name uncollected ledger rows total 140 JOD; a 50 JOD reordered-name row is only an unconfirmed fuzzy candidate for M39.",
+      "source": [
+        "SALARY!BY28:BY88",
+        "SALARY!BL28:BM88",
+        "SALARY!BQ28:BQ88",
+        "سلف!A2:D207"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-14",
+      "rule": "خصومات contains its header row only; formula BN coerces unmatched name lookups to zero. فروقات BE and other manual salary inputs stay signed source values.",
+      "source": [
+        "خصومات!A1:C1",
+        "SALARY!BE28:BE88",
+        "SALARY!BN28:BN88"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-15",
+      "rule": "Sheet1 is an abandoned parallel value-copy: its daily/pay fields are pasted values; only AG2:AG63 has row-total/summary formulas. No live payroll formula references it. It has 60 rows with the same 13,350-hour total. Row-position comparison finds 60/60 net differences; the hand-reviewed fuzzy name match finds 59 unique rows and all 59 net values differ, with M35 unmatched for a spelling difference.",
+      "source": [
+        "Sheet1!A1:AG63",
+        "SALARY!F28:BP87",
+        "tools/corpus/units/05-cementra-main.py",
+        "verification-scripts/05/cementra-main/Cementra Salary_5_2026 — تقرير التحقق.txt"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-16",
+      "rule": "Payment-summary counts are defective: cash shows 39 against 40 live rows, BR92 and BR93 use the literal '=BQ91' COUNTIF criterion and return zero, and five actual rows use an unrecognized 'البنك الاسلامي الاردني' channel. Row 88 is outside summary ranges 28:87.",
+      "source": [
+        "SALARY!BV28:BV88",
+        "SALARY!BQ91:BR93",
+        "verification-scripts/05/cementra-main/Cementra Salary_5_2026 — تقرير التحقق.txt"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-17",
+      "rule": "Sick-pay formulas BG76:BG88 use a hard-coded 240-hour divisor rather than May's 8×31=248 denominator; BF76:BF88 are currently zero, so the May net is unaffected.",
+      "source": [
+        "SALARY!A3",
+        "SALARY!BF76:BG88",
+        "verification-scripts/05/cementra-main/Cementra Salary_5_2026 — تقرير التحقق.txt"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WR-01",
+      "rule": "Classify daily time by the employee's own pattern: regular hours up to roster are basic, rostered excess is overtime, work on a rest day is rest-day work, and work on a PH-coded day is public-holiday work.",
+      "source": [
+        "docs/requirements.md BR-1",
+        "tools/corpus/units/05-cementra-main.py"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-02",
+      "rule": "Monthly hourly base is salary/248; OT is ×1.25, rest-day work ×1.5, and PH work ×1.5. Daily wage pays hours at the 18/16 rate and OT at the same rate; daily rest entitlement is none.",
+      "source": [
+        "tools/corpus/units/05-cementra-main.py",
+        "docs/requirements.md BR-2, BR-3, BR-6, BR-23"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-03",
+      "rule": "Monthly paid rest is MAX(0, 8×employed_days−PH-inclusive roster hours) × weighted weekly completion ratio over Sat–Thu employed pattern-work days; a week below 3 basic-work days contributes zero. FR-FRI-5 gives a worked first partial contract week full weight. Friday/off-pattern work is paid separately and does not enter the ratio. Nine R2 joiners use the first workbook attendance day as an explicit QA start assumption pending client dates.",
+      "source": [
+        "tools/corpus/units/05-cementra-main.py",
+        "docs/PRD.md §5.5.2",
+        "docs/requirements.md FR-FRI-5, BR-6a, BR-7",
+        "docs/phases/DECISIONS.md PD-573"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-04",
+      "rule": "Monthly PH allowance is the sum of each PH date's own M-pattern hours (40 h for May 25–30 because May 29 is a rest day), paid ×1 inside basic if there is attendance before the block, at least one day after it, and at least 3 attended days in the May contract employment window. E11 workbook cells support the full-period window: all 36 rows with a 48 h lump have at least 3 May attendance days; the only zero rows have 1 and 2. A PH-block-only cutoff would grant only five rows. This window is an inference because PRD §5.5.3 does not define it. Actual PH work stacks at ×1.5.",
+      "source": [
+        "tools/corpus/units/05-cementra-main.py",
+        "SALARY!E4:AJ4",
+        "docs/PRD.md §5.5.3",
+        "docs/requirements.md BR-8, BR-22",
+        "docs/phases/DECISIONS.md PD-573"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-05",
+      "rule": "General allowance is prorated by positive basic-work days divided by the pattern's workday count (M=21, K=31), at 2 decimal places; personal allowance and bonus are unprorated.",
+      "source": [
+        "tools/corpus/units/05-cementra-main.py",
+        "docs/requirements.md BR-11"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-06",
+      "rule": "Daily-wage SS is 7.5% of registered wage 290 once when attendance reaches 16 distinct positive-hour dates; client confirms enrollment and registered wage.",
+      "source": [
+        "tools/corpus/units/05-cementra-main.py",
+        "docs/requirements.md BR-9a, BR-9c, BR-9d",
+        "qa/coverage/GAPS.md G-50"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-07",
+      "rule": "Sick/annual pay follows approved leave hours at the written ÷3 identity; only the manual 72-hour sick entry is observable and client approval/tier/balance must be confirmed.",
+      "source": [
+        "tools/corpus/units/05-cementra-main.py",
+        "docs/requirements.md BR-10a, BR-10b",
+        "SALARY!BF60:BG60"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-08",
+      "rule": "Only posted current/old advance repayments reduce net; the formula-linked BY entry is ledger evidence, not proof of a grant date, instalment schedule, or opening balance.",
+      "source": [
+        "docs/requirements.md BR-12",
+        "docs/phases/DECISIONS.md PD-402",
+        "SALARY!BL28:BM88",
+        "سلف!A2:D207"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-09",
+      "rule": "No income-tax value is derivable from this workbook; use 0 only as the labelled G-28 workaround until the client supplies the applicable tax basis.",
+      "source": [
+        "qa/coverage/GAPS.md G-28",
+        "docs/phases/DECISIONS.md DD-5"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "WR-10",
+      "rule": "Monthly displayed basic is one money line: salary/248 × (basic hours + BR-6a rest entitlement hours + BR-8 holiday-allowance hours). Rest-entitlement and holiday-allowance component lines keep their hours and amount 0. Workbook SALARY AV is already folded as C/248 × (AM+AP).",
+      "source": [
+        "docs/phases/DECISIONS.md PD-364",
+        "docs/PRD.md §5.5.1",
+        "SALARY!AM28:AP88",
+        "SALARY!AV28:AV88"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "R2-ASSUMPTION-01",
+      "rule": "R2 BR-6a employment-date assumption is limited to M06=18 May, M09=11 May, M11=11 May, M15=18 May, M19=19 May, M28=18 May, M36=18 May, M42=10 May and M51=12 May. Each follows its first positive SALARY day; it is a QA assumption, not a confirmed hire date. Other monthly rows use full May pending client dates.",
+      "source": [
+        "SALARY!F33:AJ33",
+        "SALARY!F36:AJ36",
+        "SALARY!F38:AJ38",
+        "SALARY!F42:AJ42",
+        "SALARY!F46:AJ46",
+        "SALARY!F55:AJ55",
+        "SALARY!F63:AJ63",
+        "SALARY!F69:AJ69",
+        "SALARY!F78:AJ78"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CAL-01",
+      "rule": "The workbook's PH block is May 25–30; Jordan's 2026 calendar identifies May 25 as Independence Day and May 26–30 as Eid al-Adha. May 1 is Labour Day but is not coded PH in M.",
+      "source": [
+        "SALARY!E4:AJ4",
+        "https://www.jsc.gov.jo/News/ar/12648",
+        "https://www.cbj.gov.jo/ebv4.0/root_storage/en/eb_list_page/banks_holidays_2026.pdf"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "SYN-01",
+      "rule": "Synthetic punches use one continuous In/Out pair for every positive row-day, start at the configured pattern shift start, end at In plus the recorded hours, and omit zero-hour punches. A 16-hour total is one pair because no split or second contract is evidenced.",
+      "source": [
+        "qa/coverage/tools/README.md synthetic punch rules 2–5",
+        "SALARY!F28:AJ88",
+        "docs/requirements.md FR-EMP-15"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "READER-01",
+      "rule": "Each formula in the mapped SALARY employee rows is independently recomputed from workbook inputs and compared with its cached value.",
+      "source": [
+        "formula cells in SALARY employee rows"
+      ],
+      "flag": "derived"
+    }
+  ]
+}

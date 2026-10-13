@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_cem05_202605", "site" : "سمنترا — الراجحي", "twoPersonBatch" : {"id" : "01M4V34WVCVFPXJ9Y3X9E2P2CA", "status" : "completed", "rowCount" : 94}, "fullBatchCount" : 0, "deviceEventCount" : 94, "devicePairCount" : 47}

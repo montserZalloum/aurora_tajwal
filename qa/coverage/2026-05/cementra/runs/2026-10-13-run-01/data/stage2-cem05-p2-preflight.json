@@ -1,0 +1,370 @@
+{
+  "database": "tajwal_qa_cem05_202605",
+  "period": "2026-05",
+  "scope": {
+    "client": "شركة سمنترا (Cementra)",
+    "site": "سمنترا — الراجحي",
+    "department": "الراجحي",
+    "siteId": "01M4TX2MJD269GN9CPC659WD1Y",
+    "departmentId": "01M4TX2NJE15M57C4RX7N0Z44Q"
+  },
+  "sqlState": {
+    "database": "tajwal_qa_cem05_202605",
+    "client": "شركة سمنترا (Cementra)",
+    "site": "سمنترا — الراجحي",
+    "siteId": "01M4TX2MJD269GN9CPC659WD1Y",
+    "department": "الراجحي",
+    "departmentId": "01M4TX2NJE15M57C4RX7N0Z44Q",
+    "periodId": null,
+    "periodStatus": null,
+    "attendanceRecords": 1104,
+    "dailySheets": 31,
+    "approvedSheets": 19,
+    "completedApprovalInstances": 19,
+    "openSheets": 12,
+    "payrollRuns": 0,
+    "payslips": 0,
+    "taxBrackets": 6,
+    "ssWageBounds": 1,
+    "ssEnrollments": 34,
+    "hireDates": [
+      {
+        "alias": "90001",
+        "contractId": "01M4TYDJCD15JANS47NXBV9CVV",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90002",
+        "contractId": "01M4TYDKFWK2SAFFEZ1167QWJB",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90003",
+        "contractId": "01M4TYDMNB9HCW0B6YXY9VTN47",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90006",
+        "contractId": "01M4TYDR6V0W6DK0P6FR92QBC7",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90007",
+        "contractId": "01M4TYDSCY9DMCHWM43P4V3SX4",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90008",
+        "contractId": "01M4TYDTHBTGW5Z778E4MPB610",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90011",
+        "contractId": "01M4TYDY2CYXJ99N9YASSDCAVZ",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90013",
+        "contractId": "01M4TYE0FF7T3SXY20WQVGGHP9",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90015",
+        "contractId": "01M4TYE2WHKWQDS207MRNNBJGZ",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90017",
+        "contractId": "01M4TYE59MTBWBAJABCEM6YCR8",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90023",
+        "contractId": "01M4TYECCPXZ2J820DCXG04EJT",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90026",
+        "contractId": "01M4TYEG0CDP6VXHX9VSJQ7GBX",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90028",
+        "contractId": "01M4TYEJ6CJFW5R1R96J1CX5JK",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90030",
+        "contractId": "01M4TYEMDJTBPR7W9MNPFXCVAS",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90031",
+        "contractId": "01M4TYENK6ZCB5A5Q12RF4WQ8V",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90032",
+        "contractId": "01M4TYEPNK16SFSFAGYY24H71N",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90034",
+        "contractId": "01M4TYERYAJTRVEMT78MEK9TM2",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90036",
+        "contractId": "01M4TYEV3A3W85Y4F6VTEN9VNW",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90039",
+        "contractId": "01M4TYEYJGKGNH97KTJZFDYRJ7",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90044",
+        "contractId": "01M4TYF46122P299FVAJCN67V3",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90047",
+        "contractId": "01M4TYF76A4SKPYD567J7CBWEE",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90048",
+        "contractId": "01M4TYF86K0HGMXCAFHDDTYCY0",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90049",
+        "contractId": "01M4TYF96AA1M7CS2CGY7P37KK",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90052",
+        "contractId": "01M4TYFC98Y378RT7BF601CFK7",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90054",
+        "contractId": "01M4TYFE9SRJ9SWT48S1H10X0N",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90055",
+        "contractId": "01M4TYFFCAKJR9SRDVPNAXQWYQ",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90058",
+        "contractId": "01M4TYFJK4ZV1KQZE9GMMRGCTY",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "90059",
+        "contractId": "01M4TYFKP76Y1HDD4GPQSMG979",
+        "hireDate": "2026-01-01"
+      }
+    ]
+  },
+  "ui": {
+    "actor": "U-104 / payroll accountant",
+    "selected": {
+      "month": "2026-05",
+      "scope": "01M4TX2NJE15M57C4RX7N0Z44Q",
+      "value": "01M4TX2NJE15M57C4RX7N0Z44Q|2026-05"
+    },
+    "selectionError": null,
+    "startEnabled": true,
+    "blockers": [],
+    "mainText": "بانتظار التشغيل اختر نوع الإصدار («تدقيق» عادةً) ثم اضغط «احتساب الرواتب» — التشغيل ينتج نسخة قابلة للتدقيق (§5.5.9) ويُقرأ تقدّمه بالاستقصاء حتى ينتهي. تشغيلات الرواتب §5.5.9 التسلسل النسخة الحالة بدأ في لا توجد تشغيلات محسوب عن 0 تشغيل دليل فئات الحجب — لماذا يُحجب لا يُقدَّر الفئة القاعدة لماذا يُحجب لا يُقدَّر صافي سالب BR-9e · INV-12 استقطاع مستحَق قانوناً يتجاوز مستحقات الشهر — تُحجب الكشوف وتُفتح دورة قرار (ترحيل / تحمّل صاحب العمل / إيقاف موثَّق)، ولا يُحتسَب بالسالب أبداً. خرق استمرارية BR-21 ساعات اليوم لا تُجمَع إلى إجمالي اليوم — رابط تصنيف مفقود بين البصمة والتوزيع؛ صار حاجباً صلباً بعد أن أخفى 1,185 د.أ عند JPMC. قاعدة مفقودة §4.6 مسمى أو موقع أو نوع دوام بلا قالب احتساب نشِط — التشغيل لا يخترع قيمة صفرية بديلاً. قاعدة ملتبسة §4.6 أكثر من قاعدة تنطبق على الفئة نفسها بأولوية متساوية — يُحجب حتى يُحسم الاختيار، ويُعاد التشغيل بنسخة قواعد جديدة. شرائح الضريبة مفقودة §2.10 · FR-PAY-4 لا مجموعة شرائح ضريبة فعّالة لهذه الفترة — لا يُدفع أي مبلغ بلا ضريبة افتراضاً، ويُحجب بند الضريبة حتى تُضاف الشرائح. الروستر يتجاوز اليوم الاسمي §2.5 · BR-6a ساعات الروستر أكبر من اليوم الاسمي × أيام التوظيف — نموذج «شهري» خاطئ لهذا العقد، ويُحجب بدل أن يُقدَّر. حجز ضمان معلّق §2.9 · INV-20 الفترة المحاسبية للعقد الهدف لم تُشغَّل بعد، فخرج الاشتراك بحالة حجز لا كبند مُرحَّل — يُحجب حتى تُشغَّل الفترة الهدف. انعكاس المقام INV-16 مقام العلاوة أعلى من المقام الأساسي — انعكاس في المعاملات يُحجب عند التشغيل بدل أن يُنتج مبلغاً مضلِّلاً. وعاء ضمان مفقود BR-9d شخص مشمول بالضمان بلا وعاء مسجَّل أو بلا حدّ أجور فعّال للشهر — لا اشتراك بلا وعاء، ويُحجب حتى يكتمل الإعداد. تجاوز لم يعد ينطبق §2.18 · INV-10 التجاوز المعتمد لا يجد سطر راتب مطابقاً في التشغيل الجديد — تُحجب كشوف الشخص حتى يُراجع القرار. تعليق موثّق قرار الصافي السالب أُوقف صرف هذا الشهر بقرار موثّق؛ المبلغ باقٍ للمراجعة حتى تحويله إلى ترحيل أو تحمّله من الشركة. تعارض بين الحضور المعتمد وبصمة الجهاز PD-673 R7 · L-1 وصلت بصمة جهاز تغطّي وقت حضور اعتمده المشرف. الكشف موقوف لهذا الموظف وحده حتى يُحسم التعارض في T-6؛ حضور اليوم المعتمد لم يتغيّر ولم تُزد الساعات. مقام المطلوب صفر لعقد الشفتات BR-3 لا يعرّف BR-3 مبلغاً لعقد شهري لا يحتوي جزءه من الفترة على ثوانٍ مطلوبة. راجع أيام العقد والروستر، ثم اطلب قرار قاعدة الدفع قبل إعادة التشغيل. تعذّر احتساب نموذج أجر العقد نموذج الأجر · مراجعة مطلوبة تعذّر تقييم أجر هذا العقد؛ راجع بيانات العقد وقاعدة الأجر للشخص المذكور ومعرّف العقد أدناه، ثم صحّح السبب وأعد التشغيل. يُقرأ تقدّم التشغيل بالاستقصاء من GET /payroll/runs/{id} حتى حالة نهائية (PD-292) — لا يوجد SSE في التطبيق."
+  },
+  "e9AdvanceHolderCount": 28,
+  "e9HireDates": [
+    {
+      "alias": "M02",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M03",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M04",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M07",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M08",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M09",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M12",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M14",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M16",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M18",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M24",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M27",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M29",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M31",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M32",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M33",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M35",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M37",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M40",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M45",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M48",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M49",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M50",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M53",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M55",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M56",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M59",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    },
+    {
+      "alias": "M60",
+      "hireDate": "2026-01-01",
+      "hasHireDateOverride": true
+    }
+  ],
+  "socialSecurityEnrolledAliases": [
+    "M02",
+    "M03",
+    "M04",
+    "M05",
+    "M07",
+    "M10",
+    "M12",
+    "M13",
+    "M14",
+    "M16",
+    "M17",
+    "M18",
+    "M20",
+    "M23",
+    "M24",
+    "M25",
+    "M26",
+    "M29",
+    "M33",
+    "M34",
+    "M35",
+    "M37",
+    "M38",
+    "M41",
+    "M44",
+    "M47",
+    "M50",
+    "M53",
+    "M54",
+    "M55",
+    "M56",
+    "M57",
+    "M59",
+    "M60"
+  ],
+  "advances": {
+    "plans": 29,
+    "principal": 2895,
+    "mayDueCount": 29
+  },
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-cem05/qa/coverage/2026-05/cementra/runs/2026-10-13-run-01/sql/1791913570447-stage2-cem05-p2-sql-readiness-preflight.txt"
+}

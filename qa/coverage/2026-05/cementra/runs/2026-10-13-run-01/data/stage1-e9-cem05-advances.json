@@ -1,0 +1,1110 @@
+{
+  "database": "tajwal_qa_cem05_202605",
+  "batch": {
+    "id": "01M4V07C78V0YGB7TJ40AA5N60",
+    "label": "CEM05-MAY26-ADV",
+    "as_of": "2026-05-01",
+    "source": "customer",
+    "status": "posted"
+  },
+  "advance_plans": [
+    {
+      "alias": "M02",
+      "balance": "current",
+      "source_ref": "CEM05-ADV-M02-CURRENT",
+      "voucher_no": "CEM05-ADV-M02-CURRENT",
+      "principal": "10.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "10.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M03",
+      "balance": "current",
+      "source_ref": "CEM05-ADV-M03-CURRENT",
+      "voucher_no": "CEM05-ADV-M03-CURRENT",
+      "principal": "100.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "100.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M04",
+      "balance": "current",
+      "source_ref": "CEM05-ADV-M04-CURRENT",
+      "voucher_no": "CEM05-ADV-M04-CURRENT",
+      "principal": "200.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "200.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M07",
+      "balance": "current",
+      "source_ref": "CEM05-ADV-M07-CURRENT",
+      "voucher_no": "CEM05-ADV-M07-CURRENT",
+      "principal": "100.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "100.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M08",
+      "balance": "current",
+      "source_ref": "CEM05-ADV-M08-CURRENT",
+      "voucher_no": "CEM05-ADV-M08-CURRENT",
+      "principal": "50.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "50.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M09",
+      "balance": "current",
+      "source_ref": "CEM05-ADV-M09-CURRENT",
+      "voucher_no": "CEM05-ADV-M09-CURRENT",
+      "principal": "20.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "20.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M12",
+      "balance": "current",
+      "source_ref": "CEM05-ADV-M12-CURRENT",
+      "voucher_no": "CEM05-ADV-M12-CURRENT",
+      "principal": "150.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "150.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M12",
+      "balance": "old",
+      "source_ref": "CEM05-ADV-M12-OLD",
+      "voucher_no": "CEM05-ADV-M12-OLD",
+      "principal": "100.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "100.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M14",
+      "balance": "current",
+      "source_ref": "CEM05-ADV-M14-CURRENT",
+      "voucher_no": "CEM05-ADV-M14-CURRENT",
+      "principal": "100.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "100.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M16",
+      "balance": "current",
+      "source_ref": "CEM05-ADV-M16-CURRENT",
+      "voucher_no": "CEM05-ADV-M16-CURRENT",
+      "principal": "200.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "200.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M18",
+      "balance": "old",
+      "source_ref": "CEM05-ADV-M18-OLD",
+      "voucher_no": "CEM05-ADV-M18-OLD",
+      "principal": "325.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "100.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 2,
+          "due_period": "2026-06",
+          "amount": "100.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 3,
+          "due_period": "2026-07",
+          "amount": "100.0000",
+          "state": "scheduled"
+        },
+        {
+          "sequence": 4,
+          "due_period": "2026-08",
+          "amount": "25.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M24",
+      "balance": "current",
+      "source_ref": "CEM05-ADV-M24-CURRENT",
+      "voucher_no": "CEM05-ADV-M24-CURRENT",
+      "principal": "10.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "10.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M27",
+      "balance": "current",
+      "source_ref": "CEM05-ADV-M27-CURRENT",
+      "voucher_no": "CEM05-ADV-M27-CURRENT",
+      "principal": "50.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "50.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M29",
+      "balance": "current",
+      "source_ref": "CEM05-ADV-M29-CURRENT",
+      "voucher_no": "CEM05-ADV-M29-CURRENT",
+      "principal": "50.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "50.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M31",
+      "balance": "current",
+      "source_ref": "CEM05-ADV-M31-CURRENT",
+      "voucher_no": "CEM05-ADV-M31-CURRENT",
+      "principal": "100.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "100.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M32",
+      "balance": "current",
+      "source_ref": "CEM05-ADV-M32-CURRENT",
+      "voucher_no": "CEM05-ADV-M32-CURRENT",
+      "principal": "100.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "100.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M33",
+      "balance": "current",
+      "source_ref": "CEM05-ADV-M33-CURRENT",
+      "voucher_no": "CEM05-ADV-M33-CURRENT",
+      "principal": "50.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "50.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M35",
+      "balance": "current",
+      "source_ref": "CEM05-ADV-M35-CURRENT",
+      "voucher_no": "CEM05-ADV-M35-CURRENT",
+      "principal": "150.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "150.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M37",
+      "balance": "current",
+      "source_ref": "CEM05-ADV-M37-CURRENT",
+      "voucher_no": "CEM05-ADV-M37-CURRENT",
+      "principal": "100.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "100.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M40",
+      "balance": "current",
+      "source_ref": "CEM05-ADV-M40-CURRENT",
+      "voucher_no": "CEM05-ADV-M40-CURRENT",
+      "principal": "100.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "100.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M45",
+      "balance": "current",
+      "source_ref": "CEM05-ADV-M45-CURRENT",
+      "voucher_no": "CEM05-ADV-M45-CURRENT",
+      "principal": "50.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "50.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M48",
+      "balance": "current",
+      "source_ref": "CEM05-ADV-M48-CURRENT",
+      "voucher_no": "CEM05-ADV-M48-CURRENT",
+      "principal": "50.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "50.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M49",
+      "balance": "current",
+      "source_ref": "CEM05-ADV-M49-CURRENT",
+      "voucher_no": "CEM05-ADV-M49-CURRENT",
+      "principal": "100.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "100.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M50",
+      "balance": "current",
+      "source_ref": "CEM05-ADV-M50-CURRENT",
+      "voucher_no": "CEM05-ADV-M50-CURRENT",
+      "principal": "150.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "150.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M53",
+      "balance": "old",
+      "source_ref": "CEM05-ADV-M53-OLD",
+      "voucher_no": "CEM05-ADV-M53-OLD",
+      "principal": "100.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "100.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M55",
+      "balance": "current",
+      "source_ref": "CEM05-ADV-M55-CURRENT",
+      "voucher_no": "CEM05-ADV-M55-CURRENT",
+      "principal": "80.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "80.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M56",
+      "balance": "current",
+      "source_ref": "CEM05-ADV-M56-CURRENT",
+      "voucher_no": "CEM05-ADV-M56-CURRENT",
+      "principal": "100.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "100.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M59",
+      "balance": "current",
+      "source_ref": "CEM05-ADV-M59-CURRENT",
+      "voucher_no": "CEM05-ADV-M59-CURRENT",
+      "principal": "50.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "50.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "M60",
+      "balance": "current",
+      "source_ref": "CEM05-ADV-M60-CURRENT",
+      "voucher_no": "CEM05-ADV-M60-CURRENT",
+      "principal": "150.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "150.0000",
+          "state": "scheduled"
+        }
+      ]
+    }
+  ],
+  "hire_date_plans": [
+    {
+      "alias": "M02",
+      "source_ref": "CEM05-HIRE-M02",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M03",
+      "source_ref": "CEM05-HIRE-M03",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M04",
+      "source_ref": "CEM05-HIRE-M04",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M07",
+      "source_ref": "CEM05-HIRE-M07",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M08",
+      "source_ref": "CEM05-HIRE-M08",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M09",
+      "source_ref": "CEM05-HIRE-M09",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M12",
+      "source_ref": "CEM05-HIRE-M12",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M14",
+      "source_ref": "CEM05-HIRE-M14",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M16",
+      "source_ref": "CEM05-HIRE-M16",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M18",
+      "source_ref": "CEM05-HIRE-M18",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M24",
+      "source_ref": "CEM05-HIRE-M24",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M27",
+      "source_ref": "CEM05-HIRE-M27",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M29",
+      "source_ref": "CEM05-HIRE-M29",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M31",
+      "source_ref": "CEM05-HIRE-M31",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M32",
+      "source_ref": "CEM05-HIRE-M32",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M33",
+      "source_ref": "CEM05-HIRE-M33",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M35",
+      "source_ref": "CEM05-HIRE-M35",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M37",
+      "source_ref": "CEM05-HIRE-M37",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M40",
+      "source_ref": "CEM05-HIRE-M40",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M45",
+      "source_ref": "CEM05-HIRE-M45",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M48",
+      "source_ref": "CEM05-HIRE-M48",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M49",
+      "source_ref": "CEM05-HIRE-M49",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M50",
+      "source_ref": "CEM05-HIRE-M50",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M53",
+      "source_ref": "CEM05-HIRE-M53",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M55",
+      "source_ref": "CEM05-HIRE-M55",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M56",
+      "source_ref": "CEM05-HIRE-M56",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M59",
+      "source_ref": "CEM05-HIRE-M59",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "M60",
+      "source_ref": "CEM05-HIRE-M60",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    }
+  ],
+  "controls": [
+    {
+      "key": "advances_outstanding_total",
+      "value": "2895.0000",
+      "status": "match"
+    },
+    {
+      "key": "advances_total",
+      "value": "2895.0000",
+      "status": "match"
+    },
+    {
+      "key": "advances_withheld_total",
+      "value": "0.0000",
+      "status": "match"
+    },
+    {
+      "key": "hire_date_verified_count",
+      "value": "28.0000",
+      "status": "match"
+    },
+    {
+      "key": "in_flight_transfer_count",
+      "value": "0.0000",
+      "status": "match"
+    },
+    {
+      "key": "open_review_item_count",
+      "value": "0.0000",
+      "status": "match"
+    },
+    {
+      "key": "persons_in_batch_count",
+      "value": "28.0000",
+      "status": "match"
+    },
+    {
+      "key": "ss_registered_wage_total",
+      "value": "0.0000",
+      "status": "match"
+    },
+    {
+      "key": "suspense_held_total",
+      "value": "0.0000",
+      "status": "match"
+    },
+    {
+      "key": "withheld_unvouchered_total",
+      "value": "0.0000",
+      "status": "match"
+    }
+  ],
+  "actorFlow": {
+    "createPlans": "U-133 / HR",
+    "verifyReconcilePost": "U-104 / payroll accountant"
+  },
+  "convention": "CONVENTION ADV: current principal and single May installment = SALARY BL; old principal = BM+BQ for each BM>0, scheduled in BM installments with only the last one reduced. SALARY BL takes precedence over ledger VLOOKUP. QA source markers are not external vouchers.",
+  "inputPlans": [
+    {
+      "alias": "M02",
+      "balance": "current",
+      "jobNumber": "90001",
+      "sourceRef": "CEM05-ADV-M02-CURRENT",
+      "voucherNo": "CEM05-ADV-M02-CURRENT",
+      "principal": "10.0000",
+      "amounts": [
+        "10.0000"
+      ],
+      "source": "SALARY!BL29: current advance principal and one-off May installment"
+    },
+    {
+      "alias": "M03",
+      "balance": "current",
+      "jobNumber": "90002",
+      "sourceRef": "CEM05-ADV-M03-CURRENT",
+      "voucherNo": "CEM05-ADV-M03-CURRENT",
+      "principal": "100.0000",
+      "amounts": [
+        "100.0000"
+      ],
+      "source": "SALARY!BL30: current advance principal and one-off May installment"
+    },
+    {
+      "alias": "M04",
+      "balance": "current",
+      "jobNumber": "90003",
+      "sourceRef": "CEM05-ADV-M04-CURRENT",
+      "voucherNo": "CEM05-ADV-M04-CURRENT",
+      "principal": "200.0000",
+      "amounts": [
+        "200.0000"
+      ],
+      "source": "SALARY!BL31: current advance principal and one-off May installment"
+    },
+    {
+      "alias": "M07",
+      "balance": "current",
+      "jobNumber": "90006",
+      "sourceRef": "CEM05-ADV-M07-CURRENT",
+      "voucherNo": "CEM05-ADV-M07-CURRENT",
+      "principal": "100.0000",
+      "amounts": [
+        "100.0000"
+      ],
+      "source": "SALARY!BL34: current advance principal and one-off May installment"
+    },
+    {
+      "alias": "M08",
+      "balance": "current",
+      "jobNumber": "90007",
+      "sourceRef": "CEM05-ADV-M08-CURRENT",
+      "voucherNo": "CEM05-ADV-M08-CURRENT",
+      "principal": "50.0000",
+      "amounts": [
+        "50.0000"
+      ],
+      "source": "SALARY!BL35: current advance principal and one-off May installment"
+    },
+    {
+      "alias": "M09",
+      "balance": "current",
+      "jobNumber": "90008",
+      "sourceRef": "CEM05-ADV-M09-CURRENT",
+      "voucherNo": "CEM05-ADV-M09-CURRENT",
+      "principal": "20.0000",
+      "amounts": [
+        "20.0000"
+      ],
+      "source": "SALARY!BL36: current advance principal and one-off May installment"
+    },
+    {
+      "alias": "M12",
+      "balance": "current",
+      "jobNumber": "90011",
+      "sourceRef": "CEM05-ADV-M12-CURRENT",
+      "voucherNo": "CEM05-ADV-M12-CURRENT",
+      "principal": "150.0000",
+      "amounts": [
+        "150.0000"
+      ],
+      "source": "SALARY!BL39: current advance principal and one-off May installment"
+    },
+    {
+      "alias": "M12",
+      "balance": "old",
+      "jobNumber": "90011",
+      "sourceRef": "CEM05-ADV-M12-OLD",
+      "voucherNo": "CEM05-ADV-M12-OLD",
+      "principal": "100.0000",
+      "amounts": [
+        "100.0000"
+      ],
+      "source": "SALARY!BM39 instalment 100.0000 + SALARY!BQ39 old advance balance 0.0000"
+    },
+    {
+      "alias": "M14",
+      "balance": "current",
+      "jobNumber": "90013",
+      "sourceRef": "CEM05-ADV-M14-CURRENT",
+      "voucherNo": "CEM05-ADV-M14-CURRENT",
+      "principal": "100.0000",
+      "amounts": [
+        "100.0000"
+      ],
+      "source": "SALARY!BL41: current advance principal and one-off May installment"
+    },
+    {
+      "alias": "M16",
+      "balance": "current",
+      "jobNumber": "90015",
+      "sourceRef": "CEM05-ADV-M16-CURRENT",
+      "voucherNo": "CEM05-ADV-M16-CURRENT",
+      "principal": "200.0000",
+      "amounts": [
+        "200.0000"
+      ],
+      "source": "SALARY!BL43: current advance principal and one-off May installment"
+    },
+    {
+      "alias": "M18",
+      "balance": "old",
+      "jobNumber": "90017",
+      "sourceRef": "CEM05-ADV-M18-OLD",
+      "voucherNo": "CEM05-ADV-M18-OLD",
+      "principal": "325.0000",
+      "amounts": [
+        "100.0000",
+        "100.0000",
+        "100.0000",
+        "25.0000"
+      ],
+      "source": "SALARY!BM45 instalment 100.0000 + SALARY!BQ45 old advance balance 225.0000"
+    },
+    {
+      "alias": "M24",
+      "balance": "current",
+      "jobNumber": "90023",
+      "sourceRef": "CEM05-ADV-M24-CURRENT",
+      "voucherNo": "CEM05-ADV-M24-CURRENT",
+      "principal": "10.0000",
+      "amounts": [
+        "10.0000"
+      ],
+      "source": "SALARY!BL51: current advance principal and one-off May installment"
+    },
+    {
+      "alias": "M27",
+      "balance": "current",
+      "jobNumber": "90026",
+      "sourceRef": "CEM05-ADV-M27-CURRENT",
+      "voucherNo": "CEM05-ADV-M27-CURRENT",
+      "principal": "50.0000",
+      "amounts": [
+        "50.0000"
+      ],
+      "source": "SALARY!BL54: current advance principal and one-off May installment"
+    },
+    {
+      "alias": "M29",
+      "balance": "current",
+      "jobNumber": "90028",
+      "sourceRef": "CEM05-ADV-M29-CURRENT",
+      "voucherNo": "CEM05-ADV-M29-CURRENT",
+      "principal": "50.0000",
+      "amounts": [
+        "50.0000"
+      ],
+      "source": "SALARY!BL56: current advance principal and one-off May installment"
+    },
+    {
+      "alias": "M31",
+      "balance": "current",
+      "jobNumber": "90030",
+      "sourceRef": "CEM05-ADV-M31-CURRENT",
+      "voucherNo": "CEM05-ADV-M31-CURRENT",
+      "principal": "100.0000",
+      "amounts": [
+        "100.0000"
+      ],
+      "source": "SALARY!BL58: current advance principal and one-off May installment"
+    },
+    {
+      "alias": "M32",
+      "balance": "current",
+      "jobNumber": "90031",
+      "sourceRef": "CEM05-ADV-M32-CURRENT",
+      "voucherNo": "CEM05-ADV-M32-CURRENT",
+      "principal": "100.0000",
+      "amounts": [
+        "100.0000"
+      ],
+      "source": "SALARY!BL59: current advance principal and one-off May installment"
+    },
+    {
+      "alias": "M33",
+      "balance": "current",
+      "jobNumber": "90032",
+      "sourceRef": "CEM05-ADV-M33-CURRENT",
+      "voucherNo": "CEM05-ADV-M33-CURRENT",
+      "principal": "50.0000",
+      "amounts": [
+        "50.0000"
+      ],
+      "source": "SALARY!BL60: current advance principal and one-off May installment"
+    },
+    {
+      "alias": "M35",
+      "balance": "current",
+      "jobNumber": "90034",
+      "sourceRef": "CEM05-ADV-M35-CURRENT",
+      "voucherNo": "CEM05-ADV-M35-CURRENT",
+      "principal": "150.0000",
+      "amounts": [
+        "150.0000"
+      ],
+      "source": "SALARY!BL62: current advance principal and one-off May installment"
+    },
+    {
+      "alias": "M37",
+      "balance": "current",
+      "jobNumber": "90036",
+      "sourceRef": "CEM05-ADV-M37-CURRENT",
+      "voucherNo": "CEM05-ADV-M37-CURRENT",
+      "principal": "100.0000",
+      "amounts": [
+        "100.0000"
+      ],
+      "source": "SALARY!BL64: current advance principal and one-off May installment"
+    },
+    {
+      "alias": "M40",
+      "balance": "current",
+      "jobNumber": "90039",
+      "sourceRef": "CEM05-ADV-M40-CURRENT",
+      "voucherNo": "CEM05-ADV-M40-CURRENT",
+      "principal": "100.0000",
+      "amounts": [
+        "100.0000"
+      ],
+      "source": "SALARY!BL67: current advance principal and one-off May installment"
+    },
+    {
+      "alias": "M45",
+      "balance": "current",
+      "jobNumber": "90044",
+      "sourceRef": "CEM05-ADV-M45-CURRENT",
+      "voucherNo": "CEM05-ADV-M45-CURRENT",
+      "principal": "50.0000",
+      "amounts": [
+        "50.0000"
+      ],
+      "source": "SALARY!BL72: current advance principal and one-off May installment"
+    },
+    {
+      "alias": "M48",
+      "balance": "current",
+      "jobNumber": "90047",
+      "sourceRef": "CEM05-ADV-M48-CURRENT",
+      "voucherNo": "CEM05-ADV-M48-CURRENT",
+      "principal": "50.0000",
+      "amounts": [
+        "50.0000"
+      ],
+      "source": "SALARY!BL75: current advance principal and one-off May installment"
+    },
+    {
+      "alias": "M49",
+      "balance": "current",
+      "jobNumber": "90048",
+      "sourceRef": "CEM05-ADV-M49-CURRENT",
+      "voucherNo": "CEM05-ADV-M49-CURRENT",
+      "principal": "100.0000",
+      "amounts": [
+        "100.0000"
+      ],
+      "source": "SALARY!BL76: current advance principal and one-off May installment"
+    },
+    {
+      "alias": "M50",
+      "balance": "current",
+      "jobNumber": "90049",
+      "sourceRef": "CEM05-ADV-M50-CURRENT",
+      "voucherNo": "CEM05-ADV-M50-CURRENT",
+      "principal": "150.0000",
+      "amounts": [
+        "150.0000"
+      ],
+      "source": "SALARY!BL77: current advance principal and one-off May installment"
+    },
+    {
+      "alias": "M53",
+      "balance": "old",
+      "jobNumber": "90052",
+      "sourceRef": "CEM05-ADV-M53-OLD",
+      "voucherNo": "CEM05-ADV-M53-OLD",
+      "principal": "100.0000",
+      "amounts": [
+        "100.0000"
+      ],
+      "source": "SALARY!BM80 instalment 100.0000 + SALARY!BQ80 old advance balance 0.0000"
+    },
+    {
+      "alias": "M55",
+      "balance": "current",
+      "jobNumber": "90054",
+      "sourceRef": "CEM05-ADV-M55-CURRENT",
+      "voucherNo": "CEM05-ADV-M55-CURRENT",
+      "principal": "80.0000",
+      "amounts": [
+        "80.0000"
+      ],
+      "source": "SALARY!BL82: current advance principal and one-off May installment"
+    },
+    {
+      "alias": "M56",
+      "balance": "current",
+      "jobNumber": "90055",
+      "sourceRef": "CEM05-ADV-M56-CURRENT",
+      "voucherNo": "CEM05-ADV-M56-CURRENT",
+      "principal": "100.0000",
+      "amounts": [
+        "100.0000"
+      ],
+      "source": "SALARY!BL83: current advance principal and one-off May installment"
+    },
+    {
+      "alias": "M59",
+      "balance": "current",
+      "jobNumber": "90058",
+      "sourceRef": "CEM05-ADV-M59-CURRENT",
+      "voucherNo": "CEM05-ADV-M59-CURRENT",
+      "principal": "50.0000",
+      "amounts": [
+        "50.0000"
+      ],
+      "source": "SALARY!BL86: current advance principal and one-off May installment"
+    },
+    {
+      "alias": "M60",
+      "balance": "current",
+      "jobNumber": "90059",
+      "sourceRef": "CEM05-ADV-M60-CURRENT",
+      "voucherNo": "CEM05-ADV-M60-CURRENT",
+      "principal": "150.0000",
+      "amounts": [
+        "150.0000"
+      ],
+      "source": "SALARY!BL87: current advance principal and one-off May installment"
+    }
+  ],
+  "hireDatePrerequisite": {
+    "hireDate": "2026-01-01",
+    "aliases": [
+      "M02",
+      "M03",
+      "M04",
+      "M07",
+      "M08",
+      "M09",
+      "M12",
+      "M14",
+      "M16",
+      "M18",
+      "M24",
+      "M27",
+      "M29",
+      "M31",
+      "M32",
+      "M33",
+      "M35",
+      "M37",
+      "M40",
+      "M45",
+      "M48",
+      "M49",
+      "M50",
+      "M53",
+      "M55",
+      "M56",
+      "M59",
+      "M60"
+    ],
+    "E2Saved": true,
+    "E9VerifiedPlans": 28,
+    "note": "The exact E-2 client-input placeholder is represented and independently verified in E-9 for every person in the advance batch; no refused hire dates."
+  }
+}

@@ -1,0 +1,275 @@
+{
+  "database": "tajwal_qa_cem05_202605",
+  "convention": "Exactly the eight M rest-day source cells, each accepted by owning site-supervisor role U-121.",
+  "expectedCount": 8,
+  "expectedHours": 104,
+  "createdCount": 8,
+  "alreadyAcceptedCount": 0,
+  "accepted": [
+    {
+      "alias": "M33",
+      "personId": "01M4TX80H8014W232NQGNQSPM9",
+      "contractId": "01M4TYEPNK16SFSFAGYY24H71N",
+      "date": "2026-05-01",
+      "hours": 8,
+      "source": "punches/README.md § Source off-pattern work",
+      "attendanceId": "01M4V3F4CNX62EGWK6YQX32ZET",
+      "actor": "U-121/site supervisor",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "M13",
+      "personId": "01M4TX55JCYQJWDWXHTJMY53HF",
+      "contractId": "01M4TYDZ8E64M9PCGJN7JQ54QW",
+      "date": "2026-05-15",
+      "hours": 16,
+      "source": "punches/README.md § Source off-pattern work",
+      "attendanceId": "01M4V3FECXR0ASB7NF8WVAAMYD",
+      "actor": "U-121/site supervisor",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "M23",
+      "personId": "01M4TX6K15ZPJNCFFYHESNXKJZ",
+      "contractId": "01M4TYEB6N402R880D86Z2ZSQ0",
+      "date": "2026-05-15",
+      "hours": 8,
+      "source": "punches/README.md § Source off-pattern work",
+      "attendanceId": "01M4V3FD0DTQJ3Q0BKBHVMC0G9",
+      "actor": "U-121/site supervisor",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "M33",
+      "personId": "01M4TX80H8014W232NQGNQSPM9",
+      "contractId": "01M4TYEPNK16SFSFAGYY24H71N",
+      "date": "2026-05-15",
+      "hours": 8,
+      "source": "punches/README.md § Source off-pattern work",
+      "attendanceId": "01M4V3F4WP21Z347WJDN1QQXFV",
+      "actor": "U-121/site supervisor",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "M35",
+      "personId": "01M4TX89MEVPXP6Y6H8PE3RDGB",
+      "contractId": "01M4TYERYAJTRVEMT78MEK9TM2",
+      "date": "2026-05-15",
+      "hours": 16,
+      "source": "punches/README.md § Source off-pattern work",
+      "attendanceId": "01M4V3FAZFTQ5B75YF537640S2",
+      "actor": "U-121/site supervisor",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "M33",
+      "personId": "01M4TX80H8014W232NQGNQSPM9",
+      "contractId": "01M4TYEPNK16SFSFAGYY24H71N",
+      "date": "2026-05-22",
+      "hours": 16,
+      "source": "punches/README.md § Source off-pattern work",
+      "attendanceId": "01M4V3F57BZ93M7MR4AJ4F9FR9",
+      "actor": "U-121/site supervisor",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "M35",
+      "personId": "01M4TX89MEVPXP6Y6H8PE3RDGB",
+      "contractId": "01M4TYERYAJTRVEMT78MEK9TM2",
+      "date": "2026-05-22",
+      "hours": 16,
+      "source": "punches/README.md § Source off-pattern work",
+      "attendanceId": "01M4V3FBC8Y3FFYHCZB270CXKW",
+      "actor": "U-121/site supervisor",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "M38",
+      "personId": "01M4TX8QCXCJVC8Z90CJGWXMBV",
+      "contractId": "01M4TYEW318B20CVSRKVGEWHDC",
+      "date": "2026-05-22",
+      "hours": 16,
+      "source": "punches/README.md § Source off-pattern work",
+      "attendanceId": "01M4V3FC5RSQTR2G1FR8J959JG",
+      "actor": "U-121/site supervisor",
+      "status": 200,
+      "acceptedVisible": true
+    }
+  ],
+  "alreadyAccepted": [],
+  "plan": [
+    {
+      "alias": "M33",
+      "personId": "01M4TX80H8014W232NQGNQSPM9",
+      "contractId": "01M4TYEPNK16SFSFAGYY24H71N",
+      "date": "2026-05-01",
+      "hours": 8,
+      "source": "punches/README.md § Source off-pattern work"
+    },
+    {
+      "alias": "M13",
+      "personId": "01M4TX55JCYQJWDWXHTJMY53HF",
+      "contractId": "01M4TYDZ8E64M9PCGJN7JQ54QW",
+      "date": "2026-05-15",
+      "hours": 16,
+      "source": "punches/README.md § Source off-pattern work"
+    },
+    {
+      "alias": "M23",
+      "personId": "01M4TX6K15ZPJNCFFYHESNXKJZ",
+      "contractId": "01M4TYEB6N402R880D86Z2ZSQ0",
+      "date": "2026-05-15",
+      "hours": 8,
+      "source": "punches/README.md § Source off-pattern work"
+    },
+    {
+      "alias": "M33",
+      "personId": "01M4TX80H8014W232NQGNQSPM9",
+      "contractId": "01M4TYEPNK16SFSFAGYY24H71N",
+      "date": "2026-05-15",
+      "hours": 8,
+      "source": "punches/README.md § Source off-pattern work"
+    },
+    {
+      "alias": "M35",
+      "personId": "01M4TX89MEVPXP6Y6H8PE3RDGB",
+      "contractId": "01M4TYERYAJTRVEMT78MEK9TM2",
+      "date": "2026-05-15",
+      "hours": 16,
+      "source": "punches/README.md § Source off-pattern work"
+    },
+    {
+      "alias": "M33",
+      "personId": "01M4TX80H8014W232NQGNQSPM9",
+      "contractId": "01M4TYEPNK16SFSFAGYY24H71N",
+      "date": "2026-05-22",
+      "hours": 16,
+      "source": "punches/README.md § Source off-pattern work"
+    },
+    {
+      "alias": "M35",
+      "personId": "01M4TX89MEVPXP6Y6H8PE3RDGB",
+      "contractId": "01M4TYERYAJTRVEMT78MEK9TM2",
+      "date": "2026-05-22",
+      "hours": 16,
+      "source": "punches/README.md § Source off-pattern work"
+    },
+    {
+      "alias": "M38",
+      "personId": "01M4TX8QCXCJVC8Z90CJGWXMBV",
+      "contractId": "01M4TYEW318B20CVSRKVGEWHDC",
+      "date": "2026-05-22",
+      "hours": 16,
+      "source": "punches/README.md § Source off-pattern work"
+    }
+  ],
+  "databaseReadback": [
+    {
+      "id": "01M4V3F4CNX62EGWK6YQX32ZET",
+      "personId": "01M4TX80H8014W232NQGNQSPM9",
+      "contractId": "01M4TYEPNK16SFSFAGYY24H71N",
+      "date": "2026-05-01",
+      "deviceSeconds": 28800,
+      "payableSeconds": 28800,
+      "outOfRoster": true,
+      "acceptedBy": "d74b554ce95026237a302945da",
+      "acceptedAt": "2026-10-13T17:34:47.985901+00:00",
+      "voidedByReattribution": false
+    },
+    {
+      "id": "01M4V3FECXR0ASB7NF8WVAAMYD",
+      "personId": "01M4TX55JCYQJWDWXHTJMY53HF",
+      "contractId": "01M4TYDZ8E64M9PCGJN7JQ54QW",
+      "date": "2026-05-15",
+      "deviceSeconds": 57600,
+      "payableSeconds": 57600,
+      "outOfRoster": true,
+      "acceptedBy": "d74b554ce95026237a302945da",
+      "acceptedAt": "2026-10-13T17:34:49.717823+00:00",
+      "voidedByReattribution": false
+    },
+    {
+      "id": "01M4V3FD0DTQJ3Q0BKBHVMC0G9",
+      "personId": "01M4TX6K15ZPJNCFFYHESNXKJZ",
+      "contractId": "01M4TYEB6N402R880D86Z2ZSQ0",
+      "date": "2026-05-15",
+      "deviceSeconds": 28800,
+      "payableSeconds": 28800,
+      "outOfRoster": true,
+      "acceptedBy": "d74b554ce95026237a302945da",
+      "acceptedAt": "2026-10-13T17:34:51.33898+00:00",
+      "voidedByReattribution": false
+    },
+    {
+      "id": "01M4V3F4WP21Z347WJDN1QQXFV",
+      "personId": "01M4TX80H8014W232NQGNQSPM9",
+      "contractId": "01M4TYEPNK16SFSFAGYY24H71N",
+      "date": "2026-05-15",
+      "deviceSeconds": 28800,
+      "payableSeconds": 28800,
+      "outOfRoster": true,
+      "acceptedBy": "d74b554ce95026237a302945da",
+      "acceptedAt": "2026-10-13T17:34:53.157437+00:00",
+      "voidedByReattribution": false
+    },
+    {
+      "id": "01M4V3FAZFTQ5B75YF537640S2",
+      "personId": "01M4TX89MEVPXP6Y6H8PE3RDGB",
+      "contractId": "01M4TYERYAJTRVEMT78MEK9TM2",
+      "date": "2026-05-15",
+      "deviceSeconds": 57600,
+      "payableSeconds": 57600,
+      "outOfRoster": true,
+      "acceptedBy": "d74b554ce95026237a302945da",
+      "acceptedAt": "2026-10-13T17:34:55.080566+00:00",
+      "voidedByReattribution": false
+    },
+    {
+      "id": "01M4V3F57BZ93M7MR4AJ4F9FR9",
+      "personId": "01M4TX80H8014W232NQGNQSPM9",
+      "contractId": "01M4TYEPNK16SFSFAGYY24H71N",
+      "date": "2026-05-22",
+      "deviceSeconds": 57600,
+      "payableSeconds": 57600,
+      "outOfRoster": true,
+      "acceptedBy": "d74b554ce95026237a302945da",
+      "acceptedAt": "2026-10-13T17:34:56.893886+00:00",
+      "voidedByReattribution": false
+    },
+    {
+      "id": "01M4V3FBC8Y3FFYHCZB270CXKW",
+      "personId": "01M4TX89MEVPXP6Y6H8PE3RDGB",
+      "contractId": "01M4TYERYAJTRVEMT78MEK9TM2",
+      "date": "2026-05-22",
+      "deviceSeconds": 57600,
+      "payableSeconds": 57600,
+      "outOfRoster": true,
+      "acceptedBy": "d74b554ce95026237a302945da",
+      "acceptedAt": "2026-10-13T17:34:58.801058+00:00",
+      "voidedByReattribution": false
+    },
+    {
+      "id": "01M4V3FC5RSQTR2G1FR8J959JG",
+      "personId": "01M4TX8QCXCJVC8Z90CJGWXMBV",
+      "contractId": "01M4TYEW318B20CVSRKVGEWHDC",
+      "date": "2026-05-22",
+      "deviceSeconds": 57600,
+      "payableSeconds": 57600,
+      "outOfRoster": true,
+      "acceptedBy": "d74b554ce95026237a302945da",
+      "acceptedAt": "2026-10-13T17:35:00.879693+00:00",
+      "voidedByReattribution": false
+    }
+  ],
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-cem05/qa/coverage/2026-05/cementra/runs/2026-10-13-run-01/sql/1791912885530-stage2-cem05-rest-day-before.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-cem05/qa/coverage/2026-05/cementra/runs/2026-10-13-run-01/sql/1791912901431-stage2-cem05-rest-day-after.txt"
+  ]
+}

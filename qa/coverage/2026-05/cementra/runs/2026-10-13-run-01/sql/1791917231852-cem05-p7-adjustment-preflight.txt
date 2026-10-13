@@ -1,0 +1,1 @@
+{"mayPeriods" : 1, "mayPayrollRuns" : 1, "mayPayslips" : 60, "mayComponents" : 0, "categories" : [{"name" : "فروقات — Cementra May 2026 (+)", "sign" : 1}, {"name" : "فروقات — Cementra May 2026 (−)", "sign" : -1}]}

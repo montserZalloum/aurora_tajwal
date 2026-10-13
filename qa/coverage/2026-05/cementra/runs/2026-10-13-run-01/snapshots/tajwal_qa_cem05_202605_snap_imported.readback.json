@@ -1,0 +1,13 @@
+{
+  "database": "tajwal_qa_cem05_202605_snap_imported",
+  "stage": "imported",
+  "migrationHead": "1280",
+  "persons": 60,
+  "contracts": 60,
+  "activeContracts": 60,
+  "deviceEvents": 2208,
+  "activePairs": 1104,
+  "mayAttendance": 1104,
+  "maySheets": 0,
+  "payrollRuns": 0
+}

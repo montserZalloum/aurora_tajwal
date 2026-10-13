@@ -1,0 +1,11 @@
+{
+  "database": "tajwal_qa_cem05_202605",
+  "period": "2026-05",
+  "departmentId": "01M4TX2NJE15M57C4RX7N0Z44Q",
+  "priorRunId": "01M4V9CAB1JD07V5GZ1J4Y2ZSR",
+  "state": "attempted",
+  "calls": 1,
+  "persistedRunCount": 2,
+  "sequence2RunId": "01M4V9HDWR7FY2PVKN9HFSVG5G",
+  "writtenAt": "2026-10-13T18:49:03.282Z"
+}

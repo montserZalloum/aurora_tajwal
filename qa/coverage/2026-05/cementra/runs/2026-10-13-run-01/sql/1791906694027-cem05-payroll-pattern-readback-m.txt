@@ -1,0 +1,1 @@
+{"patternId" : "01M4TZCGS93J4SGTT02YC4S7VC", "code" : "CEM05-M-MAY2026", "start" : "2026-05-01", "end" : "2026-05-31", "cycleId" : "01M4TZCFWM50GPFVF6DAD35DJY", "days" : 31, "workDays" : 21, "restDays" : 5, "publicHolidayDays" : 5, "workSeconds" : 604800, "holidaySeconds" : 144000, "wrongShiftDays" : 0, "fridayWorkDays" : 0, "fridayRestDays" : 5, "restWithShift" : 0}

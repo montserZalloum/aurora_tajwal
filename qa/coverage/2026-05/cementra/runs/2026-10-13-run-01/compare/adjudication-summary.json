@@ -1,0 +1,89 @@
+{
+  "database": "tajwal_qa_cem05_202605",
+  "period": "2026-05",
+  "payroll_run_id": "01M4V9HDWR7FY2PVKN9HFSVG5G",
+  "money_rows_adjudicated": 379,
+  "money_rows_by_class": {
+    "product": 145,
+    "owner_ruling_needed": 125,
+    "harness": 68,
+    "input": 41
+  },
+  "hour_rows_adjudicated": 110,
+  "hour_rows_by_class": {
+    "product": 71,
+    "uncertain (synthetic)": 8,
+    "owner_ruling_needed": 31
+  },
+  "payslip_hour_rows_adjudicated": 31,
+  "payslip_hour_rows_by_class": {
+    "product": 28,
+    "owner_ruling_needed": 3
+  },
+  "cases": 22,
+  "verdicts": {
+    "PART": 8,
+    "N-E": 9,
+    "COV": 4,
+    "GAP": 1
+  },
+  "G49_advance_aliases": [
+    "M02",
+    "M03",
+    "M04",
+    "M07",
+    "M08",
+    "M09",
+    "M12",
+    "M14",
+    "M16",
+    "M18",
+    "M24",
+    "M27",
+    "M29",
+    "M31",
+    "M32",
+    "M33",
+    "M35",
+    "M37",
+    "M40",
+    "M45",
+    "M48",
+    "M49",
+    "M50",
+    "M53",
+    "M55",
+    "M56",
+    "M59",
+    "M60"
+  ],
+  "G55_or_OR02_rest_aliases": [
+    "M12",
+    "M13",
+    "M19",
+    "M20",
+    "M23",
+    "M28",
+    "M33",
+    "M35",
+    "M36",
+    "M38",
+    "M42"
+  ],
+  "component_tables": {
+    "rest": 38,
+    "holiday_allowance": 38
+  },
+  "queue_items_adjudicated": 727,
+  "queue_items_by_class": {
+    "uncertain (synthetic times)": 32,
+    "input (attendance fact; no leave invented)": 41,
+    "product (G-23; stale roster evidence after condition clear)": 2,
+    "input (open-ended placeholder contract; no invented end date)": 60,
+    "input (OT-AUTH exact workbook hours authorized)": 515,
+    "input (workbook long day; one continuous pair, OT authorized)": 5,
+    "input": 72
+  },
+  "person_money_inputs": 60,
+  "p7_be_lines": 10
+}

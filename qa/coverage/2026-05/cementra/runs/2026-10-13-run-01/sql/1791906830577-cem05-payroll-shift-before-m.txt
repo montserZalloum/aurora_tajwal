@@ -1,0 +1,1 @@
+[{"id" : "01M4TZCE7VGT94J55WFH03Z3JD", "name" : "cementra-m-day-8h", "start" : "08:00:00", "end" : "16:00:00", "crosses" : false, "seconds" : 28800, "handover" : null, "site" : "01M4TX2MJD269GN9CPC659WD1Y"}]

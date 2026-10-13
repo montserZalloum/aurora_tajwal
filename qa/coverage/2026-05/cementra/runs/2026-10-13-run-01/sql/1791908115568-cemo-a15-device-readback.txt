@@ -1,0 +1,1 @@
+{"id" : "01M4V0QWE9XC6TP2W4XX1G17P1", "serial" : "CEM05-MAY-SYNTH-01", "name" : "Cementra May 2026 Synthetic", "model" : "BioTime", "siteId" : "01M4TX2MJD269GN9CPC659WD1Y", "siteName" : "سمنترا — الراجحي", "clientName" : "شركة سمنترا (Cementra)", "badgeSource" : "device", "connection" : "pull", "retired" : false}

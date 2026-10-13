@@ -1,0 +1,1276 @@
+{
+  "database": "tajwal_qa_cem05_202605",
+  "conventions": {
+    "client": "شركة سمنترا (Cementra)",
+    "site": "سمنترا — الراجحي",
+    "department": "الراجحي",
+    "billing": "Payroll only; no work package, sale rate, price list, invoice, or B-1 billing input.",
+    "peopleAndContracts": "60 aliases / 60 SALARY rows; one contract per person. M61 excluded under OR-01.",
+    "payRate": "M contracts are 290 JOD/month; K contracts are 9 JOD/day = 1.125 JOD/hour. SALARY C=290 is not the K pay rate.",
+    "allowance": "Only the ruled D/general and BB/personal allowance inputs are entered. No bonus.",
+    "ss": "CONVENTION SS-LIST-MAY: enrol exactly the 21.75 BK cohort at registered wage 290 JOD; BK=0/missing not enrolled.",
+    "hireDate": "Workbook joiners start on first workbook day; E-2 hire-date overrides for the 28 advance-bearers are handled before E-9."
+  },
+  "people": [
+    {
+      "alias": "M01",
+      "contracts": [
+        {
+          "contractKey": "M01",
+          "alias": "M01",
+          "salaryRow": 28,
+          "employeeNumber": "1",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "يوميات",
+          "patternCode": "K",
+          "payRateJodPerHour": "9.0000",
+          "payRateSource": "CONVENTION CEM05 daily wage 9 JOD / 8 hours",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D28",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M02",
+      "contracts": [
+        {
+          "contractKey": "M02",
+          "alias": "M02",
+          "salaryRow": 29,
+          "employeeNumber": "2",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "يوميات",
+          "patternCode": "K",
+          "payRateJodPerHour": "9.0000",
+          "payRateSource": "CONVENTION CEM05 daily wage 9 JOD / 8 hours",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D29",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M03",
+      "contracts": [
+        {
+          "contractKey": "M03",
+          "alias": "M03",
+          "salaryRow": 30,
+          "employeeNumber": "3",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "يوميات",
+          "patternCode": "K",
+          "payRateJodPerHour": "9.0000",
+          "payRateSource": "CONVENTION CEM05 daily wage 9 JOD / 8 hours",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D30",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M04",
+      "contracts": [
+        {
+          "contractKey": "M04",
+          "alias": "M04",
+          "salaryRow": 31,
+          "employeeNumber": "4",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D31",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M05",
+      "contracts": [
+        {
+          "contractKey": "M05",
+          "alias": "M05",
+          "salaryRow": 32,
+          "employeeNumber": "5",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D32",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M06",
+      "contracts": [
+        {
+          "contractKey": "M06",
+          "alias": "M06",
+          "salaryRow": 33,
+          "employeeNumber": "6",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D33",
+          "contractStart": "2026-05-18"
+        }
+      ]
+    },
+    {
+      "alias": "M07",
+      "contracts": [
+        {
+          "contractKey": "M07",
+          "alias": "M07",
+          "salaryRow": 34,
+          "employeeNumber": "7",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "يوميات",
+          "patternCode": "K",
+          "payRateJodPerHour": "9.0000",
+          "payRateSource": "CONVENTION CEM05 daily wage 9 JOD / 8 hours",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D34",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M08",
+      "contracts": [
+        {
+          "contractKey": "M08",
+          "alias": "M08",
+          "salaryRow": 35,
+          "employeeNumber": "8",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "يوميات",
+          "patternCode": "K",
+          "payRateJodPerHour": "9.0000",
+          "payRateSource": "CONVENTION CEM05 daily wage 9 JOD / 8 hours",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D35",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M09",
+      "contracts": [
+        {
+          "contractKey": "M09",
+          "alias": "M09",
+          "salaryRow": 36,
+          "employeeNumber": "9",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D36",
+          "contractStart": "2026-05-11"
+        }
+      ]
+    },
+    {
+      "alias": "M10",
+      "contracts": [
+        {
+          "contractKey": "M10",
+          "alias": "M10",
+          "salaryRow": 37,
+          "employeeNumber": "10",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "يوميات",
+          "patternCode": "K",
+          "payRateJodPerHour": "9.0000",
+          "payRateSource": "CONVENTION CEM05 daily wage 9 JOD / 8 hours",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D37",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M11",
+      "contracts": [
+        {
+          "contractKey": "M11",
+          "alias": "M11",
+          "salaryRow": 38,
+          "employeeNumber": "11",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D38",
+          "contractStart": "2026-05-11"
+        }
+      ]
+    },
+    {
+      "alias": "M12",
+      "contracts": [
+        {
+          "contractKey": "M12",
+          "alias": "M12",
+          "salaryRow": 39,
+          "employeeNumber": "12",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": "25",
+          "allowanceSource": "D39",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M13",
+      "contracts": [
+        {
+          "contractKey": "M13",
+          "alias": "M13",
+          "salaryRow": 40,
+          "employeeNumber": "13",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D40",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M14",
+      "contracts": [
+        {
+          "contractKey": "M14",
+          "alias": "M14",
+          "salaryRow": 41,
+          "employeeNumber": "14",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D41",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M15",
+      "contracts": [
+        {
+          "contractKey": "M15",
+          "alias": "M15",
+          "salaryRow": 42,
+          "employeeNumber": "15",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D42",
+          "contractStart": "2026-05-18"
+        }
+      ]
+    },
+    {
+      "alias": "M16",
+      "contracts": [
+        {
+          "contractKey": "M16",
+          "alias": "M16",
+          "salaryRow": 43,
+          "employeeNumber": "16",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D43",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M17",
+      "contracts": [
+        {
+          "contractKey": "M17",
+          "alias": "M17",
+          "salaryRow": 44,
+          "employeeNumber": "17",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه+الشافطة",
+          "jobTitle": "الراجحي التعبئه+الشافطة",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D44",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M18",
+      "contracts": [
+        {
+          "contractKey": "M18",
+          "alias": "M18",
+          "salaryRow": 45,
+          "employeeNumber": "18",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "يوميات",
+          "patternCode": "K",
+          "payRateJodPerHour": "9.0000",
+          "payRateSource": "CONVENTION CEM05 daily wage 9 JOD / 8 hours",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D45",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M19",
+      "contracts": [
+        {
+          "contractKey": "M19",
+          "alias": "M19",
+          "salaryRow": 46,
+          "employeeNumber": "19",
+          "role": "primary",
+          "rawJobTitle": "تدريب التعبئة",
+          "jobTitle": "تدريب التعبئة",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D46",
+          "contractStart": "2026-05-19"
+        }
+      ]
+    },
+    {
+      "alias": "M20",
+      "contracts": [
+        {
+          "contractKey": "M20",
+          "alias": "M20",
+          "salaryRow": 47,
+          "employeeNumber": "20",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": "25",
+          "allowanceSource": "D47",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M21",
+      "contracts": [
+        {
+          "contractKey": "M21",
+          "alias": "M21",
+          "salaryRow": 48,
+          "employeeNumber": "21",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "يوميات",
+          "patternCode": "K",
+          "payRateJodPerHour": "9.0000",
+          "payRateSource": "CONVENTION CEM05 daily wage 9 JOD / 8 hours",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D48",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M22",
+      "contracts": [
+        {
+          "contractKey": "M22",
+          "alias": "M22",
+          "salaryRow": 49,
+          "employeeNumber": "22",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "يوميات",
+          "patternCode": "K",
+          "payRateJodPerHour": "9.0000",
+          "payRateSource": "CONVENTION CEM05 daily wage 9 JOD / 8 hours",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D49",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M23",
+      "contracts": [
+        {
+          "contractKey": "M23",
+          "alias": "M23",
+          "salaryRow": 50,
+          "employeeNumber": "23",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D50",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M24",
+      "contracts": [
+        {
+          "contractKey": "M24",
+          "alias": "M24",
+          "salaryRow": 51,
+          "employeeNumber": "24",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D51",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M25",
+      "contracts": [
+        {
+          "contractKey": "M25",
+          "alias": "M25",
+          "salaryRow": 52,
+          "employeeNumber": "25",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": "25",
+          "allowanceSource": "D52",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M26",
+      "contracts": [
+        {
+          "contractKey": "M26",
+          "alias": "M26",
+          "salaryRow": 53,
+          "employeeNumber": "26",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D53",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M27",
+      "contracts": [
+        {
+          "contractKey": "M27",
+          "alias": "M27",
+          "salaryRow": 54,
+          "employeeNumber": "27",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "يوميات",
+          "patternCode": "K",
+          "payRateJodPerHour": "9.0000",
+          "payRateSource": "CONVENTION CEM05 daily wage 9 JOD / 8 hours",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D54",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M28",
+      "contracts": [
+        {
+          "contractKey": "M28",
+          "alias": "M28",
+          "salaryRow": 55,
+          "employeeNumber": "28",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D55",
+          "contractStart": "2026-05-18"
+        }
+      ]
+    },
+    {
+      "alias": "M29",
+      "contracts": [
+        {
+          "contractKey": "M29",
+          "alias": "M29",
+          "salaryRow": 56,
+          "employeeNumber": "29",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "يوميات",
+          "patternCode": "K",
+          "payRateJodPerHour": "9.0000",
+          "payRateSource": "CONVENTION CEM05 daily wage 9 JOD / 8 hours",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D56",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M30",
+      "contracts": [
+        {
+          "contractKey": "M30",
+          "alias": "M30",
+          "salaryRow": 57,
+          "employeeNumber": "30",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D57",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M31",
+      "contracts": [
+        {
+          "contractKey": "M31",
+          "alias": "M31",
+          "salaryRow": 58,
+          "employeeNumber": "31",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D58",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M32",
+      "contracts": [
+        {
+          "contractKey": "M32",
+          "alias": "M32",
+          "salaryRow": 59,
+          "employeeNumber": "32",
+          "role": "primary",
+          "rawJobTitle": "التشدير+التعبئة",
+          "jobTitle": "التشدير+التعبئة",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D59",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M33",
+      "contracts": [
+        {
+          "contractKey": "M33",
+          "alias": "M33",
+          "salaryRow": 60,
+          "employeeNumber": "33",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": "25",
+          "allowanceSource": "D60",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M34",
+      "contracts": [
+        {
+          "contractKey": "M34",
+          "alias": "M34",
+          "salaryRow": 61,
+          "employeeNumber": "34",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": "25",
+          "allowanceSource": "D61",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M35",
+      "contracts": [
+        {
+          "contractKey": "M35",
+          "alias": "M35",
+          "salaryRow": 62,
+          "employeeNumber": "35",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D62",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M36",
+      "contracts": [
+        {
+          "contractKey": "M36",
+          "alias": "M36",
+          "salaryRow": 63,
+          "employeeNumber": "36",
+          "role": "primary",
+          "rawJobTitle": "تدريب التعبئة",
+          "jobTitle": "تدريب التعبئة",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D63",
+          "contractStart": "2026-05-18"
+        }
+      ]
+    },
+    {
+      "alias": "M37",
+      "contracts": [
+        {
+          "contractKey": "M37",
+          "alias": "M37",
+          "salaryRow": 64,
+          "employeeNumber": "37",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "يوميات",
+          "patternCode": "K",
+          "payRateJodPerHour": "9.0000",
+          "payRateSource": "CONVENTION CEM05 daily wage 9 JOD / 8 hours",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D64",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M38",
+      "contracts": [
+        {
+          "contractKey": "M38",
+          "alias": "M38",
+          "salaryRow": 65,
+          "employeeNumber": "38",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D65",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M39",
+      "contracts": [
+        {
+          "contractKey": "M39",
+          "alias": "M39",
+          "salaryRow": 66,
+          "employeeNumber": "39",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "يوميات",
+          "patternCode": "K",
+          "payRateJodPerHour": "9.0000",
+          "payRateSource": "CONVENTION CEM05 daily wage 9 JOD / 8 hours",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D66",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M40",
+      "contracts": [
+        {
+          "contractKey": "M40",
+          "alias": "M40",
+          "salaryRow": 67,
+          "employeeNumber": "40",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "يوميات",
+          "patternCode": "K",
+          "payRateJodPerHour": "9.0000",
+          "payRateSource": "CONVENTION CEM05 daily wage 9 JOD / 8 hours",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D67",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M41",
+      "contracts": [
+        {
+          "contractKey": "M41",
+          "alias": "M41",
+          "salaryRow": 68,
+          "employeeNumber": "41",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D68",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M42",
+      "contracts": [
+        {
+          "contractKey": "M42",
+          "alias": "M42",
+          "salaryRow": 69,
+          "employeeNumber": "42",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D69",
+          "contractStart": "2026-05-10"
+        }
+      ]
+    },
+    {
+      "alias": "M43",
+      "contracts": [
+        {
+          "contractKey": "M43",
+          "alias": "M43",
+          "salaryRow": 70,
+          "employeeNumber": "43",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D70",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M44",
+      "contracts": [
+        {
+          "contractKey": "M44",
+          "alias": "M44",
+          "salaryRow": 71,
+          "employeeNumber": "44",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D71",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M45",
+      "contracts": [
+        {
+          "contractKey": "M45",
+          "alias": "M45",
+          "salaryRow": 72,
+          "employeeNumber": "45",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "يوميات",
+          "patternCode": "K",
+          "payRateJodPerHour": "9.0000",
+          "payRateSource": "CONVENTION CEM05 daily wage 9 JOD / 8 hours",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D72",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M46",
+      "contracts": [
+        {
+          "contractKey": "M46",
+          "alias": "M46",
+          "salaryRow": 73,
+          "employeeNumber": "46",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "يوميات",
+          "patternCode": "K",
+          "payRateJodPerHour": "9.0000",
+          "payRateSource": "CONVENTION CEM05 daily wage 9 JOD / 8 hours",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D73",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M47",
+      "contracts": [
+        {
+          "contractKey": "M47",
+          "alias": "M47",
+          "salaryRow": 74,
+          "employeeNumber": "47",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D74",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M48",
+      "contracts": [
+        {
+          "contractKey": "M48",
+          "alias": "M48",
+          "salaryRow": 75,
+          "employeeNumber": "48",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "يوميات",
+          "patternCode": "K",
+          "payRateJodPerHour": "9.0000",
+          "payRateSource": "CONVENTION CEM05 daily wage 9 JOD / 8 hours",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D75",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M49",
+      "contracts": [
+        {
+          "contractKey": "M49",
+          "alias": "M49",
+          "salaryRow": 76,
+          "employeeNumber": "49",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "يوميات",
+          "patternCode": "K",
+          "payRateJodPerHour": "9.0000",
+          "payRateSource": "CONVENTION CEM05 daily wage 9 JOD / 8 hours",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D76",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M50",
+      "contracts": [
+        {
+          "contractKey": "M50",
+          "alias": "M50",
+          "salaryRow": 77,
+          "employeeNumber": "50",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "يوميات",
+          "patternCode": "K",
+          "payRateJodPerHour": "9.0000",
+          "payRateSource": "CONVENTION CEM05 daily wage 9 JOD / 8 hours",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D77",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M51",
+      "contracts": [
+        {
+          "contractKey": "M51",
+          "alias": "M51",
+          "salaryRow": 78,
+          "employeeNumber": "51",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D78",
+          "contractStart": "2026-05-12"
+        }
+      ]
+    },
+    {
+      "alias": "M52",
+      "contracts": [
+        {
+          "contractKey": "M52",
+          "alias": "M52",
+          "salaryRow": 79,
+          "employeeNumber": "52",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D79",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M53",
+      "contracts": [
+        {
+          "contractKey": "M53",
+          "alias": "M53",
+          "salaryRow": 80,
+          "employeeNumber": "53",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه+التشدير",
+          "jobTitle": "الراجحي التعبئه+التشدير",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D80",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M54",
+      "contracts": [
+        {
+          "contractKey": "M54",
+          "alias": "M54",
+          "salaryRow": 81,
+          "employeeNumber": "54",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "يوميات",
+          "patternCode": "K",
+          "payRateJodPerHour": "9.0000",
+          "payRateSource": "CONVENTION CEM05 daily wage 9 JOD / 8 hours",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D81",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M55",
+      "contracts": [
+        {
+          "contractKey": "M55",
+          "alias": "M55",
+          "salaryRow": 82,
+          "employeeNumber": "55",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D82",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M56",
+      "contracts": [
+        {
+          "contractKey": "M56",
+          "alias": "M56",
+          "salaryRow": 83,
+          "employeeNumber": "56",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "يوميات",
+          "patternCode": "K",
+          "payRateJodPerHour": "9.0000",
+          "payRateSource": "CONVENTION CEM05 daily wage 9 JOD / 8 hours",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D83",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M57",
+      "contracts": [
+        {
+          "contractKey": "M57",
+          "alias": "M57",
+          "salaryRow": 84,
+          "employeeNumber": "57",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D84",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M58",
+      "contracts": [
+        {
+          "contractKey": "M58",
+          "alias": "M58",
+          "salaryRow": 85,
+          "employeeNumber": "58",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه",
+          "jobTitle": "الراجحي التعبئه",
+          "attendanceType": "يوميات",
+          "patternCode": "K",
+          "payRateJodPerHour": "9.0000",
+          "payRateSource": "CONVENTION CEM05 daily wage 9 JOD / 8 hours",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D85",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M59",
+      "contracts": [
+        {
+          "contractKey": "M59",
+          "alias": "M59",
+          "salaryRow": 86,
+          "employeeNumber": "59",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه+الشافطة",
+          "jobTitle": "الراجحي التعبئه+الشافطة",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D86",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    },
+    {
+      "alias": "M60",
+      "contracts": [
+        {
+          "contractKey": "M60",
+          "alias": "M60",
+          "salaryRow": 87,
+          "employeeNumber": "60",
+          "role": "primary",
+          "rawJobTitle": "الراجحي التعبئه+التشدير",
+          "jobTitle": "الراجحي التعبئه+التشدير",
+          "attendanceType": "شهري",
+          "patternCode": "M",
+          "payRateJodPerHour": "290.0000",
+          "payRateSource": "CONVENTION CEM05 monthly salary",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D87",
+          "contractStart": "2026-05-01"
+        }
+      ]
+    }
+  ]
+}

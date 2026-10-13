@@ -1,0 +1,24 @@
+{
+  "database": "tajwal_qa_cem05_202605_snap_computed",
+  "period": "2026-05",
+  "runCount": 1,
+  "runStatus": "completed",
+  "attendanceRecords": 1104,
+  "classificationRecords": 1104,
+  "payslipCount": 60,
+  "people": 60,
+  "lineCount": 354,
+  "socialSecurityAssessments": 60,
+  "enrolledInSystem": 34,
+  "advancePlans": 29,
+  "advancePrincipal": 2895,
+  "mayDueInstallments": 29,
+  "taxBrackets": 6,
+  "haltedPayslips": [],
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-cem05/qa/coverage/2026-05/cementra/runs/2026-10-13-run-01/sql/1791913850173-stage2-cem05-payslip-lines-readback.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-cem05/qa/coverage/2026-05/cementra/runs/2026-10-13-run-01/sql/1791913850207-stage2-cem05-ss-assessment-readback.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-cem05/qa/coverage/2026-05/cementra/runs/2026-10-13-run-01/sql/1791913850239-stage2-cem05-advance-installment-readback.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-cem05/qa/coverage/2026-05/cementra/runs/2026-10-13-run-01/sql/1791913850270-stage2-cem05-jordan-tax-brackets-readback.txt"
+  ]
+}
