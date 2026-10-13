@@ -151,6 +151,24 @@ describe('over_16h / over_24h_person_day re-check', () => {
     expect((await itemsOf('over_16h_person_day', subject))[0]?.status).toBe('open')
     expect((await itemsOf('over_24h_person_day', subject))[0]?.status).toBe('open')
 
+    // Both conditions still hold after a real segment correction and reclassification.
+    await ownerPool().query(`UPDATE punch_pair SET out_at = out_at + interval '1 hour', duration_seconds = duration_seconds + 3600
+      WHERE employment_contract_id = $1 AND entry_date = $2::date AND superseded_by_pair_id IS NULL`, [contractB.id, DAY])
+    const corrected = await ownerPool().connect()
+    try {
+      await corrected.query('BEGIN')
+      await corrected.query(`SELECT set_config('tajwal.payable_recompute', 'on', true)`)
+      await corrected.query('UPDATE attendance_record SET payable_seconds = payable_seconds + 3600 WHERE id = $1', [recordB.id])
+      await corrected.query('COMMIT')
+    } catch (error) { await corrected.query('ROLLBACK'); throw error } finally { corrected.release() }
+    await createClassificationRunner().run({ scope: 'person', ref: person.id, period: '2026-05' }, CTX)
+    expect((await ownerPool().query('SELECT actual_seconds FROM day_classification WHERE attendance_record_id = $1', [recordB.id])).rows[0].actual_seconds).toBe(13 * HOUR + 1)
+    for (const [kind, id] of [['over_16h_person_day', over16!.id], ['over_24h_person_day', over24!.id]]) {
+      const stored = (await ownerPool().query('SELECT id, evidence FROM review_queue_item WHERE id = $1', [id])).rows[0]
+      expect(stored.id, kind).toBe(id)
+      expect(stored.evidence.total_actual_seconds, kind).toBe(25 * HOUR + 1)
+    }
+
     // Record B is reattributed away (R10 shell) and no classification run reaches the day.
     await ownerPool().query(`UPDATE attendance_record SET voided_by_reattribution = true WHERE id = $1`, [recordB.id])
 
@@ -270,6 +288,12 @@ describe('classification_missing re-check', () => {
     // Negative control: the record is still unclassified.
     expect(await recheckQueueItems({ kinds: ['classification_missing'] })).toBe(0)
     expect((await itemsOf('classification_missing', subject))[0]?.status).toBe('open')
+
+    await seedAttendanceRecordFixture({
+      employmentContractId: contract.id, departmentId: org.openDepartmentId, entryDate: `${PERIOD}-06`, payableSeconds: 8 * HOUR,
+    })
+    expect(await recheckQueueItems({ kinds: ['classification_missing'] })).toBe(0)
+    expect((await ownerPool().query('SELECT evidence FROM review_queue_item WHERE id = $1', [opened.itemId])).rows[0].evidence.missing).toBe(2)
 
     // The contract ends before the gap day — no classification run, no gap for the sweep to visit.
     await ownerPool().query(`UPDATE employment_contract SET effective_to = $2::date WHERE id = $1`, [

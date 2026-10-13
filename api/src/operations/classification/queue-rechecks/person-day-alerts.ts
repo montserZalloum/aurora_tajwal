@@ -1,3 +1,4 @@
+import { refreshMeasuredQueueEvidence } from '../../attendance/queues/evidence.js'
 import type { QueueRecheck } from '../../attendance/index.js'
 import { measurePersonDayAlertConditions } from '../person-day.js'
 import { hoursText, liveRecordsOf, recordsClassificationFresh, subjectString } from './support.js'
@@ -32,7 +33,13 @@ function personDayAlertRecheck(kind: 'over_16h_person_day' | 'over_24h_person_da
       const measuredIds = new Set(measured.attendanceRecordIds)
       if (live.some((record) => !measuredIds.has(record.id))) continue
       const due = kind === 'over_16h_person_day' ? measured.over16hDue : measured.over24hDue
-      if (due) continue
+      if (due) {
+        await refreshMeasuredQueueEvidence(tx, [{ legal_entity_id: item.legal_entity_id, kind,
+          subject_ref: item.subject_ref, evidence: { total_payable_seconds: measured.total,
+            total_actual_seconds: measured.total, contributions: measured.contributions,
+            threshold_seconds: kind === 'over_16h_person_day' ? OVER_16H_SECONDS : OVER_24H_SECONDS } }])
+        continue
+      }
       const threshold = kind === 'over_16h_person_day' ? OVER_16H_SECONDS : OVER_24H_SECONDS
       let note: string
       if (live.length === 0) {

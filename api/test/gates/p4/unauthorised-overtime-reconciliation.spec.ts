@@ -457,6 +457,43 @@ describe('unauthorised-overtime-reconciliation · retroactive cover closes the o
     })
   })
 
+  it('E20 oracle: reclassification refreshes 1320 to 540 seconds on one unresolved item; resolved 900 remains history', async () => {
+    await withAttendanceSettings({ otAuthorizationGateFrom: GATE_FROM }, async () => {
+      const world = await seedWorld()
+      const historical = await seedReviewQueueItemFixture({
+        kind: 'unauthorised_overtime',
+        subjectRef: { employment_contract_id: world.targetContractId, entry_date: ENTRY_DATE },
+        evidence: { unauthorised_seconds: 900 },
+        departmentId: world.departmentId, status: 'resolved', resolutionKind: 'accepted_unauthorised',
+      })
+      const runner = createClassificationRunner()
+      const query: RunClassificationQuery = { scope: 'contract', ref: world.targetContractId, period: PERIOD }
+      let currentId: string | undefined
+      for (const seconds of [1320, 540]) {
+        const client = await ownerPool().connect()
+        try {
+          await client.query('BEGIN')
+          await client.query(`UPDATE punch_pair SET out_at = in_at + make_interval(secs => $3), duration_seconds = $3
+            WHERE employment_contract_id = $1 AND entry_date = $2::date AND superseded_by_pair_id IS NULL`,
+            [world.targetContractId, ENTRY_DATE, ROSTER_SECONDS + seconds])
+          await client.query(`SELECT set_config('tajwal.payable_recompute', 'on', true)`)
+          await client.query('UPDATE attendance_record SET payable_seconds = $2 WHERE id = $1', [world.targetRecordId, ROSTER_SECONDS + seconds])
+          await client.query('COMMIT')
+        } catch (error) { await client.query('ROLLBACK'); throw error } finally { client.release() }
+        await runner.run(query, CTX)
+        const items = await queueItemsFor(world.targetContractId, ENTRY_DATE)
+        expect(items).toHaveLength(2)
+        const open = items.find((row) => row.status !== 'resolved')!
+        if (currentId) expect(open.id).toBe(currentId)
+        currentId = open.id
+        expect(open.evidence?.unauthorised_seconds).toBe(seconds)
+        expect(items.find((row) => row.id === historical.id)?.evidence?.unauthorised_seconds).toBe(900)
+        const classified = (await ownerPool().query('SELECT unauthorised_overtime_seconds FROM day_classification WHERE attendance_record_id = $1', [world.targetRecordId])).rows[0]
+        expect(classified.unauthorised_overtime_seconds).toBe(seconds)
+      }
+    })
+  })
+
   it('refreshes open quantity evidence and preserves resolved history', async () => {
     await withAttendanceSettings({ otAuthorizationGateFrom: GATE_FROM }, async () => {
       const world = await seedWorld()

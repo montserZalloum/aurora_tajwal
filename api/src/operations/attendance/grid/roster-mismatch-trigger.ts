@@ -1,3 +1,4 @@
+import { refreshMeasuredQueueEvidence } from '../queues/evidence.js'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { today } from '../../../platform/time.js'
@@ -94,7 +95,7 @@ export async function sweepRosterMismatches(asOf: string = today()): Promise<num
  * measurement, one run per entity-month the items name. An item whose contract is not in the
  * month's measured population (out of scope, exempt) is left open.
  */
-export const rosterMismatchRecheck: QueueRecheck = async (items) => {
+export const rosterMismatchRecheck: QueueRecheck = async (items, tx) => {
   const groups = new Map<string, { legalEntityId: string; period: string; ids: Map<string, string> }>()
   for (const item of items) {
     const period = item.subject_ref.period
@@ -110,8 +111,21 @@ export const rosterMismatchRecheck: QueueRecheck = async (items) => {
   }
   const cleared: { id: string; note: string }[] = []
   for (const group of groups.values()) {
-    const { settled } = await measureRosterMismatchMonth(entityScope(group.legalEntityId, today()), group.period)
+    const { settled, beyond } = await measureRosterMismatchMonth(entityScope(group.legalEntityId, today()), group.period)
     const byContract = new Map(settled.map((entry) => [entry.row.employment_contract_id, entry]))
+    const stillBeyond = new Map(beyond.map((entry) => [entry.row.employment_contract_id, entry]))
+    await refreshMeasuredQueueEvidence(tx, items.flatMap((item) => {
+      if (!group.ids.has(item.id)) return []
+      const entry = stillBeyond.get(group.ids.get(item.id)!)
+      if (!entry) return []
+      return [{ legal_entity_id: item.legal_entity_id, kind: 'roster_mismatch' as const,
+        subject_ref: item.subject_ref, evidence: {
+          roster_seconds: entry.rosterSeconds, declared_seconds: entry.declaredSeconds,
+          actual_seconds: entry.actualSeconds, deviation_vs_roster: entry.row.deviation_vs_roster.seconds,
+          deviation_vs_declared: entry.row.deviation_vs_declared?.seconds ?? null,
+          tolerance_seconds: entry.row.tolerance.seconds,
+        } }]
+    }))
     for (const [id, contractId] of group.ids) {
       const entry = byContract.get(contractId)
       if (entry) cleared.push({ id, note: settledRosterMismatchNote(entry) })

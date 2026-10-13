@@ -1,3 +1,4 @@
+import { refreshMeasuredQueueEvidence } from '../evidence.js'
 import { gracePolicyParameters } from '@tajwal/contracts'
 import { resolveCleaningParameters } from '../../cleaning/parameters.js'
 import type { QueueRecheck } from '../auto-close.js'
@@ -92,6 +93,11 @@ export const over20hSpanRecheck: QueueRecheck = async (items, tx) => {
           id: row.id,
           note: `أُغلق تلقائياً — مدة الزوج الآن ${hoursText(row.duration_seconds)} س ضمن الحد ${maxHours} س`,
         })
+      }
+      else {
+        await refreshMeasuredQueueEvidence(tx, [{ legal_entity_id: item.legal_entity_id,
+          kind: 'over_20h_span', subject_ref: item.subject_ref,
+          evidence: { duration_seconds: row.duration_seconds } }])
       }
       continue
     }

@@ -1,7 +1,9 @@
+import { refreshMeasuredQueueEvidence } from '../queues/evidence.js'
 import {
   QUEUE_KIND_LIFECYCLE,
   subjectRefKeysFor,
   type QueueKind,
+  type MeasuredQueueKind,
   type QueueSeverity,
   type SubjectRefByQueueKind,
 } from '@tajwal/contracts'
@@ -9,6 +11,11 @@ import { ulid } from 'ulid'
 import type { Tx } from '../../../platform/db/tx.js'
 
 type Queryable = Pick<Tx, 'query'>
+
+const QUANTITY_REFRESH_KINDS: ReadonlySet<QueueKind> = new Set([
+  'roster_mismatch', 'over_20h_span', 'over_16h_person_day', 'over_24h_person_day',
+  'geographic_implausibility', 'cross_statement_duplicate', 'negative_rest_gap',
+])
 
 /** One kind's resolved SLA — or the all-null/false shape a caller uses when no rule set is
  *  active (`resolveCleaningParameters`'s sibling, `resolveQueueSlaFor`, returns `null` in
@@ -184,5 +191,11 @@ export async function raiseQueueItems(
      DO UPDATE SET updated_at = review_queue_item.updated_at WHERE false`,
     [JSON.stringify(payload)],
   )
+  // Only these raisers supply current quantities; decisions and other snapshots keep their
+  // existing semantics. Preserve the INSERT count and PD-719's lock-only conflict path.
+  await refreshMeasuredQueueEvidence(tx, payload
+    .filter((row) => QUANTITY_REFRESH_KINDS.has(row.kind))
+    .map((row) => ({ legal_entity_id: row.legal_entity_id, kind: row.kind as MeasuredQueueKind,
+      subject_ref: row.subject_ref, evidence: row.evidence })))
   return result.rowCount ?? 0
 }

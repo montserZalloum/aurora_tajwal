@@ -1,3 +1,4 @@
+import { refreshMeasuredQueueEvidence } from '../evidence.js'
 import { createAlertsService } from '../../records.factories.js'
 import type { QueueRecheck } from '../auto-close.js'
 
@@ -34,6 +35,18 @@ export const geographicImplausibilityRecheck: QueueRecheck = async (items, tx) =
       await tx.query('RELEASE SAVEPOINT geographic_recheck')
     } catch {
       await tx.query('ROLLBACK TO SAVEPOINT geographic_recheck')
+      continue
+    }
+    if (outcome.verdict === 'implausible') {
+      // A day's first finding may concern another pair: refresh only the pair this item names.
+      if (recordIdOf(item.evidence.earlier) === outcome.earlier.attendance_record_id &&
+          recordIdOf(item.evidence.later) === outcome.later.attendance_record_id) {
+        await refreshMeasuredQueueEvidence(tx, [{ legal_entity_id: item.legal_entity_id,
+          kind: 'geographic_implausibility', subject_ref: item.subject_ref,
+          evidence: { earlier: outcome.earlier, later: outcome.later,
+            observed_separation: outcome.observed_separation, required_minimum: outcome.required_minimum,
+            shortfall: outcome.shortfall, matrix: outcome.matrix } }])
+      }
       continue
     }
     if (outcome.verdict === 'plausible') {
