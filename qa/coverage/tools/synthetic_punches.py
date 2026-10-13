@@ -144,6 +144,7 @@ def punch_pair(
     employee: dict[str, Any],
     day_record: dict[str, Any],
     config: dict[str, Any],
+    contract: dict[str, Any] | None = None,
 ) -> list[dict[str, str]]:
     total = day_total_hours(day_record, config)
     if total <= 0:
@@ -151,7 +152,16 @@ def punch_pair(
     minutes = total * Decimal(60)
     if minutes != minutes.to_integral_value():
         raise ValueError(f"{employee['alias']} {day_record['date']} has sub-minute hours {total}")
-    plan = employee_clock_plan(employee, config)
+    if contract:
+        shift_code = contract["shift_code"]
+        definition = config.get("shift_definitions", {}).get(shift_code, {})
+        plan = {"shift_code": shift_code, "start": definition.get("start"),
+                "end": definition.get("end", ""), "break": definition.get("break", "00:00")}
+        if not plan["start"]:
+            raise ValueError(f"No contract shift start for {shift_code!r} ({employee['alias']}:{contract['contract_code']})")
+        parse_hhmm(plan["start"])
+    else:
+        plan = employee_clock_plan(employee, config)
     day = date.fromisoformat(day_record["date"])
     start_time = parse_hhmm(plan["start"])
     start = datetime.combine(day, start_time)
@@ -160,8 +170,8 @@ def punch_pair(
     base = {
         "mask": "N/A",
         "temperature": "N/A",
-        "work_code": "",
-        "work_code_alias": "",
+        "work_code": config.get("contract_work_codes", {}).get(contract["contract_code"], "") if contract else "",
+        "work_code_alias": contract["contract_code"] if contract else "",
         "serial_number": config["device_serial"],
         "device_name": config["device_name"],
         "data_sources": config["data_source"],
@@ -169,6 +179,7 @@ def punch_pair(
         "badge": badge,
         "entry_date": day.isoformat(),
         "shift_code": plan["shift_code"],
+        "contract_code": contract["contract_code"] if contract else "",
     }
     return [
         base | {
@@ -187,18 +198,21 @@ def punch_pair(
 def build_events(employees: list[dict[str, Any]], config: dict[str, Any]) -> list[dict[str, str]]:
     events = []
     for employee in employees:
-        for day_record in employee["days"]:
-            events.extend(punch_pair(employee, day_record, config))
-    return sorted(
-        events,
-        key=lambda event: (
-            event["alias"],
-            event["entry_date"],
-            0 if event["punch_state"] == "Check In" else 1,
-            event["date"],
-            event["time"],
-        ),
-    )
+        if config.get("reference_contract_mode"):
+            for contract in employee.get("contracts", []):
+                for day_record in contract["days"]:
+                    events.extend(punch_pair(employee, day_record, config, contract))
+        else:
+            for day_record in employee["days"]:
+                events.extend(punch_pair(employee, day_record, config))
+    if config.get("reference_contract_mode"):
+        sort_key = lambda event: (event["alias"], event["date"], event["time"],
+                                  0 if event["punch_state"] == "Check Out" else 1)
+    else:
+        sort_key = lambda event: (event["alias"], event["entry_date"],
+                                  0 if event["punch_state"] == "Check In" else 1,
+                                  event["date"], event["time"])
+    return sorted(events, key=sort_key)
 
 
 def section_header(alias: str, badge: str, config: dict[str, Any]) -> str:
@@ -292,11 +306,22 @@ def read_biotime_workbook(path: Path, config: dict[str, Any] | None = None) -> t
             raise AssertionError(f"Generated punch row appears outside an employee section at row {row_number}")
         if len(cells) != len(BIOTIME_COLUMNS):
             raise AssertionError(f"Generated punch row {row_number} has {len(cells)} columns")
+        code_to_contract = {value: key for key, value in config.get("contract_work_codes", {}).items()}
+        work_code = str(cells[5] or "")
+        work_code_alias = str(cells[6] or "")
+        contract_code = work_code_alias or code_to_contract.get(work_code, "")
+        if config.get("reference_contract_mode"):
+            expected_work_code = config.get("contract_work_codes", {}).get(contract_code)
+            if not contract_code or expected_work_code != work_code:
+                raise AssertionError(f"Generated contract Work Code malformed on row {row_number}: {work_code!r}/{work_code_alias!r}")
         event = {
             "date": str(cells[0]),
             "time": str(cells[1]),
             "punch_state": str(cells[2]),
             "serial_number": str(cells[7]),
+            "work_code": work_code,
+            "work_code_alias": work_code_alias,
+            "contract_code": contract_code,
         }
         if event["punch_state"] == "Check In":
             if pending_in is not None:
@@ -306,6 +331,8 @@ def read_biotime_workbook(path: Path, config: dict[str, Any] | None = None) -> t
         elif event["punch_state"] == "Check Out":
             if pending_in is None:
                 raise AssertionError(f"Generated file has an unmatched Check Out for {current_alias}")
+            if config.get("reference_contract_mode") and pending_in["contract_code"] != event["contract_code"]:
+                raise AssertionError(f"Generated In/Out Work Codes differ for {current_alias}: {pending_in['contract_code']} vs {event['contract_code']}")
             event["entry_date"] = pending_in["date"]
             pending_in = None
         else:
@@ -322,6 +349,86 @@ def self_test_file(path: Path, employees: list[dict[str, Any]], config: dict[str
     employee_by_alias = {employee["alias"]: employee for employee in employees}
     if set(events_by_alias) != set(employee_by_alias):
         raise AssertionError(f"Employee set mismatch: {sorted(events_by_alias)} vs {sorted(employee_by_alias)}")
+    if config.get("reference_contract_mode"):
+        checked_days = 0
+        nonzero_days = 0
+        zero_days = 0
+        mismatch_rows = []
+        intervals_by_alias: dict[str, list[tuple[datetime, datetime, str, str]]] = {}
+        daily_hours: dict[tuple[str, str], Decimal] = {}
+        for alias, employee in employee_by_alias.items():
+            if badge_by_alias.get(alias) != alias_badge(alias, config):
+                raise AssertionError(f"Badge mapping not stable for {alias}")
+            for contract in employee.get("contracts", []):
+                code = contract["contract_code"]
+                shift = config["shift_definitions"][contract["shift_code"]]
+                for day_record in contract["days"]:
+                    checked_days += 1
+                    expected = day_total_hours(day_record, config)
+                    day_events = [event for event in events_by_alias[alias]
+                                  if event["entry_date"] == day_record["date"] and event["contract_code"] == code]
+                    check_ins = [event for event in day_events if event["punch_state"] == "Check In"]
+                    check_outs = [event for event in day_events if event["punch_state"] == "Check Out"]
+                    if expected == 0:
+                        zero_days += 1
+                        if day_events:
+                            mismatch_rows.append({"alias": alias, "contract": code, "date": day_record["date"],
+                                                  "reason": "zero_hours_day_has_punches"})
+                        continue
+                    nonzero_days += 1
+                    if expected > Decimal(24):
+                        mismatch_rows.append({"alias": alias, "contract": code, "date": day_record["date"],
+                                              "hours": format(expected.normalize(), "f"), "reason": "contract_day_exceeds_24_hours"})
+                    if len(check_ins) != 1 or len(check_outs) != 1:
+                        mismatch_rows.append({"alias": alias, "contract": code, "date": day_record["date"],
+                                              "reason": f"expected one In/Out; found {len(check_ins)}/{len(check_outs)}"})
+                        continue
+                    start = datetime.fromisoformat(f"{check_ins[0]['date']}T{check_ins[0]['time']}:00")
+                    end = datetime.fromisoformat(f"{check_outs[0]['date']}T{check_outs[0]['time']}:00")
+                    span = Decimal(int((end - start).total_seconds())) / Decimal(3600)
+                    if span != expected:
+                        mismatch_rows.append({"alias": alias, "contract": code, "date": day_record["date"],
+                                              "hours": format(expected.normalize(), "f"),
+                                              "punch_span_hours": format(span.normalize(), "f"),
+                                              "reason": "punch span differs from contract grid"})
+                    if check_ins[0]["time"] != shift["start"]:
+                        mismatch_rows.append({"alias": alias, "contract": code, "date": day_record["date"],
+                                              "expected_start": shift["start"], "actual_start": check_ins[0]["time"],
+                                              "reason": "contract shift start mismatch"})
+                    intervals_by_alias.setdefault(alias, []).append((start, end, code, day_record["date"]))
+                    daily_hours[(alias, day_record["date"])] = daily_hours.get((alias, day_record["date"]), Decimal(0)) + expected
+        overlaps = []
+        for alias, intervals in intervals_by_alias.items():
+            intervals.sort(key=lambda row: (row[0], row[1]))
+            for previous, current in zip(intervals, intervals[1:]):
+                if current[0] < previous[1]:
+                    overlaps.append({"alias": alias, "previous_contract": previous[2],
+                                     "previous_entry_date": previous[3], "current_contract": current[2],
+                                     "current_entry_date": current[3],
+                                     "overlap_seconds": int((previous[1] - current[0]).total_seconds())})
+        over_24 = [{"alias": alias, "date": day, "hours": format(hours.normalize(), "f")}
+                   for (alias, day), hours in sorted(daily_hours.items()) if hours > Decimal(24)]
+        if overlaps:
+            mismatch_rows.extend({"reason": "person_contract_segments_overlap", **row} for row in overlaps)
+        if over_24:
+            mismatch_rows.extend({"reason": "person_day_exceeds_24_hours", **row} for row in over_24)
+        result = {
+            "file": path.name,
+            "employees_checked": len(employees),
+            "employee_days_checked": checked_days,
+            "contracts_checked": sum(len(employee.get("contracts", [])) for employee in employees),
+            "person_days_checked": len(employees) * (len(employees[0]["days"]) if employees else 0),
+            "contract_days_checked": checked_days,
+            "nonzero_contract_days_with_pair": nonzero_days,
+            "zero_contract_days_without_punches": zero_days,
+            "overlapping_segments": overlaps,
+            "person_days_over_24_hours": over_24,
+            "span_mismatches": mismatch_rows,
+            "passed": not mismatch_rows and len(badge_by_alias) == len(employees),
+        }
+        if not result["passed"]:
+            raise AssertionError(f"Synthetic contract punch self-test failed for {path.name}: {mismatch_rows[:5]}")
+        return result
     checked_days = 0
     nonzero_days = 0
     zero_days = 0
@@ -393,7 +500,23 @@ def reference_employees(path: Path, config: dict[str, Any]) -> tuple[list[dict[s
             else:
                 hours = hours_record
             days.append({"date": day["date"], "hours": str(hours or "0"), "pattern_code": pattern})
-        employees.append({"alias": source_employee["alias"], "pattern_code": pattern, "days": days})
+        employee = {"alias": source_employee["alias"], "pattern_code": pattern, "days": days}
+        if config.get("reference_contract_mode"):
+            contracts = []
+            for segment in source_employee["source_rows"]:
+                code = segment["contract_code"]
+                salary_row = int(segment["salary_row"])
+                contract_days = []
+                for source_day in source_employee["days"]:
+                    part = next(part for part in source_day["row_segments"]
+                                if int(part["salary_row"]) == salary_row)
+                    hours = part["salary_grid_hours"]["value"]
+                    contract_days.append({"date": source_day["date"], "hours": str(hours or "0"),
+                                          "pattern_code": segment["pattern_code"]["value"]})
+                contracts.append({"contract_code": code, "salary_row": salary_row,
+                                  "shift_code": config["contract_shift_codes"][code], "days": contract_days})
+            employee["contracts"] = contracts
+        employees.append(employee)
     return employees, reference
 
 
@@ -456,10 +579,25 @@ def main() -> None:
     two_check = self_test_file(two_path, two_people, config)
 
     alias_to_badge = {employee["alias"]: alias_badge(employee["alias"], config) for employee in employees}
-    shift_code_by_alias = {
-        employee["alias"]: employee_clock_plan(employee, config)["shift_code"]
-        for employee in employees
-    }
+    if config.get("reference_contract_mode"):
+        shift_code_by_alias = {employee["alias"]: employee["contracts"][0]["shift_code"] for employee in employees}
+        shift_code_by_alias_contract = {
+            f"{employee['alias']}:{contract['contract_code']}": contract["shift_code"]
+            for employee in employees for contract in employee["contracts"]
+        }
+        work_code_by_alias_contract = {
+            f"{employee['alias']}:{contract['contract_code']}": config["contract_work_codes"][contract["contract_code"]]
+            for employee in employees for contract in employee["contracts"]
+        }
+        contract_count = sum(len(employee["contracts"]) for employee in employees)
+    else:
+        shift_code_by_alias = {
+            employee["alias"]: employee_clock_plan(employee, config)["shift_code"]
+            for employee in employees
+        }
+        shift_code_by_alias_contract = {}
+        work_code_by_alias_contract = {}
+        contract_count = 0
     if config.get("shift_definitions"):
         start_table = config["shift_definitions"]
     else:
@@ -501,11 +639,21 @@ def main() -> None:
             two_path.name: {"sheet": two_info["sheet"], "physical_rows": two_info["physical_rows"], "event_count": two_info["event_count"], "self_test": two_check},
         },
     }
+    if config.get("reference_contract_mode"):
+        manifest.update({
+            "source_contract_count": contract_count,
+            "source_contract_day_count": contract_count * layout["days_in_month"],
+            "shift_code_by_alias_contract": shift_code_by_alias_contract,
+            "work_code_by_alias_contract": work_code_by_alias_contract,
+            "badge_scope": "one badge per person alias. FR-EMP-1 maps badge × device/site to the master person; the requirements do not map a badge to each contract.",
+        })
     json_write(output_dir / "manifest.json", manifest)
     print(
         f"OK: {len(employees)} people; {full_info['event_count']} synthetic punches; "
-        f"full self-test {full_check['employee_days_checked']} person-days; "
-        f"2-person self-test {two_check['employee_days_checked']} person-days"
+        f"full self-test {full_check.get('contract_days_checked', full_check['employee_days_checked'])} "
+        f"{'contract-days' if 'contract_days_checked' in full_check else 'person-days'}; "
+        f"2-person self-test {two_check.get('contract_days_checked', two_check['employee_days_checked'])} "
+        f"{'contract-days' if 'contract_days_checked' in two_check else 'person-days'}"
     )
 
 

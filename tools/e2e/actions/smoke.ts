@@ -91,6 +91,26 @@ if (only === 'c1-duplicate-department-id') {
   await runC1DuplicateDepartmentIdSmoke(config)
   process.exit(0)
 }
+if (only === 'r5-exact-pattern') {
+  const { runR5ExactPatternSmoke } = await import('./smoke-r5-exact-pattern.js')
+  await runR5ExactPatternSmoke(config)
+  process.exit(0)
+}
+if (only === 'a11-site-id') {
+  const { runA11SiteIdSmoke } = await import('./smoke-a11-site-id.js')
+  await runA11SiteIdSmoke(config)
+  process.exit(0)
+}
+if (only === 'e4-manual-identifier') {
+  const { runE4ManualIdentifierSmoke } = await import('./smoke-e4-manual-identifier.js')
+  await runE4ManualIdentifierSmoke(config)
+  process.exit(0)
+}
+if (only === 't7-attribution-assignment') {
+  const { runT7AttributionAssignmentSmoke } = await import('./smoke-t7-attribution-assignment.js')
+  await runT7AttributionAssignmentSmoke(config)
+  process.exit(0)
+}
 const approvalRoutingTokens = new Set(['a1', 'a2', 'a13', 'a14', 'n1', 't2', 't2-manual', 't2-u4-refusal', 't2-route-probe', 't16', 'c1', 'p11', 'p2', 'b1', 'b2', 't8'])
 const fixRetestActionTokens = new Set(['a7-read', 'e9-read', 'e9-installment-schedule', 'p5-read', 'p12-readiness', 't2-readiness-links', 't2-grid-cell', 't2-immutable', 't2-manual-immutable', 't16-inbox-read', 'e4-map-scope', 'e4-map-raw-badge', 't7-queue-overview', 't7-paired-fails-closed', 't7-deep-link'])
 const ocS2ActionTokens = new Set(['t2-out-of-roster', 't16-returned-segment-edit'])

@@ -1,0 +1,44 @@
+{
+  "database": "tajwal_qa_cemo_202607",
+  "actor": "U-152 / super-admin",
+  "convention": "2026 SS wage bounds copied from docs/requirements.md BR-9d and api/db/seed/p5/ss-bounds.ts; floor is unset pending separate confirmation.",
+  "write": {
+    "status": 200,
+    "valid_from": "2026-01-01",
+    "valid_to": null,
+    "ceiling": "3733.0000",
+    "floor": null,
+    "employee_rate": "0.075000",
+    "employer_rate": "0.142500",
+    "source": "P-8 manual",
+    "confirmed": false,
+    "response": {
+      "rows": [
+        {
+          "id": "01M4T38N9QF1NDFA5CX7AAC62S",
+          "legal_entity_id": "00000000000000000000000000",
+          "valid_from": "2026-01-01",
+          "valid_to": null,
+          "ceiling": "3733.0000",
+          "floor": null,
+          "employee_rate": "0.075000",
+          "employer_rate": "0.142500",
+          "source": "P-8 manual",
+          "confirmed": false
+        }
+      ],
+      "total_row_count": 1,
+      "totals": {}
+    }
+  },
+  "readback": {
+    "valid_from": "2026-01-01",
+    "valid_to": null,
+    "ceiling": "3733.0000",
+    "floor": null,
+    "employee_rate": "0.075000",
+    "employer_rate": "0.142500",
+    "source": "P-8 manual",
+    "confirmed": false
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "stage": "stage0",
+  "database": "tajwal_qa_cemo_202607",
+  "apiSessions": [
+    {
+      "database": "tajwal_qa_cemo_202607",
+      "application": "qa-cemo-api",
+      "state": "idle"
+    },
+    {
+      "database": "tajwal_qa_cemo_202607",
+      "application": "qa-cemo-api",
+      "state": "idle"
+    },
+    {
+      "database": "tajwal_qa_cemo_202607",
+      "application": "qa-cemo-api",
+      "state": "idle"
+    },
+    {
+      "database": "tajwal_qa_cemo_202607",
+      "application": "qa-cemo-api",
+      "state": "idle"
+    },
+    {
+      "database": "tajwal_qa_cemo_202607",
+      "application": "qa-cemo-api",
+      "state": "idle"
+    },
+    {
+      "database": "tajwal_qa_cemo_202607",
+      "application": "qa-cemo-api",
+      "state": "idle"
+    },
+    {
+      "database": "tajwal_qa_cemo_202607",
+      "application": "qa-cemo-api",
+      "state": "idle"
+    },
+    {
+      "database": "tajwal_qa_cemo_202607",
+      "application": "qa-cemo-api",
+      "state": "idle"
+    }
+  ],
+  "actor": "U-152",
+  "apiPort": 3590,
+  "appPort": 4763,
+  "check": "API login and /auth/me, then pg_stat_activity readback of the live API pool session"
+}

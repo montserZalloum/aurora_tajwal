@@ -153,9 +153,33 @@ def system_people(document: dict[str, Any]) -> dict[str, dict[str, Any]]:
             continue
         alias = str(row["alias"])
         if alias in result:
-            raise ValueError(f"Payslip JSON has duplicate alias {alias!r}")
-        result[alias] = row
+            existing = result[alias]
+            slips = existing.setdefault("_contract_slips", [existing.copy()])
+            slips.append(row)
+        else:
+            result[alias] = row
     return result
+
+
+def person_rows(person: dict[str, Any]) -> list[dict[str, Any]]:
+    slips = person.get("_contract_slips")
+    return slips if isinstance(slips, list) else [person]
+
+
+def row_contract_code(row: dict[str, Any]) -> str | None:
+    for key in ("contract_code", "contract", "contract_key", "contract_id"):
+        value = row.get(key)
+        if isinstance(value, dict):
+            value = value.get("code", value.get("key", value.get("id")))
+        if value not in (None, ""):
+            text = str(value)
+            return text.rsplit(":", 1)[-1]
+    return None
+
+
+def row_salary_number(row: dict[str, Any]) -> str | None:
+    value = row.get("salary_row", row.get("source_salary_row"))
+    return None if value in (None, "") else str(value)
 
 
 def system_lines(document: dict[str, Any], people: dict[str, dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
@@ -163,9 +187,10 @@ def system_lines(document: dict[str, Any], people: dict[str, dict[str, Any]]) ->
     flat = document.get("lines")
     rows: list[dict[str, Any]] = []
     alias_by_payslip = {
-        str(person["payslip_id"]): alias
+        str(person_row["payslip_id"]): alias
         for alias, person in people.items()
-        if person.get("payslip_id") is not None
+        for person_row in person_rows(person)
+        if person_row.get("payslip_id") is not None
     }
     if isinstance(flat, list) and flat:
         rows = [
@@ -175,15 +200,107 @@ def system_lines(document: dict[str, Any], people: dict[str, dict[str, Any]]) ->
         ]
     else:
         for alias, person in people.items():
-            nested = person.get("lines")
-            if isinstance(nested, list):
-                rows.extend({**row, "alias": row.get("alias") or alias} for row in nested if isinstance(row, dict))
+            for person_row in person_rows(person):
+                nested = person_row.get("lines")
+                if isinstance(nested, list):
+                    rows.extend({**row, "alias": row.get("alias") or alias,
+                                 **({"contract_code": row.get("contract_code") or row_contract_code(person_row)}
+                                    if row.get("contract_code") or row_contract_code(person_row) else {})}
+                                for row in nested if isinstance(row, dict))
     by_alias: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for row in rows:
         alias = str(row.get("alias", ""))
         if alias:
             by_alias[alias].append(row)
     return by_alias
+
+
+def system_contract_data(document: dict[str, Any], people: dict[str, dict[str, Any]],
+                         lines_by_alias: dict[str, list[dict[str, Any]]]) -> tuple[dict[tuple[str, str], dict[str, Any]], dict[tuple[str, str], list[dict[str, Any]]]]:
+    """Read contract slips or contract-tagged lines while preserving person-only slips."""
+    records: dict[tuple[str, str], dict[str, Any]] = {}
+    contract_lines: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    raw_rows = document.get("people")
+    if not isinstance(raw_rows, list):
+        raw_rows = document.get("employees")
+    if not isinstance(raw_rows, list):
+        raw_rows = []
+    alias_by_payslip: dict[str, str] = {}
+    row_by_payslip: dict[str, dict[str, Any]] = {}
+
+    def add_record(alias: str, record: dict[str, Any]) -> None:
+        code = row_contract_code(record)
+        salary_row = row_salary_number(record)
+        if not code and not salary_row:
+            return
+        key_part = code or f"row:{salary_row}"
+        records[(alias, key_part)] = record
+        nested = record.get("lines")
+        if isinstance(nested, list):
+            for line in nested:
+                if isinstance(line, dict):
+                    contract_lines[(alias, key_part)].append({**line, "alias": alias})
+
+    for row in raw_rows:
+        if not isinstance(row, dict) or not row.get("alias"):
+            continue
+        alias = str(row["alias"])
+        if row.get("payslip_id") is not None:
+            alias_by_payslip[str(row["payslip_id"])] = alias
+            row_by_payslip[str(row["payslip_id"])] = row
+        add_record(alias, row)
+        nested_contracts = row.get("contracts")
+        if isinstance(nested_contracts, list):
+            for contract in nested_contracts:
+                if isinstance(contract, dict):
+                    add_record(alias, contract)
+
+    flat = document.get("lines")
+    if isinstance(flat, list) and flat:
+        for line in flat:
+            if not isinstance(line, dict):
+                continue
+            alias = str(line.get("alias") or alias_by_payslip.get(str(line.get("payslip_id")), ""))
+            if not alias:
+                continue
+            code = row_contract_code(line)
+            salary_row = row_salary_number(line)
+            if not code and not salary_row and line.get("payslip_id") is not None:
+                slip = row_by_payslip.get(str(line["payslip_id"]))
+                if slip:
+                    code = row_contract_code(slip)
+                    salary_row = row_salary_number(slip)
+            if code or salary_row:
+                key_part = code or f"row:{salary_row}"
+                contract_lines[(alias, key_part)].append({**line, "alias": alias})
+    else:
+        for alias, alias_lines in lines_by_alias.items():
+            for line in alias_lines:
+                code = row_contract_code(line)
+                salary_row = row_salary_number(line)
+                if code or salary_row:
+                    key_part = code or f"row:{salary_row}"
+                    contract_lines[(alias, key_part)].append(line)
+    return records, contract_lines
+
+
+def matching_system_contract(alias: str, expected_contract: dict[str, Any],
+                             records: dict[tuple[str, str], dict[str, Any]],
+                             lines: dict[tuple[str, str], list[dict[str, Any]]]) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+    code = str(expected_contract.get("contract", ""))
+    salary_row = str(expected_contract.get("salary_row", ""))
+    candidates = [code, f"{alias}:{code}", f"row:{salary_row}"]
+    for key_part in candidates:
+        if (alias, key_part) in records:
+            record = records[(alias, key_part)]
+            return record, record.get("lines", []) if isinstance(record.get("lines"), list) else lines.get((alias, key_part), [])
+        if (alias, key_part) in lines:
+            return {"alias": alias}, lines[(alias, key_part)]
+    # Some readbacks put an arbitrary contract ID in the identity but retain SALARY row attribution.
+    for (candidate_alias, key_part), record in records.items():
+        if candidate_alias == alias and row_salary_number(record) == salary_row:
+            return record, record.get("lines", []) if isinstance(record.get("lines"), list) else lines.get((alias, key_part), [])
+    return None, []
 
 
 def line_code(line: dict[str, Any]) -> str:
@@ -206,10 +323,16 @@ def actual_for(
         return None, [], "system person is missing"
     if category in {"gross", "net", "total_deductions", "bank_net"}:
         person_field = {"total_deductions": "deductions", "bank_net": "net"}.get(category, category)
-        parsed = amount(person.get(person_field), f"{category} for {person.get('alias')}")
+        slips = person_rows(person)
+        if len(slips) > 1:
+            values = [amount(row.get(person_field), f"{category} for {person.get('alias')}") for row in slips]
+            parsed = sum((value for value in values if value is not None), Decimal(0)) if any(value is not None for value in values) else None
+        else:
+            parsed = amount(person.get(person_field), f"{category} for {person.get('alias')}")
         return parsed, [], None if parsed is not None else f"system person has no {category} total"
-    if category == "social_security" and "ss_employee_amount" in person and not any(line_code(line) in line_map.get(category, []) for line in lines):
-        parsed = amount(person.get("ss_employee_amount"), f"SS for {person.get('alias')}")
+    if category == "social_security" and any("ss_employee_amount" in row for row in person_rows(person)) and not any(line_code(line) in line_map.get(category, []) for line in lines):
+        ss_values = [amount(row.get("ss_employee_amount"), f"SS for {person.get('alias')}") for row in person_rows(person)]
+        parsed = sum((value for value in ss_values if value is not None), Decimal(0)) if any(value is not None for value in ss_values) else None
         return parsed if parsed is not None else Decimal(0), [], None
     codes = line_map.get(category)
     if codes is None and category in NON_LINE_CATEGORIES:
@@ -292,7 +415,7 @@ def compare(expected: dict[str, Any], payslips: dict[str, Any], line_map: dict[s
     system_only_aliases = sorted(set(people) - {str(employee["alias"]) for employee in employees})
     workbook_diff_rows = [row for row in rows if row["status"] == "differs" and row["delta_vs_workbook"] is not None]
     workbook_diff_rows.sort(key=lambda row: (abs(Decimal(row["delta_vs_workbook"])), row["alias"], row["category"]), reverse=True)
-    return {
+    report = {
         "schema_version": 1,
         "client": expected.get("client"),
         "period": expected.get("period", payslips.get("period")),
@@ -311,6 +434,62 @@ def compare(expected: dict[str, Any], payslips: dict[str, Any], line_map: dict[s
         "top_differences": workbook_diff_rows[:25],
         "rows": rows,
     }
+    if any(isinstance(employee.get("contracts"), list) for employee in employees):
+        contract_records, contract_lines_by_key = system_contract_data(payslips, people, lines_by_alias)
+        contract_rows: list[dict[str, Any]] = []
+        contract_counts: Counter[str] = Counter()
+        for employee in employees:
+            alias = str(employee["alias"])
+            for expected_contract in employee.get("contracts", []):
+                contract_code = str(expected_contract.get("contract", ""))
+                salary_row = expected_contract.get("salary_row")
+                system_contract, contract_lines = matching_system_contract(
+                    alias, expected_contract, contract_records, contract_lines_by_key)
+                oracle = parse_expected(expected_contract)
+                for category, sides in oracle.items():
+                    workbook_row = sides.get("workbook", {})
+                    rule_row = sides.get("system_by_written_rule", {})
+                    workbook = amount(workbook_row.get("amount"), f"{alias}:{contract_code}/{category}/workbook")
+                    written_rule = amount(rule_row.get("amount"), f"{alias}:{contract_code}/{category}/system_by_written_rule")
+                    if system_contract is None:
+                        actual, selected = None, []
+                        status = "aggregate_only"
+                        not_comparable = "system readback has a person aggregate but no identifiable per-contract slip or contract-tagged lines"
+                    else:
+                        actual, selected, not_comparable = actual_for(category, system_contract, contract_lines, line_map)
+                        if actual is None:
+                            status = "not_comparable"
+                        elif workbook is not None and actual == workbook:
+                            status = "match"
+                        else:
+                            status = "differs"
+                    workbook_delta = dec_delta(actual, workbook)
+                    rule_delta = dec_delta(actual, written_rule)
+                    contract_counts[status] += 1
+                    contract_rows.append({
+                        "alias": alias,
+                        "contract": contract_code,
+                        "salary_row": salary_row,
+                        "category": category,
+                        "workbook_expected": money(workbook),
+                        "written_rule_expected": money(written_rule),
+                        "system_actual": money(actual),
+                        "delta_vs_workbook": money(workbook_delta),
+                        "delta_vs_written_rule": money(rule_delta),
+                        "status": status,
+                        "not_comparable_reason": not_comparable,
+                        "workbook_sources": workbook_row.get("sources", []),
+                        "written_rule_sources": rule_row.get("sources", []),
+                        "system_line_ids": [str(line.get("id")) for line in selected if line.get("id") is not None],
+                        "system_line_types": sorted({line_code(line) for line in selected}),
+                    })
+        report["contract_comparisons"] = {
+            "mode": "per_contract_when_identified; person aggregate still compared in rows",
+            "rows": len(contract_rows),
+            "status": dict(sorted(contract_counts.items())),
+            "contract_rows": contract_rows,
+        }
+    return report
 
 
 def markdown(report: dict[str, Any], expected_path: Path, payslip_path: Path) -> str:
@@ -350,6 +529,17 @@ def markdown(report: dict[str, Any], expected_path: Path, payslip_path: Path) ->
         lines += ["", "Missing system aliases: " + ", ".join(report["missing_system_aliases"]) + "."]
     if report["system_only_aliases"]:
         lines += ["", "System-only aliases: " + ", ".join(report["system_only_aliases"]) + "."]
+    contract_report = report.get("contract_comparisons")
+    if isinstance(contract_report, dict):
+        lines += ["", "## Per-contract comparisons", "",
+                  f"Mode: `{contract_report['mode']}`; rows: {contract_report['rows']}; statuses: " +
+                  ", ".join(f"{status}={count}" for status, count in contract_report["status"].items()) + "."]
+        lines += ["", "| Alias | Contract | SALARY row | Category | Workbook JOD | Written-rule JOD | System JOD | Status |",
+                  "|---|---|---:|---|---:|---:|---:|---|"]
+        for row in contract_report["contract_rows"]:
+            lines.append(f"| {row['alias']} | {row['contract']} | {row['salary_row']} | `{row['category']}` | "
+                         f"{row['workbook_expected'] or '—'} | {row['written_rule_expected'] or '—'} | "
+                         f"{row['system_actual'] or '—'} | `{row['status']}` |")
     lines.append("")
     return "\n".join(lines)
 

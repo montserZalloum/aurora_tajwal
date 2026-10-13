@@ -1,0 +1,10 @@
+{
+  "database": "tajwal_qa_cemo_202607",
+  "actor": "U-104 / payroll accountant",
+  "action": "a11.applyProfileToSite using the visible site ID to disambiguate client-qualified options",
+  "siteName": "سمنترا — الأقسام الأخرى",
+  "siteId": "01M4T0F87N2160BGS7HJHT908X",
+  "profileName": "Cementra Other — July 2026",
+  "profileId": "01M4T2G0079GJ2WJTK63MAYGBV",
+  "status": 201
+}

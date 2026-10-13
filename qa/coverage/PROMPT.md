@@ -141,6 +141,20 @@ From [the JPMC run](2026-07/jpmc-shadeeh/runs/2026-10-12-run-01/REPORT.md).
 20. **Payroll runs are per department cell, and a recompute is the next P-2 sequence** on the same cell. Say both in the brief: a multi-site client
     gets one P-2 per site cell; "recompute" = P-2 sequence N+1 (not a forbidden "new run"). A lane stopped twice on these.
 
+## Mistakes from Cementra Other July 2026 run-01 (do not repeat)
+
+From [the Cementra Other run](2026-07/cementra-other/runs/2026-10-13-run-01/REPORT.md).
+
+21. **«1»-suffixed / duplicated person rows are not automatically rate changes.** Check overlap first: rows of one person with hours on the same days and
+    different job titles are concurrent contracts (K-007, PD-673) — one E-3 contract per row, non-overlapping synthetic segments per contract. Rows that never
+    overlap with the same title and rate are a duplicate row (the system refuses a second contract with the same person/site/department/title — correct).
+22. **Double-shift people need a contract work code** (FR-EMP-15 step 1, `device_work_code`) or their days with no roster window (Fridays) fall to
+    `attribution_ambiguous`, which T-7 can only give whole to one contract. No screen sets the code (G-57): set it through the API as a labelled workaround
+    **at contract creation** (not by amend — an amend makes dated successors, doubles the slips and adds a 4-dp rounding split, G-58), and say so in the world brief.
+23. **INV-12 is person-level.** A negative primary slip (SS + advances land there) with a positive summed net is correct (PD-578); do not file it.
+24. **Open-ended placeholder contracts raise `roster_mismatch` for every finished month after the workbook month** (Cementra: 19 September items). Expect them;
+    they are our input (no end date), not a detector defect.
+
 ## Finish
 
 In the same change as the run folder:

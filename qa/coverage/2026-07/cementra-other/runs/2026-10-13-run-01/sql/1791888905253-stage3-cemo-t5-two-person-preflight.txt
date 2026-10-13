@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_cemo_202607", "site" : "سمنترا — الأقسام الأخرى", "active_device_count" : 1, "prior_batches" : 0, "device_events" : 0, "device_pairs" : 0}

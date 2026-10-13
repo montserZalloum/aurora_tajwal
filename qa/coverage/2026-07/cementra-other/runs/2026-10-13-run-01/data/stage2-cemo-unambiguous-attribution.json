@@ -1,0 +1,666 @@
+{
+  "database": "tajwal_qa_cemo_202607",
+  "actor": "U-140/project_manager; T-7 owning queue role",
+  "source": "Only dates where the REF day has positive hours for exactly one contract were assigned through the named person-day route.",
+  "expectedAmbiguityItems": 16,
+  "assignedMatchingSourceContract": 6,
+  "assignedHours": 56,
+  "leftOpenBecauseMultipleContractsWorked": [
+    {
+      "id": "01M4T7YW2ZH1447E2X14EC0Q7D",
+      "alias": "C01",
+      "date": "2026-07-03",
+      "reason": "multiple positive P/S contract rows; one-contract day route would misattribute a segment"
+    },
+    {
+      "id": "01M4T736FP6NFGN046RBBMDBS5",
+      "alias": "C07",
+      "date": "2026-07-10",
+      "reason": "multiple positive P/S contract rows; one-contract day route would misattribute a segment"
+    },
+    {
+      "id": "01M4T7YWEXYG45A7P1JBJDKX1Y",
+      "alias": "C01",
+      "date": "2026-07-10",
+      "reason": "multiple positive P/S contract rows; one-contract day route would misattribute a segment"
+    },
+    {
+      "id": "01M4T736TCBM4JF5PYHZRSDZHS",
+      "alias": "C07",
+      "date": "2026-07-17",
+      "reason": "multiple positive P/S contract rows; one-contract day route would misattribute a segment"
+    },
+    {
+      "id": "01M4T7YWTSVV7K2SPPHPTZ623K",
+      "alias": "C01",
+      "date": "2026-07-17",
+      "reason": "multiple positive P/S contract rows; one-contract day route would misattribute a segment"
+    },
+    {
+      "id": "01M4T73754783JRJ7R7395NBN8",
+      "alias": "C07",
+      "date": "2026-07-24",
+      "reason": "multiple positive P/S contract rows; one-contract day route would misattribute a segment"
+    },
+    {
+      "id": "01M4T7YX5GZKHMY47TCZFQRJNY",
+      "alias": "C01",
+      "date": "2026-07-24",
+      "reason": "multiple positive P/S contract rows; one-contract day route would misattribute a segment"
+    },
+    {
+      "id": "01M4T737FXNZ65FBMY94NSY2SK",
+      "alias": "C07",
+      "date": "2026-07-31",
+      "reason": "multiple positive P/S contract rows; one-contract day route would misattribute a segment"
+    },
+    {
+      "id": "01M4T7YX20PQXQBJGZMP8WF3VK",
+      "alias": "C06",
+      "date": "2026-07-31",
+      "reason": "multiple positive P/S contract rows; one-contract day route would misattribute a segment"
+    },
+    {
+      "id": "01M4T7YXG9XCCH6X48PDARG1ZR",
+      "alias": "C01",
+      "date": "2026-07-31",
+      "reason": "multiple positive P/S contract rows; one-contract day route would misattribute a segment"
+    }
+  ],
+  "outcomes": [
+    {
+      "itemId": "01M4T7YV7YVKY7WA6TEKWZ01HM",
+      "alias": "C03",
+      "personId": "01M4T0MG52MB1H7S06WH9VA0HZ",
+      "date": "2026-07-03",
+      "contractId": "01M4T1MDXD9A6P5CAVDCK82RGG",
+      "contractKey": "C03-R44",
+      "salaryRow": 44,
+      "expectedHours": 8,
+      "rateJodPerHour": "1.1250",
+      "contractLabel": "الشافطه — الراجحي-اقسام — سمنترا — الأقسام الأخرى — من 01/07/2026",
+      "action": {
+        "status": 201,
+        "itemId": "01M4T7YV7YVKY7WA6TEKWZ01HM",
+        "contractId": "01M4T1MDXD9A6P5CAVDCK82RGG",
+        "contractLabel": "الشافطه — الراجحي-اقسام — سمنترا — الأقسام الأخرى — من 01/07/2026",
+        "json": {
+          "item": {
+            "id": "01M4T7YV7YVKY7WA6TEKWZ01HM",
+            "legal_entity_id": "00000000000000000000000000",
+            "kind": "attribution_ambiguous",
+            "severity": "normal",
+            "subject_ref": {
+              "person_id": "01M4T0MG52MB1H7S06WH9VA0HZ",
+              "entry_date": "2026-07-03"
+            },
+            "subject": "موظف سمنترا C03 · 90002 · 03/07/2026",
+            "subject_key": "6fda7f672126a783a235ca159e624ce1",
+            "evidence": {
+              "candidate_contract_ids": [
+                "01M4T1MCSYVTGSH7E94ZB9BD1P",
+                "01M4T1MDXD9A6P5CAVDCK82RGG"
+              ]
+            },
+            "candidates": null,
+            "site_id": null,
+            "site_name_ar": null,
+            "department_id": null,
+            "department_name_ar": null,
+            "person_id": "01M4T0MG52MB1H7S06WH9VA0HZ",
+            "person_name_ar": "موظف سمنترا C03",
+            "job_no": "90002",
+            "entry_date_label": "03/07/2026",
+            "import_batch_id": null,
+            "detected_at": "2026-10-13T09:02:08.633Z",
+            "aged_since": "2026-10-13T09:02:08.633Z",
+            "due_at": "2026-10-15T09:02:08.633Z",
+            "age": {
+              "seconds": 1412
+            },
+            "overdue": false,
+            "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+            "escalates_to_role_name_ar": "رئيس القسم",
+            "escalated_at": null,
+            "blocks_close": false,
+            "queue_sla_rule_id": "01M4T32R3QFJJNWAG0GSVRJHTT",
+            "status": "resolved",
+            "assigned_to": null,
+            "assigned_to_name_ar": null,
+            "assigned_at": null,
+            "deferred_until": null,
+            "defer_reason_code_id": null,
+            "resolution_kind": "assigned_contract",
+            "resolution_ref": {
+              "employment_contract_id": "01M4T1MDXD9A6P5CAVDCK82RGG"
+            },
+            "resolution_note": null,
+            "resolved_by": "8818d448799e42f594562a6219",
+            "resolved_by_name_ar": null,
+            "resolved_at": "2026-10-13T09:25:40.764Z",
+            "reason_code_id": null,
+            "created_at": "2026-10-13T09:02:08.633Z",
+            "updated_at": "2026-10-13T09:25:40.764Z",
+            "period_closed": false
+          },
+          "audit_event_id": "01M4T99YBYPKYQCP1PAE5JRP40"
+        }
+      },
+      "readback": {
+        "item": {
+          "id": "01M4T7YV7YVKY7WA6TEKWZ01HM",
+          "status": "resolved",
+          "resolutionKind": "assigned_contract",
+          "contractId": "01M4T1MDXD9A6P5CAVDCK82RGG"
+        },
+        "pairs": [
+          {
+            "id": "01M4T7YV1487P9KNHCC3GN1X5J",
+            "contractId": "01M4T1MDXD9A6P5CAVDCK82RGG",
+            "date": "2026-07-03",
+            "durationSeconds": 28800,
+            "inAt": "2026-07-03 16:00:00",
+            "outAt": "2026-07-04 00:00:00"
+          }
+        ]
+      }
+    },
+    {
+      "itemId": "01M4T7YVE1BE0D62JSGSFFKPZV",
+      "alias": "C03",
+      "personId": "01M4T0MG52MB1H7S06WH9VA0HZ",
+      "date": "2026-07-10",
+      "contractId": "01M4T1MDXD9A6P5CAVDCK82RGG",
+      "contractKey": "C03-R44",
+      "salaryRow": 44,
+      "expectedHours": 8,
+      "rateJodPerHour": "1.1250",
+      "contractLabel": "الشافطه — الراجحي-اقسام — سمنترا — الأقسام الأخرى — من 01/07/2026",
+      "action": {
+        "status": 201,
+        "itemId": "01M4T7YVE1BE0D62JSGSFFKPZV",
+        "contractId": "01M4T1MDXD9A6P5CAVDCK82RGG",
+        "contractLabel": "الشافطه — الراجحي-اقسام — سمنترا — الأقسام الأخرى — من 01/07/2026",
+        "json": {
+          "item": {
+            "id": "01M4T7YVE1BE0D62JSGSFFKPZV",
+            "legal_entity_id": "00000000000000000000000000",
+            "kind": "attribution_ambiguous",
+            "severity": "normal",
+            "subject_ref": {
+              "person_id": "01M4T0MG52MB1H7S06WH9VA0HZ",
+              "entry_date": "2026-07-10"
+            },
+            "subject": "موظف سمنترا C03 · 90002 · 10/07/2026",
+            "subject_key": "4a636cc2b798a65d4e85094079edf22b",
+            "evidence": {
+              "candidate_contract_ids": [
+                "01M4T1MCSYVTGSH7E94ZB9BD1P",
+                "01M4T1MDXD9A6P5CAVDCK82RGG"
+              ]
+            },
+            "candidates": null,
+            "site_id": null,
+            "site_name_ar": null,
+            "department_id": null,
+            "department_name_ar": null,
+            "person_id": "01M4T0MG52MB1H7S06WH9VA0HZ",
+            "person_name_ar": "موظف سمنترا C03",
+            "job_no": "90002",
+            "entry_date_label": "10/07/2026",
+            "import_batch_id": null,
+            "detected_at": "2026-10-13T09:02:08.826Z",
+            "aged_since": "2026-10-13T09:02:08.826Z",
+            "due_at": "2026-10-15T09:02:08.826Z",
+            "age": {
+              "seconds": 1413
+            },
+            "overdue": false,
+            "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+            "escalates_to_role_name_ar": "رئيس القسم",
+            "escalated_at": null,
+            "blocks_close": false,
+            "queue_sla_rule_id": "01M4T32R3QFJJNWAG0GSVRJHTT",
+            "status": "resolved",
+            "assigned_to": null,
+            "assigned_to_name_ar": null,
+            "assigned_at": null,
+            "deferred_until": null,
+            "defer_reason_code_id": null,
+            "resolution_kind": "assigned_contract",
+            "resolution_ref": {
+              "employment_contract_id": "01M4T1MDXD9A6P5CAVDCK82RGG"
+            },
+            "resolution_note": null,
+            "resolved_by": "8818d448799e42f594562a6219",
+            "resolved_by_name_ar": null,
+            "resolved_at": "2026-10-13T09:25:42.144Z",
+            "reason_code_id": null,
+            "created_at": "2026-10-13T09:02:08.826Z",
+            "updated_at": "2026-10-13T09:25:42.144Z",
+            "period_closed": false
+          },
+          "audit_event_id": "01M4T99ZPVMY6KM22RN9Z7WD65"
+        }
+      },
+      "readback": {
+        "item": {
+          "id": "01M4T7YVE1BE0D62JSGSFFKPZV",
+          "status": "resolved",
+          "resolutionKind": "assigned_contract",
+          "contractId": "01M4T1MDXD9A6P5CAVDCK82RGG"
+        },
+        "pairs": [
+          {
+            "id": "01M4T7YV17AGAM5PS7RNGZQK2R",
+            "contractId": "01M4T1MDXD9A6P5CAVDCK82RGG",
+            "date": "2026-07-10",
+            "durationSeconds": 28800,
+            "inAt": "2026-07-10 16:00:00",
+            "outAt": "2026-07-11 00:00:00"
+          }
+        ]
+      }
+    },
+    {
+      "itemId": "01M4T7YWHJFY0FY10Z26RJC7J9",
+      "alias": "C06",
+      "personId": "01M4T0MXTH4HYDBD24DST6DF18",
+      "date": "2026-07-17",
+      "contractId": "01M4T1MJGZBZBKKMS9XJ31SW94",
+      "contractKey": "C06-R41",
+      "salaryRow": 41,
+      "expectedHours": 16,
+      "rateJodPerHour": "1.1250",
+      "contractLabel": "الشافطه — الراجحي-اقسام — سمنترا — الأقسام الأخرى — من 01/07/2026",
+      "action": {
+        "status": 201,
+        "itemId": "01M4T7YWHJFY0FY10Z26RJC7J9",
+        "contractId": "01M4T1MJGZBZBKKMS9XJ31SW94",
+        "contractLabel": "الشافطه — الراجحي-اقسام — سمنترا — الأقسام الأخرى — من 01/07/2026",
+        "json": {
+          "item": {
+            "id": "01M4T7YWHJFY0FY10Z26RJC7J9",
+            "legal_entity_id": "00000000000000000000000000",
+            "kind": "attribution_ambiguous",
+            "severity": "normal",
+            "subject_ref": {
+              "person_id": "01M4T0MXTH4HYDBD24DST6DF18",
+              "entry_date": "2026-07-17"
+            },
+            "subject": "موظف سمنترا C06 · 90005 · 17/07/2026",
+            "subject_key": "11a794c4d0f30108e907ea2fb93355f4",
+            "evidence": {
+              "candidate_contract_ids": [
+                "01M4T1MHDSMB4QD24B0X7R4SJK",
+                "01M4T1MJGZBZBKKMS9XJ31SW94"
+              ]
+            },
+            "candidates": null,
+            "site_id": null,
+            "site_name_ar": null,
+            "department_id": null,
+            "department_name_ar": null,
+            "person_id": "01M4T0MXTH4HYDBD24DST6DF18",
+            "person_name_ar": "موظف سمنترا C06",
+            "job_no": "90005",
+            "entry_date_label": "17/07/2026",
+            "import_batch_id": null,
+            "detected_at": "2026-10-13T09:02:09.963Z",
+            "aged_since": "2026-10-13T09:02:09.963Z",
+            "due_at": "2026-10-15T09:02:09.963Z",
+            "age": {
+              "seconds": 1413
+            },
+            "overdue": false,
+            "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+            "escalates_to_role_name_ar": "رئيس القسم",
+            "escalated_at": null,
+            "blocks_close": false,
+            "queue_sla_rule_id": "01M4T32R3QFJJNWAG0GSVRJHTT",
+            "status": "resolved",
+            "assigned_to": null,
+            "assigned_to_name_ar": null,
+            "assigned_at": null,
+            "deferred_until": null,
+            "defer_reason_code_id": null,
+            "resolution_kind": "assigned_contract",
+            "resolution_ref": {
+              "employment_contract_id": "01M4T1MJGZBZBKKMS9XJ31SW94"
+            },
+            "resolution_note": null,
+            "resolved_by": "8818d448799e42f594562a6219",
+            "resolved_by_name_ar": null,
+            "resolved_at": "2026-10-13T09:25:43.445Z",
+            "reason_code_id": null,
+            "created_at": "2026-10-13T09:02:09.963Z",
+            "updated_at": "2026-10-13T09:25:43.445Z",
+            "period_closed": false
+          },
+          "audit_event_id": "01M4T9A0ZKT42A110CARZ7EXAR"
+        }
+      },
+      "readback": {
+        "item": {
+          "id": "01M4T7YWHJFY0FY10Z26RJC7J9",
+          "status": "resolved",
+          "resolutionKind": "assigned_contract",
+          "contractId": "01M4T1MJGZBZBKKMS9XJ31SW94"
+        },
+        "pairs": [
+          {
+            "id": "01M4T7YV2MQS51JZCYQXG6HCV4",
+            "contractId": "01M4T1MJGZBZBKKMS9XJ31SW94",
+            "date": "2026-07-17",
+            "durationSeconds": 57600,
+            "inAt": "2026-07-17 16:00:00",
+            "outAt": "2026-07-18 08:00:00"
+          }
+        ]
+      }
+    },
+    {
+      "itemId": "01M4T7YVV82P2E8RTYBQD7EJP6",
+      "alias": "C03",
+      "personId": "01M4T0MG52MB1H7S06WH9VA0HZ",
+      "date": "2026-07-24",
+      "contractId": "01M4T1MDXD9A6P5CAVDCK82RGG",
+      "contractKey": "C03-R44",
+      "salaryRow": 44,
+      "expectedHours": 8,
+      "rateJodPerHour": "1.1250",
+      "contractLabel": "الشافطه — الراجحي-اقسام — سمنترا — الأقسام الأخرى — من 01/07/2026",
+      "action": {
+        "status": 201,
+        "itemId": "01M4T7YVV82P2E8RTYBQD7EJP6",
+        "contractId": "01M4T1MDXD9A6P5CAVDCK82RGG",
+        "contractLabel": "الشافطه — الراجحي-اقسام — سمنترا — الأقسام الأخرى — من 01/07/2026",
+        "json": {
+          "item": {
+            "id": "01M4T7YVV82P2E8RTYBQD7EJP6",
+            "legal_entity_id": "00000000000000000000000000",
+            "kind": "attribution_ambiguous",
+            "severity": "normal",
+            "subject_ref": {
+              "person_id": "01M4T0MG52MB1H7S06WH9VA0HZ",
+              "entry_date": "2026-07-24"
+            },
+            "subject": "موظف سمنترا C03 · 90002 · 24/07/2026",
+            "subject_key": "a66b9d1857301a7cd6ddd6ae274470bd",
+            "evidence": {
+              "candidate_contract_ids": [
+                "01M4T1MCSYVTGSH7E94ZB9BD1P",
+                "01M4T1MDXD9A6P5CAVDCK82RGG"
+              ]
+            },
+            "candidates": null,
+            "site_id": null,
+            "site_name_ar": null,
+            "department_id": null,
+            "department_name_ar": null,
+            "person_id": "01M4T0MG52MB1H7S06WH9VA0HZ",
+            "person_name_ar": "موظف سمنترا C03",
+            "job_no": "90002",
+            "entry_date_label": "24/07/2026",
+            "import_batch_id": null,
+            "detected_at": "2026-10-13T09:02:09.251Z",
+            "aged_since": "2026-10-13T09:02:09.251Z",
+            "due_at": "2026-10-15T09:02:09.251Z",
+            "age": {
+              "seconds": 1415
+            },
+            "overdue": false,
+            "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+            "escalates_to_role_name_ar": "رئيس القسم",
+            "escalated_at": null,
+            "blocks_close": false,
+            "queue_sla_rule_id": "01M4T32R3QFJJNWAG0GSVRJHTT",
+            "status": "resolved",
+            "assigned_to": null,
+            "assigned_to_name_ar": null,
+            "assigned_at": null,
+            "deferred_until": null,
+            "defer_reason_code_id": null,
+            "resolution_kind": "assigned_contract",
+            "resolution_ref": {
+              "employment_contract_id": "01M4T1MDXD9A6P5CAVDCK82RGG"
+            },
+            "resolution_note": null,
+            "resolved_by": "8818d448799e42f594562a6219",
+            "resolved_by_name_ar": null,
+            "resolved_at": "2026-10-13T09:25:44.745Z",
+            "reason_code_id": null,
+            "created_at": "2026-10-13T09:02:09.251Z",
+            "updated_at": "2026-10-13T09:25:44.745Z",
+            "period_closed": false
+          },
+          "audit_event_id": "01M4T9A28SA1JY2F7AZEB3FSWM"
+        }
+      },
+      "readback": {
+        "item": {
+          "id": "01M4T7YVV82P2E8RTYBQD7EJP6",
+          "status": "resolved",
+          "resolutionKind": "assigned_contract",
+          "contractId": "01M4T1MDXD9A6P5CAVDCK82RGG"
+        },
+        "pairs": [
+          {
+            "id": "01M4T7YV1D4V81H9FGKE5T0RY5",
+            "contractId": "01M4T1MDXD9A6P5CAVDCK82RGG",
+            "date": "2026-07-24",
+            "durationSeconds": 28800,
+            "inAt": "2026-07-24 16:00:00",
+            "outAt": "2026-07-25 00:00:00"
+          }
+        ]
+      }
+    },
+    {
+      "itemId": "01M4T7YWSYKBB0NER8EFCPMXKX",
+      "alias": "C06",
+      "personId": "01M4T0MXTH4HYDBD24DST6DF18",
+      "date": "2026-07-24",
+      "contractId": "01M4T1MJGZBZBKKMS9XJ31SW94",
+      "contractKey": "C06-R41",
+      "salaryRow": 41,
+      "expectedHours": 8,
+      "rateJodPerHour": "1.1250",
+      "contractLabel": "الشافطه — الراجحي-اقسام — سمنترا — الأقسام الأخرى — من 01/07/2026",
+      "action": {
+        "status": 201,
+        "itemId": "01M4T7YWSYKBB0NER8EFCPMXKX",
+        "contractId": "01M4T1MJGZBZBKKMS9XJ31SW94",
+        "contractLabel": "الشافطه — الراجحي-اقسام — سمنترا — الأقسام الأخرى — من 01/07/2026",
+        "json": {
+          "item": {
+            "id": "01M4T7YWSYKBB0NER8EFCPMXKX",
+            "legal_entity_id": "00000000000000000000000000",
+            "kind": "attribution_ambiguous",
+            "severity": "normal",
+            "subject_ref": {
+              "person_id": "01M4T0MXTH4HYDBD24DST6DF18",
+              "entry_date": "2026-07-24"
+            },
+            "subject": "موظف سمنترا C06 · 90005 · 24/07/2026",
+            "subject_key": "4969a74c9daa2a03f2c009cbea75352d",
+            "evidence": {
+              "candidate_contract_ids": [
+                "01M4T1MHDSMB4QD24B0X7R4SJK",
+                "01M4T1MJGZBZBKKMS9XJ31SW94"
+              ]
+            },
+            "candidates": null,
+            "site_id": null,
+            "site_name_ar": null,
+            "department_id": null,
+            "department_name_ar": null,
+            "person_id": "01M4T0MXTH4HYDBD24DST6DF18",
+            "person_name_ar": "موظف سمنترا C06",
+            "job_no": "90005",
+            "entry_date_label": "24/07/2026",
+            "import_batch_id": null,
+            "detected_at": "2026-10-13T09:02:10.232Z",
+            "aged_since": "2026-10-13T09:02:10.232Z",
+            "due_at": "2026-10-15T09:02:10.232Z",
+            "age": {
+              "seconds": 1415
+            },
+            "overdue": false,
+            "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+            "escalates_to_role_name_ar": "رئيس القسم",
+            "escalated_at": null,
+            "blocks_close": false,
+            "queue_sla_rule_id": "01M4T32R3QFJJNWAG0GSVRJHTT",
+            "status": "resolved",
+            "assigned_to": null,
+            "assigned_to_name_ar": null,
+            "assigned_at": null,
+            "deferred_until": null,
+            "defer_reason_code_id": null,
+            "resolution_kind": "assigned_contract",
+            "resolution_ref": {
+              "employment_contract_id": "01M4T1MJGZBZBKKMS9XJ31SW94"
+            },
+            "resolution_note": null,
+            "resolved_by": "8818d448799e42f594562a6219",
+            "resolved_by_name_ar": null,
+            "resolved_at": "2026-10-13T09:25:46.077Z",
+            "reason_code_id": null,
+            "created_at": "2026-10-13T09:02:10.232Z",
+            "updated_at": "2026-10-13T09:25:46.077Z",
+            "period_closed": false
+          },
+          "audit_event_id": "01M4T9A3HHSJ90XQXT0PSGWRCM"
+        }
+      },
+      "readback": {
+        "item": {
+          "id": "01M4T7YWSYKBB0NER8EFCPMXKX",
+          "status": "resolved",
+          "resolutionKind": "assigned_contract",
+          "contractId": "01M4T1MJGZBZBKKMS9XJ31SW94"
+        },
+        "pairs": [
+          {
+            "id": "01M4T7YV2S2GPJNBBPXKYCW1XQ",
+            "contractId": "01M4T1MJGZBZBKKMS9XJ31SW94",
+            "date": "2026-07-24",
+            "durationSeconds": 28800,
+            "inAt": "2026-07-24 16:00:00",
+            "outAt": "2026-07-25 00:00:00"
+          }
+        ]
+      }
+    },
+    {
+      "itemId": "01M4T7YW2F8TGSRPR5D2S6848Q",
+      "alias": "C03",
+      "personId": "01M4T0MG52MB1H7S06WH9VA0HZ",
+      "date": "2026-07-31",
+      "contractId": "01M4T1MDXD9A6P5CAVDCK82RGG",
+      "contractKey": "C03-R44",
+      "salaryRow": 44,
+      "expectedHours": 8,
+      "rateJodPerHour": "1.1250",
+      "contractLabel": "الشافطه — الراجحي-اقسام — سمنترا — الأقسام الأخرى — من 01/07/2026",
+      "action": {
+        "status": 201,
+        "itemId": "01M4T7YW2F8TGSRPR5D2S6848Q",
+        "contractId": "01M4T1MDXD9A6P5CAVDCK82RGG",
+        "contractLabel": "الشافطه — الراجحي-اقسام — سمنترا — الأقسام الأخرى — من 01/07/2026",
+        "json": {
+          "item": {
+            "id": "01M4T7YW2F8TGSRPR5D2S6848Q",
+            "legal_entity_id": "00000000000000000000000000",
+            "kind": "attribution_ambiguous",
+            "severity": "normal",
+            "subject_ref": {
+              "person_id": "01M4T0MG52MB1H7S06WH9VA0HZ",
+              "entry_date": "2026-07-31"
+            },
+            "subject": "موظف سمنترا C03 · 90002 · 31/07/2026",
+            "subject_key": "725c52c5d1cd8b4babc0835c78f85a39",
+            "evidence": {
+              "candidate_contract_ids": [
+                "01M4T1MCSYVTGSH7E94ZB9BD1P",
+                "01M4T1MDXD9A6P5CAVDCK82RGG"
+              ]
+            },
+            "candidates": null,
+            "site_id": null,
+            "site_name_ar": null,
+            "department_id": null,
+            "department_name_ar": null,
+            "person_id": "01M4T0MG52MB1H7S06WH9VA0HZ",
+            "person_name_ar": "موظف سمنترا C03",
+            "job_no": "90002",
+            "entry_date_label": "31/07/2026",
+            "import_batch_id": null,
+            "detected_at": "2026-10-13T09:02:09.481Z",
+            "aged_since": "2026-10-13T09:02:09.481Z",
+            "due_at": "2026-10-15T09:02:09.481Z",
+            "age": {
+              "seconds": 1418
+            },
+            "overdue": false,
+            "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+            "escalates_to_role_name_ar": "رئيس القسم",
+            "escalated_at": null,
+            "blocks_close": false,
+            "queue_sla_rule_id": "01M4T32R3QFJJNWAG0GSVRJHTT",
+            "status": "resolved",
+            "assigned_to": null,
+            "assigned_to_name_ar": null,
+            "assigned_at": null,
+            "deferred_until": null,
+            "defer_reason_code_id": null,
+            "resolution_kind": "assigned_contract",
+            "resolution_ref": {
+              "employment_contract_id": "01M4T1MDXD9A6P5CAVDCK82RGG"
+            },
+            "resolution_note": null,
+            "resolved_by": "8818d448799e42f594562a6219",
+            "resolved_by_name_ar": null,
+            "resolved_at": "2026-10-13T09:25:47.412Z",
+            "reason_code_id": null,
+            "created_at": "2026-10-13T09:02:09.481Z",
+            "updated_at": "2026-10-13T09:25:47.412Z",
+            "period_closed": false
+          },
+          "audit_event_id": "01M4T9A4VBQGRQ5ARPGHDDNC6S"
+        }
+      },
+      "readback": {
+        "item": {
+          "id": "01M4T7YW2F8TGSRPR5D2S6848Q",
+          "status": "resolved",
+          "resolutionKind": "assigned_contract",
+          "contractId": "01M4T1MDXD9A6P5CAVDCK82RGG"
+        },
+        "pairs": [
+          {
+            "id": "01M4T7YV1HNP3GDPB1QG3XQSJQ",
+            "contractId": "01M4T1MDXD9A6P5CAVDCK82RGG",
+            "date": "2026-07-31",
+            "durationSeconds": 28800,
+            "inAt": "2026-07-31 16:00:00",
+            "outAt": "2026-08-01 00:00:00"
+          }
+        ]
+      }
+    }
+  ],
+  "unresolvedIds": [
+    "01M4T7YW2ZH1447E2X14EC0Q7D",
+    "01M4T736FP6NFGN046RBBMDBS5",
+    "01M4T7YWEXYG45A7P1JBJDKX1Y",
+    "01M4T736TCBM4JF5PYHZRSDZHS",
+    "01M4T7YWTSVV7K2SPPHPTZ623K",
+    "01M4T73754783JRJ7R7395NBN8",
+    "01M4T7YX5GZKHMY47TCZFQRJNY",
+    "01M4T737FXNZ65FBMY94NSY2SK",
+    "01M4T7YX20PQXQBJGZMP8WF3VK",
+    "01M4T7YXG9XCCH6X48PDARG1ZR"
+  ]
+}

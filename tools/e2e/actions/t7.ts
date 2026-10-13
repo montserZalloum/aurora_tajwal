@@ -280,9 +280,12 @@ async function openDeepLinkedItemOnPage(page: ActionPage, id: string, opts: Acti
   const panel = page.locator(`[data-testid="t7-detail"][data-item-id="${id}"]`)
   try {
     await panel.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
-    await page.getByTestId('t7-resolve').first().waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    await Promise.any([
+      page.getByTestId('t7-resolve').first().waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 }),
+      page.getByTestId('t7-assigned-contract-confirm').waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 }),
+    ])
   } catch (cause) {
-    throw new HarnessError('TIMEOUT', `T-7 deep-linked item ${id} detail and resolution controls did not load.`, { cause })
+    throw new HarnessError('TIMEOUT', `T-7 deep-linked item ${id} detail and decision controls did not load.`, { cause })
   }
   const response = await responsePromise
   if (response.status() !== 200) {
@@ -305,6 +308,41 @@ export async function readResolutionControls(page: ActionPage, _input: Record<st
   return evidence(page, opts, 'T-7 resolution controls', async () =>
     (await page.getByTestId('t7-resolve').allTextContents()).map((label) => label.replace(/\s+/g, ' ').trim()),
   )
+}
+
+/** Assigns one explicitly selected active contract to an attribution-ambiguous person-day. */
+export async function assignAttributionCandidate(
+  page: ActionPage,
+  input: { itemId: string; contractLabel: string },
+  opts: ActionOptions = {},
+): Promise<{ status: number; itemId: string; contractId: string; contractLabel: string; json: unknown }> {
+  return evidence(page, opts, 'T-7 assign attribution candidate', async () => {
+    const detail = await openDeepLinkedItemOnPage(page, input.itemId, opts)
+    if (detail.id !== input.itemId || detail.kind !== 'attribution_ambiguous') {
+      throw new HarnessError('CONFIGURATION', `T-7 item ${input.itemId} is not an attribution_ambiguous item.`)
+    }
+    const candidates = Array.isArray(detail.contract_candidates)
+      ? detail.contract_candidates as Array<{ employment_contract_id?: string; label_ar?: string }>
+      : []
+    const matches = candidates.filter((candidate) => candidate.label_ar === input.contractLabel && candidate.employment_contract_id)
+    if (matches.length !== 1) {
+      throw new HarnessError(matches.length ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND',
+        `T-7 contract label ${input.contractLabel} matched ${matches.length} active candidates for ${input.itemId}.`)
+    }
+    const selected = matches[0]!
+    const contractId = selected.employment_contract_id!
+    const candidateIndex = candidates.findIndex((candidate) => candidate.employment_contract_id === contractId)
+    const picker = page.getByTestId('t7-contract-candidate')
+    await picker.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    await picker.selectOption(String(candidateIndex))
+    if (await picker.inputValue() !== String(candidateIndex)) {
+      throw new HarnessError('UI_FEEDBACK_MISMATCH', `T-7 did not select the candidate ${input.contractLabel}.`)
+    }
+    const result = await clickAndWaitForApi(page.getByTestId('t7-assigned-contract-confirm'), {
+      page, method: 'POST', urlPattern: /\/review-queue\/[^/]+\/resolve$/,
+    })
+    return { status: result.status, itemId: input.itemId, contractId, contractLabel: input.contractLabel, json: result.json }
+  })
 }
 
 export async function decideMidnightPh(page: ActionPage, input: { source: 'overtime_first' | 'basic_first'; reasonCode: string }, opts: ActionOptions = {}): Promise<{ status: number; json: unknown }> {

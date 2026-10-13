@@ -1,0 +1,42 @@
+{
+  "label": "/Users/montaser/projects/corex-customers/tajwal-qa-work/lanes-cemo/ui/out-d3",
+  "models": "unavailable",
+  "wallMinutes": "unavailable",
+  "shellCommands": 202,
+  "failedCommands": 35,
+  "scriptReruns": 21,
+  "runScriptsCreated": 3,
+  "runScriptFilesInFolder": 15,
+  "runSqlFilesInFolder": 0,
+  "runScriptsEditedAfterCreate": 3,
+  "sharedActionFilesTouched": 0,
+  "sharedActionsUsed": 18,
+  "sharedActionNames": [
+    "a17.createPersonDayAuthorization",
+    "a21.addReasonCode",
+    "c1.approveSheet",
+    "p2.readBlockers",
+    "p2.runPayroll",
+    "p2.selectPeriod",
+    "t16.approve",
+    "t2.acceptOutOfRosterViaDailySheet",
+    "t2.materialiseDailySheetFromT2",
+    "t2.signAndSend",
+    "t5.confirmImport",
+    "t5.readCleaningReport",
+    "t5.uploadPreview",
+    "t7.listQueueByKind",
+    "t7.openDeepLinkedItem",
+    "t7.readQueueOverview",
+    "t7.readResolutionControls",
+    "t7.resolveItem"
+  ],
+  "evidence": {
+    "screenshots": 16,
+    "traces": 0,
+    "dataFiles": 27,
+    "total": 43
+  },
+  "businessCases": 15,
+  "commandsPerCase": 13
+}

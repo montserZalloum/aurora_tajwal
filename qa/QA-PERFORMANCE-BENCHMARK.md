@@ -242,3 +242,19 @@ All lanes Codex `gpt-6-luna` / `max` (owner's instruction). Wall from relay `res
 | JPMC-UI delta 3 (allowances, BR-6a adjudication) | 21 | 102 / 14 | did not recompute (read "new sequence" as a new run) → G-55 |
 | JPMC-UI delta 4 (sequence-2 recompute, final compare) | 19 | 65 / 10 | 27/27; G-49 completed-run variant (orchestrator-verified) |
 | **Total** | **376** | 938 / 123 | 2 avoidable rounds (allowances not briefed; recompute = next P-2 sequence not stated) → PROMPT.md lessons 19–20 |
+
+### S. Cementra Other July 2026 coverage — UI stage 0 (13 Oct 2026)
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (screenshots / traces / data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---:|---:|---:|---|---:|---|---|---:|---:|---|
+| CEMO-UI stage 0: isolated stack + T-10 smoke | interactive; JPMC stack recipe; shared smoke registry | unavailable (primary Codex session; no relay telemetry) | unavailable | 0* | 0* | 16 setup/lifecycle scripts in folder; 0 stage-prefixed script matches (+0 SQL scripts) | 0 | `t10.inspectUnprovisionedCapture` (smoke registry; metric reference scan = 0) | 1 / 0 / 5 | 1 | 0* | 1/1 smoke PASS; one relative `tsx` path invocation corrected; 0 product defects |
+
+* This was driven interactively without delegate `result.json` or populated `events.jsonl`. `lane-metrics.mjs` therefore reports event-derived zero command counts and zero action references; these are not the total shell work. Its stage0-prefix scan counted the smoke screenshot and five data files. The model choice was the current primary Codex session because this was routine stack setup plus one existing shared-action smoke; no delegation or action changes were needed. Raw metrics: `qa/coverage/2026-07/cementra-other/runs/2026-10-13-run-01/data/stage0-lane-metrics.json`.
+
+### T. Cementra Other July 2026 coverage — UI delta 1, pre-import world (13 Oct 2026)
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (screenshots / traces / data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---:|---:|---:|---|---:|---|---|---:|---:|---|
+| CEMO-UI delta 1: world → `_snap_world`; import not run | interactive; shared actions | unavailable (primary Codex session; no relay telemetry) | unavailable | 0* | 0* | 32 files under `scripts/`; 801 under `sql/` (0 stage1-prefix matches) | 4 direct refusal-text reads in the one-time E-3 probes | shared action library; new E-4 manual identifier action + smoke (metric reference scan = 0) | 49 / 0 / 12 | 1 | 0* | C12 same-title second contract HTTP 409 → primary-only fallback; 1/1 new-action smoke PASS; no import; 0 confirmed product defects |
+
+* This was driven interactively without delegate `result.json` or populated `events.jsonl`. `lane-metrics.mjs` reports event-derived zero command counts, zero action references, and zero commands/case; those are not the total shell work. Its stage1-prefix scan counted 49 screenshots and 12 data files. The four selector reads were limited to capturing the unique E-3 refusal text after the shared action submitted each probe. Metrics: `qa/coverage/2026-07/cementra-other/runs/2026-10-13-run-01/data/stage1-lane-metrics.json`; world readback: `qa/coverage/2026-07/cementra-other/runs/2026-10-13-run-01/system/world.json`.

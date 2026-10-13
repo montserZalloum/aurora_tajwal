@@ -1,0 +1,3260 @@
+{
+  "database": "tajwal_qa_cemo_202607",
+  "label": "WC-API labelled workaround",
+  "actor": "U-133 / HR owning role",
+  "endpoint": "POST /api/contracts/{id}/amend",
+  "effectiveFrom": "2026-07-02",
+  "bodyChanges": {
+    "device_work_code": "CEMO-P on primary / CEMO-S on second"
+  },
+  "contractCount": 19,
+  "responses": [
+    {
+      "contractKey": "C01-R28",
+      "alias": "C01",
+      "role": "primary",
+      "originalContractId": "01M4T10Q6SJQWKD66WD9Y888CC",
+      "successorId": "01M4TE6WZGHG8DBEFP7JGYAN20",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "httpStatus": 201,
+      "responseKind": "dated_successor",
+      "responseKeys": [
+        "closed",
+        "successor",
+        "warnings"
+      ],
+      "readback": {
+        "id": "01M4TE6WZGHG8DBEFP7JGYAN20",
+        "deviceWorkCode": "CEMO-P",
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "payRate": "1.1250",
+        "isPrimary": true,
+        "status": "active",
+        "supersedesContractId": "01M4T10Q6SJQWKD66WD9Y888CC"
+      }
+    },
+    {
+      "contractKey": "C01-R29",
+      "alias": "C01",
+      "role": "second",
+      "originalContractId": "01M4T10RAECFA4YK8JK4F0N22W",
+      "successorId": "01M4TE6X288S74W87ENFYZHEPP",
+      "workCode": "CEMO-S",
+      "effectiveFrom": "2026-07-02",
+      "httpStatus": 201,
+      "responseKind": "dated_successor",
+      "responseKeys": [
+        "closed",
+        "successor",
+        "warnings"
+      ],
+      "readback": {
+        "id": "01M4TE6X288S74W87ENFYZHEPP",
+        "deviceWorkCode": "CEMO-S",
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "payRate": "1.1250",
+        "isPrimary": false,
+        "status": "active",
+        "supersedesContractId": "01M4T10RAECFA4YK8JK4F0N22W"
+      }
+    },
+    {
+      "contractKey": "C02-R30",
+      "alias": "C02",
+      "role": "primary",
+      "originalContractId": "01M4T1MBFW4VZPJ0QG4NPSRANG",
+      "successorId": "01M4TE6X4AF7J4GGYG89BN6RGJ",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "httpStatus": 201,
+      "responseKind": "dated_successor",
+      "responseKeys": [
+        "closed",
+        "successor",
+        "warnings"
+      ],
+      "readback": {
+        "id": "01M4TE6X4AF7J4GGYG89BN6RGJ",
+        "deviceWorkCode": "CEMO-P",
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "payRate": "1.1250",
+        "isPrimary": true,
+        "status": "active",
+        "supersedesContractId": "01M4T1MBFW4VZPJ0QG4NPSRANG"
+      }
+    },
+    {
+      "contractKey": "C03-R31",
+      "alias": "C03",
+      "role": "primary",
+      "originalContractId": "01M4T1MCSYVTGSH7E94ZB9BD1P",
+      "successorId": "01M4TE6X69NJ6ANGTDJHAGD1HF",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "httpStatus": 201,
+      "responseKind": "dated_successor",
+      "responseKeys": [
+        "closed",
+        "successor",
+        "warnings"
+      ],
+      "readback": {
+        "id": "01M4TE6X69NJ6ANGTDJHAGD1HF",
+        "deviceWorkCode": "CEMO-P",
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "payRate": "1.2500",
+        "isPrimary": true,
+        "status": "active",
+        "supersedesContractId": "01M4T1MCSYVTGSH7E94ZB9BD1P"
+      }
+    },
+    {
+      "contractKey": "C03-R44",
+      "alias": "C03",
+      "role": "second",
+      "originalContractId": "01M4T1MDXD9A6P5CAVDCK82RGG",
+      "successorId": "01M4TE6X89MSKH12NZRCXDPMGF",
+      "workCode": "CEMO-S",
+      "effectiveFrom": "2026-07-02",
+      "httpStatus": 201,
+      "responseKind": "dated_successor",
+      "responseKeys": [
+        "closed",
+        "successor",
+        "warnings"
+      ],
+      "readback": {
+        "id": "01M4TE6X89MSKH12NZRCXDPMGF",
+        "deviceWorkCode": "CEMO-S",
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "payRate": "1.1250",
+        "isPrimary": false,
+        "status": "active",
+        "supersedesContractId": "01M4T1MDXD9A6P5CAVDCK82RGG"
+      }
+    },
+    {
+      "contractKey": "C04-R32",
+      "alias": "C04",
+      "role": "primary",
+      "originalContractId": "01M4T1MF3FN5A4VNSHH5N9VS7K",
+      "successorId": "01M4TE6XAF40B3ZB9Q1TWBZ3K2",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "httpStatus": 201,
+      "responseKind": "dated_successor",
+      "responseKeys": [
+        "closed",
+        "successor",
+        "warnings"
+      ],
+      "readback": {
+        "id": "01M4TE6XAF40B3ZB9Q1TWBZ3K2",
+        "deviceWorkCode": "CEMO-P",
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "payRate": "1.1250",
+        "isPrimary": true,
+        "status": "active",
+        "supersedesContractId": "01M4T1MF3FN5A4VNSHH5N9VS7K"
+      }
+    },
+    {
+      "contractKey": "C05-R33",
+      "alias": "C05",
+      "role": "primary",
+      "originalContractId": "01M4T1MG7XNRZYAQH9ZCQ5KXKB",
+      "successorId": "01M4TE6XCD9FSJ7QGJZF0YANAP",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "httpStatus": 201,
+      "responseKind": "dated_successor",
+      "responseKeys": [
+        "closed",
+        "successor",
+        "warnings"
+      ],
+      "readback": {
+        "id": "01M4TE6XCD9FSJ7QGJZF0YANAP",
+        "deviceWorkCode": "CEMO-P",
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "payRate": "1.1250",
+        "isPrimary": true,
+        "status": "active",
+        "supersedesContractId": "01M4T1MG7XNRZYAQH9ZCQ5KXKB"
+      }
+    },
+    {
+      "contractKey": "C06-R34",
+      "alias": "C06",
+      "role": "primary",
+      "originalContractId": "01M4T1MHDSMB4QD24B0X7R4SJK",
+      "successorId": "01M4TE6XEEA83GR7J9CMSCGGAJ",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "httpStatus": 201,
+      "responseKind": "dated_successor",
+      "responseKeys": [
+        "closed",
+        "successor",
+        "warnings"
+      ],
+      "readback": {
+        "id": "01M4TE6XEEA83GR7J9CMSCGGAJ",
+        "deviceWorkCode": "CEMO-P",
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "payRate": "1.1250",
+        "isPrimary": true,
+        "status": "active",
+        "supersedesContractId": "01M4T1MHDSMB4QD24B0X7R4SJK"
+      }
+    },
+    {
+      "contractKey": "C06-R41",
+      "alias": "C06",
+      "role": "second",
+      "originalContractId": "01M4T1MJGZBZBKKMS9XJ31SW94",
+      "successorId": "01M4TE6XGDDT5AEP738M8FQ0SX",
+      "workCode": "CEMO-S",
+      "effectiveFrom": "2026-07-02",
+      "httpStatus": 201,
+      "responseKind": "dated_successor",
+      "responseKeys": [
+        "closed",
+        "successor",
+        "warnings"
+      ],
+      "readback": {
+        "id": "01M4TE6XGDDT5AEP738M8FQ0SX",
+        "deviceWorkCode": "CEMO-S",
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "payRate": "1.1250",
+        "isPrimary": false,
+        "status": "active",
+        "supersedesContractId": "01M4T1MJGZBZBKKMS9XJ31SW94"
+      }
+    },
+    {
+      "contractKey": "C07-R35",
+      "alias": "C07",
+      "role": "primary",
+      "originalContractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "successorId": "01M4TE6XJDNKBRYX1BV3SY8H92",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "httpStatus": 201,
+      "responseKind": "dated_successor",
+      "responseKeys": [
+        "closed",
+        "successor",
+        "warnings"
+      ],
+      "readback": {
+        "id": "01M4TE6XJDNKBRYX1BV3SY8H92",
+        "deviceWorkCode": "CEMO-P",
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "payRate": "2.2500",
+        "isPrimary": true,
+        "status": "active",
+        "supersedesContractId": "01M4T1MKQS759RG6W6SQ26PCJ0"
+      }
+    },
+    {
+      "contractKey": "C07-R36",
+      "alias": "C07",
+      "role": "second",
+      "originalContractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "successorId": "01M4TE6XMDYB9V2XXC8VQ3PF7Y",
+      "workCode": "CEMO-S",
+      "effectiveFrom": "2026-07-02",
+      "httpStatus": 201,
+      "responseKind": "dated_successor",
+      "responseKeys": [
+        "closed",
+        "successor",
+        "warnings"
+      ],
+      "readback": {
+        "id": "01M4TE6XMDYB9V2XXC8VQ3PF7Y",
+        "deviceWorkCode": "CEMO-S",
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "payRate": "1.2500",
+        "isPrimary": false,
+        "status": "active",
+        "supersedesContractId": "01M4T1MMTRCHRMN5Z5C103ACE6"
+      }
+    },
+    {
+      "contractKey": "C08-R37",
+      "alias": "C08",
+      "role": "primary",
+      "originalContractId": "01M4T1MP1AG9MRSX3JBXXD109C",
+      "successorId": "01M4TE6XPBNND8D4WP9D460HH2",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "httpStatus": 201,
+      "responseKind": "dated_successor",
+      "responseKeys": [
+        "closed",
+        "successor",
+        "warnings"
+      ],
+      "readback": {
+        "id": "01M4TE6XPBNND8D4WP9D460HH2",
+        "deviceWorkCode": "CEMO-P",
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "payRate": "1.1250",
+        "isPrimary": true,
+        "status": "active",
+        "supersedesContractId": "01M4T1MP1AG9MRSX3JBXXD109C"
+      }
+    },
+    {
+      "contractKey": "C08-R43",
+      "alias": "C08",
+      "role": "second",
+      "originalContractId": "01M4T1MQ5VQDR414D8V04FH5M4",
+      "successorId": "01M4TE6XR9KB656RBMGJ9NJAPY",
+      "workCode": "CEMO-S",
+      "effectiveFrom": "2026-07-02",
+      "httpStatus": 201,
+      "responseKind": "dated_successor",
+      "responseKeys": [
+        "closed",
+        "successor",
+        "warnings"
+      ],
+      "readback": {
+        "id": "01M4TE6XR9KB656RBMGJ9NJAPY",
+        "deviceWorkCode": "CEMO-S",
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "payRate": "1.1250",
+        "isPrimary": false,
+        "status": "active",
+        "supersedesContractId": "01M4T1MQ5VQDR414D8V04FH5M4"
+      }
+    },
+    {
+      "contractKey": "C09-R38",
+      "alias": "C09",
+      "role": "primary",
+      "originalContractId": "01M4T1MRC98FARX62Z26CG83C0",
+      "successorId": "01M4TE6XT9TTBH5MR911JPP81H",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "httpStatus": 201,
+      "responseKind": "dated_successor",
+      "responseKeys": [
+        "closed",
+        "successor",
+        "warnings"
+      ],
+      "readback": {
+        "id": "01M4TE6XT9TTBH5MR911JPP81H",
+        "deviceWorkCode": "CEMO-P",
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "payRate": "1.1250",
+        "isPrimary": true,
+        "status": "active",
+        "supersedesContractId": "01M4T1MRC98FARX62Z26CG83C0"
+      }
+    },
+    {
+      "contractKey": "C10-R39",
+      "alias": "C10",
+      "role": "primary",
+      "originalContractId": "01M4T1MSJWC6GNDTFJX6V7HZCH",
+      "successorId": "01M4TE6XW5ZHXSZHNW7FWYTK10",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "httpStatus": 201,
+      "responseKind": "dated_successor",
+      "responseKeys": [
+        "closed",
+        "successor",
+        "warnings"
+      ],
+      "readback": {
+        "id": "01M4TE6XW5ZHXSZHNW7FWYTK10",
+        "deviceWorkCode": "CEMO-P",
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "payRate": "1.1250",
+        "isPrimary": true,
+        "status": "active",
+        "supersedesContractId": "01M4T1MSJWC6GNDTFJX6V7HZCH"
+      }
+    },
+    {
+      "contractKey": "C11-R40",
+      "alias": "C11",
+      "role": "primary",
+      "originalContractId": "01M4T1MTRVQX2ZW8QP1MTB00W7",
+      "successorId": "01M4TE6XY75H18PFD5MC20W7WF",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "httpStatus": 201,
+      "responseKind": "dated_successor",
+      "responseKeys": [
+        "closed",
+        "successor",
+        "warnings"
+      ],
+      "readback": {
+        "id": "01M4TE6XY75H18PFD5MC20W7WF",
+        "deviceWorkCode": "CEMO-P",
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "payRate": "1.1250",
+        "isPrimary": true,
+        "status": "active",
+        "supersedesContractId": "01M4T1MTRVQX2ZW8QP1MTB00W7"
+      }
+    },
+    {
+      "contractKey": "C12-R42",
+      "alias": "C12",
+      "role": "primary",
+      "originalContractId": "01M4T1372S1J1TJRKJXG6E9Z8K",
+      "successorId": "01M4TE6Y06A59G116HDAN1869P",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "httpStatus": 201,
+      "responseKind": "dated_successor",
+      "responseKeys": [
+        "closed",
+        "successor",
+        "warnings"
+      ],
+      "readback": {
+        "id": "01M4TE6Y06A59G116HDAN1869P",
+        "deviceWorkCode": "CEMO-P",
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "payRate": "1.1250",
+        "isPrimary": true,
+        "status": "active",
+        "supersedesContractId": "01M4T1372S1J1TJRKJXG6E9Z8K"
+      }
+    },
+    {
+      "contractKey": "C13-R45",
+      "alias": "C13",
+      "role": "primary",
+      "originalContractId": "01M4T1MVZCJNC964QDEETM80ET",
+      "successorId": "01M4TE6Y25QNEAJJEJCFJ4V8ZZ",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "httpStatus": 201,
+      "responseKind": "dated_successor",
+      "responseKeys": [
+        "closed",
+        "successor",
+        "warnings"
+      ],
+      "readback": {
+        "id": "01M4TE6Y25QNEAJJEJCFJ4V8ZZ",
+        "deviceWorkCode": "CEMO-P",
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "payRate": "1.1250",
+        "isPrimary": true,
+        "status": "active",
+        "supersedesContractId": "01M4T1MVZCJNC964QDEETM80ET"
+      }
+    },
+    {
+      "contractKey": "C14-R46",
+      "alias": "C14",
+      "role": "primary",
+      "originalContractId": "01M4T1MX4XX98T7V18PDJ4YZ3T",
+      "successorId": "01M4TE6Y44NMJ0Q9F0QCTQ58JA",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "httpStatus": 201,
+      "responseKind": "dated_successor",
+      "responseKeys": [
+        "closed",
+        "successor",
+        "warnings"
+      ],
+      "readback": {
+        "id": "01M4TE6Y44NMJ0Q9F0QCTQ58JA",
+        "deviceWorkCode": "CEMO-P",
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "payRate": "1.1250",
+        "isPrimary": true,
+        "status": "active",
+        "supersedesContractId": "01M4T1MX4XX98T7V18PDJ4YZ3T"
+      }
+    }
+  ],
+  "readback": {
+    "database": "tajwal_qa_cemo_202607",
+    "families": [
+      {
+        "original": {
+          "id": "01M4T10Q6SJQWKD66WD9Y888CC",
+          "personId": "01M4T0M6Y402SB398QZMRHGY3F",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FC9XYDG79WQHJF3JPG31",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "ended",
+          "effectiveFrom": "2026-07-01",
+          "effectiveTo": "2026-07-02",
+          "deviceWorkCode": null,
+          "supersedesContractId": null
+        },
+        "successor": {
+          "id": "01M4TE6WZGHG8DBEFP7JGYAN20",
+          "personId": "01M4T0M6Y402SB398QZMRHGY3F",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FC9XYDG79WQHJF3JPG31",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "active",
+          "effectiveFrom": "2026-07-02",
+          "effectiveTo": null,
+          "deviceWorkCode": "CEMO-P",
+          "supersedesContractId": "01M4T10Q6SJQWKD66WD9Y888CC"
+        },
+        "allowances": [
+          {
+            "id": "01M4T3FWNK09PZEX4HA5FCPVNV",
+            "contractId": "01M4T10Q6SJQWKD66WD9Y888CC",
+            "typeId": null,
+            "type": null,
+            "scope": "general",
+            "amount": "25.0000",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "note": "SALARY!D28; general allowance per CEMO CONVENTION; source input, not a product adjustment."
+          },
+          {
+            "id": "CAa89180ea40e0deeed3c3e8f6",
+            "contractId": "01M4TE6WZGHG8DBEFP7JGYAN20",
+            "typeId": null,
+            "type": null,
+            "scope": "general",
+            "amount": "25.0000",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "note": "SALARY!D28; general allowance per CEMO CONVENTION; source input, not a product adjustment."
+          }
+        ],
+        "patterns": [
+          {
+            "id": "01M4T1P8VTJ4D1GQSSZETCXG33",
+            "contractId": "01M4T10Q6SJQWKD66WD9Y888CC",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          },
+          {
+            "id": "PA02aeaed2e81c56ae66407a2f",
+            "contractId": "01M4TE6WZGHG8DBEFP7JGYAN20",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          }
+        ],
+        "person": {
+          "id": "01M4T0M6Y402SB398QZMRHGY3F",
+          "ssEnrolled": true,
+          "ssRegisteredWage": "290.0000",
+          "ssEnrolledFrom": "2026-07-01",
+          "primaryContractId": "01M4TE6WZGHG8DBEFP7JGYAN20"
+        },
+        "advances": [
+          {
+            "id": "01M4T3DRTDXRWJQP9RPC6TS3BA",
+            "requestedAmount": "100.0000",
+            "approvedAmount": "100.0000",
+            "voucherNo": "CEMO-ADV-C01-CURRENT",
+            "status": "disbursed",
+            "recoveryStatus": "none",
+            "issueDate": null,
+            "firstDuePeriod": null,
+            "instalmentMode": null,
+            "instalmentCount": null,
+            "instalmentAmount": null,
+            "installments": [
+              {
+                "sequence": 1,
+                "duePeriod": "2026-07",
+                "amount": "100.0000",
+                "cancelled": false,
+                "migrationPosted": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "original": {
+          "id": "01M4T10RAECFA4YK8JK4F0N22W",
+          "personId": "01M4T0M6Y402SB398QZMRHGY3F",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FD1Y529PPHTPHSFW0JBW",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": false,
+          "status": "ended",
+          "effectiveFrom": "2026-07-01",
+          "effectiveTo": "2026-07-02",
+          "deviceWorkCode": null,
+          "supersedesContractId": null
+        },
+        "successor": {
+          "id": "01M4TE6X288S74W87ENFYZHEPP",
+          "personId": "01M4T0M6Y402SB398QZMRHGY3F",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FD1Y529PPHTPHSFW0JBW",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": false,
+          "status": "active",
+          "effectiveFrom": "2026-07-02",
+          "effectiveTo": null,
+          "deviceWorkCode": "CEMO-S",
+          "supersedesContractId": "01M4T10RAECFA4YK8JK4F0N22W"
+        },
+        "allowances": [
+          {
+            "id": "01M4T3FYZFJGDZ7ZTS23S030Q9",
+            "contractId": "01M4T10RAECFA4YK8JK4F0N22W",
+            "typeId": null,
+            "type": null,
+            "scope": "general",
+            "amount": "25.0000",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "note": "SALARY!D29; general allowance per CEMO CONVENTION; source input, not a product adjustment."
+          },
+          {
+            "id": "CA22d87bfe2e08080047c07053",
+            "contractId": "01M4TE6X288S74W87ENFYZHEPP",
+            "typeId": null,
+            "type": null,
+            "scope": "general",
+            "amount": "25.0000",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "note": "SALARY!D29; general allowance per CEMO CONVENTION; source input, not a product adjustment."
+          }
+        ],
+        "patterns": [
+          {
+            "id": "01M4T1TH7YX9KZ58NHM8PEX8RZ",
+            "contractId": "01M4T10RAECFA4YK8JK4F0N22W",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352C4EBF7785157AEA38AE89",
+            "patternCode": "CEMO-KK-EVE-2026-07",
+            "patternName": "KK evening 8h — Cementra July 2026 — مستمر"
+          },
+          {
+            "id": "PA3b952344eb724df07efc4b76",
+            "contractId": "01M4TE6X288S74W87ENFYZHEPP",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352C4EBF7785157AEA38AE89",
+            "patternCode": "CEMO-KK-EVE-2026-07",
+            "patternName": "KK evening 8h — Cementra July 2026 — مستمر"
+          }
+        ],
+        "person": {
+          "id": "01M4T0M6Y402SB398QZMRHGY3F",
+          "ssEnrolled": true,
+          "ssRegisteredWage": "290.0000",
+          "ssEnrolledFrom": "2026-07-01",
+          "primaryContractId": "01M4TE6WZGHG8DBEFP7JGYAN20"
+        },
+        "advances": [
+          {
+            "id": "01M4T3DRTDXRWJQP9RPC6TS3BA",
+            "requestedAmount": "100.0000",
+            "approvedAmount": "100.0000",
+            "voucherNo": "CEMO-ADV-C01-CURRENT",
+            "status": "disbursed",
+            "recoveryStatus": "none",
+            "issueDate": null,
+            "firstDuePeriod": null,
+            "instalmentMode": null,
+            "instalmentCount": null,
+            "instalmentAmount": null,
+            "installments": [
+              {
+                "sequence": 1,
+                "duePeriod": "2026-07",
+                "amount": "100.0000",
+                "cancelled": false,
+                "migrationPosted": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "original": {
+          "id": "01M4T1372S1J1TJRKJXG6E9Z8K",
+          "personId": "01M4T0NS64JWRNH9GQFKPZ09B4",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FASJHBP6VDDSGASD6D8X",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "ended",
+          "effectiveFrom": "2026-07-01",
+          "effectiveTo": "2026-07-02",
+          "deviceWorkCode": null,
+          "supersedesContractId": null
+        },
+        "successor": {
+          "id": "01M4TE6Y06A59G116HDAN1869P",
+          "personId": "01M4T0NS64JWRNH9GQFKPZ09B4",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FASJHBP6VDDSGASD6D8X",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "active",
+          "effectiveFrom": "2026-07-02",
+          "effectiveTo": null,
+          "deviceWorkCode": "CEMO-P",
+          "supersedesContractId": "01M4T1372S1J1TJRKJXG6E9Z8K"
+        },
+        "allowances": [
+          {
+            "id": "01M4T3GERM6DVD5TZZ29PWG5R1",
+            "contractId": "01M4T1372S1J1TJRKJXG6E9Z8K",
+            "typeId": null,
+            "type": null,
+            "scope": "general",
+            "amount": "25.0000",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "note": "SALARY!D42; general allowance per CEMO CONVENTION; source input, not a product adjustment."
+          },
+          {
+            "id": "CA15eef40eb7dfefe5215ea9c1",
+            "contractId": "01M4TE6Y06A59G116HDAN1869P",
+            "typeId": null,
+            "type": null,
+            "scope": "general",
+            "amount": "25.0000",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "note": "SALARY!D42; general allowance per CEMO CONVENTION; source input, not a product adjustment."
+          }
+        ],
+        "patterns": [
+          {
+            "id": "01M4T266VWEA8ND8E125JNRD3G",
+            "contractId": "01M4T1372S1J1TJRKJXG6E9Z8K",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          },
+          {
+            "id": "PAc0681f367cfb085724fe3961",
+            "contractId": "01M4TE6Y06A59G116HDAN1869P",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          }
+        ],
+        "person": {
+          "id": "01M4T0NS64JWRNH9GQFKPZ09B4",
+          "ssEnrolled": false,
+          "ssRegisteredWage": "0.0000",
+          "ssEnrolledFrom": "2026-07-01",
+          "primaryContractId": "01M4TE6Y06A59G116HDAN1869P"
+        },
+        "advances": []
+      },
+      {
+        "original": {
+          "id": "01M4T1MBFW4VZPJ0QG4NPSRANG",
+          "personId": "01M4T0MBK767WD83AMCKV9WXAB",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FA26SRJZSKPMCBRDCYNZ",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "ended",
+          "effectiveFrom": "2026-07-01",
+          "effectiveTo": "2026-07-02",
+          "deviceWorkCode": null,
+          "supersedesContractId": null
+        },
+        "successor": {
+          "id": "01M4TE6X4AF7J4GGYG89BN6RGJ",
+          "personId": "01M4T0MBK767WD83AMCKV9WXAB",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FA26SRJZSKPMCBRDCYNZ",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "active",
+          "effectiveFrom": "2026-07-02",
+          "effectiveTo": null,
+          "deviceWorkCode": "CEMO-P",
+          "supersedesContractId": "01M4T1MBFW4VZPJ0QG4NPSRANG"
+        },
+        "allowances": [],
+        "patterns": [
+          {
+            "id": "01M4T25CH0PFKEEB6RJB5XQRVY",
+            "contractId": "01M4T1MBFW4VZPJ0QG4NPSRANG",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          },
+          {
+            "id": "PAfd44d77d7e6dc7f16ac1d5c3",
+            "contractId": "01M4TE6X4AF7J4GGYG89BN6RGJ",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          }
+        ],
+        "person": {
+          "id": "01M4T0MBK767WD83AMCKV9WXAB",
+          "ssEnrolled": false,
+          "ssRegisteredWage": "0.0000",
+          "ssEnrolledFrom": "2026-07-01",
+          "primaryContractId": "01M4TE6X4AF7J4GGYG89BN6RGJ"
+        },
+        "advances": []
+      },
+      {
+        "original": {
+          "id": "01M4T1MCSYVTGSH7E94ZB9BD1P",
+          "personId": "01M4T0MG52MB1H7S06WH9VA0HZ",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FDSZ7HQ21S4BRC76HKYX",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.2500",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "ended",
+          "effectiveFrom": "2026-07-01",
+          "effectiveTo": "2026-07-02",
+          "deviceWorkCode": null,
+          "supersedesContractId": null
+        },
+        "successor": {
+          "id": "01M4TE6X69NJ6ANGTDJHAGD1HF",
+          "personId": "01M4T0MG52MB1H7S06WH9VA0HZ",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FDSZ7HQ21S4BRC76HKYX",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.2500",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "active",
+          "effectiveFrom": "2026-07-02",
+          "effectiveTo": null,
+          "deviceWorkCode": "CEMO-P",
+          "supersedesContractId": "01M4T1MCSYVTGSH7E94ZB9BD1P"
+        },
+        "allowances": [
+          {
+            "id": "01M4T3G17BA1Q24QJ1ZS5JJTHJ",
+            "contractId": "01M4T1MCSYVTGSH7E94ZB9BD1P",
+            "typeId": null,
+            "type": null,
+            "scope": "general",
+            "amount": "25.0000",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "note": "SALARY!D31; general allowance per CEMO CONVENTION; source input, not a product adjustment."
+          },
+          {
+            "id": "CA9221734b4ce0052d7740dd88",
+            "contractId": "01M4TE6X69NJ6ANGTDJHAGD1HF",
+            "typeId": null,
+            "type": null,
+            "scope": "general",
+            "amount": "25.0000",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "note": "SALARY!D31; general allowance per CEMO CONVENTION; source input, not a product adjustment."
+          }
+        ],
+        "patterns": [
+          {
+            "id": "01M4T25VWXX4Y5XXAQW9XZ1MSZ",
+            "contractId": "01M4T1MCSYVTGSH7E94ZB9BD1P",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          },
+          {
+            "id": "PA80ddc78301a6ad1b252338be",
+            "contractId": "01M4TE6X69NJ6ANGTDJHAGD1HF",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          }
+        ],
+        "person": {
+          "id": "01M4T0MG52MB1H7S06WH9VA0HZ",
+          "ssEnrolled": false,
+          "ssRegisteredWage": "0.0000",
+          "ssEnrolledFrom": "2026-07-01",
+          "primaryContractId": "01M4TE6X69NJ6ANGTDJHAGD1HF"
+        },
+        "advances": []
+      },
+      {
+        "original": {
+          "id": "01M4T1MDXD9A6P5CAVDCK82RGG",
+          "personId": "01M4T0MG52MB1H7S06WH9VA0HZ",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FASJHBP6VDDSGASD6D8X",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": false,
+          "status": "ended",
+          "effectiveFrom": "2026-07-01",
+          "effectiveTo": "2026-07-02",
+          "deviceWorkCode": null,
+          "supersedesContractId": null
+        },
+        "successor": {
+          "id": "01M4TE6X89MSKH12NZRCXDPMGF",
+          "personId": "01M4T0MG52MB1H7S06WH9VA0HZ",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FASJHBP6VDDSGASD6D8X",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": false,
+          "status": "active",
+          "effectiveFrom": "2026-07-02",
+          "effectiveTo": null,
+          "deviceWorkCode": "CEMO-S",
+          "supersedesContractId": "01M4T1MDXD9A6P5CAVDCK82RGG"
+        },
+        "allowances": [
+          {
+            "id": "01M4T3G3G9WZBBFHS6G9YD5JKD",
+            "contractId": "01M4T1MDXD9A6P5CAVDCK82RGG",
+            "typeId": null,
+            "type": null,
+            "scope": "general",
+            "amount": "25.0000",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "note": "SALARY!D44; general allowance per CEMO CONVENTION; source input, not a product adjustment."
+          },
+          {
+            "id": "CA58012e4b3f5280f75e196343",
+            "contractId": "01M4TE6X89MSKH12NZRCXDPMGF",
+            "typeId": null,
+            "type": null,
+            "scope": "general",
+            "amount": "25.0000",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "note": "SALARY!D44; general allowance per CEMO CONVENTION; source input, not a product adjustment."
+          }
+        ],
+        "patterns": [
+          {
+            "id": "01M4T25WS04ACCRGRB203YY30B",
+            "contractId": "01M4T1MDXD9A6P5CAVDCK82RGG",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352C4EBF7785157AEA38AE89",
+            "patternCode": "CEMO-KK-EVE-2026-07",
+            "patternName": "KK evening 8h — Cementra July 2026 — مستمر"
+          },
+          {
+            "id": "PA648769496f1650954a6d3070",
+            "contractId": "01M4TE6X89MSKH12NZRCXDPMGF",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352C4EBF7785157AEA38AE89",
+            "patternCode": "CEMO-KK-EVE-2026-07",
+            "patternName": "KK evening 8h — Cementra July 2026 — مستمر"
+          }
+        ],
+        "person": {
+          "id": "01M4T0MG52MB1H7S06WH9VA0HZ",
+          "ssEnrolled": false,
+          "ssRegisteredWage": "0.0000",
+          "ssEnrolledFrom": "2026-07-01",
+          "primaryContractId": "01M4TE6X69NJ6ANGTDJHAGD1HF"
+        },
+        "advances": []
+      },
+      {
+        "original": {
+          "id": "01M4T1MF3FN5A4VNSHH5N9VS7K",
+          "personId": "01M4T0MMPDQDRRR75JZ49R84E6",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FA26SRJZSKPMCBRDCYNZ",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "ended",
+          "effectiveFrom": "2026-07-01",
+          "effectiveTo": "2026-07-02",
+          "deviceWorkCode": null,
+          "supersedesContractId": null
+        },
+        "successor": {
+          "id": "01M4TE6XAF40B3ZB9Q1TWBZ3K2",
+          "personId": "01M4T0MMPDQDRRR75JZ49R84E6",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FA26SRJZSKPMCBRDCYNZ",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "active",
+          "effectiveFrom": "2026-07-02",
+          "effectiveTo": null,
+          "deviceWorkCode": "CEMO-P",
+          "supersedesContractId": "01M4T1MF3FN5A4VNSHH5N9VS7K"
+        },
+        "allowances": [],
+        "patterns": [
+          {
+            "id": "01M4T25XJHXX2W1HMCCHXPDHY5",
+            "contractId": "01M4T1MF3FN5A4VNSHH5N9VS7K",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          },
+          {
+            "id": "PA51e08af0fdca57298d96524a",
+            "contractId": "01M4TE6XAF40B3ZB9Q1TWBZ3K2",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          }
+        ],
+        "person": {
+          "id": "01M4T0MMPDQDRRR75JZ49R84E6",
+          "ssEnrolled": true,
+          "ssRegisteredWage": "290.0000",
+          "ssEnrolledFrom": "2026-07-01",
+          "primaryContractId": "01M4TE6XAF40B3ZB9Q1TWBZ3K2"
+        },
+        "advances": []
+      },
+      {
+        "original": {
+          "id": "01M4T1MG7XNRZYAQH9ZCQ5KXKB",
+          "personId": "01M4T0MS96P4X0ZN9ND8Y951WH",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FA26SRJZSKPMCBRDCYNZ",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "ended",
+          "effectiveFrom": "2026-07-01",
+          "effectiveTo": "2026-07-02",
+          "deviceWorkCode": null,
+          "supersedesContractId": null
+        },
+        "successor": {
+          "id": "01M4TE6XCD9FSJ7QGJZF0YANAP",
+          "personId": "01M4T0MS96P4X0ZN9ND8Y951WH",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FA26SRJZSKPMCBRDCYNZ",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "active",
+          "effectiveFrom": "2026-07-02",
+          "effectiveTo": null,
+          "deviceWorkCode": "CEMO-P",
+          "supersedesContractId": "01M4T1MG7XNRZYAQH9ZCQ5KXKB"
+        },
+        "allowances": [],
+        "patterns": [
+          {
+            "id": "01M4T25YE24N5PK5XT30R9Z8WE",
+            "contractId": "01M4T1MG7XNRZYAQH9ZCQ5KXKB",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          },
+          {
+            "id": "PAe5bdbe0c7684573205ebd521",
+            "contractId": "01M4TE6XCD9FSJ7QGJZF0YANAP",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          }
+        ],
+        "person": {
+          "id": "01M4T0MS96P4X0ZN9ND8Y951WH",
+          "ssEnrolled": false,
+          "ssRegisteredWage": "0.0000",
+          "ssEnrolledFrom": "2026-07-01",
+          "primaryContractId": "01M4TE6XCD9FSJ7QGJZF0YANAP"
+        },
+        "advances": []
+      },
+      {
+        "original": {
+          "id": "01M4T1MHDSMB4QD24B0X7R4SJK",
+          "personId": "01M4T0MXTH4HYDBD24DST6DF18",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FA26SRJZSKPMCBRDCYNZ",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "ended",
+          "effectiveFrom": "2026-07-01",
+          "effectiveTo": "2026-07-02",
+          "deviceWorkCode": null,
+          "supersedesContractId": null
+        },
+        "successor": {
+          "id": "01M4TE6XEEA83GR7J9CMSCGGAJ",
+          "personId": "01M4T0MXTH4HYDBD24DST6DF18",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FA26SRJZSKPMCBRDCYNZ",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "active",
+          "effectiveFrom": "2026-07-02",
+          "effectiveTo": null,
+          "deviceWorkCode": "CEMO-P",
+          "supersedesContractId": "01M4T1MHDSMB4QD24B0X7R4SJK"
+        },
+        "allowances": [],
+        "patterns": [
+          {
+            "id": "01M4T25Z9N9JGK365B5AX21ZQJ",
+            "contractId": "01M4T1MHDSMB4QD24B0X7R4SJK",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          },
+          {
+            "id": "PA76f1b9be86b24ef9d33d3276",
+            "contractId": "01M4TE6XEEA83GR7J9CMSCGGAJ",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          }
+        ],
+        "person": {
+          "id": "01M4T0MXTH4HYDBD24DST6DF18",
+          "ssEnrolled": true,
+          "ssRegisteredWage": "290.0000",
+          "ssEnrolledFrom": "2026-07-01",
+          "primaryContractId": "01M4TE6XEEA83GR7J9CMSCGGAJ"
+        },
+        "advances": [
+          {
+            "id": "01M4T3DRTNC47SH8179D3NRC31",
+            "requestedAmount": "50.0000",
+            "approvedAmount": "50.0000",
+            "voucherNo": "CEMO-ADV-C06-CURRENT",
+            "status": "disbursed",
+            "recoveryStatus": "none",
+            "issueDate": null,
+            "firstDuePeriod": null,
+            "instalmentMode": null,
+            "instalmentCount": null,
+            "instalmentAmount": null,
+            "installments": [
+              {
+                "sequence": 1,
+                "duePeriod": "2026-07",
+                "amount": "50.0000",
+                "cancelled": false,
+                "migrationPosted": false
+              }
+            ]
+          },
+          {
+            "id": "01M4T3DRV09BXX18MGMQQFCGZY",
+            "requestedAmount": "225.0000",
+            "approvedAmount": "225.0000",
+            "voucherNo": "CEMO-ADV-C06-OLD",
+            "status": "disbursed",
+            "recoveryStatus": "none",
+            "issueDate": null,
+            "firstDuePeriod": null,
+            "instalmentMode": null,
+            "instalmentCount": null,
+            "instalmentAmount": null,
+            "installments": [
+              {
+                "sequence": 1,
+                "duePeriod": "2026-07",
+                "amount": "100.0000",
+                "cancelled": false,
+                "migrationPosted": false
+              },
+              {
+                "sequence": 2,
+                "duePeriod": "2026-08",
+                "amount": "100.0000",
+                "cancelled": false,
+                "migrationPosted": false
+              },
+              {
+                "sequence": 3,
+                "duePeriod": "2026-09",
+                "amount": "25.0000",
+                "cancelled": false,
+                "migrationPosted": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "original": {
+          "id": "01M4T1MJGZBZBKKMS9XJ31SW94",
+          "personId": "01M4T0MXTH4HYDBD24DST6DF18",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FASJHBP6VDDSGASD6D8X",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": false,
+          "status": "ended",
+          "effectiveFrom": "2026-07-01",
+          "effectiveTo": "2026-07-02",
+          "deviceWorkCode": null,
+          "supersedesContractId": null
+        },
+        "successor": {
+          "id": "01M4TE6XGDDT5AEP738M8FQ0SX",
+          "personId": "01M4T0MXTH4HYDBD24DST6DF18",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FASJHBP6VDDSGASD6D8X",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": false,
+          "status": "active",
+          "effectiveFrom": "2026-07-02",
+          "effectiveTo": null,
+          "deviceWorkCode": "CEMO-S",
+          "supersedesContractId": "01M4T1MJGZBZBKKMS9XJ31SW94"
+        },
+        "allowances": [
+          {
+            "id": "01M4T3G5R27ACT2CZXWCQNA25Q",
+            "contractId": "01M4T1MJGZBZBKKMS9XJ31SW94",
+            "typeId": null,
+            "type": null,
+            "scope": "general",
+            "amount": "25.0000",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "note": "SALARY!D41; general allowance per CEMO CONVENTION; source input, not a product adjustment."
+          },
+          {
+            "id": "CAf4b50e10372056e7d48a9aff",
+            "contractId": "01M4TE6XGDDT5AEP738M8FQ0SX",
+            "typeId": null,
+            "type": null,
+            "scope": "general",
+            "amount": "25.0000",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "note": "SALARY!D41; general allowance per CEMO CONVENTION; source input, not a product adjustment."
+          }
+        ],
+        "patterns": [
+          {
+            "id": "01M4T26054SKSBHPWKG5EQSB00",
+            "contractId": "01M4T1MJGZBZBKKMS9XJ31SW94",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352C4EBF7785157AEA38AE89",
+            "patternCode": "CEMO-KK-EVE-2026-07",
+            "patternName": "KK evening 8h — Cementra July 2026 — مستمر"
+          },
+          {
+            "id": "PA96425fe1d37cbf6e95c0982e",
+            "contractId": "01M4TE6XGDDT5AEP738M8FQ0SX",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352C4EBF7785157AEA38AE89",
+            "patternCode": "CEMO-KK-EVE-2026-07",
+            "patternName": "KK evening 8h — Cementra July 2026 — مستمر"
+          }
+        ],
+        "person": {
+          "id": "01M4T0MXTH4HYDBD24DST6DF18",
+          "ssEnrolled": true,
+          "ssRegisteredWage": "290.0000",
+          "ssEnrolledFrom": "2026-07-01",
+          "primaryContractId": "01M4TE6XEEA83GR7J9CMSCGGAJ"
+        },
+        "advances": [
+          {
+            "id": "01M4T3DRTNC47SH8179D3NRC31",
+            "requestedAmount": "50.0000",
+            "approvedAmount": "50.0000",
+            "voucherNo": "CEMO-ADV-C06-CURRENT",
+            "status": "disbursed",
+            "recoveryStatus": "none",
+            "issueDate": null,
+            "firstDuePeriod": null,
+            "instalmentMode": null,
+            "instalmentCount": null,
+            "instalmentAmount": null,
+            "installments": [
+              {
+                "sequence": 1,
+                "duePeriod": "2026-07",
+                "amount": "50.0000",
+                "cancelled": false,
+                "migrationPosted": false
+              }
+            ]
+          },
+          {
+            "id": "01M4T3DRV09BXX18MGMQQFCGZY",
+            "requestedAmount": "225.0000",
+            "approvedAmount": "225.0000",
+            "voucherNo": "CEMO-ADV-C06-OLD",
+            "status": "disbursed",
+            "recoveryStatus": "none",
+            "issueDate": null,
+            "firstDuePeriod": null,
+            "instalmentMode": null,
+            "instalmentCount": null,
+            "instalmentAmount": null,
+            "installments": [
+              {
+                "sequence": 1,
+                "duePeriod": "2026-07",
+                "amount": "100.0000",
+                "cancelled": false,
+                "migrationPosted": false
+              },
+              {
+                "sequence": 2,
+                "duePeriod": "2026-08",
+                "amount": "100.0000",
+                "cancelled": false,
+                "migrationPosted": false
+              },
+              {
+                "sequence": 3,
+                "duePeriod": "2026-09",
+                "amount": "25.0000",
+                "cancelled": false,
+                "migrationPosted": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "original": {
+          "id": "01M4T1MKQS759RG6W6SQ26PCJ0",
+          "personId": "01M4T0N2BPKH91BJB3V8CAEE71",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FEJGD4EYQND8P5GH2KG6",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "2.2500",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "ended",
+          "effectiveFrom": "2026-07-01",
+          "effectiveTo": "2026-07-02",
+          "deviceWorkCode": null,
+          "supersedesContractId": null
+        },
+        "successor": {
+          "id": "01M4TE6XJDNKBRYX1BV3SY8H92",
+          "personId": "01M4T0N2BPKH91BJB3V8CAEE71",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FEJGD4EYQND8P5GH2KG6",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "2.2500",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "active",
+          "effectiveFrom": "2026-07-02",
+          "effectiveTo": null,
+          "deviceWorkCode": "CEMO-P",
+          "supersedesContractId": "01M4T1MKQS759RG6W6SQ26PCJ0"
+        },
+        "allowances": [
+          {
+            "id": "01M4T3G80FXYPEHJVDYKE3DTDF",
+            "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+            "typeId": null,
+            "type": null,
+            "scope": "general",
+            "amount": "25.0000",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "note": "SALARY!D35; general allowance per CEMO CONVENTION; source input, not a product adjustment."
+          },
+          {
+            "id": "CA075267d24b433e3eed84ea09",
+            "contractId": "01M4TE6XJDNKBRYX1BV3SY8H92",
+            "typeId": null,
+            "type": null,
+            "scope": "general",
+            "amount": "25.0000",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "note": "SALARY!D35; general allowance per CEMO CONVENTION; source input, not a product adjustment."
+          }
+        ],
+        "patterns": [
+          {
+            "id": "01M4T2610AKAS34NMMQTHQ51JE",
+            "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          },
+          {
+            "id": "PA61cebd5fc9d26630b752a76d",
+            "contractId": "01M4TE6XJDNKBRYX1BV3SY8H92",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          }
+        ],
+        "person": {
+          "id": "01M4T0N2BPKH91BJB3V8CAEE71",
+          "ssEnrolled": true,
+          "ssRegisteredWage": "290.0000",
+          "ssEnrolledFrom": "2026-07-01",
+          "primaryContractId": "01M4TE6XJDNKBRYX1BV3SY8H92"
+        },
+        "advances": [
+          {
+            "id": "01M4T3DRTVKW5F70JEV2DHD7V4",
+            "requestedAmount": "300.0000",
+            "approvedAmount": "300.0000",
+            "voucherNo": "CEMO-ADV-C07-CURRENT",
+            "status": "disbursed",
+            "recoveryStatus": "none",
+            "issueDate": null,
+            "firstDuePeriod": null,
+            "instalmentMode": null,
+            "instalmentCount": null,
+            "instalmentAmount": null,
+            "installments": [
+              {
+                "sequence": 1,
+                "duePeriod": "2026-07",
+                "amount": "300.0000",
+                "cancelled": false,
+                "migrationPosted": false
+              }
+            ]
+          },
+          {
+            "id": "01M4T3DRV8XPGJA6KEE2DKZBBQ",
+            "requestedAmount": "225.0000",
+            "approvedAmount": "225.0000",
+            "voucherNo": "CEMO-ADV-C07-OLD",
+            "status": "disbursed",
+            "recoveryStatus": "none",
+            "issueDate": null,
+            "firstDuePeriod": null,
+            "instalmentMode": null,
+            "instalmentCount": null,
+            "instalmentAmount": null,
+            "installments": [
+              {
+                "sequence": 1,
+                "duePeriod": "2026-07",
+                "amount": "100.0000",
+                "cancelled": false,
+                "migrationPosted": false
+              },
+              {
+                "sequence": 2,
+                "duePeriod": "2026-08",
+                "amount": "100.0000",
+                "cancelled": false,
+                "migrationPosted": false
+              },
+              {
+                "sequence": 3,
+                "duePeriod": "2026-09",
+                "amount": "25.0000",
+                "cancelled": false,
+                "migrationPosted": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "original": {
+          "id": "01M4T1MMTRCHRMN5Z5C103ACE6",
+          "personId": "01M4T0N2BPKH91BJB3V8CAEE71",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FFABEGHTNP1F25N21WGP",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.2500",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": false,
+          "status": "ended",
+          "effectiveFrom": "2026-07-01",
+          "effectiveTo": "2026-07-02",
+          "deviceWorkCode": null,
+          "supersedesContractId": null
+        },
+        "successor": {
+          "id": "01M4TE6XMDYB9V2XXC8VQ3PF7Y",
+          "personId": "01M4T0N2BPKH91BJB3V8CAEE71",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FFABEGHTNP1F25N21WGP",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.2500",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": false,
+          "status": "active",
+          "effectiveFrom": "2026-07-02",
+          "effectiveTo": null,
+          "deviceWorkCode": "CEMO-S",
+          "supersedesContractId": "01M4T1MMTRCHRMN5Z5C103ACE6"
+        },
+        "allowances": [
+          {
+            "id": "01M4T3GA8X1WTX8B0JYSATG5BG",
+            "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+            "typeId": null,
+            "type": null,
+            "scope": "general",
+            "amount": "25.0000",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "note": "SALARY!D36; general allowance per CEMO CONVENTION; source input, not a product adjustment."
+          },
+          {
+            "id": "CA9830488f549e6bfb6cb3ba86",
+            "contractId": "01M4TE6XMDYB9V2XXC8VQ3PF7Y",
+            "typeId": null,
+            "type": null,
+            "scope": "general",
+            "amount": "25.0000",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "note": "SALARY!D36; general allowance per CEMO CONVENTION; source input, not a product adjustment."
+          }
+        ],
+        "patterns": [
+          {
+            "id": "01M4T261VF15BRHTDQSPTRV7AP",
+            "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352C4EBF7785157AEA38AE89",
+            "patternCode": "CEMO-KK-EVE-2026-07",
+            "patternName": "KK evening 8h — Cementra July 2026 — مستمر"
+          },
+          {
+            "id": "PAf4c5015d9db53cf4da83d9f2",
+            "contractId": "01M4TE6XMDYB9V2XXC8VQ3PF7Y",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352C4EBF7785157AEA38AE89",
+            "patternCode": "CEMO-KK-EVE-2026-07",
+            "patternName": "KK evening 8h — Cementra July 2026 — مستمر"
+          }
+        ],
+        "person": {
+          "id": "01M4T0N2BPKH91BJB3V8CAEE71",
+          "ssEnrolled": true,
+          "ssRegisteredWage": "290.0000",
+          "ssEnrolledFrom": "2026-07-01",
+          "primaryContractId": "01M4TE6XJDNKBRYX1BV3SY8H92"
+        },
+        "advances": [
+          {
+            "id": "01M4T3DRTVKW5F70JEV2DHD7V4",
+            "requestedAmount": "300.0000",
+            "approvedAmount": "300.0000",
+            "voucherNo": "CEMO-ADV-C07-CURRENT",
+            "status": "disbursed",
+            "recoveryStatus": "none",
+            "issueDate": null,
+            "firstDuePeriod": null,
+            "instalmentMode": null,
+            "instalmentCount": null,
+            "instalmentAmount": null,
+            "installments": [
+              {
+                "sequence": 1,
+                "duePeriod": "2026-07",
+                "amount": "300.0000",
+                "cancelled": false,
+                "migrationPosted": false
+              }
+            ]
+          },
+          {
+            "id": "01M4T3DRV8XPGJA6KEE2DKZBBQ",
+            "requestedAmount": "225.0000",
+            "approvedAmount": "225.0000",
+            "voucherNo": "CEMO-ADV-C07-OLD",
+            "status": "disbursed",
+            "recoveryStatus": "none",
+            "issueDate": null,
+            "firstDuePeriod": null,
+            "instalmentMode": null,
+            "instalmentCount": null,
+            "instalmentAmount": null,
+            "installments": [
+              {
+                "sequence": 1,
+                "duePeriod": "2026-07",
+                "amount": "100.0000",
+                "cancelled": false,
+                "migrationPosted": false
+              },
+              {
+                "sequence": 2,
+                "duePeriod": "2026-08",
+                "amount": "100.0000",
+                "cancelled": false,
+                "migrationPosted": false
+              },
+              {
+                "sequence": 3,
+                "duePeriod": "2026-09",
+                "amount": "25.0000",
+                "cancelled": false,
+                "migrationPosted": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "original": {
+          "id": "01M4T1MP1AG9MRSX3JBXXD109C",
+          "personId": "01M4T0N6XMAAC68T99K90311M4",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FBHJZJ8NHTGS46JQ8SJ0",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "ended",
+          "effectiveFrom": "2026-07-01",
+          "effectiveTo": "2026-07-02",
+          "deviceWorkCode": null,
+          "supersedesContractId": null
+        },
+        "successor": {
+          "id": "01M4TE6XPBNND8D4WP9D460HH2",
+          "personId": "01M4T0N6XMAAC68T99K90311M4",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FBHJZJ8NHTGS46JQ8SJ0",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "active",
+          "effectiveFrom": "2026-07-02",
+          "effectiveTo": null,
+          "deviceWorkCode": "CEMO-P",
+          "supersedesContractId": "01M4T1MP1AG9MRSX3JBXXD109C"
+        },
+        "allowances": [],
+        "patterns": [
+          {
+            "id": "01M4T262NDPF23YXWNQT04EKER",
+            "contractId": "01M4T1MP1AG9MRSX3JBXXD109C",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          },
+          {
+            "id": "PA717a542049e1694658e42d9c",
+            "contractId": "01M4TE6XPBNND8D4WP9D460HH2",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          }
+        ],
+        "person": {
+          "id": "01M4T0N6XMAAC68T99K90311M4",
+          "ssEnrolled": false,
+          "ssRegisteredWage": "0.0000",
+          "ssEnrolledFrom": "2026-07-01",
+          "primaryContractId": "01M4TE6XPBNND8D4WP9D460HH2"
+        },
+        "advances": []
+      },
+      {
+        "original": {
+          "id": "01M4T1MQ5VQDR414D8V04FH5M4",
+          "personId": "01M4T0N6XMAAC68T99K90311M4",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FASJHBP6VDDSGASD6D8X",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": false,
+          "status": "ended",
+          "effectiveFrom": "2026-07-01",
+          "effectiveTo": "2026-07-02",
+          "deviceWorkCode": null,
+          "supersedesContractId": null
+        },
+        "successor": {
+          "id": "01M4TE6XR9KB656RBMGJ9NJAPY",
+          "personId": "01M4T0N6XMAAC68T99K90311M4",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FASJHBP6VDDSGASD6D8X",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": false,
+          "status": "active",
+          "effectiveFrom": "2026-07-02",
+          "effectiveTo": null,
+          "deviceWorkCode": "CEMO-S",
+          "supersedesContractId": "01M4T1MQ5VQDR414D8V04FH5M4"
+        },
+        "allowances": [
+          {
+            "id": "01M4T3GCG90QBT3EKQAN4W4TS9",
+            "contractId": "01M4T1MQ5VQDR414D8V04FH5M4",
+            "typeId": null,
+            "type": null,
+            "scope": "general",
+            "amount": "25.0000",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "note": "SALARY!D43; general allowance per CEMO CONVENTION; source input, not a product adjustment."
+          },
+          {
+            "id": "CAab3db5e4723b5b42334b45e2",
+            "contractId": "01M4TE6XR9KB656RBMGJ9NJAPY",
+            "typeId": null,
+            "type": null,
+            "scope": "general",
+            "amount": "25.0000",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "note": "SALARY!D43; general allowance per CEMO CONVENTION; source input, not a product adjustment."
+          }
+        ],
+        "patterns": [
+          {
+            "id": "01M4T263FZ2FZ6Y5HG6M1DVE21",
+            "contractId": "01M4T1MQ5VQDR414D8V04FH5M4",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352C4EBF7785157AEA38AE89",
+            "patternCode": "CEMO-KK-EVE-2026-07",
+            "patternName": "KK evening 8h — Cementra July 2026 — مستمر"
+          },
+          {
+            "id": "PA663f90a8527c05322eba32d3",
+            "contractId": "01M4TE6XR9KB656RBMGJ9NJAPY",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352C4EBF7785157AEA38AE89",
+            "patternCode": "CEMO-KK-EVE-2026-07",
+            "patternName": "KK evening 8h — Cementra July 2026 — مستمر"
+          }
+        ],
+        "person": {
+          "id": "01M4T0N6XMAAC68T99K90311M4",
+          "ssEnrolled": false,
+          "ssRegisteredWage": "0.0000",
+          "ssEnrolledFrom": "2026-07-01",
+          "primaryContractId": "01M4TE6XPBNND8D4WP9D460HH2"
+        },
+        "advances": []
+      },
+      {
+        "original": {
+          "id": "01M4T1MRC98FARX62Z26CG83C0",
+          "personId": "01M4T0NBFQNT66B7FJ7H82E89J",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FBHJZJ8NHTGS46JQ8SJ0",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "ended",
+          "effectiveFrom": "2026-07-01",
+          "effectiveTo": "2026-07-02",
+          "deviceWorkCode": null,
+          "supersedesContractId": null
+        },
+        "successor": {
+          "id": "01M4TE6XT9TTBH5MR911JPP81H",
+          "personId": "01M4T0NBFQNT66B7FJ7H82E89J",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FBHJZJ8NHTGS46JQ8SJ0",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "active",
+          "effectiveFrom": "2026-07-02",
+          "effectiveTo": null,
+          "deviceWorkCode": "CEMO-P",
+          "supersedesContractId": "01M4T1MRC98FARX62Z26CG83C0"
+        },
+        "allowances": [],
+        "patterns": [
+          {
+            "id": "01M4T264A07GSCY11MR6A9NY9X",
+            "contractId": "01M4T1MRC98FARX62Z26CG83C0",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          },
+          {
+            "id": "PAf044acb465b98c6598e3a873",
+            "contractId": "01M4TE6XT9TTBH5MR911JPP81H",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          }
+        ],
+        "person": {
+          "id": "01M4T0NBFQNT66B7FJ7H82E89J",
+          "ssEnrolled": false,
+          "ssRegisteredWage": "0.0000",
+          "ssEnrolledFrom": "2026-07-01",
+          "primaryContractId": "01M4TE6XT9TTBH5MR911JPP81H"
+        },
+        "advances": []
+      },
+      {
+        "original": {
+          "id": "01M4T1MSJWC6GNDTFJX6V7HZCH",
+          "personId": "01M4T0NG29DCPS7J6J7575Z2Y9",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FBHJZJ8NHTGS46JQ8SJ0",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "ended",
+          "effectiveFrom": "2026-07-01",
+          "effectiveTo": "2026-07-02",
+          "deviceWorkCode": null,
+          "supersedesContractId": null
+        },
+        "successor": {
+          "id": "01M4TE6XW5ZHXSZHNW7FWYTK10",
+          "personId": "01M4T0NG29DCPS7J6J7575Z2Y9",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FBHJZJ8NHTGS46JQ8SJ0",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "active",
+          "effectiveFrom": "2026-07-02",
+          "effectiveTo": null,
+          "deviceWorkCode": "CEMO-P",
+          "supersedesContractId": "01M4T1MSJWC6GNDTFJX6V7HZCH"
+        },
+        "allowances": [],
+        "patterns": [
+          {
+            "id": "01M4T26567ZC0HGTKDCSW600WE",
+            "contractId": "01M4T1MSJWC6GNDTFJX6V7HZCH",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          },
+          {
+            "id": "PAa56176385f99a3d52d9c4faa",
+            "contractId": "01M4TE6XW5ZHXSZHNW7FWYTK10",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          }
+        ],
+        "person": {
+          "id": "01M4T0NG29DCPS7J6J7575Z2Y9",
+          "ssEnrolled": false,
+          "ssRegisteredWage": "0.0000",
+          "ssEnrolledFrom": "2026-07-01",
+          "primaryContractId": "01M4TE6XW5ZHXSZHNW7FWYTK10"
+        },
+        "advances": []
+      },
+      {
+        "original": {
+          "id": "01M4T1MTRVQX2ZW8QP1MTB00W7",
+          "personId": "01M4T0NMMXAHF2YD0RKZ7T96RW",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FA26SRJZSKPMCBRDCYNZ",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "ended",
+          "effectiveFrom": "2026-07-01",
+          "effectiveTo": "2026-07-02",
+          "deviceWorkCode": null,
+          "supersedesContractId": null
+        },
+        "successor": {
+          "id": "01M4TE6XY75H18PFD5MC20W7WF",
+          "personId": "01M4T0NMMXAHF2YD0RKZ7T96RW",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FA26SRJZSKPMCBRDCYNZ",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "active",
+          "effectiveFrom": "2026-07-02",
+          "effectiveTo": null,
+          "deviceWorkCode": "CEMO-P",
+          "supersedesContractId": "01M4T1MTRVQX2ZW8QP1MTB00W7"
+        },
+        "allowances": [],
+        "patterns": [
+          {
+            "id": "01M4T26609FBPTF5J1E8463K6G",
+            "contractId": "01M4T1MTRVQX2ZW8QP1MTB00W7",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          },
+          {
+            "id": "PA1e36c3ee47a8353cff2c00f5",
+            "contractId": "01M4TE6XY75H18PFD5MC20W7WF",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          }
+        ],
+        "person": {
+          "id": "01M4T0NMMXAHF2YD0RKZ7T96RW",
+          "ssEnrolled": true,
+          "ssRegisteredWage": "290.0000",
+          "ssEnrolledFrom": "2026-07-01",
+          "primaryContractId": "01M4TE6XY75H18PFD5MC20W7WF"
+        },
+        "advances": []
+      },
+      {
+        "original": {
+          "id": "01M4T1MVZCJNC964QDEETM80ET",
+          "personId": "01M4T0NXR6VBF7WS11EKEX4FZN",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FASJHBP6VDDSGASD6D8X",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "ended",
+          "effectiveFrom": "2026-07-01",
+          "effectiveTo": "2026-07-02",
+          "deviceWorkCode": null,
+          "supersedesContractId": null
+        },
+        "successor": {
+          "id": "01M4TE6Y25QNEAJJEJCFJ4V8ZZ",
+          "personId": "01M4T0NXR6VBF7WS11EKEX4FZN",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FASJHBP6VDDSGASD6D8X",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "active",
+          "effectiveFrom": "2026-07-02",
+          "effectiveTo": null,
+          "deviceWorkCode": "CEMO-P",
+          "supersedesContractId": "01M4T1MVZCJNC964QDEETM80ET"
+        },
+        "allowances": [
+          {
+            "id": "01M4T3GH0Z7D6R93ATZKWV81WY",
+            "contractId": "01M4T1MVZCJNC964QDEETM80ET",
+            "typeId": null,
+            "type": null,
+            "scope": "general",
+            "amount": "25.0000",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "note": "SALARY!D45; general allowance per CEMO CONVENTION; source input, not a product adjustment."
+          },
+          {
+            "id": "CAf98a7e36f0f5852d4fcd063e",
+            "contractId": "01M4TE6Y25QNEAJJEJCFJ4V8ZZ",
+            "typeId": null,
+            "type": null,
+            "scope": "general",
+            "amount": "25.0000",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "note": "SALARY!D45; general allowance per CEMO CONVENTION; source input, not a product adjustment."
+          }
+        ],
+        "patterns": [
+          {
+            "id": "01M4T267QG1HBF7CGBHT5MWF40",
+            "contractId": "01M4T1MVZCJNC964QDEETM80ET",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          },
+          {
+            "id": "PA69149f7c2242b0231699c247",
+            "contractId": "01M4TE6Y25QNEAJJEJCFJ4V8ZZ",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          }
+        ],
+        "person": {
+          "id": "01M4T0NXR6VBF7WS11EKEX4FZN",
+          "ssEnrolled": false,
+          "ssRegisteredWage": "0.0000",
+          "ssEnrolledFrom": "2026-07-01",
+          "primaryContractId": "01M4TE6Y25QNEAJJEJCFJ4V8ZZ"
+        },
+        "advances": []
+      },
+      {
+        "original": {
+          "id": "01M4T1MX4XX98T7V18PDJ4YZ3T",
+          "personId": "01M4T0P2AP0G6ZH2EYSX2SRY7D",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FASJHBP6VDDSGASD6D8X",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "ended",
+          "effectiveFrom": "2026-07-01",
+          "effectiveTo": "2026-07-02",
+          "deviceWorkCode": null,
+          "supersedesContractId": null
+        },
+        "successor": {
+          "id": "01M4TE6Y44NMJ0Q9F0QCTQ58JA",
+          "personId": "01M4T0P2AP0G6ZH2EYSX2SRY7D",
+          "siteId": "01M4T0F87N2160BGS7HJHT908X",
+          "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+          "jobTitleId": "01M4T0FASJHBP6VDDSGASD6D8X",
+          "attendanceType": "يوميات",
+          "payRateKind": "daily",
+          "payRate": "1.1250",
+          "billingRate": null,
+          "workPackageId": null,
+          "overtimeEligible": true,
+          "isPrimary": true,
+          "status": "active",
+          "effectiveFrom": "2026-07-02",
+          "effectiveTo": null,
+          "deviceWorkCode": "CEMO-P",
+          "supersedesContractId": "01M4T1MX4XX98T7V18PDJ4YZ3T"
+        },
+        "allowances": [
+          {
+            "id": "01M4T3GK9X45H31V819VW9YT7C",
+            "contractId": "01M4T1MX4XX98T7V18PDJ4YZ3T",
+            "typeId": null,
+            "type": null,
+            "scope": "general",
+            "amount": "25.0000",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "note": "SALARY!D46; general allowance per CEMO CONVENTION; source input, not a product adjustment."
+          },
+          {
+            "id": "CA03ef4679d75d5dc59432aeb3",
+            "contractId": "01M4TE6Y44NMJ0Q9F0QCTQ58JA",
+            "typeId": null,
+            "type": null,
+            "scope": "general",
+            "amount": "25.0000",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "note": "SALARY!D46; general allowance per CEMO CONVENTION; source input, not a product adjustment."
+          }
+        ],
+        "patterns": [
+          {
+            "id": "01M4T268KHB6FEZHP0S1H9YHXN",
+            "contractId": "01M4T1MX4XX98T7V18PDJ4YZ3T",
+            "validFrom": "2026-07-01",
+            "validTo": "2026-07-02",
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          },
+          {
+            "id": "PA6ceb1f0e865a8d9331db2366",
+            "contractId": "01M4TE6Y44NMJ0Q9F0QCTQ58JA",
+            "validFrom": "2026-07-02",
+            "validTo": null,
+            "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+            "patternId": "07352BB1947F3D6445E98FA6D0",
+            "patternCode": "CEMO-KK-DAY-2026-07",
+            "patternName": "KK day 8h — Cementra July 2026 — مستمر"
+          }
+        ],
+        "person": {
+          "id": "01M4T0P2AP0G6ZH2EYSX2SRY7D",
+          "ssEnrolled": false,
+          "ssRegisteredWage": "0.0000",
+          "ssEnrolledFrom": "2026-07-01",
+          "primaryContractId": "01M4TE6Y44NMJ0Q9F0QCTQ58JA"
+        },
+        "advances": []
+      }
+    ],
+    "persons": [
+      {
+        "id": "01M4T0M6Y402SB398QZMRHGY3F",
+        "ssEnrolled": true,
+        "ssRegisteredWage": "290.0000",
+        "ssEnrolledFrom": "2026-07-01",
+        "primaryContractId": "01M4TE6WZGHG8DBEFP7JGYAN20"
+      },
+      {
+        "id": "01M4T0MBK767WD83AMCKV9WXAB",
+        "ssEnrolled": false,
+        "ssRegisteredWage": "0.0000",
+        "ssEnrolledFrom": "2026-07-01",
+        "primaryContractId": "01M4TE6X4AF7J4GGYG89BN6RGJ"
+      },
+      {
+        "id": "01M4T0MG52MB1H7S06WH9VA0HZ",
+        "ssEnrolled": false,
+        "ssRegisteredWage": "0.0000",
+        "ssEnrolledFrom": "2026-07-01",
+        "primaryContractId": "01M4TE6X69NJ6ANGTDJHAGD1HF"
+      },
+      {
+        "id": "01M4T0MMPDQDRRR75JZ49R84E6",
+        "ssEnrolled": true,
+        "ssRegisteredWage": "290.0000",
+        "ssEnrolledFrom": "2026-07-01",
+        "primaryContractId": "01M4TE6XAF40B3ZB9Q1TWBZ3K2"
+      },
+      {
+        "id": "01M4T0MS96P4X0ZN9ND8Y951WH",
+        "ssEnrolled": false,
+        "ssRegisteredWage": "0.0000",
+        "ssEnrolledFrom": "2026-07-01",
+        "primaryContractId": "01M4TE6XCD9FSJ7QGJZF0YANAP"
+      },
+      {
+        "id": "01M4T0MXTH4HYDBD24DST6DF18",
+        "ssEnrolled": true,
+        "ssRegisteredWage": "290.0000",
+        "ssEnrolledFrom": "2026-07-01",
+        "primaryContractId": "01M4TE6XEEA83GR7J9CMSCGGAJ"
+      },
+      {
+        "id": "01M4T0N2BPKH91BJB3V8CAEE71",
+        "ssEnrolled": true,
+        "ssRegisteredWage": "290.0000",
+        "ssEnrolledFrom": "2026-07-01",
+        "primaryContractId": "01M4TE6XJDNKBRYX1BV3SY8H92"
+      },
+      {
+        "id": "01M4T0N6XMAAC68T99K90311M4",
+        "ssEnrolled": false,
+        "ssRegisteredWage": "0.0000",
+        "ssEnrolledFrom": "2026-07-01",
+        "primaryContractId": "01M4TE6XPBNND8D4WP9D460HH2"
+      },
+      {
+        "id": "01M4T0NBFQNT66B7FJ7H82E89J",
+        "ssEnrolled": false,
+        "ssRegisteredWage": "0.0000",
+        "ssEnrolledFrom": "2026-07-01",
+        "primaryContractId": "01M4TE6XT9TTBH5MR911JPP81H"
+      },
+      {
+        "id": "01M4T0NG29DCPS7J6J7575Z2Y9",
+        "ssEnrolled": false,
+        "ssRegisteredWage": "0.0000",
+        "ssEnrolledFrom": "2026-07-01",
+        "primaryContractId": "01M4TE6XW5ZHXSZHNW7FWYTK10"
+      },
+      {
+        "id": "01M4T0NMMXAHF2YD0RKZ7T96RW",
+        "ssEnrolled": true,
+        "ssRegisteredWage": "290.0000",
+        "ssEnrolledFrom": "2026-07-01",
+        "primaryContractId": "01M4TE6XY75H18PFD5MC20W7WF"
+      },
+      {
+        "id": "01M4T0NS64JWRNH9GQFKPZ09B4",
+        "ssEnrolled": false,
+        "ssRegisteredWage": "0.0000",
+        "ssEnrolledFrom": "2026-07-01",
+        "primaryContractId": "01M4TE6Y06A59G116HDAN1869P"
+      },
+      {
+        "id": "01M4T0NXR6VBF7WS11EKEX4FZN",
+        "ssEnrolled": false,
+        "ssRegisteredWage": "0.0000",
+        "ssEnrolledFrom": "2026-07-01",
+        "primaryContractId": "01M4TE6Y25QNEAJJEJCFJ4V8ZZ"
+      },
+      {
+        "id": "01M4T0P2AP0G6ZH2EYSX2SRY7D",
+        "ssEnrolled": false,
+        "ssRegisteredWage": "0.0000",
+        "ssEnrolledFrom": "2026-07-01",
+        "primaryContractId": "01M4TE6Y44NMJ0Q9F0QCTQ58JA"
+      }
+    ]
+  },
+  "verification": {
+    "scalarContractsUnchanged": true,
+    "codeAndEffectiveDates": true,
+    "julyAllowanceCoverage": true,
+    "julyPatternCoverage": true,
+    "ssAndPrimaryPersonState": true,
+    "advancesAndInstallments": true,
+    "allowanceAndPatternRows": [
+      {
+        "contractKey": "C01-R28",
+        "allowanceIntervals": 2,
+        "patternIntervals": 2,
+        "monthlyAllowanceCoverageUnchanged": true,
+        "monthlyPatternCoverageUnchanged": true
+      },
+      {
+        "contractKey": "C01-R29",
+        "allowanceIntervals": 2,
+        "patternIntervals": 2,
+        "monthlyAllowanceCoverageUnchanged": true,
+        "monthlyPatternCoverageUnchanged": true
+      },
+      {
+        "contractKey": "C02-R30",
+        "allowanceIntervals": 0,
+        "patternIntervals": 2,
+        "monthlyAllowanceCoverageUnchanged": true,
+        "monthlyPatternCoverageUnchanged": true
+      },
+      {
+        "contractKey": "C03-R31",
+        "allowanceIntervals": 2,
+        "patternIntervals": 2,
+        "monthlyAllowanceCoverageUnchanged": true,
+        "monthlyPatternCoverageUnchanged": true
+      },
+      {
+        "contractKey": "C03-R44",
+        "allowanceIntervals": 2,
+        "patternIntervals": 2,
+        "monthlyAllowanceCoverageUnchanged": true,
+        "monthlyPatternCoverageUnchanged": true
+      },
+      {
+        "contractKey": "C04-R32",
+        "allowanceIntervals": 0,
+        "patternIntervals": 2,
+        "monthlyAllowanceCoverageUnchanged": true,
+        "monthlyPatternCoverageUnchanged": true
+      },
+      {
+        "contractKey": "C05-R33",
+        "allowanceIntervals": 0,
+        "patternIntervals": 2,
+        "monthlyAllowanceCoverageUnchanged": true,
+        "monthlyPatternCoverageUnchanged": true
+      },
+      {
+        "contractKey": "C06-R34",
+        "allowanceIntervals": 0,
+        "patternIntervals": 2,
+        "monthlyAllowanceCoverageUnchanged": true,
+        "monthlyPatternCoverageUnchanged": true
+      },
+      {
+        "contractKey": "C06-R41",
+        "allowanceIntervals": 2,
+        "patternIntervals": 2,
+        "monthlyAllowanceCoverageUnchanged": true,
+        "monthlyPatternCoverageUnchanged": true
+      },
+      {
+        "contractKey": "C07-R35",
+        "allowanceIntervals": 2,
+        "patternIntervals": 2,
+        "monthlyAllowanceCoverageUnchanged": true,
+        "monthlyPatternCoverageUnchanged": true
+      },
+      {
+        "contractKey": "C07-R36",
+        "allowanceIntervals": 2,
+        "patternIntervals": 2,
+        "monthlyAllowanceCoverageUnchanged": true,
+        "monthlyPatternCoverageUnchanged": true
+      },
+      {
+        "contractKey": "C08-R37",
+        "allowanceIntervals": 0,
+        "patternIntervals": 2,
+        "monthlyAllowanceCoverageUnchanged": true,
+        "monthlyPatternCoverageUnchanged": true
+      },
+      {
+        "contractKey": "C08-R43",
+        "allowanceIntervals": 2,
+        "patternIntervals": 2,
+        "monthlyAllowanceCoverageUnchanged": true,
+        "monthlyPatternCoverageUnchanged": true
+      },
+      {
+        "contractKey": "C09-R38",
+        "allowanceIntervals": 0,
+        "patternIntervals": 2,
+        "monthlyAllowanceCoverageUnchanged": true,
+        "monthlyPatternCoverageUnchanged": true
+      },
+      {
+        "contractKey": "C10-R39",
+        "allowanceIntervals": 0,
+        "patternIntervals": 2,
+        "monthlyAllowanceCoverageUnchanged": true,
+        "monthlyPatternCoverageUnchanged": true
+      },
+      {
+        "contractKey": "C11-R40",
+        "allowanceIntervals": 0,
+        "patternIntervals": 2,
+        "monthlyAllowanceCoverageUnchanged": true,
+        "monthlyPatternCoverageUnchanged": true
+      },
+      {
+        "contractKey": "C12-R42",
+        "allowanceIntervals": 2,
+        "patternIntervals": 2,
+        "monthlyAllowanceCoverageUnchanged": true,
+        "monthlyPatternCoverageUnchanged": true
+      },
+      {
+        "contractKey": "C13-R45",
+        "allowanceIntervals": 2,
+        "patternIntervals": 2,
+        "monthlyAllowanceCoverageUnchanged": true,
+        "monthlyPatternCoverageUnchanged": true
+      },
+      {
+        "contractKey": "C14-R46",
+        "allowanceIntervals": 2,
+        "patternIntervals": 2,
+        "monthlyAllowanceCoverageUnchanged": true,
+        "monthlyPatternCoverageUnchanged": true
+      }
+    ]
+  },
+  "apiInvariants": [
+    {
+      "contractKey": "C01-R28",
+      "alias": "C01",
+      "role": "primary",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "predecessorEndedAt": "2026-07-02",
+      "scalarUnchanged": true,
+      "monthlyAllowanceCoverageUnchanged": true,
+      "monthlyPatternCoverageUnchanged": true,
+      "advancesUnchanged": true,
+      "allowanceIntervals": 2,
+      "patternIntervals": 2,
+      "successorId": "01M4TE6WZGHG8DBEFP7JGYAN20",
+      "originalId": "01M4T10Q6SJQWKD66WD9Y888CC",
+      "codeAndDatesValid": true
+    },
+    {
+      "contractKey": "C01-R29",
+      "alias": "C01",
+      "role": "second",
+      "workCode": "CEMO-S",
+      "effectiveFrom": "2026-07-02",
+      "predecessorEndedAt": "2026-07-02",
+      "scalarUnchanged": true,
+      "monthlyAllowanceCoverageUnchanged": true,
+      "monthlyPatternCoverageUnchanged": true,
+      "advancesUnchanged": true,
+      "allowanceIntervals": 2,
+      "patternIntervals": 2,
+      "successorId": "01M4TE6X288S74W87ENFYZHEPP",
+      "originalId": "01M4T10RAECFA4YK8JK4F0N22W",
+      "codeAndDatesValid": true
+    },
+    {
+      "contractKey": "C02-R30",
+      "alias": "C02",
+      "role": "primary",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "predecessorEndedAt": "2026-07-02",
+      "scalarUnchanged": true,
+      "monthlyAllowanceCoverageUnchanged": true,
+      "monthlyPatternCoverageUnchanged": true,
+      "advancesUnchanged": true,
+      "allowanceIntervals": 0,
+      "patternIntervals": 2,
+      "successorId": "01M4TE6X4AF7J4GGYG89BN6RGJ",
+      "originalId": "01M4T1MBFW4VZPJ0QG4NPSRANG",
+      "codeAndDatesValid": true
+    },
+    {
+      "contractKey": "C03-R31",
+      "alias": "C03",
+      "role": "primary",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "predecessorEndedAt": "2026-07-02",
+      "scalarUnchanged": true,
+      "monthlyAllowanceCoverageUnchanged": true,
+      "monthlyPatternCoverageUnchanged": true,
+      "advancesUnchanged": true,
+      "allowanceIntervals": 2,
+      "patternIntervals": 2,
+      "successorId": "01M4TE6X69NJ6ANGTDJHAGD1HF",
+      "originalId": "01M4T1MCSYVTGSH7E94ZB9BD1P",
+      "codeAndDatesValid": true
+    },
+    {
+      "contractKey": "C03-R44",
+      "alias": "C03",
+      "role": "second",
+      "workCode": "CEMO-S",
+      "effectiveFrom": "2026-07-02",
+      "predecessorEndedAt": "2026-07-02",
+      "scalarUnchanged": true,
+      "monthlyAllowanceCoverageUnchanged": true,
+      "monthlyPatternCoverageUnchanged": true,
+      "advancesUnchanged": true,
+      "allowanceIntervals": 2,
+      "patternIntervals": 2,
+      "successorId": "01M4TE6X89MSKH12NZRCXDPMGF",
+      "originalId": "01M4T1MDXD9A6P5CAVDCK82RGG",
+      "codeAndDatesValid": true
+    },
+    {
+      "contractKey": "C04-R32",
+      "alias": "C04",
+      "role": "primary",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "predecessorEndedAt": "2026-07-02",
+      "scalarUnchanged": true,
+      "monthlyAllowanceCoverageUnchanged": true,
+      "monthlyPatternCoverageUnchanged": true,
+      "advancesUnchanged": true,
+      "allowanceIntervals": 0,
+      "patternIntervals": 2,
+      "successorId": "01M4TE6XAF40B3ZB9Q1TWBZ3K2",
+      "originalId": "01M4T1MF3FN5A4VNSHH5N9VS7K",
+      "codeAndDatesValid": true
+    },
+    {
+      "contractKey": "C05-R33",
+      "alias": "C05",
+      "role": "primary",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "predecessorEndedAt": "2026-07-02",
+      "scalarUnchanged": true,
+      "monthlyAllowanceCoverageUnchanged": true,
+      "monthlyPatternCoverageUnchanged": true,
+      "advancesUnchanged": true,
+      "allowanceIntervals": 0,
+      "patternIntervals": 2,
+      "successorId": "01M4TE6XCD9FSJ7QGJZF0YANAP",
+      "originalId": "01M4T1MG7XNRZYAQH9ZCQ5KXKB",
+      "codeAndDatesValid": true
+    },
+    {
+      "contractKey": "C06-R34",
+      "alias": "C06",
+      "role": "primary",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "predecessorEndedAt": "2026-07-02",
+      "scalarUnchanged": true,
+      "monthlyAllowanceCoverageUnchanged": true,
+      "monthlyPatternCoverageUnchanged": true,
+      "advancesUnchanged": true,
+      "allowanceIntervals": 0,
+      "patternIntervals": 2,
+      "successorId": "01M4TE6XEEA83GR7J9CMSCGGAJ",
+      "originalId": "01M4T1MHDSMB4QD24B0X7R4SJK",
+      "codeAndDatesValid": true
+    },
+    {
+      "contractKey": "C06-R41",
+      "alias": "C06",
+      "role": "second",
+      "workCode": "CEMO-S",
+      "effectiveFrom": "2026-07-02",
+      "predecessorEndedAt": "2026-07-02",
+      "scalarUnchanged": true,
+      "monthlyAllowanceCoverageUnchanged": true,
+      "monthlyPatternCoverageUnchanged": true,
+      "advancesUnchanged": true,
+      "allowanceIntervals": 2,
+      "patternIntervals": 2,
+      "successorId": "01M4TE6XGDDT5AEP738M8FQ0SX",
+      "originalId": "01M4T1MJGZBZBKKMS9XJ31SW94",
+      "codeAndDatesValid": true
+    },
+    {
+      "contractKey": "C07-R35",
+      "alias": "C07",
+      "role": "primary",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "predecessorEndedAt": "2026-07-02",
+      "scalarUnchanged": true,
+      "monthlyAllowanceCoverageUnchanged": true,
+      "monthlyPatternCoverageUnchanged": true,
+      "advancesUnchanged": true,
+      "allowanceIntervals": 2,
+      "patternIntervals": 2,
+      "successorId": "01M4TE6XJDNKBRYX1BV3SY8H92",
+      "originalId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "codeAndDatesValid": true
+    },
+    {
+      "contractKey": "C07-R36",
+      "alias": "C07",
+      "role": "second",
+      "workCode": "CEMO-S",
+      "effectiveFrom": "2026-07-02",
+      "predecessorEndedAt": "2026-07-02",
+      "scalarUnchanged": true,
+      "monthlyAllowanceCoverageUnchanged": true,
+      "monthlyPatternCoverageUnchanged": true,
+      "advancesUnchanged": true,
+      "allowanceIntervals": 2,
+      "patternIntervals": 2,
+      "successorId": "01M4TE6XMDYB9V2XXC8VQ3PF7Y",
+      "originalId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "codeAndDatesValid": true
+    },
+    {
+      "contractKey": "C08-R37",
+      "alias": "C08",
+      "role": "primary",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "predecessorEndedAt": "2026-07-02",
+      "scalarUnchanged": true,
+      "monthlyAllowanceCoverageUnchanged": true,
+      "monthlyPatternCoverageUnchanged": true,
+      "advancesUnchanged": true,
+      "allowanceIntervals": 0,
+      "patternIntervals": 2,
+      "successorId": "01M4TE6XPBNND8D4WP9D460HH2",
+      "originalId": "01M4T1MP1AG9MRSX3JBXXD109C",
+      "codeAndDatesValid": true
+    },
+    {
+      "contractKey": "C08-R43",
+      "alias": "C08",
+      "role": "second",
+      "workCode": "CEMO-S",
+      "effectiveFrom": "2026-07-02",
+      "predecessorEndedAt": "2026-07-02",
+      "scalarUnchanged": true,
+      "monthlyAllowanceCoverageUnchanged": true,
+      "monthlyPatternCoverageUnchanged": true,
+      "advancesUnchanged": true,
+      "allowanceIntervals": 2,
+      "patternIntervals": 2,
+      "successorId": "01M4TE6XR9KB656RBMGJ9NJAPY",
+      "originalId": "01M4T1MQ5VQDR414D8V04FH5M4",
+      "codeAndDatesValid": true
+    },
+    {
+      "contractKey": "C09-R38",
+      "alias": "C09",
+      "role": "primary",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "predecessorEndedAt": "2026-07-02",
+      "scalarUnchanged": true,
+      "monthlyAllowanceCoverageUnchanged": true,
+      "monthlyPatternCoverageUnchanged": true,
+      "advancesUnchanged": true,
+      "allowanceIntervals": 0,
+      "patternIntervals": 2,
+      "successorId": "01M4TE6XT9TTBH5MR911JPP81H",
+      "originalId": "01M4T1MRC98FARX62Z26CG83C0",
+      "codeAndDatesValid": true
+    },
+    {
+      "contractKey": "C10-R39",
+      "alias": "C10",
+      "role": "primary",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "predecessorEndedAt": "2026-07-02",
+      "scalarUnchanged": true,
+      "monthlyAllowanceCoverageUnchanged": true,
+      "monthlyPatternCoverageUnchanged": true,
+      "advancesUnchanged": true,
+      "allowanceIntervals": 0,
+      "patternIntervals": 2,
+      "successorId": "01M4TE6XW5ZHXSZHNW7FWYTK10",
+      "originalId": "01M4T1MSJWC6GNDTFJX6V7HZCH",
+      "codeAndDatesValid": true
+    },
+    {
+      "contractKey": "C11-R40",
+      "alias": "C11",
+      "role": "primary",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "predecessorEndedAt": "2026-07-02",
+      "scalarUnchanged": true,
+      "monthlyAllowanceCoverageUnchanged": true,
+      "monthlyPatternCoverageUnchanged": true,
+      "advancesUnchanged": true,
+      "allowanceIntervals": 0,
+      "patternIntervals": 2,
+      "successorId": "01M4TE6XY75H18PFD5MC20W7WF",
+      "originalId": "01M4T1MTRVQX2ZW8QP1MTB00W7",
+      "codeAndDatesValid": true
+    },
+    {
+      "contractKey": "C12-R42",
+      "alias": "C12",
+      "role": "primary",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "predecessorEndedAt": "2026-07-02",
+      "scalarUnchanged": true,
+      "monthlyAllowanceCoverageUnchanged": true,
+      "monthlyPatternCoverageUnchanged": true,
+      "advancesUnchanged": true,
+      "allowanceIntervals": 2,
+      "patternIntervals": 2,
+      "successorId": "01M4TE6Y06A59G116HDAN1869P",
+      "originalId": "01M4T1372S1J1TJRKJXG6E9Z8K",
+      "codeAndDatesValid": true
+    },
+    {
+      "contractKey": "C13-R45",
+      "alias": "C13",
+      "role": "primary",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "predecessorEndedAt": "2026-07-02",
+      "scalarUnchanged": true,
+      "monthlyAllowanceCoverageUnchanged": true,
+      "monthlyPatternCoverageUnchanged": true,
+      "advancesUnchanged": true,
+      "allowanceIntervals": 2,
+      "patternIntervals": 2,
+      "successorId": "01M4TE6Y25QNEAJJEJCFJ4V8ZZ",
+      "originalId": "01M4T1MVZCJNC964QDEETM80ET",
+      "codeAndDatesValid": true
+    },
+    {
+      "contractKey": "C14-R46",
+      "alias": "C14",
+      "role": "primary",
+      "workCode": "CEMO-P",
+      "effectiveFrom": "2026-07-02",
+      "predecessorEndedAt": "2026-07-02",
+      "scalarUnchanged": true,
+      "monthlyAllowanceCoverageUnchanged": true,
+      "monthlyPatternCoverageUnchanged": true,
+      "advancesUnchanged": true,
+      "allowanceIntervals": 2,
+      "patternIntervals": 2,
+      "successorId": "01M4TE6Y44NMJ0Q9F0QCTQ58JA",
+      "originalId": "01M4T1MX4XX98T7V18PDJ4YZ3T",
+      "codeAndDatesValid": true
+    }
+  ],
+  "people": [
+    {
+      "alias": "C01",
+      "personId": "01M4T0M6Y402SB398QZMRHGY3F",
+      "ssValuesUnchanged": true,
+      "primaryMovedToSuccessor": true,
+      "ssEnrolled": true,
+      "ssRegisteredWage": "290.0000",
+      "primaryContractId": "01M4TE6WZGHG8DBEFP7JGYAN20",
+      "primarySuccessorId": "01M4TE6WZGHG8DBEFP7JGYAN20"
+    },
+    {
+      "alias": "C02",
+      "personId": "01M4T0MBK767WD83AMCKV9WXAB",
+      "ssValuesUnchanged": true,
+      "primaryMovedToSuccessor": true,
+      "ssEnrolled": false,
+      "ssRegisteredWage": "0.0000",
+      "primaryContractId": "01M4TE6X4AF7J4GGYG89BN6RGJ",
+      "primarySuccessorId": "01M4TE6X4AF7J4GGYG89BN6RGJ"
+    },
+    {
+      "alias": "C03",
+      "personId": "01M4T0MG52MB1H7S06WH9VA0HZ",
+      "ssValuesUnchanged": true,
+      "primaryMovedToSuccessor": true,
+      "ssEnrolled": false,
+      "ssRegisteredWage": "0.0000",
+      "primaryContractId": "01M4TE6X69NJ6ANGTDJHAGD1HF",
+      "primarySuccessorId": "01M4TE6X69NJ6ANGTDJHAGD1HF"
+    },
+    {
+      "alias": "C04",
+      "personId": "01M4T0MMPDQDRRR75JZ49R84E6",
+      "ssValuesUnchanged": true,
+      "primaryMovedToSuccessor": true,
+      "ssEnrolled": true,
+      "ssRegisteredWage": "290.0000",
+      "primaryContractId": "01M4TE6XAF40B3ZB9Q1TWBZ3K2",
+      "primarySuccessorId": "01M4TE6XAF40B3ZB9Q1TWBZ3K2"
+    },
+    {
+      "alias": "C05",
+      "personId": "01M4T0MS96P4X0ZN9ND8Y951WH",
+      "ssValuesUnchanged": true,
+      "primaryMovedToSuccessor": true,
+      "ssEnrolled": false,
+      "ssRegisteredWage": "0.0000",
+      "primaryContractId": "01M4TE6XCD9FSJ7QGJZF0YANAP",
+      "primarySuccessorId": "01M4TE6XCD9FSJ7QGJZF0YANAP"
+    },
+    {
+      "alias": "C06",
+      "personId": "01M4T0MXTH4HYDBD24DST6DF18",
+      "ssValuesUnchanged": true,
+      "primaryMovedToSuccessor": true,
+      "ssEnrolled": true,
+      "ssRegisteredWage": "290.0000",
+      "primaryContractId": "01M4TE6XEEA83GR7J9CMSCGGAJ",
+      "primarySuccessorId": "01M4TE6XEEA83GR7J9CMSCGGAJ"
+    },
+    {
+      "alias": "C07",
+      "personId": "01M4T0N2BPKH91BJB3V8CAEE71",
+      "ssValuesUnchanged": true,
+      "primaryMovedToSuccessor": true,
+      "ssEnrolled": true,
+      "ssRegisteredWage": "290.0000",
+      "primaryContractId": "01M4TE6XJDNKBRYX1BV3SY8H92",
+      "primarySuccessorId": "01M4TE6XJDNKBRYX1BV3SY8H92"
+    },
+    {
+      "alias": "C08",
+      "personId": "01M4T0N6XMAAC68T99K90311M4",
+      "ssValuesUnchanged": true,
+      "primaryMovedToSuccessor": true,
+      "ssEnrolled": false,
+      "ssRegisteredWage": "0.0000",
+      "primaryContractId": "01M4TE6XPBNND8D4WP9D460HH2",
+      "primarySuccessorId": "01M4TE6XPBNND8D4WP9D460HH2"
+    },
+    {
+      "alias": "C09",
+      "personId": "01M4T0NBFQNT66B7FJ7H82E89J",
+      "ssValuesUnchanged": true,
+      "primaryMovedToSuccessor": true,
+      "ssEnrolled": false,
+      "ssRegisteredWage": "0.0000",
+      "primaryContractId": "01M4TE6XT9TTBH5MR911JPP81H",
+      "primarySuccessorId": "01M4TE6XT9TTBH5MR911JPP81H"
+    },
+    {
+      "alias": "C10",
+      "personId": "01M4T0NG29DCPS7J6J7575Z2Y9",
+      "ssValuesUnchanged": true,
+      "primaryMovedToSuccessor": true,
+      "ssEnrolled": false,
+      "ssRegisteredWage": "0.0000",
+      "primaryContractId": "01M4TE6XW5ZHXSZHNW7FWYTK10",
+      "primarySuccessorId": "01M4TE6XW5ZHXSZHNW7FWYTK10"
+    },
+    {
+      "alias": "C11",
+      "personId": "01M4T0NMMXAHF2YD0RKZ7T96RW",
+      "ssValuesUnchanged": true,
+      "primaryMovedToSuccessor": true,
+      "ssEnrolled": true,
+      "ssRegisteredWage": "290.0000",
+      "primaryContractId": "01M4TE6XY75H18PFD5MC20W7WF",
+      "primarySuccessorId": "01M4TE6XY75H18PFD5MC20W7WF"
+    },
+    {
+      "alias": "C12",
+      "personId": "01M4T0NS64JWRNH9GQFKPZ09B4",
+      "ssValuesUnchanged": true,
+      "primaryMovedToSuccessor": true,
+      "ssEnrolled": false,
+      "ssRegisteredWage": "0.0000",
+      "primaryContractId": "01M4TE6Y06A59G116HDAN1869P",
+      "primarySuccessorId": "01M4TE6Y06A59G116HDAN1869P"
+    },
+    {
+      "alias": "C13",
+      "personId": "01M4T0NXR6VBF7WS11EKEX4FZN",
+      "ssValuesUnchanged": true,
+      "primaryMovedToSuccessor": true,
+      "ssEnrolled": false,
+      "ssRegisteredWage": "0.0000",
+      "primaryContractId": "01M4TE6Y25QNEAJJEJCFJ4V8ZZ",
+      "primarySuccessorId": "01M4TE6Y25QNEAJJEJCFJ4V8ZZ"
+    },
+    {
+      "alias": "C14",
+      "personId": "01M4T0P2AP0G6ZH2EYSX2SRY7D",
+      "ssValuesUnchanged": true,
+      "primaryMovedToSuccessor": true,
+      "ssEnrolled": false,
+      "ssRegisteredWage": "0.0000",
+      "primaryContractId": "01M4TE6Y44NMJ0Q9F0QCTQ58JA",
+      "primarySuccessorId": "01M4TE6Y44NMJ0Q9F0QCTQ58JA"
+    }
+  ],
+  "sourceContractMap": [
+    {
+      "alias": "C01",
+      "contractKey": "C01-R28",
+      "sourceContractId": "01M4T10Q6SJQWKD66WD9Y888CC",
+      "successorContractId": "01M4TE6WZGHG8DBEFP7JGYAN20",
+      "role": "primary",
+      "workCode": "CEMO-P"
+    },
+    {
+      "alias": "C01",
+      "contractKey": "C01-R29",
+      "sourceContractId": "01M4T10RAECFA4YK8JK4F0N22W",
+      "successorContractId": "01M4TE6X288S74W87ENFYZHEPP",
+      "role": "second",
+      "workCode": "CEMO-S"
+    },
+    {
+      "alias": "C02",
+      "contractKey": "C02-R30",
+      "sourceContractId": "01M4T1MBFW4VZPJ0QG4NPSRANG",
+      "successorContractId": "01M4TE6X4AF7J4GGYG89BN6RGJ",
+      "role": "primary",
+      "workCode": "CEMO-P"
+    },
+    {
+      "alias": "C03",
+      "contractKey": "C03-R31",
+      "sourceContractId": "01M4T1MCSYVTGSH7E94ZB9BD1P",
+      "successorContractId": "01M4TE6X69NJ6ANGTDJHAGD1HF",
+      "role": "primary",
+      "workCode": "CEMO-P"
+    },
+    {
+      "alias": "C03",
+      "contractKey": "C03-R44",
+      "sourceContractId": "01M4T1MDXD9A6P5CAVDCK82RGG",
+      "successorContractId": "01M4TE6X89MSKH12NZRCXDPMGF",
+      "role": "second",
+      "workCode": "CEMO-S"
+    },
+    {
+      "alias": "C04",
+      "contractKey": "C04-R32",
+      "sourceContractId": "01M4T1MF3FN5A4VNSHH5N9VS7K",
+      "successorContractId": "01M4TE6XAF40B3ZB9Q1TWBZ3K2",
+      "role": "primary",
+      "workCode": "CEMO-P"
+    },
+    {
+      "alias": "C05",
+      "contractKey": "C05-R33",
+      "sourceContractId": "01M4T1MG7XNRZYAQH9ZCQ5KXKB",
+      "successorContractId": "01M4TE6XCD9FSJ7QGJZF0YANAP",
+      "role": "primary",
+      "workCode": "CEMO-P"
+    },
+    {
+      "alias": "C06",
+      "contractKey": "C06-R34",
+      "sourceContractId": "01M4T1MHDSMB4QD24B0X7R4SJK",
+      "successorContractId": "01M4TE6XEEA83GR7J9CMSCGGAJ",
+      "role": "primary",
+      "workCode": "CEMO-P"
+    },
+    {
+      "alias": "C06",
+      "contractKey": "C06-R41",
+      "sourceContractId": "01M4T1MJGZBZBKKMS9XJ31SW94",
+      "successorContractId": "01M4TE6XGDDT5AEP738M8FQ0SX",
+      "role": "second",
+      "workCode": "CEMO-S"
+    },
+    {
+      "alias": "C07",
+      "contractKey": "C07-R35",
+      "sourceContractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "successorContractId": "01M4TE6XJDNKBRYX1BV3SY8H92",
+      "role": "primary",
+      "workCode": "CEMO-P"
+    },
+    {
+      "alias": "C07",
+      "contractKey": "C07-R36",
+      "sourceContractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "successorContractId": "01M4TE6XMDYB9V2XXC8VQ3PF7Y",
+      "role": "second",
+      "workCode": "CEMO-S"
+    },
+    {
+      "alias": "C08",
+      "contractKey": "C08-R37",
+      "sourceContractId": "01M4T1MP1AG9MRSX3JBXXD109C",
+      "successorContractId": "01M4TE6XPBNND8D4WP9D460HH2",
+      "role": "primary",
+      "workCode": "CEMO-P"
+    },
+    {
+      "alias": "C08",
+      "contractKey": "C08-R43",
+      "sourceContractId": "01M4T1MQ5VQDR414D8V04FH5M4",
+      "successorContractId": "01M4TE6XR9KB656RBMGJ9NJAPY",
+      "role": "second",
+      "workCode": "CEMO-S"
+    },
+    {
+      "alias": "C09",
+      "contractKey": "C09-R38",
+      "sourceContractId": "01M4T1MRC98FARX62Z26CG83C0",
+      "successorContractId": "01M4TE6XT9TTBH5MR911JPP81H",
+      "role": "primary",
+      "workCode": "CEMO-P"
+    },
+    {
+      "alias": "C10",
+      "contractKey": "C10-R39",
+      "sourceContractId": "01M4T1MSJWC6GNDTFJX6V7HZCH",
+      "successorContractId": "01M4TE6XW5ZHXSZHNW7FWYTK10",
+      "role": "primary",
+      "workCode": "CEMO-P"
+    },
+    {
+      "alias": "C11",
+      "contractKey": "C11-R40",
+      "sourceContractId": "01M4T1MTRVQX2ZW8QP1MTB00W7",
+      "successorContractId": "01M4TE6XY75H18PFD5MC20W7WF",
+      "role": "primary",
+      "workCode": "CEMO-P"
+    },
+    {
+      "alias": "C12",
+      "contractKey": "C12-R42",
+      "sourceContractId": "01M4T1372S1J1TJRKJXG6E9Z8K",
+      "successorContractId": "01M4TE6Y06A59G116HDAN1869P",
+      "role": "primary",
+      "workCode": "CEMO-P"
+    },
+    {
+      "alias": "C13",
+      "contractKey": "C13-R45",
+      "sourceContractId": "01M4T1MVZCJNC964QDEETM80ET",
+      "successorContractId": "01M4TE6Y25QNEAJJEJCFJ4V8ZZ",
+      "role": "primary",
+      "workCode": "CEMO-P"
+    },
+    {
+      "alias": "C14",
+      "contractKey": "C14-R46",
+      "sourceContractId": "01M4T1MX4XX98T7V18PDJ4YZ3T",
+      "successorContractId": "01M4TE6Y44NMJ0Q9F0QCTQ58JA",
+      "role": "primary",
+      "workCode": "CEMO-P"
+    }
+  ]
+}

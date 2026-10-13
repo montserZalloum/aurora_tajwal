@@ -3,11 +3,18 @@ import { HarnessError } from '../errors.js'
 import { onScreen } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
 
-async function selectSiteByName(select: ReturnType<ActionPage['locator']>, name: string) {
+async function selectSiteByName(select: ReturnType<ActionPage['locator']>, name: string, siteId?: string) {
   const options = await select.locator('option').evaluateAll(nodes => nodes.map(node => ({
     value: (node as HTMLOptionElement).value,
     text: (node.textContent ?? '').trim(),
   })))
+  if (siteId) {
+    const matches = options.filter(option => option.value === siteId)
+    if (matches.length !== 1) throw new HarnessError(matches.length ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-11 site ID ${siteId}; matching options ${matches.length}/${options.length}.`)
+    if (!matches[0]!.text.includes(name)) throw new HarnessError('CONFIGURATION', `A-11 site ID ${siteId} is labelled ${matches[0]!.text}, which does not contain the requested site name ${name}.`)
+    await select.selectOption(siteId)
+    return
+  }
   const matches = options.filter(option => option.text === name || option.text.split(/\s+[·—]\s+/).some(part => part.trim() === name))
   if (matches.length !== 1) throw new HarnessError(matches.length ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-11 site option for ${name}; matching options ${matches.length}/${options.length}.`)
   await select.selectOption(matches[0]!.value)
@@ -94,14 +101,14 @@ export async function inspectApplySiteOptions(page: ActionPage, input: { profile
   })
 }
 
-export async function applyProfileToSite(page: ActionPage, input: { profile: string; site: string; reason: string }, opts: ActionOptions = {}) {
+export async function applyProfileToSite(page: ActionPage, input: { profile: string; site: string; siteId?: string; reason: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-11', 'applyProfileToSite', opts, async () => {
     const row = await profileRow(page, input.profile)
     await row.getByTestId('a11-apply-to-site').click()
     const dialog = page.getByTestId('dialog-apply-profile')
     await dialog.waitFor({ state: 'visible' })
     const site = dialog.getByTestId('a11-apply-site')
-    await selectSiteByName(site, input.site)
+    await selectSiteByName(site, input.site, input.siteId)
     await dialog.getByTestId('a11-apply-reason').fill(input.reason)
     return clickAndWaitForApi(dialog.getByTestId('a11-confirm-apply'), { page, method: 'POST', urlPattern: /\/api\/site-profiles\/[^/]+\/apply$/ })
   })

@@ -85,3 +85,52 @@ export async function mapUnknownBadge(page:ActionPage,input:{deviceSerial:string
  if(opts.evidence==='full')return step(page,{name:'E-4 map unknown badge',actor:'current',screen:'E-4',action:'map to person and auto-reprocess',expected:'quarantined punches reattributed'},run,opts.config??loadConfig(),{evidence:'full',evidenceKey:opts.evidenceKey})
  const value=await run();await page.screenshot({path:`${(opts.config??loadConfig()).runDir}/screenshots/${opts.evidenceKey}.png`,fullPage:true});return value
 }
+
+/** Create a site-scoped client badge identifier through E-4 before any punch import. */
+export async function createManualBadgeIdentifier(page:ActionPage,input:{personId:string;personAlias:string;personJobNumber:string;rawBadge:string;siteId:string;siteName:string;validFrom:string},opts:ActionOptions={}):Promise<{status:number;personId:string;personAlias:string;personJobNumber:string;rawBadge:string;siteId:string;siteName:string;validFrom:string;siteScopeDefault:boolean;selectedSite:string}> {
+ const run=async()=>{
+  if(!/^[A-Za-z0-9_-]+$/.test(input.personId)||!/^[A-Za-z0-9_-]+$/.test(input.siteId))throw new HarnessError('CONFIGURATION','E-4 manual badge mapping requires safe person and site ids.')
+  if(!input.personJobNumber.trim()||!input.personAlias.trim()||!input.siteName.trim())throw new HarnessError('CONFIGURATION','E-4 manual badge mapping requires the employee and site business keys.')
+  if(!/^[A-Za-z0-9._-]{1,64}$/.test(input.rawBadge)||!/^\d{4}-\d{2}-\d{2}$/.test(input.validFrom))throw new HarnessError('CONFIGURATION','E-4 manual badge mapping has an invalid badge value or effective date.')
+  await gotoScreen(page,'E-4',{}, {config:opts.config})
+  const openButton=page.getByRole('button',{name:'ربط بطاقة بموظف',exact:true})
+  await openButton.waitFor({state:'visible',timeout:opts.config?.timeoutMs??15_000})
+  await openButton.click()
+  const modal=page.locator('.fixed.inset-0.z-50').filter({hasText:'ربط بطاقة بموظف قبل الاستيراد'}).first()
+  await modal.waitFor({state:'visible'})
+  const search=modal.getByLabel('بحث موظف بالاسم أو الرقم الوظيفي')
+  await search.fill(input.personJobNumber)
+  await search.press('Enter')
+  const exactJobNumber=modal.getByText(input.personJobNumber,{exact:true})
+  try{await exactJobNumber.first().waitFor({state:'visible',timeout:opts.config?.timeoutMs??15_000})}
+  catch(cause){throw new HarnessError('SELECTOR_NOT_FOUND',`E-4 did not render a candidate for job number ${input.personJobNumber}.`,{cause})}
+  const matches=await exactJobNumber.count()
+  if(matches!==1)throw new HarnessError(matches?'SELECTOR_AMBIGUOUS':'SELECTOR_NOT_FOUND',`E-4 expected one exact job-number result for ${input.personJobNumber}; found ${matches}.`)
+  const candidate=exactJobNumber.locator('xpath=ancestor::label[1]')
+  await candidate.click()
+  const selected=candidate.locator('input[name="e4-manual-candidate"]')
+  if(!await selected.isChecked())throw new ProductError('UI_FEEDBACK_MISMATCH','E-4 did not select the requested employee result.')
+  const kind=modal.getByLabel('نوع المعرّف')
+  await kind.selectOption('client_badge')
+  let siteScope=modal.getByTestId('e4-manual-scope-site')
+  if(await siteScope.count()===0)siteScope=modal.getByRole('radio',{name:/كل أجهزة الموقع/})
+  const siteScopeDefault=await siteScope.isChecked()
+  if(!siteScopeDefault)await siteScope.check()
+  if(!await siteScope.isChecked())throw new ProductError('UI_FEEDBACK_MISMATCH','E-4 could not select site-wide scope for the client badge.')
+  const badge=modal.getByLabel('قيمة البطاقة أو معرّف البصمة')
+  await badge.fill(input.rawBadge)
+  const site=modal.getByLabel('موقع بطاقة العميل')
+  const siteOption=site.locator(`option[value="${input.siteId}"]`)
+  if(await siteOption.count()!==1)throw new HarnessError('SELECTOR_NOT_FOUND',`E-4 site picker did not offer the requested site ${input.siteName}.`)
+  const selectedSite=(await siteOption.innerText()).trim()
+  if(selectedSite!==input.siteName)throw new HarnessError('UI_FEEDBACK_MISMATCH',`E-4 site ${input.siteId} rendered as ${selectedSite}, expected ${input.siteName}.`)
+  await site.selectOption(input.siteId)
+  await modal.getByLabel('سريان من للربط الجديد').fill(input.validFrom)
+  const result=await clickAndWaitForApi(modal.getByRole('button',{name:'حفظ الربط',exact:true}),{page,method:'POST',urlPattern:new RegExp(`/persons/${input.personId}/identifiers$`)})
+  return{status:result.status,personId:input.personId,personAlias:input.personAlias,personJobNumber:input.personJobNumber,rawBadge:input.rawBadge,siteId:input.siteId,siteName:input.siteName,validFrom:input.validFrom,siteScopeDefault,selectedSite}
+ }
+ if(!opts.evidence||opts.evidence==='none')return run()
+ if(!opts.evidenceKey)throw new HarnessError('CONFIGURATION','E-4 manual identifier evidence key is required.')
+ if(opts.evidence==='full')return step(page,{name:'E-4 create pre-import badge identifier',actor:'current',screen:'E-4',action:'create a site-scoped client badge for one employee',expected:'the identifier is saved for the selected employee and site'},run,opts.config??loadConfig(),{evidence:'full',evidenceKey:opts.evidenceKey})
+ const value=await run();await page.screenshot({path:`${(opts.config??loadConfig()).runDir}/screenshots/${opts.evidenceKey}.png`,fullPage:true});return value
+}

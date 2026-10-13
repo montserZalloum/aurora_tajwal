@@ -1,0 +1,35 @@
+alias,contract,salary_row,date,expected_rest_hours,state,class,reference,note
+C01,C01:P,28,2026-07-03,8,blocked: ambiguous,product,K-007 / proposed G-57,The T-7 one-contract day route cannot split P/S hours; queue item 01M4T7YW2ZH1447E2X14EC0Q7D remains open.
+C01,C01:P,28,2026-07-10,8,blocked: ambiguous,product,K-007 / proposed G-57,The T-7 one-contract day route cannot split P/S hours; queue item 01M4T7YWEXYG45A7P1JBJDKX1Y remains open.
+C01,C01:P,28,2026-07-17,8,blocked: ambiguous,product,K-007 / proposed G-57,The T-7 one-contract day route cannot split P/S hours; queue item 01M4T7YWTSVV7K2SPPHPTZ623K remains open.
+C01,C01:P,28,2026-07-24,8,blocked: ambiguous,product,K-007 / proposed G-57,The T-7 one-contract day route cannot split P/S hours; queue item 01M4T7YX5GZKHMY47TCZFQRJNY remains open.
+C01,C01:P,28,2026-07-31,8,blocked: ambiguous,product,K-007 / proposed G-57,The T-7 one-contract day route cannot split P/S hours; queue item 01M4T7YXG9XCCH6X48PDARG1ZR remains open.
+C01,C01:S,29,2026-07-03,8,blocked: ambiguous,product,K-007 / proposed G-57,The T-7 one-contract day route cannot split P/S hours; queue item 01M4T7YW2ZH1447E2X14EC0Q7D remains open.
+C01,C01:S,29,2026-07-10,8,blocked: ambiguous,product,K-007 / proposed G-57,The T-7 one-contract day route cannot split P/S hours; queue item 01M4T7YWEXYG45A7P1JBJDKX1Y remains open.
+C01,C01:S,29,2026-07-17,8,blocked: ambiguous,product,K-007 / proposed G-57,The T-7 one-contract day route cannot split P/S hours; queue item 01M4T7YWTSVV7K2SPPHPTZ623K remains open.
+C01,C01:S,29,2026-07-24,8,blocked: ambiguous,product,K-007 / proposed G-57,The T-7 one-contract day route cannot split P/S hours; queue item 01M4T7YX5GZKHMY47TCZFQRJNY remains open.
+C01,C01:S,29,2026-07-31,8,blocked: ambiguous,product,K-007 / proposed G-57,The T-7 one-contract day route cannot split P/S hours; queue item 01M4T7YXG9XCCH6X48PDARG1ZR remains open.
+C03,C03:S,44,2026-07-03,8,accepted,our input,CONV OT-AUTH / rest-day acceptance,Accepted 8 h by U-121; system record 01M4T99Y9A203Z6CMAKFWCCD6X remains on this contract.
+C03,C03:S,44,2026-07-10,8,accepted,our input,CONV OT-AUTH / rest-day acceptance,Accepted 8 h by U-121; system record 01M4T99ZMB3X6KGY2E96HYSRB1 remains on this contract.
+C03,C03:S,44,2026-07-24,8,accepted,our input,CONV OT-AUTH / rest-day acceptance,Accepted 8 h by U-121; system record 01M4T9A25PGJRA6HBFE6JE8FT0 remains on this contract.
+C03,C03:S,44,2026-07-31,8,accepted,our input,CONV OT-AUTH / rest-day acceptance,Accepted 8 h by U-121; system record 01M4T9A4RZB7P949NKXAX46K7E remains on this contract.
+C04,C04:P,32,2026-07-24,8,accepted,our input,CONV OT-AUTH / rest-day acceptance,Accepted 8 h by U-121; system record 01M4T7YVREY97W3K3N9R7Z99V1 remains on this contract.
+C05,C05:P,33,2026-07-17,8,accepted,our input,CONV OT-AUTH / rest-day acceptance,Accepted 8 h by U-121; system record 01M4T7YVHMP47VT86R00NHNDJP remains on this contract.
+C05,C05:P,33,2026-07-24,8,accepted,our input,CONV OT-AUTH / rest-day acceptance,Accepted 8 h by U-121; system record 01M4T7YVRMGKX8JJ2XQJQ281R8 remains on this contract.
+C06,C06:P,34,2026-07-31,8,blocked: ambiguous,product,K-007 / proposed G-57,The T-7 one-contract day route cannot split P/S hours; queue item 01M4T7YX20PQXQBJGZMP8WF3VK remains open.
+C06,C06:S,41,2026-07-17,16,accepted,our input,CONV OT-AUTH / rest-day acceptance,Accepted 16 h by U-121; system record 01M4T9A0X375RNDC3ENTWDDTJW remains on this contract.
+C06,C06:S,41,2026-07-24,8,accepted,our input,CONV OT-AUTH / rest-day acceptance,Accepted 8 h by U-121; system record 01M4T9A3F7ETSDS8NJ7733RKBZ remains on this contract.
+C06,C06:S,41,2026-07-31,8,blocked: ambiguous,product,K-007 / proposed G-57,The T-7 one-contract day route cannot split P/S hours; queue item 01M4T7YX20PQXQBJGZMP8WF3VK remains open.
+C07,C07:P,35,2026-07-03,8,blocked: misattributed,product,K-007 / proposed G-57,"Both 8 h segments persisted to C07:P (16 h, 0 payable); no C07:S segment exists on this date."
+C07,C07:P,35,2026-07-10,8,blocked: ambiguous,product,K-007 / proposed G-57,The T-7 one-contract day route cannot split P/S hours; queue item 01M4T736FP6NFGN046RBBMDBS5 remains open.
+C07,C07:P,35,2026-07-17,8,blocked: ambiguous,product,K-007 / proposed G-57,The T-7 one-contract day route cannot split P/S hours; queue item 01M4T736TCBM4JF5PYHZRSDZHS remains open.
+C07,C07:P,35,2026-07-24,8,blocked: ambiguous,product,K-007 / proposed G-57,The T-7 one-contract day route cannot split P/S hours; queue item 01M4T73754783JRJ7R7395NBN8 remains open.
+C07,C07:P,35,2026-07-31,8,blocked: ambiguous,product,K-007 / proposed G-57,The T-7 one-contract day route cannot split P/S hours; queue item 01M4T737FXNZ65FBMY94NSY2SK remains open.
+C07,C07:S,36,2026-07-03,8,blocked: misattributed,product,K-007 / proposed G-57,"Both 8 h segments persisted to C07:P (16 h, 0 payable); no C07:S segment exists on this date."
+C07,C07:S,36,2026-07-10,8,blocked: ambiguous,product,K-007 / proposed G-57,The T-7 one-contract day route cannot split P/S hours; queue item 01M4T736FP6NFGN046RBBMDBS5 remains open.
+C07,C07:S,36,2026-07-17,8,blocked: ambiguous,product,K-007 / proposed G-57,The T-7 one-contract day route cannot split P/S hours; queue item 01M4T736TCBM4JF5PYHZRSDZHS remains open.
+C07,C07:S,36,2026-07-24,8,blocked: ambiguous,product,K-007 / proposed G-57,The T-7 one-contract day route cannot split P/S hours; queue item 01M4T73754783JRJ7R7395NBN8 remains open.
+C07,C07:S,36,2026-07-31,8,blocked: ambiguous,product,K-007 / proposed G-57,The T-7 one-contract day route cannot split P/S hours; queue item 01M4T737FXNZ65FBMY94NSY2SK remains open.
+C13,C13:P,45,2026-07-03,8,accepted,our input,CONV OT-AUTH / rest-day acceptance,Accepted 8 h by U-121; system record 01M4T7YVK7HDMP6DAP8B58VP7S remains on this contract.
+C13,C13:P,45,2026-07-10,8,accepted,our input,CONV OT-AUTH / rest-day acceptance,Accepted 8 h by U-121; system record 01M4T7YVMFHN4YHTBPGCAB9DQX remains on this contract.
+C13,C13:P,45,2026-07-17,16,accepted,our input,CONV OT-AUTH / rest-day acceptance,Accepted 16 h by U-121; system record 01M4T7YVNP25C2ZH527TBQ8RHV remains on this contract.

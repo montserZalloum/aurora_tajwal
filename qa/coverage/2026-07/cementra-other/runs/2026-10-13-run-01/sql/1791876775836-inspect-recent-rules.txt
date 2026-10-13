@@ -1,0 +1,40 @@
+Tajwal — system rule set v1	absence_policy	0	{"all": [{"op": "eq", "attr": "legal_entity", "value": "TAJWAL"}]}
+Tajwal — system rule set v1	absence_policy	0	{"all": [{"op": "eq", "attr": "site", "value": "01M4T0F87N2160BGS7HJHT908X"}]}
+Tajwal — system rule set v1	allowance_proration	0	{"all": [{"op": "eq", "attr": "site", "value": "01M4T0F87N2160BGS7HJHT908X"}, {"op": "eq", "attr": "attendance_type", "value": "يوميات"}]}
+Tajwal — system rule set v1	allowance_proration	0	{"all": [{"op": "eq", "attr": "legal_entity", "value": "TAJWAL"}]}
+Tajwal — system rule set v1	billing_ot	0	{"all": [{"op": "eq", "attr": "legal_entity", "value": "TAJWAL"}]}
+Tajwal — system rule set v1	billing_ot	0	{"all": [{"op": "eq", "attr": "site", "value": "01M4T0F87N2160BGS7HJHT908X"}]}
+Tajwal — system rule set v1	billing_recognition	0	{"all": [{"op": "eq", "attr": "legal_entity", "value": "TAJWAL"}]}
+Tajwal — system rule set v1	billing_recognition	0	{"all": [{"op": "eq", "attr": "site", "value": "01M4T0F87N2160BGS7HJHT908X"}]}
+Tajwal — system rule set v1	classification_source	0	{"all": [{"op": "eq", "attr": "legal_entity", "value": "TAJWAL"}]}
+Tajwal — system rule set v1	classification_source	0	{"all": [{"op": "eq", "attr": "site", "value": "01M4T0F87N2160BGS7HJHT908X"}]}
+Tajwal — system rule set v1	correction_policy	0	{"all": [{"op": "eq", "attr": "site", "value": "01M4T0F87N2160BGS7HJHT908X"}]}
+Tajwal — system rule set v1	correction_policy	0	{"all": [{"op": "eq", "attr": "legal_entity", "value": "TAJWAL"}]}
+Tajwal — system rule set v1	eos	0	{"all": [{"op": "eq", "attr": "site", "value": "01M4T0F87N2160BGS7HJHT908X"}]}
+Tajwal — system rule set v1	eos	0	{"all": [{"op": "eq", "attr": "legal_entity", "value": "TAJWAL"}]}
+Tajwal — system rule set v1	fingerprint_exempt_policy	0	{"all": [{"op": "eq", "attr": "legal_entity", "value": "TAJWAL"}]}
+Tajwal — system rule set v1	fingerprint_exempt_policy	0	{"all": [{"op": "eq", "attr": "site", "value": "01M4T0F87N2160BGS7HJHT908X"}]}
+Tajwal — system rule set v1	grace_policy	0	{"all": [{"op": "eq", "attr": "legal_entity", "value": "TAJWAL"}]}
+Tajwal — system rule set v1	grace_policy	0	{"all": [{"op": "eq", "attr": "site", "value": "01M4T0F87N2160BGS7HJHT908X"}]}
+Tajwal — system rule set v1	holiday_allowance	0	{"all": [{"op": "eq", "attr": "legal_entity", "value": "TAJWAL"}]}
+Tajwal — system rule set v1	holiday_allowance	0	{"all": [{"op": "eq", "attr": "site", "value": "01M4T0F87N2160BGS7HJHT908X"}]}
+Tajwal — system rule set v1	income_tax	0	{"all": [{"op": "eq", "attr": "site", "value": "01M4T0F87N2160BGS7HJHT908X"}]}
+Tajwal — system rule set v1	income_tax	0	{"all": [{"op": "eq", "attr": "legal_entity", "value": "TAJWAL"}]}
+Tajwal — system rule set v1	lateness_policy	0	{"all": [{"op": "eq", "attr": "site", "value": "01M4T0F87N2160BGS7HJHT908X"}]}
+Tajwal — system rule set v1	lateness_policy	0	{"all": [{"op": "eq", "attr": "legal_entity", "value": "TAJWAL"}]}
+Tajwal — system rule set v1	leave_policy	0	{"all": [{"op": "eq", "attr": "site", "value": "01M4T0F87N2160BGS7HJHT908X"}]}
+Tajwal — system rule set v1	leave_policy	0	{"all": [{"op": "eq", "attr": "legal_entity", "value": "TAJWAL"}]}
+Tajwal — system rule set v1	midnight_ph	0	{"all": [{"op": "eq", "attr": "legal_entity", "value": "TAJWAL"}]}
+Tajwal — system rule set v1	midnight_ph	0	{"all": [{"op": "eq", "attr": "site", "value": "01M4T0F87N2160BGS7HJHT908X"}]}
+Tajwal — system rule set v1	ot_authorization	0	{"all": [{"op": "eq", "attr": "site", "value": "01M4T0F87N2160BGS7HJHT908X"}]}
+Tajwal — system rule set v1	ot_authorization	0	{"all": [{"op": "eq", "attr": "legal_entity", "value": "TAJWAL"}]}
+Tajwal — system rule set v1	ot_rule	0	{"all": [{"op": "eq", "attr": "site", "value": "01M4T0F87N2160BGS7HJHT908X"}]}
+Tajwal — system rule set v1	ot_rule	0	{"all": [{"op": "eq", "attr": "site", "value": "01M4T0F87N2160BGS7HJHT908X"}, {"op": "eq", "attr": "attendance_type", "value": "يوميات"}]}
+Tajwal — system rule set v1	ot_rule	0	{"all": [{"op": "eq", "attr": "legal_entity", "value": "TAJWAL"}]}
+Tajwal — system rule set v1	pay_model	0	{"all": [{"op": "eq", "attr": "legal_entity", "value": "TAJWAL"}]}
+Tajwal — system rule set v1	pay_model	0	{"all": [{"op": "eq", "attr": "site", "value": "01M4T0F87N2160BGS7HJHT908X"}]}
+Tajwal — system rule set v1	pay_model	0	{"all": [{"op": "eq", "attr": "site", "value": "01M4T0F87N2160BGS7HJHT908X"}, {"op": "eq", "attr": "attendance_type", "value": "يوميات"}]}
+Tajwal — system rule set v1	pay_model	1	{"all": [{"op": "eq", "attr": "legal_entity", "value": "TAJWAL"}, {"op": "eq", "attr": "attendance_type", "value": "شفتات"}]}
+Tajwal — system rule set v1	pay_model	1	{"all": [{"op": "eq", "attr": "legal_entity", "value": "TAJWAL"}, {"op": "eq", "attr": "attendance_type", "value": "مقطوع"}]}
+Tajwal — system rule set v1	pay_model	1	{"all": [{"op": "eq", "attr": "legal_entity", "value": "TAJWAL"}, {"op": "eq", "attr": "attendance_type", "value": "يوميات"}]}
+Tajwal — system rule set v1	ph_multiplier	0	{"all": [{"op": "eq", "attr": "legal_entity", "value": "TAJWAL"}]}
