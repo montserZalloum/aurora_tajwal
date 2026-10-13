@@ -1,4 +1,5 @@
 import { hash } from 'argon2'
+import type pg from 'pg'
 import { appPool } from '../../../src/platform/db/pool.js'
 import { ROLE_REALM, type RoleCode } from '../../../test/authz/matrix.js'
 import { seedId } from '../ids.js'
@@ -9,13 +10,61 @@ export interface QaOrgScope {
   siteId: string
   departmentId: string
   prefix?: string
+  compositePersonas?: readonly ('hr_site_supervisor' | 'department_head')[]
+  compositeEntityScope?: boolean
 }
 
 const QA_ACTOR = 'qa-seed'
 const FROM = '2020-01-01'
 
+async function withdrawOptionalHrSupervisor(tx: pg.PoolClient, login: string): Promise<void> {
+  const id = seedId('qa_user_account', login)
+  const { rows } = await tx.query<{ id: string; created_by: string }>(
+    'SELECT id, created_by FROM user_account WHERE id = $1 OR login = $2', [id, login],
+  )
+  if (!rows.length) return
+  if (rows.length !== 1 || rows[0]!.id !== id || rows[0]!.created_by !== QA_ACTOR) {
+    throw new Error(`QA account collision for ${login}; refusing to modify another account`)
+  }
+  const reason = 'Optional QA composite persona omitted from seed manifest'
+  await tx.query(
+    `UPDATE user_account SET status='deactivated', deactivated_at=now(), deactivated_by=$2, deactivation_reason=$3
+     WHERE id=$1 AND created_by=$2`, [id, QA_ACTOR, reason],
+  )
+  await tx.query(
+    'UPDATE session SET revoked_at=now(), revoked_reason=$2 WHERE user_account_id=$1 AND revoked_at IS NULL', [id, reason],
+  )
+  await tx.query('UPDATE user_role SET withdrawn_at=now() WHERE user_account_id=$1 AND withdrawn_at IS NULL', [id])
+  await tx.query('UPDATE data_scope SET withdrawn_at=now() WHERE user_account_id=$1 AND withdrawn_at IS NULL', [id])
+}
+
+async function withdrawOptionalDepartmentHead(tx: pg.PoolClient, login: string): Promise<void> {
+  const id = seedId('qa_user_account', login)
+  const { rows } = await tx.query<{ id: string; created_by: string }>(
+    'SELECT id, created_by FROM user_account WHERE id = $1 OR login = $2', [id, login],
+  )
+  if (!rows.length) return
+  if (rows.length !== 1 || rows[0]!.id !== id || rows[0]!.created_by !== QA_ACTOR) {
+    throw new Error(`QA account collision for ${login}; refusing to modify another account`)
+  }
+  const reason = 'Optional QA composite persona omitted from seed manifest'
+  await tx.query(
+    `UPDATE user_account SET status='deactivated', deactivated_at=now(), deactivated_by=$2, deactivation_reason=$3
+     WHERE id=$1 AND created_by=$2`, [id, QA_ACTOR, reason],
+  )
+  await tx.query(
+    'UPDATE session SET revoked_at=now(), revoked_reason=$2 WHERE user_account_id=$1 AND revoked_at IS NULL', [id, reason],
+  )
+  await tx.query('UPDATE user_role SET withdrawn_at=now() WHERE user_account_id=$1 AND withdrawn_at IS NULL', [id])
+  await tx.query('UPDATE data_scope SET withdrawn_at=now() WHERE user_account_id=$1 AND withdrawn_at IS NULL', [id])
+}
+
 /** Account-only QA layer. Call AFTER creating the coverage run's organization, never seedAll. */
 export async function seedQaUsers(org: QaOrgScope): Promise<Record<string, string>> {
+  const compositePersonas = new Set(org.compositePersonas ?? [])
+  if (org.compositeEntityScope && !compositePersonas.has('hr_site_supervisor')) {
+    throw new Error('compositeEntityScope requires the hr_site_supervisor composite persona')
+  }
   const pool = appPool()
   const { rows: databases } = await pool.query<{ name: string }>('SELECT current_database() AS name')
   const database = databases[0]?.name ?? ''
@@ -43,37 +92,53 @@ export async function seedQaUsers(org: QaOrgScope): Promise<Record<string, strin
     // by legal entity, and T-2 reads do not enforce a department restriction beside
     // an entity grant. Never label either account department/site-only with a
     // broader entity grant that silently widens it.
-    const personas: Array<{ key: string; role: RoleCode; scopeKind: string; scopeRef: string; legalScope: boolean }> = [
-      { key: 'hr', role: 'hr', scopeKind: 'legal_entity', scopeRef: org.legalEntityId, legalScope: false },
-      { key: 'payroll', role: 'payroll_accountant', scopeKind: 'legal_entity', scopeRef: org.legalEntityId, legalScope: false },
-      { key: 'supervisor', role: 'site_supervisor', scopeKind: 'department', scopeRef: org.departmentId, legalScope: true },
-      { key: 'client', role: 'external_client_rep', scopeKind: 'client', scopeRef: org.clientId, legalScope: false },
+    const personas: Array<{ key: string; role: RoleCode; additionalRoles?: RoleCode[]; scopeKind: string; scopeRef: string; includeLegalEntityScope: boolean }> = [
+      { key: 'hr', role: 'hr', scopeKind: 'legal_entity', scopeRef: org.legalEntityId, includeLegalEntityScope: false },
+      { key: 'payroll', role: 'payroll_accountant', scopeKind: 'legal_entity', scopeRef: org.legalEntityId, includeLegalEntityScope: false },
+      { key: 'supervisor', role: 'site_supervisor', scopeKind: 'department', scopeRef: org.departmentId, includeLegalEntityScope: true },
+      { key: 'client', role: 'external_client_rep', scopeKind: 'client', scopeRef: org.clientId, includeLegalEntityScope: false },
     ]
+    if (compositePersonas.has('hr_site_supervisor')) {
+      // This is an explicit, full-scope opt-in for the combined QA persona. The
+      // legal-entity grant is not read-only: every authorization path that accepts
+      // entity scope (including generic approval station checks) may use it.
+      personas.push({ key: 'hr-supervisor', role: 'hr', additionalRoles: ['site_supervisor'], scopeKind: 'department', scopeRef: org.departmentId, includeLegalEntityScope: org.compositeEntityScope === true })
+    }
+    if (compositePersonas.has('department_head')) {
+      personas.push({ key: 'department-head', role: 'department_head', scopeKind: 'department', scopeRef: org.departmentId, includeLegalEntityScope: false })
+    }
     const accounts: Record<string, string> = {}
     for (const persona of personas) {
-      const login = `${prefix}-${persona.key.toUpperCase()}`
+      const login = persona.key === 'hr-supervisor' ? `${prefix}-HR-SUPERVISOR` : `${prefix}-${persona.key.toUpperCase()}`
       const id = seedId('qa_user_account', login)
-      const role = await tx.query<{ id: string }>('SELECT id FROM role WHERE code = $1 AND realm = $2', [persona.role, ROLE_REALM[persona.role]])
-      if (!role.rows[0]) throw new Error(`QA requires the existing permission catalog role ${persona.role}; load p0 on the isolated database first`)
+      const roles = [persona.role, ...(persona.additionalRoles ?? [])]
+      const roleRows = await Promise.all(roles.map((roleCode) => tx.query<{ id: string }>(
+        'SELECT id FROM role WHERE code = $1 AND realm = $2', [roleCode, ROLE_REALM[roleCode]],
+      )))
+      const missingRole = roleRows.findIndex((roleResult) => !roleResult.rows[0])
+      if (missingRole >= 0) throw new Error(`QA requires the existing permission catalog role ${roles[missingRole]}; load p0 on the isolated database first`)
       const existing = await tx.query<{ id: string; created_by: string }>('SELECT id, created_by FROM user_account WHERE id = $1 OR login = $2', [id, login])
       if (existing.rows.some((row) => row.id !== id || row.created_by !== QA_ACTOR)) throw new Error(`QA account collision for ${login}; refusing to modify another account`)
       await tx.query(
         `INSERT INTO user_account (id,legal_entity_id,realm,login,display_name,status,password_hash,client_id,created_by)
          VALUES ($1,$2,$3,$4,$4,'active',$5,$6,$7)
          ON CONFLICT (id) DO UPDATE SET legal_entity_id=EXCLUDED.legal_entity_id, realm=EXCLUDED.realm,
-           client_id=EXCLUDED.client_id, status='active', password_hash=EXCLUDED.password_hash`,
+           client_id=EXCLUDED.client_id, status='active', password_hash=EXCLUDED.password_hash,
+           deactivated_at=NULL, deactivated_by=NULL, deactivation_reason=NULL`,
         [id, org.legalEntityId, ROLE_REALM[persona.role], login, passwordHash, persona.key === 'client' ? org.clientId : null, QA_ACTOR],
       )
-      const roleGrantId = seedId('qa_user_role', login)
-      await tx.query('UPDATE user_role SET withdrawn_at=now() WHERE user_account_id=$1 AND withdrawn_at IS NULL AND id<>$2', [id, roleGrantId])
-      await tx.query(
-        `INSERT INTO user_role (id,user_account_id,role_id,granted_by,valid_from)
-         VALUES ($1,$2,$3,$4,$5::date) ON CONFLICT (id) DO UPDATE
-           SET role_id=EXCLUDED.role_id, valid_to=NULL, withdrawn_at=NULL`,
-        [roleGrantId, id, role.rows[0].id, QA_ACTOR, FROM],
-      )
+      const roleGrantIds = roles.map((roleCode, index) => seedId('qa_user_role', index === 0 ? login : `${login}:${roleCode}`))
+      await tx.query('UPDATE user_role SET withdrawn_at=now() WHERE user_account_id=$1 AND withdrawn_at IS NULL AND NOT(id=ANY($2::text[]))', [id, roleGrantIds])
+      for (const [index, roleResult] of roleRows.entries()) {
+        await tx.query(
+          `INSERT INTO user_role (id,user_account_id,role_id,granted_by,valid_from)
+           VALUES ($1,$2,$3,$4,$5::date) ON CONFLICT (id) DO UPDATE
+             SET role_id=EXCLUDED.role_id, valid_to=NULL, withdrawn_at=NULL`,
+          [roleGrantIds[index], id, roleResult.rows[0]!.id, QA_ACTOR, FROM],
+        )
+      }
       const scopes = [
-        ...(persona.legalScope ? [{ kind: 'legal_entity', ref: org.legalEntityId }] : []),
+        ...(persona.includeLegalEntityScope ? [{ kind: 'legal_entity', ref: org.legalEntityId }] : []),
         { kind: persona.scopeKind, ref: persona.scopeRef },
       ]
       const scopeIds = scopes.map((scope) => seedId('qa_data_scope', `${login}:${scope.kind}:${scope.ref}`))
@@ -97,8 +162,10 @@ export async function seedQaUsers(org: QaOrgScope): Promise<Record<string, strin
           [id, org.clientId, `${login.toLowerCase()}@qa.example`, QA_ACTOR],
         )
       }
-      accounts[persona.key] = id
+      accounts[persona.key.replace('-', '_')] = id
     }
+    if (!compositePersonas.has('hr_site_supervisor')) await withdrawOptionalHrSupervisor(tx, `${prefix}-HR-SUPERVISOR`)
+    if (!compositePersonas.has('department_head')) await withdrawOptionalDepartmentHead(tx, `${prefix}-DEPARTMENT-HEAD`)
     await tx.query('COMMIT')
     return accounts
   } catch (error) {
