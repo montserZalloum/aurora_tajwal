@@ -1,9 +1,9 @@
+import { createApprovedComponent } from '../../support/approved-component.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   settlementComponentsListResponseSchema,
   type CreateSettlementComponentInput,
 } from '@tajwal/contracts'
-import { createSettlementComponentService } from '../../../src/money/payroll/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { seedLookupsFixture } from '../../fixtures/p1/index.js'
 import {
@@ -100,7 +100,7 @@ async function seedComponentSubject(): Promise<{ personId: string; componentIds:
   ]
   const componentIds: string[] = []
   for (const component of components) {
-    componentIds.push((await createSettlementComponentService().create(component, CTX)).id)
+    componentIds.push((await createApprovedComponent(component, CTX)).id)
   }
   return { personId: month.person.id, componentIds }
 }

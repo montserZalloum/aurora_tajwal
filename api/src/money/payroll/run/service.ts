@@ -151,7 +151,7 @@ async function resolveSubjectScope(input: StartPayrollRunInput, tx: Tx): Promise
       legal_entity_id: string
       year_month: string
       status: string
-    }>(`SELECT id, legal_entity_id, year_month, status FROM accounting_period WHERE id = $1`, [periodId])
+    }>(`SELECT id, legal_entity_id, year_month, status FROM accounting_period WHERE id = $1 FOR UPDATE`, [periodId])
     const period = rows[0]
     if (!period) throw new Error(`start: no accounting_period ${periodId}`)
     // PD-629: a monthly run's booking month is its own period — the shared predicate; the
@@ -173,7 +173,7 @@ async function resolveSubjectScope(input: StartPayrollRunInput, tx: Tx): Promise
   const { rows } = await tx.query<{ id: string; legal_entity_id: string; period_end: string | null; period_start: string }>(
     `SELECT id, legal_entity_id, to_char(period_end, 'YYYY-MM-DD') AS period_end,
             to_char(period_start, 'YYYY-MM-DD') AS period_start
-       FROM pay_cycle WHERE id = $1`,
+       FROM pay_cycle WHERE id = $1 FOR UPDATE`,
     [input.pay_cycle_id],
   )
   const cycle = rows[0]
@@ -827,18 +827,29 @@ export function createPayrollRunService() {
             })
           }
 
-          // Payment progress is provisional until freeze. A replacement payment version
-          // re-owns advance deductions through PD-388's normal reservation path; undo the
-          // terminal predecessor's provisional posting first so BR-12 includes it again.
-          // The predecessor row lock above serializes this with freeze(), and audit /
-          // post_audit runs never release payment postings.
-          if (
-            input.version_kind === 'payment' &&
-            previous &&
-            !previous.frozen &&
-            ['failed', 'halted', 'completed'].includes(previous.status)
-          ) {
-            await releaseAdvanceRepaymentPostingsForRun(tx, previous.id, runId, scope.legalEntityId)
+          // G-49 / PD-670: an empty failed successor may sit between the posting owner
+          // and this recompute. Release all provisional owners, of any version kind,
+          // stopping at a frozen payment boundary; historical slip lines stay intact.
+          {
+            const { rows: provisional } = await tx.query<{ id: string }>(
+              `SELECT r.id FROM payroll_run r
+                WHERE r.accounting_period_id IS NOT DISTINCT FROM $1
+                  AND r.pay_cycle_id IS NOT DISTINCT FROM $2
+                  AND r.id <> $3 AND NOT (r.version_kind = 'payment' AND r.frozen)
+                  AND r.status IN ('failed', 'halted', 'completed', 'frozen')
+                  AND NOT EXISTS (
+                    SELECT 1 FROM payroll_run boundary
+                     WHERE boundary.accounting_period_id IS NOT DISTINCT FROM r.accounting_period_id
+                       AND boundary.pay_cycle_id IS NOT DISTINCT FROM r.pay_cycle_id
+                       AND boundary.version_kind = 'payment' AND boundary.frozen
+                       AND (boundary.started_at, boundary.id) >= (r.started_at, r.id)
+                  )
+                ORDER BY r.started_at, r.id FOR UPDATE OF r`,
+              [scope.accountingPeriodId, scope.payCycleId, runId],
+            )
+            for (const owner of provisional) {
+              await releaseAdvanceRepaymentPostingsForRun(tx, owner.id, runId, scope.legalEntityId)
+            }
           }
 
           inputs = await readPayrollInputs(runId, ctx)
@@ -1057,6 +1068,22 @@ export function createPayrollRunService() {
             messageAr: 'لا يمكن تجميد إلا أحدث نسخة دفع في النطاق',
             messageEn: 'only the latest live payment run in this scope can be frozen',
             details: { run_id: run.id, latest_run_id: latestRuns[0]?.id ?? null },
+          })
+        }
+
+        const { rows: pending } = await tx.query<{ count: number }>(
+          `SELECT count(*)::int AS count FROM payslip_line l
+            JOIN payslip p ON p.id = l.payslip_id
+            WHERE p.payroll_run_id = $1 AND l.adjustment_status = 'pending'`,
+          [run.id],
+        )
+        if ((pending[0]?.count ?? 0) > 0) {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.ValidationFailed,
+            status: 409,
+            messageAr: 'اعتمد التعديلات المالية المعلّقة أو ألغها قبل تجميد نسخة الدفع',
+            messageEn: 'pending adjustments must be approved or cancelled before payment freeze',
+            details: { run_id: run.id, pending_adjustments: pending[0]!.count },
           })
         }
 

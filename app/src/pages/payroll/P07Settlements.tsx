@@ -19,9 +19,11 @@ import {
   useCreateSettlementComponent,
   useSettlementComponents,
   useUpdateSettlementComponent,
+  useSettlementComponentDecision,
 } from '../../api/settlements'
+import { TESTIDS } from '../../testids'
 import type { SettlementCategoryRow } from '@tajwal/contracts'
-import { currentPeriod } from '../../lib/business-date'
+import { currentPeriod, shiftPeriod } from '../../lib/business-date'
 import type { ScreenDef } from '../../nav/screens'
 import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
 import { PAYSLIP_LINE_TYPE_AR } from './P04/vocab'
@@ -53,6 +55,8 @@ type ComponentView = {
   /** `null` for a row this page just created (not yet read back from the wire). */
   payable: boolean | null
   local: boolean
+  status: 'pending' | 'approved' | 'cancelled'
+  readOnly: boolean
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
@@ -73,11 +77,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const earliestPayrollMonth = periodsProbeQuery.data?.earliest_year_month
   const periodsQuery = usePayrollPeriods(
     earliestPayrollMonth && earliestPayrollMonth < currentPeriod()
-      ? { from: earliestPayrollMonth, to: currentPeriod() }
-      : {},
+      ? { from: earliestPayrollMonth, to: shiftPeriod(currentPeriod(), 1) }
+      : { from: currentPeriod(), to: shiftPeriod(currentPeriod(), 1) },
   )
   const create = useCreateSettlementComponent()
   const update = useUpdateSettlementComponent()
+  const approve = useSettlementComponentDecision('approve')
+  const cancel = useSettlementComponentDecision('cancel')
+  const [decision, setDecision] = useState<{ row: ComponentView; action: 'approve' | 'cancel' } | null>(null)
+  const [decisionReason, setDecisionReason] = useState('')
 
   const persons = personsQuery.data?.rows ?? []
   const categories = (categoriesQuery.data?.rows ?? []) as SettlementCategoryRow[]
@@ -112,13 +120,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const wireRows: ComponentView[] = (componentsQuery.data?.rows ?? []).map((r) => ({
       id: r.id,
       personId: r.person_id,
-      categoryId: r.settlement_category_id,
-      amount: r.amount,
+      categoryId: r.adjustment_status === 'pending' ? r.adjustment_request?.settlement_category_id ?? r.settlement_category_id : r.settlement_category_id,
+      amount: r.adjustment_status === 'pending' ? r.adjustment_request?.amount ?? r.amount : r.amount,
       period: r.period_ref,
-      reason: null,
+      reason: r.adjustment_request?.reason ?? r.adjustment_reason ?? null,
       lineType: r.line_type,
       payable: r.payable,
       local: false,
+      status: r.adjustment_status ?? 'approved',
+      readOnly: r.read_only ?? false,
     }))
 
   const byId = new Map<string, ComponentView>()
@@ -169,6 +179,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           lineType: 'settlement_component',
           payable: null,
           local: true,
+          status: 'pending',
+          readOnly: false,
         }, ...rows])
         setOpenNew(false)
         resetForm()
@@ -202,7 +214,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {
         onSuccess: () => {
           setCreatedRows((rows) => rows.map((r) => (r.id === editTarget.id
-            ? { ...r, categoryId: fCategory, amount: toMoney4(fAmount, fSign === '-' ? -1 : 1), period: fPeriod, reason: fReason.trim(), local: true }
+            ? { ...r, categoryId: fCategory, amount: toMoney4(fAmount, fSign === '-' ? -1 : 1), period: fPeriod, reason: fReason.trim(), local: true, status: 'pending' }
             : r)))
           setEditTarget(null)
           resetForm()
@@ -233,11 +245,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'status',
       header: 'الحالة',
-      render: (r) => (r.payable === null
-        ? <Badge tone="amber">مسوّدة</Badge>
-        : r.payable
-          ? <Badge tone="emerald">قابل للصرف</Badge>
-          : <Badge tone="slate">غير قابل للصرف</Badge>),
+      render: (r) => <Badge tone={r.status === 'pending' ? 'amber' : r.status === 'approved' ? 'emerald' : 'slate'}>{r.status === 'pending' ? 'بانتظار الاعتماد' : r.status === 'approved' ? 'معتمد' : 'ملغى'}</Badge>,
     },
     { key: 'reason', header: 'السبب', className: 'max-w-[220px] truncate', render: (r) => <span title={r.reason ?? ''}>{r.reason ?? '—'}</span> },
     {
@@ -245,7 +253,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       header: 'إجراء',
       align: 'center',
       render: (r) => (
-        <Button variant="secondary" icon={<Pencil className="w-3 h-3" />} onClick={() => startEdit(r)}>تعديل</Button>
+        <div className="flex gap-1">
+          {r.readOnly && <Badge tone="slate">نسخة للقراءة فقط</Badge>}
+          {!r.readOnly && r.status !== 'cancelled' && <Button variant="secondary" icon={<Pencil className="w-3 h-3" />} onClick={() => startEdit(r)}>تعديل</Button>}
+          {!r.readOnly && r.status === 'pending' && <Button data-testid={TESTIDS.p7.approve(r.id)} onClick={() => { approve.reset(); setDecisionReason(''); setDecision({ row: r, action: 'approve' }) }}>اعتماد</Button>}
+          {!r.readOnly && r.status !== 'cancelled' && <Button data-testid={TESTIDS.p7.cancel(r.id)} onClick={() => { cancel.reset(); setDecisionReason(''); setDecision({ row: r, action: 'cancel' }) }}>إلغاء البند</Button>}
+        </div>
       ),
     },
   ]
@@ -258,12 +271,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <>
           <Control label="الموظف">
             <PersonPicker
+              data-testid={TESTIDS.p7.filterPerson}
               value={personFilter === 'all' ? null : personFilter}
               onChange={(next) => { setPersonFilter(next?.id ?? 'all'); resetPage() }}
             />
           </Control>
           <Control label="الفترة">
-            <ControlSelect value={periodFilter} onChange={(e) => { setPeriodFilter(e.target.value); resetPage() }}>
+            <ControlSelect data-testid={TESTIDS.p7.periodFilter} value={periodFilter} onChange={(e) => { setPeriodFilter(e.target.value); resetPage() }}>
               <option value="all">الكل</option>
               {periodOptions.map((p) => <option key={p} value={p}>{p}</option>)}
             </ControlSelect>
@@ -271,7 +285,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {toast && <Badge tone="emerald" dot>{toast}</Badge>}
         </>
       }
-      actions={<Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => { create.reset(); resetForm(); setOpenNew(true) }}>تسوية جديدة</Button>}
+      actions={<Button data-testid={TESTIDS.p7.create} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => { create.reset(); resetForm(); setOpenNew(true) }}>تسوية جديدة</Button>}
     >
       {componentsQuery.isError && (
         <Callout tone="red" className="shrink-0" title="تعذّر جلب التسويات">{messageOf(componentsQuery.error)}</Callout>
@@ -281,7 +295,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <KpiCard label="صفوف التسويات" value={<Num value={total} kind="int" />} tone="slate" context="الإجمالي المحسوب للخادم" />
         <KpiCard label="بنود موجبة" value={<Num value={positives} kind="int" tone="good" />} icon={<TrendingUp className="w-4 h-4" />} tone="emerald" context="فروقات لصالح العامل (±)" />
         <KpiCard label="بنود سالبة" value={<Num value={negatives} kind="int" tone="bad" />} icon={<TrendingDown className="w-4 h-4" />} tone="red" context="فروقات خصم (±)" />
-        <KpiCard label="فئات المخالصة" value={<Num value={categoriesQuery.data?.total_row_count ?? 0} kind="int" />} tone="blue" context="A-6 · settlement-categories" />
+        <KpiCard label="فئات التعديلات المالية" value={<Num value={categoriesQuery.data?.total_row_count ?? 0} kind="int" />} tone="blue" context="الفئات المعتمدة في المرجعيات" />
       </div>
 
       <Card
@@ -297,8 +311,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </div>
         )}
       >
-        <p className="text-[11px] text-slate-500 px-3 pt-2">كل فرق في هذا النظام مصنَّف بفئة من مرجعية A-6 ومبلغ موقَّع (± ) — لا أرقام حرة ولا فئات نصية. المعروض من نوع بند تسوية فقط.</p>
-        <DataTable cols={cols} rows={visible} rowKey={(r) => r.id} totals={componentsQuery.data?.totals} totalRowCount={total} />
+        <p className="text-[11px] text-slate-500 px-3 pt-2">تعديلات مالية لمرة واحدة على راتب الموظف: إضافة أو خصم بفئة ومبلغ وفترة وسبب. لا يؤثر الطلب في الراتب حتى يعتمده مستخدم آخر. تصحيح شهر مغلق يُسجَّل في فترة لاحقة مفتوحة.</p>
+        <DataTable rowTestId={TESTIDS.p7.row} cols={cols} rows={visible} rowKey={(r) => r.id} totals={componentsQuery.data?.totals} totalRowCount={total} />
       </Card>
 
       <Modal
@@ -310,7 +324,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={
           <>
             <Button onClick={() => setOpenNew(false)}>إلغاء</Button>
-            <Button data-testid="p7-create-submit" variant="primary" onClick={submitNew} disabled={create.isPending || !effectivePerson || !effectiveCategory || !fReason.trim()}>
+            <Button data-testid={TESTIDS.p7.createSubmit} variant="primary" onClick={submitNew} disabled={create.isPending || !effectivePerson || !effectiveCategory || !fReason.trim()}>
               حفظ كمسوّدة
             </Button>
           </>
@@ -320,7 +334,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <PersonPicker value={effectivePerson || null} onChange={(next) => setFPerson(next?.id ?? '')} />
         </Field>
         <Field label="الفئة">
-          <Select data-testid="p7-category" value={effectiveCategory} onChange={(e) => setFCategory(e.target.value)}>
+          <Select data-testid={TESTIDS.p7.category} value={effectiveCategory} onChange={(e) => setFCategory(e.target.value)}>
             {categories.length === 0 && <option value="">— لا فئات —</option>}
             {categories.map((c) => (
               <option key={c.id} value={c.id}>{c.name_ar}</option>
@@ -329,7 +343,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Field>
         <div className="grid grid-cols-3 gap-2">
           <Field label="الإشارة">
-            <div data-testid="p7-sign">
+            <div data-testid={TESTIDS.p7.sign}>
               <Segmented
                 value={fSign}
                 onChange={setFSign}
@@ -337,12 +351,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               />
             </div>
           </Field>
-          <Field label="المبلغ" className="col-span-2" hint="يُرسل كنص عشري موقَّع من أربع خانات (INV-5)">
-            <Input data-testid="p7-amount" numeric type="number" min={0} step={0.0001} value={fAmount} onChange={(e) => setFAmount(e.target.value)} />
+          <Field label="المبلغ" className="col-span-2" hint="المبلغ بالدينار حتى أربع خانات عشرية">
+            <Input data-testid={TESTIDS.p7.amount} numeric type="number" min={0} step={0.0001} value={fAmount} onChange={(e) => setFAmount(e.target.value)} />
           </Field>
         </div>
         <Field label="الفترة المستهدفة">
-          <Select data-testid="p7-target-period" value={fPeriod} onChange={(e) => setFPeriod(e.target.value)}>
+          <Select data-testid={TESTIDS.p7.targetPeriod} value={fPeriod} onChange={(e) => setFPeriod(e.target.value)}>
             {periodOptions.map((p) => <option key={p} value={p}>{p}</option>)}
           </Select>
         </Field>
@@ -354,11 +368,29 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             : <span className="text-[11px] text-amber-700">لا قسيمة مُجمَّعة لهذه الفترة — تُحلّ عند الإنشاء</span>}
         />
         <Field label="السبب" required>
-          <Textarea data-testid="p7-reason" value={fReason} onChange={(e) => setFReason(e.target.value)} placeholder="سبب التسوية…" />
+          <Textarea data-testid={TESTIDS.p7.reason} value={fReason} onChange={(e) => setFReason(e.target.value)} placeholder="سبب التسوية…" />
         </Field>
         {create.isError && (
           <Callout tone="red" title="تعذّر إنشاء التسوية">{messageOf(create.error)}</Callout>
         )}
+      </Modal>
+
+      <Modal open={!!decision} onClose={() => setDecision(null)} title={decision?.action === 'approve' ? 'اعتماد التعديل المالي' : 'إلغاء التعديل المالي'} footer={<>
+        <Button onClick={() => setDecision(null)}>رجوع</Button>
+        <Button data-testid={TESTIDS.p7.decisionSubmit} variant="primary" disabled={decisionReason.trim().length < 3 || approve.isPending || cancel.isPending} onClick={() => {
+          if (!decision) return
+          const mutation = decision.action === 'approve' ? approve : cancel
+          mutation.mutate({ id: decision.row.id, reason: decisionReason.trim() }, { onSuccess: () => {
+            setCreatedRows(rows => rows.filter(row => row.id !== decision.row.id))
+            setDecision(null)
+            flash(decision.action === 'approve' ? 'تم اعتماد التعديل المالي' : 'تم إلغاء التعديل المالي')
+          } })
+        }}>{decision?.action === 'approve' ? 'اعتماد' : 'إلغاء البند'}</Button>
+      </>}>
+        <ReadOnly label="المبلغ" value={decision?.row.amount ?? '—'} />
+        <ReadOnly label="سبب الطلب" value={decision?.row.reason ?? '—'} />
+        <Field label="سبب القرار" required><Textarea data-testid={TESTIDS.p7.decisionReason} value={decisionReason} onChange={event => setDecisionReason(event.target.value)} /></Field>
+        {(approve.isError || cancel.isError) && <Callout tone="red" title="تعذّر تنفيذ القرار">{messageOf(decision?.action === 'approve' ? approve.error : cancel.error)}</Callout>}
       </Modal>
 
       <Modal

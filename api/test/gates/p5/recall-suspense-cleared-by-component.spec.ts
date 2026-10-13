@@ -168,7 +168,7 @@ describe('p5 gate · recall → فروقات clears the suspense balance', () =>
       lines: [],
     })
 
-    const { agent, userAccountId } = await app.asStaff()
+    const { agent } = await app.asStaff()
 
     // The held list before the clearing: the موقف instruction is listed with an open balance.
     const heldBefore = await agent.get('/api/payments/held?channel=bank')
@@ -194,6 +194,9 @@ describe('p5 gate · recall → فروقات clears the suspense balance', () =>
     expect(created.status, `create فروقات — got ${created.status} (${created.text})`).toBe(201)
     const lineId = (created.body as { id: string }).id
     expect(lineId).toBeTruthy()
+    const checker = await app.asStaff()
+    const approved = await checker.agent.post(`/api/settlement-components/${lineId}/approve`).send({ reason: 'اعتماد تسوية رصيد الأمانات' })
+    expect(approved.status, approved.text).toBe(201)
 
     const { rows: cleared } = await ownerPool().query<{
       cleared_at: Date | null
@@ -204,7 +207,7 @@ describe('p5 gate · recall → فروقات clears the suspense balance', () =>
       [balance.id],
     )
     expect(cleared[0]?.cleared_at, 'the component clears the balance in the same transaction').not.toBeNull()
-    expect(cleared[0]?.cleared_by, 'who cleared it is the فروقات actor (0510:261)').toBe(userAccountId)
+    expect(cleared[0]?.cleared_by, 'who cleared it is the فروقات actor (0510:261)').toBe(checker.userAccountId)
     expect(
       cleared[0]?.cleared_to_ref,
       'the balance names the line that settled it (0510:262)',

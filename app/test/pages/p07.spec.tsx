@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import P07Settlements from '../../src/pages/payroll/P07Settlements'
-import { currentPeriod } from '../../src/lib/business-date'
+import { currentPeriod, shiftPeriod } from '../../src/lib/business-date'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
 /**
@@ -257,6 +257,14 @@ describe('P-7 categories come from the A-6 lookup, never the local array (spec �
 })
 
 describe('P-7 can target a payroll month with no existing settlement components', () => {
+  it('requests the next month so post-close corrections can target a later open period', async () => {
+    const next = shiftPeriod(TARGET_PERIOD, 1)
+    servePayrollPeriods([TARGET_PERIOD, next])
+    serveCategories()
+    mount()
+    await openNewForm()
+    await waitFor(() => expect(callsTo('GET', new RegExp(`/api/payroll/periods\\?.*to=${next}`)).length).toBeGreaterThan(0))
+  })
   it('offers a prior month from the payroll period matrix in the new component form', async () => {
     servePayrollPeriods([TARGET_PERIOD], '2026-07')
     serve('GET', /^\/api\/payroll\/periods\?from=2026-07&to=/, {
@@ -297,6 +305,22 @@ describe('P-7 can target a payroll month with no existing settlement components'
 })
 
 describe('P-7 writes signed, typed settlement components (spec §6.5 P-7; spec §2.13)', () => {
+  it('offers approval with a required reason for a pending general adjustment', async () => {
+    serveCategories()
+    serve('GET', /^\/api\/settlement-components(\?.*)?$/, { body: {
+      rows: [{ id: COMPONENT_ID, person_id: '01PERSON0000000000000042', settlement_category_id: CAT_DEDUCT.id, amount: '0.0000', period_ref: TARGET_PERIOD, line_type: 'settlement_component', payable: false, adjustment_status: 'pending', adjustment_request: { amount: '-102.0000', settlement_category_id: CAT_DEDUCT.id, target_period: TARGET_PERIOD, reason: REASON }, adjustment_reason: REASON }],
+      total_row_count: 1, totals: { positive_count: 0, negative_count: 1 },
+    } })
+    serve('POST', /^\/api\/settlement-components\/[^/]+\/approve$/, { body: { id: COMPONENT_ID } })
+    mount()
+    const approve = await screen.findByTestId(`p7-approve-${COMPONENT_ID}`)
+    fireEvent.click(approve)
+    expect((screen.getByTestId('p7-decision-submit') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(screen.getByTestId('p7-decision-reason'), { target: { value: 'اعتماد خصم لمرة واحدة' } })
+    fireEvent.click(screen.getByTestId('p7-decision-submit'))
+    await waitFor(() => expect(callsTo('POST', /\/approve$/)).toHaveLength(1))
+    expect(bodyOf(callsTo('POST', /\/approve$/)[0])).toEqual({ reason: 'اعتماد خصم لمرة واحدة' })
+  })
   it('POSTs /settlement-components with the category id, the signed amount, the target period and a reason', async () => {
     serveCategories()
     serve('POST', /^\/api\/settlement-components$/, { body: { id: COMPONENT_ID } })

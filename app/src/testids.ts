@@ -29,6 +29,12 @@ export function optionTestId(parentTestId: string, value: string): string {
 export const DIALOG_TESTIDS = { confirm: 'dialog-confirm', cancel: 'dialog-cancel' } as const
 
 export const TESTIDS = {
+  p7: {
+    filterPerson: 'p7-filter-person', periodFilter: 'p7-period-filter', row: 'p7-row', create: 'p7-create', createSubmit: 'p7-create-submit', category: 'p7-category', sign: 'p7-sign',
+    amount: 'p7-amount', targetPeriod: 'p7-target-period', reason: 'p7-reason',
+    decisionReason: 'p7-decision-reason', decisionSubmit: 'p7-decision-submit',
+    approve: (id: string) => `p7-approve-${id}`, cancel: (id: string) => `p7-cancel-${id}`,
+  },
   toast: 'toast',
   tagSystemKind: 'a16-system-kind',
   dialog: {

@@ -13,6 +13,7 @@ import type {
 import type { SettlementComponentListTotals } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
 import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
+import { PAYROLL_QUERY_ROOT } from './payroll'
 import type { PageParams } from './query-plumbing'
 
 // The P-7 spec's `settle()` never waits for the default `setTimeout(0)` query
@@ -137,4 +138,17 @@ export function useUpdateSettlementComponent(): UseMutationResult<
     },
     client,
   )
+}
+
+/** Approval applies the proposed amount; cancellation records a zero-effect tombstone. */
+export function useSettlementComponentDecision(action: 'approve' | 'cancel') {
+  const { client } = useAmbientClient()
+  return useMutation<SettlementComponentMutationResponse, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      api.post<SettlementComponentMutationResponse>(`/settlement-components/${id}/${action}`, { reason }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: KEYS.all() })
+      void client.invalidateQueries({ queryKey: PAYROLL_QUERY_ROOT })
+    },
+  }, client)
 }

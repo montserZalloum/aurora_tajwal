@@ -204,6 +204,13 @@ async function carryForwardUnfrozenSettlementComponents(
   const { rows: components } = await tx.query<CarriedSettlementComponent & {
     sourceRunSequence: number
     sourceVersionKind: string
+    adjustmentId: string | null
+    adjustmentStatus: string | null
+    adjustmentRequest: Record<string, unknown> | null
+    adjustmentProposedBy: string | null
+    adjustmentApprovedBy: string | null
+    adjustmentReason: string | null
+    adjustmentSuspenseBalanceId: string | null
   }>(
     `WITH current_run AS (
        SELECT id, accounting_period_id, pay_cycle_id, started_at FROM payroll_run WHERE id = $1
@@ -234,7 +241,11 @@ async function carryForwardUnfrozenSettlementComponents(
             l.settlement_category_id AS "settlementCategoryId",
             l.transfer_id AS "transferId", l.attendance_record_id AS "attendanceRecordId",
             l.payable, l.source_status AS "sourceStatus", l.leave_type_id AS "leaveTypeId",
-            source.sequence AS "sourceRunSequence", source.version_kind AS "sourceVersionKind"
+            source.sequence AS "sourceRunSequence", source.version_kind AS "sourceVersionKind",
+            l.adjustment_id AS "adjustmentId", l.adjustment_status AS "adjustmentStatus",
+            l.adjustment_request AS "adjustmentRequest", l.adjustment_proposed_by AS "adjustmentProposedBy",
+            l.adjustment_approved_by AS "adjustmentApprovedBy", l.adjustment_reason AS "adjustmentReason",
+            l.adjustment_suspense_balance_id AS "adjustmentSuspenseBalanceId"
        FROM source
        JOIN payslip p ON p.id = source.payslip_id
        JOIN payslip_line l ON l.payslip_id = source.payslip_id
@@ -285,10 +296,11 @@ async function carryForwardUnfrozenSettlementComponents(
           unit_rate, exact_amount, amount, rule_id, rule_set_id, rule_set_version, trace_id,
           is_override, override_id, override_reason_code_id, override_actor_id,
           settlement_category_id, transfer_id, attendance_record_id, payable, source_status,
-          sequence, leave_type_id)
+          sequence, leave_type_id, adjustment_id, adjustment_status, adjustment_request,
+          adjustment_proposed_by, adjustment_approved_by, adjustment_reason, adjustment_suspense_balance_id)
        VALUES ($1, $2, $3, 'settlement_component', $4, $5, $6::numeric, $7::numeric,
                $8::numeric, $9::numeric, $10, $11, $12, $13, $14, $15, $16, $17,
-               $18, $19, $20, $21, $22, $23, $24)`,
+               $18, $19, $20, $21, $22, $23, $24, $25, $26, $27::jsonb, $28, $29, $30, $31)`,
       [
         lineId,
         legalEntityId,
@@ -314,6 +326,13 @@ async function carryForwardUnfrozenSettlementComponents(
         component.sourceStatus,
         sequence,
         component.leaveTypeId,
+        component.adjustmentId,
+        component.adjustmentStatus,
+        component.adjustmentRequest ? JSON.stringify(component.adjustmentRequest) : null,
+        component.adjustmentProposedBy,
+        component.adjustmentApprovedBy,
+        component.adjustmentReason,
+        component.adjustmentSuspenseBalanceId,
       ],
     )
     const totals = await rederiveSlipTotals(tx, target.payslipId)

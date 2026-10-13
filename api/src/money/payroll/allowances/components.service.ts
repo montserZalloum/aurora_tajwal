@@ -4,6 +4,10 @@ import {
   Dec,
   DomainError,
   PeriodClosed,
+  SameActor,
+  createSettlementComponentInputSchema,
+  updateSettlementComponentInputSchema,
+  settlementComponentDecisionSchema,
   type ResolutionTraceStep,
   type SettlementComponentRow,
   type SettlementComponentListTotals,
@@ -23,22 +27,18 @@ import type { SettlementComponentService } from '../index.js'
  * P5-T09 — فروقات as typed, signed `settlement_component` lines (spec §2.13, §4;
  * FR-PAY-8, PRD §5.5.7).
  *
- * POST creates a line on the named payslip; PUT edits a component line's
- * amount/category/reason only. The category is an A-6 `settlement_category` lookup id,
- * NEVER free text: a value that is not a row is refused 422, and a missing category is
- * refused 422 too (`payslip_line_settlement_needs_category`, 0504:145). The amount is
- * signed as the body gives it and validated against the category's `sign` (0102): a +1
- * category carrying a negative amount is 422, and the observed −40 clawback is a −1
- * category.
+ * G-19: POST proposes a general employee adjustment; its initial monetary effect is
+ * zero. PUT proposes an edit while preserving the last approved effect. A different
+ * actor approves through the existing payroll.override.approve permission / SameActor
+ * pattern. Approval re-derives totals and supersedes downstream settlement assembly.
+ * Cancellation leaves a zero-effect tombstone and uses the existing audit verb `void`.
+ * Every transition records actor, reason and before/after in the same transaction.
  *
- * PD-374. A frozen run's lines are immutable (0514, SQLSTATE P5004). The PUT refuses
- * with 409 — the same answer as the schema, because a line that must change after close
- * is a NEW line in the next period (a فروقات) or a reopen, never an edit.
- *
- * T13. Editing a slip's lines re-derives gross/deductions/net in the SAME transaction and
- * supersedes any settlement that has already assembled the slip (`status = superseded`),
- * so T13's settlement service re-assembles from the corrected lines. The supersede is a
- * status move, never a delete (INV-10).
+ * The A-6 category is an id with a sign; amount and target period are validated. New
+ * versions carry both approved effects and pending proposals with their maker/checker
+ * identity, without mutating the historical lines. Only the latest computed slip is
+ * writable, outside an active computation and before close; frozen history remains
+ * immutable (PD-374). Later-period corrections use a new proposal on an open slip.
  *
  * TENANCY. A `WriteContext` (`platform/db/repository.ts`) carries no legal entity; the
  * controller passes one OPTIONALLY (the `QueueWriteContext` precedent), and every read
@@ -55,7 +55,7 @@ function validationError(message: string, details: Record<string, unknown>): Dom
   return new DomainError({
     code: DOMAIN_ERROR_CODES.ValidationFailed,
     status: 422,
-    messageAr: 'فشل التحقق من صحة بيانات المخالصة',
+    messageAr: 'فشل التحقق من بيانات التعديل المالي',
     messageEn: message,
     details,
   })
@@ -108,6 +108,7 @@ type PayslipRow = {
   employment_contract_id: string
   frozen: boolean
   accounting_period_id: string | null
+  pay_cycle_id: string | null
 }
 
 async function loadPayslip(
@@ -118,7 +119,7 @@ async function loadPayslip(
 ): Promise<PayslipRow | undefined> {
   const base = {
     text: `SELECT p.id, p.legal_entity_id, p.person_id, p.payroll_run_id, p.period_ref,
-                  p.employment_contract_id, r.frozen, r.accounting_period_id
+                  p.employment_contract_id, r.frozen, r.accounting_period_id, r.pay_cycle_id
              FROM payslip p
              JOIN payroll_run r ON r.id = p.payroll_run_id
             WHERE p.id = $1`,
@@ -128,18 +129,26 @@ async function loadPayslip(
     legalEntityId === undefined
       ? base
       : scoped(base, scopeContext(legalEntityId, ctx), { legal_entity: 'p.legal_entity_id' })
-  const { rows } = await q.query<PayslipRow>(query.text, query.values)
+  const found = await q.query<PayslipRow>(query.text, query.values)
+  const slip = found.rows[0]
+  if (!slip) return undefined
+  // Close/start take the scope lock first. Keep that order before locking the run/slip.
+  await assertPeriodOpen(q, slip)
+  const { rows } = await q.query<PayslipRow>(`${query.text} FOR UPDATE OF r, p`, query.values)
   return rows[0]
 }
 
 async function assertPeriodOpen(q: Tx, slip: PayslipRow): Promise<void> {
-  if (!slip.accounting_period_id) return
+  if (slip.pay_cycle_id) await q.query('SELECT id FROM pay_cycle WHERE id=$1 FOR UPDATE', [slip.pay_cycle_id])
   const { rows } = await q.query<{ id: string; year_month: string; status: string }>(
-    'SELECT id, year_month, status FROM accounting_period WHERE id = $1',
-    [slip.accounting_period_id],
+    `SELECT ap.id, ap.year_month, ap.status FROM accounting_period ap
+      WHERE ap.id = $1 OR ($1::text IS NULL AND ap.year_month = $2
+        AND ap.department_id = (SELECT department_id FROM employment_contract WHERE id=$3))
+      FOR UPDATE OF ap`,
+    [slip.accounting_period_id, slip.period_ref, slip.employment_contract_id],
   )
   const period = rows[0]
-  if (period && period.status === 'closed') {
+  if (period && ['closed', 'proposed'].includes(period.status)) {
     throw new PeriodClosed({ periodId: period.id, yearMonth: period.year_month, status: period.status })
   }
 }
@@ -249,6 +258,7 @@ async function clearSuspenseBalance(
   lineId: string,
   legalEntityId: string | undefined,
   ctx: WriteContext,
+  clear = true,
 ): Promise<void> {
   const base = {
     text: `SELECT id, person_id, cleared_at FROM suspense_balance WHERE id = $1`,
@@ -259,7 +269,7 @@ async function clearSuspenseBalance(
       ? base
       : scoped(base, scopeContext(legalEntityId, ctx), { legal_entity: 'legal_entity_id' })
   const { rows } = await q.query<{ id: string; person_id: string; cleared_at: Date | null }>(
-    query.text,
+    `${query.text} FOR UPDATE`,
     query.values,
   )
   const balance = rows[0]
@@ -291,6 +301,7 @@ async function clearSuspenseBalance(
       },
     })
   }
+  if (!clear) return
   await q.query(
     `UPDATE suspense_balance
         SET cleared_at = now(), cleared_by = $2, cleared_to_ref = $3
@@ -342,6 +353,13 @@ function mapComponentListRow(row: Record<string, unknown>): SettlementComponentR
     payable: Boolean(row['payable']),
     source_status: (row['source_status'] ?? null) as SettlementComponentRow['source_status'],
     sequence: Number(row['sequence']),
+    read_only: Boolean(row['read_only']),
+    adjustment_id: (row['adjustment_id'] ?? null) as string | null,
+    adjustment_status: (row['adjustment_status'] ?? null) as SettlementComponentRow['adjustment_status'],
+    adjustment_request: (row['adjustment_request'] ?? null) as SettlementComponentRow['adjustment_request'],
+    adjustment_proposed_by: (row['adjustment_proposed_by'] ?? null) as string | null,
+    adjustment_approved_by: (row['adjustment_approved_by'] ?? null) as string | null,
+    adjustment_reason: (row['adjustment_reason'] ?? null) as string | null,
     person_id: String(row['person_id']),
     period_ref: String(row['period_ref']).trim(),
   }
@@ -369,9 +387,22 @@ export function createSettlementComponentService(): SettlementComponentService {
                         pl.rule_set_version, pl.trace_id, pl.is_override, pl.override_id,
                         pl.override_reason_code_id, pl.override_actor_id,
                         pl.settlement_category_id, pl.transfer_id, pl.attendance_record_id,
-                        pl.payable, pl.source_status, pl.sequence, p.person_id, p.period_ref
+                        pl.payable, pl.source_status, pl.sequence, p.person_id, p.period_ref,
+                        pl.adjustment_id, pl.adjustment_status, pl.adjustment_request,
+                        pl.adjustment_proposed_by, pl.adjustment_approved_by, pl.adjustment_reason,
+                        (r.frozen OR EXISTS (
+                          SELECT 1 FROM payroll_run newer JOIN payslip np ON np.payroll_run_id=newer.id
+                           WHERE newer.accounting_period_id IS NOT DISTINCT FROM r.accounting_period_id
+                             AND newer.pay_cycle_id IS NOT DISTINCT FROM r.pay_cycle_id
+                             AND (newer.started_at,newer.id) > (r.started_at,r.id)
+                             AND newer.status IN ('completed','halted','frozen')
+                             AND np.person_id=p.person_id AND np.employment_contract_id=p.employment_contract_id
+                             AND np.period_ref=p.period_ref
+                             AND EXISTS (SELECT 1 FROM payslip_line nl WHERE nl.payslip_id=np.id)
+                        )) AS read_only
                    FROM payslip_line pl
                    JOIN payslip p ON p.id = pl.payslip_id
+                   JOIN payroll_run r ON r.id = p.payroll_run_id
                   WHERE ${conditions.join(' AND ')}`,
           values,
         },
@@ -384,8 +415,8 @@ export function createSettlementComponentService(): SettlementComponentService {
         values: scopedQuery.values,
         orderBy: ['id DESC'],
         aggregates: {
-          positive_count: 'count(*) FILTER (WHERE amount::numeric > 0)::int',
-          negative_count: 'count(*) FILTER (WHERE amount::numeric < 0)::int',
+          positive_count: "count(*) FILTER (WHERE (CASE WHEN adjustment_status='pending' THEN adjustment_request->>'amount' ELSE amount::text END)::numeric > 0)::int",
+          negative_count: "count(*) FILTER (WHERE (CASE WHEN adjustment_status='pending' THEN adjustment_request->>'amount' ELSE amount::text END)::numeric < 0)::int",
         },
         mapRow: (raw) => mapComponentListRow(raw),
         mapTotals: (raw) => ({
@@ -397,7 +428,8 @@ export function createSettlementComponentService(): SettlementComponentService {
       return result
     },
 
-    async create(input, ctx) {
+    async create(rawInput, ctx) {
+      const input = parseInput(createSettlementComponentInputSchema, rawInput)
       const legalEntityId = (ctx as SettlementComponentWriteContext).legalEntityId
       return inTransaction(async (tx) => {
         // The category FIRST: a free-text name is not a lookup id and is refused 422
@@ -427,8 +459,9 @@ export function createSettlementComponentService(): SettlementComponentService {
         if (!slip) {
           throw new Error(`payslip ${input.payslip_id} does not exist`)
         }
-        await assertPeriodOpen(tx, slip)
         if (slip.frozen) throw frozenRunError(slip.id)
+        await assertCurrentSlip(tx, slip)
+        await validateProposal(tx, input, slip)
 
         const lineId = ulid()
         const sequence = await nextSequence(tx, slip.id)
@@ -444,9 +477,10 @@ export function createSettlementComponentService(): SettlementComponentService {
           `INSERT INTO payslip_line
              (id, legal_entity_id, payslip_id, line_type, hour_class, quantity_seconds,
               quantity, unit_rate, exact_amount, amount, settlement_category_id, sequence,
-              trace_id, leave_type_id)
+              trace_id, leave_type_id, payable, adjustment_id, adjustment_status,
+              adjustment_request, adjustment_proposed_by, adjustment_reason, adjustment_suspense_balance_id)
            VALUES ($1, $2, $3, 'settlement_component', NULL, NULL, $4::numeric, NULL,
-                   $5::numeric, $5::numeric, $6, $7, $8, NULL)`,
+                   ($5::numeric * 0), ($5::numeric * 0), $6, $7, $8, NULL, false, $1, 'pending', $9::jsonb, $10, $11, $12)`,
           [
             lineId,
             slip.legal_entity_id,
@@ -456,17 +490,14 @@ export function createSettlementComponentService(): SettlementComponentService {
             input.settlement_category_id,
             sequence,
             traceId,
+            JSON.stringify({ settlement_category_id: input.settlement_category_id, amount: input.amount, target_period: input.target_period, reason: input.reason }),
+            ctx.actorId,
+            input.reason,
+            input.suspense_balance_id ?? null,
           ],
         )
 
-        // P5-FIX-02(b): the فروقات line clears the named suspense balance in this same
-        // transaction, before any other side effect — a refusal rolls the line back too.
-        if (input.suspense_balance_id) {
-          await clearSuspenseBalance(tx, input.suspense_balance_id, slip, lineId, legalEntityId, ctx)
-        }
-
-        await rederiveTotals(tx, slip.id)
-        await supersedeSettlement(tx, slip.id)
+        if (input.suspense_balance_id) await clearSuspenseBalance(tx, input.suspense_balance_id, slip, lineId, legalEntityId, ctx, false)
         await createAuditWriter().write({
           actorId: ctx.actorId,
           legalEntityId: slip.legal_entity_id,
@@ -481,7 +512,9 @@ export function createSettlementComponentService(): SettlementComponentService {
             payslip_id: slip.id,
             line_type: 'settlement_component',
             settlement_category_id: input.settlement_category_id,
-            exact_amount: input.amount,
+            exact_amount: '0.0000',
+            adjustment_status: 'pending',
+            adjustment_request: { amount: input.amount, settlement_category_id: input.settlement_category_id, target_period: input.target_period, reason: input.reason },
             target_period: input.target_period,
             reason: input.reason,
           },
@@ -495,100 +528,142 @@ export function createSettlementComponentService(): SettlementComponentService {
       })
     },
 
-    async update(id, input, ctx) {
-      const legalEntityId = (ctx as SettlementComponentWriteContext).legalEntityId
+    async update(id, rawInput, ctx) {
+      const input = parseInput(updateSettlementComponentInputSchema, rawInput)
       return inTransaction(async (tx) => {
-        const category = await tx.query<{ id: string; sign: number }>(
-          'SELECT id, sign FROM settlement_category WHERE id = $1',
-          [input.settlement_category_id],
+        const { line, slip } = await mutableComponent(tx, id, ctx)
+        if (line.adjustment_status === 'cancelled') throw validationError('a cancelled adjustment cannot be edited', { id })
+        await validateProposal(tx, input, slip)
+        await tx.query(
+          `UPDATE payslip_line SET adjustment_id = COALESCE(adjustment_id, id),
+                  adjustment_status = 'pending', adjustment_request = $2::jsonb,
+                  adjustment_proposed_by = $3, adjustment_approved_by = NULL,
+                  adjustment_reason = $4 WHERE id = $1`,
+          [id, JSON.stringify(input), ctx.actorId, input.reason],
         )
-        const sign = category.rows[0]?.sign
-        if (sign === undefined) {
-          throw validationError(
-            `settlement_category_id ${JSON.stringify(input.settlement_category_id)} is not an ` +
-              'A-6 settlement_category row',
-            { settlement_category_id: input.settlement_category_id },
-          )
-        }
-        const amount = new Dec(input.amount)
-        if ((sign > 0 && amount.isNegative()) || (sign < 0 && amount.isPositive())) {
-          throw validationError(
-            `amount ${input.amount} contradicts the category sign ${sign}`,
-            { settlement_category_id: input.settlement_category_id, sign, amount: input.amount },
-          )
-        }
+        await auditComponent(tx, id, 'update', line, input.reason, slip, ctx)
+        return { id }
+      })
+    },
 
-        const base = {
-          text: `SELECT id, legal_entity_id, payslip_id, line_type
-                   FROM payslip_line WHERE id = $1`,
-          values: [id] as unknown[],
+    async approve(id, rawInput, ctx) {
+      const input = parseInput(settlementComponentDecisionSchema, rawInput)
+      return inTransaction(async (tx) => {
+        const { line, slip } = await mutableComponent(tx, id, ctx)
+        if (line.adjustment_status !== 'pending' || !line.adjustment_request) {
+          throw validationError('only a pending adjustment can be approved', { id })
         }
-        const query =
-          legalEntityId === undefined
-            ? base
-            : scoped(base, scopeContext(legalEntityId, ctx), {
-                legal_entity: 'payslip_line.legal_entity_id',
-              })
-        const { rows } = await tx.query<{
-          id: string
-          legal_entity_id: string
-          payslip_id: string
-          line_type: string
-        }>(query.text, query.values)
-        const line = rows[0]
-        if (!line) throw new Error(`payslip_line ${id} does not exist`)
-        if (line.line_type !== 'settlement_component') {
-          throw notAComponentError(line.id, line.line_type)
+        if (line.adjustment_proposed_by === ctx.actorId) throw new SameActor({ subjectId: id, actorId: ctx.actorId })
+        const request = parseInput(updateSettlementComponentInputSchema, line.adjustment_request)
+        await validateProposal(tx, request, slip)
+        const traceId = await recordComponentTrace(tx, { lineId: id, payslipId: slip.id, categoryId: request.settlement_category_id, amount: request.amount, targetPeriod: request.target_period, reason: request.reason })
+        await tx.query(
+          `UPDATE payslip_line SET exact_amount = $2::numeric, amount = $2::numeric,
+                  settlement_category_id = $3, trace_id = $4, payable = true,
+                  adjustment_status = 'approved', adjustment_approved_by = $5,
+                  adjustment_reason = $6 WHERE id = $1`,
+          [id, request.amount, request.settlement_category_id, traceId, ctx.actorId, request.reason],
+        )
+        if (line.adjustment_suspense_balance_id) {
+          await clearSuspenseBalance(tx, line.adjustment_suspense_balance_id, slip, id, (ctx as SettlementComponentWriteContext).legalEntityId, ctx)
         }
-
-        const slip = await loadPayslip(tx, line.payslip_id, legalEntityId, ctx)
-        if (!slip) throw new Error(`payslip ${line.payslip_id} does not exist`)
-        await assertPeriodOpen(tx, slip)
-        if (slip.frozen) throw frozenRunError(slip.id)
-
-        try {
-          await tx.query(
-            `UPDATE payslip_line
-                SET settlement_category_id = $2, exact_amount = $3::numeric, amount = $3::numeric
-              WHERE id = $1`,
-            [id, input.settlement_category_id, input.amount],
-          )
-        } catch (error) {
-          // PD-374: the 0514 trigger raises P5004 on any frozen-run line UPDATE.
-          if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P5004') {
-            throw frozenRunError(slip.id)
-          }
-          throw error
-        }
-
         await rederiveTotals(tx, slip.id)
         await supersedeSettlement(tx, slip.id)
-        await createAuditWriter().write({
-          actorId: ctx.actorId,
-          legalEntityId: slip.legal_entity_id,
-          actorRole: ctx.actorRole,
-          realm: ctx.realm,
-          entityType: 'payslip_line',
-          entityId: id,
-          action: 'update',
-          before: { id, line_type: 'settlement_component' },
-          after: {
-            id,
-            payslip_id: slip.id,
-            line_type: 'settlement_component',
-            settlement_category_id: input.settlement_category_id,
-            exact_amount: input.amount,
-            target_period: input.target_period,
-            reason: input.reason,
-          },
-          reason: input.reason,
-          reasonCodeId: null,
-          ip: ctx.ip ?? null,
-          station: ctx.station ?? null,
-          requestId: ctx.requestId,
-        })
+        await auditComponent(tx, id, 'approve', line, input.reason, slip, ctx)
+        return { id }
+      })
+    },
+
+    async cancel(id, rawInput, ctx) {
+      const input = parseInput(settlementComponentDecisionSchema, rawInput)
+      return inTransaction(async (tx) => {
+        const { line, slip } = await mutableComponent(tx, id, ctx)
+        if (line.adjustment_status === 'cancelled') throw validationError('adjustment is already cancelled', { id })
+        if (line.adjustment_suspense_balance_id && line.adjustment_status === 'approved') {
+          throw validationError('a cleared suspense adjustment needs a later correcting entry', { id })
+        }
+        await tx.query(
+          `UPDATE payslip_line SET exact_amount = 0, amount = 0, payable = false,
+                  adjustment_id = COALESCE(adjustment_id, id), adjustment_status = 'cancelled',
+                  adjustment_reason = $2 WHERE id = $1`, [id, input.reason],
+        )
+        await rederiveTotals(tx, slip.id)
+        await supersedeSettlement(tx, slip.id)
+        await auditComponent(tx, id, 'void', line, input.reason, slip, ctx)
         return { id }
       })
     },
   }
+}
+
+function parseInput<T>(schema: { safeParse(value: unknown): { success: true; data: T } | { success: false; error: unknown } }, value: unknown): T {
+  const parsed = schema.safeParse(value)
+  if (!parsed.success) throw validationError('invalid adjustment input', { validation: parsed.error })
+  return parsed.data
+}
+
+async function assertCurrentSlip(tx: Tx, slip: PayslipRow): Promise<void> {
+  const { rows: active } = await tx.query<{ id: string }>(
+    `SELECT r.id FROM payroll_run r JOIN payroll_run current_run ON current_run.id=$1
+      WHERE r.accounting_period_id IS NOT DISTINCT FROM current_run.accounting_period_id
+        AND r.pay_cycle_id IS NOT DISTINCT FROM current_run.pay_cycle_id
+        AND r.status IN ('queued', 'running') LIMIT 1`, [slip.payroll_run_id],
+  )
+  if (active.length > 0) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 409,
+      messageAr: 'حساب الرواتب جارٍ — انتظر اكتمال النسخة قبل تسجيل التعديل المالي',
+      messageEn: 'an adjustment cannot be changed while this payroll scope is computing',
+      details: { payroll_run_id: active[0]!.id },
+    })
+  }
+  const { rows } = await tx.query<{ id: string }>(
+    `SELECT p.id FROM payslip p JOIN payroll_run r ON r.id = p.payroll_run_id
+      JOIN payroll_run current_run ON current_run.id = $1
+      WHERE r.accounting_period_id IS NOT DISTINCT FROM current_run.accounting_period_id
+        AND r.pay_cycle_id IS NOT DISTINCT FROM current_run.pay_cycle_id
+        AND p.person_id = $2 AND p.employment_contract_id = $3 AND p.period_ref = $4
+        AND r.status IN ('completed', 'halted', 'frozen')
+        AND (p.status <> 'halted' OR EXISTS (SELECT 1 FROM payslip_line l WHERE l.payslip_id = p.id))
+      ORDER BY r.started_at DESC, r.id DESC LIMIT 1`,
+    [slip.payroll_run_id, slip.person_id, slip.employment_contract_id, slip.period_ref],
+  )
+  if (rows[0]?.id !== slip.id) throw new DomainError({ code: DOMAIN_ERROR_CODES.ValidationFailed, status: 409, messageAr: 'هذه قسيمة سابقة — افتح أحدث نسخة للتعديل', messageEn: 'adjustments must address the latest computed slip', details: { payslip_id: slip.id, latest_payslip_id: rows[0]?.id } })
+}
+
+type ComponentState = Record<string, unknown> & {
+  id: string; payslip_id: string; line_type: string;
+  adjustment_status: string | null; adjustment_request: unknown;
+  adjustment_proposed_by: string | null; adjustment_suspense_balance_id: string | null;
+}
+async function mutableComponent(tx: Tx, id: string, ctx: WriteContext) {
+  const entityId = (ctx as SettlementComponentWriteContext).legalEntityId
+  const { rows } = await tx.query<ComponentState>(
+    `SELECT * FROM payslip_line WHERE id = $1 AND ($2::text IS NULL OR legal_entity_id = $2)`, [id, entityId ?? null],
+  )
+  const line = rows[0]
+  if (!line) throw new Error(`payslip_line ${id} does not exist`)
+  if (line.line_type !== 'settlement_component') throw notAComponentError(id, line.line_type)
+  const slip = await loadPayslip(tx, line.payslip_id, entityId, ctx)
+  if (!slip) throw new Error(`payslip ${line.payslip_id} does not exist`)
+  if (slip.frozen) throw frozenRunError(slip.id)
+  await assertCurrentSlip(tx, slip)
+  const locked = await tx.query<ComponentState>('SELECT * FROM payslip_line WHERE id = $1 FOR UPDATE', [id])
+  return { line: locked.rows[0]!, slip }
+}
+
+async function validateProposal(tx: Tx, input: { settlement_category_id: string; amount: string; target_period: string }, slip: PayslipRow) {
+  if (input.target_period !== slip.period_ref.trim()) throw validationError('target period must match the target payslip', { target_period: input.target_period, period_ref: slip.period_ref })
+  const { rows } = await tx.query<{ sign: number }>('SELECT sign FROM settlement_category WHERE id = $1', [input.settlement_category_id])
+  const sign = rows[0]?.sign
+  const amount = new Dec(input.amount)
+  if (sign === undefined || (sign > 0 && amount.isNegative()) || (sign < 0 && amount.isPositive()) || amount.isZero()) {
+    throw validationError('a nonzero amount must match the category sign', { settlement_category_id: input.settlement_category_id, amount: input.amount })
+  }
+}
+
+async function auditComponent(tx: Tx, id: string, action: 'update' | 'approve' | 'void', before: ComponentState, reason: string, slip: PayslipRow, ctx: WriteContext) {
+  const { rows: [after] } = await tx.query<ComponentState>('SELECT * FROM payslip_line WHERE id=$1', [id])
+  await createAuditWriter().write({ actorId: ctx.actorId, legalEntityId: slip.legal_entity_id, actorRole: ctx.actorRole, realm: ctx.realm, entityType: 'payslip_line', entityId: id, action, before, after: after ?? null, reason, reasonCodeId: null, ip: ctx.ip ?? null, station: ctx.station ?? null, requestId: ctx.requestId })
 }

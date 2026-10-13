@@ -684,6 +684,8 @@ export interface AllowanceCalculator {
 
 /** T09 — فروقات components: typed categories, signed amounts (§2.13, A-6). */
 export interface SettlementComponentService {
+  approve(id: string, input: { reason: string }, ctx: WriteContext): Promise<{ id: string }>
+  cancel(id: string, input: { reason: string }, ctx: WriteContext): Promise<{ id: string }>
   /** P5-FIX-01: `GET /settlement-components?person=&period=` — فروقات lines (PD-94). */
   list(
     ctx: ScopeContext,
