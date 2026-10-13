@@ -1,3 +1,4 @@
+import { refreshMeasuredQueueEvidence } from '../../../operations/attendance/queues/evidence.js'
 import { ulid } from 'ulid'
 import {
   AmbiguousRuleResolution,
@@ -1029,7 +1030,13 @@ async function raiseHaltQueue(
       FOR UPDATE`,
     [kind, JSON.stringify(subjectRef)],
   )
-  if (before.rows[0]) return before.rows[0].id
+  if (before.rows[0]) {
+    if (kind === 'negative_rest_gap') {
+      await refreshMeasuredQueueEvidence(tx, [{ legal_entity_id: legalEntityId, kind,
+        subject_ref: subjectRef, evidence }])
+    }
+    return before.rows[0].id
+  }
   await raiseQueueItems(
     tx,
     [

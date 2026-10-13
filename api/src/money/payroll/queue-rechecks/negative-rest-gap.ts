@@ -1,3 +1,4 @@
+import { refreshMeasuredQueueEvidence } from '../../../operations/attendance/queues/evidence.js'
 import type { QueueRecheck } from '../../../operations/attendance/index.js'
 import { currentRunsForPersonMonth, isPeriod, stringOf } from './current-runs.js'
 
@@ -33,19 +34,30 @@ export const negativeRestGapRecheck: QueueRecheck = async (items, tx) => {
       halted: number
       subject_slips: number
       min_gap: string | null
+      subject_gap: string | null
     }>(
       `SELECT count(DISTINCT p.id)::int AS slips,
               count(*) FILTER (WHERE re.unclamped_gap_seconds < 0)::int AS negative,
               count(DISTINCT p.id) FILTER (WHERE p.status = 'halted')::int AS halted,
               count(DISTINCT p.id) FILTER (WHERE p.employment_contract_id = $4)::int AS subject_slips,
-              min(re.unclamped_gap_seconds)::text AS min_gap
+              min(re.unclamped_gap_seconds)::text AS min_gap,
+              min(re.unclamped_gap_seconds) FILTER (WHERE p.employment_contract_id = $4)::text AS subject_gap
          FROM payslip p
          LEFT JOIN rest_entitlement re ON re.payslip_id = p.id
         WHERE p.payroll_run_id = ANY($1::text[]) AND p.person_id = $2 AND trim(p.period_ref) = $3`,
       [current.runIds, personId, period, contractId],
     )
     const row = rows[0]
-    if (!row || row.slips === 0 || row.negative > 0 || row.halted > 0) continue
+    if (!row || row.slips === 0 || row.halted > 0) continue
+    if (row.negative > 0) {
+      // A contract-keyed item must carry its own measured gap, not another contract's minimum.
+      if (contractId !== null && row.subject_gap !== null && Number(row.subject_gap) < 0) {
+        await refreshMeasuredQueueEvidence(tx, [{ legal_entity_id: item.legal_entity_id,
+          kind: 'negative_rest_gap', subject_ref: item.subject_ref,
+          evidence: { unclamped_gap_seconds: Number(row.subject_gap) } }])
+      }
+      continue
+    }
     // A keyed item names its contract: with no current slip for it (voided, dropped from the
     // re-run) its gap was not measured, whatever the person's other contracts show.
     if (contractId !== null && row.subject_slips === 0) continue

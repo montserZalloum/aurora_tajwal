@@ -204,6 +204,8 @@ describe('PD-679 · accepted unauthorised overtime uses the regular billing rate
     // pre-gate legacy approval so the billing and invoice defenses stay covered.
     await seedLegacyCompletedApproval(seeded.sheetId)
     const { agent } = await app.asStaffWith(BILLING_PERMISSIONS)
+    // Queue quantities are reviewer evidence; pricing reads the 7200 seconds in classification.
+    await ownerPool().query(`UPDATE review_queue_item SET evidence = evidence || '{"unauthorised_seconds":900}'::jsonb WHERE id = $1`, [seeded.queueItemId])
     await runBilling(agent, seeded, 'pd679-open-run')
 
     const lines = await liveLines(seeded.record.id)

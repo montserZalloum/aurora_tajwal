@@ -469,16 +469,14 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
           for (const spec of specs) {
             const openId = openItems.get(`${spec.kind}|${key}`) ?? null
             if (spec.shouldBeOpen) {
-              if (openId === null) {
-                await raisePersonDayAlert(tx, {
-                  ...spec,
-                  total: entry.computation.total,
-                  personId: entry.group.personId,
-                  entryDate: entry.group.entryDate,
-                  legalEntityId,
-                  rows: entry.rows,
-                })
-              }
+              await raisePersonDayAlert(tx, {
+                ...spec,
+                total: entry.computation.total,
+                personId: entry.group.personId,
+                entryDate: entry.group.entryDate,
+                legalEntityId,
+                rows: entry.rows,
+              })
             } else if (openId !== null) {
               stale.push(openId)
             }
@@ -1058,7 +1056,7 @@ async function reconcilePersonDayAlert(
   const openId = openRows[0]?.id ?? null
 
   if (params.shouldBeOpen) {
-    if (openId === null) await raisePersonDayAlert(tx, params)
+    await raisePersonDayAlert(tx, params)
     return
   }
 
@@ -1304,6 +1302,7 @@ export type PersonDayAlertMeasurement = {
   over16hDue: boolean
   over24hDue: boolean
   attendanceRecordIds: string[]
+  contributions: Array<Record<string, unknown>>
 }
 
 /**
@@ -1321,7 +1320,7 @@ export async function measurePersonDayAlertConditions(
   entryDate: string,
 ): Promise<PersonDayAlertMeasurement | null> {
   const rows = await loadDayRowsForGroups(tx, [personId], [entryDate], legalEntityId)
-  if (rows.length === 0) return { total: 0, over16hDue: false, over24hDue: false, attendanceRecordIds: [] }
+  if (rows.length === 0) return { total: 0, over16hDue: false, over24hDue: false, attendanceRecordIds: [], contributions: [] }
   let computation: GroupComputation
   try {
     // The statutory day only splits the total into basic/overtime; the total and both
@@ -1335,6 +1334,7 @@ export async function measurePersonDayAlertConditions(
     over16hDue: await over16hAlertDue(computation.over16h, personId, entryDate),
     over24hDue: computation.over24h,
     attendanceRecordIds: rows.map((row) => row.attendance_record_id),
+    contributions: contributionEvidence(rows),
   }
 }
 

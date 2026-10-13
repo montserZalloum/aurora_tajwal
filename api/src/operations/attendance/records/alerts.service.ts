@@ -91,6 +91,7 @@ async function raiseAndBuild(
   // (`QueueEvidence` is an open bag, `queue.ts:241`).
   const evidence = {
     total_payable_seconds: totalSeconds,
+    total_actual_seconds: totalSeconds,
     threshold_seconds: spec.thresholdSeconds,
     contributions: contributions.map((c) => ({
       attendance_record_id: c.attendance_record_id,

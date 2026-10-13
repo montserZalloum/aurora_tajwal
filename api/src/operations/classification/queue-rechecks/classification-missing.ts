@@ -1,3 +1,4 @@
+import { refreshMeasuredQueueEvidence } from '../../attendance/queues/evidence.js'
 import type { QueueRecheck } from '../../attendance/index.js'
 import { measureClassificationCoverageSubject } from '../coverage-reconcile.js'
 import { subjectString } from './support.js'
@@ -26,7 +27,12 @@ export const classificationMissingRecheck: QueueRecheck = async (items, tx) => {
     })
     if (!measured) continue
     const { coverage } = measured
-    if (coverage.missing + coverage.stale > 0) continue
+    if (coverage.missing + coverage.stale > 0) {
+      await refreshMeasuredQueueEvidence(tx, [{ legal_entity_id: item.legal_entity_id,
+        kind: 'classification_missing', subject_ref: item.subject_ref,
+        evidence: { missing: coverage.missing, stale: coverage.stale, halted: coverage.halted } }])
+      continue
+    }
     cleared.push({
       id: item.id,
       note:

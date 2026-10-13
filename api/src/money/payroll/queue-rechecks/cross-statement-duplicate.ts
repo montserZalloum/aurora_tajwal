@@ -1,3 +1,4 @@
+import { refreshMeasuredQueueEvidence } from '../../../operations/attendance/queues/evidence.js'
 import type { QueueRecheck } from '../../../operations/attendance/index.js'
 import { readUnexplainedDuplicates } from '../duplicates/detector.js'
 import { isPeriod, stringOf } from './current-runs.js'
@@ -22,12 +23,19 @@ export const crossStatementDuplicateRecheck: QueueRecheck = async (items, tx) =>
   const cleared: { id: string; note: string }[] = []
   for (const [period, periodItems] of byPeriod) {
     const groups = await readUnexplainedDuplicates(tx, period)
-    const still = new Set(groups.map((group) => `${group.legalEntityId}|${group.personId}|${group.entryDate}`))
+    const still = new Map(groups.map((group) => [`${group.legalEntityId}|${group.personId}|${group.entryDate}`, group]))
     for (const item of periodItems) {
       const personId = stringOf(item.subject_ref.person_id)
       const entryDate = stringOf(item.subject_ref.entry_date)
       if (!personId || !entryDate) continue
-      if (still.has(`${item.legal_entity_id}|${personId}|${entryDate}`)) continue
+      const group = still.get(`${item.legal_entity_id}|${personId}|${entryDate}`)
+      if (group) {
+        await refreshMeasuredQueueEvidence(tx, [{ legal_entity_id: item.legal_entity_id,
+          kind: 'cross_statement_duplicate', subject_ref: item.subject_ref,
+          evidence: { record_ids: [...group.recordIds], payslip_ids: [...group.payslipIds],
+            amounts: [...group.amounts], payable_seconds: group.payableSeconds } }])
+        continue
+      }
       const { rows } = await tx.query<{ one: number }>(`SELECT 1 AS one FROM person WHERE id = $1`, [personId])
       if (rows.length === 0) continue
       cleared.push({

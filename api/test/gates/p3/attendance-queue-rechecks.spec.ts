@@ -255,6 +255,10 @@ describe('attendance queue re-checks — every measured attendance kind closes w
     expect(await recheck('over_20h_span')).toBe(0)
     await expectStillUnresolved(item.id, 'open')
 
+    await ownerPool().query(`UPDATE punch_pair SET out_at = out_at - interval '1 hour', duration_seconds = duration_seconds - 3600 WHERE id = $1`, [pairId])
+    expect(await recheck('over_20h_span')).toBe(0)
+    expect((await ownerPool().query('SELECT evidence FROM review_queue_item WHERE id = $1', [item.id])).rows[0].evidence.duration_seconds).toBe(22 * 3600)
+
     // A retired segment with no successor is not a measured span — the item stays.
     await supersedePair(pairId, null)
     expect(await recheck('over_20h_span')).toBe(0)
@@ -462,6 +466,12 @@ describe('attendance queue re-checks — every measured attendance kind closes w
 
     expect(await recheck('geographic_implausibility')).toBe(0)
     await expectStillUnresolved(item.id, 'open')
+
+    await putMatrix(290)
+    expect(await recheck('geographic_implausibility')).toBe(0)
+    expect((await ownerPool().query('SELECT evidence FROM review_queue_item WHERE id = $1', [item.id])).rows[0].evidence).toMatchObject({
+      required_minimum: { seconds: 290 * 60 }, shortfall: { seconds: 20 * 60 },
+    })
 
     await putMatrix(240)
     expect(await recheck('geographic_implausibility')).toBe(1)

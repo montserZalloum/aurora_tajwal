@@ -296,6 +296,13 @@ describe('person-day-alerts.spec.ts — the alert belongs to the day, never to e
         'BOTH the 8 h and the 9 h row are named — neither is the whole story alone',
       ).toEqual([recordA.id, recordB.id].toSorted())
 
+      // A current quantity must replace the classifier-era alias on the same open item.
+      await ownerPool().query(`UPDATE review_queue_item SET evidence = evidence || '{"total_actual_seconds":900}'::jsonb WHERE id = $1`, [alert.review_queue_item_id])
+      const repeated = await alertsService.personDay(world.personId, ENTRY_DATE, await defaultLegalEntityId())
+      expect(repeated[0]!.review_queue_item_id).toBe(alert.review_queue_item_id)
+      const stored = (await ownerPool().query('SELECT evidence FROM review_queue_item WHERE id = $1', [alert.review_queue_item_id])).rows[0].evidence
+      expect(stored).toMatchObject({ total_payable_seconds: total.seconds, total_actual_seconds: total.seconds })
+
       // NEGATIVE — the two rows did NOT each raise their own finding: the call answers with
       // exactly the one day-level alert, and 17 h has not crossed the 24 h line.
       expect(

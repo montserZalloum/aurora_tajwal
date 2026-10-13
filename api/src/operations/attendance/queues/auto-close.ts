@@ -23,7 +23,7 @@ import { inTransaction, type Tx } from '../../../platform/db/tx.js'
  * The map's type is every measured kind of that owner, so leaving one out does not compile;
  * `missingQueueRechecks()` (asserted by a boot spec) catches an owner that never registers.
  *
- * A re-check is a READ: given open items, it returns the ones whose condition it has
+ * A re-check measures open items, may refresh their current evidence, and returns the ones whose condition it has
  * positively measured gone, each with an Arabic note naming the numbers that cleared it.
  * Anything it cannot measure — the subject deleted, out of scope, a frozen month it cannot
  * read — it leaves open: a missing measurement is not a settled one.
@@ -73,7 +73,8 @@ export type OpenQueueItem = {
 export type ClearedQueueItem = { id: string; note: string }
 
 /**
- * Reads only. Returns the subset of `items` whose condition is measured gone. `tx` is the
+ * Returns the subset of `items` whose condition is measured gone; current measured evidence
+ * may be refreshed through `refreshMeasuredQueueEvidence`. `tx` is the
  * transaction holding the items' row locks; a re-check may read through it or the pool.
  */
 export type QueueRecheck = (items: readonly OpenQueueItem[], tx: Tx) => Promise<readonly ClearedQueueItem[]>
@@ -279,7 +280,7 @@ export async function recheckQueueItems(filter: RecheckFilter = {}): Promise<num
           last = { legalEntityId: tail.legal_entity_id, period: tail.period_key, id: tail.id }
           const items = rows.map(({ period_key: _periodKey, ...item }) => item)
           const known = new Set(items.map((row) => row.id))
-          // A re-check is a read, but a failed statement aborts the whole transaction; the
+          // A failed measurement/projection aborts the whole transaction; the
           // savepoint keeps one re-check's failure from taking the batch's locks with it.
           await tx.query('SAVEPOINT queue_recheck')
           let cleared: readonly ClearedQueueItem[]

@@ -1,3 +1,4 @@
+import { createClassificationRunner } from '../../../src/operations/classification/index.js'
 import { SCOPE_LEVELS, type MismatchResponse, type ReviewQueueListResponse } from '@tajwal/contracts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { templateId } from '../../../db/seed/templates.js'
@@ -153,6 +154,30 @@ describe('roster-mismatch detector triggers — PD-546', () => {
 
     expect(await detectRosterMismatchesForPeriods(legalEntityId, [PERIOD], PERIOD_FINISHED_ON), 'moved numbers: a new finding').toBe(1)
     expect(contractsOf(await openItems())).toContain(world.p3.id)
+  })
+
+  it.each(['detector', 'recheck'])('refreshes the same roster mismatch after correction through %s; resolved evidence stays history', async (path) => {
+    await detectRosterMismatchesForPeriods(legalEntityId, [PERIOD], PERIOD_FINISHED_ON)
+    const [item] = await p3Items()
+    const original = item!.evidence as { actual_seconds: number; roster_seconds: number }
+    await shiftPayable(world.p3.id, -3600)
+    await createClassificationRunner().run({ scope: 'contract', ref: world.p3.id, period: PERIOD }, { actorId: 'gx-queue', actorRole: 'system', realm: 'staff', requestId: 'gx-queue-roster' })
+    if (path === 'detector') await detectRosterMismatchesForPeriods(legalEntityId, [PERIOD], PERIOD_FINISHED_ON)
+    else await recheckQueueItems({ kinds: ['roster_mismatch'], legalEntityId })
+    const [after] = await p3Items()
+    expect(after!.id).toBe(item!.id)
+    expect(after!.status).toBe('open')
+    expect(after!.evidence).toMatchObject({
+      actual_seconds: original.actual_seconds - 3600,
+      deviation_vs_roster: original.actual_seconds - 3600 - original.roster_seconds,
+    })
+    const { agent } = await app.asStaff()
+    expect((await agent.post(`/api/review-queue/${item!.id}/resolve`).send({ resolution_kind: 'acknowledged' })).status).toBe(201)
+    await shiftPayable(world.p3.id, -3600)
+    await createClassificationRunner().run({ scope: 'contract', ref: world.p3.id, period: PERIOD }, { actorId: 'gx-queue', actorRole: 'system', realm: 'staff', requestId: 'gx-queue-roster' })
+    if (path === 'detector') await detectRosterMismatchesForPeriods(legalEntityId, [PERIOD], PERIOD_FINISHED_ON)
+    else await recheckQueueItems({ kinds: ['roster_mismatch'], legalEntityId })
+    expect((await p3Items()).find((row) => row.id === item!.id)!.evidence).toEqual(after!.evidence)
   })
 
   it('the post-import hook runs the detector for the finished months its records fall in, off the request', async () => {

@@ -1,3 +1,4 @@
+import { readPayrollInputs } from '../../../src/money/payroll/run/inputs.js'
 import type { MeasuredQueueKind } from '@tajwal/contracts'
 import { beforeAll, describe, expect, it } from 'vitest'
 import {
@@ -16,7 +17,7 @@ import { loadPayrollReasonCodes } from '../../../db/seed/p5/reason-codes.js'
 import { seedReasonCode, seedUser } from '../../fixtures/p0/index.js'
 import { defaultLegalEntityId, seedPersonFixture } from '../../fixtures/p1/index.js'
 import type { RuleSpec } from '../../fixtures/p0/index.js'
-import { seedAttendanceRecordFixture, supersedeActiveSystemRuleSetFixture } from '../../fixtures/p3/index.js'
+import { seedAttendanceRecordFixture, seedReviewQueueItemFixture, supersedeActiveSystemRuleSetFixture } from '../../fixtures/p3/index.js'
 import {
   P5_PERIOD_MAY,
   seedAccountingPeriodFixture,
@@ -190,6 +191,25 @@ describe('payroll queue re-checks — a measured payroll item closes when its co
     expect(missingQueueRechecks().filter((kind) => PAYROLL_KINDS.includes(kind))).toEqual([])
   })
 
+  it('pricing reads classifier quantities even when queue evidence carries different seconds', async () => {
+    const { month, period } = await seedNegativeNetMonth()
+    const run = (await ownerPool().query('SELECT id FROM payroll_run WHERE accounting_period_id = $1 ORDER BY sequence DESC LIMIT 1', [period.id])).rows[0].id
+    const before = (await readPayrollInputs(run)).find((input) => input.contract.id === month.contract.id)!
+    const measured = (await ownerPool().query(`SELECT sum(actual_seconds)::int AS actual, sum(unauthorised_overtime_seconds)::int AS unauthorised
+      FROM day_classification WHERE employment_contract_id = $1 AND to_char(entry_date, 'YYYY-MM') = $2`, [month.contract.id, P5_PERIOD_MAY])).rows[0]
+    expect(before.rollup.actualSeconds).toBe(measured.actual)
+    expect(before.rollup.unauthorisedOvertimeSeconds).toBe(measured.unauthorised)
+    const record = (await ownerPool().query(`SELECT entry_date::text AS entry_date FROM attendance_record WHERE employment_contract_id = $1 ORDER BY entry_date LIMIT 1`, [month.contract.id])).rows[0]
+    await seedReviewQueueItemFixture({
+      kind: 'unauthorised_overtime', subjectRef: { employment_contract_id: month.contract.id, entry_date: record.entry_date },
+      evidence: { unauthorised_seconds: 999999, authorised_seconds: 888888 },
+      personId: month.person.id, departmentId: month.department.id, period: P5_PERIOD_MAY,
+    })
+    const after = (await readPayrollInputs(run)).find((input) => input.contract.id === month.contract.id)!
+    expect(after.rollup).toEqual(before.rollup)
+    expect(await personNet(await startRun(period.id), month.person.id)).toBe(await personNet(run, month.person.id))
+  })
+
   it('negative_net: stays open while the re-run net is negative; closes once a re-run prices it ≥ 0', async () => {
     const { month, period } = await seedNegativeNetMonth()
     const item = await soleItem('negative_net', `person_id = $2`, [month.person.id])
@@ -361,8 +381,15 @@ describe('payroll queue re-checks — a measured payroll item closes when its co
     expect(await recheckQueueItems({ kinds: ['negative_rest_gap'] })).toBe(0)
     expectOpen(await itemById(item.id), 'negative control — the current run still has the negative gap')
 
+    await supersedeNominalDayHours(5, 3)
+    await startRun(period.id)
+    const measuredGap = (await ownerPool().query(`SELECT re.unclamped_gap_seconds FROM rest_entitlement re
+      JOIN payslip p ON p.id = re.payslip_id JOIN payroll_run r ON r.id = p.payroll_run_id
+      WHERE p.employment_contract_id = $1 ORDER BY r.sequence DESC LIMIT 1`, [month.contract.id])).rows[0].unclamped_gap_seconds
+    expect((await ownerPool().query('SELECT evidence FROM review_queue_item WHERE id = $1', [item.id])).rows[0].evidence.unclamped_gap_seconds).toBe(Number(measuredGap))
+
     // The nominal day corrected to 8 h (248 h ≥ 208 h) and the month re-run.
-    await supersedeNominalDayHours(8, 3)
+    await supersedeNominalDayHours(8, 4)
     await startRun(period.id)
     // The item's own contract has no slip in the re-run (voided, dropped): not measured.
     await ownerPool().query(
@@ -378,7 +405,7 @@ describe('payroll queue re-checks — a measured payroll item closes when its co
     expect(await recheckQueueItems({ kinds: ['negative_rest_gap'] })).toBe(1)
     expectSystemClosed(await itemById(item.id), 'the re-run gap is not negative')
 
-    await supersedeNominalDayHours(6, 4)
+    await supersedeNominalDayHours(6, 5)
     await startRun(period.id)
     const all = await itemsOf('negative_rest_gap', `person_id = $2`, [month.person.id])
     expect(all, 'a recurrence raises a second item').toHaveLength(2)
@@ -560,6 +587,16 @@ describe('payroll queue re-checks — a measured payroll item closes when its co
 
       expect(await recheckQueueItems({ kinds: ['cross_statement_duplicate'] })).toBe(0)
       expectOpen(await itemById(item.id), 'negative control — the record is still paid twice')
+
+      const correction = await ownerPool().connect()
+      try {
+        await correction.query('BEGIN')
+        await correction.query(`SELECT set_config('tajwal.payable_recompute', 'on', true)`)
+        await correction.query('UPDATE attendance_record SET payable_seconds = payable_seconds - 3600 WHERE id = $1', [record.id])
+        await correction.query('COMMIT')
+      } finally { correction.release() }
+      expect(await recheckQueueItems({ kinds: ['cross_statement_duplicate'] })).toBe(0)
+      expect((await ownerPool().query('SELECT evidence FROM review_queue_item WHERE id = $1', [item.id])).rows[0].evidence.payable_seconds).toBe(7 * 3600)
 
       await ownerPool().query(`UPDATE payslip_line SET payable = false WHERE id = $1`, [slipA.lineIds[0]])
       expect(await recheckQueueItems({ kinds: ['cross_statement_duplicate'] })).toBe(1)
