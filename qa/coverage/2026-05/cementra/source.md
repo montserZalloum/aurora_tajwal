@@ -5,4 +5,4 @@
 - **Punches:** **SYNTHETIC** — no device export from the client (owner, 11 Oct 2026). Generate from the daily hours with `qa/coverage/tools/` and save under `punches/`, file name containing `SYNTHETIC`.
 - **Client / site / period:** to fill in from the workbook during the reference step.
 - **Notes:** Many 16-hour days (double shifts) — decide one long pair vs two pairs when generating punches, from how the site works.
-- **Status:** NOT STARTED.
+- **Status:** IN PROGRESS (run-01, 13 Oct 2026, branch `qa/coverage-2026-05-cementra`).
