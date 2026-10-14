@@ -1,0 +1,111 @@
+{
+  "case": "Delta 3: U-121 readiness after authorized T-7 fixture dispositions",
+  "database": "tajwal_qa_gx_a",
+  "actorAlias": "U-121",
+  "datesRead": 9,
+  "readyDates": 9,
+  "blockedDates": 0,
+  "nonPasses": 0,
+  "results": [
+    {
+      "date": "2026-07-01",
+      "status": "PASS",
+      "ready": true,
+      "signControlPresent": true,
+      "signDisabled": false,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "blockers": [],
+      "durationMs": 717
+    },
+    {
+      "date": "2026-07-10",
+      "status": "PASS",
+      "ready": true,
+      "signControlPresent": true,
+      "signDisabled": false,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "blockers": [],
+      "durationMs": 696
+    },
+    {
+      "date": "2026-07-12",
+      "status": "PASS",
+      "ready": true,
+      "signControlPresent": true,
+      "signDisabled": false,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "blockers": [],
+      "durationMs": 692
+    },
+    {
+      "date": "2026-07-15",
+      "status": "PASS",
+      "ready": true,
+      "signControlPresent": true,
+      "signDisabled": false,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "blockers": [],
+      "durationMs": 633,
+      "e25NoClockPolicyCheck": "no-manual-attendance-blocker"
+    },
+    {
+      "date": "2026-07-22",
+      "status": "PASS",
+      "ready": true,
+      "signControlPresent": true,
+      "signDisabled": false,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "blockers": [],
+      "durationMs": 706
+    },
+    {
+      "date": "2026-07-23",
+      "status": "PASS",
+      "ready": true,
+      "signControlPresent": true,
+      "signDisabled": false,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "blockers": [],
+      "durationMs": 686
+    },
+    {
+      "date": "2026-07-27",
+      "status": "PASS",
+      "ready": true,
+      "signControlPresent": true,
+      "signDisabled": false,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "blockers": [],
+      "durationMs": 685
+    },
+    {
+      "date": "2026-07-28",
+      "status": "PASS",
+      "ready": true,
+      "signControlPresent": true,
+      "signDisabled": false,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "blockers": [],
+      "durationMs": 699
+    },
+    {
+      "date": "2026-07-31",
+      "status": "PASS",
+      "ready": true,
+      "signControlPresent": true,
+      "signDisabled": false,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "blockers": [],
+      "durationMs": 677
+    }
+  ]
+}

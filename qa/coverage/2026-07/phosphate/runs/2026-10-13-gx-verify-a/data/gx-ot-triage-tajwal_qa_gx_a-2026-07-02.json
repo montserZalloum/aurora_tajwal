@@ -1,0 +1,59 @@
+{
+  "database": "tajwal_qa_gx_a",
+  "actor": "U-140",
+  "date": "2026-07-02",
+  "results": [
+    {
+      "itemKey": "786cd5baa06e",
+      "alias": "E37",
+      "date": "2026-07-02",
+      "status": "PASS",
+      "detailVerified": true,
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "decision": "accepted_unauthorised",
+      "httpStatus": 201
+    },
+    {
+      "itemKey": "bc40d773229b",
+      "alias": "E04",
+      "date": "2026-07-02",
+      "status": "PASS",
+      "detailVerified": true,
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "decision": "accepted_unauthorised",
+      "httpStatus": 201
+    },
+    {
+      "itemKey": "52a24e786ed7",
+      "alias": "E39",
+      "date": "2026-07-02",
+      "status": "PASS",
+      "detailVerified": true,
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "decision": "accepted_unauthorised",
+      "httpStatus": 201
+    },
+    {
+      "itemKey": "b05ec2525ace",
+      "alias": "E12",
+      "date": "2026-07-02",
+      "status": "PASS",
+      "detailVerified": true,
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "decision": "accepted_unauthorised",
+      "httpStatus": 201
+    }
+  ]
+}

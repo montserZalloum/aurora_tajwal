@@ -1,0 +1,66 @@
+{
+  "case": "G-03 PD-654 returned out-of-roster cell, HR holder without T-2",
+  "database": "tajwal_qa_gx_a_g03_no_t2",
+  "date": "2026-07-06",
+  "alias": "E18",
+  "setup": "DERIVED one-minute typed-segment addition in a separate clone. U-133 has only the active HR role and no T-2 permission; source device evidence and main-lane data were unchanged.",
+  "actors": {
+    "preparer": "U-121",
+    "hrHolder": "U-133",
+    "returningApprover": "U-112"
+  },
+  "steps": [
+    {
+      "step": "A-21 workflow return reason available to owning HR actor",
+      "status": "PASS"
+    },
+    {
+      "step": "A-21 attendance correction reason available to owning HR actor",
+      "status": "PASS"
+    },
+    {
+      "step": "T-2 real out-of-roster day ready to sign",
+      "status": "PASS",
+      "signEnabled": true
+    },
+    {
+      "step": "U-121 signed and sent to HR",
+      "status": "PASS",
+      "httpStatus": 200,
+      "signDurationMs": 1152
+    },
+    {
+      "step": "U-133 approved from HR station to department head",
+      "status": "PASS",
+      "httpStatus": 200
+    },
+    {
+      "step": "U-112 returned sheet to HR holder",
+      "status": "PASS",
+      "httpStatus": 200,
+      "returnsToHr": true
+    },
+    {
+      "step": "First T-16 input overlapped the source device interval",
+      "status": "HARNESS_INPUT_CORRECTION",
+      "httpStatus": 409,
+      "payloadCode": "DeviceSegmentExists",
+      "detail": "The unchanged device interval was not a valid correction target; no attendance edit persisted."
+    },
+    {
+      "step": "U-133 added non-overlapping typed segment through T-16",
+      "status": "PASS",
+      "httpStatus": 200,
+      "segment": { "in_at": "18:00", "out_at": "18:01" },
+      "deviceIntervalPreserved": true
+    },
+    {
+      "step": "U-133 resubmitted through T-16",
+      "status": "PASS",
+      "httpStatus": 200
+    }
+  ],
+  "t2PermissionEvidence": "sql/g03-no-t2-role-readback.txt: U-133 HR role is current and has_t2_permission=false.",
+  "stateReadback": "sql/g03-no-t2-state-after-success.txt",
+  "overall": "PASS_DERIVED_T16_ROUTE"
+}

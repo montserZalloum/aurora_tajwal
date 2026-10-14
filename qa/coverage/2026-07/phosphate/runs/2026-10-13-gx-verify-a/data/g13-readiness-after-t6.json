@@ -1,0 +1,13 @@
+{
+  "case": "G-13 PD-708 post-replacement readiness",
+  "actor": "U-121",
+  "date": "2026-07-09",
+  "ready": false,
+  "blockers": {
+    "unauthorised_overtime": 1
+  },
+  "aliases": [
+    "E04"
+  ],
+  "provenance": "DERIVED G13 workflow fixture; not authoritative source correction. Main source restored from imported snapshot."
+}

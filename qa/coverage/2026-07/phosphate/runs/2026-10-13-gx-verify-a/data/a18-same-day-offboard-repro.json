@@ -1,0 +1,25 @@
+{
+  "case": "A-18 immediate offboard after same-day invite",
+  "database": "tajwal_qa_gx_a",
+  "actorAlias": "U-140",
+  "subjectAlias": "U-171h",
+  "steps": [
+    { "action": "A-18 invite through UI", "status": "PASS", "httpStatus": 201 },
+    { "action": "A-13 accept invitation through UI with separate temporary QA password", "status": "PASS", "httpStatus": 201 },
+    { "action": "A-18 search exact login, enter reason, confirm offboard", "status": "FAIL", "class": "product", "httpStatus": 500 }
+  ],
+  "readOnlyAfterFailure": {
+    "accountMatches": 1,
+    "activeAccounts": 1,
+    "offboardedRows": 0,
+    "scopeRows": 1,
+    "scopeStartsOnRunDate": 1,
+    "invalidStoredRanges": 0,
+    "constraint": "valid_to IS NULL OR valid_from < valid_to",
+    "evidence": "scripts/a18-helper-postfailure-readback.sql"
+  },
+  "serverError": "new row for relation data_scope violates check constraint data_scope_valid_range",
+  "sourceStack": "PgExternalUserService.offboard (external.service.ts:697)",
+  "interpretation": "The offboard transaction attempted to set the same-day client scope valid_to to its valid_from. PostgreSQL rejected the zero-length half-open range and the transaction left the account active. The UI action selected one exact row and sent the offboard request; this is a product response, not a selector failure.",
+  "sourcePunchesChanged": false
+}

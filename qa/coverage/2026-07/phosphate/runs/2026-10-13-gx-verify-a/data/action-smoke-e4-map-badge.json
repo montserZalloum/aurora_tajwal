@@ -1,0 +1,13 @@
+{
+  "buildCommit": "f7dabc26b4c7860ca0a20f4c4672b0cca003660f",
+  "database": "tajwal_qa_gx_a_smoke_e4",
+  "actorRole": "HR",
+  "token": "e4-map-badge",
+  "status": "PASS",
+  "result": {
+    "alias": "E04",
+    "status": 201,
+    "scope": "site",
+    "reprocessReported": true
+  }
+}

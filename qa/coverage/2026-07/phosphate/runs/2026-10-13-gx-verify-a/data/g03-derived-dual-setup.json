@@ -1,0 +1,37 @@
+{
+  "database": "tajwal_qa_gx_a_g03_dual",
+  "actor": "U-152",
+  "setup": "DERIVED: A-14 middle-station role order changed in this disposable clone to place HR before the internal department-head reviewer, allowing an internal return to HR without using the unauthenticated client station. Main chain is unchanged.",
+  "chainRoleUpdates": [
+    200,
+    200,
+    200
+  ],
+  "chainRoleOrder": {
+    "stationOrder": [
+      "preparer",
+      "hr",
+      "department_head",
+      "client_representative"
+    ]
+  },
+  "U133AdditiveAuthorization": {
+    "roleGrantStatus": 200,
+    "departmentScopeGrantStatus": 200,
+    "roleGrantRowCount": 2,
+    "scopeGrantRowCount": 3,
+    "roleNames": [
+      "الموارد البشرية",
+      "مدير المشروع"
+    ],
+    "scopeKinds": [
+      "قسم",
+      "كيان قانوني",
+      "موقع"
+    ]
+  },
+  "effectiveChain": {
+    "versionCount": 1,
+    "selected": true
+  }
+}

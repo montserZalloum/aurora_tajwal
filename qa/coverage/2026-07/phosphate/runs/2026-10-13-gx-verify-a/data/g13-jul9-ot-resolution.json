@@ -1,0 +1,20 @@
+{
+  "case": "G-13 T-7 prerequisite triage",
+  "actor": "U-140",
+  "results": [
+    {
+      "alias": "E04",
+      "date": "2026-07-09",
+      "decision": "accepted_unauthorised",
+      "policy": "required/no_authorisation",
+      "httpStatus": 201
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-09",
+      "decision": "accepted_unauthorised",
+      "policy": "required/no_authorisation",
+      "httpStatus": 201
+    }
+  ]
+}

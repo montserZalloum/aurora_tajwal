@@ -1100,6 +1100,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
             <Field label="بحث برقم وظيفي أو اسم" hint="الاسم يساعد في البحث لكنه ليس مفتاحاً — تحقّق من الرقم الوظيفي قبل الإسناد (INV-8)">
               <Input
+                data-testid={TESTIDS.e4.mapPersonSearch}
                 value={pickerQuery}
                 aria-label="بحث برقم وظيفي أو اسم"
                 placeholder="اكتب الرقم الوظيفي أو الاسم ثم Enter"
@@ -1119,6 +1120,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 {candidates.map((p) => (
                   <label
                     key={p.id}
+                    data-testid={TESTIDS.e4.mapCandidateRow}
+                    data-row-key={p.master_job_number ?? p.id}
                     className={cn(
                       'flex items-center gap-2 border rounded p-2 cursor-pointer transition',
                       candidateId === p.id ? 'border-blue-400 bg-blue-50' : 'border-slate-200 hover:bg-slate-50',
@@ -1126,6 +1129,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     onClick={() => setCandidateId(p.id)}
                   >
                     <input
+                      data-testid={TESTIDS.e4.mapCandidateRadio}
                       type="radio"
                       name="e4-candidate"
                       checked={candidateId === p.id}
@@ -1135,7 +1139,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     <div className="min-w-0">
                       <div className="font-bold text-slate-800 flex items-center gap-1.5">
                         <span>{p.name_ar}</span>
-                        <Code className="text-slate-500 font-normal">{p.master_job_number ?? '—'}</Code>
+                        <span data-testid={TESTIDS.e4.mapCandidateJobNumber}>
+                          <Code className="text-slate-500 font-normal">{p.master_job_number ?? '—'}</Code>
+                        </span>
                       </div>
                       <div className="text-[10px] text-slate-500 flex flex-wrap gap-1">
                         {p.sites.map((id) => <span key={id}>{siteNames.get(id) ?? id}</span>)}

@@ -1,0 +1,43 @@
+{
+  "case": "gx-a2 T-7 discarded route capability preflight",
+  "database": "tajwal_qa_gx_a",
+  "readOnly": true,
+  "t7ActorAlias": "U-140",
+  "target": {
+    "date": "2026-07-01",
+    "alias": "E04",
+    "direction": "OUT",
+    "kind": "orphan_out",
+    "eventKeyHash": "fbf576c5cdf05b25fb9aaf367c42443d",
+    "queueKeyHash": "9c78313185439ef51c547d4c6be5b04d"
+  },
+  "mutationSubmitted": false,
+  "t7": {
+    "status": "PASS",
+    "targetMatchedExactly": true,
+    "discardedAdmissible": true,
+    "discardedControlVisible": true,
+    "resolutionRefField": null,
+    "resolutionRefFieldSource": "Owning T-7 detail action response item.resolution_ref_field.discarded",
+    "reasonControlAvailableByCurrentUiContract": false,
+    "reasonControlEvidence": "The detail response names no resolution reference for discarded; current T-7 branch renders its form only when the reference field is truthy (T07ReviewQueues.tsx).",
+    "reason": "The owning T-7 UI supports discarded but offers no reference/reason input for that choice; the exact fixture wording cannot be persisted through the existing action."
+  },
+  "t2": {
+    "actorAlias": "U-121",
+    "date": "2026-07-01",
+    "status": "PASS",
+    "ready": false,
+    "signControlPresent": true,
+    "signDisabled": true,
+    "blockerCount": 3,
+    "blockerKinds": {
+      "orphan_out": 3
+    },
+    "blockerAliases": [
+      "E04",
+      "E37",
+      "E39"
+    ]
+  }
+}

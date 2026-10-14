@@ -1,0 +1,10 @@
+{
+  "mainDatabase": "tajwal_qa_gx_a",
+  "comparisonDatabase": "tajwal_qa_gx_a_snap_imported",
+  "punchRows": 347,
+  "punchTimesMatchImported": true,
+  "pairRows": 164,
+  "pairTimesMatchImported": true,
+  "method": "read-only aggregate MD5 over ordered event IDs/timestamps and pair IDs/in/out/duration; digests not retained",
+  "parentReverified": "2026-10-13 after client approvals; read-only comparison PASS"
+}

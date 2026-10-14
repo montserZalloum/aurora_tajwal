@@ -1,0 +1,425 @@
+{
+  "case": "July source-ready daily-sheet approval",
+  "database": "tajwal_qa_gx_a",
+  "actorAliases": {
+    "preparer": "U-121",
+    "departmentHead": "U-112",
+    "hr": "U-133",
+    "clientRepresentative": "U-171h",
+    "chainOwner": "U-140"
+  },
+  "sourceReadyDateCount": 21,
+  "sourceBlockedDateCount": 10,
+  "readyDatesFullyApproved": 0,
+  "dates": [
+    {
+      "date": "2026-07-01",
+      "readiness": "BLOCKED_SOURCE_INPUT",
+      "blockers": [
+        {
+          "kind": "orphan_out",
+          "alias": "E04",
+          "day": "2026-07-01"
+        },
+        {
+          "kind": "orphan_out",
+          "alias": "E37",
+          "day": "2026-07-01"
+        },
+        {
+          "kind": "orphan_out",
+          "alias": "E39",
+          "day": "2026-07-01"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-02",
+      "readiness": "READY",
+      "blockers": [],
+      "materialise": {
+        "status": "NON_PASS",
+        "httpStatus": null,
+        "class": "harness"
+      }
+    },
+    {
+      "date": "2026-07-03",
+      "readiness": "READY",
+      "blockers": [],
+      "materialise": {
+        "status": "NON_PASS",
+        "httpStatus": null,
+        "class": "harness"
+      }
+    },
+    {
+      "date": "2026-07-04",
+      "readiness": "READY",
+      "blockers": [],
+      "materialise": {
+        "status": "NON_PASS",
+        "httpStatus": null,
+        "class": "harness"
+      }
+    },
+    {
+      "date": "2026-07-05",
+      "readiness": "READY",
+      "blockers": [],
+      "materialise": {
+        "status": "NON_PASS",
+        "httpStatus": null,
+        "class": "harness"
+      }
+    },
+    {
+      "date": "2026-07-06",
+      "readiness": "READY",
+      "blockers": [],
+      "materialise": {
+        "status": "NON_PASS",
+        "httpStatus": null,
+        "class": "harness"
+      }
+    },
+    {
+      "date": "2026-07-07",
+      "readiness": "READY",
+      "blockers": [],
+      "materialise": {
+        "status": "NON_PASS",
+        "httpStatus": null,
+        "class": "harness"
+      }
+    },
+    {
+      "date": "2026-07-08",
+      "readiness": "READY",
+      "blockers": [],
+      "materialise": {
+        "status": "NON_PASS",
+        "httpStatus": null,
+        "class": "harness"
+      }
+    },
+    {
+      "date": "2026-07-09",
+      "readiness": "READY",
+      "blockers": [],
+      "materialise": {
+        "status": "NON_PASS",
+        "httpStatus": null,
+        "class": "harness"
+      }
+    },
+    {
+      "date": "2026-07-10",
+      "readiness": "BLOCKED_SOURCE_INPUT",
+      "blockers": [
+        {
+          "kind": "unpaired_punch",
+          "alias": "E20",
+          "day": "2026-07-10"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-11",
+      "readiness": "READY",
+      "blockers": [],
+      "materialise": {
+        "status": "NON_PASS",
+        "httpStatus": null,
+        "class": "harness"
+      }
+    },
+    {
+      "date": "2026-07-12",
+      "readiness": "BLOCKED_SOURCE_INPUT",
+      "blockers": [
+        {
+          "kind": "unpaired_punch",
+          "alias": "E20",
+          "day": "2026-07-12"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-13",
+      "readiness": "READY",
+      "blockers": [],
+      "materialise": {
+        "status": "NON_PASS",
+        "httpStatus": null,
+        "class": "harness"
+      }
+    },
+    {
+      "date": "2026-07-14",
+      "readiness": "READY",
+      "blockers": [],
+      "materialise": {
+        "status": "NON_PASS",
+        "httpStatus": null,
+        "class": "harness"
+      }
+    },
+    {
+      "date": "2026-07-15",
+      "readiness": "BLOCKED_SOURCE_INPUT",
+      "blockers": [
+        {
+          "kind": "manual_attendance_missing",
+          "alias": "E25",
+          "day": "2026-07-15"
+        },
+        {
+          "kind": "orphan_out",
+          "alias": "E25",
+          "day": "2026-07-15"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-16",
+      "readiness": "READY",
+      "blockers": [],
+      "materialise": {
+        "status": "NON_PASS",
+        "httpStatus": null,
+        "class": "harness"
+      }
+    },
+    {
+      "date": "2026-07-17",
+      "readiness": "READY",
+      "blockers": [],
+      "materialise": {
+        "status": "NON_PASS",
+        "httpStatus": null,
+        "class": "harness"
+      }
+    },
+    {
+      "date": "2026-07-18",
+      "readiness": "READY",
+      "blockers": [],
+      "materialise": {
+        "status": "NON_PASS",
+        "httpStatus": null,
+        "class": "harness"
+      }
+    },
+    {
+      "date": "2026-07-19",
+      "readiness": "READY",
+      "blockers": [],
+      "materialise": {
+        "status": "NON_PASS",
+        "httpStatus": null,
+        "class": "harness"
+      }
+    },
+    {
+      "date": "2026-07-20",
+      "readiness": "READY",
+      "blockers": [],
+      "materialise": {
+        "status": "NON_PASS",
+        "httpStatus": null,
+        "class": "harness"
+      }
+    },
+    {
+      "date": "2026-07-21",
+      "readiness": "READY",
+      "blockers": [],
+      "materialise": {
+        "status": "NON_PASS",
+        "httpStatus": null,
+        "class": "harness"
+      }
+    },
+    {
+      "date": "2026-07-22",
+      "readiness": "BLOCKED_SOURCE_INPUT",
+      "blockers": [
+        {
+          "kind": "over_24h_person_day",
+          "alias": "E04",
+          "day": "2026-07-22"
+        },
+        {
+          "kind": "manual_attendance_missing",
+          "alias": "E05",
+          "day": "2026-07-22"
+        },
+        {
+          "kind": "unpaired_punch",
+          "alias": "E05",
+          "day": "2026-07-22"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-23",
+      "readiness": "BLOCKED_SOURCE_INPUT",
+      "blockers": [
+        {
+          "kind": "unpaired_punch",
+          "alias": "E20",
+          "day": "2026-07-23"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-24",
+      "readiness": "READY",
+      "blockers": [],
+      "materialise": {
+        "status": "NON_PASS",
+        "httpStatus": null,
+        "class": "harness"
+      }
+    },
+    {
+      "date": "2026-07-25",
+      "readiness": "READY",
+      "blockers": [],
+      "materialise": {
+        "status": "NON_PASS",
+        "httpStatus": null,
+        "class": "harness"
+      }
+    },
+    {
+      "date": "2026-07-26",
+      "readiness": "READY",
+      "blockers": [],
+      "materialise": {
+        "status": "NON_PASS",
+        "httpStatus": null,
+        "class": "harness"
+      }
+    },
+    {
+      "date": "2026-07-27",
+      "readiness": "BLOCKED_SOURCE_INPUT",
+      "blockers": [
+        {
+          "kind": "manual_attendance_missing",
+          "alias": "E25",
+          "day": "2026-07-27"
+        },
+        {
+          "kind": "unpaired_punch",
+          "alias": "E25",
+          "day": "2026-07-27"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-28",
+      "readiness": "BLOCKED_SOURCE_INPUT",
+      "blockers": [
+        {
+          "kind": "orphan_out",
+          "alias": "E04",
+          "day": "2026-07-28"
+        },
+        {
+          "kind": "over_24h_person_day",
+          "alias": "E04",
+          "day": "2026-07-28"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-29",
+      "readiness": "READY",
+      "blockers": [],
+      "materialise": {
+        "status": "NON_PASS",
+        "httpStatus": null,
+        "class": "harness"
+      }
+    },
+    {
+      "date": "2026-07-30",
+      "readiness": "BLOCKED_SOURCE_INPUT",
+      "blockers": [
+        {
+          "kind": "over_24h_person_day",
+          "alias": "E04",
+          "day": "2026-07-30"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-31",
+      "readiness": "BLOCKED_SOURCE_INPUT",
+      "blockers": [
+        {
+          "kind": "unpaired_punch",
+          "alias": "E04",
+          "day": "2026-07-31"
+        },
+        {
+          "kind": "manual_attendance_missing",
+          "alias": "E25",
+          "day": "2026-07-31"
+        },
+        {
+          "kind": "unpaired_punch",
+          "alias": "E25",
+          "day": "2026-07-31"
+        },
+        {
+          "kind": "manual_attendance_missing",
+          "alias": "E37",
+          "day": "2026-07-31"
+        },
+        {
+          "kind": "unpaired_punch",
+          "alias": "E37",
+          "day": "2026-07-31"
+        },
+        {
+          "kind": "manual_attendance_missing",
+          "alias": "E39",
+          "day": "2026-07-31"
+        },
+        {
+          "kind": "unpaired_punch",
+          "alias": "E39",
+          "day": "2026-07-31"
+        }
+      ]
+    }
+  ],
+  "helper": {
+    "actorAlias": "U-171h",
+    "invited": true,
+    "accepted": true,
+    "offboarded": false,
+    "inviteHttpStatus": 201,
+    "acceptHttpStatus": 201,
+    "login": "PASS",
+    "offboardFailure": {
+      "class": "product",
+      "kind": "API_NON_2XX",
+      "httpStatus": 500
+    }
+  },
+  "summary": {
+    "datesRead": 31,
+    "sourceReadyDates": 21,
+    "sourceBlockedDates": 10,
+    "signAttempts": 0,
+    "successfulSigns": 0,
+    "fullyApprovedDates": 0,
+    "helperRetired": false
+  },
+  "reviewedClassification": "harness: runner expected HTTP status from materialiseDailySheetFromT2, which returns UI state; zero sign attempts and no source writes."
+}

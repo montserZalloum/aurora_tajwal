@@ -1,0 +1,1696 @@
+{
+    "events": [
+        {
+            "alias": "E04",
+            "direction": "check_out",
+            "localDate": "2026-07-01",
+            "localTime": "07:26:00",
+            "queueRefs": [
+                {
+                    "kind": "orphan_out",
+                    "status": "open",
+                    "resolution": null,
+                    "queueKeyHash": "9c78313185439ef51c547d4c6be5b04d"
+                }
+            ],
+            "pairOwners": [
+            ],
+            "eventKeyHash": "fbf576c5cdf05b25fb9aaf367c42443d",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-01",
+            "sourceRowNoInImportedBatch": 66
+        },
+        {
+            "alias": "E04",
+            "direction": "check_in",
+            "localDate": "2026-07-01",
+            "localTime": "14:38:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-01 14:38:00",
+                    "outLocal": "2026-07-02 12:09:00",
+                    "entryDate": "2026-07-01",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "c3c5a65f87d4d66d40c5dac07df7f865",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "f3ff285d8b5daf25e786a6e3dac696d1",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-01",
+            "sourceRowNoInImportedBatch": 65
+        },
+        {
+            "alias": "E37",
+            "direction": "check_out",
+            "localDate": "2026-07-01",
+            "localTime": "06:00:00",
+            "queueRefs": [
+                {
+                    "kind": "orphan_out",
+                    "status": "open",
+                    "resolution": null,
+                    "queueKeyHash": "1067576d25391f61b5792f83f2fa06dc"
+                }
+            ],
+            "pairOwners": [
+            ],
+            "eventKeyHash": "6c03ed38f40c0a16cc4d7873a8e56756",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-01",
+            "sourceRowNoInImportedBatch": 128
+        },
+        {
+            "alias": "E37",
+            "direction": "check_in",
+            "localDate": "2026-07-01",
+            "localTime": "17:46:00",
+            "queueRefs": [
+                {
+                    "kind": "unpaired_punch",
+                    "status": "resolved",
+                    "resolution": "paired",
+                    "queueKeyHash": "7acab45e8449d0bebd315f4bb072f73c"
+                }
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "roster_window",
+                    "inLocal": "2026-07-01 17:46:00",
+                    "outLocal": "2026-07-02 06:01:00",
+                    "entryDate": "2026-07-01",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "c78c0304b2698263d421183ccf42727e",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "5b7055b7eee7f2d67007885da71ee183",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-01",
+            "sourceRowNoInImportedBatch": 127
+        },
+        {
+            "alias": "E39",
+            "direction": "check_out",
+            "localDate": "2026-07-01",
+            "localTime": "06:09:00",
+            "queueRefs": [
+                {
+                    "kind": "orphan_out",
+                    "status": "open",
+                    "resolution": null,
+                    "queueKeyHash": "68fcf9c474c1337495f4d0c79d3c9f93"
+                }
+            ],
+            "pairOwners": [
+            ],
+            "eventKeyHash": "e178db250e50000b4f95655d0428b805",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-01",
+            "sourceRowNoInImportedBatch": 244
+        },
+        {
+            "alias": "E39",
+            "direction": "check_in",
+            "localDate": "2026-07-01",
+            "localTime": "19:02:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-01 19:02:00",
+                    "outLocal": "2026-07-02 06:09:00",
+                    "entryDate": "2026-07-01",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "1840bce438a3cb5c15489b954180633e",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "4ec51ea8512673efe719f8a268159b0f",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-01",
+            "sourceRowNoInImportedBatch": 243
+        },
+        {
+            "alias": "E04",
+            "direction": "check_out",
+            "localDate": "2026-07-02",
+            "localTime": "12:09:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-01 14:38:00",
+                    "outLocal": "2026-07-02 12:09:00",
+                    "entryDate": "2026-07-01",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "c3c5a65f87d4d66d40c5dac07df7f865",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "3faca10f4ed28aa89a42f44e51c80409",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-01",
+            "sourceRowNoInImportedBatch": 64
+        },
+        {
+            "alias": "E04",
+            "direction": "check_in",
+            "localDate": "2026-07-02",
+            "localTime": "15:18:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-02 15:18:00",
+                    "outLocal": "2026-07-03 13:36:00",
+                    "entryDate": "2026-07-02",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "fcaa7f148a473962893ba704ce357cb6",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "dcc681b4275a385fa57e8fe5683f4b29",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-02",
+            "sourceRowNoInImportedBatch": 63
+        },
+        {
+            "alias": "E37",
+            "direction": "check_in",
+            "localDate": "2026-07-02",
+            "localTime": "06:00:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+            ],
+            "eventKeyHash": "6104a9465921cc51a3ee89e883b0f945",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-02",
+            "sourceRowNoInImportedBatch": 126
+        },
+        {
+            "alias": "E37",
+            "direction": "check_out",
+            "localDate": "2026-07-02",
+            "localTime": "06:01:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "roster_window",
+                    "inLocal": "2026-07-01 17:46:00",
+                    "outLocal": "2026-07-02 06:01:00",
+                    "entryDate": "2026-07-01",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "c78c0304b2698263d421183ccf42727e",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "358d8d8cdbe7ccb238d26f538d910af1",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-01",
+            "sourceRowNoInImportedBatch": 125
+        },
+        {
+            "alias": "E37",
+            "direction": "check_in",
+            "localDate": "2026-07-02",
+            "localTime": "17:43:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-02 17:43:00",
+                    "outLocal": "2026-07-03 06:00:00",
+                    "entryDate": "2026-07-02",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "f717b0c18765c5f662946dff3acfe52b",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "63d346a851128d604c1c04a234585e5e",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-02",
+            "sourceRowNoInImportedBatch": 124
+        },
+        {
+            "alias": "E39",
+            "direction": "check_out",
+            "localDate": "2026-07-02",
+            "localTime": "06:09:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-01 19:02:00",
+                    "outLocal": "2026-07-02 06:09:00",
+                    "entryDate": "2026-07-01",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "1840bce438a3cb5c15489b954180633e",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "b317ccab613d96a6df3a4df95b0695dc",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-01",
+            "sourceRowNoInImportedBatch": 242
+        },
+        {
+            "alias": "E39",
+            "direction": "check_in",
+            "localDate": "2026-07-02",
+            "localTime": "17:55:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-02 17:55:00",
+                    "outLocal": "2026-07-03 12:24:00",
+                    "entryDate": "2026-07-02",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "0863c2349204c2d674cd91df838afe66",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "5e39c3ee93cf39eb20a67b038c8e55bb",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-02",
+            "sourceRowNoInImportedBatch": 241
+        },
+        {
+            "alias": "E20",
+            "direction": "check_in",
+            "localDate": "2026-07-09",
+            "localTime": "06:05:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-09 06:05:00",
+                    "outLocal": "2026-07-09 17:59:00",
+                    "entryDate": "2026-07-09",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "8d599a71286ceaf9e8b134ae34c9c7dc",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "86f12cf967f06e0905e377a132f23e56",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-09",
+            "sourceRowNoInImportedBatch": 183
+        },
+        {
+            "alias": "E20",
+            "direction": "check_out",
+            "localDate": "2026-07-09",
+            "localTime": "17:59:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-09 06:05:00",
+                    "outLocal": "2026-07-09 17:59:00",
+                    "entryDate": "2026-07-09",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "8d599a71286ceaf9e8b134ae34c9c7dc",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "629ebb8ad75bab3fb7892278fa7e6b4e",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-09",
+            "sourceRowNoInImportedBatch": 181
+        },
+        {
+            "alias": "E20",
+            "direction": "check_in",
+            "localDate": "2026-07-10",
+            "localTime": "05:54:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-10 05:54:00",
+                    "outLocal": "2026-07-10 17:56:00",
+                    "entryDate": "2026-07-10",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "6f76401f67866b5e38d0457709a0dbf6",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "c1852ea5aa8f733b43a21029651eb2c3",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-10",
+            "sourceRowNoInImportedBatch": 180
+        },
+        {
+            "alias": "E20",
+            "direction": "check_in",
+            "localDate": "2026-07-10",
+            "localTime": "06:02:00",
+            "queueRefs": [
+                {
+                    "kind": "unpaired_punch",
+                    "status": "open",
+                    "resolution": null,
+                    "queueKeyHash": "80d6e989264d5a4d68f08446364c082c"
+                }
+            ],
+            "pairOwners": [
+            ],
+            "eventKeyHash": "21e5044d10090301305bf2f13b3c1120",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-10",
+            "sourceRowNoInImportedBatch": 179
+        },
+        {
+            "alias": "E20",
+            "direction": "check_out",
+            "localDate": "2026-07-10",
+            "localTime": "17:56:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-10 05:54:00",
+                    "outLocal": "2026-07-10 17:56:00",
+                    "entryDate": "2026-07-10",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "6f76401f67866b5e38d0457709a0dbf6",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "6992abdc464f7e0ad9646295617bb7b7",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-10",
+            "sourceRowNoInImportedBatch": 178
+        },
+        {
+            "alias": "E20",
+            "direction": "check_in",
+            "localDate": "2026-07-11",
+            "localTime": "05:50:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-11 05:50:00",
+                    "outLocal": "2026-07-11 17:51:00",
+                    "entryDate": "2026-07-11",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "80564b0a6382159f5d015263ba27ffeb",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "4e1c0794bf9cb4ab2fe353a4c4175240",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-11",
+            "sourceRowNoInImportedBatch": 177
+        },
+        {
+            "alias": "E20",
+            "direction": "check_out",
+            "localDate": "2026-07-11",
+            "localTime": "17:51:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-11 05:50:00",
+                    "outLocal": "2026-07-11 17:51:00",
+                    "entryDate": "2026-07-11",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "80564b0a6382159f5d015263ba27ffeb",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "5be9580bf87f3873167d97cfe09d0806",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-11",
+            "sourceRowNoInImportedBatch": 176
+        },
+        {
+            "alias": "E20",
+            "direction": "check_in",
+            "localDate": "2026-07-12",
+            "localTime": "05:35:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-12 05:35:00",
+                    "outLocal": "2026-07-12 08:13:00",
+                    "entryDate": "2026-07-12",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "9933afa341012d9b44c82f893ed8761b",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "2b3231412f730af154fa70986ab5ac43",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-12",
+            "sourceRowNoInImportedBatch": 175
+        },
+        {
+            "alias": "E20",
+            "direction": "check_in",
+            "localDate": "2026-07-12",
+            "localTime": "05:40:00",
+            "queueRefs": [
+                {
+                    "kind": "unpaired_punch",
+                    "status": "open",
+                    "resolution": null,
+                    "queueKeyHash": "451d8b07f6a646f1ea45eed6e2c70fac"
+                }
+            ],
+            "pairOwners": [
+            ],
+            "eventKeyHash": "7c57c59d1ad099afc79a56d011de25e1",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-12",
+            "sourceRowNoInImportedBatch": 174
+        },
+        {
+            "alias": "E20",
+            "direction": "check_out",
+            "localDate": "2026-07-12",
+            "localTime": "08:13:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-12 05:35:00",
+                    "outLocal": "2026-07-12 08:13:00",
+                    "entryDate": "2026-07-12",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "9933afa341012d9b44c82f893ed8761b",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "f6f49bf8cfdb29ef2e7061102858c962",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-12",
+            "sourceRowNoInImportedBatch": 173
+        },
+        {
+            "alias": "E25",
+            "direction": "check_in",
+            "localDate": "2026-07-14",
+            "localTime": "05:45:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-14 05:45:00",
+                    "outLocal": "2026-07-14 18:53:00",
+                    "entryDate": "2026-07-14",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "17e82134d57d763f3c2ff2608576dad8",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "7dd525b8708ae9ebaac615ff6f114438",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-14",
+            "sourceRowNoInImportedBatch": 210
+        },
+        {
+            "alias": "E25",
+            "direction": "check_out",
+            "localDate": "2026-07-14",
+            "localTime": "18:53:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-14 05:45:00",
+                    "outLocal": "2026-07-14 18:53:00",
+                    "entryDate": "2026-07-14",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "17e82134d57d763f3c2ff2608576dad8",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "f9facacc19a74cdc3b728a982e0d220c",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-14",
+            "sourceRowNoInImportedBatch": 209
+        },
+        {
+            "alias": "E25",
+            "direction": "check_out",
+            "localDate": "2026-07-15",
+            "localTime": "18:11:00",
+            "queueRefs": [
+                {
+                    "kind": "orphan_out",
+                    "status": "open",
+                    "resolution": null,
+                    "queueKeyHash": "cd2cfb938b6a1098c9a2e46b65c5019b"
+                }
+            ],
+            "pairOwners": [
+            ],
+            "eventKeyHash": "d884fe289115a9c3185b9605448297f1",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-15",
+            "sourceRowNoInImportedBatch": 208
+        },
+        {
+            "alias": "E25",
+            "direction": "check_in",
+            "localDate": "2026-07-16",
+            "localTime": "05:51:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-16 05:51:00",
+                    "outLocal": "2026-07-16 18:12:00",
+                    "entryDate": "2026-07-16",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "9f02a842a6dacda891f8efa72e60fb22",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "0f9b909b269af19f7ab651543c5523fe",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-16",
+            "sourceRowNoInImportedBatch": 207
+        },
+        {
+            "alias": "E25",
+            "direction": "check_out",
+            "localDate": "2026-07-16",
+            "localTime": "18:12:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-16 05:51:00",
+                    "outLocal": "2026-07-16 18:12:00",
+                    "entryDate": "2026-07-16",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "9f02a842a6dacda891f8efa72e60fb22",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "b5a01f99f0eaa7b5c8d66fd99d366574",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-16",
+            "sourceRowNoInImportedBatch": 206
+        },
+        {
+            "alias": "E05",
+            "direction": "check_in",
+            "localDate": "2026-07-21",
+            "localTime": "06:06:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-21 06:06:00",
+                    "outLocal": "2026-07-21 19:54:00",
+                    "entryDate": "2026-07-21",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "b247c6a8d18946bea86ecef7b05ec355",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "41728544700501e0917277ff5e19af6c",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-21",
+            "sourceRowNoInImportedBatch": 19
+        },
+        {
+            "alias": "E05",
+            "direction": "check_out",
+            "localDate": "2026-07-21",
+            "localTime": "19:54:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-21 06:06:00",
+                    "outLocal": "2026-07-21 19:54:00",
+                    "entryDate": "2026-07-21",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "b247c6a8d18946bea86ecef7b05ec355",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "78999dffbde99c25dd30bf5cc45c1a49",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-21",
+            "sourceRowNoInImportedBatch": 18
+        },
+        {
+            "alias": "E05",
+            "direction": "check_in",
+            "localDate": "2026-07-22",
+            "localTime": "05:44:00",
+            "queueRefs": [
+                {
+                    "kind": "unpaired_punch",
+                    "status": "open",
+                    "resolution": null,
+                    "queueKeyHash": "36d1ac069605d35f08108e44f02dedfe"
+                }
+            ],
+            "pairOwners": [
+            ],
+            "eventKeyHash": "3a7a21271c62e72815ed77990eaa960a",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-22",
+            "sourceRowNoInImportedBatch": 17
+        },
+        {
+            "alias": "E20",
+            "direction": "check_in",
+            "localDate": "2026-07-22",
+            "localTime": "06:08:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-22 06:08:00",
+                    "outLocal": "2026-07-22 17:53:00",
+                    "entryDate": "2026-07-22",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "4ac1e2921c2952c80297403e91b84b1d",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "021f7391d0aa580cfc90629eee7606d8",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-22",
+            "sourceRowNoInImportedBatch": 166
+        },
+        {
+            "alias": "E20",
+            "direction": "check_out",
+            "localDate": "2026-07-22",
+            "localTime": "17:53:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-22 06:08:00",
+                    "outLocal": "2026-07-22 17:53:00",
+                    "entryDate": "2026-07-22",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "4ac1e2921c2952c80297403e91b84b1d",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "c75845432d4ada3f77835278a9028c8d",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-22",
+            "sourceRowNoInImportedBatch": 164
+        },
+        {
+            "alias": "E05",
+            "direction": "check_in",
+            "localDate": "2026-07-23",
+            "localTime": "06:00:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-23 06:00:00",
+                    "outLocal": "2026-07-23 21:06:00",
+                    "entryDate": "2026-07-23",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "3a7c3c47ce0d3903b4608e935d3389b5",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "edf12522d5c4f1f2595f86dd39a17aab",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-23",
+            "sourceRowNoInImportedBatch": 16
+        },
+        {
+            "alias": "E05",
+            "direction": "check_out",
+            "localDate": "2026-07-23",
+            "localTime": "21:06:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-23 06:00:00",
+                    "outLocal": "2026-07-23 21:06:00",
+                    "entryDate": "2026-07-23",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "3a7c3c47ce0d3903b4608e935d3389b5",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "8e7605b0657014047a28df2b55542073",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-23",
+            "sourceRowNoInImportedBatch": 15
+        },
+        {
+            "alias": "E20",
+            "direction": "check_in",
+            "localDate": "2026-07-23",
+            "localTime": "05:53:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-23 05:53:00",
+                    "outLocal": "2026-07-23 18:02:00",
+                    "entryDate": "2026-07-23",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "98937ca20556253d0a95218436bce679",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "236a745941876ace19217abcf9e1bc39",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-23",
+            "sourceRowNoInImportedBatch": 163
+        },
+        {
+            "alias": "E20",
+            "direction": "check_in",
+            "localDate": "2026-07-23",
+            "localTime": "05:57:00",
+            "queueRefs": [
+                {
+                    "kind": "unpaired_punch",
+                    "status": "open",
+                    "resolution": null,
+                    "queueKeyHash": "a2571d5376f8ca4648d03947c88d2d8a"
+                }
+            ],
+            "pairOwners": [
+            ],
+            "eventKeyHash": "94301f41a2827216d4a9c733e141e8ca",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-23",
+            "sourceRowNoInImportedBatch": 162
+        },
+        {
+            "alias": "E20",
+            "direction": "check_out",
+            "localDate": "2026-07-23",
+            "localTime": "18:02:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-23 05:53:00",
+                    "outLocal": "2026-07-23 18:02:00",
+                    "entryDate": "2026-07-23",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "98937ca20556253d0a95218436bce679",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "7385ca752697bfb5bda4e812eb3721a3",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-23",
+            "sourceRowNoInImportedBatch": 161
+        },
+        {
+            "alias": "E20",
+            "direction": "check_in",
+            "localDate": "2026-07-24",
+            "localTime": "05:37:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-24 05:37:00",
+                    "outLocal": "2026-07-24 17:26:00",
+                    "entryDate": "2026-07-24",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "71048d7cfa5f08052176dabd3eefae42",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "0552d97a49a02164a2bebcaa5f4df2dd",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-24",
+            "sourceRowNoInImportedBatch": 160
+        },
+        {
+            "alias": "E20",
+            "direction": "check_out",
+            "localDate": "2026-07-24",
+            "localTime": "17:26:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-24 05:37:00",
+                    "outLocal": "2026-07-24 17:26:00",
+                    "entryDate": "2026-07-24",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "71048d7cfa5f08052176dabd3eefae42",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "5e63d9fdacc914fc7a12425388d7803c",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-24",
+            "sourceRowNoInImportedBatch": 159
+        },
+        {
+            "alias": "E04",
+            "direction": "check_out",
+            "localDate": "2026-07-26",
+            "localTime": "13:14:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-25 17:11:00",
+                    "outLocal": "2026-07-26 13:14:00",
+                    "entryDate": "2026-07-25",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "f28f515538eee4312b5fbb0f042f745f",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "ced33141a955f831a8b304a7dcc9edc8",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-25",
+            "sourceRowNoInImportedBatch": 15
+        },
+        {
+            "alias": "E04",
+            "direction": "check_in",
+            "localDate": "2026-07-26",
+            "localTime": "16:56:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-26 16:56:00",
+                    "outLocal": "2026-07-27 08:48:00",
+                    "entryDate": "2026-07-26",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "c358e0808f3f8596baad25767c0bda07",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "f47db70c164f57bb3e039fdabe3a5b04",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-26",
+            "sourceRowNoInImportedBatch": 14
+        },
+        {
+            "alias": "E25",
+            "direction": "check_in",
+            "localDate": "2026-07-26",
+            "localTime": "17:46:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-26 17:46:00",
+                    "outLocal": "2026-07-27 06:08:00",
+                    "entryDate": "2026-07-26",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "f845ef78db2a2831e59c190b02565a79",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "ba33c315b19e12d922c7d4858d16d21e",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-26",
+            "sourceRowNoInImportedBatch": 199
+        },
+        {
+            "alias": "E04",
+            "direction": "check_out",
+            "localDate": "2026-07-27",
+            "localTime": "08:48:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-26 16:56:00",
+                    "outLocal": "2026-07-27 08:48:00",
+                    "entryDate": "2026-07-26",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "c358e0808f3f8596baad25767c0bda07",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "cab48d5960cc21ff9cfe521adaab0864",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-26",
+            "sourceRowNoInImportedBatch": 13
+        },
+        {
+            "alias": "E25",
+            "direction": "check_out",
+            "localDate": "2026-07-27",
+            "localTime": "06:08:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-26 17:46:00",
+                    "outLocal": "2026-07-27 06:08:00",
+                    "entryDate": "2026-07-26",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "f845ef78db2a2831e59c190b02565a79",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "bef96f09211807c74021fc8e231c78eb",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-26",
+            "sourceRowNoInImportedBatch": 198
+        },
+        {
+            "alias": "E25",
+            "direction": "check_in",
+            "localDate": "2026-07-27",
+            "localTime": "17:48:00",
+            "queueRefs": [
+                {
+                    "kind": "unpaired_punch",
+                    "status": "open",
+                    "resolution": null,
+                    "queueKeyHash": "52e5ee33c853a81321a0b0b4f19dbe23"
+                }
+            ],
+            "pairOwners": [
+            ],
+            "eventKeyHash": "54214822f5c1fe1becbb6443128fcf54",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-27",
+            "sourceRowNoInImportedBatch": 197
+        },
+        {
+            "alias": "E04",
+            "direction": "check_out",
+            "localDate": "2026-07-28",
+            "localTime": "06:09:00",
+            "queueRefs": [
+                {
+                    "kind": "orphan_out",
+                    "status": "open",
+                    "resolution": null,
+                    "queueKeyHash": "600a963b763556aea18fb0c6e7c49bc2"
+                }
+            ],
+            "pairOwners": [
+            ],
+            "eventKeyHash": "2294e5433fbd45eb2d5a535e9563630f",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-28",
+            "sourceRowNoInImportedBatch": 12
+        },
+        {
+            "alias": "E04",
+            "direction": "check_in",
+            "localDate": "2026-07-28",
+            "localTime": "12:50:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-28 12:50:00",
+                    "outLocal": "2026-07-29 13:05:00",
+                    "entryDate": "2026-07-28",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "6110e96dfc14cf5b92284c4a5a5d13de",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "74b91ed74a0340c63b287086f1006cf6",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-28",
+            "sourceRowNoInImportedBatch": 11
+        },
+        {
+            "alias": "E25",
+            "direction": "check_in",
+            "localDate": "2026-07-28",
+            "localTime": "17:52:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-28 17:52:00",
+                    "outLocal": "2026-07-29 06:06:00",
+                    "entryDate": "2026-07-28",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "3c6feeffd7917de547cf0b0d3c308246",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "7e2e6de5497a83ff5cd50340c1da22eb",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-28",
+            "sourceRowNoInImportedBatch": 196
+        },
+        {
+            "alias": "E04",
+            "direction": "check_out",
+            "localDate": "2026-07-29",
+            "localTime": "13:05:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-28 12:50:00",
+                    "outLocal": "2026-07-29 13:05:00",
+                    "entryDate": "2026-07-28",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "6110e96dfc14cf5b92284c4a5a5d13de",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "bab45be4c253768a2569e4e713a44acd",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-28",
+            "sourceRowNoInImportedBatch": 10
+        },
+        {
+            "alias": "E04",
+            "direction": "check_in",
+            "localDate": "2026-07-29",
+            "localTime": "17:08:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-29 17:08:00",
+                    "outLocal": "2026-07-30 11:46:00",
+                    "entryDate": "2026-07-29",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "a6ed7751cb23e3216e84299fda22bad7",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "4bf3b77380bab3f3f7997bb43805326d",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-29",
+            "sourceRowNoInImportedBatch": 9
+        },
+        {
+            "alias": "E25",
+            "direction": "check_out",
+            "localDate": "2026-07-29",
+            "localTime": "06:06:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-28 17:52:00",
+                    "outLocal": "2026-07-29 06:06:00",
+                    "entryDate": "2026-07-28",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "3c6feeffd7917de547cf0b0d3c308246",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "abd9c68ae67e974eb81be5480a0cc1e1",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-28",
+            "sourceRowNoInImportedBatch": 195
+        },
+        {
+            "alias": "E25",
+            "direction": "check_in",
+            "localDate": "2026-07-29",
+            "localTime": "17:52:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-29 17:52:00",
+                    "outLocal": "2026-07-30 06:33:00",
+                    "entryDate": "2026-07-29",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "023e1e0574aaf7c23e3731176c3ad417",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "698b8e4f29a7a0f5679898380bdac3f7",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-29",
+            "sourceRowNoInImportedBatch": 194
+        },
+        {
+            "alias": "E04",
+            "direction": "check_out",
+            "localDate": "2026-07-30",
+            "localTime": "11:46:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-29 17:08:00",
+                    "outLocal": "2026-07-30 11:46:00",
+                    "entryDate": "2026-07-29",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "a6ed7751cb23e3216e84299fda22bad7",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "192f614ac3a583e6b3328ff62ef8f19c",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-29",
+            "sourceRowNoInImportedBatch": 8
+        },
+        {
+            "alias": "E04",
+            "direction": "check_in",
+            "localDate": "2026-07-30",
+            "localTime": "13:56:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-30 13:56:00",
+                    "outLocal": "2026-07-31 15:48:00",
+                    "entryDate": "2026-07-30",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "d0a8f5626fa52d5e21d462bd34c0dbaf",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "755aa7483aa233dac7139693b71d82cf",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-30",
+            "sourceRowNoInImportedBatch": 7
+        },
+        {
+            "alias": "E25",
+            "direction": "check_out",
+            "localDate": "2026-07-30",
+            "localTime": "06:33:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-29 17:52:00",
+                    "outLocal": "2026-07-30 06:33:00",
+                    "entryDate": "2026-07-29",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "023e1e0574aaf7c23e3731176c3ad417",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "0a37d62e953443b627bca9865013143d",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-29",
+            "sourceRowNoInImportedBatch": 193
+        },
+        {
+            "alias": "E25",
+            "direction": "check_in",
+            "localDate": "2026-07-30",
+            "localTime": "17:55:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-30 17:55:00",
+                    "outLocal": "2026-07-31 06:12:00",
+                    "entryDate": "2026-07-30",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "6e13a84f0127f80d1c3c22315859ce10",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "653221a55586c0c78f5e12d9cb58c325",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-30",
+            "sourceRowNoInImportedBatch": 192
+        },
+        {
+            "alias": "E37",
+            "direction": "check_out",
+            "localDate": "2026-07-30",
+            "localTime": "06:00:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-29 17:40:00",
+                    "outLocal": "2026-07-30 06:00:00",
+                    "entryDate": "2026-07-29",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "12c97d0590b04ca732920b3fd6d97b12",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "e4a1044d441ac1c5e52ae91b6fb739c5",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-29",
+            "sourceRowNoInImportedBatch": 87
+        },
+        {
+            "alias": "E37",
+            "direction": "check_in",
+            "localDate": "2026-07-30",
+            "localTime": "17:41:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-30 17:41:00",
+                    "outLocal": "2026-07-31 06:00:00",
+                    "entryDate": "2026-07-30",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "db05f1dec7627cbffc559d4269f2910d",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "642cce0051e3609a78dc7efd81d1bb1d",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-30",
+            "sourceRowNoInImportedBatch": 86
+        },
+        {
+            "alias": "E39",
+            "direction": "check_out",
+            "localDate": "2026-07-30",
+            "localTime": "06:18:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-29 18:01:00",
+                    "outLocal": "2026-07-30 06:18:00",
+                    "entryDate": "2026-07-29",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "630eed1ee999f71823d3bd2b6101b94e",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "317897cf01a4fdeb691cb3fc6bdb59c2",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-29",
+            "sourceRowNoInImportedBatch": 220
+        },
+        {
+            "alias": "E39",
+            "direction": "check_in",
+            "localDate": "2026-07-30",
+            "localTime": "18:08:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-30 18:08:00",
+                    "outLocal": "2026-07-31 06:30:00",
+                    "entryDate": "2026-07-30",
+                    "ownsEventAs": "check_in",
+                    "pairKeyHash": "d295d638e5adfb5532423109bb1ad62d",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "8f308ad46919c7d88b2bf7213622052e",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-30",
+            "sourceRowNoInImportedBatch": 219
+        },
+        {
+            "alias": "E04",
+            "direction": "check_out",
+            "localDate": "2026-07-31",
+            "localTime": "15:48:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-30 13:56:00",
+                    "outLocal": "2026-07-31 15:48:00",
+                    "entryDate": "2026-07-30",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "d0a8f5626fa52d5e21d462bd34c0dbaf",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "58d634fb727603f53a181251e6cfed89",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-30",
+            "sourceRowNoInImportedBatch": 6
+        },
+        {
+            "alias": "E04",
+            "direction": "check_in",
+            "localDate": "2026-07-31",
+            "localTime": "16:15:00",
+            "queueRefs": [
+                {
+                    "kind": "unpaired_punch",
+                    "status": "open",
+                    "resolution": null,
+                    "queueKeyHash": "dd30fb449ca349abe3bd5052067d532d"
+                }
+            ],
+            "pairOwners": [
+            ],
+            "eventKeyHash": "08dc1ebc14ce3c1959e8cc1f4692275c",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-31",
+            "sourceRowNoInImportedBatch": 5
+        },
+        {
+            "alias": "E25",
+            "direction": "check_out",
+            "localDate": "2026-07-31",
+            "localTime": "06:12:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-30 17:55:00",
+                    "outLocal": "2026-07-31 06:12:00",
+                    "entryDate": "2026-07-30",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "6e13a84f0127f80d1c3c22315859ce10",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "34c7e5fe02088927ea820dfab0806cd8",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-30",
+            "sourceRowNoInImportedBatch": 191
+        },
+        {
+            "alias": "E25",
+            "direction": "check_in",
+            "localDate": "2026-07-31",
+            "localTime": "17:44:00",
+            "queueRefs": [
+                {
+                    "kind": "unpaired_punch",
+                    "status": "open",
+                    "resolution": null,
+                    "queueKeyHash": "b2a55145b10ef43fbc54b1edfc67da4a"
+                }
+            ],
+            "pairOwners": [
+            ],
+            "eventKeyHash": "49dbd0ff8cccf67af2c25cba36542025",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-31",
+            "sourceRowNoInImportedBatch": 190
+        },
+        {
+            "alias": "E37",
+            "direction": "check_out",
+            "localDate": "2026-07-31",
+            "localTime": "06:00:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-30 17:41:00",
+                    "outLocal": "2026-07-31 06:00:00",
+                    "entryDate": "2026-07-30",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "db05f1dec7627cbffc559d4269f2910d",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "85abf1963758c221ef2267404ad2de81",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-30",
+            "sourceRowNoInImportedBatch": 85
+        },
+        {
+            "alias": "E37",
+            "direction": "check_in",
+            "localDate": "2026-07-31",
+            "localTime": "17:44:00",
+            "queueRefs": [
+                {
+                    "kind": "unpaired_punch",
+                    "status": "open",
+                    "resolution": null,
+                    "queueKeyHash": "0983bc0294aa3f393d38c206660ef54b"
+                }
+            ],
+            "pairOwners": [
+            ],
+            "eventKeyHash": "30385c566d29d499eb37d3e224ffcd67",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-31",
+            "sourceRowNoInImportedBatch": 84
+        },
+        {
+            "alias": "E39",
+            "direction": "check_out",
+            "localDate": "2026-07-31",
+            "localTime": "06:30:00",
+            "queueRefs": [
+            ],
+            "pairOwners": [
+                {
+                    "active": true,
+                    "method": "state_machine",
+                    "inLocal": "2026-07-30 18:08:00",
+                    "outLocal": "2026-07-31 06:30:00",
+                    "entryDate": "2026-07-30",
+                    "ownsEventAs": "check_out",
+                    "pairKeyHash": "d295d638e5adfb5532423109bb1ad62d",
+                    "supersededByPairKeyHash": null
+                }
+            ],
+            "eventKeyHash": "aad4c8f040505c82f5dfb0dc7fefbebc",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-30",
+            "sourceRowNoInImportedBatch": 218
+        },
+        {
+            "alias": "E39",
+            "direction": "check_in",
+            "localDate": "2026-07-31",
+            "localTime": "18:06:00",
+            "queueRefs": [
+                {
+                    "kind": "unpaired_punch",
+                    "status": "open",
+                    "resolution": null,
+                    "queueKeyHash": "537d1d0b35c00b6aa4d6f4cde8400f4d"
+                }
+            ],
+            "pairOwners": [
+            ],
+            "eventKeyHash": "99270cfaea86a51065270ea0d85fb46c",
+            "resolutionReason": "matched_identifier",
+            "resolutionStatus": "resolved",
+            "provisionalEntryDate": "2026-07-31",
+            "sourceRowNoInImportedBatch": 217
+        }
+    ],
+    "database": "tajwal_qa_gx_a",
+    "aliasMatchCounts": [
+        {
+            "alias": "E04",
+            "personMatches": 1
+        },
+        {
+            "alias": "E05",
+            "personMatches": 1
+        },
+        {
+            "alias": "E20",
+            "personMatches": 1
+        },
+        {
+            "alias": "E25",
+            "personMatches": 1
+        },
+        {
+            "alias": "E37",
+            "personMatches": 1
+        },
+        {
+            "alias": "E39",
+            "personMatches": 1
+        }
+    ]
+}

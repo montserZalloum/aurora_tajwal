@@ -1,0 +1,22 @@
+{
+  "case": "gx-a2 T-7 discarded route capability preflight",
+  "attempt": 1,
+  "database": "tajwal_qa_gx_a",
+  "readOnly": true,
+  "mutationSubmitted": false,
+  "target": {
+    "date": "2026-07-01",
+    "alias": "E04",
+    "direction": "OUT",
+    "kind": "orphan_out",
+    "eventKeyHash": "fbf576c5cdf05b25fb9aaf367c42443d",
+    "queueKeyHash": "9c78313185439ef51c547d4c6be5b04d"
+  },
+  "result": {
+    "status": "NON_PASS",
+    "class": "harness",
+    "kind": "CONFIGURATION",
+    "diagnosis": "The initial exact-row join omitted evidence.entry_date fallback; corrected in the later preflight attempt."
+  },
+  "stack": "Started and stopped through PID/environment-guarded helpers on API 3620 and app 4620."
+}

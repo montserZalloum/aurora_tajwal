@@ -320,3 +320,31 @@ The real parent event stream is ongoing; full totals and native-child coverage a
 | gx-qb3 | shared actions only; two isolated worlds; stage snapshots | gpt-6.1-sol/high (owner choice) | 45 min (relay stopped by owner before the report) | 164 | 20 | 19 (+0) | 0 | 42 distinct (p2/p3/p4/p7/p10/p11/p12/c1/t2/t16/a13/a18); none changed | 29 masked / 4 (not committed) / 22 | 7 | 23 | 6 harness retries (alias vs label, UTC vs Amman oracle, NULL-station trim, stale strip getter, click timeout, zsh wrapper); 0 product FAILs; G-67 found by orchestrator review |
 
 `lane-metrics.mjs --lane lanes-gx/qb3 --prefix b3 --cases 7` gave the relay counts; its script/action counters read 0 (scripts are outside the scanned prefix), so those columns are a static read. Signal: `t2.readApprovalStrip` returned a stale status before render — fix the shared action's wait rather than the scenario.
+
+## GX verification lane A — 13 Oct 2026, build `f7dabc26`
+
+| Lane | Model | Recorded relay wall | Commands / failed | Run scripts (+SQL) | Selector lines | Shared actions referenced | Cases | Commands/case | Outcome |
+|---|---|---:|---:|---|---:|---:|---:|---:|---|
+| gx-qa-a, four relay segments | luna/high + luna/max | 193 min (subtotal) | 812 / 133 (subtotal) | 47 (+15) | 0 | 38 | 5 | 162 (subtotal) | G13 PASS (T6 derived); G18 filter FAIL/projection PASS; G03 dual blocked/noT2 PASS; no-holder prerequisite blocked;22/31 completed,9 source/decision blockers; same-dayA18 offboard500 new candidate |
+
+The exact root-lane `--prefix gx-a --cases 5` command was run by the parent; it covers only the initial 23-minute relay segment (92 commands/20 failed). Aggregate evidence is in `qa/coverage/2026-07/phosphate/runs/2026-10-13-gx-verify-a/data/gx-a-lane-metrics-aggregate.json`. Native follow-up workers and parent execution have no relay event stream, so total wall/commands are **unavailable**, not zero. Static action references include historical attempted fixtures, including the invalid super-admin dual-access setup; they are not a count of passing actions. Actual shared action files reviewed:7 (event stream recorded4). No direct Playwright selectors remain in the run scenarios.
+
+Harness overhead was high:64 recorded script reruns and numerous scenario wrappers. E4 selection, C1 render waits and T2 signed-sheet readiness were fixed in the shared library. New reusable A18 offboard and A13 deactivation actions have owning-role smokes; product offboard500 is kept separate from harness failures. Oversized traces/unmasked screenshots were removed for privacy; sanitized JSON/SQL evidence remains. This run is not a like-for-like performance comparison with the baseline.
+
+
+## GX lane A — Delta 2 fixture/snapshot preflight (13 Oct 2026)
+
+| Lane | Model | Wall / commands / failed | Run scripts (+SQL) | Selector calls | Shared action references | Cases | Outcome |
+|---|---|---|---|---|---|---|---|
+| gx-qa-a2, native follow-up | luna/high routine reads; luna/max no-clock adjudication | unavailable; native telemetry not exported | 2 local (+0), includes unrun gated draft | 0 | 5 static; 4 actually used, discard draft unrun | 1 | Partial snapshot saved at22completed; full sheets snapshot blocked by reason-recording clarification and originalU171b private credential source. One date-join harness failure corrected; no business mutation or product defect filed. |
+
+Metrics command used external `lanes-gx/qa-a2`, prefix `gx-a2`, cases1. Raw tool event-derived zeros from a metadata-only native telemetry file are **not execution totals**; normalized unavailable fields and scope are retained in `data/gx-a2-lane-metrics.json` under the GX-A run. No sign actions executed; no median/max is invented. The read-only absence review identifies the existing policy-derived no-clock route; live post-discard verification remains pending.
+
+
+## GX lane A — Delta 3 sheets-ready fixture (13 Oct 2026)
+
+| Lane | Model | Wall / commands / failed | Run scripts (+SQL) | Selector calls | Shared actions | Cases | Outcome |
+|---|---|---|---|---|---|---|---|
+| gx-qa-a3, native follow-up | luna/high, routine reuse | unavailable; native telemetry not exported | 3 gx-a3 + reused gx-a2 disposition script (+1 SQL) | 0 | 13 executed; 9 gx-a3 static references | 1 | 14 discards,9 signs,18 internal approvals,9 C-1 approvals;31 completed instances; sheets snapshot saved; active U171a3 retained. Parent optional quoting precheck corrected (harness); no business nonpass. T-7 reason-input absence is product-observation, not blocker. |
+
+Sign action timing: Delta3 n=9 median1.143s/max1.180s/>10s0; fullJuly n=31 median1.111s/max1.180s/>10s0. Exact metric command uses external `lanes-gx/qa-a3`, prefix `gx-a3`, cases1; no result.json created. Raw event-derived zeros are not execution totals. Coverage and executed-action list: `qa/coverage/2026-07/phosphate/runs/2026-10-13-gx-verify-a/data/gx-a3-lane-metrics.json`. No shared-action/product source changes.

@@ -1,0 +1,40 @@
+{
+  "run": "2026-10-13-gx-verify-a",
+  "branch": "qa/gx-verify",
+  "status": "in_progress",
+  "model": "gpt-6-luna/max",
+  "current_state": {
+    "main_database": "tajwal_qa_gx_a",
+    "migration_head": 1280,
+    "source_rows_imported": 348,
+    "mapped_cohort_sighting_groups": 10,
+    "mapped_aliases": ["E04", "E05", "E12", "E18", "E20", "E25", "E37", "E39"],
+    "smoke_clone": "tajwal_qa_gx_a_smoke_e4",
+    "api_port": 3620,
+    "app_port": 4620,
+    "stack": "stopped after main import/mapping stage; only PID-proven API 3724 and app 3725 were terminated; allowed ports free",
+    "import_counts": {"batches": 2, "restaurant": {"sourceRows": 230, "inserted": 230, "quarantined": 0}, "karaj": {"sourceRows": 118, "inserted": 117, "quarantined": 0}, "punchEvents": 347, "julyAttendanceRecords": 160, "julyDailySheets": 0},
+    "pretriage_open_queue_counts": {"orphan_out": 5, "over_16h_person_day": 19, "over_20h_span": 11, "over_24h_person_day": 3, "roster_mismatch": 19, "unauthorised_overtime": 123, "unpaired_punch": 10}
+  },
+  "checks": [
+    { "id": "G-13/PD-711 T-7 resolution", "status": "PASS", "evidence": ["data/initial-t7-queue-inspection.json", "data/g13-t7-resolution.json"], "actual": "U-140 saw E04 2026-07-02 with person/date and acknowledged choice; UI action returned and SQL readback is resolved/acknowledged." },
+    { "id": "G-13/PD-708 T-6 replacement/readiness", "status": "PENDING" },
+    { "id": "G-18/PD-723 punch attribution", "status": "IN_PROGRESS", "visibleRows": [{ "alias": "E20", "date": "2026-07-10" }, { "alias": "E20", "date": "2026-07-12" }, { "alias": "E20", "date": "2026-07-23" }], "personFilter": { "status": "FAIL", "class": "product", "detail": "The current T-7 UI source exposes site, assignee and overdue filters; no person filter is rendered." }, "sqlIdentityEquality": "PENDING" }
+  ],
+  "snapshots": [
+    { "database": "tajwal_qa_gx_a_snap_imported", "migration_head": 1280, "manifest": "data/snapshot-imported-manifest.json", "stage": "post-import/post-badge-mapping/pre-triage" }
+  ],
+  "timings": [],
+  "actions_added_or_changed": [
+    { "action": "e4.mapUnknownBadge", "status": "changed; guarded action smoke PASS", "impact": "UNKNOWN; text references confirmed; stable row testids added" },
+    { "action": "E04 candidate/search testids", "status": "added; typechecks and 44-test E04 spec PASS", "registry": "app/src/testids.ts" },
+    { "action": "e4-map-badge smoke", "status": "PASS; HTTP 201; alias E04; no identity values in output", "database_scope": "guarded tajwal_qa_* with env fixtures" }
+  ],
+  "non_passes": [
+    { "class": "harness", "case": "e4-map-badge action smoke retries before selector/fixture correction", "count": 3, "status": "resolved; final guarded smoke passed", "detail": "Earlier attempts made no mapping: the search used a source-workbook name against alias-backed QA people, and the candidate-label locator used an ancestor-scoped inner query. Corrected to exact response/display-key matching and a stable candidate row; no product defect was inferred." },
+    { "class": "harness", "case": "main E-4 runner invocation path", "status": "resolved", "detail": "The first relative path was resolved below tools/e2e and failed before browser startup; the corrected worktree-absolute script path ran." },
+    { "class": "harness", "case": "main E-4 action wrapper on E12/Karaj", "status": "resolved by readback and state-aware rerun; exact initial HarnessError kind unavailable", "detail": "The first runner reported an action HarnessError after the UI mapping persisted; read-only SQL confirmed the correct alias target and mapped status. A state-aware rerun skipped it and completed the cohort groups." },
+    { "class": "harness", "case": "G-13 T-7 post-resolution detail read", "status": "resolved via SQL readback", "detail": "The action for a closed item expects visible resolution controls, so the follow-up UI detail helper timed out after the successful resolution. The action had already returned; SQL confirms resolved/acknowledged." },
+    { "class": "harness", "case": "T-7 queue-inspection setup", "status": "resolved", "count": 2, "detail": "Initial run omitted the guarded QA env; subsequent run used a non-exact site option name. Reused the verified guarded DB and the one-site unfiltered T-7 list." }
+  ]
+}

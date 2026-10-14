@@ -54,18 +54,26 @@ export async function mapUnknownBadge(page:ActionPage,input:{deviceSerial:string
    if(!await deviceScope.isChecked())throw new ProductError('UI_FEEDBACK_MISMATCH','E-4 did not select the explicit device-specific scope')
   }
   const employeeSearch = input.personJobNumber ?? input.personAlias
-  await modal.getByLabel('بحث برقم وظيفي أو اسم').fill(employeeSearch)
-  await modal.getByLabel('بحث برقم وظيفي أو اسم').press('Enter')
+  // Stable E-4 testids first; the Arabic label/text locators stay as the fallback for builds before them.
+  const searchByTestId=modal.getByTestId('e4-map-person-search')
+  const searchInput=await searchByTestId.count()?searchByTestId:modal.getByLabel('بحث برقم وظيفي أو اسم')
+  await searchInput.fill(employeeSearch)
+  await searchInput.press('Enter')
+  const candidateRows=modal.getByTestId('e4-map-person-candidate-row')
   let candidate
   if (input.personJobNumber) {
+   const stableCandidates=candidateRows.filter({has:modal.getByTestId('e4-map-person-candidate-job-number').getByText(input.personJobNumber,{exact:true})})
    const exactJobNumber = modal.getByText(input.personJobNumber,{exact:true})
-   try { await exactJobNumber.first().waitFor({state:'visible',timeout:opts.config?.timeoutMs??15_000}) }
+   try { await stableCandidates.or(exactJobNumber).first().waitFor({state:'visible',timeout:opts.config?.timeoutMs??15_000}) }
    catch(cause) { throw new HarnessError('SELECTOR_NOT_FOUND',`E-4 did not render a candidate for job number ${input.personJobNumber}.`,{cause}) }
-   const matchCount = await exactJobNumber.count()
+   const useTestIds=await candidateRows.count()>0
+   const matchCount = useTestIds ? await stableCandidates.count() : await exactJobNumber.count()
    if(matchCount!==1)throw new HarnessError(matchCount?'SELECTOR_AMBIGUOUS':'SELECTOR_NOT_FOUND',`E-4 expected one exact job-number result for ${input.personJobNumber}; found ${matchCount}.`)
-   candidate = exactJobNumber.locator('xpath=ancestor::label[1]')
+   candidate = useTestIds ? stableCandidates.first() : exactJobNumber.locator('xpath=ancestor::label[1]')
   } else {
-   const matches=modal.locator('label').filter({hasText:input.personAlias})
+   const matches=await candidateRows.count()
+    ? candidateRows.filter({hasText:input.personAlias})
+    : modal.locator('label').filter({hasText:input.personAlias})
    const matchCount=await matches.count()
    if(matchCount!==1)throw new HarnessError(matchCount?'SELECTOR_AMBIGUOUS':'SELECTOR_NOT_FOUND',`E-4 name search for ${input.personAlias} returned ${matchCount} candidate rows; supply the employee job number.`)
    candidate=matches.first()

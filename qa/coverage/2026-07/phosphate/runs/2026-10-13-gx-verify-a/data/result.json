@@ -1,0 +1,342 @@
+{
+  "run": "2026-10-13-gx-verify-a",
+  "lane": "gx-qa-a",
+  "model": "gpt-6-luna/max",
+  "database": "tajwal_qa_gx_a",
+  "migrationHead": 1280,
+  "stack": {
+    "apiPort": 3620,
+    "appPort": 4620,
+    "ownershipVerified": true,
+    "databaseGuardPassed": true,
+    "currentStackDatabase": "tajwal_qa_gx_a",
+    "pids": "ephemeral; excluded from durable evidence"
+  },
+  "importedState": {
+    "performedThroughUi": true,
+    "sourceRows": 348,
+    "batches": 2,
+    "snapshot": "tajwal_qa_gx_a_snap_imported",
+    "manifest": "data/snapshot-imported-manifest.json"
+  },
+  "sourceFidelity": {
+    "mainState": "Recreated from tajwal_qa_gx_a_snap_imported after the derived G-13 test; no reimport and no typed-hours time correction remains on main.",
+    "restoredManifest": "snapshots/tajwal_qa_gx_a-restored-from-imported.json",
+    "derivedG13Db": "tajwal_qa_gx_a_g13_derived",
+    "derivedG13Manifest": "snapshots/tajwal_qa_gx_a_g13_derived.json"
+  },
+  "checks": {
+    "G13_T7_resolution": {
+      "status": "PASS",
+      "evidence": [
+        "data/initial-t7-queue-inspection.json",
+        "data/g13-t7-resolution.json"
+      ],
+      "resolution": "acknowledged",
+      "alias": "E04",
+      "workDate": "2026-07-02"
+    },
+    "G13_T6_replacement_readiness": {
+      "status": "PASS",
+      "scope": "derived_one_variable_workflow_test",
+      "sourceFidelity": "Derived 11h replacement is retained only in tajwal_qa_gx_a_g13_derived. Main lane was recreated from the unchanged imported snapshot; no typed-hours correction remains on main.",
+      "preconditionT7": {
+        "status": "PASS",
+        "workDate": "2026-07-09",
+        "aliasesResolved": [
+          "E04",
+          "E05",
+          "E12"
+        ],
+        "decision": "accepted_unauthorised",
+        "http201Aliases": [
+          "E04",
+          "E12"
+        ],
+        "sqlReadback": "E04/E05/E12 resolved; E05 decision kind verified"
+      },
+      "replacement": {
+        "alias": "E04",
+        "workDate": "2026-07-09",
+        "sourceHours": "11.0000",
+        "beforeSeconds": 84900,
+        "afterSeconds": 39600,
+        "httpStatus": 200,
+        "sqlQueueReadback": "over_20h_span resolved/corrected; original pair stored superseded; replacement pair active",
+        "readinessAfterT6": {
+          "ready": false,
+          "blockers": {
+            "unauthorised_overtime": 1
+          }
+        },
+        "followupT7": {
+          "decision": "accepted_unauthorised",
+          "httpStatus": 201
+        },
+        "finalReadiness": {
+          "ready": true,
+          "blockers": {}
+        },
+        "scope": "derived_one_variable_workflow_test_only",
+        "sourceIntervalSeconds": 84900,
+        "sourceInterval": "12:18 to 11:53 next day",
+        "originalSupersededReadback": "verified in derived clone; active-only T-6 list omission was not treated as evidence of deletion"
+      },
+      "evidence": [
+        "data/g13-readiness-after-ot-triage.json",
+        "data/g13-t6-jul9-before.json",
+        "data/g13-t6-jul9-replacement.json",
+        "data/g13-readiness-after-t6-before-followup.json",
+        "data/g13-jul9-ot-resolution-followup.json",
+        "data/g13-readiness-after-final-ot.json"
+      ]
+    },
+    "G18_PD723_identity": {
+      "status": "FAIL",
+      "personFilter": {
+        "status": "FAIL",
+        "class": "product",
+        "detail": "Current T-7 exposes site, assignee, and overdue filters; no PERSON filter control or person query parameter."
+      },
+      "sqlIdentityReadback": {
+        "status": "PASS",
+        "rows": 3,
+        "personMatchesPunch": true,
+        "departmentMatchesEmploymentScopeOracle": true,
+        "evidence": "sql/g18-punch-queue-projection.txt and data/gx-a-g18-parent-oracle.json"
+      },
+      "class": "product",
+      "identityCorrection": {
+        "status": "PASS",
+        "path": "E-4 UI badge mapping NULL-to-known identity; queue predates mapping, independent dated-contract oracle matches all3 rows. Known-to-known reassignment was not exercised."
+      },
+      "identityProjection": {
+        "status": "PASS",
+        "rows": 3,
+        "dates": [
+          "2026-07-10",
+          "2026-07-12",
+          "2026-07-23"
+        ],
+        "personMatchesPunch": true,
+        "departmentMatchesPolicyFunction": true,
+        "evidenceDateMatchesPunch": true,
+        "expectedDepartmentNull": false,
+        "sqlEvidence": "sql/g18-punch-queue-projection.txt",
+        "t7Evidence": "data/initial-t7-queue-inspection.json"
+      },
+      "overallReason": "The stored PD-723 projection passes for all three open E20 unpaired items, but the required T-7 PERSON filter is absent."
+    },
+    "G03_returned_out_of_roster": {
+      "status": "BLOCKED",
+      "class": "environment",
+      "derivedDualClone": "tajwal_qa_gx_a_g03_dual",
+      "setupEvidence": [
+        "data/g03-derived-dual-setup.json",
+        "data/g03-out-of-roster-acceptance-tajwal_qa_gx_a_g03_dual.json",
+        "data/gx-ot-triage-tajwal_qa_gx_a_g03_dual-2026-07-06.json",
+        "data/g03-no-t2-chain-setup.json",
+        "data/g03-no-t2-flow.json",
+        "data/g03-no-t2-supported-edit.json",
+        "sql/g03-no-t2-role-readback.txt",
+        "sql/g03-no-t2-state-after-success.txt"
+      ],
+      "setupAuthorization": {
+        "status": "INVALID_SETUP",
+        "actor": "U-152",
+        "finding": "U-152 is super_admin; prior A-14 and A-13 setup actions used this actor. No further super-admin actions will be used.",
+        "evidence": "scripts/g03-role-permission-readback.sql"
+      },
+      "dualAccess": {
+        "status": "BLOCKED",
+        "finding": "U-133's project_manager role and department scope ended on 2026-10-13; A-13 validity is end-exclusive. The only active non-super-admin alias with A-13 read/A-14 update is U-140; no active non-super-admin cohort alias has iam.users.grant_role or iam.users.set_scope.",
+        "source": "scripts/g03-role-permission-readback.sql",
+        "class": "environment"
+      },
+      "returnedState": {
+        "U133HRApproved": 200,
+        "U112ReturnedToHR": 200,
+        "T2PostReturnRead": "TIMEOUT before mutation; root cause is expired T-2 role/scope grant; classify the attempted setup as invalid/harness"
+      },
+      "timeChange": "No edit performed in invalid dual-access fixture. Separate no-T2 fixture adds a derived one-minute typed segment, preserving device clocks.",
+      "noT2Route": {
+        "status": "PASS_DERIVED_T16_ROUTE",
+        "actors": {
+          "chainOwner": "U-140",
+          "hrHolderWithoutT2": "U-133",
+          "preparer": "U-121",
+          "returningApprover": "U-112"
+        },
+        "permissionReadback": "U-133 active HR role; has_t2_permission=false",
+        "steps": [
+          "U-121 T-2 sign/send to HR HTTP 200; sign duration 1152 ms",
+          "U-133 approved from HR to department head HTTP 200",
+          "U-112 returned sheet to HR HTTP 200",
+          "U-133 edited through T-16 HTTP 200 and resubmitted HTTP 200"
+        ],
+        "derivedChange": "one typed 18:00-18:01 segment after the untouched 05:53-17:58 device interval; isolated clone only",
+        "harnessEvent": "A first one-minute shift of the device segment correctly received 409 DeviceSegmentExists; action input was corrected to add a non-overlapping typed segment, leaving device evidence intact.",
+        "evidence": [
+          "data/g03-no-t2-chain-setup.json",
+          "data/g03-no-t2-flow.json",
+          "data/g03-no-t2-edit-repro.json",
+          "data/g03-no-t2-supported-edit.json",
+          "data/g03-no-t2-return-inspection.json",
+          "sql/g03-no-t2-role-readback.txt",
+          "sql/g03-no-t2-state-after-success.txt"
+        ]
+      }
+    },
+    "no_holder_PD714_steps_1_5": {
+      "status": "BLOCKED",
+      "class": "environment",
+      "reason": "Required fully approved sheets-ready source snapshot does not exist; partial-base exception has not been approved. Fresh U171c private QA activation credential is available.",
+      "steps": {
+        "1": {
+          "status": "BLOCKED",
+          "class": "environment",
+          "executed": false
+        },
+        "2": {
+          "status": "BLOCKED",
+          "class": "environment",
+          "executed": false
+        },
+        "3": {
+          "status": "BLOCKED",
+          "class": "environment",
+          "executed": false
+        },
+        "4": {
+          "status": "BLOCKED",
+          "class": "environment",
+          "executed": false
+        },
+        "5": {
+          "status": "BLOCKED",
+          "class": "environment",
+          "executed": false
+        }
+      }
+    },
+    "whole_month_31_sheets_and_timing": {
+      "status": "BLOCKED",
+      "mainBaseline": {
+        "julyAttendanceRecords": 160,
+        "julyDailySheets": 31,
+        "migrationHead": 1280,
+        "sourcePunchRows": 347
+      },
+      "readinessCensus": {
+        "status": "PASS_READ_ALL_31",
+        "readyDatesAfterInitialTriage": 21,
+        "blockedDatesAfterInitialTriage": 10,
+        "evidence": "data/july-readiness-census.json"
+      },
+      "unauthorisedOvertimeReview": {
+        "status": "PASS_ALL_JULY_ITEMS",
+        "datesCompleted": [
+          "2026-07-01",
+          "2026-07-02",
+          "2026-07-03",
+          "2026-07-04",
+          "2026-07-05",
+          "2026-07-06",
+          "2026-07-07",
+          "2026-07-08",
+          "2026-07-09",
+          "2026-07-10",
+          "2026-07-11",
+          "2026-07-12",
+          "2026-07-13",
+          "2026-07-14",
+          "2026-07-15",
+          "2026-07-16",
+          "2026-07-17",
+          "2026-07-18",
+          "2026-07-19",
+          "2026-07-20",
+          "2026-07-21",
+          "2026-07-22",
+          "2026-07-23",
+          "2026-07-24",
+          "2026-07-25",
+          "2026-07-26",
+          "2026-07-27",
+          "2026-07-28",
+          "2026-07-29",
+          "2026-07-30",
+          "2026-07-31"
+        ],
+        "resolvedRows": 123,
+        "decision": "accepted_unauthorised",
+        "httpStatus": 201,
+        "evidencePrefix": "data/gx-ot-triage-tajwal_qa_gx_a-2026-07-"
+      },
+      "dailySheetsSigned": 22,
+      "timingMs": {
+        "medianPerSign": 1102,
+        "maxPerSign": 1159,
+        "over10s": []
+      },
+      "class": "environment",
+      "dailySheetsFullyApproved": 22,
+      "currentReadyDates": 22,
+      "currentSourceBlockedDates": 9,
+      "pendingDates": [
+        "2026-07-01",
+        "2026-07-10",
+        "2026-07-12",
+        "2026-07-15",
+        "2026-07-22",
+        "2026-07-23",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-31"
+      ],
+      "readinessTimingMs": {
+        "count": 31,
+        "medianMs": 682,
+        "maxMs": 719,
+        "over10s": []
+      },
+      "completionOracle": "approval_instance.state = completed; legacy daily_sheet client_signed_at remains null and is not the completion oracle",
+      "finalManifest": "snapshots/tajwal_qa_gx_a-live-partial.json"
+    }
+  },
+  "harnessEvents": [
+    {
+      "case": "G-13 July 9 precondition triage",
+      "class": "harness",
+      "detail": "Run-local script left E05 selected during preflight; the first resolve operated on the selected E05 item, then a subsequent call found no resolution controls. SQL confirmed only E05 changed; corrected script reopens and verifies each target row.",
+      "evidence": [
+        "data/g13-jul9-harness-event.json",
+        "data/g13-jul9-ot-resolution.json"
+      ]
+    }
+  ],
+  "newGapCandidates": [
+    {
+      "key": "GX-A-N01",
+      "class": "product",
+      "reason": "Requested T7 PERSON filter absent; PD723 stored identity passes"
+    },
+    {
+      "key": "GX-A-N02",
+      "class": "product",
+      "reason": "Same-day A18 offboard500 data_scope_valid_range"
+    }
+  ],
+  "status": "QA_COMPLETE_WITH_FAILURES_AND_BLOCKERS",
+  "helperCleanup": {
+    "status": "PASS",
+    "actorAlias": "U-133",
+    "route": "a13.deactivateUser",
+    "subjects": [
+      "U171h",
+      "U171h2"
+    ],
+    "accountStatus": "deactivated",
+    "originalHolder": "U-171b remains active linked"
+  }
+}

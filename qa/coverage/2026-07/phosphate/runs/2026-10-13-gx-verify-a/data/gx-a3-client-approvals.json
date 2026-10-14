@@ -1,0 +1,101 @@
+{
+  "case": "Delta 3 owning client representative approvals",
+  "database": "tajwal_qa_gx_a",
+  "model": "gpt-6-luna/high",
+  "actorAlias": "U171a3",
+  "helper": {
+    "alias": "U171a3",
+    "loginAlias": "gx-a-u171a3",
+    "status": "active",
+    "scope": {
+      "client": "شركة مناجم الفوسفات الأردنية",
+      "site": "الفوسفات — الشيدية",
+      "department": "الفوسفات"
+    },
+    "credentialSourceFile": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gx-qa/.env.gx-a3-invited-password",
+    "activationHttpStatus": 201
+  },
+  "scope": {
+    "client": "شركة مناجم الفوسفات الأردنية",
+    "site": "الفوسفات — الشيدية",
+    "department": "الفوسفات"
+  },
+  "credentialSourceFile": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gx-qa/.env.gx-a3-invited-password",
+  "targetDates": [
+    "2026-07-01",
+    "2026-07-10",
+    "2026-07-12",
+    "2026-07-15",
+    "2026-07-22",
+    "2026-07-23",
+    "2026-07-27",
+    "2026-07-28",
+    "2026-07-31"
+  ],
+  "clientInbox": {
+    "visibleSheets": 31,
+    "actionableSheets": 9,
+    "targetReadyDates": 9
+  },
+  "results": [
+    {
+      "date": "2026-07-01",
+      "status": "PASS",
+      "httpStatus": 200,
+      "durationMs": 1566
+    },
+    {
+      "date": "2026-07-10",
+      "status": "PASS",
+      "httpStatus": 200,
+      "durationMs": 1581
+    },
+    {
+      "date": "2026-07-12",
+      "status": "PASS",
+      "httpStatus": 200,
+      "durationMs": 1567
+    },
+    {
+      "date": "2026-07-15",
+      "status": "PASS",
+      "httpStatus": 200,
+      "durationMs": 1595
+    },
+    {
+      "date": "2026-07-22",
+      "status": "PASS",
+      "httpStatus": 200,
+      "durationMs": 1571
+    },
+    {
+      "date": "2026-07-23",
+      "status": "PASS",
+      "httpStatus": 200,
+      "durationMs": 1565
+    },
+    {
+      "date": "2026-07-27",
+      "status": "PASS",
+      "httpStatus": 200,
+      "durationMs": 1587
+    },
+    {
+      "date": "2026-07-28",
+      "status": "PASS",
+      "httpStatus": 200,
+      "durationMs": 1563
+    },
+    {
+      "date": "2026-07-31",
+      "status": "PASS",
+      "httpStatus": 200,
+      "durationMs": 1531
+    }
+  ],
+  "counts": {
+    "approved": 9,
+    "skippedAlreadyApproved": 0,
+    "nonPass": 0
+  }
+}

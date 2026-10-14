@@ -1,0 +1,58 @@
+{
+  "database": "tajwal_qa_gx_a_g03_dual",
+  "actor": "U-152",
+  "screen": "A-14/A-13 shared-action readback",
+  "chainVersionCount": 1,
+  "chainValidFromLabels": [
+    "01/07/2026"
+  ],
+  "chainSelected": true,
+  "stationLabels": [
+    "رئيس القسم",
+    "الموارد البشرية",
+    "ممثل العميل"
+  ],
+  "noEligibleRepresentativeWarningVisible": false,
+  "U133": {
+    "roleGrantRowCount": 1,
+    "scopeGrantRowCount": 2,
+    "roleNames": [
+      "الموارد البشرية"
+    ],
+    "scopeKinds": [
+      "كيان قانوني",
+      "موقع"
+    ],
+    "projectManagerRolePresent": false
+  },
+  "approvalRoleCatalogRows": [
+    {
+      "name": "مدير حسابات العميل",
+      "code": "external_client_admin"
+    },
+    {
+      "name": "ممثل العميل",
+      "code": "external_client_rep"
+    },
+    {
+      "name": "رئيس القسم",
+      "code": "department_head"
+    },
+    {
+      "name": "الموارد البشرية",
+      "code": "hr"
+    },
+    {
+      "name": "مدير المشروع",
+      "code": "project_manager"
+    },
+    {
+      "name": "مدير الموقع",
+      "code": "site_manager"
+    },
+    {
+      "name": "مشرف الموقع",
+      "code": "site_supervisor"
+    }
+  ]
+}

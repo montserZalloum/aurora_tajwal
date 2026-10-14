@@ -268,7 +268,7 @@ if (only === 't7-attribution-assignment') {
   process.exit(0)
 }
 const approvalRoutingTokens = new Set(['a1', 'a2', 'a13', 'a14', 'n1', 't2', 't2-manual', 't2-u4-refusal', 't2-route-probe', 't16', 'c1', 'p11', 'p2', 'b1', 'b2', 't8'])
-const fixRetestActionTokens = new Set(['a7-read', 'e9-read', 'e9-installment-schedule', 'p5-read', 'p12-readiness', 't2-readiness-links', 't2-grid-cell', 't2-immutable', 't2-manual-immutable', 't16-inbox-read', 'e4-map-scope', 'e4-map-raw-badge', 't7-queue-overview', 't7-paired-fails-closed', 't7-deep-link', 't7-filtered-row-deep-link', 't7-pending-detail-waiter'])
+const fixRetestActionTokens = new Set(['a7-read', 'e9-read', 'e9-installment-schedule', 'p5-read', 'p12-readiness', 't2-readiness-links', 't2-grid-cell', 't2-immutable', 't2-manual-immutable', 't16-inbox-read', 'e4-map-scope', 'e4-map-raw-badge', 'e4-map-badge', 't7-queue-overview', 't7-paired-fails-closed', 't7-deep-link', 't7-filtered-row-deep-link', 't7-pending-detail-waiter'])
 const ocS2ActionTokens = new Set(['t2-out-of-roster', 't16-returned-segment-edit'])
 if (only && ocS2ActionTokens.has(only)) {
   const { runOcS2ActionSmoke } = await import('./smoke-oc-s2.js')
@@ -282,7 +282,7 @@ if (only === 'b2-cancel-draft') {
 }
 if (only && fixRetestActionTokens.has(only)) {
   const { runFixRetestActionSmoke } = await import('./smoke-fix-retest.js')
-  await runFixRetestActionSmoke(only as 'a7-read' | 'e9-read' | 'e9-installment-schedule' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 'e4-map-raw-badge' | 't7-queue-overview' | 't7-paired-fails-closed' | 't7-deep-link' | 't7-filtered-row-deep-link' | 't7-pending-detail-waiter')
+  await runFixRetestActionSmoke(only as 'a7-read' | 'e9-read' | 'e9-installment-schedule' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 'e4-map-raw-badge' | 'e4-map-badge' | 't7-queue-overview' | 't7-paired-fails-closed' | 't7-deep-link' | 't7-filtered-row-deep-link' | 't7-pending-detail-waiter')
   process.exit(0)
 }
 if (only && approvalRoutingTokens.has(only)) {
@@ -295,7 +295,7 @@ const needsLegacyFixture = !only || ![
   'a1', 'a1-code-refactor', 'a1-successor', 'a2', 'a2-site-name-scope', 'a3-work-package', 'a4', 'a4-grade-picker', 'a5',
   'a6', 'a6-reserved-reason', 'a6-negative-category', 'a7', 'a7-kind-inspection', 'a7-create', 'a7-create-scheduled-type',
   'a8', 'a9', 'a9-fork', 'a9-activation-preview', 'a10-code-refactor', 'a10-targeting-conjunction', 'a10-array-parameters', 'a10-scalar-array-refusal',
-  'a11', 'a12', 'a13', 'a13-deactivate-user', 'a15', 'a16', 'a17-department-period', 'a18-invite', 'a18-offboard-client-representative', 'a21',
+  'a11', 'a12', 'a13', 'a13-deactivate-user', 'a15', 'a16', 'a17-department-period', 'a18-invite', 'a18-offboard-client-representative', 'a18-offboard-same-day', 'a21',
   'b1-e12-jul29', 'b2-template-default', 'b2-e20-unpaired', 'b3', 'b4', 'b5-c16-p7',
   'e1', 'e2-hire-date', 'e2-hire-date-read', 'e3-primary', 'e3-work-package', 'e3-site-picker', 'e3-contract-form', 'e3-first-day-package',
   'a13-site-picker', 't7-site-picker', 'e7', 'e7-name', 'p2-freeze', 'p3', 'p3-version-ids', 'p4-negative-net', 'p7-add',
@@ -1952,6 +1952,44 @@ const cases: Record<string, () => Promise<void>> = {
       }
       process.stdout.write('PASS a18.offboardClientRepresentative closed the linked account\n')
     } finally { await closeContext(ownerContext) }
+  },
+  // QA-A (13 Oct) same-day offboard repro: a representative invited, activated and offboarded on the
+  // same day; records whether the offboard POST still fails with HTTP 500 and the account stays active.
+  'a18-offboard-same-day': async () => {
+    const login = requiredSmokeEnv('TAJWAL_E2E_A18_LOGIN', /^[A-Za-z0-9_-]+$/)
+    const passwordFile = process.env.TAJWAL_QA_INVITED_PASSWORD_FILE
+    const password = process.env.TAJWAL_QA_INVITED_PASSWORD ?? (passwordFile ? readFileSync(passwordFile, 'utf8').trim() : '')
+    if (password.length < 12) throw new HarnessError('CONFIGURATION', 'A separate private QA password is required for the same-day A-18 offboard repro.')
+    const existing = Number(readonlyQuery(`SELECT count(*) FROM user_account WHERE login='${login}'`, { name: 'smoke-a18-same-day-existing-login', config }).result.trim())
+    if (existing) throw new HarnessError('CONFIGURATION', 'A-18 same-day repro requires a fresh QA login alias.')
+    const client = JSON.parse(readonlyQuery("SELECT json_build_object('id',id,'nameAr',name_ar) FROM client WHERE name_ar='شركة مناجم الفوسفات الأردنية' AND status='active' LIMIT 1", { name: 'smoke-a18-same-day-client', config }).result.trim()) as { id: string; nameAr: string }
+    const owner = await createContext(browser, { config, userId: 'U-140' })
+    try {
+      const ownerPage = await loginAs(owner, 'U-140', config)
+      const invited = await a18.inviteClientRepresentative(ownerPage, {
+        client: client.nameAr,
+        displayName: `QA ${login}`,
+        email: `${login}@qa.invalid`,
+        includeInvitationToken: true,
+      }, { config })
+      if (invited.status !== 201 || invited.accountStatus !== 'invited' || !invited.userId || !invited.invitationToken) {
+        throw new Error('A-18 same-day repro could not issue a client-linked invitation.')
+      }
+      const accepted = await a13.acceptInvitation(ownerPage, { userId: invited.userId, token: invited.invitationToken, password }, { config })
+      if (accepted.status < 200 || accepted.status >= 300) throw new Error('A-18 same-day repro could not activate the QA representative.')
+      try {
+        const offboarded = await a18.offboardClientRepresentative(ownerPage, { login, reason: 'QA same-day offboard repro' }, { config, evidence: 'full', evidenceKey: 'a18-same-day-offboard-repro' })
+        if (offboarded.status < 200 || offboarded.status >= 300) {
+          throw new Error('A-18 same-day offboard returned an unexpected non-success result.')
+        }
+        process.stdout.write('NO_PRODUCT_REPRO a18 same-day offboard completed\n')
+      } catch (error) {
+        if (!(error instanceof ProductError) || error.kind !== 'API_NON_2XX' || error.status !== 500) throw error
+        const state = JSON.parse(readonlyQuery(`SELECT json_build_object('status',ua.status,'offboarded',l.offboarded_at IS NOT NULL,'scopeStartsToday',EXISTS(SELECT 1 FROM data_scope ds WHERE ds.user_account_id=ua.id AND ds.scope_kind='client' AND ds.valid_from=CURRENT_DATE)) FROM user_account ua JOIN external_user_link l ON l.user_account_id=ua.id WHERE ua.login='${login}'`, { name: 'smoke-a18-same-day-postfailure-readback', config }).result.trim()) as { status: string; offboarded: boolean; scopeStartsToday: boolean }
+        if (state.status !== 'active' || state.offboarded || !state.scopeStartsToday) throw new Error('A-18 same-day 500 did not leave the exact QA account active with an unchanged same-day scope.')
+        process.stdout.write('PRODUCT_REPRO a18 same-day offboard HTTP 500; account remained active; SQL confirmed current-day scope\n')
+      }
+    } finally { await closeContext(owner) }
   },
   't2-noholder-warning': async () => {
     const date = requiredSmokeEnv('TAJWAL_E2E_NOHOLDER_DATE', /^\d{4}-\d{2}-\d{2}$/)

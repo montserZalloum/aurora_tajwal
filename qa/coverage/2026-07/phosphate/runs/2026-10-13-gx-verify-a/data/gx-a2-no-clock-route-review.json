@@ -1,0 +1,73 @@
+{
+  "artifact": "gx-a2-no-clock-route-review",
+  "scope": {
+    "mode": "read-only investigation",
+    "database": "tajwal_qa_gx_a",
+    "ui_or_database_mutations_performed": false,
+    "stack_or_ports_touched": false,
+    "source_edits_performed": false
+  },
+  "finding": {
+    "no_clock_route_exists": true,
+    "route_type": "automatic absence-policy day-state derivation",
+    "route": "After the authorized QA fixture disposition clears the final T7 hold for a target date, a fresh day-facts/readiness evaluation sees no attendance record and no unresolved hold. The active absence policy then derives the workday state as absent, so readUnassessedDayGaps no longer emits manual_attendance_missing. No clock pair and no typed-zero attendance record are created.",
+    "precondition": "All review holds affecting that contract-day must be resolved first. While any hold remains, the current pending policy keeps the day pending and readiness continues to report it.",
+    "authorized_fixture_readiness_sequence": [
+      "ORCHESTRATOR performs only the explicitly authorized final T7 QA-fixture hold disposition; this disposes of queue residue and does not establish source or owner absence evidence.",
+      "U-121/preparer performs a fresh readDailySheetReadiness read; no T-2 attendance write or clock input is needed for the policy-derived absent state."
+    ],
+    "meaning_and_limit": "This is the product's policy-derived day state after a QA fixture disposition. A T7 discard is not owner or source evidence that the worker was absent, and this route does not manufacture such evidence.",
+    "default_preserved": "The active policy remains incomplete_day=pending. No policy configuration or effective date is changed. Pending applies while unresolved holds exist; absent is derived after the last hold clears."
+  },
+  "read_only_database_readback": {
+    "active_absence_policy": {
+      "enabled": true,
+      "incomplete_day": "pending",
+      "effective_from": "2026-01-01",
+      "effective_to": null,
+      "scope": "legal_entity-level rule; one legal_entity targeting condition",
+      "coverage_for_targets": "all listed alias/date rows resolve under this active rule"
+    },
+    "active_fingerprint_exempt_policy": "standard",
+    "targets": [
+      { "alias": "E05", "date": "2026-07-22", "pay_rate_kind": "daily", "person_fingerprint_exempt": false, "absence_policy_covered": true },
+      { "alias": "E25", "date": "2026-07-15", "pay_rate_kind": "monthly", "person_fingerprint_exempt": false, "absence_policy_covered": true },
+      { "alias": "E25", "date": "2026-07-27", "pay_rate_kind": "monthly", "person_fingerprint_exempt": false, "absence_policy_covered": true },
+      { "alias": "E25", "date": "2026-07-31", "pay_rate_kind": "monthly", "person_fingerprint_exempt": false, "absence_policy_covered": true },
+      { "alias": "E37", "date": "2026-07-31", "pay_rate_kind": "daily", "person_fingerprint_exempt": false, "absence_policy_covered": true },
+      { "alias": "E39", "date": "2026-07-31", "pay_rate_kind": "monthly", "person_fingerprint_exempt": false, "absence_policy_covered": true }
+    ],
+    "exemption_conclusion": "None of these target contract-days currently meets the fixed-pay exemption predicate; exemption is not the route for these rows."
+  },
+  "route_comparison": {
+    "t2_manual_attendance": "Not a no-clock route. The shared createManualWorkerDay action requires clockIn, clockOut, and reason, then writes attendance segments.",
+    "t2_exempt_row": "Not an absence action. It is a derived display state; T-2 renders the badge and its row model is not editable. The listed targets are not eligible under the current exemption inputs.",
+    "approved_leave": "A separate legitimate no-clock day state only when the fixture truly represents approved leave; it must not be used as a substitute for ordinary absence.",
+    "explicit_mark_absent_control": "No separate mark-absence action was found in the T-2 action catalogue or the inspected T-2 manual-entry path. The available route here is automatic policy derivation."
+  },
+  "evidence": {
+    "written_decisions": [
+      { "ref": "docs/phases/DECISIONS.md:849", "claim": "PD-545: day facts are derived on read; unattended rostered workday is pending while an unresolved punch/review hold exists under pending policy, otherwise absent; without an effective absence policy it is not_assessed, never guessed." },
+      { "ref": "docs/phases/DECISIONS.md:940", "claim": "PD-673 attendance decisions: complete IN/OUT segments are attendance; day states including absence do not create attendance records or typed-zero records." },
+      { "ref": "docs/PRD.md:967", "claim": "PRD-INV-7 defines absence as no record plus a day state." }
+    ],
+    "implementation": [
+      { "ref": "api/src/operations/attendance/facts/day-facts.ts:641-655", "claim": "No enabled policy leaves the day not_assessed; with a policy, pending is returned only when holds remain and incomplete_day is pending, otherwise absent." },
+      { "ref": "api/src/operations/attendance/facts/unassessed-day-gaps.ts:24-43", "claim": "Pending and not_assessed are gaps; absent is resolved by the absence policy and is not a gap." },
+      { "ref": "api/src/operations/attendance/facts/unassessed-day-gaps.ts:176-185", "claim": "Only pending/not_assessed facts are emitted as gaps; hold presence is carried separately." },
+      { "ref": "api/src/operations/attendance/daily-sheet-readiness.ts:273-290", "claim": "Readiness turns day gaps into manual_attendance_missing, then separately reads presence-holding items, so policy-derived absence does not bypass an unresolved T7 blocker." },
+      { "ref": "packages/contracts/src/rules/templates/absence_policy.ts:16-28", "claim": "The configured pending default holds unattended days for review; absent is the alternative policy treatment." },
+      { "ref": "tools/e2e/actions/t2.ts:512-546", "claim": "createManualWorkerDay requires clockIn and clockOut and submits segment attendance." },
+      { "ref": "app/src/pages/attendance/segment-rows.ts:140-171", "claim": "Exempt is a derived row state; exempt rows are not editable." },
+      { "ref": "app/src/pages/attendance/SegmentCell.tsx:157-159", "claim": "T-2 renders the exempt state as a display badge." },
+      { "ref": "api/src/operations/attendance/facts/fixed-pay-exempt.ts:11-25,198-225", "claim": "Exemption requires the person flag, monthly pay, and a dated fixed_salary_no_premiums policy." },
+      { "ref": "tools/e2e/ACTIONS.md:59", "claim": "The T-2 action catalogue contains attendance segment entry and readiness actions; no explicit mark-absence action is listed." }
+    ]
+  },
+  "graph_first_and_fallback": {
+    "queries": ["absence/pending-day-resolution concept", "computeDailySheetReadiness", "readUnassessedDayGaps", "queueResolution"],
+    "result": "The shared main GitNexus index was 47 commits behind. The concept query returned no applicable process; named contexts returned symbols/callers but no usable current execution flow. The task worktree has no GitNexus index.",
+    "fallback": "Used text inspection of current-worktree written decisions, action catalogue, implementation, and guarded read-only database results. No index was created or refreshed."
+  },
+  "execution_status": "Investigation only. No T7 disposition or readiness action was performed by this review."
+}

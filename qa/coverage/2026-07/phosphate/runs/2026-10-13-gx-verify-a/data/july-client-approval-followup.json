@@ -1,0 +1,101 @@
+{
+  "case": "July client approval follow-up after shared C-1 action hardening",
+  "database": "tajwal_qa_gx_a",
+  "helperAlias": "U171h2",
+  "readyDates": 21,
+  "results": [
+    {
+      "date": "2026-07-02",
+      "status": "SKIPPED_ALREADY_APPROVED"
+    },
+    {
+      "date": "2026-07-03",
+      "status": "SKIPPED_ALREADY_APPROVED"
+    },
+    {
+      "date": "2026-07-04",
+      "status": "SKIPPED_ALREADY_APPROVED"
+    },
+    {
+      "date": "2026-07-05",
+      "status": "SKIPPED_ALREADY_APPROVED"
+    },
+    {
+      "date": "2026-07-06",
+      "status": "SKIPPED_ALREADY_APPROVED"
+    },
+    {
+      "date": "2026-07-07",
+      "status": "SKIPPED_ALREADY_APPROVED"
+    },
+    {
+      "date": "2026-07-08",
+      "status": "SKIPPED_ALREADY_APPROVED"
+    },
+    {
+      "date": "2026-07-09",
+      "status": "SKIPPED_ALREADY_APPROVED"
+    },
+    {
+      "date": "2026-07-11",
+      "status": "SKIPPED_ALREADY_APPROVED"
+    },
+    {
+      "date": "2026-07-13",
+      "status": "SKIPPED_ALREADY_APPROVED"
+    },
+    {
+      "date": "2026-07-14",
+      "status": "SKIPPED_ALREADY_APPROVED"
+    },
+    {
+      "date": "2026-07-16",
+      "status": "SKIPPED_ALREADY_APPROVED"
+    },
+    {
+      "date": "2026-07-17",
+      "status": "SKIPPED_ALREADY_APPROVED"
+    },
+    {
+      "date": "2026-07-18",
+      "status": "SKIPPED_ALREADY_APPROVED"
+    },
+    {
+      "date": "2026-07-19",
+      "status": "SKIPPED_ALREADY_APPROVED"
+    },
+    {
+      "date": "2026-07-20",
+      "status": "PASS",
+      "httpStatus": 200
+    },
+    {
+      "date": "2026-07-21",
+      "status": "PASS",
+      "httpStatus": 200
+    },
+    {
+      "date": "2026-07-24",
+      "status": "PASS",
+      "httpStatus": 200
+    },
+    {
+      "date": "2026-07-25",
+      "status": "SKIPPED_ALREADY_APPROVED"
+    },
+    {
+      "date": "2026-07-26",
+      "status": "SKIPPED_ALREADY_APPROVED"
+    },
+    {
+      "date": "2026-07-29",
+      "status": "SKIPPED_ALREADY_APPROVED"
+    }
+  ],
+  "summary": {
+    "attemptedReadyDates": 21,
+    "passes": 3,
+    "skippedAlreadyApproved": 18,
+    "nonPass": 0
+  }
+}

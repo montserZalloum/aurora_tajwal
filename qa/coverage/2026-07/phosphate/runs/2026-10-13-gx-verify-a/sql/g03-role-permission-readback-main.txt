@@ -1,0 +1,21 @@
+ actor_alias | status |    role_code    | realm_match | role_current | has_t2_permission
+-------------+--------+-----------------+-------------+--------------+-------------------
+ U-133       | active | hr              | t           | t            | f
+ U-140       | active | project_manager | t           | t            | t
+ U-152       | active | super_admin     | t           | t            | t
+(3 rows)
+
+ actor_alias | current_non_superadmin_roles | can_read_a13 | can_grant_role_a13 | can_set_scope_a13 | can_update_a14 | can_open_t2 | can_read_a21 | can_invite_users | can_offboard_external
+-------------+------------------------------+--------------+--------------------+-------------------+----------------+-------------+--------------+------------------+-----------------------
+ U-133       | hr                           | t            | f                  | f                 | f              | f           | f            | t                | f
+ U-140       | project_manager              | t            | f                  | f                 | t              | t           | f            | t                | t
+(2 rows)
+
+ actor_alias |    current_role
+-------------+--------------------
+ U-104       | payroll_accountant
+ U-112       | department_head
+ U-121       | site_supervisor
+ U-133       | hr
+ U-140       | project_manager
+(5 rows)

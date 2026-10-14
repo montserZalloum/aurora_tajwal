@@ -1,0 +1,32 @@
+{
+  "database": "tajwal_qa_gx_a_g03_dual",
+  "actor": "U-121",
+  "alias": "E18",
+  "date": "2026-07-06",
+  "rowCount": 11,
+  "columnKeys": [
+    "#",
+    "الرقم الموحد",
+    "اسم الموظف والمسمى التعاقدي",
+    "النمط",
+    "حالة اليوم",
+    "الساعات المعتمدة",
+    "المصدر",
+    "إجراء"
+  ],
+  "aliasTokens": [
+    "E04",
+    "E05",
+    "E12",
+    "E16",
+    "E18",
+    "E20",
+    "E25",
+    "E27",
+    "E37",
+    "E39",
+    "E40"
+  ],
+  "sourceNameMatchCount": 0,
+  "jobNumberColumnAvailable": true
+}

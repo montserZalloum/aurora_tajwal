@@ -1,0 +1,16 @@
+{
+  "case": "G-13 July 9 T-7 prerequisite triage",
+  "class": "harness",
+  "firstResolutionFailure": {
+    "harnessErrorKind": "SELECTOR_NOT_FOUND",
+    "message": "T-7 does not offer accepted_unauthorised for this item; follow the owning-screen route shown in the queue detail.",
+    "capture": "Summarized from tool output; original first-attempt log was overwritten during correction."
+  },
+  "readback": {
+    "E04": "open before corrected pass",
+    "E05": "resolved / accepted_unauthorised",
+    "E12": "open before corrected pass"
+  },
+  "diagnosis": "The run-local loop preflighted multiple rows and then tried to resolve without reopening the target row. It acted on the last selected detail (E05) before the next call found no controls. This is an orchestration harness issue; no product defect is inferred.",
+  "correctedPass": "The updated script reopened and identity-checked each row before acting; E04 and E12 returned HTTP 201."
+}

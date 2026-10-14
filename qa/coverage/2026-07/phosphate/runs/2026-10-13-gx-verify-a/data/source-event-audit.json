@@ -1,0 +1,1145 @@
+{
+  "title": "Read-only source event and current pair ownership audit",
+  "database": "tajwal_qa_gx_a",
+  "capturedOn": "2026-10-13",
+  "timezone": "Asia/Amman",
+  "readOnly": true,
+  "source": {
+    "workbook": "Transaction_July_2026.xlsx",
+    "sheet": "20260804",
+    "cohortRowMap": "qa/coverage/2026-07/phosphate/runs/2026-10-04-run-01/calc/ui-cohort.json",
+    "selectedRows": 348,
+    "selectedPeriod": "2026-07-01 through 2026-08-01 inclusive",
+    "rowNumberMeaning": "workbookRow is the original worksheet row selected for the alias; importedBatchRow is the separate current database source_row_no."
+  },
+  "databaseEvidence": {
+    "query": "scripts/source-event-audit.sql",
+    "output": "data/source-event-audit-db.json",
+    "guard": "scripts/guard-db.sh against tajwal_qa_gx_a; SQL transaction is BEGIN READ ONLY / ROLLBACK",
+    "currentPunchEvents": 347,
+    "currentPairs": 164,
+    "selectedRowsNotPersistedAsCurrentEvents": 1,
+    "sourceLimit": "The source file has one more selected row than the imported event count; this audit does not infer the reason for that difference. A source-only row is not treated as an available current pair counterpart."
+  },
+  "conclusion": "The nine open dates below do not have a complete source-backed repair in the supplied July workbook and current imported event/pair state. T-6 complete-in/complete-out can be used only after an exact missing clock is supported by an authoritative source or documented worker statement. T-7 discard requires event-specific evidence that the punch is invalid/noise. Manual-attendance-missing dates additionally need source-supported T-2 attendance or an authorized date-specific no-attendance decision. No workbook hours were used to infer punches.",
+  "dates": [
+    {
+      "date": "2026-07-01",
+      "blockers": [
+        {
+          "event": {
+            "alias": "E04",
+            "date": "2026-07-01",
+            "time": "07:26",
+            "direction": "OUT",
+            "workbookRow": 692,
+            "importedBatchRow": 66,
+            "eventKeyHash": "fbf576c5cdf05b25fb9aaf367c42443d",
+            "queue": [
+              {
+                "keyHash": "9c78313185439ef51c547d4c6be5b04d",
+                "kind": "orphan_out",
+                "status": "open",
+                "resolution": null
+              }
+            ],
+            "pairOwners": []
+          },
+          "finding": "Open orphan OUT. The supplied source starts on July 1; there is no earlier E04 IN in this workbook. Same-day IN 14:38 is a different event and is paired to July 2 OUT 12:09.",
+          "missing": "An authoritative E04 IN clock before 07:26 on July 1, or evidence-backed T-7 invalid/noise disposition."
+        },
+        {
+          "event": {
+            "alias": "E37",
+            "date": "2026-07-01",
+            "time": "06:00",
+            "direction": "OUT",
+            "workbookRow": 51,
+            "importedBatchRow": 128,
+            "eventKeyHash": "6c03ed38f40c0a16cc4d7873a8e56756",
+            "queue": [
+              {
+                "keyHash": "1067576d25391f61b5792f83f2fa06dc",
+                "kind": "orphan_out",
+                "status": "open",
+                "resolution": null
+              }
+            ],
+            "pairOwners": []
+          },
+          "finding": "Open orphan OUT. No prior E37 IN appears in the supplied workbook. Later July 1 IN 17:46 is already paired to July 2 OUT 06:01.",
+          "missing": "An authoritative E37 IN clock before 06:00 on July 1, or evidence-backed T-7 invalid/noise disposition."
+        },
+        {
+          "event": {
+            "alias": "E39",
+            "date": "2026-07-01",
+            "time": "06:09",
+            "direction": "OUT",
+            "workbookRow": 1379,
+            "importedBatchRow": 244,
+            "eventKeyHash": "e178db250e50000b4f95655d0428b805",
+            "queue": [
+              {
+                "keyHash": "68fcf9c474c1337495f4d0c79d3c9f93",
+                "kind": "orphan_out",
+                "status": "open",
+                "resolution": null
+              }
+            ],
+            "pairOwners": []
+          },
+          "finding": "Open orphan OUT. No prior E39 IN appears in the supplied workbook. Later July 1 IN 19:02 is already paired to July 2 OUT 06:09.",
+          "missing": "An authoritative E39 IN clock before 06:09 on July 1, or evidence-backed T-7 invalid/noise disposition."
+        }
+      ],
+      "sourceContext": [
+        {
+          "alias": "E04",
+          "date": "2026-07-01",
+          "time": "14:38",
+          "direction": "IN",
+          "workbookRow": 691,
+          "importedBatchRow": 65,
+          "eventKeyHash": "f3ff285d8b5daf25e786a6e3dac696d1",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "c3c5a65f87d4d66d40c5dac07df7f865",
+              "entryDate": "2026-07-01",
+              "inLocal": "2026-07-01 14:38:00",
+              "outLocal": "2026-07-02 12:09:00",
+              "ownsEventAs": "check_in",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E04",
+          "date": "2026-07-02",
+          "time": "12:09",
+          "direction": "OUT",
+          "workbookRow": 690,
+          "importedBatchRow": 64,
+          "eventKeyHash": "3faca10f4ed28aa89a42f44e51c80409",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "c3c5a65f87d4d66d40c5dac07df7f865",
+              "entryDate": "2026-07-01",
+              "inLocal": "2026-07-01 14:38:00",
+              "outLocal": "2026-07-02 12:09:00",
+              "ownsEventAs": "check_out",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E37",
+          "date": "2026-07-01",
+          "time": "17:46",
+          "direction": "IN",
+          "workbookRow": 50,
+          "importedBatchRow": 127,
+          "eventKeyHash": "5b7055b7eee7f2d67007885da71ee183",
+          "queue": [
+            {
+              "keyHash": "7acab45e8449d0bebd315f4bb072f73c",
+              "kind": "unpaired_punch",
+              "status": "resolved",
+              "resolution": "paired"
+            }
+          ],
+          "pairOwners": [
+            {
+              "keyHash": "c78c0304b2698263d421183ccf42727e",
+              "entryDate": "2026-07-01",
+              "inLocal": "2026-07-01 17:46:00",
+              "outLocal": "2026-07-02 06:01:00",
+              "ownsEventAs": "check_in",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E37",
+          "date": "2026-07-02",
+          "time": "06:01",
+          "direction": "OUT",
+          "workbookRow": 48,
+          "importedBatchRow": 125,
+          "eventKeyHash": "358d8d8cdbe7ccb238d26f538d910af1",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "c78c0304b2698263d421183ccf42727e",
+              "entryDate": "2026-07-01",
+              "inLocal": "2026-07-01 17:46:00",
+              "outLocal": "2026-07-02 06:01:00",
+              "ownsEventAs": "check_out",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E39",
+          "date": "2026-07-01",
+          "time": "19:02",
+          "direction": "IN",
+          "workbookRow": 1378,
+          "importedBatchRow": 243,
+          "eventKeyHash": "4ec51ea8512673efe719f8a268159b0f",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "1840bce438a3cb5c15489b954180633e",
+              "entryDate": "2026-07-01",
+              "inLocal": "2026-07-01 19:02:00",
+              "outLocal": "2026-07-02 06:09:00",
+              "ownsEventAs": "check_in",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E39",
+          "date": "2026-07-02",
+          "time": "06:09",
+          "direction": "OUT",
+          "workbookRow": 1377,
+          "importedBatchRow": 242,
+          "eventKeyHash": "b317ccab613d96a6df3a4df95b0695dc",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "1840bce438a3cb5c15489b954180633e",
+              "entryDate": "2026-07-01",
+              "inLocal": "2026-07-01 19:02:00",
+              "outLocal": "2026-07-02 06:09:00",
+              "ownsEventAs": "check_out",
+              "active": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-07-10",
+      "blockers": [
+        {
+          "event": {
+            "alias": "E20",
+            "date": "2026-07-10",
+            "time": "06:02",
+            "direction": "IN",
+            "workbookRow": 832,
+            "importedBatchRow": 179,
+            "eventKeyHash": "21e5044d10090301305bf2f13b3c1120",
+            "queue": [
+              {
+                "keyHash": "80d6e989264d5a4d68f08446364c082c",
+                "kind": "unpaired_punch",
+                "status": "open",
+                "resolution": null
+              }
+            ],
+            "pairOwners": []
+          },
+          "finding": "This real workbook IN is the open unpaired_punch queue subject; it has no current pair owner.",
+          "missing": "Owner disposition whether the 06:02 IN is an erroneous duplicate/noise or a distinct later shift. If distinct, the exact separate OUT is absent from this source; if noise, evidence-backed T-7 discard."
+        }
+      ],
+      "sourceContext": [
+        {
+          "alias": "E20",
+          "date": "2026-07-10",
+          "time": "05:54",
+          "direction": "IN",
+          "workbookRow": 833,
+          "importedBatchRow": 180,
+          "eventKeyHash": "c1852ea5aa8f733b43a21029651eb2c3",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "6f76401f67866b5e38d0457709a0dbf6",
+              "entryDate": "2026-07-10",
+              "inLocal": "2026-07-10 05:54:00",
+              "outLocal": "2026-07-10 17:56:00",
+              "ownsEventAs": "check_in",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E20",
+          "date": "2026-07-10",
+          "time": "17:56",
+          "direction": "OUT",
+          "workbookRow": 831,
+          "importedBatchRow": 178,
+          "eventKeyHash": "6992abdc464f7e0ad9646295617bb7b7",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "6f76401f67866b5e38d0457709a0dbf6",
+              "entryDate": "2026-07-10",
+              "inLocal": "2026-07-10 05:54:00",
+              "outLocal": "2026-07-10 17:56:00",
+              "ownsEventAs": "check_out",
+              "active": true
+            }
+          ]
+        }
+      ],
+      "pairOwnership": "The earlier 05:54 IN owns the only July 10 OUT 17:56 in active pair hash 6f76401f67866b5e38d0457709a0dbf6. The 06:02 queue subject is not the paired IN."
+    },
+    {
+      "date": "2026-07-12",
+      "blockers": [
+        {
+          "event": {
+            "alias": "E20",
+            "date": "2026-07-12",
+            "time": "05:40",
+            "direction": "IN",
+            "workbookRow": 827,
+            "importedBatchRow": 174,
+            "eventKeyHash": "7c57c59d1ad099afc79a56d011de25e1",
+            "queue": [
+              {
+                "keyHash": "451d8b07f6a646f1ea45eed6e2c70fac",
+                "kind": "unpaired_punch",
+                "status": "open",
+                "resolution": null
+              }
+            ],
+            "pairOwners": []
+          },
+          "finding": "This real workbook IN is the open unpaired_punch queue subject; it has no current pair owner.",
+          "missing": "Owner disposition whether the 05:40 IN is an erroneous duplicate/noise or a distinct later shift. If distinct, the exact separate OUT is absent from this source; if noise, evidence-backed T-7 discard."
+        }
+      ],
+      "sourceContext": [
+        {
+          "alias": "E20",
+          "date": "2026-07-12",
+          "time": "05:35",
+          "direction": "IN",
+          "workbookRow": 828,
+          "importedBatchRow": 175,
+          "eventKeyHash": "2b3231412f730af154fa70986ab5ac43",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "9933afa341012d9b44c82f893ed8761b",
+              "entryDate": "2026-07-12",
+              "inLocal": "2026-07-12 05:35:00",
+              "outLocal": "2026-07-12 08:13:00",
+              "ownsEventAs": "check_in",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E20",
+          "date": "2026-07-12",
+          "time": "08:13",
+          "direction": "OUT",
+          "workbookRow": 826,
+          "importedBatchRow": 173,
+          "eventKeyHash": "f6f49bf8cfdb29ef2e7061102858c962",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "9933afa341012d9b44c82f893ed8761b",
+              "entryDate": "2026-07-12",
+              "inLocal": "2026-07-12 05:35:00",
+              "outLocal": "2026-07-12 08:13:00",
+              "ownsEventAs": "check_out",
+              "active": true
+            }
+          ]
+        }
+      ],
+      "pairOwnership": "The earlier 05:35 IN owns the only July 12 OUT 08:13 in active pair hash 9933afa341012d9b44c82f893ed8761b. The 05:40 queue subject is not the paired IN."
+    },
+    {
+      "date": "2026-07-15",
+      "blockers": [
+        {
+          "event": {
+            "alias": "E25",
+            "date": "2026-07-15",
+            "time": "18:11",
+            "direction": "OUT",
+            "workbookRow": 338,
+            "importedBatchRow": 208,
+            "eventKeyHash": "d884fe289115a9c3185b9605448297f1",
+            "queue": [
+              {
+                "keyHash": "cd2cfb938b6a1098c9a2e46b65c5019b",
+                "kind": "orphan_out",
+                "status": "open",
+                "resolution": null
+              }
+            ],
+            "pairOwners": []
+          },
+          "finding": "Open orphan OUT. The supplied workbook has no E25 IN on July 15. The adjacent E25 shifts are July 14 05:45–18:53 and July 16 05:51–18:12; neither supplies this day’s IN.",
+          "missing": "The exact July 15 E25 IN time from an authoritative source/statement, or evidence-backed T-7 invalid/noise disposition. The prior Run01 06:00 lead is disproved by the supplied workbook/current import."
+        }
+      ],
+      "sourceContext": [
+        {
+          "alias": "E25",
+          "date": "2026-07-14",
+          "time": "05:45",
+          "direction": "IN",
+          "workbookRow": 340,
+          "importedBatchRow": 210,
+          "eventKeyHash": "7dd525b8708ae9ebaac615ff6f114438",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "17e82134d57d763f3c2ff2608576dad8",
+              "entryDate": "2026-07-14",
+              "inLocal": "2026-07-14 05:45:00",
+              "outLocal": "2026-07-14 18:53:00",
+              "ownsEventAs": "check_in",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E25",
+          "date": "2026-07-14",
+          "time": "18:53",
+          "direction": "OUT",
+          "workbookRow": 339,
+          "importedBatchRow": 209,
+          "eventKeyHash": "f9facacc19a74cdc3b728a982e0d220c",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "17e82134d57d763f3c2ff2608576dad8",
+              "entryDate": "2026-07-14",
+              "inLocal": "2026-07-14 05:45:00",
+              "outLocal": "2026-07-14 18:53:00",
+              "ownsEventAs": "check_out",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E25",
+          "date": "2026-07-16",
+          "time": "05:51",
+          "direction": "IN",
+          "workbookRow": 337,
+          "importedBatchRow": 207,
+          "eventKeyHash": "0f9b909b269af19f7ab651543c5523fe",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "9f02a842a6dacda891f8efa72e60fb22",
+              "entryDate": "2026-07-16",
+              "inLocal": "2026-07-16 05:51:00",
+              "outLocal": "2026-07-16 18:12:00",
+              "ownsEventAs": "check_in",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E25",
+          "date": "2026-07-16",
+          "time": "18:12",
+          "direction": "OUT",
+          "workbookRow": 336,
+          "importedBatchRow": 206,
+          "eventKeyHash": "b5a01f99f0eaa7b5c8d66fd99d366574",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "9f02a842a6dacda891f8efa72e60fb22",
+              "entryDate": "2026-07-16",
+              "inLocal": "2026-07-16 05:51:00",
+              "outLocal": "2026-07-16 18:12:00",
+              "ownsEventAs": "check_out",
+              "active": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-07-22",
+      "blockers": [
+        {
+          "event": {
+            "alias": "E05",
+            "date": "2026-07-22",
+            "time": "05:44",
+            "direction": "IN",
+            "workbookRow": 68,
+            "importedBatchRow": 17,
+            "eventKeyHash": "3a7a21271c62e72815ed77990eaa960a",
+            "queue": [
+              {
+                "keyHash": "36d1ac069605d35f08108e44f02dedfe",
+                "kind": "unpaired_punch",
+                "status": "open",
+                "resolution": null
+              }
+            ],
+            "pairOwners": []
+          },
+          "finding": "Open unpaired_punch IN with no pair owner and no July 22 OUT in the supplied source.",
+          "missing": "The exact E05 OUT from an authoritative source/statement, or evidence-backed T-7 invalid/noise disposition. The adjacent July 23 OUT 21:06 belongs to July 23 IN 06:00 and is more than 24 hours after this IN. T-2 also needs source-supported attendance or an authorized day-specific no-attendance decision."
+        }
+      ],
+      "sourceContext": [
+        {
+          "alias": "E05",
+          "date": "2026-07-21",
+          "time": "06:06",
+          "direction": "IN",
+          "workbookRow": 70,
+          "importedBatchRow": 19,
+          "eventKeyHash": "41728544700501e0917277ff5e19af6c",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "b247c6a8d18946bea86ecef7b05ec355",
+              "entryDate": "2026-07-21",
+              "inLocal": "2026-07-21 06:06:00",
+              "outLocal": "2026-07-21 19:54:00",
+              "ownsEventAs": "check_in",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E05",
+          "date": "2026-07-21",
+          "time": "19:54",
+          "direction": "OUT",
+          "workbookRow": 69,
+          "importedBatchRow": 18,
+          "eventKeyHash": "78999dffbde99c25dd30bf5cc45c1a49",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "b247c6a8d18946bea86ecef7b05ec355",
+              "entryDate": "2026-07-21",
+              "inLocal": "2026-07-21 06:06:00",
+              "outLocal": "2026-07-21 19:54:00",
+              "ownsEventAs": "check_out",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E05",
+          "date": "2026-07-23",
+          "time": "06:00",
+          "direction": "IN",
+          "workbookRow": 67,
+          "importedBatchRow": 16,
+          "eventKeyHash": "edf12522d5c4f1f2595f86dd39a17aab",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "3a7c3c47ce0d3903b4608e935d3389b5",
+              "entryDate": "2026-07-23",
+              "inLocal": "2026-07-23 06:00:00",
+              "outLocal": "2026-07-23 21:06:00",
+              "ownsEventAs": "check_in",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E05",
+          "date": "2026-07-23",
+          "time": "21:06",
+          "direction": "OUT",
+          "workbookRow": 66,
+          "importedBatchRow": 15,
+          "eventKeyHash": "8e7605b0657014047a28df2b55542073",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "3a7c3c47ce0d3903b4608e935d3389b5",
+              "entryDate": "2026-07-23",
+              "inLocal": "2026-07-23 06:00:00",
+              "outLocal": "2026-07-23 21:06:00",
+              "ownsEventAs": "check_out",
+              "active": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-07-23",
+      "blockers": [
+        {
+          "event": {
+            "alias": "E20",
+            "date": "2026-07-23",
+            "time": "05:57",
+            "direction": "IN",
+            "workbookRow": 815,
+            "importedBatchRow": 162,
+            "eventKeyHash": "94301f41a2827216d4a9c733e141e8ca",
+            "queue": [
+              {
+                "keyHash": "a2571d5376f8ca4648d03947c88d2d8a",
+                "kind": "unpaired_punch",
+                "status": "open",
+                "resolution": null
+              }
+            ],
+            "pairOwners": []
+          },
+          "finding": "This real workbook IN is the open unpaired_punch queue subject; it has no current pair owner.",
+          "missing": "Owner disposition whether the 05:57 IN is an erroneous duplicate/noise or a distinct later shift. If distinct, the exact separate OUT is absent from this source; if noise, evidence-backed T-7 discard."
+        }
+      ],
+      "sourceContext": [
+        {
+          "alias": "E20",
+          "date": "2026-07-23",
+          "time": "05:53",
+          "direction": "IN",
+          "workbookRow": 816,
+          "importedBatchRow": 163,
+          "eventKeyHash": "236a745941876ace19217abcf9e1bc39",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "98937ca20556253d0a95218436bce679",
+              "entryDate": "2026-07-23",
+              "inLocal": "2026-07-23 05:53:00",
+              "outLocal": "2026-07-23 18:02:00",
+              "ownsEventAs": "check_in",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E20",
+          "date": "2026-07-23",
+          "time": "18:02",
+          "direction": "OUT",
+          "workbookRow": 814,
+          "importedBatchRow": 161,
+          "eventKeyHash": "7385ca752697bfb5bda4e812eb3721a3",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "98937ca20556253d0a95218436bce679",
+              "entryDate": "2026-07-23",
+              "inLocal": "2026-07-23 05:53:00",
+              "outLocal": "2026-07-23 18:02:00",
+              "ownsEventAs": "check_out",
+              "active": true
+            }
+          ]
+        }
+      ],
+      "pairOwnership": "The earlier 05:53 IN owns the only July 23 OUT 18:02 in active pair hash 98937ca20556253d0a95218436bce679. The 05:57 queue subject is not the paired IN."
+    },
+    {
+      "date": "2026-07-27",
+      "blockers": [
+        {
+          "event": {
+            "alias": "E25",
+            "date": "2026-07-27",
+            "time": "17:48",
+            "direction": "IN",
+            "workbookRow": 327,
+            "importedBatchRow": 197,
+            "eventKeyHash": "54214822f5c1fe1becbb6443128fcf54",
+            "queue": [
+              {
+                "keyHash": "52e5ee33c853a81321a0b0b4f19dbe23",
+                "kind": "unpaired_punch",
+                "status": "open",
+                "resolution": null
+              }
+            ],
+            "pairOwners": []
+          },
+          "finding": "Open unpaired_punch IN. No separate E25 OUT appears within the following 24 hours. The July 28 06:08 OUT precedes this IN and belongs to the July 26 IN; July 29 06:06 is 36h18 later and already belongs to July 28 IN 17:52.",
+          "missing": "The exact E25 OUT from an authoritative source/statement, or evidence-backed T-7 invalid/noise disposition. T-2 also needs source-supported attendance or an authorized day-specific no-attendance decision."
+        }
+      ],
+      "sourceContext": [
+        {
+          "alias": "E25",
+          "date": "2026-07-26",
+          "time": "17:46",
+          "direction": "IN",
+          "workbookRow": 329,
+          "importedBatchRow": 199,
+          "eventKeyHash": "ba33c315b19e12d922c7d4858d16d21e",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "f845ef78db2a2831e59c190b02565a79",
+              "entryDate": "2026-07-26",
+              "inLocal": "2026-07-26 17:46:00",
+              "outLocal": "2026-07-27 06:08:00",
+              "ownsEventAs": "check_in",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E25",
+          "date": "2026-07-27",
+          "time": "06:08",
+          "direction": "OUT",
+          "workbookRow": 328,
+          "importedBatchRow": 198,
+          "eventKeyHash": "bef96f09211807c74021fc8e231c78eb",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "f845ef78db2a2831e59c190b02565a79",
+              "entryDate": "2026-07-26",
+              "inLocal": "2026-07-26 17:46:00",
+              "outLocal": "2026-07-27 06:08:00",
+              "ownsEventAs": "check_out",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E25",
+          "date": "2026-07-28",
+          "time": "17:52",
+          "direction": "IN",
+          "workbookRow": 326,
+          "importedBatchRow": 196,
+          "eventKeyHash": "7e2e6de5497a83ff5cd50340c1da22eb",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "3c6feeffd7917de547cf0b0d3c308246",
+              "entryDate": "2026-07-28",
+              "inLocal": "2026-07-28 17:52:00",
+              "outLocal": "2026-07-29 06:06:00",
+              "ownsEventAs": "check_in",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E25",
+          "date": "2026-07-29",
+          "time": "06:06",
+          "direction": "OUT",
+          "workbookRow": 325,
+          "importedBatchRow": 195,
+          "eventKeyHash": "abd9c68ae67e974eb81be5480a0cc1e1",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "3c6feeffd7917de547cf0b0d3c308246",
+              "entryDate": "2026-07-28",
+              "inLocal": "2026-07-28 17:52:00",
+              "outLocal": "2026-07-29 06:06:00",
+              "ownsEventAs": "check_out",
+              "active": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-07-28",
+      "blockers": [
+        {
+          "event": {
+            "alias": "E04",
+            "date": "2026-07-28",
+            "time": "06:09",
+            "direction": "OUT",
+            "workbookRow": 638,
+            "importedBatchRow": 12,
+            "eventKeyHash": "2294e5433fbd45eb2d5a535e9563630f",
+            "queue": [
+              {
+                "keyHash": "600a963b763556aea18fb0c6e7c49bc2",
+                "kind": "orphan_out",
+                "status": "open",
+                "resolution": null
+              }
+            ],
+            "pairOwners": []
+          },
+          "finding": "Open orphan OUT. There is no preceding E04 IN in the supplied source. July 27 OUT 08:48 is owned by July 26 IN 16:56; later July 28 IN 12:50 owns July 29 OUT 13:05.",
+          "missing": "An authoritative E04 IN clock before 06:09 on July 28, or evidence-backed T-7 invalid/noise disposition."
+        }
+      ],
+      "sourceContext": [
+        {
+          "alias": "E04",
+          "date": "2026-07-26",
+          "time": "16:56",
+          "direction": "IN",
+          "workbookRow": 640,
+          "importedBatchRow": 14,
+          "eventKeyHash": "f47db70c164f57bb3e039fdabe3a5b04",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "c358e0808f3f8596baad25767c0bda07",
+              "entryDate": "2026-07-26",
+              "inLocal": "2026-07-26 16:56:00",
+              "outLocal": "2026-07-27 08:48:00",
+              "ownsEventAs": "check_in",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E04",
+          "date": "2026-07-27",
+          "time": "08:48",
+          "direction": "OUT",
+          "workbookRow": 639,
+          "importedBatchRow": 13,
+          "eventKeyHash": "cab48d5960cc21ff9cfe521adaab0864",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "c358e0808f3f8596baad25767c0bda07",
+              "entryDate": "2026-07-26",
+              "inLocal": "2026-07-26 16:56:00",
+              "outLocal": "2026-07-27 08:48:00",
+              "ownsEventAs": "check_out",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E04",
+          "date": "2026-07-28",
+          "time": "12:50",
+          "direction": "IN",
+          "workbookRow": 637,
+          "importedBatchRow": 11,
+          "eventKeyHash": "74b91ed74a0340c63b287086f1006cf6",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "6110e96dfc14cf5b92284c4a5a5d13de",
+              "entryDate": "2026-07-28",
+              "inLocal": "2026-07-28 12:50:00",
+              "outLocal": "2026-07-29 13:05:00",
+              "ownsEventAs": "check_in",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E04",
+          "date": "2026-07-29",
+          "time": "13:05",
+          "direction": "OUT",
+          "workbookRow": 636,
+          "importedBatchRow": 10,
+          "eventKeyHash": "bab45be4c253768a2569e4e713a44acd",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "6110e96dfc14cf5b92284c4a5a5d13de",
+              "entryDate": "2026-07-28",
+              "inLocal": "2026-07-28 12:50:00",
+              "outLocal": "2026-07-29 13:05:00",
+              "ownsEventAs": "check_out",
+              "active": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-07-31",
+      "blockers": [
+        {
+          "event": {
+            "alias": "E04",
+            "date": "2026-07-31",
+            "time": "16:15",
+            "direction": "IN",
+            "workbookRow": 631,
+            "importedBatchRow": 5,
+            "eventKeyHash": "08dc1ebc14ce3c1959e8cc1f4692275c",
+            "queue": [
+              {
+                "keyHash": "dd30fb449ca349abe3bd5052067d532d",
+                "kind": "unpaired_punch",
+                "status": "open",
+                "resolution": null
+              }
+            ],
+            "pairOwners": []
+          },
+          "finding": "Open unpaired_punch IN; no matching E04 OUT appears on August 1 in the supplied cohort rows.",
+          "missing": "Exact E04 OUT from an authoritative source/statement."
+        },
+        {
+          "event": {
+            "alias": "E25",
+            "date": "2026-07-31",
+            "time": "17:44",
+            "direction": "IN",
+            "workbookRow": 320,
+            "importedBatchRow": 190,
+            "eventKeyHash": "49dbd0ff8cccf67af2c25cba36542025",
+            "queue": [
+              {
+                "keyHash": "b2a55145b10ef43fbc54b1edfc67da4a",
+                "kind": "unpaired_punch",
+                "status": "open",
+                "resolution": null
+              }
+            ],
+            "pairOwners": []
+          },
+          "finding": "Open unpaired_punch IN; no matching E25 OUT appears on August 1 in the supplied cohort rows.",
+          "missing": "Exact E25 OUT from an authoritative source/statement, plus source-supported T-2 attendance or an authorized day-specific no-attendance decision."
+        },
+        {
+          "event": {
+            "alias": "E37",
+            "date": "2026-07-31",
+            "time": "17:44",
+            "direction": "IN",
+            "workbookRow": 7,
+            "importedBatchRow": 84,
+            "eventKeyHash": "30385c566d29d499eb37d3e224ffcd67",
+            "queue": [
+              {
+                "keyHash": "0983bc0294aa3f393d38c206660ef54b",
+                "kind": "unpaired_punch",
+                "status": "open",
+                "resolution": null
+              }
+            ],
+            "pairOwners": []
+          },
+          "finding": "Open unpaired_punch IN; no matching E37 OUT appears on August 1 in the supplied cohort rows.",
+          "missing": "Exact E37 OUT from an authoritative source/statement, plus source-supported T-2 attendance or an authorized day-specific no-attendance decision."
+        },
+        {
+          "event": {
+            "alias": "E39",
+            "date": "2026-07-31",
+            "time": "18:06",
+            "direction": "IN",
+            "workbookRow": 1352,
+            "importedBatchRow": 217,
+            "eventKeyHash": "99270cfaea86a51065270ea0d85fb46c",
+            "queue": [
+              {
+                "keyHash": "537d1d0b35c00b6aa4d6f4cde8400f4d",
+                "kind": "unpaired_punch",
+                "status": "open",
+                "resolution": null
+              }
+            ],
+            "pairOwners": []
+          },
+          "finding": "Open unpaired_punch IN; no matching E39 OUT appears on August 1 in the supplied cohort rows.",
+          "missing": "Exact E39 OUT from an authoritative source/statement, plus source-supported T-2 attendance or an authorized day-specific no-attendance decision."
+        }
+      ],
+      "sourceContext": [
+        {
+          "alias": "E04",
+          "date": "2026-07-31",
+          "time": "15:48",
+          "direction": "OUT",
+          "workbookRow": 632,
+          "importedBatchRow": 6,
+          "eventKeyHash": "58d634fb727603f53a181251e6cfed89",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "d0a8f5626fa52d5e21d462bd34c0dbaf",
+              "entryDate": "2026-07-30",
+              "inLocal": "2026-07-30 13:56:00",
+              "outLocal": "2026-07-31 15:48:00",
+              "ownsEventAs": "check_out",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E25",
+          "date": "2026-07-31",
+          "time": "06:12",
+          "direction": "OUT",
+          "workbookRow": 321,
+          "importedBatchRow": 191,
+          "eventKeyHash": "34c7e5fe02088927ea820dfab0806cd8",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "6e13a84f0127f80d1c3c22315859ce10",
+              "entryDate": "2026-07-30",
+              "inLocal": "2026-07-30 17:55:00",
+              "outLocal": "2026-07-31 06:12:00",
+              "ownsEventAs": "check_out",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E37",
+          "date": "2026-07-31",
+          "time": "06:00",
+          "direction": "OUT",
+          "workbookRow": 8,
+          "importedBatchRow": 85,
+          "eventKeyHash": "85abf1963758c221ef2267404ad2de81",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "db05f1dec7627cbffc559d4269f2910d",
+              "entryDate": "2026-07-30",
+              "inLocal": "2026-07-30 17:41:00",
+              "outLocal": "2026-07-31 06:00:00",
+              "ownsEventAs": "check_out",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E39",
+          "date": "2026-07-31",
+          "time": "06:30",
+          "direction": "OUT",
+          "workbookRow": 1353,
+          "importedBatchRow": 218,
+          "eventKeyHash": "aad4c8f040505c82f5dfb0dc7fefbebc",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "d295d638e5adfb5532423109bb1ad62d",
+              "entryDate": "2026-07-30",
+              "inLocal": "2026-07-30 18:08:00",
+              "outLocal": "2026-07-31 06:30:00",
+              "ownsEventAs": "check_out",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E04",
+          "date": "2026-07-30",
+          "time": "13:56",
+          "direction": "IN",
+          "workbookRow": 633,
+          "importedBatchRow": 7,
+          "eventKeyHash": "755aa7483aa233dac7139693b71d82cf",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "d0a8f5626fa52d5e21d462bd34c0dbaf",
+              "entryDate": "2026-07-30",
+              "inLocal": "2026-07-30 13:56:00",
+              "outLocal": "2026-07-31 15:48:00",
+              "ownsEventAs": "check_in",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E25",
+          "date": "2026-07-30",
+          "time": "17:55",
+          "direction": "IN",
+          "workbookRow": 322,
+          "importedBatchRow": 192,
+          "eventKeyHash": "653221a55586c0c78f5e12d9cb58c325",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "6e13a84f0127f80d1c3c22315859ce10",
+              "entryDate": "2026-07-30",
+              "inLocal": "2026-07-30 17:55:00",
+              "outLocal": "2026-07-31 06:12:00",
+              "ownsEventAs": "check_in",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E37",
+          "date": "2026-07-30",
+          "time": "17:41",
+          "direction": "IN",
+          "workbookRow": 9,
+          "importedBatchRow": 86,
+          "eventKeyHash": "642cce0051e3609a78dc7efd81d1bb1d",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "db05f1dec7627cbffc559d4269f2910d",
+              "entryDate": "2026-07-30",
+              "inLocal": "2026-07-30 17:41:00",
+              "outLocal": "2026-07-31 06:00:00",
+              "ownsEventAs": "check_in",
+              "active": true
+            }
+          ]
+        },
+        {
+          "alias": "E39",
+          "date": "2026-07-30",
+          "time": "18:08",
+          "direction": "IN",
+          "workbookRow": 1354,
+          "importedBatchRow": 219,
+          "eventKeyHash": "8f308ad46919c7d88b2bf7213622052e",
+          "queue": [],
+          "pairOwners": [
+            {
+              "keyHash": "d295d638e5adfb5532423109bb1ad62d",
+              "entryDate": "2026-07-30",
+              "inLocal": "2026-07-30 18:08:00",
+              "outLocal": "2026-07-31 06:30:00",
+              "ownsEventAs": "check_in",
+              "active": true
+            }
+          ]
+        }
+      ],
+      "pairOwnership": "Each July 31 morning OUT is already owned by the previous day’s active pair: E04 d0a8f5626fa52d5e21d462bd34c0dbaf; E25 6e13a84f0127f80d1c3c22315859ce10; E37 db05f1dec7627cbffc559d4269f2910d; E39 d295d638e5adfb5532423109bb1ad62d. These OUTs cannot be reassigned to the later July 31 INs."
+    }
+  ],
+  "e20Disposition": {
+    "finding": "The later E20 IN events on July 10 (06:02), July 12 (05:40), and July 23 (05:57) are present as distinct rows in the supplied workbook and current imported event table. Their 4–8 minute spacing from the earlier paired IN does not establish whether they are duplicate/noise or a separate late-shift start.",
+    "requiredDecision": "Obtain owner disposition for each queue subject. Do not discard as duplicate without evidence. If owner confirms a distinct shift, obtain its separate exact OUT from an authoritative source; the only same-day OUT is already owned by the earlier IN.",
+    "resolutionChoices": "T-6 pairing/completion only with real source events or exact authorized missing clocks; T-7 discard only with event-specific invalid/noise evidence."
+  },
+  "actionReferences": [
+    "tools/e2e/actions/t6.ts#L81-L115 (pair actual unowned source events; rejects unavailable/pair-owned events)",
+    "app/src/pages/attendance/T06PunchInspector.tsx#L436-L479 (complete-in/complete-out inputs and required reason/note)",
+    "tools/e2e/actions/t7.ts#L231-L255 (T-7 resolution choices)",
+    "tools/e2e/actions/t2.ts#L501-L542 (T-2 manual attendance requires supported clocks/reason)"
+  ],
+  "limits": [
+    "The July workbook contains selected cohort rows only; it does not establish attendance outside that supplied source or a no-attendance decision.",
+    "No missing clock is inferred from workbook typed hours.",
+    "Pair-owner and event references are MD5 audit hashes; no real person identifiers or names are included."
+  ]
+}

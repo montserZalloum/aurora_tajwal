@@ -1,0 +1,191 @@
+{
+  "case": "July source-backed out-of-roster decisions through T-2",
+  "database": "tajwal_qa_gx_a",
+  "actor": "U-121",
+  "results": [
+    {
+      "date": "2026-07-01",
+      "status": "NO_OUT_OF_ROSTER_BLOCKER"
+    },
+    {
+      "date": "2026-07-02",
+      "status": "NO_OUT_OF_ROSTER_BLOCKER"
+    },
+    {
+      "date": "2026-07-03",
+      "day": "2026-07-03",
+      "alias": "E04",
+      "status": "PASS",
+      "httpStatus": 200,
+      "acceptedVisible": true,
+      "readinessBlockerCleared": true
+    },
+    {
+      "date": "2026-07-04",
+      "status": "NO_OUT_OF_ROSTER_BLOCKER"
+    },
+    {
+      "date": "2026-07-05",
+      "status": "NO_OUT_OF_ROSTER_BLOCKER"
+    },
+    {
+      "date": "2026-07-06",
+      "day": "2026-07-06",
+      "alias": "E18",
+      "status": "PASS",
+      "httpStatus": 200,
+      "acceptedVisible": true,
+      "readinessBlockerCleared": true
+    },
+    {
+      "date": "2026-07-07",
+      "day": "2026-07-07",
+      "alias": "E18",
+      "status": "PASS",
+      "httpStatus": 200,
+      "acceptedVisible": true,
+      "readinessBlockerCleared": true
+    },
+    {
+      "date": "2026-07-08",
+      "status": "NO_OUT_OF_ROSTER_BLOCKER"
+    },
+    {
+      "date": "2026-07-09",
+      "status": "NO_OUT_OF_ROSTER_BLOCKER"
+    },
+    {
+      "date": "2026-07-10",
+      "day": "2026-07-10",
+      "alias": "E04",
+      "status": "PASS",
+      "httpStatus": 200,
+      "acceptedVisible": true,
+      "readinessBlockerCleared": true
+    },
+    {
+      "date": "2026-07-11",
+      "status": "NO_OUT_OF_ROSTER_BLOCKER"
+    },
+    {
+      "date": "2026-07-12",
+      "status": "NO_OUT_OF_ROSTER_BLOCKER"
+    },
+    {
+      "date": "2026-07-13",
+      "status": "NO_OUT_OF_ROSTER_BLOCKER"
+    },
+    {
+      "date": "2026-07-14",
+      "status": "NO_OUT_OF_ROSTER_BLOCKER"
+    },
+    {
+      "date": "2026-07-15",
+      "status": "NO_OUT_OF_ROSTER_BLOCKER"
+    },
+    {
+      "date": "2026-07-16",
+      "status": "NO_OUT_OF_ROSTER_BLOCKER"
+    },
+    {
+      "date": "2026-07-17",
+      "day": "2026-07-17",
+      "alias": "E04",
+      "status": "PASS",
+      "httpStatus": 200,
+      "acceptedVisible": true,
+      "readinessBlockerCleared": true
+    },
+    {
+      "date": "2026-07-18",
+      "status": "NO_OUT_OF_ROSTER_BLOCKER"
+    },
+    {
+      "date": "2026-07-19",
+      "status": "NO_OUT_OF_ROSTER_BLOCKER"
+    },
+    {
+      "date": "2026-07-20",
+      "day": "2026-07-20",
+      "alias": "E18",
+      "status": "PASS",
+      "httpStatus": 200,
+      "acceptedVisible": true,
+      "readinessBlockerCleared": true
+    },
+    {
+      "date": "2026-07-21",
+      "day": "2026-07-21",
+      "alias": "E18",
+      "status": "PASS",
+      "httpStatus": 200,
+      "acceptedVisible": true,
+      "readinessBlockerCleared": true
+    },
+    {
+      "date": "2026-07-22",
+      "status": "NO_OUT_OF_ROSTER_BLOCKER"
+    },
+    {
+      "date": "2026-07-23",
+      "status": "NO_OUT_OF_ROSTER_BLOCKER"
+    },
+    {
+      "date": "2026-07-24",
+      "day": "2026-07-24",
+      "alias": "E04",
+      "status": "PASS",
+      "httpStatus": 200,
+      "acceptedVisible": true,
+      "readinessBlockerCleared": true
+    },
+    {
+      "date": "2026-07-25",
+      "status": "NO_OUT_OF_ROSTER_BLOCKER"
+    },
+    {
+      "date": "2026-07-26",
+      "status": "NO_OUT_OF_ROSTER_BLOCKER"
+    },
+    {
+      "date": "2026-07-27",
+      "status": "NO_OUT_OF_ROSTER_BLOCKER"
+    },
+    {
+      "date": "2026-07-28",
+      "day": "2026-07-28",
+      "alias": "E12",
+      "status": "PASS",
+      "httpStatus": 200,
+      "acceptedVisible": true,
+      "readinessBlockerCleared": true
+    },
+    {
+      "date": "2026-07-29",
+      "day": "2026-07-29",
+      "alias": "E12",
+      "status": "PASS",
+      "httpStatus": 200,
+      "acceptedVisible": true,
+      "readinessBlockerCleared": true
+    },
+    {
+      "date": "2026-07-30",
+      "day": "2026-07-30",
+      "alias": "E12",
+      "status": "PASS",
+      "httpStatus": 200,
+      "acceptedVisible": true,
+      "readinessBlockerCleared": true
+    },
+    {
+      "date": "2026-07-31",
+      "day": "2026-07-31",
+      "alias": "E12",
+      "status": "PASS",
+      "httpStatus": 200,
+      "acceptedVisible": true,
+      "readinessBlockerCleared": true
+    }
+  ]
+}

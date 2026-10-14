@@ -1,0 +1,56 @@
+{
+  "case": "Newly ready July 30 sheet through existing approval actions",
+  "database": "tajwal_qa_gx_a",
+  "actorAliases": {
+    "preparer": "U-121",
+    "departmentHead": "U-112",
+    "hr": "U-133",
+    "clientRepresentative": "U171h2"
+  },
+  "date": "2026-07-30",
+  "steps": [
+    {
+      "stage": "t2.materialise",
+      "status": "PASS",
+      "durationMs": 613,
+      "httpStatus": null,
+      "responseKind": "UI state; action does not return an HTTP code",
+      "uiState": {
+        "status": "open",
+        "signEnabled": true
+      }
+    },
+    {
+      "stage": "t2.signAndSend",
+      "status": "PASS",
+      "durationMs": 1091,
+      "httpStatus": 200
+    },
+    {
+      "stage": "t16.approve.U112",
+      "status": "PASS",
+      "durationMs": 1893,
+      "httpStatus": 200
+    },
+    {
+      "stage": "t16.approve.U133",
+      "status": "PASS",
+      "durationMs": 1871,
+      "httpStatus": 200
+    },
+    {
+      "stage": "c1.approveSheet.U171h2",
+      "status": "PASS",
+      "durationMs": 1599,
+      "httpStatus": 200
+    }
+  ],
+  "readiness": {
+    "status": "PASS",
+    "ready": true,
+    "signControlPresent": true,
+    "signDisabled": false,
+    "blockerCount": 0
+  },
+  "status": "PASS"
+}

@@ -1,0 +1,34 @@
+{
+  "database": "tajwal_qa_gx_a",
+  "readOnly": true,
+  "snapshotKind": "live_partial_manifest_only; not a sheets-ready database clone",
+  "sourceCounts": {
+    "punchPairs": 164,
+    "punchEvents": 347,
+    "attendanceRecords": 160,
+    "julyAttendanceRecords": 160
+  },
+  "migrationHead": "1280",
+  "julyDailySheets": {
+    "count": 31,
+    "byStatus": {
+      "open": 9,
+      "supervisor_signed": 22
+    },
+    "completedInstances": 22,
+    "approvalInstancesByState": {
+      "completed": 22
+    }
+  },
+  "activeExternalAccounts": 2,
+  "activeLinkedExternalAccounts": 1,
+  "sourceClockVerification": {
+    "punchRows": 347,
+    "punchTimesMatchImported": true,
+    "pairRows": 164,
+    "pairTimesMatchImported": true,
+    "route": "scripts/compare-source-times.sh guarded read-only aggregate digests"
+  },
+  "deltaBusinessMutationsSubmitted": false,
+  "stackStopped": true
+}

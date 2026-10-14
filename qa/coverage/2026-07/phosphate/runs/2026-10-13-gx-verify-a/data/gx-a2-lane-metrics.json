@@ -1,0 +1,32 @@
+{
+  "label": "/Users/montaser/projects/corex-customers/tajwal-qa-work/lanes-gx/qa-a2",
+  "models": "gpt-6-luna/high + max",
+  "wallMinutes": "unavailable",
+  "shellCommands": "unavailable (native telemetry not exported)",
+  "failedCommands": "unavailable (native telemetry not exported)",
+  "scriptReruns": "unavailable (native telemetry not exported)",
+  "runScriptsCreated": "unavailable (native telemetry not exported)",
+  "runScriptFilesInFolder": 2,
+  "runSqlFilesInFolder": 0,
+  "runScriptsEditedAfterCreate": "unavailable (native telemetry not exported)",
+  "sharedActionFilesTouched": 0,
+  "sharedActionsUsed": 5,
+  "sharedActionNames": [
+    "t2.readDailySheetReadiness",
+    "t7.listQueueByKind",
+    "t7.openDeepLinkedItem",
+    "t7.readResolutionControls",
+    "t7.resolveItem"
+  ],
+  "evidence": {
+    "screenshots": 0,
+    "traces": 0,
+    "dataFiles": 11,
+    "total": 11
+  },
+  "businessCases": 1,
+  "commandsPerCase": "unavailable (native telemetry not exported)",
+  "sharedActionFilesTouchedSource": "Parent actual tracked diff review: no shared action or product source changes in delta2.",
+  "metricCoverage": "File and static action-reference counts cover gx-a2-prefixed files, including the unrun gated disposition draft. Command/wall totals are unavailable; raw event-derived zeros are not execution totals.",
+  "selectorCallsInRunScripts": 0
+}

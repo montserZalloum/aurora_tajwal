@@ -1,0 +1,29 @@
+{
+  "requestedSnapshot": "tajwal_qa_gx_a_snap_sheets",
+  "created": false,
+  "status": "BLOCKED",
+  "class": "environment/setup",
+  "partialSnapshot": "tajwal_qa_gx_a_snap_partial",
+  "completedInstances": 22,
+  "julyDailySheets": 31,
+  "migrationHead": 1280,
+  "pendingDates": [
+    "2026-07-01",
+    "2026-07-10",
+    "2026-07-12",
+    "2026-07-15",
+    "2026-07-22",
+    "2026-07-23",
+    "2026-07-27",
+    "2026-07-28",
+    "2026-07-31"
+  ],
+  "blockers": [
+    "Whether required exact discard reason may be retained only in QA fixture manifest/REPORT; T-7 has no persisted reason input for discarded.",
+    "Private original U-171b credential source required for C-1; no staff-password fallback or helper substitution."
+  ],
+  "fixtureDispositionData": "data/gx-a2-fixture-dispositions-status.json",
+  "noClockRouteReview": "data/gx-a2-no-clock-route-review.json",
+  "mainClockInputsUnchanged": true,
+  "pending": "Resolve the two input questions, perform 14 owning discards, fresh readiness, nine sign/internal/external approval chains, then clone only with31completed and zero source connections."
+}

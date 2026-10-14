@@ -1,0 +1,647 @@
+{
+  "case": "July whole-month T-2 readiness census",
+  "database": "tajwal_qa_gx_a",
+  "actor": "U-121",
+  "datesRead": 31,
+  "nonPasses": 0,
+  "readyDates": 10,
+  "blockedDates": 21,
+  "dates": [
+    {
+      "date": "2026-07-01",
+      "status": "READ",
+      "ready": false,
+      "signDisabled": true,
+      "blockerCount": 4,
+      "blockerKinds": {
+        "orphan_out": 3,
+        "over_20h_span": 1
+      },
+      "blockers": [
+        {
+          "kind": "orphan_out",
+          "alias": "E04",
+          "day": "2026-07-01",
+          "hasResolutionLink": true
+        },
+        {
+          "kind": "over_20h_span",
+          "alias": "E04",
+          "day": "2026-07-01",
+          "hasResolutionLink": true
+        },
+        {
+          "kind": "orphan_out",
+          "alias": "E37",
+          "day": "2026-07-01",
+          "hasResolutionLink": true
+        },
+        {
+          "kind": "orphan_out",
+          "alias": "E39",
+          "day": "2026-07-01",
+          "hasResolutionLink": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-02",
+      "status": "READ",
+      "ready": false,
+      "signDisabled": true,
+      "blockerCount": 1,
+      "blockerKinds": {
+        "over_20h_span": 1
+      },
+      "blockers": [
+        {
+          "kind": "over_20h_span",
+          "alias": "E04",
+          "day": "2026-07-02",
+          "hasResolutionLink": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-03",
+      "status": "READ",
+      "ready": false,
+      "signDisabled": true,
+      "blockerCount": 2,
+      "blockerKinds": {
+        "out_of_roster_not_accepted": 1,
+        "over_20h_span": 1
+      },
+      "blockers": [
+        {
+          "kind": "out_of_roster_not_accepted",
+          "alias": "E04",
+          "day": "2026-07-03",
+          "hasResolutionLink": true
+        },
+        {
+          "kind": "over_20h_span",
+          "alias": "E04",
+          "day": "2026-07-03",
+          "hasResolutionLink": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-04",
+      "status": "READ",
+      "ready": true,
+      "signDisabled": false,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "blockers": []
+    },
+    {
+      "date": "2026-07-05",
+      "status": "READ",
+      "ready": true,
+      "signDisabled": false,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "blockers": []
+    },
+    {
+      "date": "2026-07-06",
+      "status": "READ",
+      "ready": false,
+      "signDisabled": true,
+      "blockerCount": 1,
+      "blockerKinds": {
+        "out_of_roster_not_accepted": 1
+      },
+      "blockers": [
+        {
+          "kind": "out_of_roster_not_accepted",
+          "alias": "E18",
+          "day": "2026-07-06",
+          "hasResolutionLink": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-07",
+      "status": "READ",
+      "ready": false,
+      "signDisabled": true,
+      "blockerCount": 1,
+      "blockerKinds": {
+        "out_of_roster_not_accepted": 1
+      },
+      "blockers": [
+        {
+          "kind": "out_of_roster_not_accepted",
+          "alias": "E18",
+          "day": "2026-07-07",
+          "hasResolutionLink": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-08",
+      "status": "READ",
+      "ready": true,
+      "signDisabled": false,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "blockers": []
+    },
+    {
+      "date": "2026-07-09",
+      "status": "READ",
+      "ready": false,
+      "signDisabled": true,
+      "blockerCount": 1,
+      "blockerKinds": {
+        "over_20h_span": 1
+      },
+      "blockers": [
+        {
+          "kind": "over_20h_span",
+          "alias": "E04",
+          "day": "2026-07-09",
+          "hasResolutionLink": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-10",
+      "status": "READ",
+      "ready": false,
+      "signDisabled": true,
+      "blockerCount": 3,
+      "blockerKinds": {
+        "out_of_roster_not_accepted": 1,
+        "over_20h_span": 1,
+        "unpaired_punch": 1
+      },
+      "blockers": [
+        {
+          "kind": "out_of_roster_not_accepted",
+          "alias": "E04",
+          "day": "2026-07-10",
+          "hasResolutionLink": true
+        },
+        {
+          "kind": "over_20h_span",
+          "alias": "E04",
+          "day": "2026-07-10",
+          "hasResolutionLink": true
+        },
+        {
+          "kind": "unpaired_punch",
+          "alias": "E20",
+          "day": "2026-07-10",
+          "hasResolutionLink": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-11",
+      "status": "READ",
+      "ready": true,
+      "signDisabled": false,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "blockers": []
+    },
+    {
+      "date": "2026-07-12",
+      "status": "READ",
+      "ready": false,
+      "signDisabled": true,
+      "blockerCount": 1,
+      "blockerKinds": {
+        "unpaired_punch": 1
+      },
+      "blockers": [
+        {
+          "kind": "unpaired_punch",
+          "alias": "E20",
+          "day": "2026-07-12",
+          "hasResolutionLink": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-13",
+      "status": "READ",
+      "ready": true,
+      "signDisabled": false,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "blockers": []
+    },
+    {
+      "date": "2026-07-14",
+      "status": "READ",
+      "ready": true,
+      "signDisabled": false,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "blockers": []
+    },
+    {
+      "date": "2026-07-15",
+      "status": "READ",
+      "ready": false,
+      "signDisabled": true,
+      "blockerCount": 2,
+      "blockerKinds": {
+        "manual_attendance_missing": 1,
+        "orphan_out": 1
+      },
+      "blockers": [
+        {
+          "kind": "manual_attendance_missing",
+          "alias": "E25",
+          "day": "2026-07-15",
+          "hasResolutionLink": true
+        },
+        {
+          "kind": "orphan_out",
+          "alias": "E25",
+          "day": "2026-07-15",
+          "hasResolutionLink": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-16",
+      "status": "READ",
+      "ready": true,
+      "signDisabled": false,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "blockers": []
+    },
+    {
+      "date": "2026-07-17",
+      "status": "READ",
+      "ready": false,
+      "signDisabled": true,
+      "blockerCount": 1,
+      "blockerKinds": {
+        "out_of_roster_not_accepted": 1
+      },
+      "blockers": [
+        {
+          "kind": "out_of_roster_not_accepted",
+          "alias": "E04",
+          "day": "2026-07-17",
+          "hasResolutionLink": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-18",
+      "status": "READ",
+      "ready": true,
+      "signDisabled": false,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "blockers": []
+    },
+    {
+      "date": "2026-07-19",
+      "status": "READ",
+      "ready": true,
+      "signDisabled": false,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "blockers": []
+    },
+    {
+      "date": "2026-07-20",
+      "status": "READ",
+      "ready": false,
+      "signDisabled": true,
+      "blockerCount": 2,
+      "blockerKinds": {
+        "over_20h_span": 1,
+        "out_of_roster_not_accepted": 1
+      },
+      "blockers": [
+        {
+          "kind": "over_20h_span",
+          "alias": "E04",
+          "day": "2026-07-20",
+          "hasResolutionLink": true
+        },
+        {
+          "kind": "out_of_roster_not_accepted",
+          "alias": "E18",
+          "day": "2026-07-20",
+          "hasResolutionLink": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-21",
+      "status": "READ",
+      "ready": false,
+      "signDisabled": true,
+      "blockerCount": 1,
+      "blockerKinds": {
+        "out_of_roster_not_accepted": 1
+      },
+      "blockers": [
+        {
+          "kind": "out_of_roster_not_accepted",
+          "alias": "E18",
+          "day": "2026-07-21",
+          "hasResolutionLink": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-22",
+      "status": "READ",
+      "ready": false,
+      "signDisabled": true,
+      "blockerCount": 4,
+      "blockerKinds": {
+        "over_20h_span": 1,
+        "over_24h_person_day": 1,
+        "manual_attendance_missing": 1,
+        "unpaired_punch": 1
+      },
+      "blockers": [
+        {
+          "kind": "over_20h_span",
+          "alias": "E04",
+          "day": "2026-07-22",
+          "hasResolutionLink": true
+        },
+        {
+          "kind": "over_24h_person_day",
+          "alias": "E04",
+          "day": "2026-07-22",
+          "hasResolutionLink": true
+        },
+        {
+          "kind": "manual_attendance_missing",
+          "alias": "E05",
+          "day": "2026-07-22",
+          "hasResolutionLink": true
+        },
+        {
+          "kind": "unpaired_punch",
+          "alias": "E05",
+          "day": "2026-07-22",
+          "hasResolutionLink": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-23",
+      "status": "READ",
+      "ready": false,
+      "signDisabled": true,
+      "blockerCount": 2,
+      "blockerKinds": {
+        "over_20h_span": 1,
+        "unpaired_punch": 1
+      },
+      "blockers": [
+        {
+          "kind": "over_20h_span",
+          "alias": "E04",
+          "day": "2026-07-23",
+          "hasResolutionLink": true
+        },
+        {
+          "kind": "unpaired_punch",
+          "alias": "E20",
+          "day": "2026-07-23",
+          "hasResolutionLink": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-24",
+      "status": "READ",
+      "ready": false,
+      "signDisabled": true,
+      "blockerCount": 1,
+      "blockerKinds": {
+        "out_of_roster_not_accepted": 1
+      },
+      "blockers": [
+        {
+          "kind": "out_of_roster_not_accepted",
+          "alias": "E04",
+          "day": "2026-07-24",
+          "hasResolutionLink": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-25",
+      "status": "READ",
+      "ready": false,
+      "signDisabled": true,
+      "blockerCount": 1,
+      "blockerKinds": {
+        "over_20h_span": 1
+      },
+      "blockers": [
+        {
+          "kind": "over_20h_span",
+          "alias": "E04",
+          "day": "2026-07-25",
+          "hasResolutionLink": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-26",
+      "status": "READ",
+      "ready": true,
+      "signDisabled": false,
+      "blockerCount": 0,
+      "blockerKinds": {},
+      "blockers": []
+    },
+    {
+      "date": "2026-07-27",
+      "status": "READ",
+      "ready": false,
+      "signDisabled": true,
+      "blockerCount": 2,
+      "blockerKinds": {
+        "manual_attendance_missing": 1,
+        "unpaired_punch": 1
+      },
+      "blockers": [
+        {
+          "kind": "manual_attendance_missing",
+          "alias": "E25",
+          "day": "2026-07-27",
+          "hasResolutionLink": true
+        },
+        {
+          "kind": "unpaired_punch",
+          "alias": "E25",
+          "day": "2026-07-27",
+          "hasResolutionLink": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-28",
+      "status": "READ",
+      "ready": false,
+      "signDisabled": true,
+      "blockerCount": 4,
+      "blockerKinds": {
+        "orphan_out": 1,
+        "over_20h_span": 1,
+        "over_24h_person_day": 1,
+        "out_of_roster_not_accepted": 1
+      },
+      "blockers": [
+        {
+          "kind": "orphan_out",
+          "alias": "E04",
+          "day": "2026-07-28",
+          "hasResolutionLink": true
+        },
+        {
+          "kind": "over_20h_span",
+          "alias": "E04",
+          "day": "2026-07-28",
+          "hasResolutionLink": true
+        },
+        {
+          "kind": "over_24h_person_day",
+          "alias": "E04",
+          "day": "2026-07-28",
+          "hasResolutionLink": true
+        },
+        {
+          "kind": "out_of_roster_not_accepted",
+          "alias": "E12",
+          "day": "2026-07-28",
+          "hasResolutionLink": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-29",
+      "status": "READ",
+      "ready": false,
+      "signDisabled": true,
+      "blockerCount": 1,
+      "blockerKinds": {
+        "out_of_roster_not_accepted": 1
+      },
+      "blockers": [
+        {
+          "kind": "out_of_roster_not_accepted",
+          "alias": "E12",
+          "day": "2026-07-29",
+          "hasResolutionLink": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-30",
+      "status": "READ",
+      "ready": false,
+      "signDisabled": true,
+      "blockerCount": 3,
+      "blockerKinds": {
+        "over_20h_span": 1,
+        "over_24h_person_day": 1,
+        "out_of_roster_not_accepted": 1
+      },
+      "blockers": [
+        {
+          "kind": "over_20h_span",
+          "alias": "E04",
+          "day": "2026-07-30",
+          "hasResolutionLink": true
+        },
+        {
+          "kind": "over_24h_person_day",
+          "alias": "E04",
+          "day": "2026-07-30",
+          "hasResolutionLink": true
+        },
+        {
+          "kind": "out_of_roster_not_accepted",
+          "alias": "E12",
+          "day": "2026-07-30",
+          "hasResolutionLink": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-31",
+      "status": "READ",
+      "ready": false,
+      "signDisabled": true,
+      "blockerCount": 8,
+      "blockerKinds": {
+        "unpaired_punch": 4,
+        "out_of_roster_not_accepted": 1,
+        "manual_attendance_missing": 3
+      },
+      "blockers": [
+        {
+          "kind": "unpaired_punch",
+          "alias": "E04",
+          "day": "2026-07-31",
+          "hasResolutionLink": true
+        },
+        {
+          "kind": "out_of_roster_not_accepted",
+          "alias": "E12",
+          "day": "2026-07-31",
+          "hasResolutionLink": true
+        },
+        {
+          "kind": "manual_attendance_missing",
+          "alias": "E25",
+          "day": "2026-07-31",
+          "hasResolutionLink": true
+        },
+        {
+          "kind": "unpaired_punch",
+          "alias": "E25",
+          "day": "2026-07-31",
+          "hasResolutionLink": true
+        },
+        {
+          "kind": "manual_attendance_missing",
+          "alias": "E37",
+          "day": "2026-07-31",
+          "hasResolutionLink": true
+        },
+        {
+          "kind": "unpaired_punch",
+          "alias": "E37",
+          "day": "2026-07-31",
+          "hasResolutionLink": true
+        },
+        {
+          "kind": "manual_attendance_missing",
+          "alias": "E39",
+          "day": "2026-07-31",
+          "hasResolutionLink": true
+        },
+        {
+          "kind": "unpaired_punch",
+          "alias": "E39",
+          "day": "2026-07-31",
+          "hasResolutionLink": true
+        }
+      ]
+    }
+  ]
+}

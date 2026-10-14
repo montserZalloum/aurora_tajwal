@@ -1,0 +1,12 @@
+{
+  "contractsBuild": "PASS pnpm -C packages/contracts build",
+  "apiTypecheck": "PASS pnpm -C api typecheck",
+  "rootBuild": "PASS pnpm exec tsc -b",
+  "appTouched": false,
+  "sharedActionsChanged": false,
+  "uiBusinessFlow": "14 dispositions + 9 readiness + 9 signs + 18 internal approvals + 9 client approvals, all PASS",
+  "sqlMainAndSnapshotAssertions": "PASS 31 completed,14 resolved discards,0 incomplete dates,active client scope",
+  "privateCredentialFileMode": "0600",
+  "sourceClockDigests": "PASS unchanged347events/164pairs",
+  "snapshotCreatedWithZeroSourceConnections": true
+}

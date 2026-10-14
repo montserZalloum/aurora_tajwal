@@ -1,0 +1,29 @@
+{
+  "label": "/Users/montaser/projects/corex-customers/tajwal-qa-work/lanes-gx/qa-a2",
+  "models": "gpt-6-luna/high + max",
+  "wallMinutes": "unavailable",
+  "shellCommands": 4,
+  "failedCommands": 0,
+  "scriptReruns": 0,
+  "runScriptsCreated": 0,
+  "runScriptFilesInFolder": 2,
+  "runSqlFilesInFolder": 0,
+  "runScriptsEditedAfterCreate": 0,
+  "sharedActionFilesTouched": 0,
+  "sharedActionsUsed": 5,
+  "sharedActionNames": [
+    "t2.readDailySheetReadiness",
+    "t7.listQueueByKind",
+    "t7.openDeepLinkedItem",
+    "t7.readResolutionControls",
+    "t7.resolveItem"
+  ],
+  "evidence": {
+    "screenshots": 0,
+    "traces": 0,
+    "dataFiles": 11,
+    "total": 11
+  },
+  "businessCases": 1,
+  "commandsPerCase": 4
+}

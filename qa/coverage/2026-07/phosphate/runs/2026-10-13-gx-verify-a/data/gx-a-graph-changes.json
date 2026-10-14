@@ -1,0 +1,508 @@
+{
+  "summary": {
+    "changed_count": 34,
+    "affected_count": 20,
+    "changed_files": 188,
+    "risk_level": "critical"
+  },
+  "changed_symbols": [
+    {
+      "id": "Function:app/src/pages/admin/A18ExternalUsers.tsx:Screen",
+      "name": "Screen",
+      "type": "Function",
+      "filePath": "app/src/pages/admin/A18ExternalUsers.tsx",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:app/src/pages/admin/A18ExternalUsers.tsx:Screen.render@295:6",
+      "name": "render",
+      "type": "Function",
+      "filePath": "app/src/pages/admin/A18ExternalUsers.tsx",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:app/src/pages/employee/E04IdMapping.tsx:Screen",
+      "name": "Screen",
+      "type": "Function",
+      "filePath": "app/src/pages/employee/E04IdMapping.tsx",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:app/src/testids.ts:TESTIDS",
+      "name": "TESTIDS",
+      "type": "Const",
+      "filePath": "app/src/testids.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Section:tools/e2e/ACTIONS.md:L1:`@tajwal/e2e/actions` \u2014 business actions per screen",
+      "name": "`@tajwal/e2e/actions` \u2014 business actions per screen",
+      "type": "Section",
+      "filePath": "tools/e2e/ACTIONS.md",
+      "change_type": "touched"
+    },
+    {
+      "id": "Section:tools/e2e/ACTIONS.md:L17:Catalogue",
+      "name": "Catalogue",
+      "type": "Section",
+      "filePath": "tools/e2e/ACTIONS.md",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/a13.ts:grantRole",
+      "name": "grantRole",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/a13.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/a13.ts:grantScope",
+      "name": "grantScope",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/a13.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/c1.ts:selectDepartment",
+      "name": "selectDepartment",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/c1.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/c1.ts:sheetCard",
+      "name": "sheetCard",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/c1.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/c1.ts:sheetCard.card@43:11",
+      "name": "card",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/c1.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/c1.ts:sheetCard.screen@43:32",
+      "name": "screen",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/c1.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/c1.ts:sheetCard.token@43:55",
+      "name": "token",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/c1.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/e4.ts:mapUnknownBadge",
+      "name": "mapUnknownBadge",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/e4.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/e4.ts:mapUnknownBadge.run@31:1",
+      "name": "run",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/e4.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/e4.ts:mapUnknownBadge.run@31:11.deviceScopeOption@61:111",
+      "name": "deviceScopeOption",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/e4.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/e4.ts:mapUnknownBadge.run@31:11.personAlias@61:53",
+      "name": "personAlias",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/e4.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/e4.ts:mapUnknownBadge.run@31:11.reprocess@61:129",
+      "name": "reprocess",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/e4.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/e4.ts:mapUnknownBadge.run@31:11.scope@61:83",
+      "name": "scope",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/e4.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/e4.ts:mapUnknownBadge.run@31:11.sightingId@61:30",
+      "name": "sightingId",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/e4.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/e4.ts:mapUnknownBadge.run@31:11.siteScopeDefault@61:89",
+      "name": "siteScopeDefault",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/e4.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/e4.ts:mapUnknownBadge.run@31:11.status@61:9",
+      "name": "status",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/e4.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/e4.ts:mapUnknownBadge.run@31:11.visibleSuccess@61:186",
+      "name": "visibleSuccess",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/e4.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke-fix-retest.ts:runFixRetestActionSmoke",
+      "name": "runFixRetestActionSmoke",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke-fix-retest.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-fix-retest.ts:runFixRetestActionSmoke.department@70:50",
+      "name": "department",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-fix-retest.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/smoke-fix-retest.ts:runFixRetestActionSmoke.site@70:22",
+      "name": "site",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/smoke-fix-retest.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke.ts:aliasSql",
+      "name": "aliasSql",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke.ts:C1",
+      "name": "C1",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:tools/e2e/actions/smoke.ts:cases",
+      "name": "cases",
+      "type": "Const",
+      "filePath": "tools/e2e/actions/smoke.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/smoke.ts:cases.a1",
+      "name": "a1",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/smoke.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/t2.ts:normalizeBlockerText",
+      "name": "normalizeBlockerText",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/t2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/t2.ts:readDailySheetReadiness",
+      "name": "readDailySheetReadiness",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/t2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:tools/e2e/actions/t2.ts:readDailySheetReadiness.fn@263:64.panelBlockerCount@358:6",
+      "name": "panelBlockerCount",
+      "type": "Property",
+      "filePath": "tools/e2e/actions/t2.ts",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:tools/e2e/actions/t2.ts:probeReadinessResolutionLinks",
+      "name": "probeReadinessResolutionLinks",
+      "type": "Function",
+      "filePath": "tools/e2e/actions/t2.ts",
+      "change_type": "touched"
+    }
+  ],
+  "affected_processes": [
+    {
+      "id": "proc_182_runfixretestactionsm",
+      "name": "RunFixRetestActionSmoke \u2192 HarnessError",
+      "process_type": "cross_community",
+      "step_count": 7,
+      "changed_steps": [
+        {
+          "symbol": "runFixRetestActionSmoke",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_189_runfixretestactionsm",
+      "name": "RunFixRetestActionSmoke \u2192 FirstSet",
+      "process_type": "cross_community",
+      "step_count": 6,
+      "changed_steps": [
+        {
+          "symbol": "runFixRetestActionSmoke",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_190_runfixretestactionsm",
+      "name": "RunFixRetestActionSmoke \u2192 RepoRoot",
+      "process_type": "cross_community",
+      "step_count": 6,
+      "changed_steps": [
+        {
+          "symbol": "runFixRetestActionSmoke",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_196_runfixretestactionsm",
+      "name": "RunFixRetestActionSmoke \u2192 AmmanTimestamp",
+      "process_type": "cross_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "runFixRetestActionSmoke",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_197_runfixretestactionsm",
+      "name": "RunFixRetestActionSmoke \u2192 SafeSegment",
+      "process_type": "cross_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "runFixRetestActionSmoke",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_198_runfixretestactionsm",
+      "name": "RunFixRetestActionSmoke \u2192 ScreenshotPath",
+      "process_type": "cross_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "runFixRetestActionSmoke",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_519_screen",
+      "name": "Screen \u2192 IsoInstant",
+      "process_type": "cross_community",
+      "step_count": 9,
+      "changed_steps": [
+        {
+          "symbol": "Screen",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_537_screen",
+      "name": "Screen \u2192 ValidPage",
+      "process_type": "cross_community",
+      "step_count": 4,
+      "changed_steps": [
+        {
+          "symbol": "Screen",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_546_screen",
+      "name": "Screen \u2192 ArrayValue",
+      "process_type": "cross_community",
+      "step_count": 7,
+      "changed_steps": [
+        {
+          "symbol": "Screen",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_547_screen",
+      "name": "Screen \u2192 MissingScopeContext",
+      "process_type": "cross_community",
+      "step_count": 7,
+      "changed_steps": [
+        {
+          "symbol": "Screen",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_555_screen",
+      "name": "Screen \u2192 DomainError",
+      "process_type": "cross_community",
+      "step_count": 6,
+      "changed_steps": [
+        {
+          "symbol": "Screen",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_569_screen",
+      "name": "Screen \u2192 WithCredentials",
+      "process_type": "cross_community",
+      "step_count": 8,
+      "changed_steps": [
+        {
+          "symbol": "Screen",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_592_screen",
+      "name": "Screen \u2192 Required",
+      "process_type": "cross_community",
+      "step_count": 8,
+      "changed_steps": [
+        {
+          "symbol": "Screen",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_606_screen",
+      "name": "Screen \u2192 IsoInstant",
+      "process_type": "cross_community",
+      "step_count": 9,
+      "changed_steps": [
+        {
+          "symbol": "Screen",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_656_screen",
+      "name": "Screen \u2192 ValidPage",
+      "process_type": "cross_community",
+      "step_count": 4,
+      "changed_steps": [
+        {
+          "symbol": "Screen",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_671_screen",
+      "name": "Screen \u2192 WithCredentials",
+      "process_type": "cross_community",
+      "step_count": 8,
+      "changed_steps": [
+        {
+          "symbol": "Screen",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_682_screen",
+      "name": "Screen \u2192 MissingScopeContext",
+      "process_type": "cross_community",
+      "step_count": 7,
+      "changed_steps": [
+        {
+          "symbol": "Screen",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_685_screen",
+      "name": "Screen \u2192 DomainError",
+      "process_type": "cross_community",
+      "step_count": 6,
+      "changed_steps": [
+        {
+          "symbol": "Screen",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_689_screen",
+      "name": "Screen \u2192 ArrayValue",
+      "process_type": "cross_community",
+      "step_count": 7,
+      "changed_steps": [
+        {
+          "symbol": "Screen",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_702_screen",
+      "name": "Screen \u2192 Required",
+      "process_type": "cross_community",
+      "step_count": 8,
+      "changed_steps": [
+        {
+          "symbol": "Screen",
+          "step": 1
+        }
+      ]
+    }
+  ],
+  "review": {
+    "scope": "all",
+    "worktree": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gx-qa",
+    "index": "shared main index47commits stale; not refreshed",
+    "partialFlagPresent": false,
+    "truncatedFlagPresent": false,
+    "fullListedCountEqualsObservedCount": true,
+    "riskDisposition": "CRITICAL retained; screen dependency contexts and registry references reviewed. Product screens only gain testids. QA action/smoke changes are scoped and owning-role tested. Newly added actions/scenarios unindexed, source/caller review supplements graph; no all-clear from zeros.",
+    "tests": "contracts/API/app/root/e2e gates PASS,67 targeted page tests PASS; E4/C1/T2/A13 and older-scopeA18 real smokes PASS; same-dayA18 product500 retained",
+    "finalStagedCheck": {
+      "changed_count": 34,
+      "affected_count": 20,
+      "changed_files": 188,
+      "risk_level": "critical",
+      "partial": false,
+      "truncated": false
+    }
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "importedSnapshotReadback": {
+    "database": "tajwal_qa_gx_a_snap_imported",
+    "migration_head": "1280",
+    "punches": 347,
+    "pairs": 164,
+    "attendance": 160,
+    "sheets": 0,
+    "open_badge_sightings": 0,
+    "guard": "PASS",
+    "transaction": "READ ONLY"
+  },
+  "checks": [
+    {
+      "command": "pnpm -C app exec vitest run test/pages/e04.spec.tsx",
+      "result": "PASS",
+      "tests": 44,
+      "files": 1,
+      "scope": "Independent parent check after E-4 test ID additions; product logic unchanged"
+    }
+  ],
+  "finalParentGates": {
+    "contractsBuild": "PASS",
+    "apiTypecheck": "PASS",
+    "appTypecheck": "PASS",
+    "rootTscBuild": "PASS",
+    "e2eTypecheck": "PASS",
+    "targetedPageTests": {
+      "files": [
+        "app/test/pages/a18.spec.tsx",
+        "app/test/pages/e04.spec.tsx"
+      ],
+      "passed": 67,
+      "total": 67,
+      "durationSeconds": 4.79
+    }
+  },
+  "finalState": {
+    "migrationHead": 1280,
+    "punchEvents": 347,
+    "punchPairs": 164,
+    "julyDailySheets": 31,
+    "completedApprovalInstances": 22,
+    "openDays": 9,
+    "activeLinkedExternalAccounts": 1,
+    "temporaryHelpersDeactivated": 2,
+    "sourceTimestampComparison": "PASS",
+    "ports3620and4620": "stopped"
+  },
+  "privacy": {
+    "personalNames": "PASS",
+    "privateGeneratedPassword": "PASS",
+    "filesOver1MB": 0,
+    "authRemoved": true
+  },
+  "graphCheck": {
+    "scope": "all",
+    "risk": "CRITICAL retained",
+    "observedSymbols": 34,
+    "listedSymbols": 34,
+    "processes": 20,
+    "partial": false,
+    "truncated": false,
+    "staleness": "shared main47commits behind"
+  }
+}

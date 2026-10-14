@@ -15,15 +15,27 @@ import * as t2 from './t2.js'
 import * as t16 from './t16.js'
 import * as t7 from './t7.js'
 
-export type FixRetestSmokeToken = 'a7-read' | 'e9-read' | 'e9-installment-schedule' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 'e4-map-raw-badge' | 't7-queue-overview' | 't7-paired-fails-closed' | 't7-deep-link' | 't7-filtered-row-deep-link' | 't7-pending-detail-waiter'
+export type FixRetestSmokeToken = 'a7-read' | 'e9-read' | 'e9-installment-schedule' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 'e4-map-raw-badge' | 'e4-map-badge' | 't7-queue-overview' | 't7-paired-fails-closed' | 't7-deep-link' | 't7-filtered-row-deep-link' | 't7-pending-detail-waiter'
+
+function requiredE4SmokeValue(name: string, pattern?: RegExp): string {
+  const value = process.env[name]?.trim()
+  if (!value || (pattern && !pattern.test(value))) throw new HarnessError('CONFIGURATION', `Set a valid ${name} for the guarded E-4 action smoke.`)
+  return value
+}
+
+function sqlLiteral(value: string): string {
+  return `'${value.replaceAll("'", "''")}'`
+}
 
 export async function runFixRetestActionSmoke(token: FixRetestSmokeToken): Promise<void> {
   const config = loadConfig()
   const amcoUiSmoke = (token === 'e4-map-scope' || token === 'e4-map-raw-badge' || token === 't7-queue-overview') && config.expectedDb === 'tajwal_qa_amco_202607'
   const tadamonUiSmoke = token === 't7-queue-overview' && config.expectedDb === 'tajwal_qa_tadamon_202607_r2'
   const tadamonE9Smoke = token === 'e9-installment-schedule' && config.expectedDb === 'tajwal_qa_tadamon_202607_r2'
+  // The env-driven E-4 badge-map smoke runs on any guarded tajwal_qa_* clone (QA-A Phosphate run).
+  const guardedE4MapBadgeSmoke = token === 'e4-map-badge' && Boolean(config.expectedDb?.startsWith('tajwal_qa_'))
   const standaloneT7Smoke = token === 't7-paired-fails-closed' || token === 't7-deep-link' || token === 't7-filtered-row-deep-link' || token === 't7-pending-detail-waiter'
-  if (!config.expectedDb?.startsWith('tajwal_qa_pfr') && !amcoUiSmoke && !tadamonUiSmoke && !tadamonE9Smoke && !standaloneT7Smoke) {
+  if (!config.expectedDb?.startsWith('tajwal_qa_pfr') && !amcoUiSmoke && !tadamonUiSmoke && !tadamonE9Smoke && !standaloneT7Smoke && !guardedE4MapBadgeSmoke) {
     throw new HarnessError('CONFIGURATION', 'Phosphate fix-retest action smoke requires one guarded pfr clone.')
   }
   const browser = await launchBrowser(config)
@@ -136,6 +148,23 @@ export async function runFixRetestActionSmoke(token: FixRetestSmokeToken): Promi
         railKinds: overview.kinds,
         totals: overview.totals,
       }
+    } else if (token === 'e4-map-badge') {
+      const rawBadge = requiredE4SmokeValue('TAJWAL_E2E_E4_RAW_BADGE', /^PHO-E\d{2}$/)
+      const alias = requiredE4SmokeValue('TAJWAL_E2E_E4_PERSON_ALIAS', /^E\d{2}$/)
+      const deviceSerial = requiredE4SmokeValue('TAJWAL_E2E_E4_DEVICE_SERIAL', /^[A-Za-z0-9-]+$/)
+      const personSearchKey = requiredE4SmokeValue('TAJWAL_E2E_E4_PERSON_SEARCH_KEY')
+      const personDisplayKey = process.env.TAJWAL_E2E_E4_PERSON_DISPLAY_KEY?.trim() || personSearchKey
+      const validFrom = requiredE4SmokeValue('TAJWAL_E2E_E4_VALID_FROM', /^\d{4}-\d{2}-\d{2}$/)
+      if (rawBadge !== `PHO-${alias}`) throw new HarnessError('CONFIGURATION', 'E-4 badge and alias smoke inputs do not agree.')
+      const fixture = JSON.parse(readonlyQuery(
+        `SELECT json_build_object('matches',count(*),'punchCount',min(punch_count)) FROM unresolved_badge_sighting WHERE status='open' AND raw_badge=${sqlLiteral(rawBadge)} AND device_serial=${sqlLiteral(deviceSerial)}`,
+        { name: 'smoke-e4-open-badge', config },
+      ).result) as { matches: number; punchCount: number | null }
+      if (fixture.matches !== 1 || fixture.punchCount === null) throw new HarnessError('CONFIGURATION', 'E-4 badge-map smoke requires one matching open sighting in the guarded QA database.')
+      // main's mapUnknownBadge searches by the unique job number (the display key) and refuses ambiguous rows.
+      const mapped = await e4.mapUnknownBadge(page, { deviceSerial, punchCount: fixture.punchCount, rawBadge, personAlias: alias, personJobNumber: personDisplayKey, validFrom }, { config })
+      if (mapped.status < 200 || mapped.status >= 300) throw new HarnessError('CONFIGURATION', 'E-4 mapping action smoke did not receive success.')
+      result = { alias, status: mapped.status, scope: mapped.scope, reprocessReported: mapped.reprocess !== null && mapped.reprocess !== undefined }
     } else if (token === 'a7-read') {
       const read = await a7.readTypes(page, {}, { config })
       result = { typeRows: read.types.length }

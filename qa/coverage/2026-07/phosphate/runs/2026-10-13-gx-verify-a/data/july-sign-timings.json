@@ -1,0 +1,145 @@
+{
+  "case": "G-25 July T-2 sign timing",
+  "database": "tajwal_qa_gx_a",
+  "actorAlias": "U-121",
+  "perSign": [
+    {
+      "date": "2026-07-02",
+      "durationMs": 1103,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-03",
+      "durationMs": 1120,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-04",
+      "durationMs": 1111,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-05",
+      "durationMs": 1101,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-06",
+      "durationMs": 1121,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-07",
+      "durationMs": 1102,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-08",
+      "durationMs": 1119,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-09",
+      "durationMs": 1091,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-11",
+      "durationMs": 1099,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-13",
+      "durationMs": 1157,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-14",
+      "durationMs": 1091,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-16",
+      "durationMs": 1102,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-17",
+      "durationMs": 1159,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-18",
+      "durationMs": 1131,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-19",
+      "durationMs": 1113,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-20",
+      "durationMs": 1102,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-21",
+      "durationMs": 1096,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-24",
+      "durationMs": 1095,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-25",
+      "durationMs": 1102,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-26",
+      "durationMs": 1152,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-29",
+      "durationMs": 1099,
+      "httpStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "date": "2026-07-30",
+      "durationMs": 1091,
+      "httpStatus": 200,
+      "status": "PASS"
+    }
+  ],
+  "summary": {
+    "count": 22,
+    "medianMs": 1102.0,
+    "maxMs": 1159,
+    "over10s": []
+  }
+}
