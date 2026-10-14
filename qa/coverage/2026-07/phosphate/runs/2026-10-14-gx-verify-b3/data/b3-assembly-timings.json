@@ -1,0 +1,64 @@
+{
+  "rows": [
+    {
+      "alias": "E04",
+      "assemblyApiMs": 71.83,
+      "assemblyFullActionMs": 760.55
+    },
+    {
+      "alias": "E05",
+      "assemblyApiMs": 74.5,
+      "assemblyFullActionMs": 815.9
+    },
+    {
+      "alias": "E12",
+      "assemblyApiMs": 69.21,
+      "assemblyFullActionMs": 766.66
+    },
+    {
+      "alias": "E16",
+      "assemblyApiMs": 74.41,
+      "assemblyFullActionMs": 766.67
+    },
+    {
+      "alias": "E18",
+      "assemblyApiMs": 65.76,
+      "assemblyFullActionMs": 749.01
+    },
+    {
+      "alias": "E20",
+      "assemblyApiMs": 81.61,
+      "assemblyFullActionMs": 767.18
+    },
+    {
+      "alias": "E25",
+      "assemblyApiMs": 74.12,
+      "assemblyFullActionMs": 766.47
+    },
+    {
+      "alias": "E27",
+      "assemblyApiMs": 66.57,
+      "assemblyFullActionMs": 740.32
+    },
+    {
+      "alias": "E37",
+      "assemblyApiMs": 74.25,
+      "assemblyFullActionMs": 757.47
+    },
+    {
+      "alias": "E39",
+      "assemblyApiMs": 74.9,
+      "assemblyFullActionMs": 783.37
+    },
+    {
+      "alias": "E40",
+      "assemblyApiMs": 66.44,
+      "assemblyFullActionMs": 812.4
+    }
+  ],
+  "sumApiMs": 793.6,
+  "averageApiMs": 72.15,
+  "medianApiMs": 74.12,
+  "sumFullActionMs": 8486.0,
+  "basis": "click-to-POST /api/settlements response, one assembly per person; no readiness/navigation counts mixed into API measurement"
+}

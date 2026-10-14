@@ -1,0 +1,1 @@
+{"status" : "closed", "snapshotRunId" : "01M4VFHKZ9AKH0KE43SGZ8940Z", "proposer" : "d199ca028ca919bad0252354d2", "approver" : "b55e4c9f3533b19dc385e30c84", "reopenedCount" : 1}

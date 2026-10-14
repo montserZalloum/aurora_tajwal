@@ -1,0 +1,6 @@
+{
+  "database": "tajwal_qa_gx_b3m_snap_fixes",
+  "template": "tajwal_qa_gx_b3m",
+  "stage": "F01/F02 passed, before final freeze",
+  "APIstopped": true
+}

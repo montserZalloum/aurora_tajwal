@@ -1,0 +1,609 @@
+{
+  "people": [
+    {
+      "alias": "E04",
+      "expected": "1304.6283",
+      "outcome": {
+        "assembly": {
+          "httpStatus": 201,
+          "settlementStatus": "assembled",
+          "net": "1304.6283",
+          "payslipRows": 1,
+          "apiClickToResponseMs": 72.88945799999965,
+          "fullActionMs": 761.5255420000003
+        },
+        "settlement": {
+          "httpStatus": 201,
+          "settlementStatus": "settled",
+          "paymentInstructionCreated": true,
+          "apiClickToResponseMs": 67.41749999999956
+        }
+      }
+    },
+    {
+      "alias": "E05",
+      "expected": "1019.8149",
+      "outcome": {
+        "assembly": {
+          "httpStatus": 201,
+          "settlementStatus": "assembled",
+          "net": "1019.8149",
+          "payslipRows": 1,
+          "apiClickToResponseMs": 74.8036659999998,
+          "fullActionMs": 832.3645419999993
+        },
+        "settlement": {
+          "httpStatus": 201,
+          "settlementStatus": "settled",
+          "paymentInstructionCreated": true,
+          "apiClickToResponseMs": 51.41533299999992
+        }
+      }
+    },
+    {
+      "alias": "E12",
+      "expected": "795.5858",
+      "outcome": {
+        "assembly": {
+          "httpStatus": 201,
+          "settlementStatus": "assembled",
+          "net": "795.5858",
+          "payslipRows": 1,
+          "apiClickToResponseMs": 75.38108400000056,
+          "fullActionMs": 769.1065830000007
+        },
+        "settlement": {
+          "httpStatus": 201,
+          "settlementStatus": "settled",
+          "paymentInstructionCreated": true,
+          "apiClickToResponseMs": 51.843166999999994
+        }
+      }
+    },
+    {
+      "alias": "E16",
+      "expected": "0.0000",
+      "outcome": {
+        "settlementId": "01M4VFKARGSNSQZNRZT7HR66V2",
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "net": "0.0000",
+        "payslipRows": 1,
+        "apiClickToResponseMs": 73.93604200000027,
+        "fullActionMs": 765.2583750000003
+      }
+    },
+    {
+      "alias": "E18",
+      "expected": "1089.3906",
+      "outcome": {
+        "assembly": {
+          "httpStatus": 201,
+          "settlementStatus": "assembled",
+          "net": "1089.3906",
+          "payslipRows": 1,
+          "apiClickToResponseMs": 74.9302090000001,
+          "fullActionMs": 749.4374169999992
+        },
+        "settlement": {
+          "httpStatus": 201,
+          "settlementStatus": "settled",
+          "paymentInstructionCreated": true,
+          "apiClickToResponseMs": 51.92258299999958
+        }
+      }
+    },
+    {
+      "alias": "E20",
+      "expected": "598.1540",
+      "outcome": {
+        "assembly": {
+          "httpStatus": 201,
+          "settlementStatus": "assembled",
+          "net": "598.1540",
+          "payslipRows": 1,
+          "apiClickToResponseMs": 74.50012500000048,
+          "fullActionMs": 748.7062080000014
+        },
+        "settlement": {
+          "httpStatus": 201,
+          "settlementStatus": "settled",
+          "paymentInstructionCreated": true,
+          "apiClickToResponseMs": 53.68787500000144
+        }
+      }
+    },
+    {
+      "alias": "E25",
+      "expected": "528.8428",
+      "outcome": {
+        "assembly": {
+          "httpStatus": 201,
+          "settlementStatus": "assembled",
+          "net": "528.8428",
+          "payslipRows": 1,
+          "apiClickToResponseMs": 75.78874999999971,
+          "fullActionMs": 762.5896670000002
+        },
+        "settlement": {
+          "httpStatus": 201,
+          "settlementStatus": "settled",
+          "paymentInstructionCreated": true,
+          "apiClickToResponseMs": 52.12274999999863
+        }
+      }
+    },
+    {
+      "alias": "E27",
+      "expected": "0.0000",
+      "outcome": {
+        "settlementId": "01M4VFKE02KS76ENH2SAKKHQ7P",
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "net": "0.0000",
+        "payslipRows": 1,
+        "apiClickToResponseMs": 76.78954200000044,
+        "fullActionMs": 790.7276669999992
+      }
+    },
+    {
+      "alias": "E37",
+      "expected": "767.2383",
+      "outcome": {
+        "assembly": {
+          "httpStatus": 201,
+          "settlementStatus": "assembled",
+          "net": "767.2383",
+          "payslipRows": 1,
+          "apiClickToResponseMs": 75.03062499999942,
+          "fullActionMs": 800.7212500000005
+        },
+        "settlement": {
+          "httpStatus": 201,
+          "settlementStatus": "settled",
+          "paymentInstructionCreated": true,
+          "apiClickToResponseMs": 50.79341700000077
+        }
+      }
+    },
+    {
+      "alias": "E39",
+      "expected": "670.6411",
+      "outcome": {
+        "assembly": {
+          "httpStatus": 201,
+          "settlementStatus": "assembled",
+          "net": "670.6411",
+          "payslipRows": 1,
+          "apiClickToResponseMs": 73.53312499999993,
+          "fullActionMs": 766.8540830000002
+        },
+        "settlement": {
+          "httpStatus": 201,
+          "settlementStatus": "settled",
+          "paymentInstructionCreated": true,
+          "apiClickToResponseMs": 52.2254580000008
+        }
+      }
+    },
+    {
+      "alias": "E40",
+      "expected": "485.0000",
+      "outcome": {
+        "assembly": {
+          "httpStatus": 201,
+          "settlementStatus": "assembled",
+          "net": "485.0000",
+          "payslipRows": 1,
+          "apiClickToResponseMs": 69.22870800000055,
+          "fullActionMs": 746.8156670000008
+        },
+        "settlement": {
+          "httpStatus": 201,
+          "settlementStatus": "settled",
+          "paymentInstructionCreated": true,
+          "apiClickToResponseMs": 52.59145900000112
+        }
+      }
+    }
+  ],
+  "channelSetup": [
+    {
+      "alias": "E04",
+      "status": 200
+    },
+    {
+      "alias": "E05",
+      "status": 200
+    },
+    {
+      "alias": "E12",
+      "status": 200
+    },
+    {
+      "alias": "E18",
+      "status": 200
+    },
+    {
+      "alias": "E20",
+      "status": 200
+    },
+    {
+      "alias": "E25",
+      "status": 200
+    },
+    {
+      "alias": "E37",
+      "status": 200
+    },
+    {
+      "alias": "E39",
+      "status": 200
+    },
+    {
+      "alias": "E40",
+      "status": 200
+    }
+  ],
+  "actualPaymentConfirmed": false,
+  "freeze": {
+    "runId": "01M4VFHKZ9AKH0KE43SGZ8940Z",
+    "reason": "DERIVED QA B3 corrected version freeze after authorized reopen",
+    "status": "frozen",
+    "response": {
+      "run_id": "01M4VFHKZ9AKH0KE43SGZ8940Z",
+      "frozen": true,
+      "status": "frozen"
+    }
+  },
+  "settlements": [
+    {
+      "alias": "E04",
+      "status": "settled",
+      "net": "1304.6283",
+      "slipIds": [
+        "01M4VFHM55FXZGM3MYTC82YAC0"
+      ],
+      "instructionId": "01M4VFK8ADZNER4NCT72NE54FN",
+      "instructionStatus": "incomplete",
+      "amount": "1304.62",
+      "file": null
+    },
+    {
+      "alias": "E05",
+      "status": "settled",
+      "net": "1019.8149",
+      "slipIds": [
+        "01M4VFHM5GTC7W9R1H2RAJPZGW"
+      ],
+      "instructionId": "01M4VFK96FW0AFTRS20VWH591J",
+      "instructionStatus": "incomplete",
+      "amount": "1019.81",
+      "file": null
+    },
+    {
+      "alias": "E12",
+      "status": "settled",
+      "net": "795.5858",
+      "slipIds": [
+        "01M4VFHM5PAQTXYPJC6WE3Z9AQ"
+      ],
+      "instructionId": "01M4VFKA0NGY5XX4V4SJ0Y4GB8",
+      "instructionStatus": "incomplete",
+      "amount": "795.58",
+      "file": null
+    },
+    {
+      "alias": "E16",
+      "status": "assembled",
+      "net": "0.0000",
+      "slipIds": [
+        "01M4VFHM5XH6T00RHDARQEYK0G"
+      ],
+      "instructionId": null,
+      "instructionStatus": null,
+      "amount": null,
+      "file": null
+    },
+    {
+      "alias": "E18",
+      "status": "settled",
+      "net": "1089.3906",
+      "slipIds": [
+        "01M4VFHM610ZKXSRZYQMCWXZQX"
+      ],
+      "instructionId": "01M4VFKBJ2TQGNAGRVMGWETS4G",
+      "instructionStatus": "incomplete",
+      "amount": "1089.39",
+      "file": null
+    },
+    {
+      "alias": "E20",
+      "status": "settled",
+      "net": "598.1540",
+      "slipIds": [
+        "01M4VFHM6851N44CP7NEARZHA8"
+      ],
+      "instructionId": "01M4VFKCBGXB0QDEMZ6YPHJR8R",
+      "instructionStatus": "incomplete",
+      "amount": "598.15",
+      "file": null
+    },
+    {
+      "alias": "E25",
+      "status": "settled",
+      "net": "528.8428",
+      "slipIds": [
+        "01M4VFHM6D528FX3R6G396WESG"
+      ],
+      "instructionId": "01M4VFKD5KFXA6DA191S0Y6JB7",
+      "instructionStatus": "incomplete",
+      "amount": "528.84",
+      "file": null
+    },
+    {
+      "alias": "E27",
+      "status": "assembled",
+      "net": "0.0000",
+      "slipIds": [
+        "01M4VFHM6K06QDV6F6YSKK2HEN"
+      ],
+      "instructionId": null,
+      "instructionStatus": null,
+      "amount": null,
+      "file": null
+    },
+    {
+      "alias": "E37",
+      "status": "settled",
+      "net": "767.2383",
+      "slipIds": [
+        "01M4VFHM6RGE548QH83R4EEK2D"
+      ],
+      "instructionId": "01M4VFKEV8NRNKGE27NNJCQFKH",
+      "instructionStatus": "incomplete",
+      "amount": "767.23",
+      "file": null
+    },
+    {
+      "alias": "E39",
+      "status": "settled",
+      "net": "670.6411",
+      "slipIds": [
+        "01M4VFHM6X072YGTAPPE6AVVR3"
+      ],
+      "instructionId": "01M4VFKFNA5N2JS8V9A56XCZ7C",
+      "instructionStatus": "incomplete",
+      "amount": "670.64",
+      "file": null
+    },
+    {
+      "alias": "E40",
+      "status": "settled",
+      "net": "485.0000",
+      "slipIds": [
+        "01M4VFHM719F6VG61QVT9QW7YB"
+      ],
+      "instructionId": "01M4VFKGEVSDKM8WJQDZZNQ8D7",
+      "instructionStatus": "incomplete",
+      "amount": "485.00",
+      "file": null
+    }
+  ],
+  "cashRowsBefore": [
+    {
+      "emp": "موظف اختبار E4090010التسوية · 2026-07",
+      "amount": "485.00",
+      "status": "غير مكتملة",
+      "data": "رقم السند: —أمين الصندوق: —مفتاح التوقيع: —",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف اختبار E3990009التسوية · 2026-07",
+      "amount": "670.64",
+      "status": "غير مكتملة",
+      "data": "رقم السند: —أمين الصندوق: —مفتاح التوقيع: —",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف اختبار E3790008التسوية · 2026-07",
+      "amount": "767.23",
+      "status": "غير مكتملة",
+      "data": "رقم السند: —أمين الصندوق: —مفتاح التوقيع: —",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف اختبار E2590006التسوية · 2026-07",
+      "amount": "528.84",
+      "status": "غير مكتملة",
+      "data": "رقم السند: —أمين الصندوق: —مفتاح التوقيع: —",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف اختبار E2090005التسوية · 2026-07",
+      "amount": "598.15",
+      "status": "غير مكتملة",
+      "data": "رقم السند: —أمين الصندوق: —مفتاح التوقيع: —",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف اختبار E1890004التسوية · 2026-07",
+      "amount": "1,089.39",
+      "status": "غير مكتملة",
+      "data": "رقم السند: —أمين الصندوق: —مفتاح التوقيع: —",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف اختبار E1290002التسوية · 2026-07",
+      "amount": "795.58",
+      "status": "غير مكتملة",
+      "data": "رقم السند: —أمين الصندوق: —مفتاح التوقيع: —",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف اختبار E0590001التسوية · 2026-07",
+      "amount": "1,019.81",
+      "status": "غير مكتملة",
+      "data": "رقم السند: —أمين الصندوق: —مفتاح التوقيع: —",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف اختبار E0490000التسوية · 2026-07",
+      "amount": "1,304.62",
+      "status": "غير مكتملة",
+      "data": "رقم السند: —أمين الصندوق: —مفتاح التوقيع: —",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف اختبار E4090010التسوية · 2026-07",
+      "amount": "85.00",
+      "status": "طبيعية",
+      "data": "رقم السند: DERIVED-QA-GX-B3-E40أمين الصندوق: d199ca028ca919bad0252354d2مفتاح التوقيع: DERIVED-QA-NOT-A-REAL-SIGNATURE-E40",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف اختبار E3990009التسوية · 2026-07",
+      "amount": "670.64",
+      "status": "طبيعية",
+      "data": "رقم السند: DERIVED-QA-GX-B3-E39أمين الصندوق: d199ca028ca919bad0252354d2مفتاح التوقيع: DERIVED-QA-NOT-A-REAL-SIGNATURE-E39",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف اختبار E3790008التسوية · 2026-07",
+      "amount": "767.23",
+      "status": "طبيعية",
+      "data": "رقم السند: DERIVED-QA-GX-B3-E37أمين الصندوق: d199ca028ca919bad0252354d2مفتاح التوقيع: DERIVED-QA-NOT-A-REAL-SIGNATURE-E37",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف اختبار E2590006التسوية · 2026-07",
+      "amount": "562.61",
+      "status": "طبيعية",
+      "data": "رقم السند: DERIVED-QA-GX-B3-E25أمين الصندوق: d199ca028ca919bad0252354d2مفتاح التوقيع: DERIVED-QA-NOT-A-REAL-SIGNATURE-E25",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف اختبار E2090005التسوية · 2026-07",
+      "amount": "598.15",
+      "status": "طبيعية",
+      "data": "رقم السند: DERIVED-QA-GX-B3-E20أمين الصندوق: d199ca028ca919bad0252354d2مفتاح التوقيع: DERIVED-QA-NOT-A-REAL-SIGNATURE-E20",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف اختبار E1890004التسوية · 2026-07",
+      "amount": "1,089.39",
+      "status": "طبيعية",
+      "data": "رقم السند: DERIVED-QA-GX-B3-E18أمين الصندوق: d199ca028ca919bad0252354d2مفتاح التوقيع: DERIVED-QA-NOT-A-REAL-SIGNATURE-E18",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف اختبار E1290002التسوية · 2026-07",
+      "amount": "795.58",
+      "status": "طبيعية",
+      "data": "رقم السند: DERIVED-QA-GX-B3-E12أمين الصندوق: d199ca028ca919bad0252354d2مفتاح التوقيع: DERIVED-QA-NOT-A-REAL-SIGNATURE-E12",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف اختبار E0590001التسوية · 2026-07",
+      "amount": "1,019.81",
+      "status": "طبيعية",
+      "data": "رقم السند: DERIVED-QA-GX-B3-E05أمين الصندوق: d199ca028ca919bad0252354d2مفتاح التوقيع: DERIVED-QA-NOT-A-REAL-SIGNATURE-E05",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف اختبار E0490000التسوية · 2026-07",
+      "amount": "1,304.62",
+      "status": "طبيعية",
+      "data": "رقم السند: DERIVED-QA-GX-B3-E04أمين الصندوق: d199ca028ca919bad0252354d2مفتاح التوقيع: DERIVED-QA-NOT-A-REAL-SIGNATURE-E04",
+      "actions": "بيانات القناة حجز"
+    }
+  ],
+  "verdict": "PASS",
+  "cashFile": {
+    "status": 201,
+    "json": {
+      "id": "01M4VFN0ZTS6QRP9QGCEMVGQSC",
+      "instruction_count": 9,
+      "total": "7259.26"
+    },
+    "url": "http://localhost:4623/api/payments/files",
+    "method": "POST"
+  },
+  "readiness": {
+    "status": "معاد فتحه",
+    "blockers": [],
+    "approvalBlockers": [],
+    "noChainSummaryText": null,
+    "paymentRun": "أحدث نسخة دفع مجمّدة — التسوية والصرف يسبقان إقفال الشهر\n§2.17",
+    "workflow": "اكتملت خطوات الصرف — يمكن إقفال الشهر\nالترتيب: P-2 تجميد النسخة النهائية ← P-12 التسوية ← P-10 ملفات الصرف ← P-11 إقفال الشهر.",
+    "proposeEnabled": true,
+    "approveEnabled": true
+  },
+  "propose": {
+    "status": 200,
+    "json": {
+      "period_id": "01M4V1KAYXX6SKZPBFCKVKSH8Z",
+      "status": "proposed"
+    },
+    "url": "http://localhost:4623/api/payroll/periods/01M4V1KAYXX6SKZPBFCKVKSH8Z/propose-close",
+    "method": "POST"
+  },
+  "approve": {
+    "status": 200,
+    "json": {
+      "period_id": "01M4V1KAYXX6SKZPBFCKVKSH8Z",
+      "status": "closed"
+    },
+    "url": "http://localhost:4623/api/payroll/periods/01M4V1KAYXX6SKZPBFCKVKSH8Z/approve-close",
+    "method": "POST"
+  },
+  "closed": {
+    "status": "closed",
+    "snapshotRunId": "01M4VFHKZ9AKH0KE43SGZ8940Z",
+    "proposer": "d199ca028ca919bad0252354d2",
+    "approver": "b55e4c9f3533b19dc385e30c84",
+    "reopenedCount": 1
+  },
+  "p7Refusal": {
+    "method": "POST",
+    "operation": "create",
+    "status": 409,
+    "code": "PeriodClosed",
+    "retryable": false,
+    "accepted": false
+  },
+  "p2Refusal": {
+    "month": "2026-07",
+    "scope": "01M4KNA61R4N7B0VN7WQBJ37ZX",
+    "versionKind": "payment",
+    "distinctIdempotencyKeys": true,
+    "outcome": "both-refused",
+    "attempts": [
+      {
+        "httpStatus": 409,
+        "errorCode": "PeriodClosed",
+        "retryable": false,
+        "runId": null,
+        "sequence": null,
+        "runStatus": null,
+        "terminal": false,
+        "readStatus": null
+      },
+      {
+        "httpStatus": 409,
+        "errorCode": "PeriodClosed",
+        "retryable": false,
+        "runId": null,
+        "sequence": null,
+        "runStatus": null,
+        "terminal": false,
+        "readStatus": null
+      }
+    ]
+  },
+  "historicalHarnessFailure": {
+    "name": "AssertionError",
+    "message": "Expected values to be strictly equal:\n\n2 !== 1\n"
+  },
+  "historicalHarnessFailureClass": "harness"
+}

@@ -1,0 +1,464 @@
+{
+  "caseId": "GX-QB3-World-B-controls",
+  "database": "tajwal_qa_gx_b3c",
+  "cloneSource": "tajwal_qa_gx_b2_snap_final",
+  "cloneMethod": "explicit local QA template clone; source idle; migrated to worktree head",
+  "migration": "1282_client_final_classification_coverage applied",
+  "startedAt": "2026-10-13T20:48:46.803Z",
+  "stageRuns": [
+    "5",
+    "5",
+    "5r-resume-after-accepted-t2-edit",
+    "6",
+    "6r-resume-after-completed-checkpoint",
+    "7"
+  ],
+  "actionsUsed": [
+    "a13.acceptInvitation",
+    "a18.inviteClientRepresentative",
+    "a18.offboardClientRepresentative",
+    "c1.approveSheet",
+    "c1.assertCompletedInPlace",
+    "c1.assertNoEditControls",
+    "c1.readClientSheets",
+    "c1.rejectSheet",
+    "t16.editReturnedSegments",
+    "t16.readInbox",
+    "t16.readReturnedSegments",
+    "t16.resubmit",
+    "t2.assertDailySheetImmutable",
+    "t2.editReturnedCellSegments",
+    "t2.readApprovalStrip",
+    "t2.readDailySheetGridCell",
+    "t2.resubmit"
+  ],
+  "actionChanges": [],
+  "snapshots": [
+    "tajwal_qa_gx_b3c_snap_start",
+    "tajwal_qa_gx_b3c_snap_after_g03",
+    "tajwal_qa_gx_b3c_snap_after_n01",
+    "tajwal_qa_gx_b3c_snap_final"
+  ],
+  "timingsMs": {
+    "hrOnlyT16Edit": 2014,
+    "hrOnlyT16Resubmit": 2031,
+    "compositeT2Edit": 1495,
+    "compositeT2Resubmit": 1401,
+    "case5Recovery": 2281,
+    "freshInvite": 954,
+    "freshActivation": 480,
+    "freshOffboard": 1089,
+    "olderOffboard": 1091,
+    "case7Total": 24115
+  },
+  "cases": [
+    {
+      "key": "G-03 / PD-684",
+      "expected": "HR without T-2 uses T-16; C-1/C-2 show returned wording and client remains read-only; composite HR+T-2 sees the returned callout, edits the permitted typed cell, and resubmits from T-2 to the client; original source clocks remain unchanged.",
+      "actual": {
+        "clientAuth": {
+          "status": 200,
+          "roleMatches": true,
+          "t2Manage": false,
+          "exactDepartmentScope": false
+        },
+        "priorHrOnlyT16Flow": {
+          "successfulEdits": 2,
+          "successfulResubmits": 2,
+          "successfulClientReturns": 2,
+          "responseGate": "Each passed the runner 2xx gate before subsequent T-2 actions.",
+          "evidence": [
+            "controls/journey-log.md",
+            "controls/screenshots/gx-b3-controls-hr-only-t16-edit.png",
+            "controls/screenshots/gx-b3-controls-hr-only-t16-resubmit.png"
+          ],
+          "auditAndApprovalHistoryPreserved": true
+        },
+        "returnedC1": {
+          "completed": false,
+          "returned": true,
+          "pendingAtAnother": false,
+          "hasApprove": false,
+          "hasReject": false,
+          "count": 1,
+          "stateWording": "معاد إلى محطة سابقة"
+        },
+        "returnedC2": {
+          "completed": false,
+          "returned": true,
+          "pendingAtAnother": false,
+          "hasApprove": false,
+          "hasReject": false,
+          "count": 7,
+          "stateWording": "معاد إلى محطة سابقة"
+        },
+        "clientEditControlsAbsent": true,
+        "compositeAuth": {
+          "status": 200,
+          "roleMatches": true,
+          "t2Manage": true,
+          "exactDepartmentScope": true
+        },
+        "returnedCalloutScreenshot": "screenshots/gx-b3-controls-composite-returned-callout-final-masked.png",
+        "returnedT2Status": "مفتوح",
+        "returnedT2PathHasContent": true,
+        "returnedCell": {
+          "recordPresent": true,
+          "locked": false,
+          "rawUtcSegments": [
+            {
+              "in_at": "2026-07-07T03:05:00.000Z",
+              "out_at": "2026-07-07T09:15:00.000Z"
+            }
+          ],
+          "ammanLocalSegments": [
+            {
+              "in_at": "06:05",
+              "out_at": "12:15"
+            }
+          ],
+          "typedClockMatches": true
+        },
+        "t2EditAcceptedFromPriorAttempt": true,
+        "t2ResubmitStatus": 200,
+        "routedWorkflow": {
+          "state": "at_station",
+          "station": "external_client_rep"
+        },
+        "lockedAfterResubmit": true,
+        "deviceDigestBefore": {
+          "rawEventCount": 2,
+          "rawEventDigest": "571d5968054d46405a017dbe035792ce",
+          "pairCount": 1,
+          "pairDigest": "ba2a28d9fc1477586e8e9fae0928fd49",
+          "automaticRows": 1
+        },
+        "deviceDigestAfter": {
+          "rawEventCount": 2,
+          "rawEventDigest": "571d5968054d46405a017dbe035792ce",
+          "pairCount": 1,
+          "pairDigest": "ba2a28d9fc1477586e8e9fae0928fd49",
+          "automaticRows": 1
+        },
+        "deviceDigestUnchanged": true,
+        "originalCohortClockFinal": {
+          "cutoff": "2026-10-13T13:58:38.998229+00:00",
+          "originalPunchEvents": 347,
+          "originalPunchClockDigest": "a070399e3df5a2789cb237a64e8afbeb",
+          "originalPunchPairs": 164,
+          "originalPairClockDigest": "996bf53a4371524f5e65eb4bae7d7cac",
+          "completedOriginalJulyInstances": 31
+        },
+        "originalCohortUnchanged": true,
+        "timingsMs": {
+          "t2Resubmit": 1401,
+          "recovery": 2281
+        },
+        "returnedStateEvidence": {
+          "source": "shared c1.readClientSheets row text, reduced to the exact status phrase and boolean state flags",
+          "phrase": "معاد إلى محطة سابقة",
+          "pendingAtAnother": false,
+          "screenshots": [
+            "screenshots/gx-b3-controls-returned-c1-final-masked.png",
+            "screenshots/gx-b3-controls-returned-c2-final-masked.png"
+          ]
+        },
+        "returnedT2StatusRawGetter": "مقفل",
+        "returnedT2StatusSettledEvidence": {
+          "status": "مفتوح",
+          "source": "settled visible T-2 callout in the retained final screenshot",
+          "screenshot": "screenshots/gx-b3-controls-composite-returned-callout-final-masked.png",
+          "attribution": "The immediate readApprovalStrip status getter returned stale text before the UI state settled; the screenshot shows the current open status, and the same returned cell was editable and successfully resubmitted."
+        }
+      },
+      "verdict": "PASS",
+      "class": null
+    },
+    {
+      "key": "G-03 external-returned-station T-2 lock subproof",
+      "expected": "A sheet in state returned whose current/action station is external_client_rep stays locked in T-2.",
+      "actual": {
+        "liveFixtureCount": 0,
+        "observed": "No returned-at-external station fixture exists in the isolated B3C clone; C-1/C-2 read-only on a client-returned-to-HR sheet is a separate assertion. fx2 app regression remains supplemental evidence of the external-return refusal."
+      },
+      "verdict": "UNVERIFIED",
+      "class": "environment-setup",
+      "evidence": "fx2/REPORT.md D1: external-return refusal app regression; 59 targeted T-2/T-16 app cases passed after the fix."
+    },
+    {
+      "key": "GX-B2-N01",
+      "expected": "C-1/C-2 show «مكتمل» with no «بانتظار محطة أخرى» on the completed sheet; T-2 reads the completed cell locked and refuses write with 409 DailySheetImmutable.",
+      "actual": {
+        "clientAuth": {
+          "status": 200,
+          "roleMatches": true,
+          "t2Manage": false
+        },
+        "c1": {
+          "completed": true,
+          "returned": false,
+          "pendingAtAnother": false,
+          "hasApprove": false,
+          "hasReject": false,
+          "count": 1,
+          "stateWording": "مكتمل"
+        },
+        "c2": {
+          "completed": true,
+          "returned": false,
+          "pendingAtAnother": false,
+          "hasApprove": false,
+          "hasReject": false,
+          "count": 7,
+          "stateWording": "مكتمل"
+        },
+        "clientEditControlsAbsent": true,
+        "compositeAuth": {
+          "status": 200,
+          "roleMatches": true,
+          "t2Manage": true
+        },
+        "completedWorkflow": {
+          "state": "completed",
+          "station": null
+        },
+        "t2Status": "مقفل",
+        "completedCalloutPresent": true,
+        "t2Cell": {
+          "recordPresent": true,
+          "locked": true
+        },
+        "immutableWrite": {
+          "status": 409,
+          "code": "DailySheetImmutable"
+        },
+        "completionScreenshot": "screenshots/gx-b3-controls-completed-in-place-masked.png",
+        "timingsMs": {
+          "recoveredReadAndRefusal": 22890
+        },
+        "acceptedApproval": {
+          "action": "c1.approveSheet",
+          "acceptedOnce": true,
+          "evidence": "journey-log.md and screenshots/gx-b3-controls-client-final-approval.png",
+          "recoveryRepeatedApproval": false
+        }
+      },
+      "verdict": "PASS",
+      "class": null
+    },
+    {
+      "key": "GX-A-N02",
+      "expected": "Owning PM invites and activates a fresh synthetic client representative, offboards it the same business day, preserves audit/reason and revokes sessions; an older representative also offboards.",
+      "actual": {
+        "ownerAuth": {
+          "httpStatus": 200,
+          "actorRoleMatches": true,
+          "t2Manage": true,
+          "exactDepartmentScope": false
+        },
+        "olderRepPreflight": {
+          "linkOpen": true,
+          "accountActive": true,
+          "olderThanToday": true
+        },
+        "inviteStatus": 201,
+        "activationStatus": 201,
+        "freshClientAuth": {
+          "httpStatus": 200,
+          "actorRoleMatches": true,
+          "t2Manage": false,
+          "exactDepartmentScope": false
+        },
+        "freshOffboardStatus": 201,
+        "freshLifecycle": {
+          "linkOpen": false,
+          "sessionCount": 1,
+          "accountActive": false,
+          "linkOffboarded": true,
+          "reasonRecorded": true,
+          "ownerAuditCount": 1,
+          "activationPresent": true,
+          "accountDeactivated": true,
+          "revokedSessionCount": 1,
+          "ownerAuditReasonMatches": true,
+          "inviteAndOffboardSameBusinessDay": true,
+          "activationAndOffboardSameBusinessDay": true
+        },
+        "liveSessionAfterOffboard": {
+          "httpStatus": 401
+        },
+        "freshLoginRefused": true,
+        "freshLoginRefusalKind": "VISIBLE_ERROR",
+        "olderOffboardStatus": 201,
+        "olderOffboardReadback": {
+          "linkOffboarded": true,
+          "reasonRecorded": true,
+          "ownerAuditCount": 1,
+          "accountDeactivated": true
+        },
+        "originalCohortClockFinal": {
+          "cutoff": "2026-10-13T13:58:38.998229+00:00",
+          "originalPunchEvents": 347,
+          "originalPunchClockDigest": "a070399e3df5a2789cb237a64e8afbeb",
+          "originalPunchPairs": 164,
+          "originalPairClockDigest": "996bf53a4371524f5e65eb4bae7d7cac",
+          "completedOriginalJulyInstances": 31
+        },
+        "originalCohortMatchesBaseline": true,
+        "timingsMs": {
+          "freshInvite": 954,
+          "freshActivation": 480,
+          "freshOffboard": 1089,
+          "olderOffboard": 1091,
+          "case7Total": 24115
+        }
+      },
+      "verdict": "PASS",
+      "class": null
+    }
+  ],
+  "privacy": {
+    "rawIdsSaved": false,
+    "passwordsSaved": false,
+    "invitationTokensSaved": false,
+    "rawClientRowsSaved": false,
+    "personNamesSaved": false,
+    "realActorNamesSaved": false,
+    "rawScreenshotsMovedOutsideRun": true,
+    "safeCroppedScreenshotsRetained": 23,
+    "screenshotClip": "x=0,y=80,width=1160,height=780 from 1440x900; right account sidebar and top/bottom chrome excluded",
+    "rawScreenshotsPrivatePath": "external lanes-gx/qb3/private/controls/raw/screenshots"
+  },
+  "originalCohortClocks": {
+    "expected": {
+      "originalPunchEvents": 347,
+      "originalPunchClockDigest": "a070399e3df5a2789cb237a64e8afbeb",
+      "originalPunchPairs": 164,
+      "originalPairClockDigest": "996bf53a4371524f5e65eb4bae7d7cac",
+      "completedOriginalJulyInstances": 31
+    },
+    "beforeControls": {
+      "cutoff": "2026-10-13T13:58:38.998229+00:00",
+      "originalPunchEvents": 347,
+      "originalPunchClockDigest": "a070399e3df5a2789cb237a64e8afbeb",
+      "originalPunchPairs": 164,
+      "originalPairClockDigest": "996bf53a4371524f5e65eb4bae7d7cac",
+      "completedOriginalJulyInstances": 31
+    },
+    "beforeMatchesExpected": true,
+    "afterG03": {
+      "cutoff": "2026-10-13T13:58:38.998229+00:00",
+      "originalPunchEvents": 347,
+      "originalPunchClockDigest": "a070399e3df5a2789cb237a64e8afbeb",
+      "originalPunchPairs": 164,
+      "originalPairClockDigest": "996bf53a4371524f5e65eb4bae7d7cac",
+      "completedOriginalJulyInstances": 31
+    },
+    "afterG03Unchanged": true,
+    "final": {
+      "cutoff": "2026-10-13T13:58:38.998229+00:00",
+      "originalPunchEvents": 347,
+      "originalPunchClockDigest": "a070399e3df5a2789cb237a64e8afbeb",
+      "originalPunchPairs": 164,
+      "originalPairClockDigest": "996bf53a4371524f5e65eb4bae7d7cac",
+      "completedOriginalJulyInstances": 31
+    },
+    "finalMatchesExpected": true
+  },
+  "finishedAt": "2026-10-13T21:01:11.909Z",
+  "harnessCorrections": [
+    {
+      "attempt": "stage 5 first run",
+      "class": "harness",
+      "finding": "t2.readDailySheetGridCell was passed the QA alias used by the edit action; the shared grid-read action resolves the synthetic worker display label. Corrected only the scenario call site to use its fixture display label; no shared action or product code changed.",
+      "timingsBeforeHarnessFailureMs": {
+        "hrOnlyT16Edit": 2043,
+        "hrOnlyT16Resubmit": 2159
+      },
+      "reportedErrorKind": "HarnessError SELECTOR_NOT_FOUND",
+      "acceptedWritesBeforeFailure": "HR-only typed edit and resubmit, followed by client return to HR; no T-2 typed write had occurred."
+    },
+    {
+      "attempt": "stage 5 second run",
+      "class": "harness",
+      "finding": "The reusable T-2 grid action returned UTC ISO instants; the scenario compared them directly with local HH:mm. Corrected the oracle to convert through Asia/Amman; screenshot and action readback agree.",
+      "reportedErrorKind": "ProductError UI_FEEDBACK_MISMATCH",
+      "initialMapperClass": "product",
+      "finalClass": "harness",
+      "supersededBy": "Correct Asia/Amman conversion on the action readback; successful read plus one resubmit in recovery."
+    },
+    {
+      "attempt": "stage 5 recovery",
+      "class": "harness",
+      "finding": "Resumed after the accepted T-2 edit to avoid replaying the earlier accepted HR resubmit/client-return and T-2 write."
+    },
+    {
+      "attempt": "stage 6 first run",
+      "class": "harness",
+      "finding": "After successful completion, the current station is NULL and executePsql trims trailing whitespace; an empty final column made the two-field workflow read appear incomplete. Recovery uses an explicit sentinel for NULL station.",
+      "reportedErrorKind": "HarnessError DATABASE",
+      "initialMapperClass": "environment-setup",
+      "finalClass": "harness",
+      "supersededBy": "Read-only recovery used a sentinel for NULL current station; completed-in-place and immutable-write outcome passed. Accepted approval was not repeated."
+    },
+    {
+      "attempt": "initial environment wrapper setup",
+      "class": "harness",
+      "finding": "Bash-only qa-env-controls.sh was first sourced from zsh and resolved output paths incorrectly. The resulting empty external directory was removed. No .env overwrite was found; a Bash guard now prevents recurrence, and effective B3C worktree/run-dir/DB/ports were checked before business actions."
+    },
+    {
+      "attempt": "stage 5 T-2 returned-status read",
+      "class": "harness",
+      "reportedGetterValue": "مقفل",
+      "settledUiValue": "مفتوح",
+      "finding": "The immediate readApprovalStrip status getter was stale before the UI query/render settled. The retained settled screenshot shows حالة كشف اليوم «مفتوح»; the returned cell was editable and the resubmit succeeded. This is a harness timing/read artifact, not a product defect.",
+      "evidence": "screenshots/gx-b3-controls-composite-returned-callout-final-masked.png",
+      "businessWritesRepeated": false
+    }
+  ],
+  "setupNotes": {
+    "qaSeedRefresh": "Not required: cloned owning-role personas passed /api/auth/me role checks.",
+    "shellGuard": "An initial Bash-only environment wrapper was sourced from zsh; its path variables resolved incorrectly and created an empty external controls directory. No business writes occurred under that path. The empty directory was removed. The wrapper now refuses non-Bash shells. No B3C_* keys were found in .env; classify as a harness wrapper/environment-variable collision, not a confirmed .env overwrite.",
+    "effectiveTargetsVerified": {
+      "worktree": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gx-qb3",
+      "runDir": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gx-qb3/qa/coverage/2026-07/phosphate/runs/2026-10-14-gx-verify-b3/controls",
+      "database": "tajwal_qa_gx_b3c",
+      "apiPort": 3623,
+      "appPort": 4623
+    },
+    "serviceOwnership": "Only this controls run owned the recorded API/app sessions; both were stopped before the final snapshot."
+  },
+  "retryHistory": [
+    {
+      "attempt": "stage 5 first run",
+      "class": "harness",
+      "failure": "Shared t2.readDailySheetGridCell contract expects the synthetic display label; caller supplied the QA alias.",
+      "acceptedWrites": "HR T-16 edit and resubmit; client return to HR.",
+      "t2WriteAccepted": false
+    },
+    {
+      "attempt": "stage 5 scenario retry",
+      "class": "harness-retry-history",
+      "note": "Resumed from the already returned-to-HR sheet and repeated the same DERIVED HR typed PUT, HR resubmit, and client return; these transitions remain in the audit/approval history. The T-2 typed edit then succeeded once. No state was restored or deleted."
+    },
+    {
+      "attempt": "stage 5 oracle failure",
+      "class": "harness",
+      "failure": "UTC ISO instants were compared directly to Asia/Amman local HH:mm and raised UI_FEEDBACK_MISMATCH, initially mapped as product.",
+      "recovery": "Converted through Asia/Amman; read-only confirmation showed 06:05–12:15; then resubmitted once without repeating prior writes."
+    },
+    {
+      "attempt": "stage 6 parser failure",
+      "class": "harness",
+      "failure": "NULL station produced an empty trailing psql field that executePsql trimmed, then generic DATABASE mapping.",
+      "recovery": "Read-only sentinel workflow read; no repeated client approval."
+    },
+    {
+      "attempt": "stage 5 status getter/screenshot discrepancy",
+      "class": "harness",
+      "finding": "Raw immediate getter returned «مقفل»; settled screenshot shows «مفتوح». Preserve both observations; the typed edit and resubmit succeeded.",
+      "evidence": "screenshots/gx-b3-controls-composite-returned-callout-final-masked.png",
+      "newUiMutation": false
+    }
+  ]
+}
