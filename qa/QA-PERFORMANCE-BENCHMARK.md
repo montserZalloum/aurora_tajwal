@@ -312,3 +312,11 @@ All lanes Codex `gpt-6-luna` / `max` (owner's instruction). Wall from relay `res
 | gx-qb2-r3 | Merge12 shared-action/catalogue/benchmark conflicts; no new business cases | unavailable; native Luna/max reconciliation workers |69 /6 at capture, partial;1 rerun | contracts/seed-data builds; harness/root/API typechecks;7 requested smoke invocations PASS | Registry invokes shared actions;2 shell wrappers and0 run-selector calls. Live U104 fork/targeting on B2 only; other requested smokes are existing synthetic DOM fixtures. Raw logs/screenshots/IDs stay private. |
 
 The real parent event stream is ongoing; full totals and native-child coverage are unavailable. Prefix counters omit registry action references and shell wrappers and are not zero-action claims. Initial missing E3 exports and A10 assertion narrowing were harness merge errors, corrected before the final passing checks. All pre-existing benchmark rows from both merge parents remain. Full report: `lanes-gx/qb2-r3/REPORT.md`; curated validation: `qa/coverage/2026-07/phosphate/runs/2026-10-13-gx-verify-b2-r3/data/merge-validation.json`.
+
+### gx-qb3 — final operational retest (money + controls), 13–14 Oct 2026
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (shots/traces/data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---|---:|---:|---|---:|---|---|---:|---:|---|
+| gx-qb3 | shared actions only; two isolated worlds; stage snapshots | gpt-6.1-sol/high (owner choice) | 45 min (relay stopped by owner before the report) | 164 | 20 | 19 (+0) | 0 | 42 distinct (p2/p3/p4/p7/p10/p11/p12/c1/t2/t16/a13/a18); none changed | 29 masked / 4 (not committed) / 22 | 7 | 23 | 6 harness retries (alias vs label, UTC vs Amman oracle, NULL-station trim, stale strip getter, click timeout, zsh wrapper); 0 product FAILs; G-67 found by orchestrator review |
+
+`lane-metrics.mjs --lane lanes-gx/qb3 --prefix b3 --cases 7` gave the relay counts; its script/action counters read 0 (scripts are outside the scanned prefix), so those columns are a static read. Signal: `t2.readApprovalStrip` returned a stale status before render — fix the shared action's wait rather than the scenario.
