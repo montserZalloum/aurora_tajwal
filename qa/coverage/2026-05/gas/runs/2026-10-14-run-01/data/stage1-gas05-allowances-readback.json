@@ -1,0 +1,2689 @@
+{
+  "database": "tajwal_qa_gas05_202605",
+  "actor": "QA-GAS05-HR / scoped HR owning role",
+  "path": "E-3 contract → recurring allowances → add allowance",
+  "convention": "Only the D general allowance is entered on the twelve شفتات contracts: G01/G03/G04/G07/G08/G09/G10/G14/G15/G16/G17 = 40 JOD; G11 = 50 JOD. Daily-wage contracts receive no allowance. No personal allowance, bonus, salary differences, deductions, sick or annual leave is entered. G14 sick sheet has 48 hours without dates; it remains unentered.",
+  "date": {
+    "validFrom": "2026-05-01",
+    "validTo": null,
+    "proration": "active site rule closest supported is worked_days ÷ pattern_days; GAS1 denominator 13 and GAS2 denominator 12. User requested positive-basic days; no such numerator is offered."
+  },
+  "countBefore": 0,
+  "countAfter": 12,
+  "entered": [
+    {
+      "alias": "G01",
+      "contractKey": "G01-P",
+      "contractId": "01M4XEGS7R2F7PJERE2WZRXCP0",
+      "salaryRow": 28,
+      "jobNumber": "90000",
+      "amount": "40.0000",
+      "sourceCell": "D28",
+      "scope": "general",
+      "validFrom": "2026-05-01",
+      "status": 201
+    },
+    {
+      "alias": "G03",
+      "contractKey": "G03-P",
+      "contractId": "01M4XEGWVMR8PAPX2ZGPAYVKWD",
+      "salaryRow": 30,
+      "jobNumber": "90002",
+      "amount": "40.0000",
+      "sourceCell": "D30",
+      "scope": "general",
+      "validFrom": "2026-05-01",
+      "status": 201
+    },
+    {
+      "alias": "G04",
+      "contractKey": "G04-P",
+      "contractId": "01M4XEGY25WWS8JPA0TAHNE7NJ",
+      "salaryRow": 31,
+      "jobNumber": "90003",
+      "amount": "40.0000",
+      "sourceCell": "D31",
+      "scope": "general",
+      "validFrom": "2026-05-01",
+      "status": 201
+    },
+    {
+      "alias": "G07",
+      "contractKey": "G07-P",
+      "contractId": "01M4XEH1M5KT6K8MFQCM95H82W",
+      "salaryRow": 34,
+      "jobNumber": "90006",
+      "amount": "40.0000",
+      "sourceCell": "D34",
+      "scope": "general",
+      "validFrom": "2026-05-01",
+      "status": 201
+    },
+    {
+      "alias": "G08",
+      "contractKey": "G08-P",
+      "contractId": "01M4XEH2RPE632K52MWF0FBCTS",
+      "salaryRow": 35,
+      "jobNumber": "90007",
+      "amount": "40.0000",
+      "sourceCell": "D35",
+      "scope": "general",
+      "validFrom": "2026-05-01",
+      "status": 201
+    },
+    {
+      "alias": "G09",
+      "contractKey": "G09-P",
+      "contractId": "01M4XEH3Y3R15922XM7SFGYCM3",
+      "salaryRow": 36,
+      "jobNumber": "90008",
+      "amount": "40.0000",
+      "sourceCell": "D36",
+      "scope": "general",
+      "validFrom": "2026-05-01",
+      "status": 201
+    },
+    {
+      "alias": "G10",
+      "contractKey": "G10-P",
+      "contractId": "01M4XEH544XJMZ40YGSXAEXP6S",
+      "salaryRow": 37,
+      "jobNumber": "90009",
+      "amount": "40.0000",
+      "sourceCell": "D37",
+      "scope": "general",
+      "validFrom": "2026-05-01",
+      "status": 201
+    },
+    {
+      "alias": "G11",
+      "contractKey": "G11-P",
+      "contractId": "01M4XEH69NEKX22S0TQCEYRYXW",
+      "salaryRow": 38,
+      "jobNumber": "90010",
+      "amount": "50.0000",
+      "sourceCell": "D38",
+      "scope": "general",
+      "validFrom": "2026-05-01",
+      "status": 201
+    },
+    {
+      "alias": "G14",
+      "contractKey": "G14-P",
+      "contractId": "01M4XEH9HTDDYDJHSWMSMC6MPN",
+      "salaryRow": 41,
+      "jobNumber": "90013",
+      "amount": "40.0000",
+      "sourceCell": "D41",
+      "scope": "general",
+      "validFrom": "2026-05-01",
+      "status": 201
+    },
+    {
+      "alias": "G15",
+      "contractKey": "G15-P",
+      "contractId": "01M4XEHAN7D71H45E4A2FQ8440",
+      "salaryRow": 42,
+      "jobNumber": "90014",
+      "amount": "40.0000",
+      "sourceCell": "D42",
+      "scope": "general",
+      "validFrom": "2026-05-01",
+      "status": 201
+    },
+    {
+      "alias": "G16",
+      "contractKey": "G16-P",
+      "contractId": "01M4XEHBV7BSREYN0H6K70ADPK",
+      "salaryRow": 43,
+      "jobNumber": "90015",
+      "amount": "40.0000",
+      "sourceCell": "D43",
+      "scope": "general",
+      "validFrom": "2026-05-01",
+      "status": 201
+    },
+    {
+      "alias": "G17",
+      "contractKey": "G17-P",
+      "contractId": "01M4XEHD0R5D7HW39HR73DFKGM",
+      "salaryRow": 44,
+      "jobNumber": "90016",
+      "amount": "40.0000",
+      "sourceCell": "D44",
+      "scope": "general",
+      "validFrom": "2026-05-01",
+      "status": 201
+    }
+  ],
+  "contractMoneyInputs": [
+    {
+      "alias": "G01",
+      "contractKey": "G01-P",
+      "contractId": "01M4XEGS7R2F7PJERE2WZRXCP0",
+      "isPrimary": true,
+      "attendanceType": "شفتات",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "salaryRow": 28,
+      "sourceMoneyInputs": {
+        "C": {
+          "value": "290",
+          "sourceCell": "C28",
+          "formula": null,
+          "header": null
+        },
+        "D": {
+          "value": "40",
+          "sourceCell": "D28",
+          "formula": null,
+          "header": null
+        },
+        "BB": {
+          "value": null,
+          "sourceCell": "BB28",
+          "formula": null,
+          "header": "البدلات الشخصية"
+        },
+        "BC": {
+          "value": null,
+          "sourceCell": "BC28",
+          "formula": null,
+          "header": "مكافأة"
+        },
+        "BE": {
+          "value": null,
+          "sourceCell": "BE28",
+          "formula": null,
+          "header": "فروقات رواتب"
+        },
+        "BF": {
+          "value": "0",
+          "sourceCell": "BF28",
+          "formula": "=SUMIF(Sick!B:B,SALARY!B28,Sick!C:C)",
+          "header": "ساعات اجازات مرضية"
+        },
+        "BG": {
+          "value": "0",
+          "sourceCell": "BG28",
+          "formula": "=BF28/(8*$A$3)*C28/3",
+          "header": " بدل اجازات مرضية"
+        },
+        "BH": {
+          "value": null,
+          "sourceCell": "SALARY!BH28",
+          "formula": null,
+          "header": null
+        },
+        "BI": {
+          "value": "0",
+          "sourceCell": "BI28",
+          "formula": "=BH28/(8*$A$3)*C28/3",
+          "header": " بدل اجازات سنوية"
+        },
+        "BK": {
+          "value": "21.75",
+          "sourceCell": "BK28",
+          "formula": "=IF(COUNT(F28:AJ28)>8,(C28*7.5%),0)",
+          "header": "الضمان"
+        },
+        "BL": {
+          "value": "100",
+          "sourceCell": "BL28",
+          "formula": "=IFERROR(VLOOKUP(BY28,سلف!A:C,3,0),0)",
+          "header": "سلف"
+        },
+        "BM": {
+          "value": null,
+          "sourceCell": "BM28",
+          "formula": null,
+          "header": "سلف قديمة"
+        },
+        "BN": {
+          "value": "0",
+          "sourceCell": "BN28",
+          "formula": "=IFERROR(VLOOKUP(B28,خصومات!B:C,2,FALSE),0)",
+          "header": "الخصومات"
+        },
+        "BO": {
+          "value": "121.75",
+          "sourceCell": "BO28",
+          "formula": "=BM28+BL28+BK28+BN28",
+          "header": "مجموع الاستقطاعات"
+        },
+        "BP": {
+          "value": "102.08552005789906",
+          "sourceCell": "BP28",
+          "formula": "=BJ28-BO28",
+          "header": "صافي الراتب "
+        },
+        "BQ": {
+          "value": "0",
+          "sourceCell": "BQ28",
+          "formula": "=IFERROR(VLOOKUP(BY28,سلف!A:C,4,0),0)",
+          "header": "باقي السلف"
+        },
+        "BU": {
+          "value": "102.08",
+          "sourceCell": "BU28",
+          "formula": "=TRUNC(BP28,2)",
+          "header": "صافي الراتب البنك"
+        }
+      },
+      "start": "2026-05-01",
+      "end": null,
+      "sickRecordsFromInput": [],
+      "annualLeaveRecordsFromInput": [],
+      "personId": "01M4XEDW0C7TSS3K8D5FY2ZX8E",
+      "jobNumber": "90000",
+      "jobTitle": "عامل",
+      "persistedAllowances": [
+        {
+          "id": "01M4XEW194KFRH3ZCAWAG861HN",
+          "scope": "general",
+          "amount": "40.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null,
+          "note": "SALARY!D28; CONVENTION general allowance on the contract; prorate under the active GAS05 profile.",
+          "createdBy": "edd82964c131d46fc17e1675c4"
+        }
+      ],
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null
+    },
+    {
+      "alias": "G02",
+      "contractKey": "G02-P",
+      "contractId": "01M4XEGV2812N9C9KK457JX8CA",
+      "isPrimary": true,
+      "attendanceType": "يوميات",
+      "payRate": "14.0000",
+      "payRateKind": "daily",
+      "salaryRow": 29,
+      "sourceMoneyInputs": {
+        "C": {
+          "value": "290",
+          "sourceCell": "C29",
+          "formula": null,
+          "header": null
+        },
+        "D": {
+          "value": null,
+          "sourceCell": "D29",
+          "formula": null,
+          "header": null
+        },
+        "BB": {
+          "value": null,
+          "sourceCell": "BB29",
+          "formula": null,
+          "header": "البدلات الشخصية"
+        },
+        "BC": {
+          "value": null,
+          "sourceCell": "BC29",
+          "formula": null,
+          "header": "مكافأة"
+        },
+        "BE": {
+          "value": null,
+          "sourceCell": "BE29",
+          "formula": null,
+          "header": "فروقات رواتب"
+        },
+        "BF": {
+          "value": "0",
+          "sourceCell": "BF29",
+          "formula": "=SUMIF(Sick!B:B,SALARY!B29,Sick!C:C)",
+          "header": "ساعات اجازات مرضية"
+        },
+        "BG": {
+          "value": "0",
+          "sourceCell": "BG29",
+          "formula": "=BF29/(8*$A$3)*C29/3",
+          "header": " بدل اجازات مرضية"
+        },
+        "BH": {
+          "value": null,
+          "sourceCell": "SALARY!BH29",
+          "formula": null,
+          "header": null
+        },
+        "BI": {
+          "value": "0",
+          "sourceCell": "BI29",
+          "formula": "=BH29/(8*$A$3)*C29/3",
+          "header": " بدل اجازات سنوية"
+        },
+        "BK": {
+          "value": "0",
+          "sourceCell": "BK29",
+          "formula": "=IF(COUNT(F29:AJ29)>8,(C29*7.5%),0)",
+          "header": "الضمان"
+        },
+        "BL": {
+          "value": "0",
+          "sourceCell": "BL29",
+          "formula": "=IFERROR(VLOOKUP(BY29,سلف!A:C,3,0),0)",
+          "header": "سلف"
+        },
+        "BM": {
+          "value": null,
+          "sourceCell": "BM29",
+          "formula": null,
+          "header": "سلف قديمة"
+        },
+        "BN": {
+          "value": "0",
+          "sourceCell": "BN29",
+          "formula": "=IFERROR(VLOOKUP(B29,خصومات!B:C,2,FALSE),0)",
+          "header": "الخصومات"
+        },
+        "BO": {
+          "value": "0",
+          "sourceCell": "BO29",
+          "formula": "=BM29+BL29+BK29+BN29",
+          "header": "مجموع الاستقطاعات"
+        },
+        "BP": {
+          "value": "106.82",
+          "sourceCell": "BP29",
+          "formula": "=BJ29-BO29",
+          "header": "صافي الراتب "
+        },
+        "BQ": {
+          "value": "0",
+          "sourceCell": "BQ29",
+          "formula": "=IFERROR(VLOOKUP(BY29,سلف!A:C,4,0),0)",
+          "header": "باقي السلف"
+        },
+        "BU": {
+          "value": "106.82",
+          "sourceCell": "BU29",
+          "formula": "=TRUNC(BP29,2)",
+          "header": "صافي الراتب البنك"
+        }
+      },
+      "start": "2026-05-01",
+      "end": null,
+      "sickRecordsFromInput": [],
+      "annualLeaveRecordsFromInput": [],
+      "personId": "01M4XEE0W3JSCV81KZZWQCF55Q",
+      "jobNumber": "90001",
+      "jobTitle": "عامل",
+      "persistedAllowances": [],
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null
+    },
+    {
+      "alias": "G03",
+      "contractKey": "G03-P",
+      "contractId": "01M4XEGWVMR8PAPX2ZGPAYVKWD",
+      "isPrimary": true,
+      "attendanceType": "شفتات",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "salaryRow": 30,
+      "sourceMoneyInputs": {
+        "C": {
+          "value": "290",
+          "sourceCell": "C30",
+          "formula": null,
+          "header": null
+        },
+        "D": {
+          "value": "40",
+          "sourceCell": "D30",
+          "formula": null,
+          "header": null
+        },
+        "BB": {
+          "value": null,
+          "sourceCell": "BB30",
+          "formula": null,
+          "header": "البدلات الشخصية"
+        },
+        "BC": {
+          "value": null,
+          "sourceCell": "BC30",
+          "formula": null,
+          "header": "مكافأة"
+        },
+        "BE": {
+          "value": null,
+          "sourceCell": "BE30",
+          "formula": null,
+          "header": "فروقات رواتب"
+        },
+        "BF": {
+          "value": "0",
+          "sourceCell": "BF30",
+          "formula": "=SUMIF(Sick!B:B,SALARY!B30,Sick!C:C)",
+          "header": "ساعات اجازات مرضية"
+        },
+        "BG": {
+          "value": "0",
+          "sourceCell": "BG30",
+          "formula": "=BF30/(8*$A$3)*C30/3",
+          "header": " بدل اجازات مرضية"
+        },
+        "BH": {
+          "value": null,
+          "sourceCell": "SALARY!BH30",
+          "formula": null,
+          "header": null
+        },
+        "BI": {
+          "value": "0",
+          "sourceCell": "BI30",
+          "formula": "=BH30/(8*$A$3)*C30/3",
+          "header": " بدل اجازات سنوية"
+        },
+        "BK": {
+          "value": "21.75",
+          "sourceCell": "BK30",
+          "formula": "=IF(COUNT(F30:AJ30)>8,(C30*7.5%),0)",
+          "header": "الضمان"
+        },
+        "BL": {
+          "value": "0",
+          "sourceCell": "BL30",
+          "formula": "=IFERROR(VLOOKUP(BY30,سلف!A:C,3,0),0)",
+          "header": "سلف"
+        },
+        "BM": {
+          "value": null,
+          "sourceCell": "BM30",
+          "formula": null,
+          "header": "سلف قديمة"
+        },
+        "BN": {
+          "value": "0",
+          "sourceCell": "BN30",
+          "formula": "=IFERROR(VLOOKUP(B30,خصومات!B:C,2,FALSE),0)",
+          "header": "الخصومات"
+        },
+        "BO": {
+          "value": "21.75",
+          "sourceCell": "BO30",
+          "formula": "=BM30+BL30+BK30+BN30",
+          "header": "مجموع الاستقطاعات"
+        },
+        "BP": {
+          "value": "345.85000516956165",
+          "sourceCell": "BP30",
+          "formula": "=BJ30-BO30",
+          "header": "صافي الراتب "
+        },
+        "BQ": {
+          "value": "0",
+          "sourceCell": "BQ30",
+          "formula": "=IFERROR(VLOOKUP(BY30,سلف!A:C,4,0),0)",
+          "header": "باقي السلف"
+        },
+        "BU": {
+          "value": "345.85",
+          "sourceCell": "BU30",
+          "formula": "=TRUNC(BP30,2)",
+          "header": "صافي الراتب البنك"
+        }
+      },
+      "start": "2026-05-01",
+      "end": null,
+      "sickRecordsFromInput": [],
+      "annualLeaveRecordsFromInput": [],
+      "personId": "01M4XEE5QFGHZMWZXSXESGVY2T",
+      "jobNumber": "90002",
+      "jobTitle": "عامل",
+      "persistedAllowances": [
+        {
+          "id": "01M4XEW3JEX7MMTWCM02WCF3CZ",
+          "scope": "general",
+          "amount": "40.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null,
+          "note": "SALARY!D30; CONVENTION general allowance on the contract; prorate under the active GAS05 profile.",
+          "createdBy": "edd82964c131d46fc17e1675c4"
+        }
+      ],
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null
+    },
+    {
+      "alias": "G04",
+      "contractKey": "G04-P",
+      "contractId": "01M4XEGY25WWS8JPA0TAHNE7NJ",
+      "isPrimary": true,
+      "attendanceType": "شفتات",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "salaryRow": 31,
+      "sourceMoneyInputs": {
+        "C": {
+          "value": "290",
+          "sourceCell": "C31",
+          "formula": null,
+          "header": null
+        },
+        "D": {
+          "value": "40",
+          "sourceCell": "D31",
+          "formula": null,
+          "header": null
+        },
+        "BB": {
+          "value": null,
+          "sourceCell": "BB31",
+          "formula": null,
+          "header": "البدلات الشخصية"
+        },
+        "BC": {
+          "value": null,
+          "sourceCell": "BC31",
+          "formula": null,
+          "header": "مكافأة"
+        },
+        "BE": {
+          "value": null,
+          "sourceCell": "BE31",
+          "formula": null,
+          "header": "فروقات رواتب"
+        },
+        "BF": {
+          "value": "0",
+          "sourceCell": "BF31",
+          "formula": "=SUMIF(Sick!B:B,SALARY!B31,Sick!C:C)",
+          "header": "ساعات اجازات مرضية"
+        },
+        "BG": {
+          "value": "0",
+          "sourceCell": "BG31",
+          "formula": "=BF31/(8*$A$3)*C31/3",
+          "header": " بدل اجازات مرضية"
+        },
+        "BH": {
+          "value": null,
+          "sourceCell": "SALARY!BH31",
+          "formula": null,
+          "header": null
+        },
+        "BI": {
+          "value": "0",
+          "sourceCell": "BI31",
+          "formula": "=BH31/(8*$A$3)*C31/3",
+          "header": " بدل اجازات سنوية"
+        },
+        "BK": {
+          "value": "21.75",
+          "sourceCell": "BK31",
+          "formula": "=IF(COUNT(F31:AJ31)>8,(C31*7.5%),0)",
+          "header": "الضمان"
+        },
+        "BL": {
+          "value": "70",
+          "sourceCell": "BL31",
+          "formula": "=IFERROR(VLOOKUP(BY31,سلف!A:C,3,0),0)",
+          "header": "سلف"
+        },
+        "BM": {
+          "value": null,
+          "sourceCell": "BM31",
+          "formula": null,
+          "header": "سلف قديمة"
+        },
+        "BN": {
+          "value": "0",
+          "sourceCell": "BN31",
+          "formula": "=IFERROR(VLOOKUP(B31,خصومات!B:C,2,FALSE),0)",
+          "header": "الخصومات"
+        },
+        "BO": {
+          "value": "91.75",
+          "sourceCell": "BO31",
+          "formula": "=BM31+BL31+BK31+BN31",
+          "header": "مجموع الاستقطاعات"
+        },
+        "BP": {
+          "value": "272.8882168458781",
+          "sourceCell": "BP31",
+          "formula": "=BJ31-BO31",
+          "header": "صافي الراتب "
+        },
+        "BQ": {
+          "value": "0",
+          "sourceCell": "BQ31",
+          "formula": "=IFERROR(VLOOKUP(BY31,سلف!A:C,4,0),0)",
+          "header": "باقي السلف"
+        },
+        "BU": {
+          "value": "272.88",
+          "sourceCell": "BU31",
+          "formula": "=TRUNC(BP31,2)",
+          "header": "صافي الراتب البنك"
+        }
+      },
+      "start": "2026-05-01",
+      "end": null,
+      "sickRecordsFromInput": [],
+      "annualLeaveRecordsFromInput": [],
+      "personId": "01M4XEEAJXV3N5JF057PKAEEN2",
+      "jobNumber": "90003",
+      "jobTitle": "عامل",
+      "persistedAllowances": [
+        {
+          "id": "01M4XEW5TVZBBCTGFYX5PB62XS",
+          "scope": "general",
+          "amount": "40.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null,
+          "note": "SALARY!D31; CONVENTION general allowance on the contract; prorate under the active GAS05 profile.",
+          "createdBy": "edd82964c131d46fc17e1675c4"
+        }
+      ],
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null
+    },
+    {
+      "alias": "G05",
+      "contractKey": "G05-P",
+      "contractId": "01M4XEGZ844Q2JVBZVEFD7MNWM",
+      "isPrimary": true,
+      "attendanceType": "يوميات",
+      "payRate": "14.0000",
+      "payRateKind": "daily",
+      "salaryRow": 32,
+      "sourceMoneyInputs": {
+        "C": {
+          "value": "290",
+          "sourceCell": "C32",
+          "formula": null,
+          "header": null
+        },
+        "D": {
+          "value": null,
+          "sourceCell": "D32",
+          "formula": null,
+          "header": null
+        },
+        "BB": {
+          "value": null,
+          "sourceCell": "BB32",
+          "formula": null,
+          "header": "البدلات الشخصية"
+        },
+        "BC": {
+          "value": null,
+          "sourceCell": "BC32",
+          "formula": null,
+          "header": "مكافأة"
+        },
+        "BE": {
+          "value": null,
+          "sourceCell": "BE32",
+          "formula": null,
+          "header": "فروقات رواتب"
+        },
+        "BF": {
+          "value": "0",
+          "sourceCell": "BF32",
+          "formula": "=SUMIF(Sick!B:B,SALARY!B32,Sick!C:C)",
+          "header": "ساعات اجازات مرضية"
+        },
+        "BG": {
+          "value": "0",
+          "sourceCell": "BG32",
+          "formula": "=BF32/(8*$A$3)*C32/3",
+          "header": " بدل اجازات مرضية"
+        },
+        "BH": {
+          "value": null,
+          "sourceCell": "SALARY!BH32",
+          "formula": null,
+          "header": null
+        },
+        "BI": {
+          "value": "0",
+          "sourceCell": "BI32",
+          "formula": "=BH32/(8*$A$3)*C32/3",
+          "header": " بدل اجازات سنوية"
+        },
+        "BK": {
+          "value": "0",
+          "sourceCell": "BK32",
+          "formula": "=IF(COUNT(F32:AJ32)>8,(C32*7.5%),0)",
+          "header": "الضمان"
+        },
+        "BL": {
+          "value": null,
+          "sourceCell": "BL32",
+          "formula": null,
+          "header": "سلف"
+        },
+        "BM": {
+          "value": null,
+          "sourceCell": "BM32",
+          "formula": null,
+          "header": "سلف قديمة"
+        },
+        "BN": {
+          "value": "0",
+          "sourceCell": "BN32",
+          "formula": "=IFERROR(VLOOKUP(B32,خصومات!B:C,2,FALSE),0)",
+          "header": "الخصومات"
+        },
+        "BO": {
+          "value": "0",
+          "sourceCell": "BO32",
+          "formula": "=BM32+BL32+BK32+BN32",
+          "header": "مجموع الاستقطاعات"
+        },
+        "BP": {
+          "value": "12.25",
+          "sourceCell": "BP32",
+          "formula": "=BJ32-BO32",
+          "header": "صافي الراتب "
+        },
+        "BQ": {
+          "value": "0",
+          "sourceCell": "BQ32",
+          "formula": "=IFERROR(VLOOKUP(BY32,سلف!A:C,4,0),0)",
+          "header": "باقي السلف"
+        },
+        "BU": {
+          "value": "12.25",
+          "sourceCell": "BU32",
+          "formula": "=TRUNC(BP32,2)",
+          "header": "صافي الراتب البنك"
+        }
+      },
+      "start": "2026-05-01",
+      "end": null,
+      "sickRecordsFromInput": [],
+      "annualLeaveRecordsFromInput": [],
+      "personId": "01M4XEEF8N0VBWKWFJXPM3BYWB",
+      "jobNumber": "90004",
+      "jobTitle": "عامل",
+      "persistedAllowances": [],
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null
+    },
+    {
+      "alias": "G06",
+      "contractKey": "G06-P",
+      "contractId": "01M4XEH0E6YK355NPTV0QJMRVX",
+      "isPrimary": true,
+      "attendanceType": "يوميات",
+      "payRate": "14.0000",
+      "payRateKind": "daily",
+      "salaryRow": 33,
+      "sourceMoneyInputs": {
+        "C": {
+          "value": "290",
+          "sourceCell": "C33",
+          "formula": null,
+          "header": null
+        },
+        "D": {
+          "value": null,
+          "sourceCell": "D33",
+          "formula": null,
+          "header": null
+        },
+        "BB": {
+          "value": null,
+          "sourceCell": "BB33",
+          "formula": null,
+          "header": "البدلات الشخصية"
+        },
+        "BC": {
+          "value": null,
+          "sourceCell": "BC33",
+          "formula": null,
+          "header": "مكافأة"
+        },
+        "BE": {
+          "value": null,
+          "sourceCell": "BE33",
+          "formula": null,
+          "header": "فروقات رواتب"
+        },
+        "BF": {
+          "value": "0",
+          "sourceCell": "BF33",
+          "formula": "=SUMIF(Sick!B:B,SALARY!B33,Sick!C:C)",
+          "header": "ساعات اجازات مرضية"
+        },
+        "BG": {
+          "value": "0",
+          "sourceCell": "BG33",
+          "formula": "=BF33/(8*$A$3)*C33/3",
+          "header": " بدل اجازات مرضية"
+        },
+        "BH": {
+          "value": null,
+          "sourceCell": "SALARY!BH33",
+          "formula": null,
+          "header": null
+        },
+        "BI": {
+          "value": "0",
+          "sourceCell": "BI33",
+          "formula": "=BH33/(8*$A$3)*C33/3",
+          "header": " بدل اجازات سنوية"
+        },
+        "BK": {
+          "value": "0",
+          "sourceCell": "BK33",
+          "formula": "=IF(COUNT(F33:AJ33)>8,(C33*7.5%),0)",
+          "header": "الضمان"
+        },
+        "BL": {
+          "value": null,
+          "sourceCell": "BL33",
+          "formula": null,
+          "header": "سلف"
+        },
+        "BM": {
+          "value": null,
+          "sourceCell": "BM33",
+          "formula": null,
+          "header": "سلف قديمة"
+        },
+        "BN": {
+          "value": "0",
+          "sourceCell": "BN33",
+          "formula": "=IFERROR(VLOOKUP(B33,خصومات!B:C,2,FALSE),0)",
+          "header": "الخصومات"
+        },
+        "BO": {
+          "value": "0",
+          "sourceCell": "BO33",
+          "formula": "=BM33+BL33+BK33+BN33",
+          "header": "مجموع الاستقطاعات"
+        },
+        "BP": {
+          "value": "71.48",
+          "sourceCell": "BP33",
+          "formula": "=BJ33-BO33",
+          "header": "صافي الراتب "
+        },
+        "BQ": {
+          "value": "0",
+          "sourceCell": "BQ33",
+          "formula": "=IFERROR(VLOOKUP(BY33,سلف!A:C,4,0),0)",
+          "header": "باقي السلف"
+        },
+        "BU": {
+          "value": "71.48",
+          "sourceCell": "BU33",
+          "formula": "=TRUNC(BP33,2)",
+          "header": "صافي الراتب البنك"
+        }
+      },
+      "start": "2026-05-01",
+      "end": null,
+      "sickRecordsFromInput": [],
+      "annualLeaveRecordsFromInput": [],
+      "personId": "01M4XEEKZ45N4EZABC8F2Q9HY4",
+      "jobNumber": "90005",
+      "jobTitle": "عامل",
+      "persistedAllowances": [],
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null
+    },
+    {
+      "alias": "G07",
+      "contractKey": "G07-P",
+      "contractId": "01M4XEH1M5KT6K8MFQCM95H82W",
+      "isPrimary": true,
+      "attendanceType": "شفتات",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "salaryRow": 34,
+      "sourceMoneyInputs": {
+        "C": {
+          "value": "290",
+          "sourceCell": "C34",
+          "formula": null,
+          "header": null
+        },
+        "D": {
+          "value": "40",
+          "sourceCell": "D34",
+          "formula": null,
+          "header": null
+        },
+        "BB": {
+          "value": null,
+          "sourceCell": "BB34",
+          "formula": null,
+          "header": "البدلات الشخصية"
+        },
+        "BC": {
+          "value": null,
+          "sourceCell": "BC34",
+          "formula": null,
+          "header": "مكافأة"
+        },
+        "BE": {
+          "value": null,
+          "sourceCell": "BE34",
+          "formula": null,
+          "header": "فروقات رواتب"
+        },
+        "BF": {
+          "value": "0",
+          "sourceCell": "BF34",
+          "formula": "=SUMIF(Sick!B:B,SALARY!B34,Sick!C:C)",
+          "header": "ساعات اجازات مرضية"
+        },
+        "BG": {
+          "value": "0",
+          "sourceCell": "BG34",
+          "formula": "=BF34/(8*$A$3)*C34/3",
+          "header": " بدل اجازات مرضية"
+        },
+        "BH": {
+          "value": null,
+          "sourceCell": "SALARY!BH34",
+          "formula": null,
+          "header": null
+        },
+        "BI": {
+          "value": "0",
+          "sourceCell": "BI34",
+          "formula": "=BH34/(8*$A$3)*C34/3",
+          "header": " بدل اجازات سنوية"
+        },
+        "BK": {
+          "value": "21.75",
+          "sourceCell": "BK34",
+          "formula": "=IF(COUNT(F34:AJ34)>8,(C34*7.5%),0)",
+          "header": "الضمان"
+        },
+        "BL": {
+          "value": "50",
+          "sourceCell": "BL34",
+          "formula": "=IFERROR(VLOOKUP(BY34,سلف!A:C,3,0),0)",
+          "header": "سلف"
+        },
+        "BM": {
+          "value": null,
+          "sourceCell": "BM34",
+          "formula": null,
+          "header": "سلف قديمة"
+        },
+        "BN": {
+          "value": "0",
+          "sourceCell": "BN34",
+          "formula": "=IFERROR(VLOOKUP(B34,خصومات!B:C,2,FALSE),0)",
+          "header": "الخصومات"
+        },
+        "BO": {
+          "value": "71.75",
+          "sourceCell": "BO34",
+          "formula": "=BM34+BL34+BK34+BN34",
+          "header": "مجموع الاستقطاعات"
+        },
+        "BP": {
+          "value": "312.8825578990901",
+          "sourceCell": "BP34",
+          "formula": "=BJ34-BO34",
+          "header": "صافي الراتب "
+        },
+        "BQ": {
+          "value": "0",
+          "sourceCell": "BQ34",
+          "formula": "=IFERROR(VLOOKUP(BY34,سلف!A:C,4,0),0)",
+          "header": "باقي السلف"
+        },
+        "BU": {
+          "value": "312.88",
+          "sourceCell": "BU34",
+          "formula": "=TRUNC(BP34,2)",
+          "header": "صافي الراتب البنك"
+        }
+      },
+      "start": "2026-05-01",
+      "end": null,
+      "sickRecordsFromInput": [],
+      "annualLeaveRecordsFromInput": [],
+      "personId": "01M4XEERK2YXJEWGQXZ2Q6EE24",
+      "jobNumber": "90006",
+      "jobTitle": "عامل",
+      "persistedAllowances": [
+        {
+          "id": "01M4XEW8352P8ZGVR0P8V53YHC",
+          "scope": "general",
+          "amount": "40.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null,
+          "note": "SALARY!D34; CONVENTION general allowance on the contract; prorate under the active GAS05 profile.",
+          "createdBy": "edd82964c131d46fc17e1675c4"
+        }
+      ],
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null
+    },
+    {
+      "alias": "G08",
+      "contractKey": "G08-P",
+      "contractId": "01M4XEH2RPE632K52MWF0FBCTS",
+      "isPrimary": true,
+      "attendanceType": "شفتات",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "salaryRow": 35,
+      "sourceMoneyInputs": {
+        "C": {
+          "value": "290",
+          "sourceCell": "C35",
+          "formula": null,
+          "header": null
+        },
+        "D": {
+          "value": "40",
+          "sourceCell": "D35",
+          "formula": null,
+          "header": null
+        },
+        "BB": {
+          "value": null,
+          "sourceCell": "BB35",
+          "formula": null,
+          "header": "البدلات الشخصية"
+        },
+        "BC": {
+          "value": null,
+          "sourceCell": "BC35",
+          "formula": null,
+          "header": "مكافأة"
+        },
+        "BE": {
+          "value": null,
+          "sourceCell": "BE35",
+          "formula": null,
+          "header": "فروقات رواتب"
+        },
+        "BF": {
+          "value": "0",
+          "sourceCell": "BF35",
+          "formula": "=SUMIF(Sick!B:B,SALARY!B35,Sick!C:C)",
+          "header": "ساعات اجازات مرضية"
+        },
+        "BG": {
+          "value": "0",
+          "sourceCell": "BG35",
+          "formula": "=BF35/(8*$A$3)*C35/3",
+          "header": " بدل اجازات مرضية"
+        },
+        "BH": {
+          "value": null,
+          "sourceCell": "SALARY!BH35",
+          "formula": null,
+          "header": null
+        },
+        "BI": {
+          "value": "0",
+          "sourceCell": "BI35",
+          "formula": "=BH35/(8*$A$3)*C35/3",
+          "header": " بدل اجازات سنوية"
+        },
+        "BK": {
+          "value": "21.75",
+          "sourceCell": "BK35",
+          "formula": null,
+          "header": "الضمان"
+        },
+        "BL": {
+          "value": "200",
+          "sourceCell": "BL35",
+          "formula": "=IFERROR(VLOOKUP(BY35,سلف!A:C,3,0),0)",
+          "header": "سلف"
+        },
+        "BM": {
+          "value": null,
+          "sourceCell": "BM35",
+          "formula": null,
+          "header": "سلف قديمة"
+        },
+        "BN": {
+          "value": "0",
+          "sourceCell": "BN35",
+          "formula": "=IFERROR(VLOOKUP(B35,خصومات!B:C,2,FALSE),0)",
+          "header": "الخصومات"
+        },
+        "BO": {
+          "value": "221.75",
+          "sourceCell": "BO35",
+          "formula": "=BM35+BL35+BK35+BN35",
+          "header": "مجموع الاستقطاعات"
+        },
+        "BP": {
+          "value": "11.172625448028668",
+          "sourceCell": "BP35",
+          "formula": "=BJ35-BO35",
+          "header": "صافي الراتب "
+        },
+        "BQ": {
+          "value": "0",
+          "sourceCell": "BQ35",
+          "formula": "=IFERROR(VLOOKUP(BY35,سلف!A:C,4,0),0)",
+          "header": "باقي السلف"
+        },
+        "BU": {
+          "value": "11.17",
+          "sourceCell": "BU35",
+          "formula": "=TRUNC(BP35,2)",
+          "header": "صافي الراتب البنك"
+        }
+      },
+      "start": "2026-05-01",
+      "end": null,
+      "sickRecordsFromInput": [],
+      "annualLeaveRecordsFromInput": [],
+      "personId": "01M4XEEX8STM5HZGNKKYSTCB6Q",
+      "jobNumber": "90007",
+      "jobTitle": "عامل",
+      "persistedAllowances": [
+        {
+          "id": "01M4XEWA9Z84M0NASWFTR4NBNV",
+          "scope": "general",
+          "amount": "40.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null,
+          "note": "SALARY!D35; CONVENTION general allowance on the contract; prorate under the active GAS05 profile.",
+          "createdBy": "edd82964c131d46fc17e1675c4"
+        }
+      ],
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null
+    },
+    {
+      "alias": "G09",
+      "contractKey": "G09-P",
+      "contractId": "01M4XEH3Y3R15922XM7SFGYCM3",
+      "isPrimary": true,
+      "attendanceType": "شفتات",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "salaryRow": 36,
+      "sourceMoneyInputs": {
+        "C": {
+          "value": "290",
+          "sourceCell": "C36",
+          "formula": null,
+          "header": null
+        },
+        "D": {
+          "value": "40",
+          "sourceCell": "D36",
+          "formula": null,
+          "header": null
+        },
+        "BB": {
+          "value": null,
+          "sourceCell": "BB36",
+          "formula": null,
+          "header": "البدلات الشخصية"
+        },
+        "BC": {
+          "value": null,
+          "sourceCell": "BC36",
+          "formula": null,
+          "header": "مكافأة"
+        },
+        "BE": {
+          "value": null,
+          "sourceCell": "BE36",
+          "formula": null,
+          "header": "فروقات رواتب"
+        },
+        "BF": {
+          "value": "0",
+          "sourceCell": "BF36",
+          "formula": "=SUMIF(Sick!B:B,SALARY!B36,Sick!C:C)",
+          "header": "ساعات اجازات مرضية"
+        },
+        "BG": {
+          "value": "0",
+          "sourceCell": "BG36",
+          "formula": "=BF36/(8*$A$3)*C36/3",
+          "header": " بدل اجازات مرضية"
+        },
+        "BH": {
+          "value": null,
+          "sourceCell": "SALARY!BH36",
+          "formula": null,
+          "header": null
+        },
+        "BI": {
+          "value": "0",
+          "sourceCell": "BI36",
+          "formula": "=BH36/(8*$A$3)*C36/3",
+          "header": " بدل اجازات سنوية"
+        },
+        "BK": {
+          "value": "21.75",
+          "sourceCell": "BK36",
+          "formula": null,
+          "header": "الضمان"
+        },
+        "BL": {
+          "value": "50",
+          "sourceCell": "BL36",
+          "formula": "=IFERROR(VLOOKUP(BY36,سلف!A:C,3,0),0)",
+          "header": "سلف"
+        },
+        "BM": {
+          "value": null,
+          "sourceCell": "BM36",
+          "formula": null,
+          "header": "سلف قديمة"
+        },
+        "BN": {
+          "value": "0",
+          "sourceCell": "BN36",
+          "formula": "=IFERROR(VLOOKUP(B36,خصومات!B:C,2,FALSE),0)",
+          "header": "الخصومات"
+        },
+        "BO": {
+          "value": "71.75",
+          "sourceCell": "BO36",
+          "formula": "=BM36+BL36+BK36+BN36",
+          "header": "مجموع الاستقطاعات"
+        },
+        "BP": {
+          "value": "64.58194444444445",
+          "sourceCell": "BP36",
+          "formula": "=BJ36-BO36",
+          "header": "صافي الراتب "
+        },
+        "BQ": {
+          "value": "0",
+          "sourceCell": "BQ36",
+          "formula": "=IFERROR(VLOOKUP(BY36,سلف!A:C,4,0),0)",
+          "header": "باقي السلف"
+        },
+        "BU": {
+          "value": "64.58",
+          "sourceCell": "BU36",
+          "formula": "=TRUNC(BP36,2)",
+          "header": "صافي الراتب البنك"
+        }
+      },
+      "start": "2026-05-01",
+      "end": null,
+      "sickRecordsFromInput": [],
+      "annualLeaveRecordsFromInput": [],
+      "personId": "01M4XEF1V27E5KQAHWCYWGBYMX",
+      "jobNumber": "90008",
+      "jobTitle": "عامل",
+      "persistedAllowances": [
+        {
+          "id": "01M4XEWCF9C23QVGZPPY1MGG62",
+          "scope": "general",
+          "amount": "40.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null,
+          "note": "SALARY!D36; CONVENTION general allowance on the contract; prorate under the active GAS05 profile.",
+          "createdBy": "edd82964c131d46fc17e1675c4"
+        }
+      ],
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null
+    },
+    {
+      "alias": "G10",
+      "contractKey": "G10-P",
+      "contractId": "01M4XEH544XJMZ40YGSXAEXP6S",
+      "isPrimary": true,
+      "attendanceType": "شفتات",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "salaryRow": 37,
+      "sourceMoneyInputs": {
+        "C": {
+          "value": "290",
+          "sourceCell": "C37",
+          "formula": null,
+          "header": null
+        },
+        "D": {
+          "value": "40",
+          "sourceCell": "D37",
+          "formula": null,
+          "header": null
+        },
+        "BB": {
+          "value": null,
+          "sourceCell": "BB37",
+          "formula": null,
+          "header": "البدلات الشخصية"
+        },
+        "BC": {
+          "value": null,
+          "sourceCell": "BC37",
+          "formula": null,
+          "header": "مكافأة"
+        },
+        "BE": {
+          "value": null,
+          "sourceCell": "BE37",
+          "formula": null,
+          "header": "فروقات رواتب"
+        },
+        "BF": {
+          "value": "0",
+          "sourceCell": "BF37",
+          "formula": "=SUMIF(Sick!B:B,SALARY!B37,Sick!C:C)",
+          "header": "ساعات اجازات مرضية"
+        },
+        "BG": {
+          "value": "0",
+          "sourceCell": "BG37",
+          "formula": "=BF37/(8*$A$3)*C37/3",
+          "header": " بدل اجازات مرضية"
+        },
+        "BH": {
+          "value": null,
+          "sourceCell": "SALARY!BH37",
+          "formula": null,
+          "header": null
+        },
+        "BI": {
+          "value": "0",
+          "sourceCell": "BI37",
+          "formula": "=BH37/(8*$A$3)*C37/3",
+          "header": " بدل اجازات سنوية"
+        },
+        "BK": {
+          "value": "21.75",
+          "sourceCell": "BK37",
+          "formula": null,
+          "header": "الضمان"
+        },
+        "BL": {
+          "value": "0",
+          "sourceCell": "BL37",
+          "formula": "=IFERROR(VLOOKUP(BY37,سلف!A:C,3,0),0)",
+          "header": "سلف"
+        },
+        "BM": {
+          "value": null,
+          "sourceCell": "BM37",
+          "formula": null,
+          "header": "سلف قديمة"
+        },
+        "BN": {
+          "value": "0",
+          "sourceCell": "BN37",
+          "formula": "=IFERROR(VLOOKUP(B37,خصومات!B:C,2,FALSE),0)",
+          "header": "الخصومات"
+        },
+        "BO": {
+          "value": "21.75",
+          "sourceCell": "BO37",
+          "formula": "=BM37+BL37+BK37+BN37",
+          "header": "مجموع الاستقطاعات"
+        },
+        "BP": {
+          "value": "222.2759511993383",
+          "sourceCell": "BP37",
+          "formula": "=BJ37-BO37",
+          "header": "صافي الراتب "
+        },
+        "BQ": {
+          "value": "0",
+          "sourceCell": "BQ37",
+          "formula": "=IFERROR(VLOOKUP(BY37,سلف!A:C,4,0),0)",
+          "header": "باقي السلف"
+        },
+        "BU": {
+          "value": "222.27",
+          "sourceCell": "BU37",
+          "formula": "=TRUNC(BP37,2)",
+          "header": "صافي الراتب البنك"
+        }
+      },
+      "start": "2026-05-01",
+      "end": null,
+      "sickRecordsFromInput": [],
+      "annualLeaveRecordsFromInput": [],
+      "personId": "01M4XEF6DPKK0J77T7KED5ZJPE",
+      "jobNumber": "90009",
+      "jobTitle": "عامل",
+      "persistedAllowances": [
+        {
+          "id": "01M4XEWEQSFBJNJMJP84S40252",
+          "scope": "general",
+          "amount": "40.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null,
+          "note": "SALARY!D37; CONVENTION general allowance on the contract; prorate under the active GAS05 profile.",
+          "createdBy": "edd82964c131d46fc17e1675c4"
+        }
+      ],
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null
+    },
+    {
+      "alias": "G11",
+      "contractKey": "G11-P",
+      "contractId": "01M4XEH69NEKX22S0TQCEYRYXW",
+      "isPrimary": true,
+      "attendanceType": "شفتات",
+      "payRate": "300.0000",
+      "payRateKind": "monthly",
+      "salaryRow": 38,
+      "sourceMoneyInputs": {
+        "C": {
+          "value": "300",
+          "sourceCell": "C38",
+          "formula": null,
+          "header": null
+        },
+        "D": {
+          "value": "50",
+          "sourceCell": "D38",
+          "formula": null,
+          "header": null
+        },
+        "BB": {
+          "value": null,
+          "sourceCell": "BB38",
+          "formula": null,
+          "header": "البدلات الشخصية"
+        },
+        "BC": {
+          "value": null,
+          "sourceCell": "BC38",
+          "formula": null,
+          "header": "مكافأة"
+        },
+        "BE": {
+          "value": null,
+          "sourceCell": "BE38",
+          "formula": null,
+          "header": "فروقات رواتب"
+        },
+        "BF": {
+          "value": "0",
+          "sourceCell": "BF38",
+          "formula": "=SUMIF(Sick!B:B,SALARY!B38,Sick!C:C)",
+          "header": "ساعات اجازات مرضية"
+        },
+        "BG": {
+          "value": "0",
+          "sourceCell": "BG38",
+          "formula": "=BF38/(8*$A$3)*C38/3",
+          "header": " بدل اجازات مرضية"
+        },
+        "BH": {
+          "value": null,
+          "sourceCell": "SALARY!BH38",
+          "formula": null,
+          "header": null
+        },
+        "BI": {
+          "value": "0",
+          "sourceCell": "BI38",
+          "formula": "=BH38/(8*$A$3)*C38/3",
+          "header": " بدل اجازات سنوية"
+        },
+        "BK": {
+          "value": "0",
+          "sourceCell": "BK38",
+          "formula": "=IF(COUNT(F38:AJ38)>8,(C38*7.5%),0)",
+          "header": "الضمان"
+        },
+        "BL": {
+          "value": null,
+          "sourceCell": "BL38",
+          "formula": null,
+          "header": "سلف"
+        },
+        "BM": {
+          "value": null,
+          "sourceCell": "BM38",
+          "formula": null,
+          "header": "سلف قديمة"
+        },
+        "BN": {
+          "value": "0",
+          "sourceCell": "BN38",
+          "formula": "=IFERROR(VLOOKUP(B38,خصومات!B:C,2,FALSE),0)",
+          "header": "الخصومات"
+        },
+        "BO": {
+          "value": null,
+          "sourceCell": "BO38",
+          "formula": null,
+          "header": "مجموع الاستقطاعات"
+        },
+        "BP": {
+          "value": "21.774193548387096",
+          "sourceCell": "BP38",
+          "formula": "=BJ38-BO38",
+          "header": "صافي الراتب "
+        },
+        "BQ": {
+          "value": "0",
+          "sourceCell": "BQ38",
+          "formula": "=IFERROR(VLOOKUP(BY38,سلف!A:C,4,0),0)",
+          "header": "باقي السلف"
+        },
+        "BU": {
+          "value": "21.77",
+          "sourceCell": "BU38",
+          "formula": "=TRUNC(BP38,2)",
+          "header": "صافي الراتب البنك"
+        }
+      },
+      "start": "2026-05-01",
+      "end": null,
+      "sickRecordsFromInput": [],
+      "annualLeaveRecordsFromInput": [],
+      "personId": "01M4XEFB4DMD4E386YZ5HJFKDW",
+      "jobNumber": "90010",
+      "jobTitle": "عامل",
+      "persistedAllowances": [
+        {
+          "id": "01M4XEWGZ28F89S92EVHV27TPR",
+          "scope": "general",
+          "amount": "50.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null,
+          "note": "SALARY!D38; CONVENTION general allowance on the contract; prorate under the active GAS05 profile.",
+          "createdBy": "edd82964c131d46fc17e1675c4"
+        }
+      ],
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null
+    },
+    {
+      "alias": "G12",
+      "contractKey": "G12-P",
+      "contractId": "01M4XEH7F5DQM8RQJMXHWGB0Z8",
+      "isPrimary": true,
+      "attendanceType": "يوميات",
+      "payRate": "14.0000",
+      "payRateKind": "daily",
+      "salaryRow": 39,
+      "sourceMoneyInputs": {
+        "C": {
+          "value": "290",
+          "sourceCell": "C39",
+          "formula": null,
+          "header": null
+        },
+        "D": {
+          "value": null,
+          "sourceCell": "D39",
+          "formula": null,
+          "header": null
+        },
+        "BB": {
+          "value": null,
+          "sourceCell": "BB39",
+          "formula": null,
+          "header": "البدلات الشخصية"
+        },
+        "BC": {
+          "value": null,
+          "sourceCell": "BC39",
+          "formula": null,
+          "header": "مكافأة"
+        },
+        "BE": {
+          "value": null,
+          "sourceCell": "BE39",
+          "formula": null,
+          "header": "فروقات رواتب"
+        },
+        "BF": {
+          "value": "0",
+          "sourceCell": "BF39",
+          "formula": "=SUMIF(Sick!B:B,SALARY!B39,Sick!C:C)",
+          "header": "ساعات اجازات مرضية"
+        },
+        "BG": {
+          "value": "0",
+          "sourceCell": "BG39",
+          "formula": "=BF39/(8*$A$3)*C39/3",
+          "header": " بدل اجازات مرضية"
+        },
+        "BH": {
+          "value": null,
+          "sourceCell": "SALARY!BH39",
+          "formula": null,
+          "header": null
+        },
+        "BI": {
+          "value": "0",
+          "sourceCell": "BI39",
+          "formula": "=BH39/(8*$A$3)*C39/3",
+          "header": " بدل اجازات سنوية"
+        },
+        "BK": {
+          "value": "0",
+          "sourceCell": "BK39",
+          "formula": "=IF(COUNT(F39:AJ39)>8,(C39*7.5%),0)",
+          "header": "الضمان"
+        },
+        "BL": {
+          "value": "0",
+          "sourceCell": "BL39",
+          "formula": "=IFERROR(VLOOKUP(BY39,سلف!A:C,3,0),0)",
+          "header": "سلف"
+        },
+        "BM": {
+          "value": null,
+          "sourceCell": "BM39",
+          "formula": null,
+          "header": "سلف قديمة"
+        },
+        "BN": {
+          "value": "0",
+          "sourceCell": "BN39",
+          "formula": "=IFERROR(VLOOKUP(B39,خصومات!B:C,2,FALSE),0)",
+          "header": "الخصومات"
+        },
+        "BO": {
+          "value": "0",
+          "sourceCell": "BO39",
+          "formula": "=BM39+BL39+BK39+BN39",
+          "header": "مجموع الاستقطاعات"
+        },
+        "BP": {
+          "value": "49.82",
+          "sourceCell": "BP39",
+          "formula": "=BJ39-BO39",
+          "header": "صافي الراتب "
+        },
+        "BQ": {
+          "value": "0",
+          "sourceCell": "BQ39",
+          "formula": "=IFERROR(VLOOKUP(BY39,سلف!A:C,4,0),0)",
+          "header": "باقي السلف"
+        },
+        "BU": {
+          "value": "49.82",
+          "sourceCell": "BU39",
+          "formula": "=TRUNC(BP39,2)",
+          "header": "صافي الراتب البنك"
+        }
+      },
+      "start": "2026-05-01",
+      "end": null,
+      "sickRecordsFromInput": [],
+      "annualLeaveRecordsFromInput": [],
+      "personId": "01M4XEFFSE5H9BAX07PC2CFR0Z",
+      "jobNumber": "90011",
+      "jobTitle": "عامل",
+      "persistedAllowances": [],
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null
+    },
+    {
+      "alias": "G13",
+      "contractKey": "G13-P",
+      "contractId": "01M4XEH8F7X1PWMG06SV60XAN0",
+      "isPrimary": true,
+      "attendanceType": "يوميات",
+      "payRate": "14.0000",
+      "payRateKind": "daily",
+      "salaryRow": 40,
+      "sourceMoneyInputs": {
+        "C": {
+          "value": "290",
+          "sourceCell": "C40",
+          "formula": null,
+          "header": null
+        },
+        "D": {
+          "value": null,
+          "sourceCell": "D40",
+          "formula": null,
+          "header": null
+        },
+        "BB": {
+          "value": null,
+          "sourceCell": "BB40",
+          "formula": null,
+          "header": "البدلات الشخصية"
+        },
+        "BC": {
+          "value": null,
+          "sourceCell": "BC40",
+          "formula": null,
+          "header": "مكافأة"
+        },
+        "BE": {
+          "value": null,
+          "sourceCell": "BE40",
+          "formula": null,
+          "header": "فروقات رواتب"
+        },
+        "BF": {
+          "value": "0",
+          "sourceCell": "BF40",
+          "formula": "=SUMIF(Sick!B:B,SALARY!B40,Sick!C:C)",
+          "header": "ساعات اجازات مرضية"
+        },
+        "BG": {
+          "value": "0",
+          "sourceCell": "BG40",
+          "formula": "=BF40/(8*$A$3)*C40/3",
+          "header": " بدل اجازات مرضية"
+        },
+        "BH": {
+          "value": null,
+          "sourceCell": "SALARY!BH40",
+          "formula": null,
+          "header": null
+        },
+        "BI": {
+          "value": "0",
+          "sourceCell": "BI40",
+          "formula": "=BH40/(8*$A$3)*C40/3",
+          "header": " بدل اجازات سنوية"
+        },
+        "BK": {
+          "value": "0",
+          "sourceCell": "BK40",
+          "formula": "=IF(COUNT(F40:AJ40)>8,(C40*7.5%),0)",
+          "header": "الضمان"
+        },
+        "BL": {
+          "value": "0",
+          "sourceCell": "BL40",
+          "formula": "=IFERROR(VLOOKUP(BY40,سلف!A:C,3,0),0)",
+          "header": "سلف"
+        },
+        "BM": {
+          "value": null,
+          "sourceCell": "BM40",
+          "formula": null,
+          "header": "سلف قديمة"
+        },
+        "BN": {
+          "value": "0",
+          "sourceCell": "BN40",
+          "formula": "=IFERROR(VLOOKUP(B40,خصومات!B:C,2,FALSE),0)",
+          "header": "الخصومات"
+        },
+        "BO": {
+          "value": "0",
+          "sourceCell": "BO40",
+          "formula": "=BM40+BL40+BK40+BN40",
+          "header": "مجموع الاستقطاعات"
+        },
+        "BP": {
+          "value": "18",
+          "sourceCell": "BP40",
+          "formula": "=BJ40-BO40",
+          "header": "صافي الراتب "
+        },
+        "BQ": {
+          "value": "0",
+          "sourceCell": "BQ40",
+          "formula": "=IFERROR(VLOOKUP(BY40,سلف!A:C,4,0),0)",
+          "header": "باقي السلف"
+        },
+        "BU": {
+          "value": "18",
+          "sourceCell": "BU40",
+          "formula": "=TRUNC(BP40,2)",
+          "header": "صافي الراتب البنك"
+        }
+      },
+      "start": "2026-05-01",
+      "end": null,
+      "sickRecordsFromInput": [],
+      "annualLeaveRecordsFromInput": [],
+      "personId": "01M4XEFMDKKQA8S48YDENP6JX2",
+      "jobNumber": "90012",
+      "jobTitle": "عامل",
+      "persistedAllowances": [],
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null
+    },
+    {
+      "alias": "G14",
+      "contractKey": "G14-P",
+      "contractId": "01M4XEH9HTDDYDJHSWMSMC6MPN",
+      "isPrimary": true,
+      "attendanceType": "شفتات",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "salaryRow": 41,
+      "sourceMoneyInputs": {
+        "C": {
+          "value": "290",
+          "sourceCell": "C41",
+          "formula": null,
+          "header": null
+        },
+        "D": {
+          "value": "40",
+          "sourceCell": "D41",
+          "formula": null,
+          "header": null
+        },
+        "BB": {
+          "value": null,
+          "sourceCell": "BB41",
+          "formula": null,
+          "header": "البدلات الشخصية"
+        },
+        "BC": {
+          "value": null,
+          "sourceCell": "BC41",
+          "formula": null,
+          "header": "مكافأة"
+        },
+        "BE": {
+          "value": null,
+          "sourceCell": "BE41",
+          "formula": null,
+          "header": "فروقات رواتب"
+        },
+        "BF": {
+          "value": "0",
+          "sourceCell": "BF41",
+          "formula": null,
+          "header": "ساعات اجازات مرضية"
+        },
+        "BG": {
+          "value": "0",
+          "sourceCell": "BG41",
+          "formula": "=BF41/(8*$A$3)*C41/3",
+          "header": " بدل اجازات مرضية"
+        },
+        "BH": {
+          "value": null,
+          "sourceCell": "SALARY!BH41",
+          "formula": null,
+          "header": null
+        },
+        "BI": {
+          "value": "0",
+          "sourceCell": "BI41",
+          "formula": "=BH41/(8*$A$3)*C41/3",
+          "header": " بدل اجازات سنوية"
+        },
+        "BK": {
+          "value": "0",
+          "sourceCell": "BK41",
+          "formula": "=IF(COUNT(F41:AJ41)>8,(C41*7.5%),0)",
+          "header": "الضمان"
+        },
+        "BL": {
+          "value": null,
+          "sourceCell": "BL41",
+          "formula": null,
+          "header": "سلف"
+        },
+        "BM": {
+          "value": null,
+          "sourceCell": "BM41",
+          "formula": null,
+          "header": "سلف قديمة"
+        },
+        "BN": {
+          "value": "0",
+          "sourceCell": "BN41",
+          "formula": "=IFERROR(VLOOKUP(B41,خصومات!B:C,2,FALSE),0)",
+          "header": "الخصومات"
+        },
+        "BO": {
+          "value": "0",
+          "sourceCell": "BO41",
+          "formula": "=BM41+BL41+BK41+BN41",
+          "header": "مجموع الاستقطاعات"
+        },
+        "BP": {
+          "value": "53.26740591397849",
+          "sourceCell": "BP41",
+          "formula": "=BJ41-BO41",
+          "header": "صافي الراتب "
+        },
+        "BQ": {
+          "value": "0",
+          "sourceCell": "BQ41",
+          "formula": "=IFERROR(VLOOKUP(BY41,سلف!A:C,4,0),0)",
+          "header": "باقي السلف"
+        },
+        "BU": {
+          "value": "53.26",
+          "sourceCell": "BU41",
+          "formula": "=TRUNC(BP41,2)",
+          "header": "صافي الراتب البنك"
+        }
+      },
+      "start": "2026-05-01",
+      "end": null,
+      "sickRecordsFromInput": [
+        {
+          "row": 23,
+          "name": {
+            "value": "لؤي بلال محسن ابوقديري",
+            "source": {
+              "sheet": "Sick",
+              "cell": "B23",
+              "row": 23,
+              "column": "B"
+            },
+            "flag": "reference"
+          },
+          "hours": {
+            "value": "48",
+            "source": {
+              "sheet": "Sick",
+              "cell": "C23",
+              "row": 23,
+              "column": "C"
+            },
+            "flag": "reference"
+          }
+        }
+      ],
+      "annualLeaveRecordsFromInput": [],
+      "personId": "01M4XEFS19SFGFSS1WXGP410A8",
+      "jobNumber": "90013",
+      "jobTitle": "عامل",
+      "persistedAllowances": [
+        {
+          "id": "01M4XEWK7FW9ZXPZ6HHND18N09",
+          "scope": "general",
+          "amount": "40.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null,
+          "note": "SALARY!D41; CONVENTION general allowance on the contract; prorate under the active GAS05 profile.",
+          "createdBy": "edd82964c131d46fc17e1675c4"
+        }
+      ],
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null
+    },
+    {
+      "alias": "G15",
+      "contractKey": "G15-P",
+      "contractId": "01M4XEHAN7D71H45E4A2FQ8440",
+      "isPrimary": true,
+      "attendanceType": "شفتات",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "salaryRow": 42,
+      "sourceMoneyInputs": {
+        "C": {
+          "value": "290",
+          "sourceCell": "C42",
+          "formula": null,
+          "header": null
+        },
+        "D": {
+          "value": "40",
+          "sourceCell": "D42",
+          "formula": null,
+          "header": null
+        },
+        "BB": {
+          "value": null,
+          "sourceCell": "BB42",
+          "formula": null,
+          "header": "البدلات الشخصية"
+        },
+        "BC": {
+          "value": null,
+          "sourceCell": "BC42",
+          "formula": null,
+          "header": "مكافأة"
+        },
+        "BE": {
+          "value": null,
+          "sourceCell": "BE42",
+          "formula": null,
+          "header": "فروقات رواتب"
+        },
+        "BF": {
+          "value": "0",
+          "sourceCell": "BF42",
+          "formula": "=SUMIF(Sick!B:B,SALARY!B42,Sick!C:C)",
+          "header": "ساعات اجازات مرضية"
+        },
+        "BG": {
+          "value": "0",
+          "sourceCell": "BG42",
+          "formula": "=BF42/(8*$A$3)*C42/3",
+          "header": " بدل اجازات مرضية"
+        },
+        "BH": {
+          "value": null,
+          "sourceCell": "SALARY!BH42",
+          "formula": null,
+          "header": null
+        },
+        "BI": {
+          "value": "0",
+          "sourceCell": "BI42",
+          "formula": "=BH42/(8*$A$3)*C42/3",
+          "header": " بدل اجازات سنوية"
+        },
+        "BK": {
+          "value": "21.75",
+          "sourceCell": "BK42",
+          "formula": "=IF(COUNT(F42:AJ42)>8,(C42*7.5%),0)",
+          "header": "الضمان"
+        },
+        "BL": {
+          "value": "50",
+          "sourceCell": "BL42",
+          "formula": "=IFERROR(VLOOKUP(BY42,سلف!A:C,3,0),0)",
+          "header": "سلف"
+        },
+        "BM": {
+          "value": null,
+          "sourceCell": "BM42",
+          "formula": null,
+          "header": "سلف قديمة"
+        },
+        "BN": {
+          "value": "0",
+          "sourceCell": "BN42",
+          "formula": "=IFERROR(VLOOKUP(B42,خصومات!B:C,2,FALSE),0)",
+          "header": "الخصومات"
+        },
+        "BO": {
+          "value": "71.75",
+          "sourceCell": "BO42",
+          "formula": "=BM42+BL42+BK42+BN42",
+          "header": "مجموع الاستقطاعات"
+        },
+        "BP": {
+          "value": "285.4842517921147",
+          "sourceCell": "BP42",
+          "formula": "=BJ42-BO42",
+          "header": "صافي الراتب "
+        },
+        "BQ": {
+          "value": "0",
+          "sourceCell": "BQ42",
+          "formula": "=IFERROR(VLOOKUP(BY42,سلف!A:C,4,0),0)",
+          "header": "باقي السلف"
+        },
+        "BU": {
+          "value": "285.48",
+          "sourceCell": "BU42",
+          "formula": "=TRUNC(BP42,2)",
+          "header": "صافي الراتب البنك"
+        }
+      },
+      "start": "2026-05-01",
+      "end": null,
+      "sickRecordsFromInput": [],
+      "annualLeaveRecordsFromInput": [],
+      "personId": "01M4XEFXNX6HKZ3B5ZA1VHNZ1F",
+      "jobNumber": "90014",
+      "jobTitle": "عامل",
+      "persistedAllowances": [
+        {
+          "id": "01M4XEWNF9EQ6H1ZFFNRXZKYWK",
+          "scope": "general",
+          "amount": "40.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null,
+          "note": "SALARY!D42; CONVENTION general allowance on the contract; prorate under the active GAS05 profile.",
+          "createdBy": "edd82964c131d46fc17e1675c4"
+        }
+      ],
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null
+    },
+    {
+      "alias": "G16",
+      "contractKey": "G16-P",
+      "contractId": "01M4XEHBV7BSREYN0H6K70ADPK",
+      "isPrimary": true,
+      "attendanceType": "شفتات",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "salaryRow": 43,
+      "sourceMoneyInputs": {
+        "C": {
+          "value": "290",
+          "sourceCell": "C43",
+          "formula": null,
+          "header": null
+        },
+        "D": {
+          "value": "40",
+          "sourceCell": "D43",
+          "formula": null,
+          "header": null
+        },
+        "BB": {
+          "value": null,
+          "sourceCell": "BB43",
+          "formula": null,
+          "header": "البدلات الشخصية"
+        },
+        "BC": {
+          "value": null,
+          "sourceCell": "BC43",
+          "formula": null,
+          "header": "مكافأة"
+        },
+        "BE": {
+          "value": null,
+          "sourceCell": "BE43",
+          "formula": null,
+          "header": "فروقات رواتب"
+        },
+        "BF": {
+          "value": "0",
+          "sourceCell": "BF43",
+          "formula": "=SUMIF(Sick!B:B,SALARY!B43,Sick!C:C)",
+          "header": "ساعات اجازات مرضية"
+        },
+        "BG": {
+          "value": "0",
+          "sourceCell": "BG43",
+          "formula": "=BF43/(8*$A$3)*C43/3",
+          "header": " بدل اجازات مرضية"
+        },
+        "BH": {
+          "value": null,
+          "sourceCell": "SALARY!BH43",
+          "formula": null,
+          "header": null
+        },
+        "BI": {
+          "value": "0",
+          "sourceCell": "BI43",
+          "formula": "=BH43/(8*$A$3)*C43/3",
+          "header": " بدل اجازات سنوية"
+        },
+        "BK": {
+          "value": "21.75",
+          "sourceCell": "BK43",
+          "formula": null,
+          "header": "الضمان"
+        },
+        "BL": {
+          "value": "0",
+          "sourceCell": "BL43",
+          "formula": "=IFERROR(VLOOKUP(BY43,سلف!A:C,3,0),0)",
+          "header": "سلف"
+        },
+        "BM": {
+          "value": null,
+          "sourceCell": "BM43",
+          "formula": null,
+          "header": "سلف قديمة"
+        },
+        "BN": {
+          "value": "0",
+          "sourceCell": "BN43",
+          "formula": "=IFERROR(VLOOKUP(B43,خصومات!B:C,2,FALSE),0)",
+          "header": "الخصومات"
+        },
+        "BO": {
+          "value": "21.75",
+          "sourceCell": "BO43",
+          "formula": "=BM43+BL43+BK43+BN43",
+          "header": "مجموع الاستقطاعات"
+        },
+        "BP": {
+          "value": "145.98955748552524",
+          "sourceCell": "BP43",
+          "formula": "=BJ43-BO43",
+          "header": "صافي الراتب "
+        },
+        "BQ": {
+          "value": "0",
+          "sourceCell": "BQ43",
+          "formula": "=IFERROR(VLOOKUP(BY43,سلف!A:C,4,0),0)",
+          "header": "باقي السلف"
+        },
+        "BU": {
+          "value": "145.98",
+          "sourceCell": "BU43",
+          "formula": "=TRUNC(BP43,2)",
+          "header": "صافي الراتب البنك"
+        }
+      },
+      "start": "2026-05-01",
+      "end": null,
+      "sickRecordsFromInput": [],
+      "annualLeaveRecordsFromInput": [],
+      "personId": "01M4XEG24WDS8MT2JXC4Z93065",
+      "jobNumber": "90015",
+      "jobTitle": "عامل",
+      "persistedAllowances": [
+        {
+          "id": "01M4XEWQPPMM35WC42SSZ3WGQZ",
+          "scope": "general",
+          "amount": "40.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null,
+          "note": "SALARY!D43; CONVENTION general allowance on the contract; prorate under the active GAS05 profile.",
+          "createdBy": "edd82964c131d46fc17e1675c4"
+        }
+      ],
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null
+    },
+    {
+      "alias": "G17",
+      "contractKey": "G17-P",
+      "contractId": "01M4XEHD0R5D7HW39HR73DFKGM",
+      "isPrimary": true,
+      "attendanceType": "شفتات",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "salaryRow": 44,
+      "sourceMoneyInputs": {
+        "C": {
+          "value": "290",
+          "sourceCell": "C44",
+          "formula": null,
+          "header": null
+        },
+        "D": {
+          "value": "40",
+          "sourceCell": "D44",
+          "formula": null,
+          "header": null
+        },
+        "BB": {
+          "value": null,
+          "sourceCell": "BB44",
+          "formula": null,
+          "header": "البدلات الشخصية"
+        },
+        "BC": {
+          "value": null,
+          "sourceCell": "BC44",
+          "formula": null,
+          "header": "مكافأة"
+        },
+        "BE": {
+          "value": null,
+          "sourceCell": "BE44",
+          "formula": null,
+          "header": "فروقات رواتب"
+        },
+        "BF": {
+          "value": "0",
+          "sourceCell": "BF44",
+          "formula": "=SUMIF(Sick!B:B,SALARY!B44,Sick!C:C)",
+          "header": "ساعات اجازات مرضية"
+        },
+        "BG": {
+          "value": "0",
+          "sourceCell": "BG44",
+          "formula": "=BF44/(8*$A$3)*C44/3",
+          "header": " بدل اجازات مرضية"
+        },
+        "BH": {
+          "value": null,
+          "sourceCell": "SALARY!BH44",
+          "formula": null,
+          "header": null
+        },
+        "BI": {
+          "value": "0",
+          "sourceCell": "BI44",
+          "formula": "=BH44/(8*$A$3)*C44/3",
+          "header": " بدل اجازات سنوية"
+        },
+        "BK": {
+          "value": "21.75",
+          "sourceCell": "BK44",
+          "formula": "=IF(COUNT(F44:AJ44)>8,(C44*7.5%),0)",
+          "header": "الضمان"
+        },
+        "BL": {
+          "value": "50",
+          "sourceCell": "BL44",
+          "formula": "=IFERROR(VLOOKUP(BY44,سلف!A:C,3,0),0)",
+          "header": "سلف"
+        },
+        "BM": {
+          "value": null,
+          "sourceCell": "BM44",
+          "formula": null,
+          "header": "سلف قديمة"
+        },
+        "BN": {
+          "value": "0",
+          "sourceCell": "BN44",
+          "formula": "=IFERROR(VLOOKUP(B44,خصومات!B:C,2,FALSE),0)",
+          "header": "الخصومات"
+        },
+        "BO": {
+          "value": "71.75",
+          "sourceCell": "BO44",
+          "formula": "=BM44+BL44+BK44+BN44",
+          "header": "مجموع الاستقطاعات"
+        },
+        "BP": {
+          "value": "341.6233758960574",
+          "sourceCell": "BP44",
+          "formula": "=BJ44-BO44",
+          "header": "صافي الراتب "
+        },
+        "BQ": {
+          "value": "0",
+          "sourceCell": "BQ44",
+          "formula": "=IFERROR(VLOOKUP(BY44,سلف!A:C,4,0),0)",
+          "header": "باقي السلف"
+        },
+        "BU": {
+          "value": "341.62",
+          "sourceCell": "BU44",
+          "formula": "=TRUNC(BP44,2)",
+          "header": "صافي الراتب البنك"
+        }
+      },
+      "start": "2026-05-01",
+      "end": null,
+      "sickRecordsFromInput": [],
+      "annualLeaveRecordsFromInput": [],
+      "personId": "01M4XEG6Q5GYDDK5MDV0M45YSD",
+      "jobNumber": "90016",
+      "jobTitle": "عامل",
+      "persistedAllowances": [
+        {
+          "id": "01M4XEWT05AV823KWG0S9AKQE6",
+          "scope": "general",
+          "amount": "40.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null,
+          "note": "SALARY!D44; CONVENTION general allowance on the contract; prorate under the active GAS05 profile.",
+          "createdBy": "edd82964c131d46fc17e1675c4"
+        }
+      ],
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null
+    }
+  ],
+  "readback": [
+    {
+      "contractId": "01M4XEGS7R2F7PJERE2WZRXCP0",
+      "alias": "يري",
+      "jobNumber": "90000",
+      "attendanceType": "شفتات",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "allowances": [
+        {
+          "id": "01M4XEW194KFRH3ZCAWAG861HN",
+          "scope": "general",
+          "amount": "40.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null,
+          "note": "SALARY!D28; CONVENTION general allowance on the contract; prorate under the active GAS05 profile.",
+          "createdBy": "edd82964c131d46fc17e1675c4"
+        }
+      ]
+    },
+    {
+      "contractId": "01M4XEGV2812N9C9KK457JX8CA",
+      "alias": "ودس",
+      "jobNumber": "90001",
+      "attendanceType": "يوميات",
+      "payRate": "14.0000",
+      "payRateKind": "daily",
+      "allowances": []
+    },
+    {
+      "contractId": "01M4XEGWVMR8PAPX2ZGPAYVKWD",
+      "alias": "عيش",
+      "jobNumber": "90002",
+      "attendanceType": "شفتات",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "allowances": [
+        {
+          "id": "01M4XEW3JEX7MMTWCM02WCF3CZ",
+          "scope": "general",
+          "amount": "40.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null,
+          "note": "SALARY!D30; CONVENTION general allowance on the contract; prorate under the active GAS05 profile.",
+          "createdBy": "edd82964c131d46fc17e1675c4"
+        }
+      ]
+    },
+    {
+      "contractId": "01M4XEGY25WWS8JPA0TAHNE7NJ",
+      "alias": "هره",
+      "jobNumber": "90003",
+      "attendanceType": "شفتات",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "allowances": [
+        {
+          "id": "01M4XEW5TVZBBCTGFYX5PB62XS",
+          "scope": "general",
+          "amount": "40.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null,
+          "note": "SALARY!D31; CONVENTION general allowance on the contract; prorate under the active GAS05 profile.",
+          "createdBy": "edd82964c131d46fc17e1675c4"
+        }
+      ]
+    },
+    {
+      "contractId": "01M4XEGZ844Q2JVBZVEFD7MNWM",
+      "alias": "حمد",
+      "jobNumber": "90004",
+      "attendanceType": "يوميات",
+      "payRate": "14.0000",
+      "payRateKind": "daily",
+      "allowances": []
+    },
+    {
+      "contractId": "01M4XEH0E6YK355NPTV0QJMRVX",
+      "alias": "علي",
+      "jobNumber": "90005",
+      "attendanceType": "يوميات",
+      "payRate": "14.0000",
+      "payRateKind": "daily",
+      "allowances": []
+    },
+    {
+      "contractId": "01M4XEH1M5KT6K8MFQCM95H82W",
+      "alias": "ايا",
+      "jobNumber": "90006",
+      "attendanceType": "شفتات",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "allowances": [
+        {
+          "id": "01M4XEW8352P8ZGVR0P8V53YHC",
+          "scope": "general",
+          "amount": "40.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null,
+          "note": "SALARY!D34; CONVENTION general allowance on the contract; prorate under the active GAS05 profile.",
+          "createdBy": "edd82964c131d46fc17e1675c4"
+        }
+      ]
+    },
+    {
+      "contractId": "01M4XEH2RPE632K52MWF0FBCTS",
+      "alias": "يره",
+      "jobNumber": "90007",
+      "attendanceType": "شفتات",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "allowances": [
+        {
+          "id": "01M4XEWA9Z84M0NASWFTR4NBNV",
+          "scope": "general",
+          "amount": "40.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null,
+          "note": "SALARY!D35; CONVENTION general allowance on the contract; prorate under the active GAS05 profile.",
+          "createdBy": "edd82964c131d46fc17e1675c4"
+        }
+      ]
+    },
+    {
+      "contractId": "01M4XEH3Y3R15922XM7SFGYCM3",
+      "alias": "يعه",
+      "jobNumber": "90008",
+      "attendanceType": "شفتات",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "allowances": [
+        {
+          "id": "01M4XEWCF9C23QVGZPPY1MGG62",
+          "scope": "general",
+          "amount": "40.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null,
+          "note": "SALARY!D36; CONVENTION general allowance on the contract; prorate under the active GAS05 profile.",
+          "createdBy": "edd82964c131d46fc17e1675c4"
+        }
+      ]
+    },
+    {
+      "contractId": "01M4XEH544XJMZ40YGSXAEXP6S",
+      "alias": "الي",
+      "jobNumber": "90009",
+      "attendanceType": "شفتات",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "allowances": [
+        {
+          "id": "01M4XEWEQSFBJNJMJP84S40252",
+          "scope": "general",
+          "amount": "40.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null,
+          "note": "SALARY!D37; CONVENTION general allowance on the contract; prorate under the active GAS05 profile.",
+          "createdBy": "edd82964c131d46fc17e1675c4"
+        }
+      ]
+    },
+    {
+      "contractId": "01M4XEH69NEKX22S0TQCEYRYXW",
+      "alias": "عيش",
+      "jobNumber": "90010",
+      "attendanceType": "شفتات",
+      "payRate": "300.0000",
+      "payRateKind": "monthly",
+      "allowances": [
+        {
+          "id": "01M4XEWGZ28F89S92EVHV27TPR",
+          "scope": "general",
+          "amount": "50.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null,
+          "note": "SALARY!D38; CONVENTION general allowance on the contract; prorate under the active GAS05 profile.",
+          "createdBy": "edd82964c131d46fc17e1675c4"
+        }
+      ]
+    },
+    {
+      "contractId": "01M4XEH7F5DQM8RQJMXHWGB0Z8",
+      "alias": "حمد",
+      "jobNumber": "90011",
+      "attendanceType": "يوميات",
+      "payRate": "14.0000",
+      "payRateKind": "daily",
+      "allowances": []
+    },
+    {
+      "contractId": "01M4XEH8F7X1PWMG06SV60XAN0",
+      "alias": "حات",
+      "jobNumber": "90012",
+      "attendanceType": "يوميات",
+      "payRate": "14.0000",
+      "payRateKind": "daily",
+      "allowances": []
+    },
+    {
+      "contractId": "01M4XEH9HTDDYDJHSWMSMC6MPN",
+      "alias": "يري",
+      "jobNumber": "90013",
+      "attendanceType": "شفتات",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "allowances": [
+        {
+          "id": "01M4XEWK7FW9ZXPZ6HHND18N09",
+          "scope": "general",
+          "amount": "40.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null,
+          "note": "SALARY!D41; CONVENTION general allowance on the contract; prorate under the active GAS05 profile.",
+          "createdBy": "edd82964c131d46fc17e1675c4"
+        }
+      ]
+    },
+    {
+      "contractId": "01M4XEHAN7D71H45E4A2FQ8440",
+      "alias": "هره",
+      "jobNumber": "90014",
+      "attendanceType": "شفتات",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "allowances": [
+        {
+          "id": "01M4XEWNF9EQ6H1ZFFNRXZKYWK",
+          "scope": "general",
+          "amount": "40.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null,
+          "note": "SALARY!D42; CONVENTION general allowance on the contract; prorate under the active GAS05 profile.",
+          "createdBy": "edd82964c131d46fc17e1675c4"
+        }
+      ]
+    },
+    {
+      "contractId": "01M4XEHBV7BSREYN0H6K70ADPK",
+      "alias": "بات",
+      "jobNumber": "90015",
+      "attendanceType": "شفتات",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "allowances": [
+        {
+          "id": "01M4XEWQPPMM35WC42SSZ3WGQZ",
+          "scope": "general",
+          "amount": "40.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null,
+          "note": "SALARY!D43; CONVENTION general allowance on the contract; prorate under the active GAS05 profile.",
+          "createdBy": "edd82964c131d46fc17e1675c4"
+        }
+      ]
+    },
+    {
+      "contractId": "01M4XEHD0R5D7HW39HR73DFKGM",
+      "alias": "يات",
+      "jobNumber": "90016",
+      "attendanceType": "شفتات",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "allowances": [
+        {
+          "id": "01M4XEWT05AV823KWG0S9AKQE6",
+          "scope": "general",
+          "amount": "40.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null,
+          "note": "SALARY!D44; CONVENTION general allowance on the contract; prorate under the active GAS05 profile.",
+          "createdBy": "edd82964c131d46fc17e1675c4"
+        }
+      ]
+    }
+  ],
+  "sqlEvidence": "One aggregate preflight and one aggregate final per-contract SQL readback; included in system/world.json."
+}

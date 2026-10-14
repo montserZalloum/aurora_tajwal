@@ -1,0 +1,1 @@
+[{"id" : "01M4XEHD0R5D7HW39HR73DFKGM", "personId" : "01M4XEG6Q5GYDDK5MDV0M45YSD", "alias" : "يونس صبحي سليمان العصيات", "jobTitle" : "عامل", "attendanceType" : "شفتات", "payRate" : "290.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

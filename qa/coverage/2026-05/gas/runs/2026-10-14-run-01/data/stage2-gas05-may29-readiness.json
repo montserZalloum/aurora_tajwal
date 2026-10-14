@@ -1,0 +1,59 @@
+{
+  "database": "tajwal_qa_gas05_202605",
+  "actor": "QA-GAS05-SUPERVISOR / scoped site supervisor",
+  "readiness": {
+    "ready": false,
+    "date": "2026-05-29",
+    "blockers": [
+      {
+        "kind": "midnight_ph_choice",
+        "employee": {
+          "id": "01M4XEEAJXV3N5JF057PKAEEN2",
+          "employment_contract_id": "01M4XEGY25WWS8JPA0TAHNE7NJ",
+          "display_name": "بلال خالد سوان الزواهره",
+          "employee_number": "90003"
+        },
+        "day": "2026-05-29",
+        "description": "لم يُحسم توزيع الساعات التي تعبر منتصف الليل أو العطلة الرسمية.",
+        "resolution": {
+          "label": "فتح بند المراجعة",
+          "href": "/attendance/queues?item=01M4XH1KJHBYR9SW3QG7GV2H50&department=01M4XECYXQW73JS882F1G8NBC1&date=2026-05-29&contract=01M4XEGY25WWS8JPA0TAHNE7NJ"
+        }
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "employee": {
+          "id": "01M4XEEX8STM5HZGNKKYSTCB6Q",
+          "employment_contract_id": "01M4XEH2RPE632K52MWF0FBCTS",
+          "display_name": "شافي محمد كريم الصرايره",
+          "employee_number": "90007"
+        },
+        "day": "2026-05-29",
+        "description": "لم يُحسم توزيع الساعات التي تعبر منتصف الليل أو العطلة الرسمية.",
+        "resolution": {
+          "label": "فتح بند المراجعة",
+          "href": "/attendance/queues?item=01M4XH1S177NQZ9QV8JRVF5KF5&department=01M4XECYXQW73JS882F1G8NBC1&date=2026-05-29&contract=01M4XEH2RPE632K52MWF0FBCTS"
+        }
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "employee": {
+          "id": "01M4XEFXNX6HKZ3B5ZA1VHNZ1F",
+          "employment_contract_id": "01M4XEHAN7D71H45E4A2FQ8440",
+          "display_name": "نبيل ادغيم سودان الزواهره",
+          "employee_number": "90014"
+        },
+        "day": "2026-05-29",
+        "description": "لم يُحسم توزيع الساعات التي تعبر منتصف الليل أو العطلة الرسمية.",
+        "resolution": {
+          "label": "فتح بند المراجعة",
+          "href": "/attendance/queues?item=01M4XH1XMVZMRGN1DD3M12CWSQ&department=01M4XECYXQW73JS882F1G8NBC1&date=2026-05-29&contract=01M4XEHAN7D71H45E4A2FQ8440"
+        }
+      }
+    ],
+    "signControlPresent": true,
+    "signDisabled": true,
+    "signReason": "التوقيع متوقف: ٣ قرارات حضور معلّقة",
+    "panelBlockerCount": 3
+  }
+}

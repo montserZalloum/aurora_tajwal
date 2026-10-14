@@ -1,4 +1,5 @@
 import { clickAndWaitForApi, ProductError } from '../index.js'
+import { HarnessError } from '../errors.js'
 import { businessRow, choose, onScreen, readTable } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
 
@@ -25,33 +26,117 @@ export async function createHolidayCalendar(page: ActionPage, input: { year: num
 
 export async function addHoliday(page: ActionPage, input: { calendarYear: number; date: string; name: string; days?: number }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-8', 'addHoliday', opts, async () => {
+    const dayCount = input.days ?? 1
+    if (!Number.isInteger(dayCount) || dayCount < 1 || dayCount > 31) {
+      throw new HarnessError('CONFIGURATION', 'A-8 holiday blocks must contain between 1 and 31 calendar days.')
+    }
+    const [year, month, day] = input.date.split('-').map(Number)
+    if (!year || !month || !day || !/^\d{4}-\d{2}-\d{2}$/.test(input.date)) {
+      throw new HarnessError('CONFIGURATION', `A-8 holiday block start is not an ISO date: ${input.date}.`)
+    }
+    const start = new Date(Date.UTC(year, month - 1, day))
+    const dates = Array.from({ length: dayCount }, (_, offset) => {
+      const date = new Date(start)
+      date.setUTCDate(start.getUTCDate() + offset)
+      return date.toISOString().slice(0, 10)
+    })
     await page.getByTestId('a8-year').selectOption(String(input.calendarYear))
     await page.getByTestId('a8-add-holiday').click()
     const form = page.getByTestId('dialog-new-holiday')
     await form.waitFor({ state: 'visible' })
     await form.getByTestId('a8-holiday-date').fill(input.date)
     await form.getByTestId('a8-holiday-name').fill(input.name)
-    if (input.days !== undefined) await form.getByTestId('a8-holiday-days').fill(String(input.days))
-    return clickAndWaitForApi(form.getByTestId('dialog-confirm'), { page, method: 'POST', urlPattern: '/api/holidays' })
+    await form.getByTestId('a8-holiday-days').fill(String(dayCount))
+
+    // A-8 saves a multi-day block as one POST per civil date. Waiting for the first
+    // response returns while the form is still sending the rest of the block.
+    const responses = new Map<string, number>()
+    const responseListener = (response: import('playwright-core').Response) => {
+      const url = new URL(response.url())
+      if (response.request().method() !== 'POST' || url.pathname !== '/api/holidays') return
+      try {
+        const body = response.request().postDataJSON() as { date?: unknown }
+        if (typeof body?.date === 'string') responses.set(body.date, response.status())
+      } catch {
+        // Non-JSON A-8 responses are not one of this block's holiday rows.
+      }
+    }
+    page.on('response', responseListener)
+    try {
+      const first = await clickAndWaitForApi(form.getByTestId('dialog-confirm'), { page, method: 'POST', urlPattern: '/api/holidays' })
+      responses.set(dates[0]!, first.status)
+      for (const date of dates) {
+        if (!responses.has(date)) {
+          const rowResponse = await page.waitForResponse((response) => {
+            if (response.request().method() !== 'POST' || new URL(response.url()).pathname !== '/api/holidays') return false
+            try {
+              const body = response.request().postDataJSON() as { date?: unknown }
+              return body?.date === date
+            } catch {
+              return false
+            }
+          })
+          responses.set(date, rowResponse.status())
+        }
+        const status = responses.get(date)
+        if (status === undefined || status < 200 || status >= 300) {
+          throw new ProductError('API_NON_2XX', `A-8 holiday block row ${date} returned HTTP ${String(status)}.`)
+        }
+      }
+      await form.waitFor({ state: 'hidden' })
+      return { ...first, holidayDates: dates, dayCount }
+    } finally {
+      page.off('response', responseListener)
+    }
   })
 }
 
-export async function confirmHoliday(page: ActionPage, input: { holiday: string }, opts: ActionOptions = {}) {
+export async function confirmHoliday(page: ActionPage, input: { holiday?: string; holidayId?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-8', 'confirmHoliday', opts, async () => {
-    const row = page.locator('main table').first().getByTestId('a8-row').filter({ hasText: input.holiday }).first()
+    const key = input.holidayId ?? input.holiday
+    if (!key) throw new HarnessError('CONFIGURATION', 'A-8 confirmHoliday requires a holiday name or exact holiday row id.')
+    const row = input.holidayId
+      ? await holidayRowById(page, input.holidayId)
+      : page.locator('main table').first().getByTestId('a8-row').filter({ hasText: key }).first()
     await row.waitFor({ state: 'visible' })
     const response = clickAndWaitForApi(row.getByTestId('a8-confirm-holiday'), { page, method: 'POST', urlPattern: '/api/holidays/confirm' })
     return response
   })
 }
 
-export async function archiveHoliday(page: ActionPage, input: { holiday: string }, opts: ActionOptions = {}) {
+async function holidayRowById(page: ActionPage, holidayId: string) {
+  const table = page.locator('main table').first()
+  const selector = `[data-testid="a8-row"][data-row-key="${holidayId.replaceAll('"', '\\"')}"]`
+  const row = () => table.locator(selector).first()
+  const pager = page.getByTestId('a8-pager')
+  for (let pageIndex = 0; pageIndex < 100; pageIndex += 1) {
+    if (await row().count()) return row()
+    const next = pager.getByTestId('a8-pager-next')
+    if (!(await next.count()) || await next.isDisabled()) break
+    const listRead = page.waitForResponse((response) => {
+      const url = new URL(response.url())
+      return response.request().method() === 'GET' && url.pathname === '/api/holidays' && url.searchParams.has('page')
+    })
+    await next.click()
+    await listRead
+  }
+  throw new HarnessError('SELECTOR_NOT_FOUND', `A-8 did not find holiday row id ${holidayId} in the active list pages.`)
+}
+
+export async function archiveHoliday(page: ActionPage, input: { holiday?: string; holidayId?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-8', 'archiveHoliday', opts, async () => {
-    const row = await businessRow(page, 'a8-row', input.holiday)
+    const key = input.holidayId ?? input.holiday
+    if (!key) throw new HarnessError('CONFIGURATION', 'A-8 archiveHoliday requires a holiday name or exact holiday row id.')
+    const row = input.holidayId ? await holidayRowById(page, input.holidayId) : await businessRow(page, 'a8-row', key)
     await row.getByTestId('a8-archive').click()
     const dialog = page.getByTestId('dialog-holiday-impact')
     await dialog.waitFor({ state: 'visible' })
-    return clickAndWaitForApi(dialog.getByTestId('dialog-confirm'), { page, method: 'POST', urlPattern: /\/api\/holidays\/[^/]+\/archive$/ })
+    const first = await clickAndWaitForApi(dialog.getByTestId('dialog-confirm'), { page, method: 'POST', urlPattern: /\/api\/holidays\/[^/]+\/archive$/ })
+    // The A-8 screen archives every active member of a block with sequential POSTs.
+    // The first POST response can arrive before the modal closes, so wait for the
+    // screen's completion state before returning to the caller.
+    await dialog.waitFor({ state: 'hidden' })
+    return first
   })
 }
 

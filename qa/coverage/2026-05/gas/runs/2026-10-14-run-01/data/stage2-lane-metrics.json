@@ -1,0 +1,43 @@
+{
+  "label": "/Users/montaser/projects/corex-customers/tajwal-qa-work/lanes-gas05/ui/out-d2",
+  "models": "unavailable",
+  "wallMinutes": "unavailable",
+  "shellCommands": 239,
+  "failedCommands": 42,
+  "scriptReruns": 5,
+  "runScriptsCreated": 10,
+  "runScriptFilesInFolder": 16,
+  "runSqlFilesInFolder": 0,
+  "runScriptsEditedAfterCreate": 5,
+  "sharedActionFilesTouched": 3,
+  "sharedActionsUsed": 19,
+  "sharedActionNames": [
+    "a17.createPersonDayAuthorization",
+    "a21.addReasonCode",
+    "a21.listReasonCodes",
+    "c1.approveSheet",
+    "p2.readBlockers",
+    "p2.runPayroll",
+    "p2.selectPeriod",
+    "t16.approve",
+    "t2.acceptOutOfRosterViaDailySheet",
+    "t2.materialiseDailySheetFromT2",
+    "t2.readDailySheetReadiness",
+    "t2.signAndSend",
+    "t5.confirmImport",
+    "t5.readCleaningReport",
+    "t5.uploadPreview",
+    "t7.decideMidnightPh",
+    "t7.listQueueByKind",
+    "t7.openDeepLinkedItem",
+    "t7.readQueueOverview"
+  ],
+  "evidence": {
+    "screenshots": 21,
+    "traces": 0,
+    "dataFiles": 26,
+    "total": 47
+  },
+  "businessCases": 23,
+  "commandsPerCase": 10
+}

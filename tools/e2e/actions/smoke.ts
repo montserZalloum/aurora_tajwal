@@ -274,7 +274,7 @@ if (only === 't7-attribution-assignment') {
   process.exit(0)
 }
 const approvalRoutingTokens = new Set(['a1', 'a2', 'a13', 'a14', 'n1', 't2', 't2-manual', 't2-u4-refusal', 't2-route-probe', 't16', 'c1', 'p11', 'p2', 'b1', 'b2', 't8'])
-const fixRetestActionTokens = new Set(['a7-read', 'e9-read', 'e9-installment-schedule', 'p5-read', 'p12-readiness', 't2-readiness-links', 't2-grid-cell', 't2-immutable', 't2-manual-immutable', 't16-inbox-read', 'e4-map-scope', 'e4-map-raw-badge', 'e4-map-badge', 't7-queue-overview', 't7-paired-fails-closed', 't7-deep-link', 't7-filtered-row-deep-link', 't7-pending-detail-waiter'])
+const fixRetestActionTokens = new Set(['a7-read', 'e9-read', 'e9-installment-schedule', 'p5-read', 'p12-readiness', 't2-readiness-links', 't2-grid-cell', 't2-immutable', 't2-manual-immutable', 't16-inbox-read', 'e4-map-scope', 'e4-map-raw-badge', 'e4-map-badge', 't7-queue-overview', 't7-paired-fails-closed', 't7-deep-link', 't7-midnight-detail', 't7-filtered-row-deep-link', 't7-pending-detail-waiter'])
 const ocS2ActionTokens = new Set(['t2-out-of-roster', 't16-returned-segment-edit'])
 if (only && ocS2ActionTokens.has(only)) {
   const { runOcS2ActionSmoke } = await import('./smoke-oc-s2.js')
@@ -288,7 +288,7 @@ if (only === 'b2-cancel-draft') {
 }
 if (only && fixRetestActionTokens.has(only)) {
   const { runFixRetestActionSmoke } = await import('./smoke-fix-retest.js')
-  await runFixRetestActionSmoke(only as 'a7-read' | 'e9-read' | 'e9-installment-schedule' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 'e4-map-raw-badge' | 'e4-map-badge' | 't7-queue-overview' | 't7-paired-fails-closed' | 't7-deep-link' | 't7-filtered-row-deep-link' | 't7-pending-detail-waiter')
+  await runFixRetestActionSmoke(only as 'a7-read' | 'e9-read' | 'e9-installment-schedule' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 'e4-map-raw-badge' | 'e4-map-badge' | 't7-queue-overview' | 't7-paired-fails-closed' | 't7-deep-link' | 't7-midnight-detail' | 't7-filtered-row-deep-link' | 't7-pending-detail-waiter')
   process.exit(0)
 }
 if (only && approvalRoutingTokens.has(only)) {
@@ -940,25 +940,67 @@ const cases: Record<string, () => Promise<void>> = {
       pm = await createContext(browser, { config, userId: 'U-140' })
       const pmPage = await loginAs(pm, 'U-140', config)
 
-      const holidayName = 'QA-R03 Smoke PH'
+      const holidayName = 'QA-R03 Smoke PH Block'
       const holidayDate = '2026-11-11'
+      const holidayDays = 5
+      const holidayDates = Array.from({ length: holidayDays }, (_, offset) => {
+        const date = new Date(`${holidayDate}T00:00:00.000Z`)
+        date.setUTCDate(date.getUTCDate() + offset)
+        return date.toISOString().slice(0, 10)
+      })
       const calendarCount = Number(readonlyQuery(`SELECT count(*) FROM holiday_calendar WHERE year=2026`, { name: 'smoke-a8-existing-calendar', config }).result.trim())
       if (calendarCount > 1) throw new Error('A-8 smoke has duplicate holiday calendars for 2026')
       if (!calendarCount) {
         const calendar = await a8.createHolidayCalendar(hrPage, { year: 2026 }, { config })
         if (calendar.status < 200 || calendar.status >= 300) throw new Error('A-8 holiday calendar smoke create failed')
       }
-      const prior = readonlyQuery(`SELECT json_build_object('name',name_ar,'confirmed',confirmed_at IS NOT NULL) FROM holiday WHERE date='${holidayDate}' AND archived_at IS NULL LIMIT 1`, { name: 'smoke-a8-existing-date', config }).result.trim()
-      if (prior) {
-        const row = JSON.parse(prior) as { name: string; confirmed: boolean }
-        if (row.name !== holidayName) throw new Error('A-8 smoke date is occupied by a different calendar entry')
-        if (!row.confirmed) await a8.confirmHoliday(hrPage, { holiday: holidayName }, { config })
-      } else {
-        const created = await a8.addHoliday(hrPage, { calendarYear: 2026, date: holidayDate, name: holidayName, days: 1 }, { config })
-        if (created.status < 200 || created.status >= 300) throw new Error('A-8 holiday smoke create failed')
-        await a8.confirmHoliday(hrPage, { holiday: holidayName }, { config })
+      const holidayRows = () => JSON.parse(readonlyQuery(`SELECT coalesce(json_agg(json_build_object('id',id,'date',date::text,'name',name_ar,
+        'blockId',block_id,'lengthDays',length_days,'dayIndex',day_index,'confirmed',confirmed_at IS NOT NULL) ORDER BY date),'[]'::json)::text
+        FROM holiday WHERE date BETWEEN '${holidayDates[0]}' AND '${holidayDates.at(-1)}' AND archived_at IS NULL`, { name: 'smoke-a8-holiday-block-readback', config }).result.trim()) as Array<{ id: string; date: string; name: string; blockId: string | null; lengthDays: number; dayIndex: number; confirmed: boolean }>
+      let rows = holidayRows()
+      if (rows.length && (rows.length !== holidayDays || rows.some((row, index) => row.name !== holidayName
+        || row.date !== holidayDates[index] || !row.blockId || Number(row.lengthDays) !== holidayDays || Number(row.dayIndex) !== index + 1))) {
+        throw new Error('A-8 smoke block dates are occupied by another holiday or an incomplete block')
       }
-      await a8.setClientRecognition(pmPage, { holiday: holidayName, client: clientName, recognised: true }, { config })
+      if (!rows.length) {
+        const created = await a8.addHoliday(hrPage, { calendarYear: 2026, date: holidayDate, name: holidayName, days: holidayDays }, { config })
+        if (created.status < 200 || created.status >= 300) throw new Error('A-8 holiday smoke create failed')
+        rows = holidayRows()
+        if (rows.length !== holidayDays || rows.some((row, index) => row.date !== holidayDates[index] || row.name !== holidayName
+          || !row.blockId || Number(row.lengthDays) !== holidayDays || Number(row.dayIndex) !== index + 1)) {
+          throw new Error(`A-8 addHoliday returned before all five rows of the smoke block were saved: ${JSON.stringify(rows)}`)
+        }
+      }
+      if (rows.some((row) => !row.confirmed)) await a8.confirmHoliday(hrPage, { holiday: holidayName }, { config })
+      rows = holidayRows()
+      if (rows.length !== holidayDays || rows.some((row) => !row.confirmed)) throw new Error('A-8 smoke block confirmation did not cover all five dates')
+      const recognitionName = 'QA-R03 Smoke PH Recognition'
+      const recognitionDate = '2026-11-16'
+      const recognitionPrior = readonlyQuery(`SELECT json_build_object('id',id,'name',name_ar,'confirmed',confirmed_at IS NOT NULL)
+        FROM holiday WHERE date='${recognitionDate}' AND archived_at IS NULL LIMIT 1`, { name: 'smoke-a8-recognition-date', config }).result.trim()
+      if (recognitionPrior) {
+        const row = JSON.parse(recognitionPrior) as { id: string; name: string; confirmed: boolean }
+        if (row.name !== recognitionName) throw new Error('A-8 smoke recognition date is occupied by another holiday')
+        if (!row.confirmed) await a8.confirmHoliday(hrPage, { holidayId: row.id }, { config })
+      } else {
+        const created = await a8.addHoliday(hrPage, { calendarYear: 2026, date: recognitionDate, name: recognitionName, days: 1 }, { config })
+        if (created.status < 200 || created.status >= 300) throw new Error('A-8 recognition holiday create failed')
+        const id = readonlyQuery(`SELECT id FROM holiday WHERE date='${recognitionDate}' AND archived_at IS NULL`, { name: 'smoke-a8-recognition-id', config }).result.trim()
+        if (!id) throw new Error('A-8 smoke could not read the exact recognition holiday id')
+        await a8.confirmHoliday(hrPage, { holidayId: id }, { config })
+      }
+      await a8.setClientRecognition(pmPage, { holiday: recognitionName, client: clientName, recognised: true }, { config })
+      const archivedBlock = await a8.archiveHoliday(hrPage, { holidayId: rows[0]!.id }, { config })
+      if (archivedBlock.status < 200 || archivedBlock.status >= 300) throw new Error('A-8 exact-row block archive smoke failed')
+      const activeAfterArchive = holidayRows()
+      const archivedAfterArchive = JSON.parse(readonlyQuery(`SELECT coalesce(json_agg(json_build_object('date',date::text,'name',name_ar,
+        'blockId',block_id,'lengthDays',length_days,'dayIndex',day_index) ORDER BY date),'[]'::json)::text
+        FROM holiday WHERE date BETWEEN '${holidayDates[0]}' AND '${holidayDates.at(-1)}' AND archived_at IS NOT NULL`, { name: 'smoke-a8-holiday-block-archive-readback', config }).result.trim()) as Array<{ date: string; name: string; blockId: string | null; lengthDays: number; dayIndex: number }>
+      if (activeAfterArchive.length !== 0 || archivedAfterArchive.length !== holidayDays
+        || archivedAfterArchive.some((row, index) => row.date !== holidayDates[index] || row.name !== holidayName
+          || !row.blockId || Number(row.lengthDays) !== holidayDays || Number(row.dayIndex) !== index + 1)) {
+        throw new Error('A-8 archive by exact block row did not archive all five smoke dates')
+      }
       await a8.listHolidays(hrPage, { year: 2026, archived: 'all' }, { config })
     } finally {
       if (pm) await closeContext(pm)

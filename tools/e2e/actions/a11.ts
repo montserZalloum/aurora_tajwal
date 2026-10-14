@@ -20,7 +20,15 @@ async function selectSiteByName(select: ReturnType<ActionPage['locator']>, name:
   await select.selectOption(matches[0]!.value)
 }
 
-async function profileRow(page: ActionPage, name: string) {
+async function profileRow(page: ActionPage, name: string, profileId?: string) {
+  if (profileId) {
+    const row = page.locator(`[data-testid="a11-row"][data-row-key="${profileId}"]`)
+    const count = await row.count()
+    if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-11 profile ID ${profileId}; matching rows ${count}.`)
+    const text = (await row.innerText()).trim()
+    if (!text.includes(name)) throw new HarnessError('CONFIGURATION', `A-11 profile ID ${profileId} is labelled ${text}, which does not contain the requested profile name ${name}.`)
+    return row
+  }
   const rows = page.getByTestId('a11-row').filter({ has: page.getByText(name, { exact: true }) })
   const count = await rows.count()
   if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-11 profile titled ${name}.`)
@@ -101,9 +109,9 @@ export async function inspectApplySiteOptions(page: ActionPage, input: { profile
   })
 }
 
-export async function applyProfileToSite(page: ActionPage, input: { profile: string; site: string; siteId?: string; reason: string }, opts: ActionOptions = {}) {
+export async function applyProfileToSite(page: ActionPage, input: { profile: string; profileId?: string; site: string; siteId?: string; reason: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-11', 'applyProfileToSite', opts, async () => {
-    const row = await profileRow(page, input.profile)
+    const row = await profileRow(page, input.profile, input.profileId)
     await row.getByTestId('a11-apply-to-site').click()
     const dialog = page.getByTestId('dialog-apply-profile')
     await dialog.waitFor({ state: 'visible' })

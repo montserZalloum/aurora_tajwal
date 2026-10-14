@@ -1,0 +1,12 @@
+{
+  "allowances": [
+    "allowance_general"
+  ],
+  "advance_repayment_old": [
+    "old_advance"
+  ],
+  "holiday_allowance": [],
+  "other_deductions": [
+    "other_deduction"
+  ]
+}

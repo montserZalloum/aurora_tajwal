@@ -1,0 +1,1 @@
+[{"id" : "01M4XEH8F7X1PWMG06SV60XAN0", "personId" : "01M4XEFMDKKQA8S48YDENP6JX2", "alias" : "فرحات عمر عبدالحليم فرحات", "jobTitle" : "عامل", "attendanceType" : "يوميات", "payRate" : "14.0000", "payRateKind" : "daily", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

@@ -1,0 +1,319 @@
+{
+  "database": "tajwal_qa_gas05_202605",
+  "batch": {
+    "id": "01M4XEWZS6ECM23Z7NZBMWZJBF",
+    "label": "GAS05-MAY26-ADV-BL",
+    "as_of": "2026-05-01",
+    "source": "customer",
+    "status": "posted"
+  },
+  "advance_plans": [
+    {
+      "alias": "G01",
+      "balance": "current",
+      "source_ref": "ADV-G01-CURRENT",
+      "voucher_no": "GAS05-ADV-G01-CURRENT",
+      "principal": "100.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "100.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "G04",
+      "balance": "current",
+      "source_ref": "ADV-G04-CURRENT",
+      "voucher_no": "GAS05-ADV-G04-CURRENT",
+      "principal": "70.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "70.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "G07",
+      "balance": "current",
+      "source_ref": "ADV-G07-CURRENT",
+      "voucher_no": "GAS05-ADV-G07-CURRENT",
+      "principal": "50.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "50.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "G08",
+      "balance": "current",
+      "source_ref": "ADV-G08-CURRENT",
+      "voucher_no": "GAS05-ADV-G08-CURRENT",
+      "principal": "200.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "200.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "G09",
+      "balance": "current",
+      "source_ref": "ADV-G09-CURRENT",
+      "voucher_no": "GAS05-ADV-G09-CURRENT",
+      "principal": "50.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "50.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "G15",
+      "balance": "current",
+      "source_ref": "ADV-G15-CURRENT",
+      "voucher_no": "GAS05-ADV-G15-CURRENT",
+      "principal": "50.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "50.0000",
+          "state": "scheduled"
+        }
+      ]
+    },
+    {
+      "alias": "G17",
+      "balance": "current",
+      "source_ref": "ADV-G17-CURRENT",
+      "voucher_no": "GAS05-ADV-G17-CURRENT",
+      "principal": "50.0000",
+      "status": "posted",
+      "installments": [
+        {
+          "sequence": 1,
+          "due_period": "2026-05",
+          "amount": "50.0000",
+          "state": "scheduled"
+        }
+      ]
+    }
+  ],
+  "hire_date_plans": [
+    {
+      "alias": "G01",
+      "source_ref": "GAS05-HIRE-G01",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "G04",
+      "source_ref": "GAS05-HIRE-G04",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "G07",
+      "source_ref": "GAS05-HIRE-G07",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "G08",
+      "source_ref": "GAS05-HIRE-G08",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "G09",
+      "source_ref": "GAS05-HIRE-G09",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "G15",
+      "source_ref": "GAS05-HIRE-G15",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    },
+    {
+      "alias": "G17",
+      "source_ref": "GAS05-HIRE-G17",
+      "hire_date": "2026-01-01",
+      "status": "posted"
+    }
+  ],
+  "controls": [
+    {
+      "key": "advances_outstanding_total",
+      "value": "570.0000",
+      "status": "match"
+    },
+    {
+      "key": "advances_total",
+      "value": "570.0000",
+      "status": "match"
+    },
+    {
+      "key": "advances_withheld_total",
+      "value": "0.0000",
+      "status": "match"
+    },
+    {
+      "key": "hire_date_verified_count",
+      "value": "7.0000",
+      "status": "match"
+    },
+    {
+      "key": "in_flight_transfer_count",
+      "value": "0.0000",
+      "status": "match"
+    },
+    {
+      "key": "open_review_item_count",
+      "value": "0.0000",
+      "status": "match"
+    },
+    {
+      "key": "persons_in_batch_count",
+      "value": "7.0000",
+      "status": "match"
+    },
+    {
+      "key": "ss_registered_wage_total",
+      "value": "0.0000",
+      "status": "match"
+    },
+    {
+      "key": "suspense_held_total",
+      "value": "0.0000",
+      "status": "match"
+    },
+    {
+      "key": "withheld_unvouchered_total",
+      "value": "0.0000",
+      "status": "match"
+    }
+  ],
+  "actorFlow": {
+    "createPlans": "QA-GAS05-HR / scoped HR",
+    "verifyAndReconcileAndPost": "QA-GAS05-PAYROLL / scoped payroll accountant"
+  },
+  "convention": {
+    "hireDate": "2026-01-01 is the exact labelled E-2 placeholder for G01, G04, G07, G08, G09, G15, G17; actual client hire dates remain unconfirmed.",
+    "currentBalances": "G01 100, G04 70, G07 50, G08 200, G09 50, G15 50, G17 50; current advance principal equals its single May instalment per CONVENTION ADV-BL.",
+    "schedule": "Each of the seven plans has one 2026-05 instalment equal to its current principal; total principal and May recovery are both 570 JOD.",
+    "totalPrincipalJod": "570.0000",
+    "expectedMayRecoveryJod": "570.0000",
+    "advanceReferences": "GAS05-ADV-* is a QA source marker, not an external voucher.",
+    "controls": "QA-derived from the explicit CONVENTION ADV-BL and SALARY!BL inputs; not an independent customer control total."
+  },
+  "inputPlans": [
+    {
+      "alias": "G01",
+      "balance": "current",
+      "jobNumber": "90000",
+      "sourceRef": "ADV-G01-CURRENT",
+      "voucherNo": "GAS05-ADV-G01-CURRENT",
+      "principal": "100.0000",
+      "amounts": [
+        "100.0000"
+      ],
+      "source": "BL28; current advance equals its single May 2026 instalment by CONVENTION ADV-BL"
+    },
+    {
+      "alias": "G04",
+      "balance": "current",
+      "jobNumber": "90003",
+      "sourceRef": "ADV-G04-CURRENT",
+      "voucherNo": "GAS05-ADV-G04-CURRENT",
+      "principal": "70.0000",
+      "amounts": [
+        "70.0000"
+      ],
+      "source": "BL31; current advance equals its single May 2026 instalment by CONVENTION ADV-BL"
+    },
+    {
+      "alias": "G07",
+      "balance": "current",
+      "jobNumber": "90006",
+      "sourceRef": "ADV-G07-CURRENT",
+      "voucherNo": "GAS05-ADV-G07-CURRENT",
+      "principal": "50.0000",
+      "amounts": [
+        "50.0000"
+      ],
+      "source": "BL34; current advance equals its single May 2026 instalment by CONVENTION ADV-BL"
+    },
+    {
+      "alias": "G08",
+      "balance": "current",
+      "jobNumber": "90007",
+      "sourceRef": "ADV-G08-CURRENT",
+      "voucherNo": "GAS05-ADV-G08-CURRENT",
+      "principal": "200.0000",
+      "amounts": [
+        "200.0000"
+      ],
+      "source": "BL35; current advance equals its single May 2026 instalment by CONVENTION ADV-BL"
+    },
+    {
+      "alias": "G09",
+      "balance": "current",
+      "jobNumber": "90008",
+      "sourceRef": "ADV-G09-CURRENT",
+      "voucherNo": "GAS05-ADV-G09-CURRENT",
+      "principal": "50.0000",
+      "amounts": [
+        "50.0000"
+      ],
+      "source": "BL36; current advance equals its single May 2026 instalment by CONVENTION ADV-BL"
+    },
+    {
+      "alias": "G15",
+      "balance": "current",
+      "jobNumber": "90014",
+      "sourceRef": "ADV-G15-CURRENT",
+      "voucherNo": "GAS05-ADV-G15-CURRENT",
+      "principal": "50.0000",
+      "amounts": [
+        "50.0000"
+      ],
+      "source": "BL42; current advance equals its single May 2026 instalment by CONVENTION ADV-BL"
+    },
+    {
+      "alias": "G17",
+      "balance": "current",
+      "jobNumber": "90016",
+      "sourceRef": "ADV-G17-CURRENT",
+      "voucherNo": "GAS05-ADV-G17-CURRENT",
+      "principal": "50.0000",
+      "amounts": [
+        "50.0000"
+      ],
+      "source": "BL44; current advance equals its single May 2026 instalment by CONVENTION ADV-BL"
+    }
+  ]
+}

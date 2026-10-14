@@ -1,0 +1,107 @@
+{
+  "database": "tajwal_qa_gas05_202605",
+  "actor": "U-140 / project_manager / T-5 import owner",
+  "fileName": "GAS-2026-05-SYNTHETIC.xlsx",
+  "twoPersonFile": "GAS-2026-05-SYNTHETIC-2p.xlsx",
+  "expectedEvents": 276,
+  "fixtureSelfCheckPassed": true,
+  "twoPersonGate": "PASS",
+  "preflight": {
+    "database": "tajwal_qa_gas05_202605",
+    "site": "العطارات — مشروع الغاز",
+    "twoPersonBatch": {
+      "id": "01M4XGAPF65HG3T7AEE5HDB6N1",
+      "status": "completed",
+      "rowCount": 48
+    },
+    "fullBatchCount": 0,
+    "deviceEvents": 48,
+    "activePairs": 24
+  },
+  "preview": {
+    "fileName": "GAS-2026-05-SYNTHETIC.xlsx",
+    "templateName": "BioTime export — نظامي · XLSX",
+    "deviceSerial": "GAS05-GAS-SYNTH-01",
+    "httpStatus": 200,
+    "previewId": "01M4XGDEY338Q8G7ATHGW7XZ1B",
+    "summary": {
+      "rows": 276,
+      "valid": 276,
+      "invalid": 0,
+      "canConfirm": true,
+      "errors": []
+    },
+    "visiblePreviewRows": 10,
+    "duplicateWarning": false,
+    "duplicateOfBatchId": null
+  },
+  "confirmation": {
+    "httpStatus": 200,
+    "result": "accepted",
+    "batchId": "01M4XGDF4K5CZC6ZM8KJ55H417",
+    "batchStatus": "completed",
+    "sourceFileName": "GAS-2026-05-SYNTHETIC.xlsx",
+    "rowCount": 276,
+    "insertedCount": 228,
+    "quarantinedCount": 0,
+    "visibleAfterConfirm": true
+  },
+  "cleaning": {
+    "sourceFileName": "GAS-2026-05-SYNTHETIC.xlsx",
+    "batchId": "01M4XGDF4K5CZC6ZM8KJ55H417",
+    "status": "completed",
+    "totals": {
+      "parsed_rows": 276,
+      "physical_rows": 312,
+      "rows_rejected": 0,
+      "punch_events_inserted": 228,
+      "punch_events_already_present": 48,
+      "kept": 228,
+      "duplicates_collapsed": 0,
+      "noise_punches_discarded": 0,
+      "noise_pairs_discarded": 0,
+      "pairs_created": 114,
+      "unpaired_punches_queued": 0,
+      "orphan_outs_queued": 0,
+      "over_20h_spans_flagged": 0,
+      "punch_state_breaches_monitored": 0,
+      "filo_night_repairs": 0,
+      "punches_quarantined": 0,
+      "foreign_candidates": 0,
+      "department_string_mismatches": 0,
+      "parse_warnings": 0
+    },
+    "ruleGroups": [],
+    "visibleTiles": {
+      "تكرارات مطوية": "تكرارات مطوية\n0",
+      "أزواج ضوضاء مستبعدة": "أزواج ضوضاء مستبعدة\n0",
+      "بصمات موجودة مسبقاً": "بصمات موجودة مسبقاً\n48",
+      "أزواج مكوَّنة": "أزواج مكوَّنة\n114",
+      "بصمات غير مقترنة (طابور)": "بصمات غير مقترنة (طابور)\n0",
+      "خروج يتيم (طابور)": "خروج يتيم (طابور)\n0",
+      "بصمات محجوزة": "بصمات محجوزة\n0",
+      "شفتات ليلية أُعيد اقترانها (FILO)": "شفتات ليلية أُعيد اقترانها (FILO)\n0"
+    },
+    "quarantineRowsVisible": 0,
+    "downloadControlVisible": true,
+    "classificationStatusText": "التصنيف: مكتمل"
+  },
+  "batchReadback": {
+    "database": "tajwal_qa_gas05_202605",
+    "id": "01M4XGDF4K5CZC6ZM8KJ55H417",
+    "status": "completed",
+    "rowCount": 276,
+    "insertedCount": 228,
+    "quarantinedCount": 0,
+    "sourceFileName": "GAS-2026-05-SYNTHETIC.xlsx",
+    "deviceSerial": "GAS05-GAS-SYNTH-01",
+    "siteName": "العطارات — مشروع الغاز",
+    "eventRowsInBatch": 228,
+    "uniqueDeviceEvents": 276,
+    "resolvedEvents": 228,
+    "quarantinedEvents": 0,
+    "activePairs": 138
+  },
+  "valid": true,
+  "note": "The 48-event G01/G04 file was imported first. The full file records 276 source rows and 228 newly inserted rows after duplicate-device matching."
+}

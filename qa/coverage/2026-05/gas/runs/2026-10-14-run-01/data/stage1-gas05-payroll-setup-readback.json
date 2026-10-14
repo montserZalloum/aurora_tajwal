@@ -1,0 +1,898 @@
+{
+  "database": "tajwal_qa_gas05_202605",
+  "actors": {
+    "holidayCalendar": "QA-GAS05-HR / scoped HR via A-8; holiday calendar scope follows the legal entity.",
+    "shiftsAndCyclePatterns": "U-140 / project manager via R-1/R-2 with exact legal-entity, site and department scope from A-13.",
+    "ssEnrolment": "QA-GAS05-HR / scoped HR via E-2 after all ten E-2 hire placeholders.",
+    "contractPatternAssignments": "QA-GAS05-SUPERVISOR / scoped site supervisor via R-5.",
+    "projectManager": {
+      "login": "U-140",
+      "role": "project_manager",
+      "scopes": [
+        "legal_entity",
+        "site",
+        "department"
+      ],
+      "reservedFor": "client approval chain and next-stage A-17 OT authorization (G-75)"
+    }
+  },
+  "publicHolidays": {
+    "scope": "legal_entity",
+    "legalEntityId": "00000000000000000000000000",
+    "calendarId": "01M4XEJEFA688E1QR40GHBT82V",
+    "year": 2026,
+    "dates": [
+      {
+        "id": "01M4XEJFB0S3RZNN2176F8C0HQ",
+        "name": "عيد الاستقلال 2026",
+        "date": "2026-05-25",
+        "blockId": null,
+        "lengthDays": 1,
+        "dayIndex": 1,
+        "confirmed": true
+      },
+      {
+        "id": "01M4XEJGWHJW79ZST1V2DE81FP",
+        "name": "عيد الأضحى 2026",
+        "date": "2026-05-26",
+        "blockId": "01M4XEJGW8TKPQZDXPXTRCE7CC",
+        "lengthDays": 5,
+        "dayIndex": 1,
+        "confirmed": true
+      },
+      {
+        "id": "01M4XEJGX96BXH8QK4RSJVB9DB",
+        "name": "عيد الأضحى 2026",
+        "date": "2026-05-27",
+        "blockId": "01M4XEJGW8TKPQZDXPXTRCE7CC",
+        "lengthDays": 5,
+        "dayIndex": 2,
+        "confirmed": true
+      },
+      {
+        "id": "01M4XEJGXYAF1RY93AGTBHRQQT",
+        "name": "عيد الأضحى 2026",
+        "date": "2026-05-28",
+        "blockId": "01M4XEJGW8TKPQZDXPXTRCE7CC",
+        "lengthDays": 5,
+        "dayIndex": 3,
+        "confirmed": true
+      },
+      {
+        "id": "01M4XEJGYPCF0V8P37ZC81F307",
+        "name": "عيد الأضحى 2026",
+        "date": "2026-05-29",
+        "blockId": "01M4XEJGW8TKPQZDXPXTRCE7CC",
+        "lengthDays": 5,
+        "dayIndex": 4,
+        "confirmed": true
+      },
+      {
+        "id": "01M4XEJGZDXYWD4FY6NJ93XFBJ",
+        "name": "عيد الأضحى 2026",
+        "date": "2026-05-30",
+        "blockId": "01M4XEJGW8TKPQZDXPXTRCE7CC",
+        "lengthDays": 5,
+        "dayIndex": 5,
+        "confirmed": true
+      }
+    ],
+    "listActionReadback": {
+      "year": 2026,
+      "rows": [
+        {
+          "select": "",
+          "date": "25/05/2026",
+          "dow": "إثنين",
+          "name": "عيد الاستقلال 2026",
+          "affected": "0",
+          "flags": "مؤكدةأكّدها QA-GAS05-HR · 14/10/2026",
+          "act": "إلغاء التأكيدأرشفة"
+        },
+        {
+          "select": "",
+          "date": "26/05/2026",
+          "dow": "ثلاثاء",
+          "name": "عيد الأضحى 2026اليوم 1 من 5 · 26/05/2026",
+          "affected": "0",
+          "flags": "مؤكدةأكّدها QA-GAS05-HR · 14/10/2026",
+          "act": "إلغاء التأكيدأرشفة"
+        },
+        {
+          "select": "",
+          "date": "27/05/2026",
+          "dow": "أربعاء",
+          "name": "عيد الأضحى 2026اليوم 2 من 5 · 27/05/2026",
+          "affected": "0",
+          "flags": "مؤكدةأكّدها QA-GAS05-HR · 14/10/2026",
+          "act": "إلغاء التأكيدأرشفة"
+        },
+        {
+          "select": "",
+          "date": "28/05/2026",
+          "dow": "خميس",
+          "name": "عيد الأضحى 2026اليوم 3 من 5 · 28/05/2026",
+          "affected": "0",
+          "flags": "مؤكدةأكّدها QA-GAS05-HR · 14/10/2026",
+          "act": "إلغاء التأكيدأرشفة"
+        },
+        {
+          "select": "",
+          "date": "29/05/2026",
+          "dow": "جمعة",
+          "name": "عيد الأضحى 2026اليوم 4 من 5 · 29/05/2026",
+          "affected": "0",
+          "flags": "مؤكدةأكّدها QA-GAS05-HR · 14/10/2026",
+          "act": "إلغاء التأكيدأرشفة"
+        },
+        {
+          "select": "",
+          "date": "30/05/2026",
+          "dow": "سبت",
+          "name": "عيد الأضحى 2026اليوم 5 من 5 · 30/05/2026",
+          "affected": "0",
+          "flags": "مؤكدةأكّدها QA-GAS05-HR · 14/10/2026",
+          "act": "إلغاء التأكيدأرشفة"
+        }
+      ]
+    },
+    "may1Ordinary": true,
+    "limitation": "A-8 offers an annual legal-entity calendar; it does not expose a pattern/attendance-type/department selector.",
+    "repair": null
+  },
+  "shifts": [
+    {
+      "id": "01M4XEJK1Y8C3ZZV064R2VBC18",
+      "name": "gas1-day-12h",
+      "start": "08:00:00",
+      "end": "20:00:00",
+      "crosses": false,
+      "seconds": 43200,
+      "handover": null,
+      "site": "01M4XECXZAT7YK69MRZG2DC3CQ",
+      "break": "none"
+    },
+    {
+      "id": "01M4XEJKSY2SEVPHS4QJNAAR1H",
+      "name": "gas2-night-12h",
+      "start": "20:00:00",
+      "end": "08:00:00",
+      "crosses": true,
+      "seconds": 43200,
+      "handover": null,
+      "site": "01M4XECXZAT7YK69MRZG2DC3CQ",
+      "break": "none"
+    },
+    {
+      "id": "01M4XEJMMGP4YA4C5ZHSK4ZGXT",
+      "name": "k-day-8h",
+      "start": "08:00:00",
+      "end": "16:00:00",
+      "crosses": false,
+      "seconds": 28800,
+      "handover": null,
+      "site": "01M4XECXZAT7YK69MRZG2DC3CQ",
+      "break": "none"
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "GAS1",
+      "representativeAlias": "G01",
+      "shift": "gas1-day-12h",
+      "anchor": "2026-04-28",
+      "cycleLengthDays": 8,
+      "workRestSegments": [
+        {
+          "shift": "gas1-day-12h",
+          "days": 4
+        },
+        {
+          "shift": "",
+          "days": 4
+        }
+      ],
+      "cycleId": "01M4XEJNHQ37KMM5RKFEDRBSS3",
+      "monthlyProjectionId": "01M4XEJPEAEVJ2BXDCK5X5CY69",
+      "expectedReadmeScheduleWorkDates": [
+        "2026-05-01",
+        "2026-05-06",
+        "2026-05-07",
+        "2026-05-08",
+        "2026-05-09",
+        "2026-05-14",
+        "2026-05-15",
+        "2026-05-16",
+        "2026-05-17",
+        "2026-05-22",
+        "2026-05-23",
+        "2026-05-24",
+        "2026-05-25",
+        "2026-05-30",
+        "2026-05-31"
+      ],
+      "actualScheduleWorkDates": [
+        "2026-05-01",
+        "2026-05-06",
+        "2026-05-07",
+        "2026-05-08",
+        "2026-05-09",
+        "2026-05-14",
+        "2026-05-15",
+        "2026-05-16",
+        "2026-05-17",
+        "2026-05-22",
+        "2026-05-23",
+        "2026-05-24",
+        "2026-05-25",
+        "2026-05-30",
+        "2026-05-31"
+      ],
+      "dayClassCounts": {
+        "work": 13,
+        "rest": 16,
+        "publicHoliday": 2
+      },
+      "scheduledHoursIncludingPublicHolidayCovers": 180,
+      "expectedRequiredHoursFromRuling": 156,
+      "effectiveWorkDayHoursExcludingPublicHolidayClass": 156,
+      "may25To30DayClasses": [
+        {
+          "date": "2026-05-25",
+          "dayKind": "public_holiday",
+          "seconds": 43200
+        },
+        {
+          "date": "2026-05-26",
+          "dayKind": "rest",
+          "seconds": 0
+        },
+        {
+          "date": "2026-05-27",
+          "dayKind": "rest",
+          "seconds": 0
+        },
+        {
+          "date": "2026-05-28",
+          "dayKind": "rest",
+          "seconds": 0
+        },
+        {
+          "date": "2026-05-29",
+          "dayKind": "rest",
+          "seconds": 0
+        },
+        {
+          "date": "2026-05-30",
+          "dayKind": "public_holiday",
+          "seconds": 43200
+        }
+      ],
+      "assignmentCount": 5,
+      "KPublicHolidayScopeImpact": null
+    },
+    {
+      "pattern": "GAS2",
+      "representativeAlias": "G04",
+      "shift": "gas2-night-12h",
+      "anchor": "2026-04-24",
+      "cycleLengthDays": 8,
+      "workRestSegments": [
+        {
+          "shift": "gas2-night-12h",
+          "days": 4
+        },
+        {
+          "shift": "",
+          "days": 4
+        }
+      ],
+      "cycleId": "01M4XEJW7TVYVHG18YAMD2HES6",
+      "monthlyProjectionId": "01M4XEJX70GSV7AAXPA4HKH88X",
+      "expectedReadmeScheduleWorkDates": [
+        "2026-05-02",
+        "2026-05-03",
+        "2026-05-04",
+        "2026-05-05",
+        "2026-05-10",
+        "2026-05-11",
+        "2026-05-12",
+        "2026-05-13",
+        "2026-05-18",
+        "2026-05-19",
+        "2026-05-20",
+        "2026-05-21",
+        "2026-05-26",
+        "2026-05-27",
+        "2026-05-28",
+        "2026-05-29"
+      ],
+      "actualScheduleWorkDates": [
+        "2026-05-02",
+        "2026-05-03",
+        "2026-05-04",
+        "2026-05-05",
+        "2026-05-10",
+        "2026-05-11",
+        "2026-05-12",
+        "2026-05-13",
+        "2026-05-18",
+        "2026-05-19",
+        "2026-05-20",
+        "2026-05-21",
+        "2026-05-26",
+        "2026-05-27",
+        "2026-05-28",
+        "2026-05-29"
+      ],
+      "dayClassCounts": {
+        "work": 12,
+        "rest": 15,
+        "publicHoliday": 4
+      },
+      "scheduledHoursIncludingPublicHolidayCovers": 192,
+      "expectedRequiredHoursFromRuling": 144,
+      "effectiveWorkDayHoursExcludingPublicHolidayClass": 144,
+      "may25To30DayClasses": [
+        {
+          "date": "2026-05-25",
+          "dayKind": "rest",
+          "seconds": 0
+        },
+        {
+          "date": "2026-05-26",
+          "dayKind": "public_holiday",
+          "seconds": 43200
+        },
+        {
+          "date": "2026-05-27",
+          "dayKind": "public_holiday",
+          "seconds": 43200
+        },
+        {
+          "date": "2026-05-28",
+          "dayKind": "public_holiday",
+          "seconds": 43200
+        },
+        {
+          "date": "2026-05-29",
+          "dayKind": "public_holiday",
+          "seconds": 43200
+        },
+        {
+          "date": "2026-05-30",
+          "dayKind": "rest",
+          "seconds": 0
+        }
+      ],
+      "assignmentCount": 7,
+      "KPublicHolidayScopeImpact": null
+    },
+    {
+      "pattern": "K",
+      "representativeAlias": "G02",
+      "shift": "k-day-8h",
+      "anchor": "2026-05-01",
+      "cycleLengthDays": 7,
+      "workRestSegments": [
+        {
+          "shift": "k-day-8h",
+          "days": 7
+        }
+      ],
+      "cycleId": "01M4XEK521YJFX6HMV80A24C6Q",
+      "monthlyProjectionId": "01M4XEK5ZQS2ANJJ56B79QTB44",
+      "expectedReadmeScheduleWorkDates": [
+        "2026-05-01",
+        "2026-05-02",
+        "2026-05-03",
+        "2026-05-04",
+        "2026-05-05",
+        "2026-05-06",
+        "2026-05-07",
+        "2026-05-08",
+        "2026-05-09",
+        "2026-05-10",
+        "2026-05-11",
+        "2026-05-12",
+        "2026-05-13",
+        "2026-05-14",
+        "2026-05-15",
+        "2026-05-16",
+        "2026-05-17",
+        "2026-05-18",
+        "2026-05-19",
+        "2026-05-20",
+        "2026-05-21",
+        "2026-05-22",
+        "2026-05-23",
+        "2026-05-24",
+        "2026-05-25",
+        "2026-05-26",
+        "2026-05-27",
+        "2026-05-28",
+        "2026-05-29",
+        "2026-05-30",
+        "2026-05-31"
+      ],
+      "actualScheduleWorkDates": [
+        "2026-05-01",
+        "2026-05-02",
+        "2026-05-03",
+        "2026-05-04",
+        "2026-05-05",
+        "2026-05-06",
+        "2026-05-07",
+        "2026-05-08",
+        "2026-05-09",
+        "2026-05-10",
+        "2026-05-11",
+        "2026-05-12",
+        "2026-05-13",
+        "2026-05-14",
+        "2026-05-15",
+        "2026-05-16",
+        "2026-05-17",
+        "2026-05-18",
+        "2026-05-19",
+        "2026-05-20",
+        "2026-05-21",
+        "2026-05-22",
+        "2026-05-23",
+        "2026-05-24",
+        "2026-05-25",
+        "2026-05-26",
+        "2026-05-27",
+        "2026-05-28",
+        "2026-05-29",
+        "2026-05-30",
+        "2026-05-31"
+      ],
+      "dayClassCounts": {
+        "work": 25,
+        "rest": 0,
+        "publicHoliday": 6
+      },
+      "scheduledHoursIncludingPublicHolidayCovers": 248,
+      "expectedRequiredHoursFromRuling": 248,
+      "effectiveWorkDayHoursExcludingPublicHolidayClass": 200,
+      "may25To30DayClasses": [
+        {
+          "date": "2026-05-25",
+          "dayKind": "public_holiday",
+          "seconds": 28800
+        },
+        {
+          "date": "2026-05-26",
+          "dayKind": "public_holiday",
+          "seconds": 28800
+        },
+        {
+          "date": "2026-05-27",
+          "dayKind": "public_holiday",
+          "seconds": 28800
+        },
+        {
+          "date": "2026-05-28",
+          "dayKind": "public_holiday",
+          "seconds": 28800
+        },
+        {
+          "date": "2026-05-29",
+          "dayKind": "public_holiday",
+          "seconds": 28800
+        },
+        {
+          "date": "2026-05-30",
+          "dayKind": "public_holiday",
+          "seconds": 28800
+        }
+      ],
+      "assignmentCount": 5,
+      "KPublicHolidayScopeImpact": "G-64: the available A-8 scope marks the K pattern public-holiday on May 25–30; the cycle retains 248 scheduled hours, while ordinary-work-class hours read 200."
+    }
+  ],
+  "ss": {
+    "convention": "CONVENTION SS-BK: exactly G01,G03,G04,G07,G08,G09,G10,G15,G16,G17; registered wage 290 JOD once per person from 2026-05-01. G11,G14 and all K (G02,G05,G06,G12,G13) are not enrolled.",
+    "counts": {
+      "enrolled": 10,
+      "notEnrolled": 7,
+      "enrolledAliases": [
+        "90000",
+        "90002",
+        "90003",
+        "90006",
+        "90007",
+        "90008",
+        "90009",
+        "90014",
+        "90015",
+        "90016"
+      ]
+    },
+    "people": [
+      {
+        "alias": "G01",
+        "personId": "01M4XEDW0C7TSS3K8D5FY2ZX8E",
+        "hireDate": "2026-01-01",
+        "enrolled": true,
+        "registeredWage": "290.0000",
+        "enrolledFrom": "2026-05-01",
+        "enteredOncePerPerson": true
+      },
+      {
+        "alias": "G02",
+        "personId": "01M4XEE0W3JSCV81KZZWQCF55Q",
+        "hireDate": "2026-05-01",
+        "enrolled": false,
+        "registeredWage": "0",
+        "enrolledFrom": null,
+        "enteredOncePerPerson": false
+      },
+      {
+        "alias": "G03",
+        "personId": "01M4XEE5QFGHZMWZXSXESGVY2T",
+        "hireDate": "2026-01-01",
+        "enrolled": true,
+        "registeredWage": "290.0000",
+        "enrolledFrom": "2026-05-01",
+        "enteredOncePerPerson": true
+      },
+      {
+        "alias": "G04",
+        "personId": "01M4XEEAJXV3N5JF057PKAEEN2",
+        "hireDate": "2026-01-01",
+        "enrolled": true,
+        "registeredWage": "290.0000",
+        "enrolledFrom": "2026-05-01",
+        "enteredOncePerPerson": true
+      },
+      {
+        "alias": "G05",
+        "personId": "01M4XEEF8N0VBWKWFJXPM3BYWB",
+        "hireDate": "2026-05-01",
+        "enrolled": false,
+        "registeredWage": "0",
+        "enrolledFrom": null,
+        "enteredOncePerPerson": false
+      },
+      {
+        "alias": "G06",
+        "personId": "01M4XEEKZ45N4EZABC8F2Q9HY4",
+        "hireDate": "2026-05-01",
+        "enrolled": false,
+        "registeredWage": "0",
+        "enrolledFrom": null,
+        "enteredOncePerPerson": false
+      },
+      {
+        "alias": "G07",
+        "personId": "01M4XEERK2YXJEWGQXZ2Q6EE24",
+        "hireDate": "2026-01-01",
+        "enrolled": true,
+        "registeredWage": "290.0000",
+        "enrolledFrom": "2026-05-01",
+        "enteredOncePerPerson": true
+      },
+      {
+        "alias": "G08",
+        "personId": "01M4XEEX8STM5HZGNKKYSTCB6Q",
+        "hireDate": "2026-01-01",
+        "enrolled": true,
+        "registeredWage": "290.0000",
+        "enrolledFrom": "2026-05-01",
+        "enteredOncePerPerson": true
+      },
+      {
+        "alias": "G09",
+        "personId": "01M4XEF1V27E5KQAHWCYWGBYMX",
+        "hireDate": "2026-01-01",
+        "enrolled": true,
+        "registeredWage": "290.0000",
+        "enrolledFrom": "2026-05-01",
+        "enteredOncePerPerson": true
+      },
+      {
+        "alias": "G10",
+        "personId": "01M4XEF6DPKK0J77T7KED5ZJPE",
+        "hireDate": "2026-01-01",
+        "enrolled": true,
+        "registeredWage": "290.0000",
+        "enrolledFrom": "2026-05-01",
+        "enteredOncePerPerson": true
+      },
+      {
+        "alias": "G11",
+        "personId": "01M4XEFB4DMD4E386YZ5HJFKDW",
+        "hireDate": "2026-05-01",
+        "enrolled": false,
+        "registeredWage": "0",
+        "enrolledFrom": null,
+        "enteredOncePerPerson": false
+      },
+      {
+        "alias": "G12",
+        "personId": "01M4XEFFSE5H9BAX07PC2CFR0Z",
+        "hireDate": "2026-05-01",
+        "enrolled": false,
+        "registeredWage": "0",
+        "enrolledFrom": null,
+        "enteredOncePerPerson": false
+      },
+      {
+        "alias": "G13",
+        "personId": "01M4XEFMDKKQA8S48YDENP6JX2",
+        "hireDate": "2026-05-01",
+        "enrolled": false,
+        "registeredWage": "0",
+        "enrolledFrom": null,
+        "enteredOncePerPerson": false
+      },
+      {
+        "alias": "G14",
+        "personId": "01M4XEFS19SFGFSS1WXGP410A8",
+        "hireDate": "2026-05-01",
+        "enrolled": false,
+        "registeredWage": "0",
+        "enrolledFrom": null,
+        "enteredOncePerPerson": false
+      },
+      {
+        "alias": "G15",
+        "personId": "01M4XEFXNX6HKZ3B5ZA1VHNZ1F",
+        "hireDate": "2026-01-01",
+        "enrolled": true,
+        "registeredWage": "290.0000",
+        "enrolledFrom": "2026-05-01",
+        "enteredOncePerPerson": true
+      },
+      {
+        "alias": "G16",
+        "personId": "01M4XEG24WDS8MT2JXC4Z93065",
+        "hireDate": "2026-01-01",
+        "enrolled": true,
+        "registeredWage": "290.0000",
+        "enrolledFrom": "2026-05-01",
+        "enteredOncePerPerson": true
+      },
+      {
+        "alias": "G17",
+        "personId": "01M4XEG6Q5GYDDK5MDV0M45YSD",
+        "hireDate": "2026-01-01",
+        "enrolled": true,
+        "registeredWage": "290.0000",
+        "enrolledFrom": "2026-05-01",
+        "enteredOncePerPerson": true
+      }
+    ]
+  },
+  "assignments": [
+    {
+      "alias": "G01",
+      "personId": "01M4XEDW0C7TSS3K8D5FY2ZX8E",
+      "jobNumber": "90000",
+      "contractId": "01M4XEGS7R2F7PJERE2WZRXCP0",
+      "attendanceType": "شفتات",
+      "patternCode": "GAS05-GAS1-4ON4OFF-MAY2026",
+      "cycleId": "01M4XEJNHQ37KMM5RKFEDRBSS3",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "patternAssignmentId": "01M4XEJQ93J5VVCED10ZG3YJ7Q",
+      "assignedPatternId": "0735FF77319275D4F96B2AF66B"
+    },
+    {
+      "alias": "G03",
+      "personId": "01M4XEE5QFGHZMWZXSXESGVY2T",
+      "jobNumber": "90002",
+      "contractId": "01M4XEGWVMR8PAPX2ZGPAYVKWD",
+      "attendanceType": "شفتات",
+      "patternCode": "GAS05-GAS1-4ON4OFF-MAY2026",
+      "cycleId": "01M4XEJNHQ37KMM5RKFEDRBSS3",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "patternAssignmentId": "01M4XEJRQW9FYAFFZ5Z4W2RF95",
+      "assignedPatternId": "0735FF77319275D4F96B2AF66B"
+    },
+    {
+      "alias": "G07",
+      "personId": "01M4XEERK2YXJEWGQXZ2Q6EE24",
+      "jobNumber": "90006",
+      "contractId": "01M4XEH1M5KT6K8MFQCM95H82W",
+      "attendanceType": "شفتات",
+      "patternCode": "GAS05-GAS1-4ON4OFF-MAY2026",
+      "cycleId": "01M4XEJNHQ37KMM5RKFEDRBSS3",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "patternAssignmentId": "01M4XEJSJJF5FSF084DZ4XT62P",
+      "assignedPatternId": "0735FF77319275D4F96B2AF66B"
+    },
+    {
+      "alias": "G10",
+      "personId": "01M4XEF6DPKK0J77T7KED5ZJPE",
+      "jobNumber": "90009",
+      "contractId": "01M4XEH544XJMZ40YGSXAEXP6S",
+      "attendanceType": "شفتات",
+      "patternCode": "GAS05-GAS1-4ON4OFF-MAY2026",
+      "cycleId": "01M4XEJNHQ37KMM5RKFEDRBSS3",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "patternAssignmentId": "01M4XEJTDH0QAHS3AEWP7YPSZA",
+      "assignedPatternId": "0735FF77319275D4F96B2AF66B"
+    },
+    {
+      "alias": "G16",
+      "personId": "01M4XEG24WDS8MT2JXC4Z93065",
+      "jobNumber": "90015",
+      "contractId": "01M4XEHBV7BSREYN0H6K70ADPK",
+      "attendanceType": "شفتات",
+      "patternCode": "GAS05-GAS1-4ON4OFF-MAY2026",
+      "cycleId": "01M4XEJNHQ37KMM5RKFEDRBSS3",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "patternAssignmentId": "01M4XEJV7JX95T7R1B70A5CSJH",
+      "assignedPatternId": "0735FF77319275D4F96B2AF66B"
+    },
+    {
+      "alias": "G04",
+      "personId": "01M4XEEAJXV3N5JF057PKAEEN2",
+      "jobNumber": "90003",
+      "contractId": "01M4XEGY25WWS8JPA0TAHNE7NJ",
+      "attendanceType": "شفتات",
+      "patternCode": "GAS05-GAS2-4ON4OFF-MAY2026",
+      "cycleId": "01M4XEJW7TVYVHG18YAMD2HES6",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "patternAssignmentId": "01M4XEJY2AXT3RGTA72EG6EJ8A",
+      "assignedPatternId": "07356AEC1411EBAC2892296A49"
+    },
+    {
+      "alias": "G08",
+      "personId": "01M4XEEX8STM5HZGNKKYSTCB6Q",
+      "jobNumber": "90007",
+      "contractId": "01M4XEH2RPE632K52MWF0FBCTS",
+      "attendanceType": "شفتات",
+      "patternCode": "GAS05-GAS2-4ON4OFF-MAY2026",
+      "cycleId": "01M4XEJW7TVYVHG18YAMD2HES6",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "patternAssignmentId": "01M4XEJZRFXE05606QBH92G451",
+      "assignedPatternId": "07356AEC1411EBAC2892296A49"
+    },
+    {
+      "alias": "G09",
+      "personId": "01M4XEF1V27E5KQAHWCYWGBYMX",
+      "jobNumber": "90008",
+      "contractId": "01M4XEH3Y3R15922XM7SFGYCM3",
+      "attendanceType": "شفتات",
+      "patternCode": "GAS05-GAS2-4ON4OFF-MAY2026",
+      "cycleId": "01M4XEJW7TVYVHG18YAMD2HES6",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "patternAssignmentId": "01M4XEK0MMR9QFVFB29PQY21TH",
+      "assignedPatternId": "07356AEC1411EBAC2892296A49"
+    },
+    {
+      "alias": "G11",
+      "personId": "01M4XEFB4DMD4E386YZ5HJFKDW",
+      "jobNumber": "90010",
+      "contractId": "01M4XEH69NEKX22S0TQCEYRYXW",
+      "attendanceType": "شفتات",
+      "patternCode": "GAS05-GAS2-4ON4OFF-MAY2026",
+      "cycleId": "01M4XEJW7TVYVHG18YAMD2HES6",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "patternAssignmentId": "01M4XEK1G9JN14GFT0H99HH4J6",
+      "assignedPatternId": "07356AEC1411EBAC2892296A49"
+    },
+    {
+      "alias": "G14",
+      "personId": "01M4XEFS19SFGFSS1WXGP410A8",
+      "jobNumber": "90013",
+      "contractId": "01M4XEH9HTDDYDJHSWMSMC6MPN",
+      "attendanceType": "شفتات",
+      "patternCode": "GAS05-GAS2-4ON4OFF-MAY2026",
+      "cycleId": "01M4XEJW7TVYVHG18YAMD2HES6",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "patternAssignmentId": "01M4XEK2BZ6FVKRDTCYCWYGJ4W",
+      "assignedPatternId": "07356AEC1411EBAC2892296A49"
+    },
+    {
+      "alias": "G15",
+      "personId": "01M4XEFXNX6HKZ3B5ZA1VHNZ1F",
+      "jobNumber": "90014",
+      "contractId": "01M4XEHAN7D71H45E4A2FQ8440",
+      "attendanceType": "شفتات",
+      "patternCode": "GAS05-GAS2-4ON4OFF-MAY2026",
+      "cycleId": "01M4XEJW7TVYVHG18YAMD2HES6",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "patternAssignmentId": "01M4XEK38E1AFRHEVQ49TYQ12S",
+      "assignedPatternId": "07356AEC1411EBAC2892296A49"
+    },
+    {
+      "alias": "G17",
+      "personId": "01M4XEG6Q5GYDDK5MDV0M45YSD",
+      "jobNumber": "90016",
+      "contractId": "01M4XEHD0R5D7HW39HR73DFKGM",
+      "attendanceType": "شفتات",
+      "patternCode": "GAS05-GAS2-4ON4OFF-MAY2026",
+      "cycleId": "01M4XEJW7TVYVHG18YAMD2HES6",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "patternAssignmentId": "01M4XEK43ZT502E5E8MMCPF1VJ",
+      "assignedPatternId": "07356AEC1411EBAC2892296A49"
+    },
+    {
+      "alias": "G02",
+      "personId": "01M4XEE0W3JSCV81KZZWQCF55Q",
+      "jobNumber": "90001",
+      "contractId": "01M4XEGV2812N9C9KK457JX8CA",
+      "attendanceType": "يوميات",
+      "patternCode": "GAS05-K-DAILY-MAY2026",
+      "cycleId": "01M4XEK521YJFX6HMV80A24C6Q",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "patternAssignmentId": "01M4XEK6RXG3THJW3D7A24R46D",
+      "assignedPatternId": "07358E24363FDFC85DECBEDEB6"
+    },
+    {
+      "alias": "G05",
+      "personId": "01M4XEEF8N0VBWKWFJXPM3BYWB",
+      "jobNumber": "90004",
+      "contractId": "01M4XEGZ844Q2JVBZVEFD7MNWM",
+      "attendanceType": "يوميات",
+      "patternCode": "GAS05-K-DAILY-MAY2026",
+      "cycleId": "01M4XEK521YJFX6HMV80A24C6Q",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "patternAssignmentId": "01M4XEK899D9BCCHBTCTVE04KC",
+      "assignedPatternId": "07358E24363FDFC85DECBEDEB6"
+    },
+    {
+      "alias": "G06",
+      "personId": "01M4XEEKZ45N4EZABC8F2Q9HY4",
+      "jobNumber": "90005",
+      "contractId": "01M4XEH0E6YK355NPTV0QJMRVX",
+      "attendanceType": "يوميات",
+      "patternCode": "GAS05-K-DAILY-MAY2026",
+      "cycleId": "01M4XEK521YJFX6HMV80A24C6Q",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "patternAssignmentId": "01M4XEK9A0QVFZFH96SKCQBJ9R",
+      "assignedPatternId": "07358E24363FDFC85DECBEDEB6"
+    },
+    {
+      "alias": "G12",
+      "personId": "01M4XEFFSE5H9BAX07PC2CFR0Z",
+      "jobNumber": "90011",
+      "contractId": "01M4XEH7F5DQM8RQJMXHWGB0Z8",
+      "attendanceType": "يوميات",
+      "patternCode": "GAS05-K-DAILY-MAY2026",
+      "cycleId": "01M4XEK521YJFX6HMV80A24C6Q",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "patternAssignmentId": "01M4XEKA95D39KMHRZH7B093DD",
+      "assignedPatternId": "07358E24363FDFC85DECBEDEB6"
+    },
+    {
+      "alias": "G13",
+      "personId": "01M4XEFMDKKQA8S48YDENP6JX2",
+      "jobNumber": "90012",
+      "contractId": "01M4XEH8F7X1PWMG06SV60XAN0",
+      "attendanceType": "يوميات",
+      "patternCode": "GAS05-K-DAILY-MAY2026",
+      "cycleId": "01M4XEK521YJFX6HMV80A24C6Q",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "patternAssignmentId": "01M4XEKBEK44XVPX2HF99HSX48",
+      "assignedPatternId": "07358E24363FDFC85DECBEDEB6"
+    }
+  ],
+  "requiredHours": {
+    "GAS1": 156,
+    "GAS2": 144,
+    "K": 248,
+    "KEffectiveWorkClassHoursAfterLegalEntityHolidayOverlay": 200
+  }
+}

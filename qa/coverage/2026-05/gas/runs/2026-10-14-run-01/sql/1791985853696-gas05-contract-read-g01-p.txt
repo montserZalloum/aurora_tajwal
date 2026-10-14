@@ -1,0 +1,1 @@
+[{"id" : "01M4XAW93T6WPGCWSPHKKP4J6W", "personId" : "01M4XARRZMXRYZJJSN39XJY7BP", "alias" : "ابراهيم جميل سلامه ابو قديري", "jobTitle" : "عامل", "attendanceType" : "شفتات", "payRate" : "290.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

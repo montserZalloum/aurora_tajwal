@@ -1,0 +1,1 @@
+[{"id" : "01M4XC1N2VYEJ29KY3F12DPC7Z", "name" : "k-day-8h", "start" : "08:00:00", "end" : "16:00:00", "crosses" : false, "seconds" : 28800, "handover" : null, "site" : "01M4XAQT0372EX2NYVNH2H98CB"}]

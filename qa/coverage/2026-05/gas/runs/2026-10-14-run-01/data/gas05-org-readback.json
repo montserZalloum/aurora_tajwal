@@ -1,0 +1,59 @@
+{
+  "database": "tajwal_qa_gas05_202605",
+  "organizationActor": "U-152 / p0 admin owning the existing default legal entity; A-1/A-2/A-5",
+  "organization": {
+    "legalEntityId": "00000000000000000000000000",
+    "clientId": "01M4XECX34G8X7JJEE712420CV",
+    "client": "شركة العطارات للتشغيل والصيانة (OMCO)",
+    "siteId": "01M4XECXZAT7YK69MRZG2DC3CQ",
+    "site": "العطارات — مشروع الغاز",
+    "departmentId": "01M4XECYXQW73JS882F1G8NBC1",
+    "department": "GAS CYLINDER"
+  },
+  "clientCreatedOrReused": "created through A-1",
+  "billing": {
+    "workPackages": 0,
+    "A4PriceLists": 0,
+    "billedContracts": 0,
+    "invoices": 0,
+    "billingRuns": 0
+  },
+  "jobTitle": {
+    "title": "عامل",
+    "convention": "CONVENTION JOB-TITLE; source SALARY!AT blank, use Sheet1!AK “عامل” (SI-019)."
+  },
+  "qaOrgFile": "qa-org.json",
+  "qaAccountSeed": {
+    "prefix": "QA-GAS05",
+    "compositePersonas": [
+      "department_head"
+    ],
+    "command": "pnpm -C api db:seed:qa <absolute-path>/qa-org.json"
+  },
+  "projectManager": {
+    "login": "U-140",
+    "seededBy": "p0",
+    "roles": [
+      "project_manager"
+    ],
+    "scopes": [
+      {
+        "kind": "department",
+        "ref": "01M4XECYXQW73JS882F1G8NBC1",
+        "validFrom": "2026-05-01"
+      },
+      {
+        "kind": "legal_entity",
+        "ref": "00000000000000000000000000",
+        "validFrom": "2026-05-01"
+      },
+      {
+        "kind": "site",
+        "ref": "01M4XECXZAT7YK69MRZG2DC3CQ",
+        "validFrom": "2026-05-01"
+      }
+    ],
+    "scopeActor": "U-152 via A-13",
+    "nextStageOtAuthorizer": true
+  }
+}

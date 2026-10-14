@@ -1,0 +1,23 @@
+{
+  "label": "/Users/montaser/projects/corex-customers/tajwal-qa-work/lanes-gas05/ui/out-d1",
+  "models": "unavailable",
+  "wallMinutes": "unavailable",
+  "shellCommands": 492,
+  "failedCommands": 73,
+  "scriptReruns": 66,
+  "runScriptsCreated": 5,
+  "runScriptFilesInFolder": 0,
+  "runSqlFilesInFolder": 0,
+  "runScriptsEditedAfterCreate": 3,
+  "sharedActionFilesTouched": 4,
+  "sharedActionsUsed": 0,
+  "sharedActionNames": [],
+  "evidence": {
+    "screenshots": 64,
+    "traces": 0,
+    "dataFiles": 25,
+    "total": 89
+  },
+  "businessCases": "unavailable",
+  "commandsPerCase": "unavailable"
+}

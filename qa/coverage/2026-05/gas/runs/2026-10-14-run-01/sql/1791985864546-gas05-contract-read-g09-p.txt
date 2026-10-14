@@ -1,0 +1,1 @@
+[{"id" : "01M4XAWKRW4FJJZ2PMNP9301RH", "personId" : "01M4XASXPYAQCX71WX0W8WGZG6", "alias" : "صالح مرزوق صالح البزايعه", "jobTitle" : "عامل", "attendanceType" : "شفتات", "payRate" : "290.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

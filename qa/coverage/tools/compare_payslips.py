@@ -108,6 +108,10 @@ def normalized_oracle(employee: dict[str, Any]) -> dict[str, dict[str, Any]]:
                 "sources": detail.get("sources", []),
                 "basis": detail.get("basis"),
             }
+            if detail.get("decided_difference"):
+                row[source]["decided_difference"] = detail.get("decided_difference")
+                if detail.get("also_decided_by"):
+                    row[source]["also_decided_by"] = detail.get("also_decided_by")
             if "quantity_hours" in detail:
                 row[source]["quantity_hours"] = detail.get("quantity_hours")
         if row:
@@ -421,7 +425,7 @@ def compare(expected: dict[str, Any], payslips: dict[str, Any], line_map: dict[s
             else:
                 status = "differs"
             category_counts[f"{category}:{status}"] += 1
-            rows.append({
+            comparison_row = {
                 "alias": alias,
                 "category": category,
                 "workbook_expected": money(workbook),
@@ -455,7 +459,13 @@ def compare(expected: dict[str, Any], payslips: dict[str, Any], line_map: dict[s
                     "ss_employee_amount": person.get("ss_employee_amount"),
                     "net": person.get("net"),
                 },
-            })
+            }
+            decision = workbook_row.get("decided_difference")
+            if decision and workbook is not None and written_rule is not None and workbook != written_rule:
+                comparison_row["oracle_difference_classification"] = f"source_inconsistency (decided, {decision})"
+                comparison_row["oracle_difference_decision"] = decision
+                comparison_row["delta_workbook_vs_written_rule"] = money(workbook - written_rule)
+            rows.append(comparison_row)
 
     system_only_aliases = sorted(set(people) - {str(employee["alias"]) for employee in employees})
     workbook_diff_rows = [row for row in rows if row["status"] == "differs" and row["delta_vs_workbook"] is not None]
@@ -479,6 +489,15 @@ def compare(expected: dict[str, Any], payslips: dict[str, Any], line_map: dict[s
         "top_differences": workbook_diff_rows[:25],
         "rows": rows,
     }
+    decided_rows = [row for row in rows if row.get("oracle_difference_classification")]
+    if decided_rows:
+        report["decided_source_inconsistencies"] = {
+            "count": len(decided_rows),
+            "classification": "source_inconsistency (decided, PD-383)",
+            "rows": [{"alias": row["alias"], "category": row["category"], "decision": row["oracle_difference_decision"],
+                      "workbook_expected": row["workbook_expected"], "written_rule_expected": row["written_rule_expected"],
+                      "delta_workbook_vs_written_rule": row["delta_workbook_vs_written_rule"]} for row in decided_rows],
+        }
     if any(isinstance(employee.get("contracts"), list) for employee in employees):
         contract_records, contract_lines_by_key = system_contract_data(payslips, people, lines_by_alias)
         contract_rows: list[dict[str, Any]] = []
@@ -573,6 +592,14 @@ def markdown(report: dict[str, Any], expected_path: Path, payslip_path: Path) ->
             lines.append(f"| {row['alias']} | `{row['category']}` | {row['workbook_expected_quantity_hours'] or '—'} | "
                          f"{row['written_rule_expected_quantity_hours'] or '—'} | {row['system_actual_quantity_hours'] or '—'} | "
                          f"{row['delta_vs_workbook_quantity_hours'] or '—'} | {row['delta_vs_written_rule_quantity_hours'] or '—'} | `{row['quantity_status']}` |")
+    decided = report.get("decided_source_inconsistencies")
+    if isinstance(decided, dict):
+        lines += ["", "## Decided workbook/source differences", "",
+                  f"{decided['count']} expected line differences are classified `{decided['classification']}`; these rows compare workbook formula values with the separately computed written-rule oracle.", "",
+                  "| Alias | Category | Decision | Workbook JOD | Written-rule JOD | Workbook − written rule JOD |",
+                  "|---|---|---|---:|---:|---:|"]
+        for row in decided["rows"]:
+            lines.append(f"| {row['alias']} | `{row['category']}` | {row['decision']} | {row['workbook_expected']} | {row['written_rule_expected']} | {row['delta_workbook_vs_written_rule']} |")
     lines += ["", "## Top differences against workbook amount", "", "| Alias | Category | Workbook JOD | Written-rule JOD | System JOD | System − workbook JOD | Status |", "|---|---|---:|---:|---:|---:|---|"]
     differences = report["top_differences"]
     if differences:

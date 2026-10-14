@@ -1,0 +1,631 @@
+[
+  {
+    "id": "01M4XGAQ3C015NYGGMCDGKB87M",
+    "alias": "G07",
+    "date": "2026-05",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nحمزه حسين عيد الحجايا · 90006 · 2026-05 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90006\nالاسم\nحمزه حسين عيد الحجايا\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0\nموعد الاستحقاق\n16/10/2026 18:26\nالأدلة\nمفتاح تقني: actual_seconds\n556596\nمفتاح تقني: roster_seconds\n648000\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-91404\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 556596,
+      "roster_seconds": 648000,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -91404,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "حمزه حسين عيد الحجايا · 90006 · 2026-05 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XGAQ3C2Q7SZCY8XJ93QW9H",
+    "alias": "G16",
+    "date": "2026-05",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nيوسف احمد محمد ذهيبات · 90015 · 2026-05 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90015\nالاسم\nيوسف احمد محمد ذهيبات\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0\nموعد الاستحقاق\n16/10/2026 18:26\nالأدلة\nمفتاح تقني: actual_seconds\n214200\nمفتاح تقني: roster_seconds\n648000\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-433800\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 214200,
+      "roster_seconds": 648000,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -433800,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "يوسف احمد محمد ذهيبات · 90015 · 2026-05 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XGAQ3C48XWEPA9GEHK2MZY",
+    "alias": "G03",
+    "date": "2026-05",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nانس عبدالله سليم المعيش · 90002 · 2026-05 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90002\nالاسم\nانس عبدالله سليم المعيش\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0\nموعد الاستحقاق\n16/10/2026 18:26\nالأدلة\nمفتاح تقني: actual_seconds\n554760\nمفتاح تقني: roster_seconds\n648000\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-93240\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 554760,
+      "roster_seconds": 648000,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -93240,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "انس عبدالله سليم المعيش · 90002 · 2026-05 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XGAQ3C4R85543H9ZFYYQ0J",
+    "alias": "G15",
+    "date": "2026-05",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nنبيل ادغيم سودان الزواهره · 90014 · 2026-05 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90014\nالاسم\nنبيل ادغيم سودان الزواهره\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0\nموعد الاستحقاق\n16/10/2026 18:26\nالأدلة\nمفتاح تقني: actual_seconds\n461952\nمفتاح تقني: roster_seconds\n691200\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-229248\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 461952,
+      "roster_seconds": 691200,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -229248,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "نبيل ادغيم سودان الزواهره · 90014 · 2026-05 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XGAQ3C5XJFJ69KH5C9NBCB",
+    "alias": "G06",
+    "date": "2026-05",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nحمدي ثابت مخمير علي · 90005 · 2026-05 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90005\nالاسم\nحمدي ثابت مخمير علي\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0\nموعد الاستحقاق\n16/10/2026 18:26\nالأدلة\nمفتاح تقني: actual_seconds\n0\nمفتاح تقني: roster_seconds\n892800\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-892800\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 0,
+      "roster_seconds": 892800,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -892800,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "حمدي ثابت مخمير علي · 90005 · 2026-05 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XGAQ3C6R18SN3QBKR9KTTZ",
+    "alias": "G04",
+    "date": "2026-05",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nبلال خالد سوان الزواهره · 90003 · 2026-05 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90003\nالاسم\nبلال خالد سوان الزواهره\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:26\nالأدلة\nمفتاح تقني: actual_seconds\n473400\nمفتاح تقني: roster_seconds\n691200\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-217800\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 473400,
+      "roster_seconds": 691200,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -217800,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "بلال خالد سوان الزواهره · 90003 · 2026-05 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XGAQ3C6WB0HQF7SM81XWFN",
+    "alias": "G09",
+    "date": "2026-05",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nصالح مرزوق صالح البزايعه · 90008 · 2026-05 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90008\nالاسم\nصالح مرزوق صالح البزايعه\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:26\nالأدلة\nمفتاح تقني: actual_seconds\n213912\nمفتاح تقني: roster_seconds\n691200\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-477288\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 213912,
+      "roster_seconds": 691200,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -477288,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "صالح مرزوق صالح البزايعه · 90008 · 2026-05 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XGAQ3CB1D57R4CFDE9SZFN",
+    "alias": "G02",
+    "date": "2026-05",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nالحسين كمال احمد قودس · 90001 · 2026-05 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90001\nالاسم\nالحسين كمال احمد قودس\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:26\nالأدلة\nمفتاح تقني: actual_seconds\n38952\nمفتاح تقني: roster_seconds\n892800\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-853848\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 38952,
+      "roster_seconds": 892800,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -853848,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "الحسين كمال احمد قودس · 90001 · 2026-05 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XGAQ3CBZVKF7TNKX0QX8BC",
+    "alias": "G05",
+    "date": "2026-05",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nحماده محمد عيسى محمد · 90004 · 2026-05 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90004\nالاسم\nحماده محمد عيسى محمد\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:26\nالأدلة\nمفتاح تقني: actual_seconds\n10800\nمفتاح تقني: roster_seconds\n892800\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-882000\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 10800,
+      "roster_seconds": 892800,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -882000,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "حماده محمد عيسى محمد · 90004 · 2026-05 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XGAQ3CDDWBHPGJB4NGAKWG",
+    "alias": "G01",
+    "date": "2026-05",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nابراهيم جميل سلامه ابو قديري · 90000 · 2026-05 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90000\nالاسم\nابراهيم جميل سلامه ابو قديري\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:26\nالأدلة\nمفتاح تقني: actual_seconds\n333252\nمفتاح تقني: roster_seconds\n648000\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-314748\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 333252,
+      "roster_seconds": 648000,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -314748,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "ابراهيم جميل سلامه ابو قديري · 90000 · 2026-05 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XGAQ3CKSVAS8F5SGDJJZKJ",
+    "alias": "G12",
+    "date": "2026-05",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nعمرو جمال هاشم محمد · 90011 · 2026-05 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90011\nالاسم\nعمرو جمال هاشم محمد\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:26\nالأدلة\nمفتاح تقني: actual_seconds\n85752\nمفتاح تقني: roster_seconds\n892800\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-807048\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 85752,
+      "roster_seconds": 892800,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -807048,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "عمرو جمال هاشم محمد · 90011 · 2026-05 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XGAQ3CN3A3DK9WACPNRH6B",
+    "alias": "G13",
+    "date": "2026-05",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nفرحات عمر عبدالحليم فرحات · 90012 · 2026-05 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90012\nالاسم\nفرحات عمر عبدالحليم فرحات\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:26\nالأدلة\nمفتاح تقني: actual_seconds\n0\nمفتاح تقني: roster_seconds\n892800\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-892800\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 0,
+      "roster_seconds": 892800,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -892800,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "فرحات عمر عبدالحليم فرحات · 90012 · 2026-05 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XGAQ3CPZ4EMTDZ20GVCXXJ",
+    "alias": "G14",
+    "date": "2026-05",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nلؤي بلال محسن ابوقديري · 90013 · 2026-05 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90013\nالاسم\nلؤي بلال محسن ابوقديري\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:26\nالأدلة\nمفتاح تقني: actual_seconds\n51948\nمفتاح تقني: roster_seconds\n691200\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-639252\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 51948,
+      "roster_seconds": 691200,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -639252,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "لؤي بلال محسن ابوقديري · 90013 · 2026-05 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XGAQ3CT8RBDG9CFKC45KEY",
+    "alias": "G10",
+    "date": "2026-05",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nصفوان محمود سليمان المجالي · 90009 · 2026-05 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90009\nالاسم\nصفوان محمود سليمان المجالي\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:26\nالأدلة\nمفتاح تقني: actual_seconds\n378180\nمفتاح تقني: roster_seconds\n648000\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-269820\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 378180,
+      "roster_seconds": 648000,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -269820,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "صفوان محمود سليمان المجالي · 90009 · 2026-05 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XGAQ3CTDP5PZ1H5CTV01CZ",
+    "alias": "G11",
+    "date": "2026-05",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nعبدالمجيد ماجد بركات المعيش · 90010 · 2026-05 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90010\nالاسم\nعبدالمجيد ماجد بركات المعيش\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:26\nالأدلة\nمفتاح تقني: actual_seconds\n0\nمفتاح تقني: roster_seconds\n691200\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-691200\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 0,
+      "roster_seconds": 691200,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -691200,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "عبدالمجيد ماجد بركات المعيش · 90010 · 2026-05 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XGAQ3CTDV3KV2KWKF1X0E3",
+    "alias": "G17",
+    "date": "2026-05",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nيونس صبحي سليمان العصيات · 90016 · 2026-05 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90016\nالاسم\nيونس صبحي سليمان العصيات\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:26\nالأدلة\nمفتاح تقني: actual_seconds\n512100\nمفتاح تقني: roster_seconds\n691200\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-179100\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 512100,
+      "roster_seconds": 691200,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -179100,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "يونس صبحي سليمان العصيات · 90016 · 2026-05 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XGAQ3CZPGZC3ZVWT8WERJY",
+    "alias": "G08",
+    "date": "2026-05",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nشافي محمد كريم الصرايره · 90007 · 2026-05 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90007\nالاسم\nشافي محمد كريم الصرايره\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:26\nالأدلة\nمفتاح تقني: actual_seconds\n246168\nمفتاح تقني: roster_seconds\n691200\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-445032\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 246168,
+      "roster_seconds": 691200,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -445032,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "شافي محمد كريم الصرايره · 90007 · 2026-05 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XGDH9DR331D5D4MQD7QQ4M",
+    "alias": "G12",
+    "date": "2026-05-16",
+    "kind": "unauthorised_overtime",
+    "renderedText": "عمل إضافي غير مفوَّض\nFR-ATT-6 · INV-21\nساعات غير مفوَّضة\n3.8\nإجمالي الإضافي\n—\nمفوَّض\n0\nنطاق البحث عن التفويض:\n—\n\nسياسة التفويض المطبَّقة: مطلوب\n\nلا يوجد تفويض سارٍ يغطي هذه الساعات — يلزم تفويض بأثر رجعي.\nمنح تفويض بأثر رجعي — A-17\n\nبعد التفويض تُعاد التصنيفات ويُغلق البند في التشغيل التالي.\n\nعمل إضافي غير مفوَّض\nعمرو جمال هاشم محمد · 90011 · 16/05/2026 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90011\nالاسم\nعمرو جمال هاشم محمد\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n16/05/2026\nالعمر\n0\nموعد الاستحقاق\n16/10/2026 18:27\nالأدلة\nمفتاح تقني: policy\nrequired\nمفتاح تقني: policy_note\nno_authorisation\nمفتاح تقني: authorization_id\n—\nمفتاح تقني: authorised_seconds\n0\nمفتاح تقني: attendance_record_id\n01M4XGDGB3EEYEQPSDJ9QW1WPQ\nمفتاح تقني: unauthorised_seconds\n13752\nأرفق التفويض من شاشة العمل الإضافي\nسجّل تفويضاً يغطي العقد واليوم من تفويضات العمل الإضافي؛ يعيد الاحتساب فحص البند بعد الحفظ.\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nقبول غير مفوَّض\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "policy": "required",
+      "policy_note": "no_authorisation",
+      "authorization_id": null,
+      "authorised_seconds": 0,
+      "attendance_record_id": "01M4XGDGB3EEYEQPSDJ9QW1WPQ",
+      "unauthorised_seconds": 13752
+    },
+    "detailSubject": "عمرو جمال هاشم محمد · 90011 · 16/05/2026 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XGDH9D9VQCJ0GB8EY1030Y",
+    "alias": "G02",
+    "date": "2026-05-18",
+    "kind": "unauthorised_overtime",
+    "renderedText": "عمل إضافي غير مفوَّض\nFR-ATT-6 · INV-21\nساعات غير مفوَّضة\n2.8\nإجمالي الإضافي\n—\nمفوَّض\n0\nنطاق البحث عن التفويض:\n—\n\nسياسة التفويض المطبَّقة: مطلوب\n\nلا يوجد تفويض سارٍ يغطي هذه الساعات — يلزم تفويض بأثر رجعي.\nمنح تفويض بأثر رجعي — A-17\n\nبعد التفويض تُعاد التصنيفات ويُغلق البند في التشغيل التالي.\n\nعمل إضافي غير مفوَّض\nالحسين كمال احمد قودس · 90001 · 18/05/2026 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90001\nالاسم\nالحسين كمال احمد قودس\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n18/05/2026\nالعمر\n0\nموعد الاستحقاق\n16/10/2026 18:27\nالأدلة\nمفتاح تقني: policy\nrequired\nمفتاح تقني: policy_note\nno_authorisation\nمفتاح تقني: authorization_id\n—\nمفتاح تقني: authorised_seconds\n0\nمفتاح تقني: attendance_record_id\n01M4XGDGKHCFVEXDGNNTJ9ZCGQ\nمفتاح تقني: unauthorised_seconds\n10152\nأرفق التفويض من شاشة العمل الإضافي\nسجّل تفويضاً يغطي العقد واليوم من تفويضات العمل الإضافي؛ يعيد الاحتساب فحص البند بعد الحفظ.\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nقبول غير مفوَّض\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "policy": "required",
+      "policy_note": "no_authorisation",
+      "authorization_id": null,
+      "authorised_seconds": 0,
+      "attendance_record_id": "01M4XGDGKHCFVEXDGNNTJ9ZCGQ",
+      "unauthorised_seconds": 10152
+    },
+    "detailSubject": "الحسين كمال احمد قودس · 90001 · 18/05/2026 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XGDH9DHBXG5YD00AX0RMBJ",
+    "alias": "G12",
+    "date": "2026-05-18",
+    "kind": "unauthorised_overtime",
+    "renderedText": "عمل إضافي غير مفوَّض\nFR-ATT-6 · INV-21\nساعات غير مفوَّضة\n4\nإجمالي الإضافي\n—\nمفوَّض\n0\nنطاق البحث عن التفويض:\n—\n\nسياسة التفويض المطبَّقة: مطلوب\n\nلا يوجد تفويض سارٍ يغطي هذه الساعات — يلزم تفويض بأثر رجعي.\nمنح تفويض بأثر رجعي — A-17\n\nبعد التفويض تُعاد التصنيفات ويُغلق البند في التشغيل التالي.\n\nعمل إضافي غير مفوَّض\nعمرو جمال هاشم محمد · 90011 · 18/05/2026 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90011\nالاسم\nعمرو جمال هاشم محمد\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n18/05/2026\nالعمر\n0\nموعد الاستحقاق\n16/10/2026 18:27\nالأدلة\nمفتاح تقني: policy\nrequired\nمفتاح تقني: policy_note\nno_authorisation\nمفتاح تقني: authorization_id\n—\nمفتاح تقني: authorised_seconds\n0\nمفتاح تقني: attendance_record_id\n01M4XGDGD36ZG4NT0Z720DJVTH\nمفتاح تقني: unauthorised_seconds\n14400\nأرفق التفويض من شاشة العمل الإضافي\nسجّل تفويضاً يغطي العقد واليوم من تفويضات العمل الإضافي؛ يعيد الاحتساب فحص البند بعد الحفظ.\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nقبول غير مفوَّض\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "policy": "required",
+      "policy_note": "no_authorisation",
+      "authorization_id": null,
+      "authorised_seconds": 0,
+      "attendance_record_id": "01M4XGDGD36ZG4NT0Z720DJVTH",
+      "unauthorised_seconds": 14400
+    },
+    "detailSubject": "عمرو جمال هاشم محمد · 90011 · 18/05/2026 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XG1PQ4070941J2EC1K7JE6",
+    "alias": "G06",
+    "date": "2026-09",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nحمدي ثابت مخمير علي · 90005 · 2026-09 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90005\nالاسم\nحمدي ثابت مخمير علي\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:21\nالأدلة\nمفتاح تقني: actual_seconds\n0\nمفتاح تقني: roster_seconds\n864000\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-864000\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 0,
+      "roster_seconds": 864000,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -864000,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "حمدي ثابت مخمير علي · 90005 · 2026-09 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XG1PQ41J1HG0QHBKBW4B99",
+    "alias": "G07",
+    "date": "2026-09",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nحمزه حسين عيد الحجايا · 90006 · 2026-09 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90006\nالاسم\nحمزه حسين عيد الحجايا\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:21\nالأدلة\nمفتاح تقني: actual_seconds\n0\nمفتاح تقني: roster_seconds\n691200\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-691200\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 0,
+      "roster_seconds": 691200,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -691200,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "حمزه حسين عيد الحجايا · 90006 · 2026-09 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XG1PQ424W84WN50TYH6HKD",
+    "alias": "G11",
+    "date": "2026-09",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nعبدالمجيد ماجد بركات المعيش · 90010 · 2026-09 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90010\nالاسم\nعبدالمجيد ماجد بركات المعيش\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:21\nالأدلة\nمفتاح تقني: actual_seconds\n0\nمفتاح تقني: roster_seconds\n604800\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-604800\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 0,
+      "roster_seconds": 604800,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -604800,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "عبدالمجيد ماجد بركات المعيش · 90010 · 2026-09 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XG1PQ42HFT15A95DK7VGSF",
+    "alias": "G04",
+    "date": "2026-09",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nبلال خالد سوان الزواهره · 90003 · 2026-09 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90003\nالاسم\nبلال خالد سوان الزواهره\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:21\nالأدلة\nمفتاح تقني: actual_seconds\n0\nمفتاح تقني: roster_seconds\n604800\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-604800\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 0,
+      "roster_seconds": 604800,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -604800,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "بلال خالد سوان الزواهره · 90003 · 2026-09 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XG1PQ44H9VVXXK98920501",
+    "alias": "G03",
+    "date": "2026-09",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nانس عبدالله سليم المعيش · 90002 · 2026-09 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90002\nالاسم\nانس عبدالله سليم المعيش\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:21\nالأدلة\nمفتاح تقني: actual_seconds\n0\nمفتاح تقني: roster_seconds\n691200\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-691200\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 0,
+      "roster_seconds": 691200,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -691200,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "انس عبدالله سليم المعيش · 90002 · 2026-09 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XG1PQ45MHKYBA6B6FMGJZJ",
+    "alias": "G13",
+    "date": "2026-09",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nفرحات عمر عبدالحليم فرحات · 90012 · 2026-09 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90012\nالاسم\nفرحات عمر عبدالحليم فرحات\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:21\nالأدلة\nمفتاح تقني: actual_seconds\n0\nمفتاح تقني: roster_seconds\n864000\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-864000\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 0,
+      "roster_seconds": 864000,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -864000,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "فرحات عمر عبدالحليم فرحات · 90012 · 2026-09 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XG1PQ4717K4GHX39J0STSE",
+    "alias": "G14",
+    "date": "2026-09",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nلؤي بلال محسن ابوقديري · 90013 · 2026-09 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90013\nالاسم\nلؤي بلال محسن ابوقديري\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:21\nالأدلة\nمفتاح تقني: actual_seconds\n0\nمفتاح تقني: roster_seconds\n604800\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-604800\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 0,
+      "roster_seconds": 604800,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -604800,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "لؤي بلال محسن ابوقديري · 90013 · 2026-09 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XG1PQ48NRCGMPQSX55258H",
+    "alias": "G17",
+    "date": "2026-09",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nيونس صبحي سليمان العصيات · 90016 · 2026-09 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90016\nالاسم\nيونس صبحي سليمان العصيات\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:21\nالأدلة\nمفتاح تقني: actual_seconds\n0\nمفتاح تقني: roster_seconds\n604800\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-604800\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 0,
+      "roster_seconds": 604800,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -604800,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "يونس صبحي سليمان العصيات · 90016 · 2026-09 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XG1PQ4EZB96BZJSB91J58N",
+    "alias": "G09",
+    "date": "2026-09",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nصالح مرزوق صالح البزايعه · 90008 · 2026-09 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90008\nالاسم\nصالح مرزوق صالح البزايعه\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:21\nالأدلة\nمفتاح تقني: actual_seconds\n0\nمفتاح تقني: roster_seconds\n604800\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-604800\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 0,
+      "roster_seconds": 604800,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -604800,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "صالح مرزوق صالح البزايعه · 90008 · 2026-09 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XG1PQ4FH19FHT83HDCT0FZ",
+    "alias": "G01",
+    "date": "2026-09",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nابراهيم جميل سلامه ابو قديري · 90000 · 2026-09 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90000\nالاسم\nابراهيم جميل سلامه ابو قديري\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:21\nالأدلة\nمفتاح تقني: actual_seconds\n0\nمفتاح تقني: roster_seconds\n691200\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-691200\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 0,
+      "roster_seconds": 691200,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -691200,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "ابراهيم جميل سلامه ابو قديري · 90000 · 2026-09 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XG1PQ4J40GWK51WQH3Y2MZ",
+    "alias": "G08",
+    "date": "2026-09",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nشافي محمد كريم الصرايره · 90007 · 2026-09 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90007\nالاسم\nشافي محمد كريم الصرايره\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:21\nالأدلة\nمفتاح تقني: actual_seconds\n0\nمفتاح تقني: roster_seconds\n604800\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-604800\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 0,
+      "roster_seconds": 604800,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -604800,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "شافي محمد كريم الصرايره · 90007 · 2026-09 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XG1PQ4KRF3HG6A6KXQJBQ7",
+    "alias": "G16",
+    "date": "2026-09",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nيوسف احمد محمد ذهيبات · 90015 · 2026-09 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90015\nالاسم\nيوسف احمد محمد ذهيبات\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:21\nالأدلة\nمفتاح تقني: actual_seconds\n0\nمفتاح تقني: roster_seconds\n691200\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-691200\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 0,
+      "roster_seconds": 691200,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -691200,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "يوسف احمد محمد ذهيبات · 90015 · 2026-09 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XG1PQ4R1ZY5QFDV5B8ECVN",
+    "alias": "G05",
+    "date": "2026-09",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nحماده محمد عيسى محمد · 90004 · 2026-09 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90004\nالاسم\nحماده محمد عيسى محمد\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:21\nالأدلة\nمفتاح تقني: actual_seconds\n0\nمفتاح تقني: roster_seconds\n864000\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-864000\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 0,
+      "roster_seconds": 864000,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -864000,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "حماده محمد عيسى محمد · 90004 · 2026-09 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XG1PQ4R3142JPHVZPNF5A3",
+    "alias": "G15",
+    "date": "2026-09",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nنبيل ادغيم سودان الزواهره · 90014 · 2026-09 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90014\nالاسم\nنبيل ادغيم سودان الزواهره\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:21\nالأدلة\nمفتاح تقني: actual_seconds\n0\nمفتاح تقني: roster_seconds\n604800\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-604800\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 0,
+      "roster_seconds": 604800,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -604800,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "نبيل ادغيم سودان الزواهره · 90014 · 2026-09 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XG1PQ4RNVG2MB5R8QN1J04",
+    "alias": "G02",
+    "date": "2026-09",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nالحسين كمال احمد قودس · 90001 · 2026-09 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90001\nالاسم\nالحسين كمال احمد قودس\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:21\nالأدلة\nمفتاح تقني: actual_seconds\n0\nمفتاح تقني: roster_seconds\n864000\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-864000\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 0,
+      "roster_seconds": 864000,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -864000,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "الحسين كمال احمد قودس · 90001 · 2026-09 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XG1PQ4T33E30F6BPDYMM89",
+    "alias": "G12",
+    "date": "2026-09",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nعمرو جمال هاشم محمد · 90011 · 2026-09 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90011\nالاسم\nعمرو جمال هاشم محمد\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:21\nالأدلة\nمفتاح تقني: actual_seconds\n0\nمفتاح تقني: roster_seconds\n864000\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-864000\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 0,
+      "roster_seconds": 864000,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -864000,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "عمرو جمال هاشم محمد · 90011 · 2026-09 · GAS CYLINDER",
+    "detailRuleText": null
+  },
+  {
+    "id": "01M4XG1PQ4W7FRGQ66T9HVKEH9",
+    "alias": "G10",
+    "date": "2026-09",
+    "kind": "roster_mismatch",
+    "renderedText": "عدم تطابق مع الروستر\nصفوان محمود سليمان المجالي · 90009 · 2026-09 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90009\nالاسم\nصفوان محمود سليمان المجالي\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:21\nالأدلة\nمفتاح تقني: actual_seconds\n0\nمفتاح تقني: roster_seconds\n691200\nمفتاح تقني: declared_seconds\n—\nمفتاح تقني: tolerance_seconds\n86400\nمفتاح تقني: deviation_vs_roster\n-691200\nمفتاح تقني: deviation_vs_declared\n—\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد",
+    "detailEvidence": {
+      "actual_seconds": 0,
+      "roster_seconds": 691200,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -691200,
+      "deviation_vs_declared": null
+    },
+    "detailSubject": "صفوان محمود سليمان المجالي · 90009 · 2026-09 · GAS CYLINDER",
+    "detailRuleText": null
+  }
+]

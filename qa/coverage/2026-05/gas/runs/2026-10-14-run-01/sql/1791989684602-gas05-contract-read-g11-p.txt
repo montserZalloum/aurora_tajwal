@@ -1,0 +1,1 @@
+[{"id" : "01M4XEH69NEKX22S0TQCEYRYXW", "personId" : "01M4XEFB4DMD4E386YZ5HJFKDW", "alias" : "عبدالمجيد ماجد بركات المعيش", "jobTitle" : "عامل", "attendanceType" : "شفتات", "payRate" : "300.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

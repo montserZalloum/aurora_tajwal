@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gas05_202605", "site" : "العطارات — مشروع الغاز", "twoPersonBatch" : {"id" : "01M4XGAPF65HG3T7AEE5HDB6N1", "status" : "completed", "rowCount" : 48}, "fullBatchCount" : 0, "deviceEvents" : 48, "activePairs" : 24}

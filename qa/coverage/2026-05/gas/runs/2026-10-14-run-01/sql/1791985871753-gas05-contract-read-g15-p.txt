@@ -1,0 +1,1 @@
+[{"id" : "01M4XAWTSYZ3ASWGS8CHR1CQNK", "personId" : "01M4XATS8B8CCP917XFAY6JVSD", "alias" : "نبيل ادغيم سودان الزواهره", "jobTitle" : "عامل", "attendanceType" : "شفتات", "payRate" : "290.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

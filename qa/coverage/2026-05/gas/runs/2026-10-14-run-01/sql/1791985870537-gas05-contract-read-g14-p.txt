@@ -1,0 +1,1 @@
+[{"id" : "01M4XAWSKY8FCBZ2PBPSCDBJCZ", "personId" : "01M4XATMPMM9DS26NPE93422A5", "alias" : "لؤي بلال محسن ابوقديري", "jobTitle" : "عامل", "attendanceType" : "شفتات", "payRate" : "290.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

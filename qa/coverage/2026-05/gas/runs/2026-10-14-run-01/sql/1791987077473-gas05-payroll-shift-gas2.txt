@@ -1,0 +1,1 @@
+[{"id" : "01M4XC1M8A5VS78F7Q029QCFFW", "name" : "gas2-night-12h", "start" : "20:00:00", "end" : "08:00:00", "crosses" : true, "seconds" : 43200, "handover" : null, "site" : "01M4XAQT0372EX2NYVNH2H98CB"}]

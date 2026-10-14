@@ -1,0 +1,589 @@
+{
+  "database": "tajwal_qa_gas05_202605",
+  "actor": "U-140 / entity-scoped project manager",
+  "source": "T-2 readiness resolution links; item details opened individually through shared T-7 deep-link action.",
+  "items": [
+    {
+      "id": "01M4XH1KJHBYR9SW3QG7GV2H50",
+      "kind": "midnight_ph_choice",
+      "aliasByEmployeeNumber": "90003",
+      "day": "2026-05-29",
+      "href": "/attendance/queues?item=01M4XH1KJHBYR9SW3QG7GV2H50&department=01M4XECYXQW73JS882F1G8NBC1&date=2026-05-29&contract=01M4XEGY25WWS8JPA0TAHNE7NJ",
+      "detail": {
+        "id": "01M4XH1KJHBYR9SW3QG7GV2H50",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "midnight_ph_choice",
+        "severity": "critical",
+        "subject_ref": {
+          "attendance_record_id": "01M4XGAQ0566S6KET9A4292C5F"
+        },
+        "subject": "بلال خالد سوان الزواهره · 90003 · 2026-05 · GAS CYLINDER",
+        "subject_key": "e9905e0b9e98d669690b9ade700d67d1",
+        "evidence": {
+          "firstPass": {
+            "buckets": {
+              "basic": 0,
+              "holiday": 43200,
+              "restDay": 0,
+              "overtime": 0,
+              "phAllowance": 0
+            },
+            "actualSeconds": 43200
+          },
+          "first_pass": {
+            "buckets": {
+              "basic": 0,
+              "holiday": 43200,
+              "restDay": 0,
+              "overtime": 0,
+              "phAllowance": 0
+            },
+            "actualSeconds": 43200
+          },
+          "defaultSource": "overtime_first",
+          "default_source": "overtime_first",
+          "computedBasicFirst": {
+            "basic": 28800,
+            "holiday": 14400,
+            "restDay": 0,
+            "overtime": 0,
+            "phAllowance": 0
+          },
+          "weightedHoursDelta": {
+            "basic_first": "0",
+            "overtime_first": "0"
+          },
+          "computed_basic_first": {
+            "basic": 28800,
+            "holiday": 14400,
+            "restDay": 0,
+            "overtime": 0,
+            "phAllowance": 0
+          },
+          "weighted_hours_delta": {
+            "basic_first": "0",
+            "overtime_first": "0"
+          },
+          "computedOvertimeFirst": {
+            "basic": 28800,
+            "holiday": 14400,
+            "restDay": 0,
+            "overtime": 0,
+            "phAllowance": 0
+          },
+          "computed_overtime_first": {
+            "basic": 28800,
+            "holiday": 14400,
+            "restDay": 0,
+            "overtime": 0,
+            "phAllowance": 0
+          }
+        },
+        "candidates": null,
+        "site_id": "01M4XECXZAT7YK69MRZG2DC3CQ",
+        "site_name_ar": "العطارات — مشروع الغاز",
+        "department_id": "01M4XECYXQW73JS882F1G8NBC1",
+        "department_name_ar": "GAS CYLINDER",
+        "person_id": "01M4XEEAJXV3N5JF057PKAEEN2",
+        "person_name_ar": "بلال خالد سوان الزواهره",
+        "job_no": "90003",
+        "entry_date_label": null,
+        "import_batch_id": null,
+        "detected_at": "2026-10-14T15:38:39.513Z",
+        "aged_since": "2026-10-14T15:38:39.513Z",
+        "due_at": "2026-10-16T15:38:39.513Z",
+        "age": {
+          "seconds": 404
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4XESC0FBDFHTQ9S56MT1XNM",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-14T15:38:39.513Z",
+        "updated_at": "2026-10-14T15:38:39.513Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "candidate_chosen"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "اختيار منتصف الليل / العطلة\nBR-5a · PD-349\nالأولوية للعمل الإضافي\nمختار\nأساسي\n8\nإضافي\n0\nراحة\n0\nعطلة رسمية\n4\nبدل عطلة\n0\nالأولوية للأساسي\nأساسي\n8\nإضافي\n0\nراحة\n0\nعطلة رسمية\n4\nبدل عطلة\n0\nفرق الساعات الموزون\novertime_first\n0\nbasic_first\n0\nالافتراضي المطبَّق: overtime_first\nالسبب *\nتصحيح إداري\nتعديل بموجب اعتماد العميل\nخطأ إدخال — تصحيح\nعطل جهاز البصمة\nعمل خارج الموقع / مهمة خارجية\nلم تُسجَّل بصمة\nمغادرة مأذونة\nموافقة شفوية من مهندس القسم\nنسيان البصمة — إفادة المشرف\nاعتماد الاختيار\nالاختيار إلزامي في كل عبور، حتى إن طابق الافتراضي.\n\nتسعير الجدول (JOD) يصل مع الرواتب؛ الفرق أعلاه بالساعات الموزونة حتى ذلك الحين.\n\nاختيار منتصف الليل / العطلة\nبلال خالد سوان الزواهره · 90003 · 2026-05 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90003\nالاسم\nبلال خالد سوان الزواهره\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:38\nالأدلة\nمفتاح تقني: firstPass\n{\"buckets\":{\"basic\":0,\"holiday\":43200,\"restDay\":0,\"overtime\":0,\"phAllowance\":0},\"actualSeconds\":43200}\nمفتاح تقني: first_pass\n{\"buckets\":{\"basic\":0,\"holiday\":43200,\"restDay\":0,\"overtime\":0,\"phAllowance\":0},\"actualSeconds\":43200}\nمفتاح تقني: defaultSource\novertime_first\nمفتاح تقني: default_source\novertime_first\nمفتاح تقني: computedBasicFirst\n{\"basic\":28800,\"holiday\":14400,\"restDay\":0,\"overtime\":0,\"phAllowance\":0}\nمفتاح تقني: weightedHoursDelta\n{\"basic_first\":\"0\",\"overtime_first\":\"0\"}\nمفتاح تقني: computed_basic_first\n{\"basic\":28800,\"holiday\":14400,\"restDay\":0,\"overtime\":0,\"phAllowance\":0}\nمفتاح تقني: weighted_hours_delta\n{\"basic_first\":\"0\",\"overtime_first\":\"0\"}\nمفتاح تقني: computedOvertimeFirst\n{\"basic\":28800,\"holiday\":14400,\"restDay\":0,\"overtime\":0,\"phAllowance\":0}\nمفتاح تقني: computed_overtime_first\n{\"basic\":28800,\"holiday\":14400,\"restDay\":0,\"overtime\":0,\"phAllowance\":0}\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nQA-GAS05-SUPERVISOR\nQA-GAS05-PAYROLL\nQA-GAS05-DEPARTMENT-HEAD\nQA-GAS05-CLIENT\nQA-GAS05-HR\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nتأجيل مع سبب\nتصعيد"
+      },
+      "candidates": [
+        {
+          "source": "overtime_first",
+          "count": 1,
+          "visible": true,
+          "text": "الأولوية للعمل الإضافي\nمختار\nأساسي\n8\nإضافي\n0\nراحة\n0\nعطلة رسمية\n4\nبدل عطلة\n0",
+          "checked": null
+        },
+        {
+          "source": "basic_first",
+          "count": 1,
+          "visible": true,
+          "text": "الأولوية للأساسي\nأساسي\n8\nإضافي\n0\nراحة\n0\nعطلة رسمية\n4\nبدل عطلة\n0",
+          "checked": null
+        }
+      ],
+      "reasonOptions": [
+        {
+          "value": "a8739bb77614b42228645fc7ee",
+          "text": "تصحيح إداري"
+        },
+        {
+          "value": "9540f57fc25b5f5bca6b6a8373",
+          "text": "تعديل بموجب اعتماد العميل"
+        },
+        {
+          "value": "a1494787f147b17ca4ec5afafc",
+          "text": "خطأ إدخال — تصحيح"
+        },
+        {
+          "value": "14376b788909e99f311d6b4ed9",
+          "text": "عطل جهاز البصمة"
+        },
+        {
+          "value": "fff7397203fe112b9c4d0ae1a9",
+          "text": "عمل خارج الموقع / مهمة خارجية"
+        },
+        {
+          "value": "33c72d3b562fbb7db72f65edd7",
+          "text": "لم تُسجَّل بصمة"
+        },
+        {
+          "value": "ed630f0c0a67db0b50a4952b89",
+          "text": "مغادرة مأذونة"
+        },
+        {
+          "value": "8c5ba92a1d150fddac2db6048c",
+          "text": "موافقة شفوية من مهندس القسم"
+        },
+        {
+          "value": "476ccfa68dfe62119ab7d0d541",
+          "text": "نسيان البصمة — إفادة المشرف"
+        }
+      ]
+    },
+    {
+      "id": "01M4XH1S177NQZ9QV8JRVF5KF5",
+      "kind": "midnight_ph_choice",
+      "aliasByEmployeeNumber": "90007",
+      "day": "2026-05-29",
+      "href": "/attendance/queues?item=01M4XH1S177NQZ9QV8JRVF5KF5&department=01M4XECYXQW73JS882F1G8NBC1&date=2026-05-29&contract=01M4XEH2RPE632K52MWF0FBCTS",
+      "detail": {
+        "id": "01M4XH1S177NQZ9QV8JRVF5KF5",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "midnight_ph_choice",
+        "severity": "critical",
+        "subject_ref": {
+          "attendance_record_id": "01M4XGDGP71BZ0YHHDJ53VVV8D"
+        },
+        "subject": "شافي محمد كريم الصرايره · 90007 · 2026-05 · GAS CYLINDER",
+        "subject_key": "f368433a62e024d86237d9cc0af8c881",
+        "evidence": {
+          "firstPass": {
+            "buckets": {
+              "basic": 0,
+              "holiday": 28800,
+              "restDay": 0,
+              "overtime": 0,
+              "phAllowance": 0
+            },
+            "actualSeconds": 28800
+          },
+          "first_pass": {
+            "buckets": {
+              "basic": 0,
+              "holiday": 28800,
+              "restDay": 0,
+              "overtime": 0,
+              "phAllowance": 0
+            },
+            "actualSeconds": 28800
+          },
+          "defaultSource": "overtime_first",
+          "default_source": "overtime_first",
+          "computedBasicFirst": {
+            "basic": 14400,
+            "holiday": 14400,
+            "restDay": 0,
+            "overtime": 0,
+            "phAllowance": 0
+          },
+          "weightedHoursDelta": {
+            "basic_first": "0",
+            "overtime_first": "0"
+          },
+          "computed_basic_first": {
+            "basic": 14400,
+            "holiday": 14400,
+            "restDay": 0,
+            "overtime": 0,
+            "phAllowance": 0
+          },
+          "weighted_hours_delta": {
+            "basic_first": "0",
+            "overtime_first": "0"
+          },
+          "computedOvertimeFirst": {
+            "basic": 14400,
+            "holiday": 14400,
+            "restDay": 0,
+            "overtime": 0,
+            "phAllowance": 0
+          },
+          "computed_overtime_first": {
+            "basic": 14400,
+            "holiday": 14400,
+            "restDay": 0,
+            "overtime": 0,
+            "phAllowance": 0
+          }
+        },
+        "candidates": null,
+        "site_id": "01M4XECXZAT7YK69MRZG2DC3CQ",
+        "site_name_ar": "العطارات — مشروع الغاز",
+        "department_id": "01M4XECYXQW73JS882F1G8NBC1",
+        "department_name_ar": "GAS CYLINDER",
+        "person_id": "01M4XEEX8STM5HZGNKKYSTCB6Q",
+        "person_name_ar": "شافي محمد كريم الصرايره",
+        "job_no": "90007",
+        "entry_date_label": null,
+        "import_batch_id": null,
+        "detected_at": "2026-10-14T15:38:45.113Z",
+        "aged_since": "2026-10-14T15:38:45.113Z",
+        "due_at": "2026-10-16T15:38:45.113Z",
+        "age": {
+          "seconds": 400
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4XESC0FBDFHTQ9S56MT1XNM",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-14T15:38:45.113Z",
+        "updated_at": "2026-10-14T15:38:45.113Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "candidate_chosen"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "اختيار منتصف الليل / العطلة\nBR-5a · PD-349\nالأولوية للعمل الإضافي\nمختار\nأساسي\n4\nإضافي\n0\nراحة\n0\nعطلة رسمية\n4\nبدل عطلة\n0\nالأولوية للأساسي\nأساسي\n4\nإضافي\n0\nراحة\n0\nعطلة رسمية\n4\nبدل عطلة\n0\nفرق الساعات الموزون\novertime_first\n0\nbasic_first\n0\nالافتراضي المطبَّق: overtime_first\nالسبب *\nتصحيح إداري\nتعديل بموجب اعتماد العميل\nخطأ إدخال — تصحيح\nعطل جهاز البصمة\nعمل خارج الموقع / مهمة خارجية\nلم تُسجَّل بصمة\nمغادرة مأذونة\nموافقة شفوية من مهندس القسم\nنسيان البصمة — إفادة المشرف\nاعتماد الاختيار\nالاختيار إلزامي في كل عبور، حتى إن طابق الافتراضي.\n\nتسعير الجدول (JOD) يصل مع الرواتب؛ الفرق أعلاه بالساعات الموزونة حتى ذلك الحين.\n\nاختيار منتصف الليل / العطلة\nشافي محمد كريم الصرايره · 90007 · 2026-05 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90007\nالاسم\nشافي محمد كريم الصرايره\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:38\nالأدلة\nمفتاح تقني: firstPass\n{\"buckets\":{\"basic\":0,\"holiday\":28800,\"restDay\":0,\"overtime\":0,\"phAllowance\":0},\"actualSeconds\":28800}\nمفتاح تقني: first_pass\n{\"buckets\":{\"basic\":0,\"holiday\":28800,\"restDay\":0,\"overtime\":0,\"phAllowance\":0},\"actualSeconds\":28800}\nمفتاح تقني: defaultSource\novertime_first\nمفتاح تقني: default_source\novertime_first\nمفتاح تقني: computedBasicFirst\n{\"basic\":14400,\"holiday\":14400,\"restDay\":0,\"overtime\":0,\"phAllowance\":0}\nمفتاح تقني: weightedHoursDelta\n{\"basic_first\":\"0\",\"overtime_first\":\"0\"}\nمفتاح تقني: computed_basic_first\n{\"basic\":14400,\"holiday\":14400,\"restDay\":0,\"overtime\":0,\"phAllowance\":0}\nمفتاح تقني: weighted_hours_delta\n{\"basic_first\":\"0\",\"overtime_first\":\"0\"}\nمفتاح تقني: computedOvertimeFirst\n{\"basic\":14400,\"holiday\":14400,\"restDay\":0,\"overtime\":0,\"phAllowance\":0}\nمفتاح تقني: computed_overtime_first\n{\"basic\":14400,\"holiday\":14400,\"restDay\":0,\"overtime\":0,\"phAllowance\":0}\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nQA-GAS05-SUPERVISOR\nQA-GAS05-PAYROLL\nQA-GAS05-DEPARTMENT-HEAD\nQA-GAS05-CLIENT\nQA-GAS05-HR\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nتأجيل مع سبب\nتصعيد"
+      },
+      "candidates": [
+        {
+          "source": "overtime_first",
+          "count": 1,
+          "visible": true,
+          "text": "الأولوية للعمل الإضافي\nمختار\nأساسي\n4\nإضافي\n0\nراحة\n0\nعطلة رسمية\n4\nبدل عطلة\n0",
+          "checked": null
+        },
+        {
+          "source": "basic_first",
+          "count": 1,
+          "visible": true,
+          "text": "الأولوية للأساسي\nأساسي\n4\nإضافي\n0\nراحة\n0\nعطلة رسمية\n4\nبدل عطلة\n0",
+          "checked": null
+        }
+      ],
+      "reasonOptions": [
+        {
+          "value": "a8739bb77614b42228645fc7ee",
+          "text": "تصحيح إداري"
+        },
+        {
+          "value": "9540f57fc25b5f5bca6b6a8373",
+          "text": "تعديل بموجب اعتماد العميل"
+        },
+        {
+          "value": "a1494787f147b17ca4ec5afafc",
+          "text": "خطأ إدخال — تصحيح"
+        },
+        {
+          "value": "14376b788909e99f311d6b4ed9",
+          "text": "عطل جهاز البصمة"
+        },
+        {
+          "value": "fff7397203fe112b9c4d0ae1a9",
+          "text": "عمل خارج الموقع / مهمة خارجية"
+        },
+        {
+          "value": "33c72d3b562fbb7db72f65edd7",
+          "text": "لم تُسجَّل بصمة"
+        },
+        {
+          "value": "ed630f0c0a67db0b50a4952b89",
+          "text": "مغادرة مأذونة"
+        },
+        {
+          "value": "8c5ba92a1d150fddac2db6048c",
+          "text": "موافقة شفوية من مهندس القسم"
+        },
+        {
+          "value": "476ccfa68dfe62119ab7d0d541",
+          "text": "نسيان البصمة — إفادة المشرف"
+        }
+      ]
+    },
+    {
+      "id": "01M4XH1XMVZMRGN1DD3M12CWSQ",
+      "kind": "midnight_ph_choice",
+      "aliasByEmployeeNumber": "90014",
+      "day": "2026-05-29",
+      "href": "/attendance/queues?item=01M4XH1XMVZMRGN1DD3M12CWSQ&department=01M4XECYXQW73JS882F1G8NBC1&date=2026-05-29&contract=01M4XEHAN7D71H45E4A2FQ8440",
+      "detail": {
+        "id": "01M4XH1XMVZMRGN1DD3M12CWSQ",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "midnight_ph_choice",
+        "severity": "critical",
+        "subject_ref": {
+          "attendance_record_id": "01M4XGDFYZSND0QZXVP94Q7QQG"
+        },
+        "subject": "نبيل ادغيم سودان الزواهره · 90014 · 2026-05 · GAS CYLINDER",
+        "subject_key": "4f19408a413697922f8bfb9a6c67949a",
+        "evidence": {
+          "firstPass": {
+            "buckets": {
+              "basic": 0,
+              "holiday": 41148,
+              "restDay": 0,
+              "overtime": 0,
+              "phAllowance": 0
+            },
+            "actualSeconds": 41148
+          },
+          "first_pass": {
+            "buckets": {
+              "basic": 0,
+              "holiday": 41148,
+              "restDay": 0,
+              "overtime": 0,
+              "phAllowance": 0
+            },
+            "actualSeconds": 41148
+          },
+          "defaultSource": "overtime_first",
+          "default_source": "overtime_first",
+          "computedBasicFirst": {
+            "basic": 26748,
+            "holiday": 14400,
+            "restDay": 0,
+            "overtime": 0,
+            "phAllowance": 0
+          },
+          "weightedHoursDelta": {
+            "basic_first": "0",
+            "overtime_first": "0"
+          },
+          "computed_basic_first": {
+            "basic": 26748,
+            "holiday": 14400,
+            "restDay": 0,
+            "overtime": 0,
+            "phAllowance": 0
+          },
+          "weighted_hours_delta": {
+            "basic_first": "0",
+            "overtime_first": "0"
+          },
+          "computedOvertimeFirst": {
+            "basic": 26748,
+            "holiday": 14400,
+            "restDay": 0,
+            "overtime": 0,
+            "phAllowance": 0
+          },
+          "computed_overtime_first": {
+            "basic": 26748,
+            "holiday": 14400,
+            "restDay": 0,
+            "overtime": 0,
+            "phAllowance": 0
+          }
+        },
+        "candidates": null,
+        "site_id": "01M4XECXZAT7YK69MRZG2DC3CQ",
+        "site_name_ar": "العطارات — مشروع الغاز",
+        "department_id": "01M4XECYXQW73JS882F1G8NBC1",
+        "department_name_ar": "GAS CYLINDER",
+        "person_id": "01M4XEFXNX6HKZ3B5ZA1VHNZ1F",
+        "person_name_ar": "نبيل ادغيم سودان الزواهره",
+        "job_no": "90014",
+        "entry_date_label": null,
+        "import_batch_id": null,
+        "detected_at": "2026-10-14T15:38:49.830Z",
+        "aged_since": "2026-10-14T15:38:49.830Z",
+        "due_at": "2026-10-16T15:38:49.830Z",
+        "age": {
+          "seconds": 395
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4XESC0FBDFHTQ9S56MT1XNM",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-14T15:38:49.830Z",
+        "updated_at": "2026-10-14T15:38:49.830Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "candidate_chosen"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "اختيار منتصف الليل / العطلة\nBR-5a · PD-349\nالأولوية للعمل الإضافي\nمختار\nأساسي\n7.4\nإضافي\n0\nراحة\n0\nعطلة رسمية\n4\nبدل عطلة\n0\nالأولوية للأساسي\nأساسي\n7.4\nإضافي\n0\nراحة\n0\nعطلة رسمية\n4\nبدل عطلة\n0\nفرق الساعات الموزون\novertime_first\n0\nbasic_first\n0\nالافتراضي المطبَّق: overtime_first\nالسبب *\nتصحيح إداري\nتعديل بموجب اعتماد العميل\nخطأ إدخال — تصحيح\nعطل جهاز البصمة\nعمل خارج الموقع / مهمة خارجية\nلم تُسجَّل بصمة\nمغادرة مأذونة\nموافقة شفوية من مهندس القسم\nنسيان البصمة — إفادة المشرف\nاعتماد الاختيار\nالاختيار إلزامي في كل عبور، حتى إن طابق الافتراضي.\n\nتسعير الجدول (JOD) يصل مع الرواتب؛ الفرق أعلاه بالساعات الموزونة حتى ذلك الحين.\n\nاختيار منتصف الليل / العطلة\nنبيل ادغيم سودان الزواهره · 90014 · 2026-05 · GAS CYLINDER\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90014\nالاسم\nنبيل ادغيم سودان الزواهره\nالموقع\nالعطارات — مشروع الغاز\nالقسم\nGAS CYLINDER\nالتاريخ\n14/10/2026\nالعمر\n0.1\nموعد الاستحقاق\n16/10/2026 18:38\nالأدلة\nمفتاح تقني: firstPass\n{\"buckets\":{\"basic\":0,\"holiday\":41148,\"restDay\":0,\"overtime\":0,\"phAllowance\":0},\"actualSeconds\":41148}\nمفتاح تقني: first_pass\n{\"buckets\":{\"basic\":0,\"holiday\":41148,\"restDay\":0,\"overtime\":0,\"phAllowance\":0},\"actualSeconds\":41148}\nمفتاح تقني: defaultSource\novertime_first\nمفتاح تقني: default_source\novertime_first\nمفتاح تقني: computedBasicFirst\n{\"basic\":26748,\"holiday\":14400,\"restDay\":0,\"overtime\":0,\"phAllowance\":0}\nمفتاح تقني: weightedHoursDelta\n{\"basic_first\":\"0\",\"overtime_first\":\"0\"}\nمفتاح تقني: computed_basic_first\n{\"basic\":26748,\"holiday\":14400,\"restDay\":0,\"overtime\":0,\"phAllowance\":0}\nمفتاح تقني: weighted_hours_delta\n{\"basic_first\":\"0\",\"overtime_first\":\"0\"}\nمفتاح تقني: computedOvertimeFirst\n{\"basic\":26748,\"holiday\":14400,\"restDay\":0,\"overtime\":0,\"phAllowance\":0}\nمفتاح تقني: computed_overtime_first\n{\"basic\":26748,\"holiday\":14400,\"restDay\":0,\"overtime\":0,\"phAllowance\":0}\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nQA-GAS05-SUPERVISOR\nQA-GAS05-PAYROLL\nQA-GAS05-DEPARTMENT-HEAD\nQA-GAS05-CLIENT\nQA-GAS05-HR\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nتأجيل مع سبب\nتصعيد"
+      },
+      "candidates": [
+        {
+          "source": "overtime_first",
+          "count": 1,
+          "visible": true,
+          "text": "الأولوية للعمل الإضافي\nمختار\nأساسي\n7.4\nإضافي\n0\nراحة\n0\nعطلة رسمية\n4\nبدل عطلة\n0",
+          "checked": null
+        },
+        {
+          "source": "basic_first",
+          "count": 1,
+          "visible": true,
+          "text": "الأولوية للأساسي\nأساسي\n7.4\nإضافي\n0\nراحة\n0\nعطلة رسمية\n4\nبدل عطلة\n0",
+          "checked": null
+        }
+      ],
+      "reasonOptions": [
+        {
+          "value": "a8739bb77614b42228645fc7ee",
+          "text": "تصحيح إداري"
+        },
+        {
+          "value": "9540f57fc25b5f5bca6b6a8373",
+          "text": "تعديل بموجب اعتماد العميل"
+        },
+        {
+          "value": "a1494787f147b17ca4ec5afafc",
+          "text": "خطأ إدخال — تصحيح"
+        },
+        {
+          "value": "14376b788909e99f311d6b4ed9",
+          "text": "عطل جهاز البصمة"
+        },
+        {
+          "value": "fff7397203fe112b9c4d0ae1a9",
+          "text": "عمل خارج الموقع / مهمة خارجية"
+        },
+        {
+          "value": "33c72d3b562fbb7db72f65edd7",
+          "text": "لم تُسجَّل بصمة"
+        },
+        {
+          "value": "ed630f0c0a67db0b50a4952b89",
+          "text": "مغادرة مأذونة"
+        },
+        {
+          "value": "8c5ba92a1d150fddac2db6048c",
+          "text": "موافقة شفوية من مهندس القسم"
+        },
+        {
+          "value": "476ccfa68dfe62119ab7d0d541",
+          "text": "نسيان البصمة — إفادة المشرف"
+        }
+      ]
+    }
+  ]
+}

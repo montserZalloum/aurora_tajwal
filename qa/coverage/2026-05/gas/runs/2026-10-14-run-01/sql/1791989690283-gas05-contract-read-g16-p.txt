@@ -1,0 +1,1 @@
+[{"id" : "01M4XEHBV7BSREYN0H6K70ADPK", "personId" : "01M4XEG24WDS8MT2JXC4Z93065", "alias" : "يوسف احمد محمد ذهيبات", "jobTitle" : "عامل", "attendanceType" : "شفتات", "payRate" : "290.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

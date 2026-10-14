@@ -1,0 +1,11 @@
+{
+  "database": "tajwal_qa_gas05_202605",
+  "actor": "QA-GAS05-PAYROLL / scoped owner role",
+  "action": "a11.applyProfileToSite with profileId and siteId selectors",
+  "clientName": "شركة العطارات للتشغيل والصيانة (OMCO)",
+  "siteName": "العطارات — مشروع الغاز",
+  "siteId": "01M4XECXZAT7YK69MRZG2DC3CQ",
+  "profileName": "Attarat GAS payroll — May 2026 QA-GAS05-PAYROLL",
+  "profileId": "01M4XEKXSRGGG4Z4CA02FY2EJC",
+  "status": 201
+}

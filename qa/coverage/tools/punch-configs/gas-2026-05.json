@@ -1,0 +1,52 @@
+{
+  "client": "gas",
+  "workbook_timestamp": "2026-10-14T00:00:00Z",
+  "filename_prefix": "GAS",
+  "business_timezone": "Asia/Amman",
+  "badge_prefix": "GAS-",
+  "alias_regex": "G\\d{2}",
+  "reference_hours_field": "salary_grid_hours",
+  "hours_key": "hours",
+  "seconds_precision": true,
+  "source_sheet": "SALARY!F28:AJ44 joined by row to الدوام!D2:AH18",
+  "default_shift_code": "gas1-day-12h",
+  "pattern_shift_codes": {
+    "GAS1": "gas1-day-12h",
+    "GAS2": "gas2-night-12h",
+    "K": "k-day-8h"
+  },
+  "shift_definitions": {
+    "gas1-day-12h": {
+      "start": "08:00",
+      "end": "20:00",
+      "break": "00:00",
+      "paid_hours": "12",
+      "basis": "Synthetic day window for the GAS1 12 h pattern. The source contains hour totals but no clock or break times; OUT extends by the recorded workbook hours."
+    },
+    "gas2-night-12h": {
+      "start": "20:00",
+      "end": "08:00",
+      "break": "00:00",
+      "paid_hours": "12",
+      "basis": "Synthetic night window for the GAS2 12 h pattern; checkout is next date. The source contains hour totals but no clock or break times; OUT extends by the recorded workbook hours."
+    },
+    "k-day-8h": {
+      "start": "08:00",
+      "end": "16:00",
+      "break": "00:00",
+      "paid_hours": "8",
+      "basis": "Synthetic day window for the K 8 h daily-wage pattern. The source contains hour totals but no clock or break times; OUT extends by the recorded workbook hours."
+    }
+  },
+  "two_person_aliases": [
+    "G01",
+    "G04"
+  ],
+  "department": "GAS CYLINDER",
+  "department_id": "1",
+  "department_id_note": "Synthetic import fixture ID only; the UI lane creates the department record.",
+  "worksheet_title": "GAS May Synthetic",
+  "device_name": "Attarat GAS May 2026 Synthetic",
+  "device_serial": "GAS-2026-05-SYNTH-01",
+  "data_source": "Synthetic"
+}

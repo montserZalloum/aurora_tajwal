@@ -1,0 +1,1 @@
+[{"id" : "01M4XAWJJBG3BKGG7J60VJV8QE", "personId" : "01M4XASS52D9MN3ZYTJ9XE77BC", "alias" : "شافي محمد كريم الصرايره", "jobTitle" : "عامل", "attendanceType" : "شفتات", "payRate" : "290.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

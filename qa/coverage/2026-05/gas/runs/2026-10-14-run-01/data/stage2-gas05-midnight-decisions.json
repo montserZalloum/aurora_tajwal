@@ -1,0 +1,434 @@
+{
+  "database": "tajwal_qa_gas05_202605",
+  "policy": "BR-5a / PD-349: apply the displayed split at midnight for each PH-crossing occurrence; the two candidates have identical bucket results and zero weighted-hours delta, so confirm the system default overtime_first.",
+  "reasonCode": "تصحيح إداري",
+  "actor": "U-140 / entity-scoped project manager",
+  "expectedCount": 3,
+  "expectedSource": "overtime_first",
+  "decidedCount": 3,
+  "alreadyResolvedCount": 0,
+  "decided": [
+    {
+      "itemId": "01M4XH1KJHBYR9SW3QG7GV2H50",
+      "alias": "G04",
+      "employeeNumber": "90003",
+      "chosenSource": "overtime_first",
+      "defaultSource": "overtime_first",
+      "reasonCode": "تصحيح إداري",
+      "outcome": {
+        "decision": {
+          "id": "01M4XHG75ST71XE1WQ3YE5B8TD",
+          "legal_entity_id": "00000000000000000000000000",
+          "day_classification_id": "01M4XGAQ45VYMRZ8GMCGPDRP6G",
+          "review_item_id": "01M4XH1KJHBYR9SW3QG7GV2H50",
+          "first_pass": {
+            "actualSeconds": 43200,
+            "buckets": {
+              "basic": 0,
+              "overtime": 0,
+              "restDay": 0,
+              "holiday": 43200,
+              "phAllowance": 0
+            }
+          },
+          "computed_overtime_first": {
+            "basic": 28800,
+            "overtime": 0,
+            "restDay": 0,
+            "holiday": 14400,
+            "phAllowance": 0
+          },
+          "computed_basic_first": {
+            "basic": 28800,
+            "overtime": 0,
+            "restDay": 0,
+            "holiday": 14400,
+            "phAllowance": 0
+          },
+          "weighted_hours_delta": {
+            "overtime_first": "0",
+            "basic_first": "0"
+          },
+          "priced_delta": null,
+          "default_source": "overtime_first",
+          "chosen_source": "overtime_first",
+          "decided_by": "8818d448799e42f594562a6219",
+          "decided_at": "2026-10-14T15:46:38.393Z",
+          "reason_code_id": "a8739bb77614b42228645fc7ee",
+          "note": null,
+          "superseded_at": null,
+          "superseded_by": null
+        },
+        "day_classification": {
+          "id": "01M4XGAQ45VYMRZ8GMCGPDRP6G",
+          "legal_entity_id": "00000000000000000000000000",
+          "attendance_record_id": "01M4XGAQ0566S6KET9A4292C5F",
+          "employment_contract_id": "01M4XEGY25WWS8JPA0TAHNE7NJ",
+          "person_id": "01M4XEEAJXV3N5JF057PKAEEN2",
+          "entry_date": "2026-05-29",
+          "roster_seconds": 43200,
+          "roster_day_kind": "public_holiday",
+          "actual_seconds": 43200,
+          "basic_seconds": 28800,
+          "overtime_seconds": 0,
+          "rest_day_seconds": 0,
+          "holiday_seconds": 14400,
+          "ph_allowance_seconds": 0,
+          "authorised_overtime_seconds": 0,
+          "unauthorised_overtime_seconds": 0,
+          "midnight_split_applied": true,
+          "midnight_split_source": "overtime_first",
+          "rule_set_id": "01M4XESC0FA1MJ9WFZK4T7ZQFE",
+          "rule_set_version": 2,
+          "classifier_version": 2,
+          "trace_id": "01M4XH1KJDRB1SMERKH5EF049B",
+          "classification_source": "roster_comparison",
+          "standard_day_applied": false,
+          "qualifies_as_worked_day": false,
+          "resolved_multipliers": {
+            "ot": {
+              "rule_id": "01M4XESC1A8Z2MX5W85MEDMY6B",
+              "kind": "ot_rule",
+              "scope": "site",
+              "because": "scope=site(01M4XECXZAT7YK69MRZG2DC3CQ) > scope=system",
+              "value": "1.0000"
+            },
+            "rest_day": {
+              "rule_id": "01M4XESC2V0Q9TR383ADDNE2EN",
+              "kind": "rest_day_multiplier",
+              "scope": "site",
+              "because": "scope=site(01M4XECXZAT7YK69MRZG2DC3CQ) > scope=system",
+              "value": "1.2500"
+            },
+            "ph": {
+              "rule_id": "01M4XESC1M2T9S4EP2CNJZV436",
+              "kind": "ph_multiplier",
+              "scope": "site",
+              "because": "scope=site(01M4XECXZAT7YK69MRZG2DC3CQ) > scope=system",
+              "value": "1.5000"
+            }
+          },
+          "midnight_decision_id": "01M4XHG75ST71XE1WQ3YE5B8TD",
+          "input_hash": "f91e14f08aadb78b68bcf9233fb734377465189fde34e536dbfeaf9df626c9e3",
+          "computed_at": "2026-10-14T15:38:39.513Z",
+          "computed_by_run_id": "01M4XH1KHNFPSJWDQXEMN75HPD"
+        }
+      },
+      "actor": "U-140 / entity-scoped project manager"
+    },
+    {
+      "itemId": "01M4XH1S177NQZ9QV8JRVF5KF5",
+      "alias": "G08",
+      "employeeNumber": "90007",
+      "chosenSource": "overtime_first",
+      "defaultSource": "overtime_first",
+      "reasonCode": "تصحيح إداري",
+      "outcome": {
+        "decision": {
+          "id": "01M4XHG7W12ZWVNCC4PM35NEYQ",
+          "legal_entity_id": "00000000000000000000000000",
+          "day_classification_id": "01M4XGDH8GZYF3SZ6K70YBCK9G",
+          "review_item_id": "01M4XH1S177NQZ9QV8JRVF5KF5",
+          "first_pass": {
+            "actualSeconds": 28800,
+            "buckets": {
+              "basic": 0,
+              "overtime": 0,
+              "restDay": 0,
+              "holiday": 28800,
+              "phAllowance": 0
+            }
+          },
+          "computed_overtime_first": {
+            "basic": 14400,
+            "overtime": 0,
+            "restDay": 0,
+            "holiday": 14400,
+            "phAllowance": 0
+          },
+          "computed_basic_first": {
+            "basic": 14400,
+            "overtime": 0,
+            "restDay": 0,
+            "holiday": 14400,
+            "phAllowance": 0
+          },
+          "weighted_hours_delta": {
+            "overtime_first": "0",
+            "basic_first": "0"
+          },
+          "priced_delta": null,
+          "default_source": "overtime_first",
+          "chosen_source": "overtime_first",
+          "decided_by": "8818d448799e42f594562a6219",
+          "decided_at": "2026-10-14T15:46:39.105Z",
+          "reason_code_id": "a8739bb77614b42228645fc7ee",
+          "note": null,
+          "superseded_at": null,
+          "superseded_by": null
+        },
+        "day_classification": {
+          "id": "01M4XGDH8GZYF3SZ6K70YBCK9G",
+          "legal_entity_id": "00000000000000000000000000",
+          "attendance_record_id": "01M4XGDGP71BZ0YHHDJ53VVV8D",
+          "employment_contract_id": "01M4XEH2RPE632K52MWF0FBCTS",
+          "person_id": "01M4XEEX8STM5HZGNKKYSTCB6Q",
+          "entry_date": "2026-05-29",
+          "roster_seconds": 43200,
+          "roster_day_kind": "public_holiday",
+          "actual_seconds": 28800,
+          "basic_seconds": 14400,
+          "overtime_seconds": 0,
+          "rest_day_seconds": 0,
+          "holiday_seconds": 14400,
+          "ph_allowance_seconds": 0,
+          "authorised_overtime_seconds": 0,
+          "unauthorised_overtime_seconds": 0,
+          "midnight_split_applied": true,
+          "midnight_split_source": "overtime_first",
+          "rule_set_id": "01M4XESC0FA1MJ9WFZK4T7ZQFE",
+          "rule_set_version": 2,
+          "classifier_version": 2,
+          "trace_id": "01M4XH1S142MAZXPNG9VSWS0GX",
+          "classification_source": "roster_comparison",
+          "standard_day_applied": false,
+          "qualifies_as_worked_day": false,
+          "resolved_multipliers": {
+            "ot": {
+              "rule_id": "01M4XESC1A8Z2MX5W85MEDMY6B",
+              "kind": "ot_rule",
+              "scope": "site",
+              "because": "scope=site(01M4XECXZAT7YK69MRZG2DC3CQ) > scope=system",
+              "value": "1.0000"
+            },
+            "rest_day": {
+              "rule_id": "01M4XESC2V0Q9TR383ADDNE2EN",
+              "kind": "rest_day_multiplier",
+              "scope": "site",
+              "because": "scope=site(01M4XECXZAT7YK69MRZG2DC3CQ) > scope=system",
+              "value": "1.2500"
+            },
+            "ph": {
+              "rule_id": "01M4XESC1M2T9S4EP2CNJZV436",
+              "kind": "ph_multiplier",
+              "scope": "site",
+              "because": "scope=site(01M4XECXZAT7YK69MRZG2DC3CQ) > scope=system",
+              "value": "1.5000"
+            }
+          },
+          "midnight_decision_id": "01M4XHG7W12ZWVNCC4PM35NEYQ",
+          "input_hash": "635b07531b7838deefb15b33274557e5c58d64bab60621c98434960c35dfbf44",
+          "computed_at": "2026-10-14T15:38:45.113Z",
+          "computed_by_run_id": "01M4XH1S0K5DKPWCEEYMZAC1MS"
+        }
+      },
+      "actor": "U-140 / entity-scoped project manager"
+    },
+    {
+      "itemId": "01M4XH1XMVZMRGN1DD3M12CWSQ",
+      "alias": "G15",
+      "employeeNumber": "90014",
+      "chosenSource": "overtime_first",
+      "defaultSource": "overtime_first",
+      "reasonCode": "تصحيح إداري",
+      "outcome": {
+        "decision": {
+          "id": "01M4XHG8GCQAXPN4FPAG69N97E",
+          "legal_entity_id": "00000000000000000000000000",
+          "day_classification_id": "01M4XGDH8G6R492QSSFD0070BN",
+          "review_item_id": "01M4XH1XMVZMRGN1DD3M12CWSQ",
+          "first_pass": {
+            "actualSeconds": 41148,
+            "buckets": {
+              "basic": 0,
+              "overtime": 0,
+              "restDay": 0,
+              "holiday": 41148,
+              "phAllowance": 0
+            }
+          },
+          "computed_overtime_first": {
+            "basic": 26748,
+            "overtime": 0,
+            "restDay": 0,
+            "holiday": 14400,
+            "phAllowance": 0
+          },
+          "computed_basic_first": {
+            "basic": 26748,
+            "overtime": 0,
+            "restDay": 0,
+            "holiday": 14400,
+            "phAllowance": 0
+          },
+          "weighted_hours_delta": {
+            "overtime_first": "0",
+            "basic_first": "0"
+          },
+          "priced_delta": null,
+          "default_source": "overtime_first",
+          "chosen_source": "overtime_first",
+          "decided_by": "8818d448799e42f594562a6219",
+          "decided_at": "2026-10-14T15:46:39.756Z",
+          "reason_code_id": "a8739bb77614b42228645fc7ee",
+          "note": null,
+          "superseded_at": null,
+          "superseded_by": null
+        },
+        "day_classification": {
+          "id": "01M4XGDH8G6R492QSSFD0070BN",
+          "legal_entity_id": "00000000000000000000000000",
+          "attendance_record_id": "01M4XGDFYZSND0QZXVP94Q7QQG",
+          "employment_contract_id": "01M4XEHAN7D71H45E4A2FQ8440",
+          "person_id": "01M4XEFXNX6HKZ3B5ZA1VHNZ1F",
+          "entry_date": "2026-05-29",
+          "roster_seconds": 43200,
+          "roster_day_kind": "public_holiday",
+          "actual_seconds": 41148,
+          "basic_seconds": 26748,
+          "overtime_seconds": 0,
+          "rest_day_seconds": 0,
+          "holiday_seconds": 14400,
+          "ph_allowance_seconds": 0,
+          "authorised_overtime_seconds": 0,
+          "unauthorised_overtime_seconds": 0,
+          "midnight_split_applied": true,
+          "midnight_split_source": "overtime_first",
+          "rule_set_id": "01M4XESC0FA1MJ9WFZK4T7ZQFE",
+          "rule_set_version": 2,
+          "classifier_version": 2,
+          "trace_id": "01M4XH1XMQJ32C005HSNF1RE21",
+          "classification_source": "roster_comparison",
+          "standard_day_applied": false,
+          "qualifies_as_worked_day": false,
+          "resolved_multipliers": {
+            "ot": {
+              "rule_id": "01M4XESC1A8Z2MX5W85MEDMY6B",
+              "kind": "ot_rule",
+              "scope": "site",
+              "because": "scope=site(01M4XECXZAT7YK69MRZG2DC3CQ) > scope=system",
+              "value": "1.0000"
+            },
+            "rest_day": {
+              "rule_id": "01M4XESC2V0Q9TR383ADDNE2EN",
+              "kind": "rest_day_multiplier",
+              "scope": "site",
+              "because": "scope=site(01M4XECXZAT7YK69MRZG2DC3CQ) > scope=system",
+              "value": "1.2500"
+            },
+            "ph": {
+              "rule_id": "01M4XESC1M2T9S4EP2CNJZV436",
+              "kind": "ph_multiplier",
+              "scope": "site",
+              "because": "scope=site(01M4XECXZAT7YK69MRZG2DC3CQ) > scope=system",
+              "value": "1.5000"
+            }
+          },
+          "midnight_decision_id": "01M4XHG8GCQAXPN4FPAG69N97E",
+          "input_hash": "981840dcbd92c471d9c7f96a5147d489624d297f61bf82ad7488aa4e03091314",
+          "computed_at": "2026-10-14T15:38:49.830Z",
+          "computed_by_run_id": "01M4XH1XM2W8X1PG3S0SE6PR4B"
+        }
+      },
+      "actor": "U-140 / entity-scoped project manager"
+    }
+  ],
+  "alreadyResolved": [],
+  "readback": [
+    {
+      "itemId": "01M4XH1KJHBYR9SW3QG7GV2H50",
+      "status": "resolved",
+      "resolutionKind": "candidate_chosen",
+      "resolvedBy": "8818d448799e42f594562a6219",
+      "resolvedByLogin": "U-140",
+      "resolvedAt": "2026-10-14T15:46:38.38884+00:00",
+      "personId": "01M4XEEAJXV3N5JF057PKAEEN2",
+      "alias": "G04",
+      "date": "2026-05-29",
+      "attendanceRecordId": "01M4XGAQ0566S6KET9A4292C5F",
+      "dayClassificationId": "01M4XGAQ45VYMRZ8GMCGPDRP6G",
+      "actualSeconds": 43200,
+      "basicSeconds": 28800,
+      "overtimeSeconds": 0,
+      "restDaySeconds": 0,
+      "holidaySeconds": 14400,
+      "midnightSplitApplied": true,
+      "midnightSplitSource": "overtime_first",
+      "midnightDecisionId": "01M4XHG75ST71XE1WQ3YE5B8TD",
+      "chosenSource": "overtime_first",
+      "defaultSource": "overtime_first",
+      "reasonCodeId": "a8739bb77614b42228645fc7ee",
+      "reasonCode": "تصحيح إداري",
+      "decisionActor": "U-140",
+      "weightedHoursDelta": {
+        "basic_first": "0",
+        "overtime_first": "0"
+      }
+    },
+    {
+      "itemId": "01M4XH1S177NQZ9QV8JRVF5KF5",
+      "status": "resolved",
+      "resolutionKind": "candidate_chosen",
+      "resolvedBy": "8818d448799e42f594562a6219",
+      "resolvedByLogin": "U-140",
+      "resolvedAt": "2026-10-14T15:46:39.101488+00:00",
+      "personId": "01M4XEEX8STM5HZGNKKYSTCB6Q",
+      "alias": "G08",
+      "date": "2026-05-29",
+      "attendanceRecordId": "01M4XGDGP71BZ0YHHDJ53VVV8D",
+      "dayClassificationId": "01M4XGDH8GZYF3SZ6K70YBCK9G",
+      "actualSeconds": 28800,
+      "basicSeconds": 14400,
+      "overtimeSeconds": 0,
+      "restDaySeconds": 0,
+      "holidaySeconds": 14400,
+      "midnightSplitApplied": true,
+      "midnightSplitSource": "overtime_first",
+      "midnightDecisionId": "01M4XHG7W12ZWVNCC4PM35NEYQ",
+      "chosenSource": "overtime_first",
+      "defaultSource": "overtime_first",
+      "reasonCodeId": "a8739bb77614b42228645fc7ee",
+      "reasonCode": "تصحيح إداري",
+      "decisionActor": "U-140",
+      "weightedHoursDelta": {
+        "basic_first": "0",
+        "overtime_first": "0"
+      }
+    },
+    {
+      "itemId": "01M4XH1XMVZMRGN1DD3M12CWSQ",
+      "status": "resolved",
+      "resolutionKind": "candidate_chosen",
+      "resolvedBy": "8818d448799e42f594562a6219",
+      "resolvedByLogin": "U-140",
+      "resolvedAt": "2026-10-14T15:46:39.753312+00:00",
+      "personId": "01M4XEFXNX6HKZ3B5ZA1VHNZ1F",
+      "alias": "G15",
+      "date": "2026-05-29",
+      "attendanceRecordId": "01M4XGDFYZSND0QZXVP94Q7QQG",
+      "dayClassificationId": "01M4XGDH8G6R492QSSFD0070BN",
+      "actualSeconds": 41148,
+      "basicSeconds": 26748,
+      "overtimeSeconds": 0,
+      "restDaySeconds": 0,
+      "holidaySeconds": 14400,
+      "midnightSplitApplied": true,
+      "midnightSplitSource": "overtime_first",
+      "midnightDecisionId": "01M4XHG8GCQAXPN4FPAG69N97E",
+      "chosenSource": "overtime_first",
+      "defaultSource": "overtime_first",
+      "reasonCodeId": "a8739bb77614b42228645fc7ee",
+      "reasonCode": "تصحيح إداري",
+      "decisionActor": "U-140",
+      "weightedHoursDelta": {
+        "basic_first": "0",
+        "overtime_first": "0"
+      }
+    }
+  ],
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gas05/qa/coverage/2026-05/gas/runs/2026-10-14-run-01/sql/1791992796502-stage2-gas05-midnight-before-decision.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gas05/qa/coverage/2026-05/gas/runs/2026-10-14-run-01/sql/1791992799901-stage2-gas05-midnight-final-readback.txt"
+  ],
+  "valid": true
+}

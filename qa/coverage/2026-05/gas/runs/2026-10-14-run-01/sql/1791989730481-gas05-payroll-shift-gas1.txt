@@ -1,0 +1,1 @@
+[{"id" : "01M4XEJK1Y8C3ZZV064R2VBC18", "name" : "gas1-day-12h", "start" : "08:00:00", "end" : "20:00:00", "crosses" : false, "seconds" : 43200, "handover" : null, "site" : "01M4XECXZAT7YK69MRZG2DC3CQ"}]

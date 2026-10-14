@@ -1,0 +1,39 @@
+{
+  "database": "tajwal_qa_gas05_202605",
+  "actor": "U-140 / project manager roster owner",
+  "created": true,
+  "device": {
+    "id": "01M4XEYRTMWTRM57QFDZCMZ63S",
+    "serial": "GAS05-GAS-SYNTH-01",
+    "name": "Attarat GAS May Synthetic",
+    "model": "BioTime",
+    "siteId": "01M4XECXZAT7YK69MRZG2DC3CQ",
+    "siteName": "العطارات — مشروع الغاز",
+    "clientName": "شركة العطارات للتشغيل والصيانة (OMCO)",
+    "badgeSource": "device",
+    "connection": "pull",
+    "retired": false
+  },
+  "uiRowCount": 1,
+  "manifestBadgeCount": 17,
+  "manifestBadgesByAlias": {
+    "G01": "GAS-G01",
+    "G02": "GAS-G02",
+    "G03": "GAS-G03",
+    "G04": "GAS-G04",
+    "G05": "GAS-G05",
+    "G06": "GAS-G06",
+    "G07": "GAS-G07",
+    "G08": "GAS-G08",
+    "G09": "GAS-G09",
+    "G10": "GAS-G10",
+    "G11": "GAS-G11",
+    "G12": "GAS-G12",
+    "G13": "GAS-G13",
+    "G14": "GAS-G14",
+    "G15": "GAS-G15",
+    "G16": "GAS-G16",
+    "G17": "GAS-G17"
+  },
+  "badgeMappingStatus": "E-4 creates one site-scoped manual client_badge identifier per registered person before import."
+}

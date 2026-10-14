@@ -1,0 +1,1 @@
+[{"id" : "01M4XEGZ844Q2JVBZVEFD7MNWM", "personId" : "01M4XEEF8N0VBWKWFJXPM3BYWB", "alias" : "حماده محمد عيسى محمد", "jobTitle" : "عامل", "attendanceType" : "يوميات", "payRate" : "14.0000", "payRateKind" : "daily", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

@@ -1,0 +1,18 @@
+{
+  "buildCommit": "898190b89eee3203439172aa4c1b4b34eb90fe01",
+  "database": "tajwal_qa_gas05_202605",
+  "actorRole": "project_manager",
+  "token": "t7-midnight-detail",
+  "status": "PASS",
+  "result": {
+    "itemId": "01M4XH1KJHBYR9SW3QG7GV2H50",
+    "kind": "midnight_ph_choice",
+    "specializedDecisionControl": 1,
+    "offeredCandidates": [
+      "overtime_first",
+      "basic_first"
+    ],
+    "reasonControl": 1,
+    "rendered": true
+  }
+}

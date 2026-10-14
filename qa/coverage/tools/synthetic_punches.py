@@ -149,9 +149,18 @@ def punch_pair(
     total = day_total_hours(day_record, config)
     if total <= 0:
         return []
-    minutes = total * Decimal(60)
-    if minutes != minutes.to_integral_value():
-        raise ValueError(f"{employee['alias']} {day_record['date']} has sub-minute hours {total}")
+    if config.get("seconds_precision"):
+        seconds = total * Decimal(3600)
+        if seconds != seconds.to_integral_value():
+            raise ValueError(f"{employee['alias']} {day_record['date']} has sub-second hours {total}")
+        duration = timedelta(seconds=int(seconds))
+        time_format = "%H:%M:%S"
+    else:
+        minutes = total * Decimal(60)
+        if minutes != minutes.to_integral_value():
+            raise ValueError(f"{employee['alias']} {day_record['date']} has sub-minute hours {total}")
+        duration = timedelta(minutes=int(minutes))
+        time_format = "%H:%M"
     if contract:
         shift_code = contract["shift_code"]
         definition = config.get("shift_definitions", {}).get(shift_code, {})
@@ -165,7 +174,7 @@ def punch_pair(
     day = date.fromisoformat(day_record["date"])
     start_time = parse_hhmm(plan["start"])
     start = datetime.combine(day, start_time)
-    end = start + timedelta(minutes=int(minutes))
+    end = start + duration
     badge = alias_badge(employee["alias"], config)
     base = {
         "mask": "N/A",
@@ -184,12 +193,12 @@ def punch_pair(
     return [
         base | {
             "date": start.date().isoformat(),
-            "time": start.strftime("%H:%M"),
+            "time": start.strftime(time_format),
             "punch_state": "Check In",
         },
         base | {
             "date": end.date().isoformat(),
-            "time": end.strftime("%H:%M"),
+            "time": end.strftime(time_format),
             "punch_state": "Check Out",
         },
     ]
@@ -344,6 +353,14 @@ def read_biotime_workbook(path: Path, config: dict[str, Any] | None = None) -> t
     return events_by_alias, badge_by_alias
 
 
+def event_datetime(event: dict[str, str]) -> datetime:
+    """Parse either legacy HH:MM values or opt-in HH:MM:SS values."""
+    clock = event["time"]
+    if len(clock) == 5:
+        clock += ":00"
+    return datetime.fromisoformat(f"{event['date']}T{clock}")
+
+
 def self_test_file(path: Path, employees: list[dict[str, Any]], config: dict[str, Any]) -> dict[str, Any]:
     events_by_alias, badge_by_alias = read_biotime_workbook(path, config)
     employee_by_alias = {employee["alias"]: employee for employee in employees}
@@ -383,8 +400,8 @@ def self_test_file(path: Path, employees: list[dict[str, Any]], config: dict[str
                         mismatch_rows.append({"alias": alias, "contract": code, "date": day_record["date"],
                                               "reason": f"expected one In/Out; found {len(check_ins)}/{len(check_outs)}"})
                         continue
-                    start = datetime.fromisoformat(f"{check_ins[0]['date']}T{check_ins[0]['time']}:00")
-                    end = datetime.fromisoformat(f"{check_outs[0]['date']}T{check_outs[0]['time']}:00")
+                    start = event_datetime(check_ins[0])
+                    end = event_datetime(check_outs[0])
                     span = Decimal(int((end - start).total_seconds())) / Decimal(3600)
                     if span != expected:
                         mismatch_rows.append({"alias": alias, "contract": code, "date": day_record["date"],
@@ -459,8 +476,8 @@ def self_test_file(path: Path, employees: list[dict[str, Any]], config: dict[str
                     "reason": f"expected one In and one Out; found {len(check_ins)} In and {len(check_outs)} Out",
                 })
                 continue
-            start = datetime.fromisoformat(f"{check_ins[0]['date']}T{check_ins[0]['time']}:00")
-            end = datetime.fromisoformat(f"{check_outs[0]['date']}T{check_outs[0]['time']}:00")
+            start = event_datetime(check_ins[0])
+            end = event_datetime(check_outs[0])
             actual_hours = Decimal(int((end - start).total_seconds())) / Decimal(3600)
             if actual_hours != expected:
                 span_mismatches.append({

@@ -384,3 +384,15 @@ Sign action timing: Delta3 n=9 median1.143s/max1.180s/>10s0; fullJuly n=31 media
 | CEMO05-UI delta 3: attempt 2 (PM OT auth, sheets, P-2) | shared actions only | gpt-6-luna/max | 37 min | 119 | 21 | 0 | 11 | 8 | 24 | 5 | helper ReferenceError retry (harness) / 0 |
 
 Metrics: `data/stage{1,2,3}-lane-metrics.json` in [the run folder](coverage/2026-05/cementra-other/runs/2026-10-14-run-01/). Attempt 2 reused every attempt-1 script (0 new), and commands per case fell from 12 to 5. Stage 1's 46 screenshots exceed proportional evidence (one per checkpoint); next run, brief «one screenshot per setup screen».
+
+### GAS May 2026 run-01 (14 Oct 2026)
+
+| Lane | Style | Model | Wall (relay) | Commands | Failed | Run scripts created | Shared actions used | Screenshots | Cases | Cmds/case | Harness / product |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| GAS05-REF: reference, oracle, synthetic punches | file-only; shared reader/generator | gpt-6-luna/max | 56 min | — | — | — | — | 0 | 23 | — | 0 / 0 |
+| GAS05-REF delta 1: conventions, OT/acceptance lists | file-only | gpt-6-luna/max | 21 min | — | — | — | — | 0 | — | — | 0 / 0 |
+| GAS05-UI stage 0: isolated stack + smoke | Cementra Other May recipe | gpt-6-luna/high | 7 min | — | — | — | 1 | 0 | — | — | `a1` token harness / 0 |
+| GAS05-UI delta 1: world to `_snap_world` | shared actions + adapted scripts | gpt-6-luna/max | 103 min | 492 | 73 | 5 | 0 counted (4 action files touched) | 64 | — | — | A-11 long-title selector (harness, action fixed) / 0 |
+| GAS05-UI delta 2: import → sheets → P-2 → compare | shared actions | gpt-6-luna/max | 65 min | 239 | 42 | 10 | 19 | 21 | 23 | 10 | 0 / G-64, G-77 (ruling) |
+
+Metrics: `data/stage{1,2}-lane-metrics.json` in [the run folder](coverage/2026-05/gas/runs/2026-10-14-run-01/). One P-2 was enough this time (setup order + lessons 25/29 held), versus two attempts in each earlier May run. Stage 1 still took 64 screenshots and 66 script reruns: brief «one screenshot per setup screen» and reuse the previous run's setup scripts verbatim where the shape matches.

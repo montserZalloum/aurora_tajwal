@@ -1,0 +1,1 @@
+[{"id" : "01M4XEGWVMR8PAPX2ZGPAYVKWD", "personId" : "01M4XEE5QFGHZMWZXSXESGVY2T", "alias" : "انس عبدالله سليم المعيش", "jobTitle" : "عامل", "attendanceType" : "شفتات", "payRate" : "290.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

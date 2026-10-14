@@ -1,0 +1,1 @@
+{"id" : "01M4XD4BBK5P5RFDM8G2F98P66", "serial" : "GAS05-GAS-SYNTH-01", "name" : "Attarat GAS May Synthetic", "model" : "BioTime", "siteId" : "01M4XAQT0372EX2NYVNH2H98CB", "siteName" : "العطارات — مشروع الغاز", "clientName" : "شركة العطارات للتشغيل والصيانة (OMCO)", "badgeSource" : "device", "connection" : "pull", "retired" : false}

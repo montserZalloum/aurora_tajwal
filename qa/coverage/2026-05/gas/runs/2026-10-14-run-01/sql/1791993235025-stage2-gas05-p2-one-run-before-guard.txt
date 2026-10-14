@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gas05_202605", "periodStatus" : null, "attendance" : 138, "dailySheets" : 31, "completedApprovalInstances" : 31, "payrollRuns" : 0, "payslips" : 0}

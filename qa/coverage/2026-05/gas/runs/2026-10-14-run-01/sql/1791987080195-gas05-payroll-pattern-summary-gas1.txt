@@ -1,0 +1,1 @@
+{"id" : "01M4XC1PVWFTVPRJKJS1Y6QQ0B", "code" : "GAS05-GAS1-4ON4OFF-MAY2026", "start" : "2026-05-01", "end" : "2026-05-31", "cycleId" : "01M4XC1P08SVY3QY29DN5NX73K", "days" : 31, "workDays" : 13, "restDays" : 16, "publicHolidayDays" : 2, "scheduledSeconds" : 648000, "workSecondsExcludingPublicHolidays" : 561600, "wrongShiftDays" : 0}

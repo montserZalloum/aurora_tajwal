@@ -1,0 +1,241 @@
+{
+  "database": "tajwal_qa_gas05_202605",
+  "actor": "QA-GAS05-SUPERVISOR / scoped site supervisor",
+  "source": "One live May 29 T-2 readiness read after resolving the three BR-5a queue items; initial 30/31 preparation plus 31-sheet SQL readback preserved.",
+  "sheetCount": 31,
+  "allReady": true,
+  "may29Readiness": {
+    "ready": true,
+    "date": "2026-05-29",
+    "blockers": [],
+    "signControlPresent": true,
+    "signDisabled": false,
+    "signReason": "",
+    "panelBlockerCount": 0
+  },
+  "outcomes": [
+    {
+      "date": "2026-05-01",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-02",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-03",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-04",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-05",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-06",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-07",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-08",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-09",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-10",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-11",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-12",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-13",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-14",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-15",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-16",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-17",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-18",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-19",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-20",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-21",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-22",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-23",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-24",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-25",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-26",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-27",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-28",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-29",
+      "result": "PASS",
+      "resolvedAfter": "stage2-gas05-midnight-decisions.json",
+      "priorBlocker": "T-2 sheet readiness blocks sign/send for GAS CYLINDER on 2026-05-29; blockers=midnight_ph_choice,midnight_ph_choice,midnight_ph_choice.",
+      "finalReadiness": {
+        "ready": true,
+        "blockers": 0,
+        "signDisabled": false
+      }
+    },
+    {
+      "date": "2026-05-30",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-31",
+      "result": "PASS",
+      "status": "open",
+      "rowCount": 1,
+      "signEnabled": true
+    }
+  ],
+  "initialPreparation": "data/stage2-gas05-daily-sheet-preparation.json",
+  "sqlEvidence": "stage2-gas05-t2-sheet-preparation-readback"
+}

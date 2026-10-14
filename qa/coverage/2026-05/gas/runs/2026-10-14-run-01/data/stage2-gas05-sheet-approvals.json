@@ -1,0 +1,1574 @@
+{
+  "database": "tajwal_qa_gas05_202605",
+  "actors": [
+    "QA-GAS05-SUPERVISOR",
+    "QA-GAS05-DEPARTMENT-HEAD",
+    "QA-GAS05-HR",
+    "QA-GAS05-CLIENT"
+  ],
+  "ownership": "Scoped QA-GAS05 supervisor → department head → HR → external client representative; no super-admin station.",
+  "totalSheets": 31,
+  "eligible": 31,
+  "blockedByReadiness": 0,
+  "actionsIssued": 124,
+  "failure": null,
+  "mismatches": [],
+  "outcomes": [
+    {
+      "date": "2026-05-01",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-02",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-03",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-04",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-05",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-06",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-07",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-08",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-09",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-10",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-11",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-12",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-13",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-14",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-15",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-16",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-17",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-18",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-19",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-20",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-21",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-22",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-23",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-24",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-25",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-26",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-27",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-28",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-29",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-30",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-31",
+      "site": "العطارات — مشروع الغاز",
+      "department": "GAS CYLINDER",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPR8M5YHYKDZWSTRB4F"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XEDSPS2Q5KSZ53WBV0F1NC"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    }
+  ],
+  "finalStates": [
+    {
+      "date": "2026-05-01",
+      "id": "01M4XH195MGXC9B6Q42Y9Y85JX",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-02",
+      "id": "01M4XH36Z9GYS07V93RYKK93RR",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-03",
+      "id": "01M4XH388GHZ05NJARPAWJP6AQ",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-04",
+      "id": "01M4XH39JERF7QXBHSR7R9REZ7",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-05",
+      "id": "01M4XH3AWEKJ2PRHW8B2A41Y5M",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-06",
+      "id": "01M4XH3C27VSJ33TQMB9MQ19RR",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-07",
+      "id": "01M4XH3DEY1KEAYJ49M0EXZBT8",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-08",
+      "id": "01M4XH3ER5Q6A036R48F6BQGPT",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-09",
+      "id": "01M4XH1A30282J1B430JF9NDQ1",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-10",
+      "id": "01M4XH3HAK71M0AMX86ZDKSF7X",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-11",
+      "id": "01M4XH3JM89V8QF6MYBB9KP12F",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-12",
+      "id": "01M4XH3KYT5XB1164SG75Q87SY",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-13",
+      "id": "01M4XH3N8HJ1S7JGKWR4C1YYYT",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-14",
+      "id": "01M4XH3PJK2M78S1CWBEEBS4JV",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-15",
+      "id": "01M4XH3QW166J6YY8W5X0B3QE6",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-16",
+      "id": "01M4XH1B0Q4K21WFD3KNNBPCGR",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-17",
+      "id": "01M4XH1BSV7PZ6RDZ6TTKM4JKJ",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-18",
+      "id": "01M4XH3VQNR9DY76C2YHXPHPPC",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-19",
+      "id": "01M4XH3X0TM4Y9SBBV591CZ6PC",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-20",
+      "id": "01M4XH3YB2XR7SRECTWZC891SH",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-21",
+      "id": "01M4XH174Z4VXW1EV6DP6E525F",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-22",
+      "id": "01M4XH187CG7N9542CZ8RNF8FY",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-23",
+      "id": "01M4XH42909BBF83RR7PZQ0NAN",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-24",
+      "id": "01M4XH43JBXC8CQ7KJ6S0WPDRY",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-25",
+      "id": "01M4XH1DPKCQPRA7J72MBTBN5K",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-26",
+      "id": "01M4XH1HEV0FKM33VEYBM3V71S",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-27",
+      "id": "01M4XH1PVYACMF6NZ9Q1NV0QWZ",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-28",
+      "id": "01M4XH1JC8BXVFAP86GJT9XCDM",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-29",
+      "id": "01M4XH1K9C9R376R2BCWP08N9Y",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-30",
+      "id": "01M4XH1ENHGASWREQT3Z25D8GB",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-31",
+      "id": "01M4XH1CSJFXK54WEF2Z3DZEZX",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GAS05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GAS05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GAS05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    }
+  ],
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gas05/qa/coverage/2026-05/gas/runs/2026-10-14-run-01/sql/1791992835525-stage2-gas05-sheet-approval-preflight.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gas05/qa/coverage/2026-05/gas/runs/2026-10-14-run-01/sql/1791993041603-stage2-gas05-sheet-chain-final-readback.txt"
+  ]
+}

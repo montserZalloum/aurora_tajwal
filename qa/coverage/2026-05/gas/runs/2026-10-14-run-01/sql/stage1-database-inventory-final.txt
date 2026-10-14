@@ -1,0 +1,4 @@
+current_database=tajwal_qa_gas05_202605_snap_world
+tajwal_qa_gas05_202605
+tajwal_qa_gas05_202605_snap_p0
+tajwal_qa_gas05_202605_snap_world

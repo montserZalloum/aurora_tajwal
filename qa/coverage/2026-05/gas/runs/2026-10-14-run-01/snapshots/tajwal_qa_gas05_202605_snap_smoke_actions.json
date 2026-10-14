@@ -1,0 +1,7 @@
+{
+  "snapshot": "tajwal_qa_gas05_202605_snap_smoke_actions",
+  "stage": "disposable-action-smoke",
+  "source_database": "tajwal_qa_gas05_202605_snap_p0",
+  "git_rev": "898190b89eee3203439172aa4c1b4b34eb90fe01",
+  "created_at_utc": "2026-10-14T14:07:18.364090+00:00"
+}

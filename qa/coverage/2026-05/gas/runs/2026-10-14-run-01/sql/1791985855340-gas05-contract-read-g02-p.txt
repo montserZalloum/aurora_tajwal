@@ -1,0 +1,1 @@
+[{"id" : "01M4XAWARP1SARDH1GGQSR0D01", "personId" : "01M4XARXMZR1AJZ5XY2R6V9A72", "alias" : "الحسين كمال احمد قودس", "jobTitle" : "عامل", "attendanceType" : "يوميات", "payRate" : "14.0000", "payRateKind" : "daily", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

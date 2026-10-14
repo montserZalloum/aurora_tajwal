@@ -1,0 +1,1 @@
+[{"id" : "01M4XAWQ7YSAV8MBF85NT6AV79", "personId" : "01M4XATBGBFD99WS9M8YN47SEV", "alias" : "عمرو جمال هاشم محمد", "jobTitle" : "عامل", "attendanceType" : "يوميات", "payRate" : "14.0000", "payRateKind" : "daily", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

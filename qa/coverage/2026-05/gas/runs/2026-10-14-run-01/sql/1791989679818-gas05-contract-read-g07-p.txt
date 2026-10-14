@@ -1,0 +1,1 @@
+[{"id" : "01M4XEH1M5KT6K8MFQCM95H82W", "personId" : "01M4XEERK2YXJEWGQXZ2Q6EE24", "alias" : "حمزه حسين عيد الحجايا", "jobTitle" : "عامل", "attendanceType" : "شفتات", "payRate" : "290.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

@@ -1,0 +1,1 @@
+[{"id" : "01M4XAWG7ZNZY1BFXDWV7N04MY", "personId" : "01M4XASG25DG7N8QYKGP28T02Z", "alias" : "حمدي ثابت مخمير علي", "jobTitle" : "عامل", "attendanceType" : "يوميات", "payRate" : "14.0000", "payRateKind" : "daily", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

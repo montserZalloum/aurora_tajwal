@@ -1,0 +1,15 @@
+{
+  "checkpoint": "after computed snapshot and stop",
+  "ports": [
+    {
+      "port": 3620,
+      "listeners": [],
+      "lsof_exit": 1
+    },
+    {
+      "port": 4793,
+      "listeners": [],
+      "lsof_exit": 1
+    }
+  ]
+}

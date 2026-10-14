@@ -1,0 +1,287 @@
+{
+  "client": "gas",
+  "period": "2026-05",
+  "rules": [
+    {
+      "rule_id": "WB-01",
+      "rule": "Aliases G01–G17 follow SALARY rows 28–44 in order; visible A values are serials and BY is the employee/reference number used by the advance ledger. BY numbers and normalized names are unique; no active name ends in '1'.",
+      "source": [
+        "SALARY!A28:B44",
+        "SALARY!BY28:BY44"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "WB-02",
+      "rule": "Workbook employer is recorded in BX as شركة العطارات للتشغيل والصيانة (OMCO); department AS is GAS CYLINDER, AT job title is blank, and SALARY has no dedicated site field.",
+      "source": [
+        "SALARY!AS28:AT44",
+        "SALARY!BX28:BX44"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-03",
+      "rule": "شفتات is paid as monthly salary divided by each pattern's required hours; the owner ruling on 2026-09-26 says شفتات has a month pay unit (E2E-006). GAS1 requires 156 hours and GAS2 144 hours. يوميات uses a flat site rate 14 JOD per 8 hours, with overtime at 1 JOD/hour.",
+      "source": [
+        "SALARY!C28:E44",
+        "SALARY!AL28:AL44",
+        "tools/corpus/units/05-gas.py",
+        "docs/operations-guide/OPEN_QUESTIONS.md Q-22 / E2E-006",
+        "docs/requirements.md §4.6"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-04",
+      "rule": "Pattern definitions occupy SALARY rows 4–26. M marks 25–30 May PH and requires 200 numeric hours; K is 8 h on all 31 days (248 h); GAS1 and GAS2 are 4-on/4-off phases requiring 156/144 numeric hours, with 25–30 May marked PH.",
+      "source": [
+        "SALARY!E4:AJ26",
+        "SALARY!E28:E44",
+        "tools/corpus/units/05-gas.py"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WB-05",
+      "rule": "SALARY daily grid F:AJ maps to الدوام daily grid D:AH by SALARY row minus 26. Basic/overtime/public-holiday/rest-day class cells are AK:BO, BR:CX, EF:FJ and CY:EC respectively; SALARY AM/AN/AO/AQ link to BP/CW/FK/ED.",
+      "source": [
+        "SALARY!F28:AJ44",
+        "الدوام!D2:AH18",
+        "الدوام!AK2:FK18",
+        "SALARY!AM28:AQ44"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-06",
+      "rule": "Workbook basic pay: شفتات uses (basic hours + Friday!AX) × salary ÷ required hours; Friday!AX has no header/value. يوميات basic = basic hours ÷ 8 × 14. OT is 1.25 on salary ÷ 248 for shifts and flat 1 JOD/hour for daily wage; PH work is ×1.5 on salary ÷ 248; shifter rest-day work is ×1.25 on salary ÷ 248; daily rest-day work is flat 1 JOD/hour.",
+      "source": [
+        "SALARY!AV28:AY44",
+        "SALARY!A3",
+        "Friday!AX27:AX43",
+        "tools/corpus/units/05-gas.py"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-07",
+      "rule": "General allowance BA is D × positive basic workdays ÷ numeric pattern workdays (GAS1 13, GAS2 12, K 31); other allowance and bonus inputs BB/BC and salary differences BE are retained as written.",
+      "source": [
+        "SALARY!D28:D44",
+        "SALARY!BA28:BE44",
+        "docs/requirements.md BR-11"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-08",
+      "rule": "Sick hours BF sum exact-name Sick entries; BG pays BF ÷ (8×31) × salary ÷ 3. Annual hours BH and pay BI are separately sourced. SALARY BF41 is a manual zero despite Sick!B23:C23 showing 48 hours.",
+      "source": [
+        "SALARY!BF28:BI44",
+        "Sick!B2:C28"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-09",
+      "rule": "BK's live formula is C×7.5% only when COUNT(F:AJ)>8; four BK cells are manual. BL looks up BY in سلف!A:C, BM is old advance, BN looks up خصومات by name, BO sums BM+BL+BK+BN, BP=BJ−BO, and BU truncates BP to two decimals. BQ asks for column 4 from a three-column range and IFERROR returns zero.",
+      "source": [
+        "SALARY!BK28:BU44",
+        "سلف!A2:D207",
+        "خصومات!A1:D5"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-10",
+      "rule": "SALARY!B91:F105 is a stale manual SS roster and is excluded from the live payroll rows 28–44. Friday has no attendance grid or week-slot values for this cohort.",
+      "source": [
+        "SALARY!B91:F105",
+        "Friday!F27:AX86"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-11",
+      "rule": "Sheet1 is a parallel pasted payroll copy with 17 employee rows, a daily grid, and copied pay/deduction/net fields. It has no payroll formulas and is not read by the live SALARY formulas.",
+      "source": [
+        "Sheet1!A1:BE18",
+        "SALARY!A28:BU44"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WR-01",
+      "rule": "Classify actual daily hours against that person's own pattern: regular roster hours as basic, excess on a workday as overtime, an empty roster day as rest-day work, and PH-coded days as public-holiday work. K is never overlaid with PH.",
+      "source": [
+        "docs/requirements.md BR-1, BR-2",
+        "docs/PRD.md §5.2.3",
+        "SALARY!E4:AJ7"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-02",
+      "rule": "Shifts is a monthly pay unit with basic hours × salary ÷ required hours. The written default prices shift overtime, rest-day work and PH work on the basic hourly rate; shift OT is ×1.25, rest-day work ×1.25, and PH work ×1.5. The workbook's 248-hour premiums are a documented inversion (BR-3, PD-383), not a system rule.",
+      "source": [
+        "docs/operations-guide/OPEN_QUESTIONS.md Q-22 / E2E-006",
+        "docs/requirements.md §4.6, BR-2, BR-3",
+        "docs/phases/DECISIONS.md PD-383, PD-428",
+        "tools/corpus/units/05-gas.py"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-03",
+      "rule": "Paid weekly rest is absent for shifts and daily wage per BR-6. The BR-2 matrix also excludes unworked-PH allowance for Shifts and daily-wage; the six PH-coded dates only change how actual work on those dates is classified and paid. BR-22 therefore has no GAS denial-cutoff input for this attendance profile.",
+      "source": [
+        "docs/requirements.md §4.4 BR-2, BR-6, BR-8, BR-22",
+        "docs/PRD.md §5.4.2 and §5.5.3",
+        "tools/corpus/units/05-gas.py",
+        "SALARY!AP28:AP44",
+        "Friday!AU27:AU43"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-04",
+      "rule": "Daily wage at this site is (basic÷8)×14 JOD plus flat 1 JOD/hour OT/rest work; K works all 31 pattern days and has no PH markers. A-9 cannot price daily_wage from contract rates in its cohort dry run (G-63); A-10's rest-day rule cannot express the flat JOD/hour rest rate (G-54). No rest-day work occurs on K in this workbook.",
+      "source": [
+        "docs/requirements.md §4.4, §4.6",
+        "docs/PRD.md §5.4.2",
+        "qa/coverage/GAPS.md G-54, G-63",
+        "tools/corpus/units/05-gas.py"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-05",
+      "rule": "Allowance uses positive basic-work days ÷ pattern workdays (BR-11); personal allowance is not prorated. Only approved, dated leave with a valid balance is payable; Sick has 48 aggregate hours for G14 but no dates or approval evidence, and the salary row overrides the hours to zero.",
+      "source": [
+        "docs/requirements.md BR-10, BR-10a, BR-10b, BR-11",
+        "Sick!B23:C23",
+        "SALARY!BF41:BG41"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-06",
+      "rule": "Monthly-salaried Shifts are covered under BR-9a when enrolled (all days if established; 16+ days if first month); daily-wage is covered at 16+ attendance dates. GAS applies the labelled CONVENTION SS-BK roster for this cohort; the general rule remains BR-9a.",
+      "source": [
+        "docs/requirements.md BR-9a, BR-9c, BR-9d",
+        "qa/coverage/GAPS.md G-50",
+        "SALARY!AU28:AU44",
+        "SALARY!BK28:BK44"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-07",
+      "rule": "Only a documented posted repayment/instalment reduces net. GAS uses CONVENTION ADV-BL: posted BL is the May instalment; ledger-only amounts without a person key or posted BL recover 0 pending client input. TAX-JO2026 applies the repository's bracket/exemption data as a G-28 coverage workaround; accountant confirmation remains required under DD-5.",
+      "source": [
+        "docs/requirements.md BR-12, BR-13",
+        "docs/phases/DECISIONS.md PD-402, DD-5",
+        "qa/coverage/GAPS.md G-28, G-49",
+        "سلف!A2:D207",
+        "SALARY!BL28:BM44",
+        "api/db/seed/p5/tax-brackets.ts"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "WR-08",
+      "rule": "Evaluate monthly-pay Shifts basic from basic-class hours × salary ÷ required hours; any entitled monthly rest or holiday allowance would fold into the displayed Basic line per lesson 26 / PD-364. GAS Shifts and daily-wage receive no such entitlements under BR-2/BR-6, so this cohort's fold adds zero.",
+      "source": [
+        "qa/coverage/PROMPT.md lesson 26",
+        "docs/phases/DECISIONS.md PD-364",
+        "docs/requirements.md BR-2, BR-6, BR-8",
+        "docs/operations-guide/OPEN_QUESTIONS.md Q-22 / E2E-006"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-09",
+      "rule": "CONVENTION TAX-JO2026 / G-28: annualise this person's taxable earning lines, subtract the 9,000 JOD annual exemption, apply the six Jordan-2026 progressive rates, then divide annual tax by 12. This is a coverage workaround; DD-5 requires accountant confirmation and the source table is unconfirmed.",
+      "source": [
+        "api/db/seed/p5/tax-brackets.ts:29-65 (static exemption, brackets and taxable-line data only)",
+        "docs/phases/DECISIONS.md DD-5, PD-360",
+        "qa/coverage/GAPS.md G-28"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-SS-BK",
+      "rule": "CONVENTION SS-BK: enroll exactly G01, G03, G04, G07, G08, G09, G10, G15, G16 and G17 at registered wage 290 JOD and 7.5% employee share (21.75 JOD each); hire date placeholder 2026-01-01. G11/G14 are not enrolled pending client input. K employees remain below 16 dates.",
+      "source": [
+        "SALARY!BK28:BK44",
+        "SALARY!C28:C44",
+        "docs/requirements.md BR-9a, BR-9c, BR-9d",
+        "qa/coverage/GAPS.md G-50"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-ADV-BL",
+      "rule": "CONVENTION ADV-BL: posted BL is the May instalment and equals current advance amount for G01=100, G04=70, G07=50, G08=200, G09=50, G15=50 and G17=50 JOD (570 total). G05/G06/G11/G14 ledger-only rows and G12's no-key row recover 0 pending client input.",
+      "source": [
+        "SALARY!BL28:BL44",
+        "سلف!A2:D207",
+        "docs/requirements.md BR-12",
+        "SI-005…SI-008",
+        "SI-011"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-SICK-NONE",
+      "rule": "CONVENTION SICK-NONE: G14's 48 aggregate Sick hours have no dates, so nothing is entered; expected Sick pay is 0 on both sides. SALARY BF41/BG41 is the manual zero (SI-009); request dates if the client intends leave entry.",
+      "source": [
+        "Sick!B23:C23",
+        "SALARY!BF41:BG41",
+        "docs/requirements.md BR-10a, BR-10b",
+        "SI-009"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-HIRE-DATES",
+      "rule": "CONVENTION hire-date placeholders: all 17 have contract start 2026-05-01 and no end date as client inputs; the ten SS enrollees and seven posted-advance bearers use 2026-01-01 for established-before-May treatment. These are placeholders, not workbook facts.",
+      "source": [
+        "SALARY!F28:AJ44 observed date limits",
+        "docs/requirements.md BR-9a, BR-12",
+        "qa/coverage/2026-05/gas/reference/setup-inputs.md"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CAL-01",
+      "rule": "Jordan's 2026 public holidays are Labour Day May 1, Independence Day May 25, and Eid al-Adha May 26–30. Only May 25–30 are coded PH in M/GAS1/GAS2; K has no PH overlay. May 1 stays an ordinary scheduled pattern day in this workbook.",
+      "source": [
+        "https://www.pm.gov.jo/AR//NewsDetails/am0751",
+        "https://www.cbj.gov.jo/ebv4.0/root_storage/en/eb_list_page/banks_holidays_2026.pdf",
+        "SALARY!E4:AJ7",
+        "qa/coverage/GAPS.md G-64"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "SYN-01",
+      "rule": "Synthetic attendance uses one In/Out pair for each positive workbook day, starts at the configured shift start, and spans the recorded hours exactly. Times and zero-break shift definitions are conventions because the workbook contains no clock or break data.",
+      "source": [
+        "SALARY!F28:AJ44",
+        "qa/coverage/tools/README.md synthetic punch rules 1–8",
+        "docs/requirements.md FR-EMP-15, FR-ATT-1"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "READER-01",
+      "rule": "Each formula in the mapped SALARY employee rows is independently recomputed from workbook inputs and compared with its cached value.",
+      "source": [
+        "formula cells in SALARY employee rows"
+      ],
+      "flag": "derived"
+    }
+  ]
+}

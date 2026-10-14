@@ -1,0 +1,25 @@
+{
+  "stage": "stage1-pre-ui",
+  "database": "tajwal_qa_gas05_202605",
+  "apiSessions": [
+    {
+      "database": "tajwal_qa_gas05_202605",
+      "application": "qa-gas05-api",
+      "state": "idle"
+    },
+    {
+      "database": "tajwal_qa_gas05_202605",
+      "application": "qa-gas05-api",
+      "state": "idle"
+    },
+    {
+      "database": "tajwal_qa_gas05_202605",
+      "application": "qa-gas05-api",
+      "state": "idle"
+    }
+  ],
+  "actor": "U-152",
+  "apiPort": 3620,
+  "appPort": 4793,
+  "check": "API login and /auth/me, then pg_stat_activity readback of the live API pool session"
+}

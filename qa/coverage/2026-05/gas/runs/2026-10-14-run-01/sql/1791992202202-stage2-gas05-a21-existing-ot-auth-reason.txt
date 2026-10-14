@@ -1,0 +1,1 @@
+[{"id" : "01M4XGTAQZJDXTJQH5X3Z6FCJA", "domain" : "overtime_authorization", "nameAr" : "تفويض OT-AUTH — GAS05 May 2026 QA", "nameEn" : "GAS05 May 2026 synthetic OT authorization", "requiresNote" : true, "requiresApproval" : false}]

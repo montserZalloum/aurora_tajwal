@@ -1,0 +1,2246 @@
+{
+  "timezone": "Asia/Amman",
+  "source": "reference/employees.json; actual workbook daily hours and pattern roster",
+  "overtime_authorisations": {
+    "nominal_hours_by_attendance_type": {
+      "شفتات": "12",
+      "يوميات": "8"
+    },
+    "rule": "Any positive excess above the attendance type's nominal shift hours on a rostered date; includes PH dates if actual exceeds nominal.",
+    "entries": [
+      {
+        "alias": "G02",
+        "date": "2026-05-18",
+        "actual_hours": "10.82",
+        "nominal_hours": "8",
+        "authorisation_hours": "2.82",
+        "expected_classification": "overtime"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-26",
+        "actual_hours": "12",
+        "nominal_hours": "8",
+        "authorisation_hours": "4",
+        "expected_classification": "overtime"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-27",
+        "actual_hours": "12",
+        "nominal_hours": "8",
+        "authorisation_hours": "4",
+        "expected_classification": "overtime"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-28",
+        "actual_hours": "12",
+        "nominal_hours": "8",
+        "authorisation_hours": "4",
+        "expected_classification": "overtime"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-29",
+        "actual_hours": "12",
+        "nominal_hours": "8",
+        "authorisation_hours": "4",
+        "expected_classification": "overtime"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-30",
+        "actual_hours": "12",
+        "nominal_hours": "8",
+        "authorisation_hours": "4",
+        "expected_classification": "overtime"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-26",
+        "actual_hours": "11.48",
+        "nominal_hours": "8",
+        "authorisation_hours": "3.48",
+        "expected_classification": "overtime"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-27",
+        "actual_hours": "12",
+        "nominal_hours": "8",
+        "authorisation_hours": "4",
+        "expected_classification": "overtime"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-28",
+        "actual_hours": "12",
+        "nominal_hours": "8",
+        "authorisation_hours": "4",
+        "expected_classification": "overtime"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-29",
+        "actual_hours": "12",
+        "nominal_hours": "8",
+        "authorisation_hours": "4",
+        "expected_classification": "overtime"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-16",
+        "actual_hours": "11.82",
+        "nominal_hours": "8",
+        "authorisation_hours": "3.82",
+        "expected_classification": "overtime"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-18",
+        "actual_hours": "12",
+        "nominal_hours": "8",
+        "authorisation_hours": "4",
+        "expected_classification": "overtime"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-27",
+        "actual_hours": "12",
+        "nominal_hours": "8",
+        "authorisation_hours": "4",
+        "expected_classification": "overtime"
+      }
+    ],
+    "totals_by_person_hours": {
+      "G01": "0",
+      "G02": "22.82",
+      "G03": "0",
+      "G04": "0",
+      "G05": "0",
+      "G06": "15.48",
+      "G07": "0",
+      "G08": "0",
+      "G09": "0",
+      "G10": "0",
+      "G11": "0",
+      "G12": "7.82",
+      "G13": "4",
+      "G14": "0",
+      "G15": "0",
+      "G16": "0",
+      "G17": "0"
+    },
+    "total_hours": "50.12"
+  },
+  "rest_day_work_acceptances": {
+    "rule": "Positive actual hours on blank-roster, non-PH dates; each is an off-pattern work acceptance.",
+    "entries": [
+      {
+        "alias": "G07",
+        "date": "2026-05-21",
+        "hours": "12",
+        "expected_classification": "rest_day_work"
+      },
+      {
+        "alias": "G14",
+        "date": "2026-05-22",
+        "hours": "12",
+        "expected_classification": "rest_day_work"
+      },
+      {
+        "alias": "G17",
+        "date": "2026-05-01",
+        "hours": "12",
+        "expected_classification": "rest_day_work"
+      },
+      {
+        "alias": "G17",
+        "date": "2026-05-09",
+        "hours": "12",
+        "expected_classification": "rest_day_work"
+      },
+      {
+        "alias": "G17",
+        "date": "2026-05-16",
+        "hours": "12",
+        "expected_classification": "rest_day_work"
+      },
+      {
+        "alias": "G17",
+        "date": "2026-05-17",
+        "hours": "11.7",
+        "expected_classification": "rest_day_work"
+      },
+      {
+        "alias": "G17",
+        "date": "2026-05-31",
+        "hours": "11.75",
+        "expected_classification": "rest_day_work"
+      }
+    ],
+    "totals_by_person_hours": {
+      "G01": "0",
+      "G02": "0",
+      "G03": "0",
+      "G04": "0",
+      "G05": "0",
+      "G06": "0",
+      "G07": "12",
+      "G08": "0",
+      "G09": "0",
+      "G10": "0",
+      "G11": "0",
+      "G12": "0",
+      "G13": "0",
+      "G14": "12",
+      "G15": "0",
+      "G16": "0",
+      "G17": "59.45"
+    },
+    "total_hours": "83.45"
+  },
+  "public_holiday_work_acceptances": {
+    "rule": "Every positive Shifts actual on workbook PH codes from May 25 through May 30; K is excluded because its pattern has no PH overlay.",
+    "entries": [
+      {
+        "alias": "G01",
+        "date": "2026-05-25",
+        "hours": "3.47",
+        "expected_classification": "public_holiday_work"
+      },
+      {
+        "alias": "G01",
+        "date": "2026-05-30",
+        "hours": "12",
+        "expected_classification": "public_holiday_work"
+      },
+      {
+        "alias": "G03",
+        "date": "2026-05-25",
+        "hours": "12",
+        "expected_classification": "public_holiday_work"
+      },
+      {
+        "alias": "G03",
+        "date": "2026-05-30",
+        "hours": "11.45",
+        "expected_classification": "public_holiday_work"
+      },
+      {
+        "alias": "G04",
+        "date": "2026-05-26",
+        "hours": "12",
+        "expected_classification": "public_holiday_work"
+      },
+      {
+        "alias": "G04",
+        "date": "2026-05-28",
+        "hours": "12",
+        "expected_classification": "public_holiday_work"
+      },
+      {
+        "alias": "G04",
+        "date": "2026-05-29",
+        "hours": "12",
+        "expected_classification": "public_holiday_work"
+      },
+      {
+        "alias": "G07",
+        "date": "2026-05-25",
+        "hours": "10.62",
+        "expected_classification": "public_holiday_work"
+      },
+      {
+        "alias": "G07",
+        "date": "2026-05-30",
+        "hours": "12",
+        "expected_classification": "public_holiday_work"
+      },
+      {
+        "alias": "G08",
+        "date": "2026-05-26",
+        "hours": "12",
+        "expected_classification": "public_holiday_work"
+      },
+      {
+        "alias": "G08",
+        "date": "2026-05-27",
+        "hours": "10.88",
+        "expected_classification": "public_holiday_work"
+      },
+      {
+        "alias": "G08",
+        "date": "2026-05-28",
+        "hours": "12",
+        "expected_classification": "public_holiday_work"
+      },
+      {
+        "alias": "G08",
+        "date": "2026-05-29",
+        "hours": "8",
+        "expected_classification": "public_holiday_work"
+      },
+      {
+        "alias": "G10",
+        "date": "2026-05-25",
+        "hours": "12",
+        "expected_classification": "public_holiday_work"
+      },
+      {
+        "alias": "G11",
+        "date": "2026-05-27",
+        "hours": "12",
+        "expected_classification": "public_holiday_work"
+      },
+      {
+        "alias": "G15",
+        "date": "2026-05-26",
+        "hours": "12",
+        "expected_classification": "public_holiday_work"
+      },
+      {
+        "alias": "G15",
+        "date": "2026-05-28",
+        "hours": "12",
+        "expected_classification": "public_holiday_work"
+      },
+      {
+        "alias": "G15",
+        "date": "2026-05-29",
+        "hours": "11.43",
+        "expected_classification": "public_holiday_work"
+      },
+      {
+        "alias": "G16",
+        "date": "2026-05-25",
+        "hours": "12",
+        "expected_classification": "public_holiday_work"
+      },
+      {
+        "alias": "G16",
+        "date": "2026-05-30",
+        "hours": "11.8",
+        "expected_classification": "public_holiday_work"
+      }
+    ],
+    "totals_by_person_hours": {
+      "G01": "15.47",
+      "G02": "0",
+      "G03": "23.45",
+      "G04": "36",
+      "G05": "0",
+      "G06": "0",
+      "G07": "22.62",
+      "G08": "42.88",
+      "G09": "0",
+      "G10": "12",
+      "G11": "12",
+      "G12": "0",
+      "G13": "0",
+      "G14": "0",
+      "G15": "35.43",
+      "G16": "23.8",
+      "G17": "0"
+    },
+    "total_hours": "223.65"
+  },
+  "roster_shortfall_or_absence": {
+    "rule": "Rostered non-PH date with no or partial attendance; PH overlay dates are not regular roster queue items.",
+    "entries": [
+      {
+        "alias": "G01",
+        "date": "2026-05-01",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G01",
+        "date": "2026-05-06",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G01",
+        "date": "2026-05-07",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G01",
+        "date": "2026-05-08",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G01",
+        "date": "2026-05-09",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G01",
+        "date": "2026-05-17",
+        "rostered_hours": "12",
+        "actual_hours": "8.77",
+        "shortfall_hours": "3.23",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G01",
+        "date": "2026-05-24",
+        "rostered_hours": "12",
+        "actual_hours": "11.8",
+        "shortfall_hours": "0.2",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-01",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-02",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-03",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-04",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-05",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-06",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-07",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-08",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-09",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-10",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-11",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-12",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-13",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-14",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-15",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-16",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-17",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-19",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-20",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-21",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-22",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-23",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-24",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-25",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-31",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G03",
+        "date": "2026-05-01",
+        "rostered_hours": "12",
+        "actual_hours": "11.35",
+        "shortfall_hours": "0.65",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G03",
+        "date": "2026-05-06",
+        "rostered_hours": "12",
+        "actual_hours": "11.72",
+        "shortfall_hours": "0.28",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G03",
+        "date": "2026-05-07",
+        "rostered_hours": "12",
+        "actual_hours": "11.73",
+        "shortfall_hours": "0.27",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G03",
+        "date": "2026-05-09",
+        "rostered_hours": "12",
+        "actual_hours": "11.68",
+        "shortfall_hours": "0.32",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G03",
+        "date": "2026-05-23",
+        "rostered_hours": "12",
+        "actual_hours": "11.82",
+        "shortfall_hours": "0.18",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G03",
+        "date": "2026-05-24",
+        "rostered_hours": "12",
+        "actual_hours": "11.8",
+        "shortfall_hours": "0.2",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G04",
+        "date": "2026-05-02",
+        "rostered_hours": "12",
+        "actual_hours": "11.8",
+        "shortfall_hours": "0.2",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G04",
+        "date": "2026-05-03",
+        "rostered_hours": "12",
+        "actual_hours": "11.7",
+        "shortfall_hours": "0.3",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G04",
+        "date": "2026-05-18",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-01",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-02",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-03",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-04",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-05",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-06",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-07",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-08",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-09",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-10",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-11",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-12",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-13",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-14",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-15",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-16",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-17",
+        "rostered_hours": "8",
+        "actual_hours": "3",
+        "shortfall_hours": "5",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-18",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-19",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-20",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-21",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-22",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-23",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-24",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-25",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-26",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-27",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-28",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-29",
+        "rostered_hours": "8",
+        "actual_hours": "4",
+        "shortfall_hours": "4",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-30",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G05",
+        "date": "2026-05-31",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-01",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-02",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-03",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-04",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-05",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-06",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-07",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-08",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-09",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-10",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-11",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-12",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-13",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-14",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-15",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-16",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-17",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-18",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-19",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-20",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-21",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-22",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-23",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-24",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-25",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-30",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-31",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G07",
+        "date": "2026-05-01",
+        "rostered_hours": "12",
+        "actual_hours": "11.68",
+        "shortfall_hours": "0.32",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G07",
+        "date": "2026-05-09",
+        "rostered_hours": "12",
+        "actual_hours": "11.78",
+        "shortfall_hours": "0.22",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G07",
+        "date": "2026-05-15",
+        "rostered_hours": "12",
+        "actual_hours": "11.82",
+        "shortfall_hours": "0.18",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G07",
+        "date": "2026-05-16",
+        "rostered_hours": "12",
+        "actual_hours": "11.8",
+        "shortfall_hours": "0.2",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G07",
+        "date": "2026-05-17",
+        "rostered_hours": "12",
+        "actual_hours": "11.75",
+        "shortfall_hours": "0.25",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G07",
+        "date": "2026-05-23",
+        "rostered_hours": "12",
+        "actual_hours": "11.78",
+        "shortfall_hours": "0.22",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G08",
+        "date": "2026-05-02",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G08",
+        "date": "2026-05-03",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G08",
+        "date": "2026-05-04",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G08",
+        "date": "2026-05-05",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G08",
+        "date": "2026-05-10",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G08",
+        "date": "2026-05-11",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G08",
+        "date": "2026-05-12",
+        "rostered_hours": "12",
+        "actual_hours": "11.8",
+        "shortfall_hours": "0.2",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G08",
+        "date": "2026-05-13",
+        "rostered_hours": "12",
+        "actual_hours": "11.58",
+        "shortfall_hours": "0.42",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G08",
+        "date": "2026-05-21",
+        "rostered_hours": "12",
+        "actual_hours": "9",
+        "shortfall_hours": "3",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G09",
+        "date": "2026-05-02",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G09",
+        "date": "2026-05-03",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G09",
+        "date": "2026-05-04",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G09",
+        "date": "2026-05-05",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G09",
+        "date": "2026-05-10",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G09",
+        "date": "2026-05-11",
+        "rostered_hours": "12",
+        "actual_hours": "11.8",
+        "shortfall_hours": "0.2",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G09",
+        "date": "2026-05-18",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G09",
+        "date": "2026-05-19",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G09",
+        "date": "2026-05-20",
+        "rostered_hours": "12",
+        "actual_hours": "11.82",
+        "shortfall_hours": "0.18",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G09",
+        "date": "2026-05-21",
+        "rostered_hours": "12",
+        "actual_hours": "11.8",
+        "shortfall_hours": "0.2",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G10",
+        "date": "2026-05-01",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G10",
+        "date": "2026-05-06",
+        "rostered_hours": "12",
+        "actual_hours": "11.25",
+        "shortfall_hours": "0.75",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G10",
+        "date": "2026-05-08",
+        "rostered_hours": "12",
+        "actual_hours": "11.47",
+        "shortfall_hours": "0.53",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G10",
+        "date": "2026-05-09",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G10",
+        "date": "2026-05-14",
+        "rostered_hours": "12",
+        "actual_hours": "11.5",
+        "shortfall_hours": "0.5",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G10",
+        "date": "2026-05-16",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G10",
+        "date": "2026-05-17",
+        "rostered_hours": "12",
+        "actual_hours": "11.33",
+        "shortfall_hours": "0.67",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G10",
+        "date": "2026-05-22",
+        "rostered_hours": "12",
+        "actual_hours": "11.5",
+        "shortfall_hours": "0.5",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G10",
+        "date": "2026-05-31",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G11",
+        "date": "2026-05-02",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G11",
+        "date": "2026-05-03",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G11",
+        "date": "2026-05-04",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G11",
+        "date": "2026-05-05",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G11",
+        "date": "2026-05-10",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G11",
+        "date": "2026-05-11",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G11",
+        "date": "2026-05-12",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G11",
+        "date": "2026-05-13",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G11",
+        "date": "2026-05-18",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G11",
+        "date": "2026-05-19",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G11",
+        "date": "2026-05-20",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G11",
+        "date": "2026-05-21",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-01",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-02",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-03",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-04",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-05",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-06",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-07",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-08",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-09",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-10",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-11",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-12",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-13",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-14",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-15",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-17",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-19",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-20",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-21",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-22",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-23",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-24",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-26",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-27",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-28",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-29",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-30",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G12",
+        "date": "2026-05-31",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-01",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-02",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-03",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-04",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-05",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-06",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-07",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-08",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-09",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-10",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-11",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-12",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-13",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-14",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-15",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-16",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-17",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-18",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-19",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-20",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-21",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-22",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-23",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-24",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-25",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-26",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-28",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-29",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-30",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-31",
+        "rostered_hours": "8",
+        "actual_hours": "0",
+        "shortfall_hours": "8",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G14",
+        "date": "2026-05-02",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G14",
+        "date": "2026-05-03",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G14",
+        "date": "2026-05-04",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G14",
+        "date": "2026-05-05",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G14",
+        "date": "2026-05-10",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G14",
+        "date": "2026-05-11",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G14",
+        "date": "2026-05-12",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G14",
+        "date": "2026-05-13",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G14",
+        "date": "2026-05-18",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G14",
+        "date": "2026-05-19",
+        "rostered_hours": "12",
+        "actual_hours": "11.43",
+        "shortfall_hours": "0.57",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G14",
+        "date": "2026-05-20",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G14",
+        "date": "2026-05-21",
+        "rostered_hours": "12",
+        "actual_hours": "3",
+        "shortfall_hours": "9",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G15",
+        "date": "2026-05-02",
+        "rostered_hours": "12",
+        "actual_hours": "11.8",
+        "shortfall_hours": "0.2",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G15",
+        "date": "2026-05-03",
+        "rostered_hours": "12",
+        "actual_hours": "11.7",
+        "shortfall_hours": "0.3",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G15",
+        "date": "2026-05-20",
+        "rostered_hours": "12",
+        "actual_hours": "8.82",
+        "shortfall_hours": "3.18",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G15",
+        "date": "2026-05-21",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G16",
+        "date": "2026-05-01",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G16",
+        "date": "2026-05-06",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G16",
+        "date": "2026-05-07",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G16",
+        "date": "2026-05-08",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G16",
+        "date": "2026-05-09",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G16",
+        "date": "2026-05-14",
+        "rostered_hours": "12",
+        "actual_hours": "11.5",
+        "shortfall_hours": "0.5",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G16",
+        "date": "2026-05-16",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G16",
+        "date": "2026-05-17",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G16",
+        "date": "2026-05-22",
+        "rostered_hours": "12",
+        "actual_hours": "0",
+        "shortfall_hours": "12",
+        "state": "no_attendance"
+      },
+      {
+        "alias": "G17",
+        "date": "2026-05-03",
+        "rostered_hours": "12",
+        "actual_hours": "11.75",
+        "shortfall_hours": "0.25",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G17",
+        "date": "2026-05-04",
+        "rostered_hours": "12",
+        "actual_hours": "11.8",
+        "shortfall_hours": "0.2",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G17",
+        "date": "2026-05-11",
+        "rostered_hours": "12",
+        "actual_hours": "11.8",
+        "shortfall_hours": "0.2",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G17",
+        "date": "2026-05-18",
+        "rostered_hours": "12",
+        "actual_hours": "11.28",
+        "shortfall_hours": "0.72",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G17",
+        "date": "2026-05-20",
+        "rostered_hours": "12",
+        "actual_hours": "11.82",
+        "shortfall_hours": "0.18",
+        "state": "partial_attendance"
+      },
+      {
+        "alias": "G17",
+        "date": "2026-05-21",
+        "rostered_hours": "12",
+        "actual_hours": "11.8",
+        "shortfall_hours": "0.2",
+        "state": "partial_attendance"
+      }
+    ],
+    "counts_by_person": {
+      "G01": 7,
+      "G02": 25,
+      "G03": 6,
+      "G04": 3,
+      "G05": 31,
+      "G06": 27,
+      "G07": 6,
+      "G08": 9,
+      "G09": 10,
+      "G10": 9,
+      "G11": 12,
+      "G12": 28,
+      "G13": 30,
+      "G14": 12,
+      "G15": 4,
+      "G16": 9,
+      "G17": 6
+    },
+    "total_person_dates": 234
+  }
+}

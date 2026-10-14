@@ -1,0 +1,132 @@
+{
+  "client": "gas",
+  "period": "2026-05",
+  "business_timezone": "Asia/Amman",
+  "source_workbook": "docs/files-sent-from-them/GAS_Salary_5_2026.xlsx",
+  "source_reference_json": "qa/coverage/2026-05/gas/reference/employees.json",
+  "source_sheet": "SALARY!F28:AJ44 joined by row to الدوام!D2:AH18",
+  "source_employee_count": 17,
+  "source_person_day_count": 527,
+  "start_table": {
+    "gas1-day-12h": {
+      "start": "08:00",
+      "end": "20:00",
+      "break": "00:00",
+      "paid_hours": "12",
+      "basis": "Synthetic day window for the GAS1 12 h pattern. The source contains hour totals but no clock or break times; OUT extends by the recorded workbook hours."
+    },
+    "gas2-night-12h": {
+      "start": "20:00",
+      "end": "08:00",
+      "break": "00:00",
+      "paid_hours": "12",
+      "basis": "Synthetic night window for the GAS2 12 h pattern; checkout is next date. The source contains hour totals but no clock or break times; OUT extends by the recorded workbook hours."
+    },
+    "k-day-8h": {
+      "start": "08:00",
+      "end": "16:00",
+      "break": "00:00",
+      "paid_hours": "8",
+      "basis": "Synthetic day window for the K 8 h daily-wage pattern. The source contains hour totals but no clock or break times; OUT extends by the recorded workbook hours."
+    }
+  },
+  "pattern_shift_codes": {
+    "GAS1": "gas1-day-12h",
+    "GAS2": "gas2-night-12h",
+    "K": "k-day-8h"
+  },
+  "shift_code_by_alias": {
+    "G01": "gas1-day-12h",
+    "G02": "k-day-8h",
+    "G03": "gas1-day-12h",
+    "G04": "gas2-night-12h",
+    "G05": "k-day-8h",
+    "G06": "k-day-8h",
+    "G07": "gas1-day-12h",
+    "G08": "gas2-night-12h",
+    "G09": "gas2-night-12h",
+    "G10": "gas1-day-12h",
+    "G11": "gas2-night-12h",
+    "G12": "k-day-8h",
+    "G13": "k-day-8h",
+    "G14": "gas2-night-12h",
+    "G15": "gas2-night-12h",
+    "G16": "gas1-day-12h",
+    "G17": "gas2-night-12h"
+  },
+  "alias_to_synthetic_badge": {
+    "G01": "GAS-G01",
+    "G02": "GAS-G02",
+    "G03": "GAS-G03",
+    "G04": "GAS-G04",
+    "G05": "GAS-G05",
+    "G06": "GAS-G06",
+    "G07": "GAS-G07",
+    "G08": "GAS-G08",
+    "G09": "GAS-G09",
+    "G10": "GAS-G10",
+    "G11": "GAS-G11",
+    "G12": "GAS-G12",
+    "G13": "GAS-G13",
+    "G14": "GAS-G14",
+    "G15": "GAS-G15",
+    "G16": "GAS-G16",
+    "G17": "GAS-G17"
+  },
+  "synthetic_badge_rule": "GAS-<alias> is generated from the coverage alias; no real badge is copied.",
+  "bio_time_layout": {
+    "title_row": "Transaction",
+    "worksheet_title": "GAS May Synthetic",
+    "date_window": "2026-05-01 through the first day of the next month 23:59:59, matching the declared window convention",
+    "employee_header": "Employee: <alias> [<synthetic badge>] Position: [] Department: GAS CYLINDER[1]",
+    "columns": [
+      "Date",
+      "Time",
+      "Punch State",
+      "Mask",
+      "Temperature",
+      "Work Code",
+      "Work Code Alias",
+      "Serial Number",
+      "Device Name",
+      "Data Sources"
+    ],
+    "punch_states": [
+      "Check In",
+      "Check Out"
+    ]
+  },
+  "generator_git_revision": "898190b89eee3203439172aa4c1b4b34eb90fe01",
+  "generator_source_sha256": "d5c94496cc7c44345bced55c3dbe5e9fba70f6519a38bbdcf8e0bc1c85b68313",
+  "generator_worktree_dirty_at_generation": true,
+  "outputs": {
+    "GAS-2026-05-SYNTHETIC.xlsx": {
+      "sheet": "GAS May Synthetic",
+      "physical_rows": 312,
+      "event_count": 276,
+      "self_test": {
+        "file": "GAS-2026-05-SYNTHETIC.xlsx",
+        "employees_checked": 17,
+        "employee_days_checked": 527,
+        "nonzero_days_with_pair": 138,
+        "zero_days_without_punches": 389,
+        "span_mismatches": [],
+        "passed": true
+      }
+    },
+    "GAS-2026-05-SYNTHETIC-2p.xlsx": {
+      "sheet": "GAS May Synthetic",
+      "physical_rows": 54,
+      "event_count": 48,
+      "self_test": {
+        "file": "GAS-2026-05-SYNTHETIC-2p.xlsx",
+        "employees_checked": 2,
+        "employee_days_checked": 62,
+        "nonzero_days_with_pair": 24,
+        "zero_days_without_punches": 38,
+        "span_mismatches": [],
+        "passed": true
+      }
+    }
+  }
+}

@@ -196,3 +196,14 @@ From [the Cementra Other May run](2026-05/cementra-other/runs/2026-10-14-run-01/
     blocked. Until G-75 is fixed, brief the project manager for A-17 and record the department-head refusal once as G-75 evidence.
 30. **An audit P-2 runs on unapproved sheets by design** (PRD §1940 / PD-656: the full chain gates close, payment and freeze, not audit runs). A completed
     P-2 is therefore no proof the sheets were approved: check sheet completion before you treat a compute as the verdict basis.
+
+## Mistakes from GAS May 2026 run-01 (do not repeat)
+
+From [the GAS May run](2026-05/gas/runs/2026-10-14-run-01/REPORT.md).
+
+31. **A-8 holiday calendars are legal-entity-wide.** When a client has daily-wage (every-day) people and PH-marked shift patterns in one entity, the K people
+    get PH days too (G-64) and their OT on those dates is paid as PH-classified basic. Plan their PH-date acceptances in the queue brief and measure the
+    cash effect; do not try to work around it with a second entity.
+32. **A midnight pair from a PH work day into a calendar holiday that is a rest day for the pattern splits under PD-349** (post-midnight hours ordinary),
+    and the `midnight_ph_choice` candidates are identical. That is G-77 (owner ruling), not «uncertain synthetic»: check `evidence.firstPass` vs the
+    candidates on the item before classifying a BR-5a difference.

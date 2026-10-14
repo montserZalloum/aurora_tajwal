@@ -15,7 +15,7 @@ import * as t2 from './t2.js'
 import * as t16 from './t16.js'
 import * as t7 from './t7.js'
 
-export type FixRetestSmokeToken = 'a7-read' | 'e9-read' | 'e9-installment-schedule' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 'e4-map-raw-badge' | 'e4-map-badge' | 't7-queue-overview' | 't7-paired-fails-closed' | 't7-deep-link' | 't7-filtered-row-deep-link' | 't7-pending-detail-waiter'
+export type FixRetestSmokeToken = 'a7-read' | 'e9-read' | 'e9-installment-schedule' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 'e4-map-raw-badge' | 'e4-map-badge' | 't7-queue-overview' | 't7-paired-fails-closed' | 't7-deep-link' | 't7-midnight-detail' | 't7-filtered-row-deep-link' | 't7-pending-detail-waiter'
 
 function requiredE4SmokeValue(name: string, pattern?: RegExp): string {
   const value = process.env[name]?.trim()
@@ -34,13 +34,13 @@ export async function runFixRetestActionSmoke(token: FixRetestSmokeToken): Promi
   const tadamonE9Smoke = token === 'e9-installment-schedule' && config.expectedDb === 'tajwal_qa_tadamon_202607_r2'
   // The env-driven E-4 badge-map smoke runs on any guarded tajwal_qa_* clone (QA-A Phosphate run).
   const guardedE4MapBadgeSmoke = token === 'e4-map-badge' && Boolean(config.expectedDb?.startsWith('tajwal_qa_'))
-  const standaloneT7Smoke = token === 't7-paired-fails-closed' || token === 't7-deep-link' || token === 't7-filtered-row-deep-link' || token === 't7-pending-detail-waiter'
+  const standaloneT7Smoke = token === 't7-paired-fails-closed' || token === 't7-deep-link' || token === 't7-midnight-detail' || token === 't7-filtered-row-deep-link' || token === 't7-pending-detail-waiter'
   if (!config.expectedDb?.startsWith('tajwal_qa_pfr') && !amcoUiSmoke && !tadamonUiSmoke && !tadamonE9Smoke && !standaloneT7Smoke && !guardedE4MapBadgeSmoke) {
     throw new HarnessError('CONFIGURATION', 'Phosphate fix-retest action smoke requires one guarded pfr clone.')
   }
   const browser = await launchBrowser(config)
-  const userId = token === 't2-readiness-links' || token === 't2-grid-cell' ? 'U-121' : token === 't2-immutable' || token === 't2-manual-immutable' || token === 't16-inbox-read' || token === 't7-queue-overview' || token === 't7-paired-fails-closed' || token === 't7-deep-link' || token === 't7-filtered-row-deep-link' ? 'U-140' : token === 'p12-readiness' ? 'U-104' : 'U-133'
-  const actorRole = token === 't7-pending-detail-waiter' ? 'test_harness' : token === 't2-readiness-links' || token === 't2-grid-cell' ? 'preparer' : token === 't2-immutable' || token === 't2-manual-immutable' || token === 't16-inbox-read' || token === 't7-queue-overview' || token === 't7-paired-fails-closed' || token === 't7-deep-link' || token === 't7-filtered-row-deep-link' ? 'project_manager' : token === 'p12-readiness' ? 'payroll_accountant' : 'HR'
+  const userId = token === 't2-readiness-links' || token === 't2-grid-cell' ? 'U-121' : token === 't2-immutable' || token === 't2-manual-immutable' || token === 't16-inbox-read' || token === 't7-queue-overview' || token === 't7-paired-fails-closed' || token === 't7-deep-link' || token === 't7-midnight-detail' || token === 't7-filtered-row-deep-link' ? 'U-140' : token === 'p12-readiness' ? 'U-104' : 'U-133'
+  const actorRole = token === 't7-pending-detail-waiter' ? 'test_harness' : token === 't2-readiness-links' || token === 't2-grid-cell' ? 'preparer' : token === 't2-immutable' || token === 't2-manual-immutable' || token === 't16-inbox-read' || token === 't7-queue-overview' || token === 't7-paired-fails-closed' || token === 't7-deep-link' || token === 't7-midnight-detail' || token === 't7-filtered-row-deep-link' ? 'project_manager' : token === 'p12-readiness' ? 'payroll_accountant' : 'HR'
   const context = await createContext(browser, { config, ...(token === 't7-pending-detail-waiter' ? {} : { userId }) })
   try {
     const page = token === 't7-pending-detail-waiter' ? await context.newPage() : await loginAs(context, userId, config)
@@ -85,6 +85,20 @@ export async function runFixRetestActionSmoke(token: FixRetestSmokeToken): Promi
         throw new HarnessError('CONFIGURATION', 'T-7 deep link did not render the selected detail and its resolution controls.')
       }
       result = { kind: row.kind, status: detail.status, resolutionControls: controls.length, rendered: true }
+    } else if (token === 't7-midnight-detail') {
+      const itemId = process.env.TAJWAL_E2E_T7_MIDNIGHT_ITEM_ID?.trim()
+      if (!itemId || !/^[0-9A-Z]{26}$/.test(itemId)) throw new HarnessError('CONFIGURATION', 'Set TAJWAL_E2E_T7_MIDNIGHT_ITEM_ID to an open midnight_ph_choice ULID.')
+      const detail = await t7.openDeepLinkedItem(page, { id: itemId }, { config, evidence: 'shot', evidenceKey: 'action-smoke-t7-midnight-detail' })
+      const decideCount = await page.getByTestId('t7-midnight-ph-decide').count()
+      const overtimeFirstCount = await page.getByTestId('t7-midnight-ph-candidate-overtime_first').count()
+      const basicFirstCount = await page.getByTestId('t7-midnight-ph-candidate-basic_first').count()
+      const reasonCount = await page.getByTestId('t7-midnight-ph-reason').count()
+      if (detail.id !== itemId || detail.kind !== 'midnight_ph_choice' || !detail.renderedText
+        || decideCount !== 1 || overtimeFirstCount !== 1 || basicFirstCount !== 1 || reasonCount !== 1) {
+        throw new HarnessError('CONFIGURATION', `T-7 midnight detail did not render its specialized choice controls for ${itemId}.`)
+      }
+      result = { itemId, kind: detail.kind, specializedDecisionControl: decideCount,
+        offeredCandidates: ['overtime_first', 'basic_first'], reasonControl: reasonCount, rendered: true }
     } else if (token === 't7-filtered-row-deep-link') {
       const roster = await t7.listQueueByKind(page, { kind: 'roster_mismatch' }, { config })
       const row = roster.rows.find(item => item.status === 'open')

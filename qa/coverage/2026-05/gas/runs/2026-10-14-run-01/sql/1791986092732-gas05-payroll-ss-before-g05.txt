@@ -1,0 +1,1 @@
+{"hireDate" : "2026-05-01", "enrolled" : false, "registeredWage" : "0", "enrolledFrom" : null}

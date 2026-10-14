@@ -1,0 +1,169 @@
+{
+  "label": "G-28 WORKAROUND — repository Jordan-2026 income-tax seed; values remain unconfirmed GAS customer statutory data.",
+  "database": "tajwal_qa_gas05_202605",
+  "applied_by": "api/db/seed/p5 tax-bracket loader",
+  "before_effective_may_brackets": 0,
+  "after_effective_may_brackets": 6,
+  "seed_source": {
+    "valid_from": "2026-01-01",
+    "annual_exemption": "9000.0000",
+    "source": "public tax-guide summary, Jordan 2026 (DD-5)",
+    "brackets": [
+      {
+        "sequence": 1,
+        "lower": "0.0000",
+        "upper": "5000.0000",
+        "rate": "0.050000"
+      },
+      {
+        "sequence": 2,
+        "lower": "5000.0000",
+        "upper": "10000.0000",
+        "rate": "0.100000"
+      },
+      {
+        "sequence": 3,
+        "lower": "10000.0000",
+        "upper": "15000.0000",
+        "rate": "0.150000"
+      },
+      {
+        "sequence": 4,
+        "lower": "15000.0000",
+        "upper": "20000.0000",
+        "rate": "0.200000"
+      },
+      {
+        "sequence": 5,
+        "lower": "20000.0000",
+        "upper": "1000000.0000",
+        "rate": "0.250000"
+      },
+      {
+        "sequence": 6,
+        "lower": "1000000.0000",
+        "upper": null,
+        "rate": "0.300000"
+      }
+    ]
+  },
+  "inserted_brackets_readback": [
+    {
+      "id": "992adad44ee8ab840cc1c21d76",
+      "legal_entity_id": "00000000000000000000000000",
+      "valid_from": "2026-01-01",
+      "valid_to": null,
+      "sequence": 1,
+      "lower": "0.0000",
+      "upper": "5000.0000",
+      "rate": "0.050000",
+      "annual_exemption": "9000.0000",
+      "source": "public tax-guide summary, Jordan 2026 (DD-5)",
+      "confirmed": false
+    },
+    {
+      "id": "f6b5d609ee38e86c6de2658392",
+      "legal_entity_id": "00000000000000000000000000",
+      "valid_from": "2026-01-01",
+      "valid_to": null,
+      "sequence": 2,
+      "lower": "5000.0000",
+      "upper": "10000.0000",
+      "rate": "0.100000",
+      "annual_exemption": "9000.0000",
+      "source": "public tax-guide summary, Jordan 2026 (DD-5)",
+      "confirmed": false
+    },
+    {
+      "id": "df49883ab89718a157df5c106b",
+      "legal_entity_id": "00000000000000000000000000",
+      "valid_from": "2026-01-01",
+      "valid_to": null,
+      "sequence": 3,
+      "lower": "10000.0000",
+      "upper": "15000.0000",
+      "rate": "0.150000",
+      "annual_exemption": "9000.0000",
+      "source": "public tax-guide summary, Jordan 2026 (DD-5)",
+      "confirmed": false
+    },
+    {
+      "id": "fb741347e444cb56d6a0c99d3c",
+      "legal_entity_id": "00000000000000000000000000",
+      "valid_from": "2026-01-01",
+      "valid_to": null,
+      "sequence": 4,
+      "lower": "15000.0000",
+      "upper": "20000.0000",
+      "rate": "0.200000",
+      "annual_exemption": "9000.0000",
+      "source": "public tax-guide summary, Jordan 2026 (DD-5)",
+      "confirmed": false
+    },
+    {
+      "id": "7bd342a0d7c827ffdb30350f9b",
+      "legal_entity_id": "00000000000000000000000000",
+      "valid_from": "2026-01-01",
+      "valid_to": null,
+      "sequence": 5,
+      "lower": "20000.0000",
+      "upper": "1000000.0000",
+      "rate": "0.250000",
+      "annual_exemption": "9000.0000",
+      "source": "public tax-guide summary, Jordan 2026 (DD-5)",
+      "confirmed": false
+    },
+    {
+      "id": "66e59982e0f3af0f75290a954a",
+      "legal_entity_id": "00000000000000000000000000",
+      "valid_from": "2026-01-01",
+      "valid_to": null,
+      "sequence": 6,
+      "lower": "1000000.0000",
+      "upper": null,
+      "rate": "0.300000",
+      "annual_exemption": "9000.0000",
+      "source": "public tax-guide summary, Jordan 2026 (DD-5)",
+      "confirmed": false
+    }
+  ],
+  "taxable_base_definition_readback": {
+    "id": "7fbad39b42c04f5ceb7b544bfe",
+    "legal_entity_id": "00000000000000000000000000",
+    "line_types_included": [
+      "basic",
+      "rest_entitlement",
+      "holiday_allowance",
+      "overtime",
+      "rest_day_work",
+      "holiday_work",
+      "allowance_general",
+      "allowance_personal",
+      "allowance_purpose",
+      "bonus",
+      "leave_pay",
+      "difference_positive",
+      "settlement_component",
+      "transfer_in"
+    ],
+    "valid_from": "2026-01-01",
+    "valid_to": null
+  },
+  "taxable_base_line_types_from_seed": [
+    "basic",
+    "rest_entitlement",
+    "holiday_allowance",
+    "overtime",
+    "rest_day_work",
+    "holiday_work",
+    "allowance_general",
+    "allowance_personal",
+    "allowance_purpose",
+    "bonus",
+    "leave_pay",
+    "difference_positive",
+    "settlement_component",
+    "transfer_in"
+  ],
+  "hand_typed_values": false
+}

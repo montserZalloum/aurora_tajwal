@@ -292,6 +292,7 @@ async function openDeepLinkedItemOnPage(page: ActionPage, id: string, opts: Acti
     await Promise.any([
       page.getByTestId('t7-resolve').first().waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 }),
       page.getByTestId('t7-assigned-contract-confirm').waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 }),
+      page.getByTestId('t7-midnight-ph-decide').waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 }),
     ])
   } catch (cause) {
     throw new HarnessError('TIMEOUT', `T-7 deep-linked item ${id} detail and decision controls did not load.`, { cause })
