@@ -1,0 +1,235 @@
+{
+  "database": "tajwal_qa_cem05_202605",
+  "actor": "U-104 / payroll accountant owning role",
+  "path": "P-7 → تسوية جديدة → signed settlement component",
+  "convention": "Signed May adjustments use the closest available A-6 category (فرق سعر); amounts follow the orchestrator ruling rounded to two decimals from SALARY BE; positive and negative signs are preserved.",
+  "before": {
+    "mayPeriods": 0,
+    "mayPayrollRuns": 0,
+    "mayPayslips": 0,
+    "mayComponents": 0,
+    "categories": []
+  },
+  "screenOffer": {
+    "categories": [],
+    "targetPeriods": [
+      "2026-08",
+      "2026-09",
+      "2026-10"
+    ],
+    "noCategoryHint": true
+  },
+  "requested": [
+    {
+      "alias": "M24",
+      "amount": "24.17",
+      "sign": 1,
+      "sourceCell": "BE51",
+      "jobNumber": "90023",
+      "personId": "01M4TX6QMFV1CEB8J209AXXJSK",
+      "signedAmount": "+24.17"
+    },
+    {
+      "alias": "M30",
+      "amount": "21.75",
+      "sign": 1,
+      "sourceCell": "BE57",
+      "jobNumber": "90029",
+      "personId": "01M4TX7JYV0GK1A2KXJ2Z6GT6H",
+      "signedAmount": "+21.75"
+    },
+    {
+      "alias": "M32",
+      "amount": "12.08",
+      "sign": 1,
+      "sourceCell": "BE59",
+      "jobNumber": "90031",
+      "personId": "01M4TX7W09WRX697SDD6H90669",
+      "signedAmount": "+12.08"
+    },
+    {
+      "alias": "M39",
+      "amount": "9.00",
+      "sign": 1,
+      "sourceCell": "BE66",
+      "jobNumber": "90038",
+      "personId": "01M4TX8VWYVZFZA6EBTENPS1JT",
+      "signedAmount": "+9.00"
+    },
+    {
+      "alias": "M44",
+      "amount": "24.17",
+      "sign": 1,
+      "sourceCell": "BE71",
+      "jobNumber": "90043",
+      "personId": "01M4TX9JNP271VDF38ZQ1Y80PV",
+      "signedAmount": "+24.17"
+    },
+    {
+      "alias": "M46",
+      "amount": "21.75",
+      "sign": 1,
+      "sourceCell": "BE73",
+      "jobNumber": "90045",
+      "personId": "01M4TX9VVWYT01609ZF338F8MC",
+      "signedAmount": "+21.75"
+    },
+    {
+      "alias": "M51",
+      "amount": "11.27",
+      "sign": 1,
+      "sourceCell": "BE78",
+      "jobNumber": "90050",
+      "personId": "01M4TXAJQ39KW3DRMYYS3BJETK",
+      "signedAmount": "+11.27"
+    },
+    {
+      "alias": "M52",
+      "amount": "12.08",
+      "sign": 1,
+      "sourceCell": "BE79",
+      "jobNumber": "90051",
+      "personId": "01M4TXAQ9Y87BXA67HHNXNVV2A",
+      "signedAmount": "+12.08"
+    },
+    {
+      "alias": "M55",
+      "amount": "12.08",
+      "sign": 1,
+      "sourceCell": "BE82",
+      "jobNumber": "90054",
+      "personId": "01M4TXB52AX9F4WGQRJMGCQG2H",
+      "signedAmount": "+12.08"
+    },
+    {
+      "alias": "M57",
+      "amount": "40.00",
+      "sign": -1,
+      "sourceCell": "BE84",
+      "jobNumber": "90056",
+      "personId": "01M4TXBE8116AQ91S2M4M9PM1M",
+      "signedAmount": "-40.00"
+    }
+  ],
+  "entered": [],
+  "readback": [],
+  "failure": {
+    "name": "HarnessError",
+    "message": "P-7 has no unique A-6 category فرق سعر.",
+    "pageText": "نظام تجوال لإدارة الدوام والرواتب\nv1.1\nمتصل بالقاعدة المركزية\nإجمالي الموظفين:\n650\nحشد الشت داون:\n+456\n7\nملف\nعمليات\nتقارير\nمساعدة\nF2\nإدخال دوام\nF3\nبحث بالرقم الوظيفي\nCtrl+S\nحفظ\nشجرة الشاشات — 58 شاشة\nالإدارة والإعدادات\n14\nالعملاء والمواقع\nالعملاء والعقود التجارية\nالمواقع والأقسام\nحزم العمل وأوامر الشراء\nقوائم الأسعار\nالمرجعيات\nالمسميات الوظيفية والدرجات\nالقوائم المرجعية\nتقويم العطل الرسمية\nالأسباب\nمحرّك القواعد\nإصدارات مجموعات القواعد\nمحرّر القواعد\nبروفايلات المواقع\nاكتمال الإعدادات\n6\nالتاغات (الوسوم)\nالوصول والحوكمة\nمدد الطوابير والتصعيد\nالموظفون والعقود\n5\nملفات الموظفين\nسجل الموظفين\nربط وإدارة العقود المتعددة\nالحساب المالي للموظف\nنهاية الخدمة\nالهوية والربط\nالأرصدة الافتتاحية\nالروستر والمطلوب\n11\nتعريف الروستر\nأنواع الشفتات\nتعريفات الدورات\nسجل الأنماط\nالتخطيط والإسناد\nالخطة السنوية\nخط زمن الإسنادات\nاستثناء تغطية مؤقت\nأيام الانتقال\nالمطلوب والفروقات\nعرض المطلوب\nالأشهر الخاصة\nإعلان روستر العميل\nفروقات الروستر\nالدوام والحضور\n5\nالكشوف\nصندوق الاعتماد\nشهر الموظف الواحد\nالتعديلات والتوقيع\nالكشف اليومي الموقَّع\nالميدان والمزامنة\nتعارض الروستر مع الدوام\n8\nالروستر مقابل الفعلي\nالرواتب والصرف\n13\nالدورة والاحتساب\nلوحة الدورة الشهرية\nتشغيل الرواتب\nمقارنة الإصدارات\nقسيمة الراتب (السلب)\nالاستحقاقات\nطلبات الإجازات والأرصدة\nالسلف\n19\nالتسويات والفروقات\nتقدير الضمان الاجتماعي\nالصرف والإقفال\nدورة التواريخ الحرة\nالصرف وتعليمات الدفع\nإقفال الفترة\n3\nتجميع التسوية\nالتحويلات الداخلية\nالفوترة والربحية\n5\nالفوترة\nبنود الفوترة\nبنّاء الفواتير\nكشف الفوترة حسب مصدر التصنيف\nعروض الأسعار\nالتحليل\nالربحية\nالبوابات والتقارير\n5\nالإشعارات\nمركز الإشعارات\n7\nالتقارير\nمصمّم التقارير\nمشغّل التقارير والتصدير\nسجل الاستثناءات والتجاوزات\nمستكشف سجل التدقيق\nأحمد الرياحي\nمحاسب رواتب\n— طاقم تجوال\nنطاق البيانات: 3 نطاق\nالتسويات والفروقات\n\nفئات مصنّفة، مبالغ ± ، الفترة المستهدفة\n\nتسوية جديدة\nالموظف\nالفترة\nالكل\n2026-08\n2026-09\n2026-10\nصفوف التسويات\n0\nالإجمالي المحسوب للخادم\nبنود موجبة\n0\nفروقات لصالح العامل (±)\nبنود سالبة\n0\nفروقات خصم (±)\nفئات المخالصة\n0\nA-6 · settlement-categories\nالتسويات والفروقات المصنَّفة\nDS-58\n\nكل فرق في هذا النظام مصنَّف بفئة من مرجعية A-6 ومبلغ موقَّع (± ) — لا أرقام حرة ولا فئات نصية. المعروض من نوع بند تسوية فقط.\n\nالموظف\tالفئة\tالمبلغ ±\tالفترة المستهدفة\tالنوع\tالحالة\tالسبب\tإجراء\nلا توجد بيانات\nمحسوب عن 0 تسوية\nتسوية جديدة\nFR-PAY-8\nالموظف\nموظف سمنترا M24 — 90023\nالفئة\n— لا فئات —\nالإشارة\nإضافة (+)\nخصم (−)\nالمبلغ\nيُرسل كنص عشري موقَّع من أربع خانات (INV-5)\nالفترة المستهدفة\n2026-08\n2026-09\n2026-10\nقسيمة الراتب\nFR-PAY-7\nلا قسيمة مُجمَّعة لهذه الفترة — تُحلّ عند الإنشاء\nالسبب *\nإلغاء\nحفظ كمسوّدة\nالجلسة: نشطة — أحمد الرياحي — طاقم تجوال\n•\nAsia/Amman (UTC+03)\n•\nالشاشة: التسويات والفروقات — المرحلة P5\nبيانات تجريبية — واجهة عرض فقط\n•\nقواعد الرواتب النشطة: إصدار 7\n•\n0\n•\n13/10/2026 19:24"
+  },
+  "failureClassification": "environment",
+  "notEntered": [
+    {
+      "alias": "M24",
+      "amount": "24.17",
+      "sign": 1,
+      "sourceCell": "BE51",
+      "jobNumber": "90023",
+      "personId": "01M4TX6QMFV1CEB8J209AXXJSK",
+      "signedAmount": "+24.17",
+      "category": "فرق سعر",
+      "reason": "فروقات — workbook SALARY BE (Cementra May 2026 coverage)"
+    },
+    {
+      "alias": "M30",
+      "amount": "21.75",
+      "sign": 1,
+      "sourceCell": "BE57",
+      "jobNumber": "90029",
+      "personId": "01M4TX7JYV0GK1A2KXJ2Z6GT6H",
+      "signedAmount": "+21.75",
+      "category": "فرق سعر",
+      "reason": "فروقات — workbook SALARY BE (Cementra May 2026 coverage)"
+    },
+    {
+      "alias": "M32",
+      "amount": "12.08",
+      "sign": 1,
+      "sourceCell": "BE59",
+      "jobNumber": "90031",
+      "personId": "01M4TX7W09WRX697SDD6H90669",
+      "signedAmount": "+12.08",
+      "category": "فرق سعر",
+      "reason": "فروقات — workbook SALARY BE (Cementra May 2026 coverage)"
+    },
+    {
+      "alias": "M39",
+      "amount": "9.00",
+      "sign": 1,
+      "sourceCell": "BE66",
+      "jobNumber": "90038",
+      "personId": "01M4TX8VWYVZFZA6EBTENPS1JT",
+      "signedAmount": "+9.00",
+      "category": "فرق سعر",
+      "reason": "فروقات — workbook SALARY BE (Cementra May 2026 coverage)"
+    },
+    {
+      "alias": "M44",
+      "amount": "24.17",
+      "sign": 1,
+      "sourceCell": "BE71",
+      "jobNumber": "90043",
+      "personId": "01M4TX9JNP271VDF38ZQ1Y80PV",
+      "signedAmount": "+24.17",
+      "category": "فرق سعر",
+      "reason": "فروقات — workbook SALARY BE (Cementra May 2026 coverage)"
+    },
+    {
+      "alias": "M46",
+      "amount": "21.75",
+      "sign": 1,
+      "sourceCell": "BE73",
+      "jobNumber": "90045",
+      "personId": "01M4TX9VVWYT01609ZF338F8MC",
+      "signedAmount": "+21.75",
+      "category": "فرق سعر",
+      "reason": "فروقات — workbook SALARY BE (Cementra May 2026 coverage)"
+    },
+    {
+      "alias": "M51",
+      "amount": "11.27",
+      "sign": 1,
+      "sourceCell": "BE78",
+      "jobNumber": "90050",
+      "personId": "01M4TXAJQ39KW3DRMYYS3BJETK",
+      "signedAmount": "+11.27",
+      "category": "فرق سعر",
+      "reason": "فروقات — workbook SALARY BE (Cementra May 2026 coverage)"
+    },
+    {
+      "alias": "M52",
+      "amount": "12.08",
+      "sign": 1,
+      "sourceCell": "BE79",
+      "jobNumber": "90051",
+      "personId": "01M4TXAQ9Y87BXA67HHNXNVV2A",
+      "signedAmount": "+12.08",
+      "category": "فرق سعر",
+      "reason": "فروقات — workbook SALARY BE (Cementra May 2026 coverage)"
+    },
+    {
+      "alias": "M55",
+      "amount": "12.08",
+      "sign": 1,
+      "sourceCell": "BE82",
+      "jobNumber": "90054",
+      "personId": "01M4TXB52AX9F4WGQRJMGCQG2H",
+      "signedAmount": "+12.08",
+      "category": "فرق سعر",
+      "reason": "فروقات — workbook SALARY BE (Cementra May 2026 coverage)"
+    },
+    {
+      "alias": "M57",
+      "amount": "40.00",
+      "sign": -1,
+      "sourceCell": "BE84",
+      "jobNumber": "90056",
+      "personId": "01M4TXBE8116AQ91S2M4M9PM1M",
+      "signedAmount": "-40.00",
+      "category": "فرق سعر",
+      "reason": "فروقات — workbook SALARY BE (Cementra May 2026 coverage)"
+    }
+  ],
+  "outcome": "P-7 did not accept the first requested May adjustment before P-2; all remaining inputs left for delta 3 unless listed entered."
+}

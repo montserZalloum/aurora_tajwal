@@ -1,0 +1,113 @@
+{
+  "database": "tajwal_qa_cem05_202605",
+  "actor": "U-140 / project_manager / T-5 device import owner",
+  "fileName": "CEMENTRA-2026-05-SYNTHETIC.xlsx",
+  "twoPersonFile": "CEMENTRA-2026-05-SYNTHETIC-2p.xlsx",
+  "expectedEvents": 2208,
+  "fixtureSelfCheckPassed": true,
+  "twoPersonFirstGate": {
+    "database": "tajwal_qa_cem05_202605",
+    "site": "سمنترا — الراجحي",
+    "twoPersonBatch": {
+      "id": "01M4V34WVCVFPXJ9Y3X9E2P2CA",
+      "status": "completed",
+      "rowCount": 94
+    },
+    "fullBatchCount": 0,
+    "deviceEventCount": 94,
+    "devicePairCount": 47
+  },
+  "preview": {
+    "fileName": "CEMENTRA-2026-05-SYNTHETIC.xlsx",
+    "templateName": "BioTime export — نظامي · XLSX",
+    "deviceSerial": "CEM05-MAY-SYNTH-01",
+    "httpStatus": 200,
+    "previewId": "01M4V3EZDQXY4R952DAR2EF4D0",
+    "summary": {
+      "rows": 2208,
+      "valid": 2208,
+      "invalid": 0,
+      "canConfirm": true,
+      "errors": []
+    },
+    "visiblePreviewRows": 10,
+    "duplicateWarning": false,
+    "duplicateOfBatchId": null
+  },
+  "confirmation": {
+    "httpStatus": 200,
+    "result": "accepted",
+    "batchId": "01M4V3EZPN9PA54TH1JPT2FMM9",
+    "batchStatus": "completed",
+    "sourceFileName": "CEMENTRA-2026-05-SYNTHETIC.xlsx",
+    "rowCount": 2208,
+    "insertedCount": 2114,
+    "quarantinedCount": 0,
+    "visibleAfterConfirm": true
+  },
+  "cleaning": {
+    "sourceFileName": "CEMENTRA-2026-05-SYNTHETIC.xlsx",
+    "batchId": "01M4V3EZPN9PA54TH1JPT2FMM9",
+    "status": "completed",
+    "totals": {
+      "parsed_rows": 2208,
+      "physical_rows": 2332,
+      "rows_rejected": 0,
+      "punch_events_inserted": 2114,
+      "punch_events_already_present": 94,
+      "kept": 2114,
+      "duplicates_collapsed": 0,
+      "noise_punches_discarded": 0,
+      "noise_pairs_discarded": 0,
+      "pairs_created": 1057,
+      "unpaired_punches_queued": 0,
+      "orphan_outs_queued": 0,
+      "over_20h_spans_flagged": 14,
+      "punch_state_breaches_monitored": 0,
+      "filo_night_repairs": 0,
+      "punches_quarantined": 0,
+      "foreign_candidates": 0,
+      "department_string_mismatches": 0,
+      "parse_warnings": 0
+    },
+    "ruleGroups": [
+      {
+        "rule": "over_20h_span",
+        "action": "flagged",
+        "actionCount": 1,
+        "punchCount": 28
+      }
+    ],
+    "visibleTiles": {
+      "تكرارات مطوية": "تكرارات مطوية\n0",
+      "أزواج ضوضاء مستبعدة": "أزواج ضوضاء مستبعدة\n0",
+      "بصمات موجودة مسبقاً": "بصمات موجودة مسبقاً\n94",
+      "أزواج مكوَّنة": "أزواج مكوَّنة\n1,057",
+      "بصمات غير مقترنة (طابور)": "بصمات غير مقترنة (طابور)\n0",
+      "خروج يتيم (طابور)": "خروج يتيم (طابور)\n0",
+      "بصمات محجوزة": "بصمات محجوزة\n0",
+      "شفتات ليلية أُعيد اقترانها (FILO)": "شفتات ليلية أُعيد اقترانها (FILO)\n0"
+    },
+    "quarantineRowsVisible": 0,
+    "downloadControlVisible": true,
+    "classificationStatusText": "التصنيف: جارٍ"
+  },
+  "batchReadback": {
+    "database": "tajwal_qa_cem05_202605",
+    "id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+    "status": "completed",
+    "rowCount": 2208,
+    "insertedCount": 2114,
+    "quarantinedCount": 0,
+    "sourceFileName": "CEMENTRA-2026-05-SYNTHETIC.xlsx",
+    "deviceSerial": "CEM05-MAY-SYNTH-01",
+    "siteName": "سمنترا — الراجحي",
+    "eventRowsInBatch": 2114,
+    "uniqueDeviceEvents": 2208,
+    "activePairs": 1104,
+    "resolvedEvents": 2114,
+    "quarantinedEvents": 0
+  },
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-cem05/qa/coverage/2026-05/cementra/runs/2026-10-13-run-01/sql/1791910990935-stage2-cem05-t5-full-import-readback.txt",
+  "note": "94 two-person rows were accepted first. The full-file batch reports its own rows and unique device event total separately; no M61 badge/person exists in the configured world."
+}

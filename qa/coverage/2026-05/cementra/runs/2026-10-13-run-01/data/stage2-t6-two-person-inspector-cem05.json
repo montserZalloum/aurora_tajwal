@@ -1,0 +1,254 @@
+{
+  "database": "tajwal_qa_cem05_202605",
+  "actor": "U-140/project_manager; T-6 punch inspector reader",
+  "pathTried": "T-7 detail directs the reviewer to the T-6 punch inspector; readPunchesForPersonDay inspected the stored segments/pairs without repair.",
+  "resolution": "No correction was saved; the fixture declares the 24-hour spans synthetic, and changing their segments would invent source data.",
+  "readbacks": {
+    "M04_16h_20260504": {
+      "alias": "M04",
+      "date": "2026-05-04",
+      "rows": [
+        {
+          "id": "01M4V34WVFTG780AF57RDW6PAK",
+          "punched_at": "2026-05-04T05:00:00.000Z",
+          "legal_entity_id": "00000000000000000000000000",
+          "import_batch_id": "01M4V34WVCVFPXJ9Y3X9E2P2CA",
+          "source_row_no": 63,
+          "device_serial": "CEM05-MAY-SYNTH-01",
+          "device_name": "Cementra May 2026 Synthetic",
+          "raw_badge": "CEMENTRA-MAY-M04",
+          "punch_state": "check_in",
+          "work_code": null,
+          "work_code_alias": null,
+          "temperature": "N/A",
+          "mask": "N/A",
+          "data_source": "Synthetic",
+          "person_id": "01M4TX3WFDJ56QPBE1329AQ365",
+          "resolution_status": "resolved",
+          "resolution_reason": "matched_identifier",
+          "foreign_evidence": {
+            "name": "M04",
+            "position": "",
+            "department": "الراجحي",
+            "department_id": "1"
+          },
+          "entry_date_provisional": "2026-05-04",
+          "cleaning_state": "kept",
+          "created_at": "2026-10-13T16:57:18.442Z",
+          "paired": true
+        },
+        {
+          "id": "01M4V34WVF7WHSC89Q4TEP06PS",
+          "punched_at": "2026-05-04T21:00:00.000Z",
+          "legal_entity_id": "00000000000000000000000000",
+          "import_batch_id": "01M4V34WVCVFPXJ9Y3X9E2P2CA",
+          "source_row_no": 64,
+          "device_serial": "CEM05-MAY-SYNTH-01",
+          "device_name": "Cementra May 2026 Synthetic",
+          "raw_badge": "CEMENTRA-MAY-M04",
+          "punch_state": "check_out",
+          "work_code": null,
+          "work_code_alias": null,
+          "temperature": "N/A",
+          "mask": "N/A",
+          "data_source": "Synthetic",
+          "person_id": "01M4TX3WFDJ56QPBE1329AQ365",
+          "resolution_status": "resolved",
+          "resolution_reason": "matched_identifier",
+          "foreign_evidence": {
+            "name": "M04",
+            "position": "",
+            "department": "الراجحي",
+            "department_id": "1"
+          },
+          "entry_date_provisional": "2026-05-04",
+          "cleaning_state": "kept",
+          "created_at": "2026-10-13T16:57:18.442Z",
+          "paired": true
+        }
+      ],
+      "pairs": [
+        {
+          "id": "01M4V34X3K4NFXW6QA8J9P9Z6V",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M4V34WVFTG780AF57RDW6PAK",
+          "in_event_punched_at": "2026-05-04T05:00:00.000Z",
+          "out_event_id": "01M4V34WVF7WHSC89Q4TEP06PS",
+          "out_event_punched_at": "2026-05-04T21:00:00.000Z",
+          "in_at": "2026-05-04T05:00:00.000Z",
+          "out_at": "2026-05-04T21:00:00.000Z",
+          "entry_date": "2026-05-04",
+          "duration_seconds": 57600,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M4TX3WFDJ56QPBE1329AQ365",
+          "version": 2,
+          "employment_contract_id": "01M4TYDMNB9HCW0B6YXY9VTN47",
+          "import_batch_id": "01M4V34WVCVFPXJ9Y3X9E2P2CA",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-10-13T16:57:18.667Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 57600
+        }
+      },
+      "availableIn": [],
+      "availableOut": [],
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "repairMode": "existing",
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…تصحيح إداريتعديل بموجب اعتماد العميلخطأ إدخال — تصحيحعطل جهاز البصمةعمل خارج ا",
+        "ملاحظة"
+      ],
+      "pairRowButtons": [
+        "لماذا هذا الاقتران؟",
+        "استبدال الزوج"
+      ],
+      "unpairReplaceControls": [
+        "استبدال الزوج"
+      ]
+    },
+    "M01_24h_20260511": {
+      "alias": "M01",
+      "date": "2026-05-11",
+      "rows": [
+        {
+          "id": "01M4V34WVEP56ZYG6HHW1J86B7",
+          "punched_at": "2026-05-11T05:00:00.000Z",
+          "legal_entity_id": "00000000000000000000000000",
+          "import_batch_id": "01M4V34WVCVFPXJ9Y3X9E2P2CA",
+          "source_row_no": 25,
+          "device_serial": "CEM05-MAY-SYNTH-01",
+          "device_name": "Cementra May 2026 Synthetic",
+          "raw_badge": "CEMENTRA-MAY-M01",
+          "punch_state": "check_in",
+          "work_code": null,
+          "work_code_alias": null,
+          "temperature": "N/A",
+          "mask": "N/A",
+          "data_source": "Synthetic",
+          "person_id": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+          "resolution_status": "resolved",
+          "resolution_reason": "matched_identifier",
+          "foreign_evidence": {
+            "name": "M01",
+            "position": "",
+            "department": "الراجحي",
+            "department_id": "1"
+          },
+          "entry_date_provisional": "2026-05-11",
+          "cleaning_state": "kept",
+          "created_at": "2026-10-13T16:57:18.442Z",
+          "paired": true
+        },
+        {
+          "id": "01M4V34WVE27Q9W9VGA6ZFCH93",
+          "punched_at": "2026-05-12T05:00:00.000Z",
+          "legal_entity_id": "00000000000000000000000000",
+          "import_batch_id": "01M4V34WVCVFPXJ9Y3X9E2P2CA",
+          "source_row_no": 26,
+          "device_serial": "CEM05-MAY-SYNTH-01",
+          "device_name": "Cementra May 2026 Synthetic",
+          "raw_badge": "CEMENTRA-MAY-M01",
+          "punch_state": "check_out",
+          "work_code": null,
+          "work_code_alias": null,
+          "temperature": "N/A",
+          "mask": "N/A",
+          "data_source": "Synthetic",
+          "person_id": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+          "resolution_status": "resolved",
+          "resolution_reason": "matched_identifier",
+          "foreign_evidence": {
+            "name": "M01",
+            "position": "",
+            "department": "الراجحي",
+            "department_id": "1"
+          },
+          "entry_date_provisional": "2026-05-11",
+          "cleaning_state": "kept",
+          "created_at": "2026-10-13T16:57:18.442Z",
+          "paired": true
+        }
+      ],
+      "pairs": [
+        {
+          "id": "01M4V34X34E2M2WV3HVDSRCX7C",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M4V34WVEP56ZYG6HHW1J86B7",
+          "in_event_punched_at": "2026-05-11T05:00:00.000Z",
+          "out_event_id": "01M4V34WVE27Q9W9VGA6ZFCH93",
+          "out_event_punched_at": "2026-05-12T05:00:00.000Z",
+          "in_at": "2026-05-11T05:00:00.000Z",
+          "out_at": "2026-05-12T05:00:00.000Z",
+          "entry_date": "2026-05-11",
+          "duration_seconds": 86400,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+          "version": 2,
+          "employment_contract_id": "01M4TYDH4F8Q21FYSYHX67VE5W",
+          "import_batch_id": "01M4V34WVCVFPXJ9Y3X9E2P2CA",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-10-13T16:57:18.667Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 86400
+        }
+      },
+      "availableIn": [],
+      "availableOut": [],
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "repairMode": "existing",
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…تصحيح إداريتعديل بموجب اعتماد العميلخطأ إدخال — تصحيحعطل جهاز البصمةعمل خارج ا",
+        "ملاحظة"
+      ],
+      "pairRowButtons": [
+        "لماذا هذا الاقتران؟",
+        "استبدال الزوج"
+      ],
+      "unpairReplaceControls": [
+        "استبدال الزوج"
+      ]
+    }
+  }
+}

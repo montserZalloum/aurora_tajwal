@@ -1,0 +1,1 @@
+[{"id" : "01M4TYEG0CDP6VXHX9VSJQ7GBX", "jobTitle" : "الراجحي التعبئه", "payRate" : "9.0000", "payRateKind" : "daily", "attendanceType" : "يوميات", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "siteId" : "01M4TX2MJD269GN9CPC659WD1Y", "departmentId" : "01M4TX2NJE15M57C4RX7N0Z44Q"}]

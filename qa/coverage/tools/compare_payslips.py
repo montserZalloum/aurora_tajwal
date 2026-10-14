@@ -108,6 +108,8 @@ def normalized_oracle(employee: dict[str, Any]) -> dict[str, dict[str, Any]]:
                 "sources": detail.get("sources", []),
                 "basis": detail.get("basis"),
             }
+            if "quantity_hours" in detail:
+                row[source]["quantity_hours"] = detail.get("quantity_hours")
         if row:
             result[str(category)] = row
     return result
@@ -313,6 +315,32 @@ def line_amount(line: dict[str, Any]) -> Decimal:
     return parsed if parsed is not None else Decimal(0)
 
 
+def line_quantity_hours(line: dict[str, Any]) -> Decimal | None:
+    """Normalize an optional system-line quantity to decimal hours."""
+    value = line.get("quantity_hours")
+    if value is not None:
+        return amount(value, "system line quantity_hours")
+    value = line.get("quantity_seconds")
+    if value is not None:
+        return Decimal(str(value or 0)) / Decimal(3600)
+    quantity = line.get("quantity")
+    if isinstance(quantity, dict):
+        if quantity.get("hours") is not None:
+            return amount(quantity["hours"], "system line quantity.hours")
+        if quantity.get("seconds") is not None:
+            return Decimal(str(quantity["seconds"] or 0)) / Decimal(3600)
+    return None
+
+
+def actual_quantity_hours(lines: list[dict[str, Any]]) -> Decimal | None:
+    if not lines:
+        return Decimal(0)
+    quantities = [line_quantity_hours(line) for line in lines]
+    if any(value is None for value in quantities):
+        return None
+    return sum((value for value in quantities if value is not None), Decimal(0))
+
+
 def actual_for(
     category: str,
     person: dict[str, Any] | None,
@@ -366,6 +394,22 @@ def compare(expected: dict[str, Any], payslips: dict[str, Any], line_map: dict[s
             actual, selected, not_comparable = actual_for(category, person, lines_by_alias.get(alias, []), line_map)
             workbook_delta = dec_delta(actual, workbook)
             rule_delta = dec_delta(actual, written_rule)
+            quantity_fields: dict[str, Any] = {}
+            if "quantity_hours" in workbook_row or "quantity_hours" in rule_row:
+                workbook_quantity = amount(workbook_row.get("quantity_hours"), f"{alias}/{category}/workbook quantity")
+                written_rule_quantity = amount(rule_row.get("quantity_hours"), f"{alias}/{category}/written-rule quantity")
+                actual_quantity = actual_quantity_hours(selected)
+                quantity_status = ("missing_system_person" if person is None else
+                                   "not_comparable" if actual_quantity is None else
+                                   "match" if actual_quantity == workbook_quantity else "differs")
+                quantity_fields = {
+                    "workbook_expected_quantity_hours": money(workbook_quantity),
+                    "written_rule_expected_quantity_hours": money(written_rule_quantity),
+                    "system_actual_quantity_hours": money(actual_quantity),
+                    "delta_vs_workbook_quantity_hours": money(dec_delta(actual_quantity, workbook_quantity)),
+                    "delta_vs_written_rule_quantity_hours": money(dec_delta(actual_quantity, written_rule_quantity)),
+                    "quantity_status": quantity_status,
+                }
             if person is None:
                 status = "missing_system_person"
             elif workbook is None:
@@ -402,6 +446,7 @@ def compare(expected: dict[str, Any], payslips: dict[str, Any], line_map: dict[s
                     "line_id": line.get("id"),
                     "trace_id": line.get("trace_id"),
                 } for line in selected],
+                **quantity_fields,
                 "payslip": None if person is None else {
                     "id": person.get("payslip_id", person.get("payslip_id")),
                     "status": person.get("status"),
@@ -514,6 +559,20 @@ def markdown(report: dict[str, Any], expected_path: Path, payslip_path: Path) ->
         compared = sum(counts.values())
         other = compared - counts.get("match", 0) - counts.get("differs", 0)
         lines.append(f"| `{category}` | {compared} | {counts.get('match', 0)} | {counts.get('differs', 0)} | {other} |")
+    quantity_rows = [row for row in report["rows"] if "quantity_status" in row]
+    if quantity_rows:
+        quantity_counts = Counter(row["quantity_status"] for row in quantity_rows)
+        lines += ["", "## Component quantity comparisons", "",
+                  "Expected component hours are compared with the mapped payslip lines; money remains compared independently above.", "",
+                  "| Status | Rows |", "|---|---:|"]
+        for status, count in sorted(quantity_counts.items()):
+            lines.append(f"| `{status}` | {count} |")
+        lines += ["", "| Alias | Component | Workbook h | Written-rule h | System h | Δ workbook | Δ written rule | Status |",
+                  "|---|---|---:|---:|---:|---:|---:|---|"]
+        for row in quantity_rows:
+            lines.append(f"| {row['alias']} | `{row['category']}` | {row['workbook_expected_quantity_hours'] or '—'} | "
+                         f"{row['written_rule_expected_quantity_hours'] or '—'} | {row['system_actual_quantity_hours'] or '—'} | "
+                         f"{row['delta_vs_workbook_quantity_hours'] or '—'} | {row['delta_vs_written_rule_quantity_hours'] or '—'} | `{row['quantity_status']}` |")
     lines += ["", "## Top differences against workbook amount", "", "| Alias | Category | Workbook JOD | Written-rule JOD | System JOD | System − workbook JOD | Status |", "|---|---|---:|---:|---:|---:|---|"]
     differences = report["top_differences"]
     if differences:

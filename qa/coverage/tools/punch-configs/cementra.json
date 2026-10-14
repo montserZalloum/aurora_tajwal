@@ -1,0 +1,43 @@
+{
+  "client": "cementra",
+  "workbook_timestamp": "2026-10-13T00:00:00Z",
+  "filename_prefix": "CEMENTRA",
+  "business_timezone": "Asia/Amman",
+  "badge_prefix": "CEMENTRA-MAY-",
+  "alias_regex": "M\\d{2}",
+  "reference_hours_field": "salary_grid_hours",
+  "hours_key": "hours",
+  "source_sheet": "SALARY F28:AJ88 joined by row to الدوام",
+  "default_shift_code": "cementra-m-day-8h",
+  "pattern_shift_codes": {
+    "M": "cementra-m-day-8h",
+    "K": "cementra-k-day-8h"
+  },
+  "shift_definitions": {
+    "cementra-m-day-8h": {
+      "start": "08:00",
+      "end": "16:00",
+      "break": "00:00",
+      "paid_hours": "8",
+      "basis": "Synthetic standard interval for the M monthly pattern; workbook gives daily totals but no clock times or break record."
+    },
+    "cementra-k-day-8h": {
+      "start": "08:00",
+      "end": "16:00",
+      "break": "00:00",
+      "paid_hours": "8",
+      "basis": "Synthetic standard interval for the K daily-wage pattern; workbook gives daily totals but no clock times or break record."
+    }
+  },
+  "two_person_aliases": [
+    "M04",
+    "M01"
+  ],
+  "department": "الراجحي",
+  "department_id": "1",
+  "department_id_note": "Synthetic import fixture ID only; the UI lane creates the department record.",
+  "worksheet_title": "Cementra May 2026 Synthetic",
+  "device_name": "Cementra May 2026 Synthetic",
+  "device_serial": "CEMENTRA-MAY-SYNTH-01",
+  "data_source": "Synthetic"
+}

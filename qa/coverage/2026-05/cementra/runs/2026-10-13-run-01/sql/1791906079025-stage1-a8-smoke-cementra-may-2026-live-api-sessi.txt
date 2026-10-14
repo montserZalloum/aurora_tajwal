@@ -1,0 +1,1 @@
+{"query_database" : "tajwal_qa_cem05_202605_snap_smoke_actions", "api_sessions" : [{"database" : "tajwal_qa_cem05_202605_snap_smoke_actions", "application" : "qa-cem05-api", "state" : "idle"}]}

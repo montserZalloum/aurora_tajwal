@@ -167,6 +167,13 @@ From [the Cementra Other run](2026-07/cementra-other/runs/2026-10-13-run-01/REPO
 24. **Open-ended placeholder contracts raise `roster_mismatch` for every finished month after the workbook month** (Cementra: 19 September items). Expect them;
     they are our input (no end date), not a detector defect.
 
+## Mistakes from Cementra May 2026 run-01 (do not repeat)
+
+25. **Accept work on public-holiday dates before daily sheets, like rest-day work.** Unaccepted PH-date attendance paid 0 and blocked sheets in attempt 1.
+26. **Monthly `basic` is one folded line.** It includes rest-entitlement and holiday-allowance hours (PD-364); compare the folded basic, never file the zero-amount component lines.
+27. **P-7 adjustments need a computed slip.** Plan BE as a sequence-1 comparison followed by a sequence-2 recompute; G-49 can leave advance instalments on sequence 1 until fixed.
+28. **The holiday-allowance `denial_cutoff` window is the whole month's attendance.** The workbook reproduces only that way; a PH-block-only reading is wrong.
+
 ## Finish
 
 In the same change as the run folder:

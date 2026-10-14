@@ -1,0 +1,38 @@
+# Client inputs and owner rulings — Cementra May 2026, attempt 2
+
+Workbook/source values come from [setup inputs](../../reference/setup-inputs.md), [employees](../../reference/employees.json), [rules](../../reference/rules.json), [cases](../../reference/cases.md), [self-check](../../reference/self-check.md), [punch specification](../../punches/README.md), and [expected values](calc/expected.json). Applied per-person values are in [stage3 money inputs](data/stage3-cem05-money-inputs.csv). Attempt 1's retained register is [needs-register-attempt1.md](needs-register-attempt1.md).
+
+| ID | Source / question | Applied decision and attempt-2 status |
+|---|---|---|
+| OR-01 | SALARY rows 47 and 88; M20 and M61 share a normalized name. Row 88 has no rate, pattern, or hours and is outside totals 28:87. | Do not create M61 or a second contract/badge. M61 stays N-E. Its missing comparison rows are owner_ruling_needed, not a system failure. |
+| OR-02 | SALARY AN:AV Friday values; BR-6a; PRD §5.5.2; PD-366. The workbook's historical Friday ladder differs from weighted weekly rest. | Use M profile rest_proration weekly, Sat–Thu, nominal 8 h, minimum 3 qualifying days, partial weeks weighted. M19/M36 partial-week differences stay owner_ruling_needed pending the partial hire-week convention. |
+| OR-03 | SALARY BK=21.75, zero, or blank; SS rules BR-9a–BR-9d. | Enrol exactly 34 people with BK=21.75 and register wage 290; no enrolment for BK=0 or blank BK. Enter P-8 wage bound before P-2. Actual enrolled count and assessments match this list. |
+| OR-04 | SALARY attendance boundaries; start/end dates absent; E-9 requires hire date for advance holders. | CONVENTION EMPLOYMENT-DATES: starts M06 05-18, M09 05-11, M11 05-11, M15 05-18, M19 05-19, M28 05-18, M36 05-18, M42 05-10, M51 05-12; every other contract starts 2026-05-01. No end dates invented. The 28 advance bearers received hire date 2026-01-01 with reason “QA placeholder — hire date is a client input (Cementra May 2026 coverage)” before E-9; no refusal occurred. |
+| OR-05 | SALARY BE rows: M24 +24.17, M30 +21.75, M32 +12.08, M39 +9.00, M44 +24.17, M46 +21.75, M51 +11.27, M52 +12.08, M55 +12.08, M57 −40.00. | A-6 positive and negative categories existed. U-104 entered all ten through P-7 after sequence 1, with reason “فروقات — workbook SALARY BE (Cementra May 2026 coverage)”. All ten exact values land on sequence 2, total +108.35 JOD. M57 lowers net by 40 but is represented as positive gross and deduction relative to the oracle; retain OR-05 as a presentation ruling. |
+| OR-06 | SALARY BF60:BG60 and employees.json sick evidence. M33 has 72 sick hours but no dates or dated sick record. | No leave entered. M33 BF/BG comparison is input (no dates); no dates or approval were inferred. |
+| OR-07 | SALARY BL/BM/BQ and the SALARY-keyed advance ledger. Several ledger balances/terms need client confirmation. | ADV: current BL is one May instalment and principal; old principal is BM+BQ with BM as instalment. Use SALARY BL where it differs from ledger VLOOKUP (M09, M22, M32). No fuzzy M39 ledger row or unmatched person was added. Readback is 29 plans, 2,895 JOD principal, 2,670 JOD due in May. |
+| OR-08 | Jordan tax source and DD-5 / income-tax setup are not confirmed. | Load the six Jordan-2026 brackets as a labelled WORKAROUND. No claim that tax values are confirmed advice. |
+| OR-09 | SALARY calendar row and 2026 holiday dates. The workbook does not mark 1 May; it is Friday rest for M. | Do not add 1 May as a PH. Use Independence Day 25 May and Eid al-Adha 26–30 May for this client/site. |
+| OR-10 | SALARY general allowance D and manual BA cells. M17 and M59 have BA values while D is blank. | Enter general D=25 only for M12/M20/M25/M33/M34. Enter none for M17/M59. Personal allowance is unprorated: M03=60, M47=40, M56=32. No bonus. |
+| OR-11 | FR-FRI-7 / BR-8 / BR-22 continuity and cutoff; SALARY attendance; workbook AV has 48 h for 36 M rows. The cutoff window is disputed. | Preserve both comparisons. The initial PH-block-only convention qualifies M12/M20/M28/M35/M38. R2 oracle also retains a whole-May attendance-window candidate. P-2 returns 40 h for 34 M people and zero for M16/M19/M33/M36; the workbook retains its 48 h lump. Classify the interpretation difference as owner_ruling_needed, not product. See [R2 comparison](compare/comparison.md). |
+| OR-12 | SALARY general/personal allowance inputs and BR-11. | General allowance is D × positive-basic days ÷ 21 for M; personal BB remains unprorated; no bonuses. The editor offers worked_days / pattern_days, rounding 2 dp, cap 100%. M resolves to 21 pattern days. It cannot hold the requested fixed 31-day K divisor; K resolves to 25 because the calendar overlays the every-day pattern. No K D allowance was due in May. |
+| OR-13 | Advance balances, instalment evidence, and missing ledger documentation. | Apply the instructed BL and BM schedule only. Do not infer grant dates, external vouchers, or another balance where no source record exists. [Advance schedule readback](system/payslips-r2-seq2.json) and [binding result](data/stage3-cem05-advance-binding.json) show the posted sequence-1 lines; the sequence-2 omission is G-49. |
+| OR-14 | SS enrolment type, thresholds, first-month rules and registered wage. | Apply monthly regular coverage regardless of days; first-month hire requires at least 16 distinct days; daily wage requires at least 16 days. P-8 bounds are set. Of 34 enrolled, 24 M and 10 K meet the configured coverage; 26 are not enrolled. |
+
+## Client-supplied setup conventions
+
+- **SITE-INPUT:** use or create client شركة سمنترا (Cementra), site سمنترا — الراجحي, department الراجحي. Payroll only; no work package, A-4 sale rate, B-1, or invoice evidence.
+- **Population:** M01–M60 only; exactly one contract per person. M61 is excluded by OR-01. No second contract or device work code is inferred.
+- **Pay types:** 38 monthly M contracts at 290 JOD/month; 22 daily-wage K contracts at 9 JOD per 8-hour day (1.125 JOD/h), not SALARY C=290. No K rest entitlement, holiday allowance, or PH premium. K OT is same rate ×1.0.
+- **Shifts and patterns:** both shifts 08:00–16:00 with no break. M is Saturday–Thursday, eight hours per day, Friday rest; K works every day, eight hours per day. Assign from the instructed contract start.
+- **Punch input:** each 16-hour day is one continuous 08:00–00:00 pair; no second shift or extra work code. Any 24-hour clock interpretation remains uncertain because the times are synthetic.
+- **Daily sheets:** approval chain existed before sheets and used U-121/site supervisor → U-112/department head → U-133/HR → qa-cem05-clientrep. T-2 readiness still blocked ten dates before the approval chain; no bypass was made.
+- **Devices:** one site-scoped device and one manifest badge per M01–M60; skip M61.
+- **Attempt 2 queue decisions:** OT-AUTH matched workbook excess hours; accept the eight M rest-day cells; accept all 72 PH-date work rows using their T-2 path. Do not dismiss PH work or invent leave for absences.
+
+## Comparison consequences that remain open
+
+- P-2 sequence 2 dropped all 29 advance recoveries from its current slips while the instalments stayed posted to sequence 1 (G-49).
+- The ten BE entries are present as requested; M57's signed presentation differs from the oracle convention but not net.
+- The daily-wage dry-run limitation and K holiday-calendar overlay are the proposed G-63/G-64 findings in [findings.md](findings.md).
+- M33 sick leave remains skipped for missing dates; M61 remains excluded; synthetic clock spans are not interpreted as real attendance times.

@@ -1,0 +1,205 @@
+{
+  "database": "tajwal_qa_cem05_202605",
+  "apiPort": 3600,
+  "appPort": 4773,
+  "actor": "U-140",
+  "purpose": "Read-only retry and request/response timing diagnosis for prior shared T-6 timeouts.",
+  "outcomes": [
+    {
+      "alias": "M46",
+      "date": "2026-05-10",
+      "result": "PASS",
+      "rows": 2,
+      "pairs": 1,
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 86400
+        }
+      },
+      "events": [
+        {
+          "event": "request",
+          "method": "GET",
+          "date": "2026-10-13"
+        },
+        {
+          "event": "request",
+          "method": "GET",
+          "date": "2026-10-14"
+        },
+        {
+          "event": "response",
+          "status": 200,
+          "date": "2026-10-13"
+        },
+        {
+          "event": "response",
+          "status": 200,
+          "date": "2026-10-14"
+        },
+        {
+          "event": "request",
+          "method": "GET",
+          "date": "2026-10-13"
+        },
+        {
+          "event": "request",
+          "method": "GET",
+          "date": "2026-10-14"
+        },
+        {
+          "event": "response",
+          "status": 200,
+          "date": "2026-10-14"
+        },
+        {
+          "event": "response",
+          "status": 200,
+          "date": "2026-10-13"
+        },
+        {
+          "event": "request",
+          "method": "GET",
+          "date": "2026-05-11"
+        },
+        {
+          "event": "request",
+          "method": "GET",
+          "date": "2026-05-12"
+        },
+        {
+          "event": "response",
+          "status": 200,
+          "date": "2026-05-11"
+        },
+        {
+          "event": "response",
+          "status": 200,
+          "date": "2026-05-12"
+        },
+        {
+          "event": "request",
+          "method": "GET",
+          "date": "2026-05-10"
+        },
+        {
+          "event": "request",
+          "method": "GET",
+          "date": "2026-05-11"
+        },
+        {
+          "event": "response",
+          "status": 200,
+          "date": "2026-05-10"
+        },
+        {
+          "event": "response",
+          "status": 200,
+          "date": "2026-05-11"
+        }
+      ]
+    },
+    {
+      "alias": "M55",
+      "date": "2026-05-16",
+      "result": "PASS",
+      "rows": 2,
+      "pairs": 1,
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 72000
+        }
+      },
+      "events": [
+        {
+          "event": "request",
+          "method": "GET",
+          "date": "2026-05-10"
+        },
+        {
+          "event": "request",
+          "method": "GET",
+          "date": "2026-05-11"
+        },
+        {
+          "event": "response",
+          "status": 200,
+          "date": "2026-05-11"
+        },
+        {
+          "event": "response",
+          "status": 200,
+          "date": "2026-05-10"
+        },
+        {
+          "event": "request",
+          "method": "GET",
+          "date": "2026-05-10"
+        },
+        {
+          "event": "request",
+          "method": "GET",
+          "date": "2026-05-11"
+        },
+        {
+          "event": "response",
+          "status": 200,
+          "date": "2026-05-11"
+        },
+        {
+          "event": "response",
+          "status": 200,
+          "date": "2026-05-10"
+        },
+        {
+          "event": "request",
+          "method": "GET",
+          "date": "2026-05-17"
+        },
+        {
+          "event": "request",
+          "method": "GET",
+          "date": "2026-05-18"
+        },
+        {
+          "event": "response",
+          "status": 200,
+          "date": "2026-05-17"
+        },
+        {
+          "event": "response",
+          "status": 200,
+          "date": "2026-05-18"
+        },
+        {
+          "event": "request",
+          "method": "GET",
+          "date": "2026-05-16"
+        },
+        {
+          "event": "request",
+          "method": "GET",
+          "date": "2026-05-17"
+        },
+        {
+          "event": "response",
+          "status": 200,
+          "date": "2026-05-16"
+        },
+        {
+          "event": "response",
+          "status": 200,
+          "date": "2026-05-17"
+        }
+      ]
+    }
+  ]
+}

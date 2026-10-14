@@ -1,0 +1,32 @@
+# Client inputs and owner rulings — Cementra May 2026
+
+Expected workbook values and source cells are in [expected.json](calc/expected.json), [setup-inputs.md](../../reference/setup-inputs.md), [employees.json](../../reference/employees.json), [rules.json](../../reference/rules.json), and [cases.md](../../reference/cases.md). The punch-time construction is in [punches/README.md](../../punches/README.md). These entries preserve unresolved client questions while recording the explicit owner decisions used for this QA run.
+
+| ID | Source / question | Applied decision or current status |
+|---|---|---|
+| OR-01 | SALARY A47:E47 vs A88:E88; F88:AJ88; totals 28:87. M20 and M61 share a name, but row 88 lacks rate/pattern/hours and is outside totals. | Applied owner ruling: create no M61 person/contract/badge. It is N-E for this run; M61-only comparison rows are owner_ruling_needed, not a product failure. |
+| OR-02 | Friday AN27:AV86, SALARY AP28:AP87, PRD §5.5.2 and requirements BR-6a. Workbook Friday ladder differs from current weighted rule. | Applied owner ruling: configure BR-6a weekly weighted rest with nominal 8 hours and min_qualifying_days 3 on the site M profile. |
+| OR-03 | SALARY C28:C88 and BK28:BK88; corpus SS formula; requirements BR-9a–BR-9d. | Applied SS-LIST-MAY: enroll exactly the 34 persons with SALARY BK=21.75 and register wage 290; no enrollment for BK=0 or missing formula. Bounds entered on P-8 before P-2. |
+| OR-04 | Attendance boundaries SALARY F28:AJ88; requirements BR-6a; G-51. | Applied EMPLOYMENT-DATES: nine mid-month starts are M06 05-18, M09 05-11, M11 05-11, M15 05-18, M19 05-19, M28 05-18, M36 05-18, M42 05-10 and M51 05-12. Others start 2026-05-01. No end dates were invented. Advance holders received the 2026-01-01 placeholder hire date and supplied E-2 reason before E-9; refusal did not occur. |
+| OR-05 | SALARY BE28:BE87 and requirements BR-16. Ten signed BE amounts have no client reason/provenance. | Ten exact adjustments listed in [adjustment attempt](data/stage2-cem05-adjustments.json) were deferred. A-6 positive/negative categories were created, but P-7 requires an existing compiled payslip and returned HTTP 422 for empty payslip_id. No adjustment was saved and P-2 was not recomputed. |
+| OR-06 | SALARY BF60:BG60; Sick B2:C28; requirements BR-10a/BR-10b. | M33 has 72 workbook sick hours, but no dates or matching exact-name sick evidence. No sick leave was entered. Its sick-pay difference is input (no dates — OR-06). |
+| OR-07 | SALARY BL:BM and BQ, BY keys, and سلف A2:D207. Grant records, repayment dates and balances need client confirmation. | Applied ADV for comparison: current BL is one May instalment; old principal is BM+BQ with BM instalment. Plans were created for the instructed bearers only. No M39 fuzzy ledger candidate or unmatched ledger advance was added. See [money inputs](data/stage2-cem05-money-inputs.csv) and [payslip schedule](system/payslips.json). |
+| OR-08 | Requirements for tax setup; G-28 and DD-5. | Applied labelled Jordan-2026 WORKAROUND: six brackets loaded before P-2. Tax basis/rates remain unconfirmed client inputs; no claim that the workaround is approved tax advice. |
+| OR-09 | SALARY F4:AJ4 and 2026 calendar source. | Applied owner ruling: do not add 1 May as a PH; it is Friday rest for M and ordinary work for K. The client calendar includes 25 May Independence Day and 26–30 May Eid al-Adha. |
+| OR-10 | SALARY D44:BA44 and D86:BA86; corpus allowance logic; DD-14. | Applied owner ruling: general D=25 only for M12, M20, M25, M33, M34. M17/M59 D is blank despite manual BA cells, so no general allowance is entered. Personal allowance is M03=60, M47=40, M56=32, unprorated; no bonus. |
+| OR-11 | Friday AV rows and rules BR-1, BR-2, BR-6a, BR-8. Workbook has a 48-hour lump for 36 M rows; source does not explain all eligibility. | Applied continuity plus three-attended-PH-day cutoff. By the instructed written rule, only M12, M20, M28, M35 and M38 qualify. Preserve the workbook lump separately as an OR-11 comparison input; P-2's zero-value component behavior is documented in [comparison.md](compare-attempt1/comparison.md). |
+| OR-12 | SALARY D/BA/BB/BC/BD and requirements BR-11. | General allowance is D × positive-basic days ÷ 21 for M and ÷ 31 for K, rounded to 2 dp; personal BB and bonus BC are unprorated. M denominator resolves to 21. The rule editor cannot hold fixed ÷31 for K; it resolves pattern_days=25 after PH overlay. No K D allowance is due in May. |
+| OR-13 | SALARY BL/BM/BQ, requirements BR-12 and سلف ledger. | Applied the instructed current BL and old BM repayments only. Existing schedules and posted May due amounts are read back; grant date, ledger reference and outstanding principal remain client inputs where source records are absent. |
+| OR-14 | SALARY BK/C and requirements BR-9a–BR-9d. | Applied written threshold: monthly salaried regular months are covered regardless of days; first month requires ≥16 distinct days; daily wage requires ≥16 distinct days. The site SS profile uses registered wage, 7.5% employee / 14.25% employer, and the instructed enrollment list. |
+
+## Additional client-supplied setup conventions
+
+- SITE-INPUT: reuse or create شركة سمنترا (Cementra); create one site سمنترا — الراجحي and department الراجحي. Payroll only: no package, A-4 sale rate, B-1, or invoice evidence.
+- Pattern M is Saturday–Thursday, eight hours/day with Friday rest. Pattern K is every day, eight hours/day. Both use 08:00–16:00 shifts with no break. Contract assignment follows the supplied start date.
+- Each person has one contract only. The supplied 16-hour days remain one continuous pair; no second contract or device work code was inferred.
+- The daily-wage rate is 9 JOD per eight-hour day, not the SALARY C=290 registered-wage candidate.
+- The approval chain uses the four owning roles before any sheet exists: site supervisor, department head, HR, client representative.
+- One site device and 60 unique manifest badges are used; M61 is skipped.
+- Public-holiday queue items were not acknowledged or dismissed. Absence days remain attendance facts and no leave was invented.
+
+Per-person rates, allowance and BE values, advance amounts, SS flags, starts, ends and hire dates are in [stage2-cem05-money-inputs.csv](data/stage2-cem05-money-inputs.csv). Exact ten BE inputs and the P-7 refusal are in [stage2-cem05-adjustments.json](data/stage2-cem05-adjustments.json).

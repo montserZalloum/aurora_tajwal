@@ -1,0 +1,9 @@
+{
+  "snapshot": "tajwal_qa_cem05_202605_snap_imported",
+  "stage": "imported",
+  "source_database": "tajwal_qa_cem05_202605",
+  "git_rev": "b44f495e05437ee185ac49c1e2460b3418b24086",
+  "readback": "snapshots/tajwal_qa_cem05_202605_snap_imported.readback.json",
+  "verified_at_utc": "2026-10-13T17:04:39.115Z",
+  "note": "Snapshot database was cloned successfully; its first verification query used a nonexistent payroll_run.period column. This readback verified the existing immutable clone without recreating it."
+}

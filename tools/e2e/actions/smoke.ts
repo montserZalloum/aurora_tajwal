@@ -904,33 +904,61 @@ const cases: Record<string, () => Promise<void>> = {
   },
   a8: async () => {
     const admin = await createContext(browser, { config, userId: 'U-152' })
+    let hr: Awaited<ReturnType<typeof createContext>> | undefined
+    let pm: Awaited<ReturnType<typeof createContext>> | undefined
     try {
       const adminPage = await loginAs(admin, 'U-152', config)
       const clientCode = 'QA A8 Smoke Client'
       const clientName = 'QA A8 Smoke Client'
-      const clients = await a1.readClients(adminPage, { config })
-      if (!clients.some(row => Object.values(row).includes(clientCode))) {
+      const clientCount = Number(readonlyQuery(`SELECT count(*) FROM client WHERE name_ar='${clientName.replaceAll("'", "''")}' AND archived_at IS NULL`, { name: 'smoke-a8-existing-client', config }).result.trim())
+      if (clientCount > 1) throw new Error('A-8 smoke has duplicate clients with the fixture name')
+      if (!clientCount) {
         await a1.createClient(adminPage, { nameAr: clientName, nameEn: clientName }, { config })
       }
       const contractCode = 'QA-R03-SMOKE-A8-CC'
       const contractCount = Number(readonlyQuery(`SELECT count(*) FROM commercial_contract WHERE contract_number='${contractCode}'`, { name: 'smoke-a8-existing-contract', config }).result.trim())
       if (!contractCount) await a1.createCommercialContract(adminPage, { clientName: clientCode, contractNumber: contractCode, validFrom: '2026-01-01', validTo: '2026-12-31' }, { config })
 
+      const ensureLegalEntityScope = async (login: string) => {
+        const scopeCount = Number(readonlyQuery(`SELECT count(*) FROM data_scope ds JOIN user_account u ON u.id=ds.user_account_id WHERE u.login='${login}' AND ds.scope_kind='legal_entity' AND ds.withdrawn_at IS NULL AND ds.valid_from<=CURRENT_DATE AND (ds.valid_to IS NULL OR ds.valid_to>CURRENT_DATE)`, { name: `smoke-a8-${login}-legal-scope`, config }).result.trim())
+        if (scopeCount > 1) throw new Error(`A-8 smoke found overlapping legal-entity scopes for ${login}`)
+        if (!scopeCount) {
+          const granted = await a13.grantScope(adminPage, { login, scopeKind: 'legal_entity', validFrom: '2026-01-01', reason: 'A-8 shared-action smoke: enable HR and project-manager annual calendar access.' }, { config })
+          if (granted.status < 200 || granted.status >= 300) throw new Error(`A-8 smoke legal-entity scope grant failed for ${login}`)
+        }
+      }
+      await ensureLegalEntityScope('U-133')
+      await ensureLegalEntityScope('U-140')
+      hr = await createContext(browser, { config, userId: 'U-133' })
+      const hrPage = await loginAs(hr, 'U-133', config)
+      pm = await createContext(browser, { config, userId: 'U-140' })
+      const pmPage = await loginAs(pm, 'U-140', config)
+
       const holidayName = 'QA-R03 Smoke PH'
       const holidayDate = '2026-11-11'
+      const calendarCount = Number(readonlyQuery(`SELECT count(*) FROM holiday_calendar WHERE year=2026`, { name: 'smoke-a8-existing-calendar', config }).result.trim())
+      if (calendarCount > 1) throw new Error('A-8 smoke has duplicate holiday calendars for 2026')
+      if (!calendarCount) {
+        const calendar = await a8.createHolidayCalendar(hrPage, { year: 2026 }, { config })
+        if (calendar.status < 200 || calendar.status >= 300) throw new Error('A-8 holiday calendar smoke create failed')
+      }
       const prior = readonlyQuery(`SELECT json_build_object('name',name_ar,'confirmed',confirmed_at IS NOT NULL) FROM holiday WHERE date='${holidayDate}' AND archived_at IS NULL LIMIT 1`, { name: 'smoke-a8-existing-date', config }).result.trim()
       if (prior) {
         const row = JSON.parse(prior) as { name: string; confirmed: boolean }
         if (row.name !== holidayName) throw new Error('A-8 smoke date is occupied by a different calendar entry')
-        if (!row.confirmed) await a8.confirmHoliday(adminPage, { holiday: holidayName }, { config })
+        if (!row.confirmed) await a8.confirmHoliday(hrPage, { holiday: holidayName }, { config })
       } else {
-        const created = await a8.addHoliday(adminPage, { calendarYear: 2026, date: holidayDate, name: holidayName, days: 1 }, { config })
+        const created = await a8.addHoliday(hrPage, { calendarYear: 2026, date: holidayDate, name: holidayName, days: 1 }, { config })
         if (created.status < 200 || created.status >= 300) throw new Error('A-8 holiday smoke create failed')
-        await a8.confirmHoliday(adminPage, { holiday: holidayName }, { config })
+        await a8.confirmHoliday(hrPage, { holiday: holidayName }, { config })
       }
-      await a8.setClientRecognition(adminPage, { holiday: holidayName, client: clientName, recognised: true }, { config })
-      await a8.listHolidays(adminPage, { year: 2026, archived: 'all' }, { config })
-    } finally { await closeContext(admin) }
+      await a8.setClientRecognition(pmPage, { holiday: holidayName, client: clientName, recognised: true }, { config })
+      await a8.listHolidays(hrPage, { year: 2026, archived: 'all' }, { config })
+    } finally {
+      if (pm) await closeContext(pm)
+      if (hr) await closeContext(hr)
+      await closeContext(admin)
+    }
   },
   a11: async () => {
     const admin = await createContext(browser, { config, userId: 'U-152' })

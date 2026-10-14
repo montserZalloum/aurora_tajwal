@@ -1,0 +1,16 @@
+{
+  "database": "tajwal_qa_cem05_202605",
+  "sequence2_run_id": "01M4V9HDWR7FY2PVKN9HFSVG5G",
+  "advance_plans": 29,
+  "principal_jod": "2895.0000",
+  "may_due_count": 29,
+  "may_due_jod": "2670.0000",
+  "posted_installments_by_run_sequence": {
+    "1": 29
+  },
+  "sequence2_advance_repayment_lines": 0,
+  "sequence2_be_line_count": 10,
+  "sequence2_be_total_jod": "108.3500",
+  "g49_reproduced": true,
+  "cause": "All 29 advance_installment.posted_payslip_line_id values join to advance_repayment lines on sequence-1 payslips; the completed sequence-2 slips have zero advance_repayment lines."
+}

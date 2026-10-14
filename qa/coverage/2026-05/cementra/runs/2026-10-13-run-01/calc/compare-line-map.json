@@ -1,0 +1,29 @@
+{
+  "basic": [
+    "basic"
+  ],
+  "overtime": [
+    "overtime"
+  ],
+  "rest_day_friday": [
+    "rest_day_work",
+    "rest_day"
+  ],
+  "rest_entitlement": [
+    "rest_entitlement"
+  ],
+  "holiday": [
+    "holiday_work",
+    "public_holiday",
+    "holiday"
+  ],
+  "holiday_allowance": [
+    "holiday_allowance"
+  ],
+  "other_deductions": [
+    "other_deduction",
+    "penalty",
+    "deduction",
+    "other_adjustment"
+  ]
+}

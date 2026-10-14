@@ -11,6 +11,18 @@ export async function listHolidays(page: ActionPage, input: { year: number; arch
   })
 }
 
+export async function createHolidayCalendar(page: ActionPage, input: { year: number }, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-8', 'createHolidayCalendar', opts, async () => {
+    await page.getByTestId('a8-add-calendar').click()
+    const form = page.getByTestId('dialog-new-calendar')
+    await form.waitFor({ state: 'visible' })
+    await form.getByTestId('a8-calendar-year').fill(String(input.year))
+    const response = await clickAndWaitForApi(form.getByTestId('dialog-confirm'), { page, method: 'POST', urlPattern: '/api/holiday-calendars' })
+    await page.locator(`[data-testid="a8-year"] option[value="${input.year}"]`).waitFor({ state: 'attached' })
+    return response
+  })
+}
+
 export async function addHoliday(page: ActionPage, input: { calendarYear: number; date: string; name: string; days?: number }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-8', 'addHoliday', opts, async () => {
     await page.getByTestId('a8-year').selectOption(String(input.calendarYear))

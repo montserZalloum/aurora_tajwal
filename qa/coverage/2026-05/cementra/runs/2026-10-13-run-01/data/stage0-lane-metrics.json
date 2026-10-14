@@ -1,0 +1,23 @@
+{
+  "label": "qa/coverage/2026-05/cementra/runs/2026-10-13-run-01",
+  "models": "unavailable",
+  "wallMinutes": "unavailable",
+  "shellCommands": 0,
+  "failedCommands": 0,
+  "scriptReruns": 0,
+  "runScriptsCreated": 0,
+  "runScriptFilesInFolder": 0,
+  "runSqlFilesInFolder": 0,
+  "runScriptsEditedAfterCreate": 0,
+  "sharedActionFilesTouched": 0,
+  "sharedActionsUsed": 0,
+  "sharedActionNames": [],
+  "evidence": {
+    "screenshots": 1,
+    "traces": 0,
+    "dataFiles": 5,
+    "total": 6
+  },
+  "businessCases": 1,
+  "commandsPerCase": 0
+}

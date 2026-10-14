@@ -1,0 +1,306 @@
+{
+  "database": "tajwal_qa_cem05_202605",
+  "actor": "U-133 / HR owning role",
+  "path": "E-3 contract → recurring allowances → add allowance",
+  "convention": "CONVENTION: general D=25 for M12/M20/M25/M33/M34; personal BB=60/40/32 for M03/M47/M56; M17/M59 D blank despite manual BA so no general allowance; no bonus. Valid from each contract start. A-10 applies the recorded closest available proration.",
+  "countBefore": 0,
+  "countAfter": 8,
+  "entered": [
+    {
+      "alias": "M12",
+      "scope": "general",
+      "column": "D",
+      "expected": "25.0000",
+      "amount": "25.0000",
+      "sourceCell": "D39",
+      "salaryRow": 39,
+      "contractId": "01M4TYDY2CYXJ99N9YASSDCAVZ",
+      "jobNumber": "90011",
+      "validFrom": "2026-05-01",
+      "status": 201
+    },
+    {
+      "alias": "M20",
+      "scope": "general",
+      "column": "D",
+      "expected": "25.0000",
+      "amount": "25.0000",
+      "sourceCell": "D47",
+      "salaryRow": 47,
+      "contractId": "01M4TYE7NP4MNNREKHYEY7JMJC",
+      "jobNumber": "90019",
+      "validFrom": "2026-05-01",
+      "status": 201
+    },
+    {
+      "alias": "M25",
+      "scope": "general",
+      "column": "D",
+      "expected": "25.0000",
+      "amount": "25.0000",
+      "sourceCell": "D52",
+      "salaryRow": 52,
+      "contractId": "01M4TYEDK87DSQDT8TN3A201CE",
+      "jobNumber": "90024",
+      "validFrom": "2026-05-01",
+      "status": 201
+    },
+    {
+      "alias": "M33",
+      "scope": "general",
+      "column": "D",
+      "expected": "25.0000",
+      "amount": "25.0000",
+      "sourceCell": "D60",
+      "salaryRow": 60,
+      "contractId": "01M4TYEPNK16SFSFAGYY24H71N",
+      "jobNumber": "90032",
+      "validFrom": "2026-05-01",
+      "status": 201
+    },
+    {
+      "alias": "M34",
+      "scope": "general",
+      "column": "D",
+      "expected": "25.0000",
+      "amount": "25.0000",
+      "sourceCell": "D61",
+      "salaryRow": 61,
+      "contractId": "01M4TYEQTBN19C5B4RX3VNKRK3",
+      "jobNumber": "90033",
+      "validFrom": "2026-05-01",
+      "status": 201
+    },
+    {
+      "alias": "M03",
+      "scope": "personal",
+      "column": "BB",
+      "expected": "60.0000",
+      "amount": "60.0000",
+      "sourceCell": "BB30",
+      "salaryRow": 30,
+      "contractId": "01M4TYDKFWK2SAFFEZ1167QWJB",
+      "jobNumber": "90002",
+      "validFrom": "2026-05-01",
+      "status": 201
+    },
+    {
+      "alias": "M47",
+      "scope": "personal",
+      "column": "BB",
+      "expected": "40.0000",
+      "amount": "40.0000",
+      "sourceCell": "BB74",
+      "salaryRow": 74,
+      "contractId": "01M4TYF660M7BMZXTPSXHM4T1J",
+      "jobNumber": "90046",
+      "validFrom": "2026-05-01",
+      "status": 201
+    },
+    {
+      "alias": "M56",
+      "scope": "personal",
+      "column": "BB",
+      "expected": "32.0000",
+      "amount": "32.0000",
+      "sourceCell": "BB83",
+      "salaryRow": 83,
+      "contractId": "01M4TYFFCAKJR9SRDVPNAXQWYQ",
+      "jobNumber": "90055",
+      "validFrom": "2026-05-01",
+      "status": 201
+    }
+  ],
+  "notEntered": [
+    {
+      "alias": "M17",
+      "salaryCell": "D44",
+      "reason": "Blank D; BA is a manual workbook cell and OR-10 rules no allowance entry."
+    },
+    {
+      "alias": "M59",
+      "salaryCell": "D86",
+      "reason": "Blank D; BA is a manual workbook cell and OR-10 rules no allowance entry."
+    }
+  ],
+  "moneyInputs": [
+    {
+      "alias": "M12",
+      "scope": "general",
+      "column": "D",
+      "expected": "25.0000",
+      "amount": "25.0000",
+      "sourceCell": "D39",
+      "salaryRow": 39,
+      "contractId": "01M4TYDY2CYXJ99N9YASSDCAVZ",
+      "jobNumber": "90011",
+      "validFrom": "2026-05-01"
+    },
+    {
+      "alias": "M20",
+      "scope": "general",
+      "column": "D",
+      "expected": "25.0000",
+      "amount": "25.0000",
+      "sourceCell": "D47",
+      "salaryRow": 47,
+      "contractId": "01M4TYE7NP4MNNREKHYEY7JMJC",
+      "jobNumber": "90019",
+      "validFrom": "2026-05-01"
+    },
+    {
+      "alias": "M25",
+      "scope": "general",
+      "column": "D",
+      "expected": "25.0000",
+      "amount": "25.0000",
+      "sourceCell": "D52",
+      "salaryRow": 52,
+      "contractId": "01M4TYEDK87DSQDT8TN3A201CE",
+      "jobNumber": "90024",
+      "validFrom": "2026-05-01"
+    },
+    {
+      "alias": "M33",
+      "scope": "general",
+      "column": "D",
+      "expected": "25.0000",
+      "amount": "25.0000",
+      "sourceCell": "D60",
+      "salaryRow": 60,
+      "contractId": "01M4TYEPNK16SFSFAGYY24H71N",
+      "jobNumber": "90032",
+      "validFrom": "2026-05-01"
+    },
+    {
+      "alias": "M34",
+      "scope": "general",
+      "column": "D",
+      "expected": "25.0000",
+      "amount": "25.0000",
+      "sourceCell": "D61",
+      "salaryRow": 61,
+      "contractId": "01M4TYEQTBN19C5B4RX3VNKRK3",
+      "jobNumber": "90033",
+      "validFrom": "2026-05-01"
+    },
+    {
+      "alias": "M03",
+      "scope": "personal",
+      "column": "BB",
+      "expected": "60.0000",
+      "amount": "60.0000",
+      "sourceCell": "BB30",
+      "salaryRow": 30,
+      "contractId": "01M4TYDKFWK2SAFFEZ1167QWJB",
+      "jobNumber": "90002",
+      "validFrom": "2026-05-01"
+    },
+    {
+      "alias": "M47",
+      "scope": "personal",
+      "column": "BB",
+      "expected": "40.0000",
+      "amount": "40.0000",
+      "sourceCell": "BB74",
+      "salaryRow": 74,
+      "contractId": "01M4TYF660M7BMZXTPSXHM4T1J",
+      "jobNumber": "90046",
+      "validFrom": "2026-05-01"
+    },
+    {
+      "alias": "M56",
+      "scope": "personal",
+      "column": "BB",
+      "expected": "32.0000",
+      "amount": "32.0000",
+      "sourceCell": "BB83",
+      "salaryRow": 83,
+      "contractId": "01M4TYFFCAKJR9SRDVPNAXQWYQ",
+      "jobNumber": "90055",
+      "validFrom": "2026-05-01"
+    }
+  ],
+  "readback": [
+    {
+      "contractId": "01M4TYDKFWK2SAFFEZ1167QWJB",
+      "jobNumber": "90002",
+      "scope": "personal",
+      "amount": "60.0000",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "note": "CONVENTION: SALARY!BB30; personal allowance. Amount copied from Cementra May 2026 input.",
+      "createdBy": "6ed67fe3897c497ba5bdb8ccfd"
+    },
+    {
+      "contractId": "01M4TYDY2CYXJ99N9YASSDCAVZ",
+      "jobNumber": "90011",
+      "scope": "general",
+      "amount": "25.0000",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "note": "CONVENTION: SALARY!D39; general allowance. Amount copied from Cementra May 2026 input.",
+      "createdBy": "6ed67fe3897c497ba5bdb8ccfd"
+    },
+    {
+      "contractId": "01M4TYE7NP4MNNREKHYEY7JMJC",
+      "jobNumber": "90019",
+      "scope": "general",
+      "amount": "25.0000",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "note": "CONVENTION: SALARY!D47; general allowance. Amount copied from Cementra May 2026 input.",
+      "createdBy": "6ed67fe3897c497ba5bdb8ccfd"
+    },
+    {
+      "contractId": "01M4TYEDK87DSQDT8TN3A201CE",
+      "jobNumber": "90024",
+      "scope": "general",
+      "amount": "25.0000",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "note": "CONVENTION: SALARY!D52; general allowance. Amount copied from Cementra May 2026 input.",
+      "createdBy": "6ed67fe3897c497ba5bdb8ccfd"
+    },
+    {
+      "contractId": "01M4TYEPNK16SFSFAGYY24H71N",
+      "jobNumber": "90032",
+      "scope": "general",
+      "amount": "25.0000",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "note": "CONVENTION: SALARY!D60; general allowance. Amount copied from Cementra May 2026 input.",
+      "createdBy": "6ed67fe3897c497ba5bdb8ccfd"
+    },
+    {
+      "contractId": "01M4TYEQTBN19C5B4RX3VNKRK3",
+      "jobNumber": "90033",
+      "scope": "general",
+      "amount": "25.0000",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "note": "CONVENTION: SALARY!D61; general allowance. Amount copied from Cementra May 2026 input.",
+      "createdBy": "6ed67fe3897c497ba5bdb8ccfd"
+    },
+    {
+      "contractId": "01M4TYF660M7BMZXTPSXHM4T1J",
+      "jobNumber": "90046",
+      "scope": "personal",
+      "amount": "40.0000",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "note": "CONVENTION: SALARY!BB74; personal allowance. Amount copied from Cementra May 2026 input.",
+      "createdBy": "6ed67fe3897c497ba5bdb8ccfd"
+    },
+    {
+      "contractId": "01M4TYFFCAKJR9SRDVPNAXQWYQ",
+      "jobNumber": "90055",
+      "scope": "personal",
+      "amount": "32.0000",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "note": "CONVENTION: SALARY!BB83; personal allowance. Amount copied from Cementra May 2026 input.",
+      "createdBy": "6ed67fe3897c497ba5bdb8ccfd"
+    }
+  ]
+}

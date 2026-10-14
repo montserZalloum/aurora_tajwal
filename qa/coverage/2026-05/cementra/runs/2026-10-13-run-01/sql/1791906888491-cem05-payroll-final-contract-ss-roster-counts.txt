@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_cem05_202605", "people" : 60, "contracts" : 60, "primaryContracts" : 60, "ssEnrolled" : 34, "ssNotEnrolled" : 26, "patternAssignments" : 60, "mayProjectionWorkDays" : 46, "continuousPatternRows" : 2}

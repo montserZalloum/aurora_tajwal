@@ -1,0 +1,1 @@
+{"id" : "01M4TX2MJD269GN9CPC659WD1Y", "name_ar" : "سمنترا — الراجحي", "profile_id" : null, "profile_name" : null, "profile_rule_set_id" : null}

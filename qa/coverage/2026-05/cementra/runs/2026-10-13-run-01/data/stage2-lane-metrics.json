@@ -1,0 +1,28 @@
+{
+  "label": "/Users/montaser/projects/corex-customers/tajwal-qa-work/lanes-cem05/ui/out-d2",
+  "models": "unavailable",
+  "wallMinutes": "unavailable",
+  "shellCommands": 341,
+  "failedCommands": 46,
+  "scriptReruns": 22,
+  "runScriptsCreated": 29,
+  "runScriptFilesInFolder": 1,
+  "runSqlFilesInFolder": 0,
+  "runScriptsEditedAfterCreate": 11,
+  "sharedActionFilesTouched": 0,
+  "sharedActionsUsed": 4,
+  "sharedActionNames": [
+    "a14.openClientChain",
+    "a15.readDevices",
+    "a6.createLookup",
+    "a6.readLookup"
+  ],
+  "evidence": {
+    "screenshots": 28,
+    "traces": 0,
+    "dataFiles": 37,
+    "total": 65
+  },
+  "businessCases": 22,
+  "commandsPerCase": 16
+}

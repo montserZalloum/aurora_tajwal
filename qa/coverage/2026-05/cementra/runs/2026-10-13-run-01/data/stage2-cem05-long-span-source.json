@@ -1,0 +1,1564 @@
+{
+  "database": "tajwal_qa_cem05_202605",
+  "actor": "U-140/project manager; T-6 source inspection opened from T-7 correction path.",
+  "attemptedAction": "Read each unique over_16h_person_day / over_20h_span person-day in T-6; no segment or pair was changed.",
+  "counts": {
+    "uniquePersonDays": 23,
+    "readbacks": 21,
+    "readErrors": 2,
+    "onePairMatches": 21
+  },
+  "classification": "Synthetic spans remain source input. No correction was made because the XLSX supplies whole-day hours only and the pair start/end clock choices are synthetic; a correction would alter the input rather than repair device noise.",
+  "readbacks": [
+    {
+      "alias": "M01",
+      "date": "2026-05-18",
+      "kinds": [
+        "over_20h_span",
+        "over_16h_person_day"
+      ],
+      "queueIds": [
+        "01M4V34X4P2D943P4824RRXQRJ",
+        "01M4V34YE5GWMFAV4W9ESBGVEE"
+      ],
+      "expectedHours": 24,
+      "rawPunchRows": 2,
+      "pairs": [
+        {
+          "id": "01M4V34X3CPCTQBDX59N6S2W4Q",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M4V34WVEJFWWRMZM2NM64E9F",
+          "in_event_punched_at": "2026-05-18T05:00:00.000Z",
+          "out_event_id": "01M4V34WVEYS0TNR8350GNXQZ3",
+          "out_event_punched_at": "2026-05-19T05:00:00.000Z",
+          "in_at": "2026-05-18T05:00:00.000Z",
+          "out_at": "2026-05-19T05:00:00.000Z",
+          "entry_date": "2026-05-18",
+          "duration_seconds": 86400,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+          "version": 2,
+          "employment_contract_id": "01M4TYDH4F8Q21FYSYHX67VE5W",
+          "import_batch_id": "01M4V34WVCVFPXJ9Y3X9E2P2CA",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-10-13T16:57:18.667Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 86400
+        }
+      },
+      "durationHours": [
+        24
+      ],
+      "matchedOnePair": true,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…تصحيح إداريتعديل بموجب اعتماد العميلخطأ إدخال — تصحيحعطل جهاز البصمةعمل خارج ا",
+        "ملاحظة"
+      ],
+      "inspection": "Read-only T-6 source inspection; no repairMode selected."
+    },
+    {
+      "alias": "M01",
+      "date": "2026-05-21",
+      "kinds": [
+        "over_20h_span",
+        "over_16h_person_day"
+      ],
+      "queueIds": [
+        "01M4V34X4P3WSCZ5Y5PY90PQCN",
+        "01M4V34YEV8PWK4Y34XJRG47YJ"
+      ],
+      "expectedHours": 24,
+      "rawPunchRows": 2,
+      "pairs": [
+        {
+          "id": "01M4V34X3EJZBD3HQFFMWK3XQG",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M4V34WVEKB3ZFVEZXN42ST6G",
+          "in_event_punched_at": "2026-05-21T05:00:00.000Z",
+          "out_event_id": "01M4V34WVEQDY34GZQV1NZHZGC",
+          "out_event_punched_at": "2026-05-22T05:00:00.000Z",
+          "in_at": "2026-05-21T05:00:00.000Z",
+          "out_at": "2026-05-22T05:00:00.000Z",
+          "entry_date": "2026-05-21",
+          "duration_seconds": 86400,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+          "version": 2,
+          "employment_contract_id": "01M4TYDH4F8Q21FYSYHX67VE5W",
+          "import_batch_id": "01M4V34WVCVFPXJ9Y3X9E2P2CA",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-10-13T16:57:18.667Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 86400
+        }
+      },
+      "durationHours": [
+        24
+      ],
+      "matchedOnePair": true,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…تصحيح إداريتعديل بموجب اعتماد العميلخطأ إدخال — تصحيحعطل جهاز البصمةعمل خارج ا",
+        "ملاحظة"
+      ],
+      "inspection": "Read-only T-6 source inspection; no repairMode selected."
+    },
+    {
+      "alias": "M01",
+      "date": "2026-05-30",
+      "kinds": [
+        "over_20h_span"
+      ],
+      "queueIds": [
+        "01M4V34X4PWMK8F2PHWQVSPY55"
+      ],
+      "expectedHours": 24,
+      "rawPunchRows": 2,
+      "pairs": [
+        {
+          "id": "01M4V34X3JXPBTG6S9DQX4NRW5",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M4V34WVE3MV97JXESFXW6X91",
+          "in_event_punched_at": "2026-05-30T05:00:00.000Z",
+          "out_event_id": "01M4V34WVEC7QK7XP1E46BQ8CC",
+          "out_event_punched_at": "2026-05-31T05:00:00.000Z",
+          "in_at": "2026-05-30T05:00:00.000Z",
+          "out_at": "2026-05-31T05:00:00.000Z",
+          "entry_date": "2026-05-30",
+          "duration_seconds": 86400,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+          "version": 2,
+          "employment_contract_id": "01M4TYDH4F8Q21FYSYHX67VE5W",
+          "import_batch_id": "01M4V34WVCVFPXJ9Y3X9E2P2CA",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-10-13T16:57:18.667Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 86400
+        }
+      },
+      "durationHours": [
+        24
+      ],
+      "matchedOnePair": true,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…تصحيح إداريتعديل بموجب اعتماد العميلخطأ إدخال — تصحيحعطل جهاز البصمةعمل خارج ا",
+        "ملاحظة"
+      ],
+      "inspection": "Read-only T-6 source inspection; no repairMode selected."
+    },
+    {
+      "alias": "M01",
+      "date": "2026-05-11",
+      "kinds": [
+        "over_20h_span",
+        "over_16h_person_day"
+      ],
+      "queueIds": [
+        "01M4V34X4PYW9PHZN7NB4GP03K",
+        "01M4V34YD4V1FBHKSGD5AZGC17"
+      ],
+      "expectedHours": 24,
+      "rawPunchRows": 2,
+      "pairs": [
+        {
+          "id": "01M4V34X34E2M2WV3HVDSRCX7C",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M4V34WVEP56ZYG6HHW1J86B7",
+          "in_event_punched_at": "2026-05-11T05:00:00.000Z",
+          "out_event_id": "01M4V34WVE27Q9W9VGA6ZFCH93",
+          "out_event_punched_at": "2026-05-12T05:00:00.000Z",
+          "in_at": "2026-05-11T05:00:00.000Z",
+          "out_at": "2026-05-12T05:00:00.000Z",
+          "entry_date": "2026-05-11",
+          "duration_seconds": 86400,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+          "version": 2,
+          "employment_contract_id": "01M4TYDH4F8Q21FYSYHX67VE5W",
+          "import_batch_id": "01M4V34WVCVFPXJ9Y3X9E2P2CA",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-10-13T16:57:18.667Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 86400
+        }
+      },
+      "durationHours": [
+        24
+      ],
+      "matchedOnePair": true,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…تصحيح إداريتعديل بموجب اعتماد العميلخطأ إدخال — تصحيحعطل جهاز البصمةعمل خارج ا",
+        "ملاحظة"
+      ],
+      "inspection": "Read-only T-6 source inspection; no repairMode selected."
+    },
+    {
+      "alias": "M18",
+      "date": "2026-05-30",
+      "kinds": [
+        "over_20h_span"
+      ],
+      "queueIds": [
+        "01M4V3F3060NCM498N6RG7DSSZ"
+      ],
+      "expectedHours": 24,
+      "rawPunchRows": 2,
+      "pairs": [
+        {
+          "id": "01M4V3F25S7W121G602VQTEDE9",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M4V3EZPZ0TGP2DR969XWXBKD",
+          "in_event_punched_at": "2026-05-30T05:00:00.000Z",
+          "out_event_id": "01M4V3EZPZY0PGKG7337D8GYN6",
+          "out_event_punched_at": "2026-05-31T05:00:00.000Z",
+          "in_at": "2026-05-30T05:00:00.000Z",
+          "out_at": "2026-05-31T05:00:00.000Z",
+          "entry_date": "2026-05-30",
+          "duration_seconds": 86400,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M4TX5W9326YP21MN1P8C7T3C",
+          "version": 2,
+          "employment_contract_id": "01M4TYE59MTBWBAJABCEM6YCR8",
+          "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-10-13T17:02:51.488Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 86400
+        }
+      },
+      "durationHours": [
+        24
+      ],
+      "matchedOnePair": true,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…تصحيح إداريتعديل بموجب اعتماد العميلخطأ إدخال — تصحيحعطل جهاز البصمةعمل خارج ا",
+        "ملاحظة"
+      ],
+      "inspection": "Read-only T-6 source inspection; no repairMode selected."
+    },
+    {
+      "alias": "M48",
+      "date": "2026-05-30",
+      "kinds": [
+        "over_20h_span"
+      ],
+      "queueIds": [
+        "01M4V3F3062FYJGTSJEJQEBY3M"
+      ],
+      "expectedHours": 24,
+      "rawPunchRows": 2,
+      "pairs": [
+        {
+          "id": "01M4V3F2904CHSW558X2K9BGKA",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M4V3EZQB9EJ1Z1TK8QKKM7QA",
+          "in_event_punched_at": "2026-05-30T05:00:00.000Z",
+          "out_event_id": "01M4V3EZQBH2NATGC2WCP3E0SM",
+          "out_event_punched_at": "2026-05-31T05:00:00.000Z",
+          "in_at": "2026-05-30T05:00:00.000Z",
+          "out_at": "2026-05-31T05:00:00.000Z",
+          "entry_date": "2026-05-30",
+          "duration_seconds": 86400,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M4TXA4YVY12QWRRR265RMHN1",
+          "version": 2,
+          "employment_contract_id": "01M4TYF76A4SKPYD567J7CBWEE",
+          "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-10-13T17:02:51.488Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 86400
+        }
+      },
+      "durationHours": [
+        24
+      ],
+      "matchedOnePair": true,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…تصحيح إداريتعديل بموجب اعتماد العميلخطأ إدخال — تصحيحعطل جهاز البصمةعمل خارج ا",
+        "ملاحظة"
+      ],
+      "inspection": "Read-only T-6 source inspection; no repairMode selected."
+    },
+    {
+      "alias": "M29",
+      "date": "2026-05-31",
+      "kinds": [
+        "over_20h_span",
+        "over_16h_person_day"
+      ],
+      "queueIds": [
+        "01M4V3F30684WP58BGPDZXBB4E",
+        "01M4V3FKFSV59JG9YJAVN32Z4H"
+      ],
+      "expectedHours": 24,
+      "rawPunchRows": 2,
+      "pairs": [
+        {
+          "id": "01M4V3F2HQWZ7EMH0MARCW9A6G",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M4V3EZQ4JB4FAA556GT2QG1W",
+          "in_event_punched_at": "2026-05-31T05:00:00.000Z",
+          "out_event_id": "01M4V3EZQ45R4F4G9G956T3Q45",
+          "out_event_punched_at": "2026-06-01T05:00:00.000Z",
+          "in_at": "2026-05-31T05:00:00.000Z",
+          "out_at": "2026-06-01T05:00:00.000Z",
+          "entry_date": "2026-05-31",
+          "duration_seconds": 86400,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M4TX7EBZB3S1CSFNBF4DNG89",
+          "version": 2,
+          "employment_contract_id": "01M4TYEJ6CJFW5R1R96J1CX5JK",
+          "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-10-13T17:02:51.488Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 86400
+        }
+      },
+      "durationHours": [
+        24
+      ],
+      "matchedOnePair": true,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…تصحيح إداريتعديل بموجب اعتماد العميلخطأ إدخال — تصحيحعطل جهاز البصمةعمل خارج ا",
+        "ملاحظة"
+      ],
+      "inspection": "Read-only T-6 source inspection; no repairMode selected."
+    },
+    {
+      "alias": "M53",
+      "date": "2026-05-12",
+      "kinds": [
+        "over_20h_span",
+        "over_16h_person_day"
+      ],
+      "queueIds": [
+        "01M4V3F3069DXWEVVGRPTS9H6C",
+        "01M4V3FKR8NX49N1K0CZPQ00RB"
+      ],
+      "expectedHours": 24,
+      "rawPunchRows": 2,
+      "pairs": [
+        {
+          "id": "01M4V3F2QEYB2JFJXZEDD3VP9Q",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M4V3EZQCNPWPE4W5KFFG72ZZ",
+          "in_event_punched_at": "2026-05-12T05:00:00.000Z",
+          "out_event_id": "01M4V3EZQCJEGXMK2KDKYCKV1A",
+          "out_event_punched_at": "2026-05-13T05:00:00.000Z",
+          "in_at": "2026-05-12T05:00:00.000Z",
+          "out_at": "2026-05-13T05:00:00.000Z",
+          "entry_date": "2026-05-12",
+          "duration_seconds": 86400,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M4TXAVW79FV5EW8Z46VZ1CK2",
+          "version": 2,
+          "employment_contract_id": "01M4TYFC98Y378RT7BF601CFK7",
+          "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-10-13T17:02:51.488Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 86400
+        }
+      },
+      "durationHours": [
+        24
+      ],
+      "matchedOnePair": true,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…تصحيح إداريتعديل بموجب اعتماد العميلخطأ إدخال — تصحيحعطل جهاز البصمةعمل خارج ا",
+        "ملاحظة"
+      ],
+      "inspection": "Read-only T-6 source inspection; no repairMode selected."
+    },
+    {
+      "alias": "M46",
+      "date": "2026-05-30",
+      "kinds": [
+        "over_20h_span"
+      ],
+      "queueIds": [
+        "01M4V3F306DDE2ZQWSXSPTAM0P"
+      ],
+      "expectedHours": 24,
+      "rawPunchRows": 2,
+      "pairs": [
+        {
+          "id": "01M4V3F28B2WHRTX4RS3CGAG22",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M4V3EZQA89TXWNSE4QJ8753G",
+          "in_event_punched_at": "2026-05-30T05:00:00.000Z",
+          "out_event_id": "01M4V3EZQARFPAMYTXH8FNVW70",
+          "out_event_punched_at": "2026-05-31T05:00:00.000Z",
+          "in_at": "2026-05-30T05:00:00.000Z",
+          "out_at": "2026-05-31T05:00:00.000Z",
+          "entry_date": "2026-05-30",
+          "duration_seconds": 86400,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M4TX9VVWYT01609ZF338F8MC",
+          "version": 2,
+          "employment_contract_id": "01M4TYF55PSW6WYXWYV5AA74FT",
+          "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-10-13T17:02:51.488Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 86400
+        }
+      },
+      "durationHours": [
+        24
+      ],
+      "matchedOnePair": true,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…تصحيح إداريتعديل بموجب اعتماد العميلخطأ إدخال — تصحيحعطل جهاز البصمةعمل خارج ا",
+        "ملاحظة"
+      ],
+      "inspection": "Read-only T-6 source inspection; no repairMode selected."
+    },
+    {
+      "alias": "M26",
+      "date": "2026-05-20",
+      "kinds": [
+        "over_20h_span",
+        "over_16h_person_day"
+      ],
+      "queueIds": [
+        "01M4V3F306DQ4VT5W8B0KTCPMV",
+        "01M4V3FKEJKFH2NCG08JV0FESD"
+      ],
+      "expectedHours": 24,
+      "rawPunchRows": 2,
+      "pairs": [
+        {
+          "id": "01M4V3F2H2FDGSD016XE1W3F5G",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M4V3EZQ13ANWNWNXB5S4DDYX",
+          "in_event_punched_at": "2026-05-20T05:00:00.000Z",
+          "out_event_id": "01M4V3EZQ1263CPP4MCMD8PK6P",
+          "out_event_punched_at": "2026-05-21T05:00:00.000Z",
+          "in_at": "2026-05-20T05:00:00.000Z",
+          "out_at": "2026-05-21T05:00:00.000Z",
+          "entry_date": "2026-05-20",
+          "duration_seconds": 86400,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M4TX70QPXM3CGMK68YJ0XMQ2",
+          "version": 2,
+          "employment_contract_id": "01M4TYEESSHHC3A8CNVK3FPAZP",
+          "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-10-13T17:02:51.488Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 86400
+        }
+      },
+      "durationHours": [
+        24
+      ],
+      "matchedOnePair": true,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…تصحيح إداريتعديل بموجب اعتماد العميلخطأ إدخال — تصحيحعطل جهاز البصمةعمل خارج ا",
+        "ملاحظة"
+      ],
+      "inspection": "Read-only T-6 source inspection; no repairMode selected."
+    },
+    {
+      "alias": "M48",
+      "date": "2026-05-11",
+      "kinds": [
+        "over_20h_span",
+        "over_16h_person_day"
+      ],
+      "queueIds": [
+        "01M4V3F306GDN1TAEF7HF85VVY",
+        "01M4V3FJX1VHTXF087W5Z7B5HT"
+      ],
+      "expectedHours": 24,
+      "rawPunchRows": 2,
+      "pairs": [
+        {
+          "id": "01M4V3F28PCQ5CCE5WRB3E8S91",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M4V3EZQBMNCECF0N9FR73262",
+          "in_event_punched_at": "2026-05-11T05:00:00.000Z",
+          "out_event_id": "01M4V3EZQBCDBG1B1S32QFPBSB",
+          "out_event_punched_at": "2026-05-12T05:00:00.000Z",
+          "in_at": "2026-05-11T05:00:00.000Z",
+          "out_at": "2026-05-12T05:00:00.000Z",
+          "entry_date": "2026-05-11",
+          "duration_seconds": 86400,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M4TXA4YVY12QWRRR265RMHN1",
+          "version": 2,
+          "employment_contract_id": "01M4TYF76A4SKPYD567J7CBWEE",
+          "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-10-13T17:02:51.488Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 86400
+        }
+      },
+      "durationHours": [
+        24
+      ],
+      "matchedOnePair": true,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…تصحيح إداريتعديل بموجب اعتماد العميلخطأ إدخال — تصحيحعطل جهاز البصمةعمل خارج ا",
+        "ملاحظة"
+      ],
+      "inspection": "Read-only T-6 source inspection; no repairMode selected."
+    },
+    {
+      "alias": "M08",
+      "date": "2026-05-16",
+      "kinds": [
+        "over_20h_span",
+        "over_16h_person_day"
+      ],
+      "queueIds": [
+        "01M4V3F306PB2V4M49NK6XT7MD",
+        "01M4V3FJRZKYA7ZQN0M3FNFCMA"
+      ],
+      "expectedHours": 24,
+      "rawPunchRows": 2,
+      "pairs": [
+        {
+          "id": "01M4V3F24WPFFQAQG89Q5WPEKD",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M4V3EZPWTC00Z3KC370461GK",
+          "in_event_punched_at": "2026-05-16T05:00:00.000Z",
+          "out_event_id": "01M4V3EZPWYQR6AVGN3GHGKDC8",
+          "out_event_punched_at": "2026-05-17T05:00:00.000Z",
+          "in_at": "2026-05-16T05:00:00.000Z",
+          "out_at": "2026-05-17T05:00:00.000Z",
+          "entry_date": "2026-05-16",
+          "duration_seconds": 86400,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M4TX4ERGMRVCYDAQQ8VZBX15",
+          "version": 2,
+          "employment_contract_id": "01M4TYDSCY9DMCHWM43P4V3SX4",
+          "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-10-13T17:02:51.488Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 86400
+        }
+      },
+      "durationHours": [
+        24
+      ],
+      "matchedOnePair": true,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…تصحيح إداريتعديل بموجب اعتماد العميلخطأ إدخال — تصحيحعطل جهاز البصمةعمل خارج ا",
+        "ملاحظة"
+      ],
+      "inspection": "Read-only T-6 source inspection; no repairMode selected."
+    },
+    {
+      "alias": "M40",
+      "date": "2026-05-11",
+      "kinds": [
+        "over_20h_span",
+        "over_16h_person_day"
+      ],
+      "queueIds": [
+        "01M4V3F306RHSPA56FXA10N8K9",
+        "01M4V3FKM4Y3X2MC4AYECCBQCH"
+      ],
+      "expectedHours": 24,
+      "rawPunchRows": 2,
+      "pairs": [
+        {
+          "id": "01M4V3F2N7E4RTEP9AMB43G1CB",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M4V3EZQ84MJKD7J53YBBQE7H",
+          "in_event_punched_at": "2026-05-11T05:00:00.000Z",
+          "out_event_id": "01M4V3EZQ853T0YE2SJVCBAR6B",
+          "out_event_punched_at": "2026-05-12T05:00:00.000Z",
+          "in_at": "2026-05-11T05:00:00.000Z",
+          "out_at": "2026-05-12T05:00:00.000Z",
+          "entry_date": "2026-05-11",
+          "duration_seconds": 86400,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M4TX90FB33PXN55HN7K65W7G",
+          "version": 2,
+          "employment_contract_id": "01M4TYEYJGKGNH97KTJZFDYRJ7",
+          "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-10-13T17:02:51.488Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 86400
+        }
+      },
+      "durationHours": [
+        24
+      ],
+      "matchedOnePair": true,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…تصحيح إداريتعديل بموجب اعتماد العميلخطأ إدخال — تصحيحعطل جهاز البصمةعمل خارج ا",
+        "ملاحظة"
+      ],
+      "inspection": "Read-only T-6 source inspection; no repairMode selected."
+    },
+    {
+      "alias": "M46",
+      "date": "2026-05-10",
+      "kinds": [
+        "over_20h_span",
+        "over_16h_person_day"
+      ],
+      "queueIds": [
+        "01M4V3F306SRGG3FX152SZ8FJ1",
+        "01M4V3FJWV9GG5EMYZYGY36TMX"
+      ],
+      "expectedHours": 24,
+      "readError": "TimeoutError: page.waitForResponse: Timeout 30000ms exceeded while waiting for event \"response\"",
+      "classification": "harness (T-6 read timeout/selector); no source change"
+    },
+    {
+      "alias": "M40",
+      "date": "2026-05-18",
+      "kinds": [
+        "over_20h_span",
+        "over_16h_person_day"
+      ],
+      "queueIds": [
+        "01M4V3F306TAYMZVMM334PZXDH",
+        "01M4V3FKNETASJ7HB8QWJARKBN"
+      ],
+      "expectedHours": 24,
+      "rawPunchRows": 2,
+      "pairs": [
+        {
+          "id": "01M4V3F2NA66AX44F02A46BJ1N",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M4V3EZQ8W9SWHM1P0BTGVTG8",
+          "in_event_punched_at": "2026-05-18T05:00:00.000Z",
+          "out_event_id": "01M4V3EZQ8ZNYD6D6DE3RT32CA",
+          "out_event_punched_at": "2026-05-19T05:00:00.000Z",
+          "in_at": "2026-05-18T05:00:00.000Z",
+          "out_at": "2026-05-19T05:00:00.000Z",
+          "entry_date": "2026-05-18",
+          "duration_seconds": 86400,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M4TX90FB33PXN55HN7K65W7G",
+          "version": 2,
+          "employment_contract_id": "01M4TYEYJGKGNH97KTJZFDYRJ7",
+          "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-10-13T17:02:51.488Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 86400
+        }
+      },
+      "durationHours": [
+        24
+      ],
+      "matchedOnePair": true,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…تصحيح إداريتعديل بموجب اعتماد العميلخطأ إدخال — تصحيحعطل جهاز البصمةعمل خارج ا",
+        "ملاحظة"
+      ],
+      "inspection": "Read-only T-6 source inspection; no repairMode selected."
+    },
+    {
+      "alias": "M18",
+      "date": "2026-05-10",
+      "kinds": [
+        "over_20h_span",
+        "over_16h_person_day"
+      ],
+      "queueIds": [
+        "01M4V3F306THX9WHHF7KBWB0KH",
+        "01M4V3FJRB6Q6W3K7TQYVSQBXP"
+      ],
+      "expectedHours": 24,
+      "rawPunchRows": 2,
+      "pairs": [
+        {
+          "id": "01M4V3F25HCFPKER6ERRP6VMTC",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M4V3EZPZB4ZMR9Z2J2PS54FX",
+          "in_event_punched_at": "2026-05-10T05:00:00.000Z",
+          "out_event_id": "01M4V3EZPZ6F4PJ50EQ6F8N2ZR",
+          "out_event_punched_at": "2026-05-11T05:00:00.000Z",
+          "in_at": "2026-05-10T05:00:00.000Z",
+          "out_at": "2026-05-11T05:00:00.000Z",
+          "entry_date": "2026-05-10",
+          "duration_seconds": 86400,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M4TX5W9326YP21MN1P8C7T3C",
+          "version": 2,
+          "employment_contract_id": "01M4TYE59MTBWBAJABCEM6YCR8",
+          "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-10-13T17:02:51.488Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 86400
+        }
+      },
+      "durationHours": [
+        24
+      ],
+      "matchedOnePair": true,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…تصحيح إداريتعديل بموجب اعتماد العميلخطأ إدخال — تصحيحعطل جهاز البصمةعمل خارج ا",
+        "ملاحظة"
+      ],
+      "inspection": "Read-only T-6 source inspection; no repairMode selected."
+    },
+    {
+      "alias": "M14",
+      "date": "2026-05-19",
+      "kinds": [
+        "over_20h_span",
+        "over_16h_person_day"
+      ],
+      "queueIds": [
+        "01M4V3F306ZDGYEQ6K6CQYRB2R",
+        "01M4V3FK72P9B0SPMZKGBXS7KA"
+      ],
+      "expectedHours": 24,
+      "rawPunchRows": 2,
+      "pairs": [
+        {
+          "id": "01M4V3F2EE7DSKBD76R58DD1WK",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M4V3EZPYYNYD82PRC9V5MYXT",
+          "in_event_punched_at": "2026-05-19T05:00:00.000Z",
+          "out_event_id": "01M4V3EZPYH2WBHCKGDVW3SEWZ",
+          "out_event_punched_at": "2026-05-20T05:00:00.000Z",
+          "in_at": "2026-05-19T05:00:00.000Z",
+          "out_at": "2026-05-20T05:00:00.000Z",
+          "entry_date": "2026-05-19",
+          "duration_seconds": 86400,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M4TX5A2QHDMVYS9C0YEW1ZJV",
+          "version": 2,
+          "employment_contract_id": "01M4TYE0FF7T3SXY20WQVGGHP9",
+          "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-10-13T17:02:51.488Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 86400
+        }
+      },
+      "durationHours": [
+        24
+      ],
+      "matchedOnePair": true,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…تصحيح إداريتعديل بموجب اعتماد العميلخطأ إدخال — تصحيحعطل جهاز البصمةعمل خارج ا",
+        "ملاحظة"
+      ],
+      "inspection": "Read-only T-6 source inspection; no repairMode selected."
+    },
+    {
+      "alias": "M26",
+      "date": "2026-05-12",
+      "kinds": [
+        "over_20h_span",
+        "over_16h_person_day"
+      ],
+      "queueIds": [
+        "01M4V3F306ZNVD5MRT3J2DZ6X7",
+        "01M4V3FKD7P5W7FTRDAFBS3ZKC"
+      ],
+      "expectedHours": 24,
+      "rawPunchRows": 2,
+      "pairs": [
+        {
+          "id": "01M4V3F2GXH7AJJNFCXBVZKJSD",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M4V3EZQ1KF739DD9DXG7M62Y",
+          "in_event_punched_at": "2026-05-12T05:00:00.000Z",
+          "out_event_id": "01M4V3EZQ1HQGFR3Y3V9HNXK86",
+          "out_event_punched_at": "2026-05-13T05:00:00.000Z",
+          "in_at": "2026-05-12T05:00:00.000Z",
+          "out_at": "2026-05-13T05:00:00.000Z",
+          "entry_date": "2026-05-12",
+          "duration_seconds": 86400,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M4TX70QPXM3CGMK68YJ0XMQ2",
+          "version": 2,
+          "employment_contract_id": "01M4TYEESSHHC3A8CNVK3FPAZP",
+          "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-10-13T17:02:51.488Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 86400
+        }
+      },
+      "durationHours": [
+        24
+      ],
+      "matchedOnePair": true,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…تصحيح إداريتعديل بموجب اعتماد العميلخطأ إدخال — تصحيحعطل جهاز البصمةعمل خارج ا",
+        "ملاحظة"
+      ],
+      "inspection": "Read-only T-6 source inspection; no repairMode selected."
+    },
+    {
+      "alias": "M01",
+      "date": "2026-05-19",
+      "kinds": [
+        "over_16h_person_day"
+      ],
+      "queueIds": [
+        "01M4V34YEDG58EDM2ABEHXDRBH"
+      ],
+      "expectedHours": 18,
+      "rawPunchRows": 2,
+      "pairs": [
+        {
+          "id": "01M4V34X3DTAV3M0N2Z7QD5QGH",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M4V34WVEXDVWVRKD388NZG9N",
+          "in_event_punched_at": "2026-05-19T05:00:00.000Z",
+          "out_event_id": "01M4V34WVEREMVX3XSZ1YSHTRP",
+          "out_event_punched_at": "2026-05-19T23:00:00.000Z",
+          "in_at": "2026-05-19T05:00:00.000Z",
+          "out_at": "2026-05-19T23:00:00.000Z",
+          "entry_date": "2026-05-19",
+          "duration_seconds": 64800,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+          "version": 2,
+          "employment_contract_id": "01M4TYDH4F8Q21FYSYHX67VE5W",
+          "import_batch_id": "01M4V34WVCVFPXJ9Y3X9E2P2CA",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-10-13T16:57:18.667Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 64800
+        }
+      },
+      "durationHours": [
+        18
+      ],
+      "matchedOnePair": true,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…تصحيح إداريتعديل بموجب اعتماد العميلخطأ إدخال — تصحيحعطل جهاز البصمةعمل خارج ا",
+        "ملاحظة"
+      ],
+      "inspection": "Read-only T-6 source inspection; no repairMode selected."
+    },
+    {
+      "alias": "M46",
+      "date": "2026-05-16",
+      "kinds": [
+        "over_16h_person_day"
+      ],
+      "queueIds": [
+        "01M4V3FJY2FRXPFN3NARNZ9M5G"
+      ],
+      "expectedHours": 20,
+      "rawPunchRows": 2,
+      "pairs": [
+        {
+          "id": "01M4V3F286DRHT9411GQA11RNX",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M4V3EZQAWHFS89G85HMWWRB4",
+          "in_event_punched_at": "2026-05-16T05:00:00.000Z",
+          "out_event_id": "01M4V3EZQAKP8BS7MHS3Y9N364",
+          "out_event_punched_at": "2026-05-17T01:00:00.000Z",
+          "in_at": "2026-05-16T05:00:00.000Z",
+          "out_at": "2026-05-17T01:00:00.000Z",
+          "entry_date": "2026-05-16",
+          "duration_seconds": 72000,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M4TX9VVWYT01609ZF338F8MC",
+          "version": 2,
+          "employment_contract_id": "01M4TYF55PSW6WYXWYV5AA74FT",
+          "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-10-13T17:02:51.488Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 72000
+        }
+      },
+      "durationHours": [
+        20
+      ],
+      "matchedOnePair": true,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…تصحيح إداريتعديل بموجب اعتماد العميلخطأ إدخال — تصحيحعطل جهاز البصمةعمل خارج ا",
+        "ملاحظة"
+      ],
+      "inspection": "Read-only T-6 source inspection; no repairMode selected."
+    },
+    {
+      "alias": "M49",
+      "date": "2026-05-17",
+      "kinds": [
+        "over_16h_person_day"
+      ],
+      "queueIds": [
+        "01M4V3FJY54QSHJ4M6P5W66XZ3"
+      ],
+      "expectedHours": 20,
+      "rawPunchRows": 2,
+      "pairs": [
+        {
+          "id": "01M4V3F29C3DMYDR2QB8KTCV07",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M4V3EZQBZ9241EZXWQK6S47W",
+          "in_event_punched_at": "2026-05-17T05:00:00.000Z",
+          "out_event_id": "01M4V3EZQB59EBDP5FTA4XD6SK",
+          "out_event_punched_at": "2026-05-18T01:00:00.000Z",
+          "in_at": "2026-05-17T05:00:00.000Z",
+          "out_at": "2026-05-18T01:00:00.000Z",
+          "entry_date": "2026-05-17",
+          "duration_seconds": 72000,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M4TXA9HCD8CAAQ6N0XCCCHNQ",
+          "version": 2,
+          "employment_contract_id": "01M4TYF86K0HGMXCAFHDDTYCY0",
+          "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-10-13T17:02:51.488Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 72000
+        }
+      },
+      "durationHours": [
+        20
+      ],
+      "matchedOnePair": true,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…تصحيح إداريتعديل بموجب اعتماد العميلخطأ إدخال — تصحيحعطل جهاز البصمةعمل خارج ا",
+        "ملاحظة"
+      ],
+      "inspection": "Read-only T-6 source inspection; no repairMode selected."
+    },
+    {
+      "alias": "M14",
+      "date": "2026-05-17",
+      "kinds": [
+        "over_16h_person_day"
+      ],
+      "queueIds": [
+        "01M4V3FK6N5E531E3ZX2SJ3SP1"
+      ],
+      "expectedHours": 20,
+      "rawPunchRows": 2,
+      "pairs": [
+        {
+          "id": "01M4V3F2EEDDF2M3NZ6QM3GKJV",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M4V3EZPYHZ4V5RN3D3R17J9Z",
+          "in_event_punched_at": "2026-05-17T05:00:00.000Z",
+          "out_event_id": "01M4V3EZPYC6ZDE4DP01WZ0G6K",
+          "out_event_punched_at": "2026-05-18T01:00:00.000Z",
+          "in_at": "2026-05-17T05:00:00.000Z",
+          "out_at": "2026-05-18T01:00:00.000Z",
+          "entry_date": "2026-05-17",
+          "duration_seconds": 72000,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M4TX5A2QHDMVYS9C0YEW1ZJV",
+          "version": 2,
+          "employment_contract_id": "01M4TYE0FF7T3SXY20WQVGGHP9",
+          "import_batch_id": "01M4V3EZPN9PA54TH1JPT2FMM9",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-10-13T17:02:51.488Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 72000
+        }
+      },
+      "durationHours": [
+        20
+      ],
+      "matchedOnePair": true,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…تصحيح إداريتعديل بموجب اعتماد العميلخطأ إدخال — تصحيحعطل جهاز البصمةعمل خارج ا",
+        "ملاحظة"
+      ],
+      "inspection": "Read-only T-6 source inspection; no repairMode selected."
+    },
+    {
+      "alias": "M55",
+      "date": "2026-05-16",
+      "kinds": [
+        "over_16h_person_day"
+      ],
+      "queueIds": [
+        "01M4V3FKS3R6KYPDZX31QNQCZ4"
+      ],
+      "expectedHours": 20,
+      "readError": "TimeoutError: page.waitForResponse: Timeout 30000ms exceeded while waiting for event \"response\"",
+      "classification": "harness (T-6 read timeout/selector); no source change"
+    }
+  ],
+  "queueItems": [
+    {
+      "id": "01M4V34X4P2D943P4824RRXQRJ",
+      "alias": "M01",
+      "date": "2026-05-18",
+      "kind": "over_20h_span"
+    },
+    {
+      "id": "01M4V34X4P3WSCZ5Y5PY90PQCN",
+      "alias": "M01",
+      "date": "2026-05-21",
+      "kind": "over_20h_span"
+    },
+    {
+      "id": "01M4V34X4PWMK8F2PHWQVSPY55",
+      "alias": "M01",
+      "date": "2026-05-30",
+      "kind": "over_20h_span"
+    },
+    {
+      "id": "01M4V34X4PYW9PHZN7NB4GP03K",
+      "alias": "M01",
+      "date": "2026-05-11",
+      "kind": "over_20h_span"
+    },
+    {
+      "id": "01M4V3F3060NCM498N6RG7DSSZ",
+      "alias": "M18",
+      "date": "2026-05-30",
+      "kind": "over_20h_span"
+    },
+    {
+      "id": "01M4V3F3062FYJGTSJEJQEBY3M",
+      "alias": "M48",
+      "date": "2026-05-30",
+      "kind": "over_20h_span"
+    },
+    {
+      "id": "01M4V3F30684WP58BGPDZXBB4E",
+      "alias": "M29",
+      "date": "2026-05-31",
+      "kind": "over_20h_span"
+    },
+    {
+      "id": "01M4V3F3069DXWEVVGRPTS9H6C",
+      "alias": "M53",
+      "date": "2026-05-12",
+      "kind": "over_20h_span"
+    },
+    {
+      "id": "01M4V3F306DDE2ZQWSXSPTAM0P",
+      "alias": "M46",
+      "date": "2026-05-30",
+      "kind": "over_20h_span"
+    },
+    {
+      "id": "01M4V3F306DQ4VT5W8B0KTCPMV",
+      "alias": "M26",
+      "date": "2026-05-20",
+      "kind": "over_20h_span"
+    },
+    {
+      "id": "01M4V3F306GDN1TAEF7HF85VVY",
+      "alias": "M48",
+      "date": "2026-05-11",
+      "kind": "over_20h_span"
+    },
+    {
+      "id": "01M4V3F306PB2V4M49NK6XT7MD",
+      "alias": "M08",
+      "date": "2026-05-16",
+      "kind": "over_20h_span"
+    },
+    {
+      "id": "01M4V3F306RHSPA56FXA10N8K9",
+      "alias": "M40",
+      "date": "2026-05-11",
+      "kind": "over_20h_span"
+    },
+    {
+      "id": "01M4V3F306SRGG3FX152SZ8FJ1",
+      "alias": "M46",
+      "date": "2026-05-10",
+      "kind": "over_20h_span"
+    },
+    {
+      "id": "01M4V3F306TAYMZVMM334PZXDH",
+      "alias": "M40",
+      "date": "2026-05-18",
+      "kind": "over_20h_span"
+    },
+    {
+      "id": "01M4V3F306THX9WHHF7KBWB0KH",
+      "alias": "M18",
+      "date": "2026-05-10",
+      "kind": "over_20h_span"
+    },
+    {
+      "id": "01M4V3F306ZDGYEQ6K6CQYRB2R",
+      "alias": "M14",
+      "date": "2026-05-19",
+      "kind": "over_20h_span"
+    },
+    {
+      "id": "01M4V3F306ZNVD5MRT3J2DZ6X7",
+      "alias": "M26",
+      "date": "2026-05-12",
+      "kind": "over_20h_span"
+    }
+  ]
+}
