@@ -1,0 +1,1509 @@
+{
+  "period": "2026-07",
+  "actor": "QA-GX-QB1-PAYROLL",
+  "checker": "QA-GX-QB1-HR",
+  "ordering": "kind priority, per-kind sequence, run ID",
+  "recomputeOrder": "Unfrozen carry check precedes final freeze under PD-721 frozen-payment boundary.",
+  "baseline": [
+    {
+      "alias": "E04",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XBDARCVJ6QZ2RECWW59",
+      "status": "computed",
+      "gross": "1378.8933",
+      "deductions": "74.2650",
+      "net": "1304.6283",
+      "adjustments": []
+    },
+    {
+      "alias": "E05",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XBXEHDCS956NT762QXD",
+      "status": "computed",
+      "gross": "1107.5649",
+      "deductions": "87.7500",
+      "net": "1019.8149",
+      "adjustments": []
+    },
+    {
+      "alias": "E12",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XCB0R520AZV1CQYNKMX",
+      "status": "computed",
+      "gross": "852.4358",
+      "deductions": "56.8500",
+      "net": "795.5858",
+      "adjustments": []
+    },
+    {
+      "alias": "E16",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XCV9N8E9CYVSZANK757",
+      "status": "computed",
+      "gross": "0.0000",
+      "deductions": "0.0000",
+      "net": "0.0000",
+      "adjustments": []
+    },
+    {
+      "alias": "E18",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XD8JDPPCF3E62KN3510",
+      "status": "computed",
+      "gross": "1160.3106",
+      "deductions": "70.9200",
+      "net": "1089.3906",
+      "adjustments": []
+    },
+    {
+      "alias": "E20",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XDR6B7FJ3NNAN714H55",
+      "status": "computed",
+      "gross": "656.6615",
+      "deductions": "58.5075",
+      "net": "598.1540",
+      "adjustments": [
+        {
+          "id": "01M4V2NXZ2WKAJDBJDPE6KZAN9",
+          "status": "cancelled",
+          "amount": "0.0000"
+        }
+      ]
+    },
+    {
+      "alias": "E25",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XE5WV0N03T977GS3JXA",
+      "status": "computed",
+      "gross": "635.5053",
+      "deductions": "71.6625",
+      "net": "563.8428",
+      "adjustments": [
+        {
+          "id": "01M4V2QF7KZ947Q2GJXFAJ8NGH",
+          "status": "approved",
+          "amount": "35.0000"
+        }
+      ]
+    },
+    {
+      "alias": "E27",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XEJ7F075Z17G172A74S",
+      "status": "computed",
+      "gross": "0.0000",
+      "deductions": "0.0000",
+      "net": "0.0000",
+      "adjustments": []
+    },
+    {
+      "alias": "E37",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XEXPBCTBEE7KNT4AXMZ",
+      "status": "computed",
+      "gross": "832.6758",
+      "deductions": "65.4375",
+      "net": "767.2383",
+      "adjustments": []
+    },
+    {
+      "alias": "E39",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XFAQTNAY5GCY48ZXY9A",
+      "status": "computed",
+      "gross": "745.4011",
+      "deductions": "74.7600",
+      "net": "670.6411",
+      "adjustments": []
+    },
+    {
+      "alias": "E40",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XFRA4GB2QEBK4T0BAQ4",
+      "status": "computed",
+      "gross": "485.0000",
+      "deductions": "400.0000",
+      "net": "85.0000",
+      "adjustments": []
+    }
+  ],
+  "p4Before": {
+    "person": "E25",
+    "month": "2026-07",
+    "slip": "current",
+    "version": "01M4V46W5FQ2F81JFPH33REFVW",
+    "status": "محسوبة",
+    "net": "صافي الشخص (المُجمَّع) 563.8428",
+    "lines": [
+      {
+        "id": "01M4V46XE7GDBVN9044A9YE9B5",
+        "type": "الأجر الأساسيعدد: 423,120 ثانية",
+        "quantity": "423,120",
+        "rate": "4.68382352941176470588550.5053",
+        "amount": "550.5053",
+        "text": "الأجر الأساسيعدد: 423,120 ثانية · 117.5333333333333333333333333333333333333 ساعة · السعر: 4.68382352941176470588550.5053تجاوز"
+      },
+      {
+        "id": "01M4V46XE85YGV7VWWEWFT738S",
+        "type": "العمل الإضافيعدد: 18,300 ثانية",
+        "quantity": "18,300",
+        "rate": null,
+        "amount": "0.0000",
+        "text": "العمل الإضافيعدد: 18,300 ثانية · 5.083333333333333333333333333333333333333 ساعة0.0000تجاوز"
+      },
+      {
+        "id": "01M4V46XE8GNDWSN45GT789ZF8",
+        "type": "بدل شخصي",
+        "quantity": null,
+        "rate": "50.0000000000000000000050.0000",
+        "amount": "50.0000",
+        "text": "بدل شخصي · السعر: 50.0000000000000000000050.0000تجاوز"
+      },
+      {
+        "id": "01M4V46XTZPPPWB618KM7HP7XK",
+        "type": "بند تسوية35.0000تجاوز",
+        "quantity": null,
+        "rate": null,
+        "amount": "35.0000",
+        "text": "بند تسوية35.0000تجاوز"
+      },
+      {
+        "id": "01M4V46XQTJV08YSPTR870H782",
+        "type": "الضمان الاجتماعي — حصة العامل71.6625تجاوز",
+        "quantity": null,
+        "rate": null,
+        "amount": "71.6625",
+        "text": "الضمان الاجتماعي — حصة العامل71.6625تجاوز"
+      },
+      {
+        "id": "01M4V46XQWP4433SYD9KXACMC1",
+        "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي136.1587تجاوز",
+        "quantity": null,
+        "rate": null,
+        "amount": "136.1587",
+        "text": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي136.1587تجاوز"
+      }
+    ]
+  },
+  "p7FormRequest": {
+    "payslip_id": "01M4V46XE5WV0N03T977GS3JXA",
+    "settlement_category_id": "01M4KNB9W2CF7NDDZHZ3WFGXC0",
+    "amount": "-1.2300",
+    "target_period": "2026-07",
+    "reason": "DERIVED QA B3 canonical slip one-off deduction"
+  },
+  "create": {
+    "status": 201,
+    "id": "01M4VF7ZQPD0C4TMFE0HCQ6QD0",
+    "targetPeriod": "2026-07",
+    "sign": -1,
+    "approvalStatus": "pending"
+  },
+  "pending": [
+    {
+      "alias": "E04",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XBDARCVJ6QZ2RECWW59",
+      "status": "computed",
+      "gross": "1378.8933",
+      "deductions": "74.2650",
+      "net": "1304.6283",
+      "adjustments": []
+    },
+    {
+      "alias": "E05",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XBXEHDCS956NT762QXD",
+      "status": "computed",
+      "gross": "1107.5649",
+      "deductions": "87.7500",
+      "net": "1019.8149",
+      "adjustments": []
+    },
+    {
+      "alias": "E12",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XCB0R520AZV1CQYNKMX",
+      "status": "computed",
+      "gross": "852.4358",
+      "deductions": "56.8500",
+      "net": "795.5858",
+      "adjustments": []
+    },
+    {
+      "alias": "E16",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XCV9N8E9CYVSZANK757",
+      "status": "computed",
+      "gross": "0.0000",
+      "deductions": "0.0000",
+      "net": "0.0000",
+      "adjustments": []
+    },
+    {
+      "alias": "E18",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XD8JDPPCF3E62KN3510",
+      "status": "computed",
+      "gross": "1160.3106",
+      "deductions": "70.9200",
+      "net": "1089.3906",
+      "adjustments": []
+    },
+    {
+      "alias": "E20",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XDR6B7FJ3NNAN714H55",
+      "status": "computed",
+      "gross": "656.6615",
+      "deductions": "58.5075",
+      "net": "598.1540",
+      "adjustments": [
+        {
+          "id": "01M4V2NXZ2WKAJDBJDPE6KZAN9",
+          "status": "cancelled",
+          "amount": "0.0000"
+        }
+      ]
+    },
+    {
+      "alias": "E25",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XE5WV0N03T977GS3JXA",
+      "status": "computed",
+      "gross": "635.5053",
+      "deductions": "71.6625",
+      "net": "563.8428",
+      "adjustments": [
+        {
+          "id": "01M4V2QF7KZ947Q2GJXFAJ8NGH",
+          "status": "approved",
+          "amount": "35.0000"
+        },
+        {
+          "id": "01M4VF7ZQPD0C4TMFE0HCQ6QD0",
+          "status": "pending",
+          "amount": "0.0000"
+        }
+      ]
+    },
+    {
+      "alias": "E27",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XEJ7F075Z17G172A74S",
+      "status": "computed",
+      "gross": "0.0000",
+      "deductions": "0.0000",
+      "net": "0.0000",
+      "adjustments": []
+    },
+    {
+      "alias": "E37",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XEXPBCTBEE7KNT4AXMZ",
+      "status": "computed",
+      "gross": "832.6758",
+      "deductions": "65.4375",
+      "net": "767.2383",
+      "adjustments": []
+    },
+    {
+      "alias": "E39",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XFAQTNAY5GCY48ZXY9A",
+      "status": "computed",
+      "gross": "745.4011",
+      "deductions": "74.7600",
+      "net": "670.6411",
+      "adjustments": []
+    },
+    {
+      "alias": "E40",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XFRA4GB2QEBK4T0BAQ4",
+      "status": "computed",
+      "gross": "485.0000",
+      "deductions": "400.0000",
+      "net": "85.0000",
+      "adjustments": []
+    }
+  ],
+  "approve": {
+    "id": "01M4VF7ZQPD0C4TMFE0HCQ6QD0",
+    "status": 201,
+    "approvalStatus": "approved"
+  },
+  "approved": [
+    {
+      "alias": "E04",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XBDARCVJ6QZ2RECWW59",
+      "status": "computed",
+      "gross": "1378.8933",
+      "deductions": "74.2650",
+      "net": "1304.6283",
+      "adjustments": []
+    },
+    {
+      "alias": "E05",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XBXEHDCS956NT762QXD",
+      "status": "computed",
+      "gross": "1107.5649",
+      "deductions": "87.7500",
+      "net": "1019.8149",
+      "adjustments": []
+    },
+    {
+      "alias": "E12",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XCB0R520AZV1CQYNKMX",
+      "status": "computed",
+      "gross": "852.4358",
+      "deductions": "56.8500",
+      "net": "795.5858",
+      "adjustments": []
+    },
+    {
+      "alias": "E16",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XCV9N8E9CYVSZANK757",
+      "status": "computed",
+      "gross": "0.0000",
+      "deductions": "0.0000",
+      "net": "0.0000",
+      "adjustments": []
+    },
+    {
+      "alias": "E18",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XD8JDPPCF3E62KN3510",
+      "status": "computed",
+      "gross": "1160.3106",
+      "deductions": "70.9200",
+      "net": "1089.3906",
+      "adjustments": []
+    },
+    {
+      "alias": "E20",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XDR6B7FJ3NNAN714H55",
+      "status": "computed",
+      "gross": "656.6615",
+      "deductions": "58.5075",
+      "net": "598.1540",
+      "adjustments": [
+        {
+          "id": "01M4V2NXZ2WKAJDBJDPE6KZAN9",
+          "status": "cancelled",
+          "amount": "0.0000"
+        }
+      ]
+    },
+    {
+      "alias": "E25",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XE5WV0N03T977GS3JXA",
+      "status": "computed",
+      "gross": "635.5053",
+      "deductions": "72.8925",
+      "net": "562.6128",
+      "adjustments": [
+        {
+          "id": "01M4V2QF7KZ947Q2GJXFAJ8NGH",
+          "status": "approved",
+          "amount": "35.0000"
+        },
+        {
+          "id": "01M4VF7ZQPD0C4TMFE0HCQ6QD0",
+          "status": "approved",
+          "amount": "-1.2300"
+        }
+      ]
+    },
+    {
+      "alias": "E27",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XEJ7F075Z17G172A74S",
+      "status": "computed",
+      "gross": "0.0000",
+      "deductions": "0.0000",
+      "net": "0.0000",
+      "adjustments": []
+    },
+    {
+      "alias": "E37",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XEXPBCTBEE7KNT4AXMZ",
+      "status": "computed",
+      "gross": "832.6758",
+      "deductions": "65.4375",
+      "net": "767.2383",
+      "adjustments": []
+    },
+    {
+      "alias": "E39",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XFAQTNAY5GCY48ZXY9A",
+      "status": "computed",
+      "gross": "745.4011",
+      "deductions": "74.7600",
+      "net": "670.6411",
+      "adjustments": []
+    },
+    {
+      "alias": "E40",
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "sequence": 6,
+      "kind": "payment",
+      "slipId": "01M4V46XFRA4GB2QEBK4T0BAQ4",
+      "status": "computed",
+      "gross": "485.0000",
+      "deductions": "400.0000",
+      "net": "85.0000",
+      "adjustments": []
+    }
+  ],
+  "p4Approved": {
+    "person": "E25",
+    "month": "2026-07",
+    "slip": "current",
+    "version": "01M4V46W5FQ2F81JFPH33REFVW",
+    "status": "محسوبة",
+    "net": "صافي الشخص (المُجمَّع) 562.6128",
+    "lines": [
+      {
+        "id": "01M4V46XE7GDBVN9044A9YE9B5",
+        "type": "الأجر الأساسيعدد: 423,120 ثانية",
+        "quantity": "423,120",
+        "rate": "4.68382352941176470588550.5053",
+        "amount": "550.5053",
+        "text": "الأجر الأساسيعدد: 423,120 ثانية · 117.5333333333333333333333333333333333333 ساعة · السعر: 4.68382352941176470588550.5053تجاوز"
+      },
+      {
+        "id": "01M4V46XE85YGV7VWWEWFT738S",
+        "type": "العمل الإضافيعدد: 18,300 ثانية",
+        "quantity": "18,300",
+        "rate": null,
+        "amount": "0.0000",
+        "text": "العمل الإضافيعدد: 18,300 ثانية · 5.083333333333333333333333333333333333333 ساعة0.0000تجاوز"
+      },
+      {
+        "id": "01M4V46XE8GNDWSN45GT789ZF8",
+        "type": "بدل شخصي",
+        "quantity": null,
+        "rate": "50.0000000000000000000050.0000",
+        "amount": "50.0000",
+        "text": "بدل شخصي · السعر: 50.0000000000000000000050.0000تجاوز"
+      },
+      {
+        "id": "01M4V46XTZPPPWB618KM7HP7XK",
+        "type": "بند تسوية35.0000تجاوز",
+        "quantity": null,
+        "rate": null,
+        "amount": "35.0000",
+        "text": "بند تسوية35.0000تجاوز"
+      },
+      {
+        "id": "01M4V46XQTJV08YSPTR870H782",
+        "type": "الضمان الاجتماعي — حصة العامل71.6625تجاوز",
+        "quantity": null,
+        "rate": null,
+        "amount": "71.6625",
+        "text": "الضمان الاجتماعي — حصة العامل71.6625تجاوز"
+      },
+      {
+        "id": "01M4V46XQWP4433SYD9KXACMC1",
+        "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي136.1587تجاوز",
+        "quantity": null,
+        "rate": null,
+        "amount": "136.1587",
+        "text": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي136.1587تجاوز"
+      },
+      {
+        "id": "01M4VF7ZQPD0C4TMFE0HCQ6QD0",
+        "type": "بند تسوية-1.2300تجاوز",
+        "quantity": null,
+        "rate": null,
+        "amount": "-1.2300",
+        "text": "بند تسوية-1.2300تجاوز"
+      }
+    ]
+  },
+  "recompute": {
+    "id": "01M4VF838Z4EXF0PHHNEK3GCBN",
+    "status": "مكتمل",
+    "halts": [],
+    "response": {
+      "run_id": "01M4VF838Z4EXF0PHHNEK3GCBN",
+      "job_id": "01M4VF838Z4EXF0PHHNEK3GCBN"
+    }
+  },
+  "carried": [
+    {
+      "alias": "E04",
+      "runId": "01M4VF838Z4EXF0PHHNEK3GCBN",
+      "sequence": 7,
+      "kind": "payment",
+      "slipId": "01M4VF83FSGDRYM3JK28FF2YHG",
+      "status": "computed",
+      "gross": "1378.8933",
+      "deductions": "74.2650",
+      "net": "1304.6283",
+      "adjustments": []
+    },
+    {
+      "alias": "E05",
+      "runId": "01M4VF838Z4EXF0PHHNEK3GCBN",
+      "sequence": 7,
+      "kind": "payment",
+      "slipId": "01M4VF83G1HMZDEAX4EE0EYY30",
+      "status": "computed",
+      "gross": "1107.5649",
+      "deductions": "87.7500",
+      "net": "1019.8149",
+      "adjustments": []
+    },
+    {
+      "alias": "E12",
+      "runId": "01M4VF838Z4EXF0PHHNEK3GCBN",
+      "sequence": 7,
+      "kind": "payment",
+      "slipId": "01M4VF83G7STQRR13Z04E3PNE3",
+      "status": "computed",
+      "gross": "852.4358",
+      "deductions": "56.8500",
+      "net": "795.5858",
+      "adjustments": []
+    },
+    {
+      "alias": "E16",
+      "runId": "01M4VF838Z4EXF0PHHNEK3GCBN",
+      "sequence": 7,
+      "kind": "payment",
+      "slipId": "01M4VF83GCYKSH1H31CC2NFBM0",
+      "status": "computed",
+      "gross": "0.0000",
+      "deductions": "0.0000",
+      "net": "0.0000",
+      "adjustments": []
+    },
+    {
+      "alias": "E18",
+      "runId": "01M4VF838Z4EXF0PHHNEK3GCBN",
+      "sequence": 7,
+      "kind": "payment",
+      "slipId": "01M4VF83GH8V85S7DAZJMZCMME",
+      "status": "computed",
+      "gross": "1160.3106",
+      "deductions": "70.9200",
+      "net": "1089.3906",
+      "adjustments": []
+    },
+    {
+      "alias": "E20",
+      "runId": "01M4VF838Z4EXF0PHHNEK3GCBN",
+      "sequence": 7,
+      "kind": "payment",
+      "slipId": "01M4VF83GPK297DW48EQDW0W49",
+      "status": "computed",
+      "gross": "656.6615",
+      "deductions": "58.5075",
+      "net": "598.1540",
+      "adjustments": [
+        {
+          "id": "01M4V2NXZ2WKAJDBJDPE6KZAN9",
+          "status": "cancelled",
+          "amount": "0.0000"
+        }
+      ]
+    },
+    {
+      "alias": "E25",
+      "runId": "01M4VF838Z4EXF0PHHNEK3GCBN",
+      "sequence": 7,
+      "kind": "payment",
+      "slipId": "01M4VF83GW4WEAHKKFH9J45KKZ",
+      "status": "computed",
+      "gross": "635.5053",
+      "deductions": "72.8925",
+      "net": "562.6128",
+      "adjustments": [
+        {
+          "id": "01M4V2QF7KZ947Q2GJXFAJ8NGH",
+          "status": "approved",
+          "amount": "35.0000"
+        },
+        {
+          "id": "01M4VF7ZQPD0C4TMFE0HCQ6QD0",
+          "status": "approved",
+          "amount": "-1.2300"
+        }
+      ]
+    },
+    {
+      "alias": "E27",
+      "runId": "01M4VF838Z4EXF0PHHNEK3GCBN",
+      "sequence": 7,
+      "kind": "payment",
+      "slipId": "01M4VF83H2V521Z4RD745YN5YV",
+      "status": "computed",
+      "gross": "0.0000",
+      "deductions": "0.0000",
+      "net": "0.0000",
+      "adjustments": []
+    },
+    {
+      "alias": "E37",
+      "runId": "01M4VF838Z4EXF0PHHNEK3GCBN",
+      "sequence": 7,
+      "kind": "payment",
+      "slipId": "01M4VF83H7YJ10G6FDT8J3JQP3",
+      "status": "computed",
+      "gross": "832.6758",
+      "deductions": "65.4375",
+      "net": "767.2383",
+      "adjustments": []
+    },
+    {
+      "alias": "E39",
+      "runId": "01M4VF838Z4EXF0PHHNEK3GCBN",
+      "sequence": 7,
+      "kind": "payment",
+      "slipId": "01M4VF83HFPBMSP3H0WE0ET4AF",
+      "status": "computed",
+      "gross": "745.4011",
+      "deductions": "74.7600",
+      "net": "670.6411",
+      "adjustments": []
+    },
+    {
+      "alias": "E40",
+      "runId": "01M4VF838Z4EXF0PHHNEK3GCBN",
+      "sequence": 7,
+      "kind": "payment",
+      "slipId": "01M4VF83HMZ0VB0DJR118DRN55",
+      "status": "computed",
+      "gross": "485.0000",
+      "deductions": "400.0000",
+      "net": "85.0000",
+      "adjustments": []
+    }
+  ],
+  "diff": {
+    "before": {
+      "kind": "payment",
+      "sequence": 6,
+      "runId": "01M4V46W5FQ2F81JFPH33REFVW",
+      "label": "الصرف · #6"
+    },
+    "after": {
+      "kind": "payment",
+      "sequence": 7,
+      "runId": "01M4VF838Z4EXF0PHHNEK3GCBN",
+      "label": "الصرف · #7"
+    },
+    "totalRowCount": 0,
+    "totals": {
+      "before": "0.0000",
+      "after": "0.0000",
+      "delta": "0.0000"
+    },
+    "rows": [
+      {
+        "الموظف": "لا توجد بيانات"
+      }
+    ]
+  },
+  "p2": {
+    "month": "2026-07",
+    "departmentId": "01M4KNA61R4N7B0VN7WQBJ37ZX",
+    "selectedRunId": "01M4VF838Z4EXF0PHHNEK3GCBN",
+    "versionKind": "payment",
+    "sequence": 7,
+    "payslipApi": {
+      "status": 200,
+      "totalRowCount": 11,
+      "rows": [
+        {
+          "alias": "E04",
+          "gross": "1378.8933",
+          "deductions": "74.2650",
+          "net": "1304.6283",
+          "status": "computed"
+        },
+        {
+          "alias": "E05",
+          "gross": "1107.5649",
+          "deductions": "87.7500",
+          "net": "1019.8149",
+          "status": "computed"
+        },
+        {
+          "alias": "E12",
+          "gross": "852.4358",
+          "deductions": "56.8500",
+          "net": "795.5858",
+          "status": "computed"
+        },
+        {
+          "alias": "E16",
+          "gross": "0.0000",
+          "deductions": "0.0000",
+          "net": "0.0000",
+          "status": "computed"
+        },
+        {
+          "alias": "E18",
+          "gross": "1160.3106",
+          "deductions": "70.9200",
+          "net": "1089.3906",
+          "status": "computed"
+        },
+        {
+          "alias": "E20",
+          "gross": "656.6615",
+          "deductions": "58.5075",
+          "net": "598.1540",
+          "status": "computed"
+        },
+        {
+          "alias": "E25",
+          "gross": "635.5053",
+          "deductions": "72.8925",
+          "net": "562.6128",
+          "status": "computed"
+        },
+        {
+          "alias": "E27",
+          "gross": "0.0000",
+          "deductions": "0.0000",
+          "net": "0.0000",
+          "status": "computed"
+        },
+        {
+          "alias": "E37",
+          "gross": "832.6758",
+          "deductions": "65.4375",
+          "net": "767.2383",
+          "status": "computed"
+        },
+        {
+          "alias": "E39",
+          "gross": "745.4011",
+          "deductions": "74.7600",
+          "net": "670.6411",
+          "status": "computed"
+        },
+        {
+          "alias": "E40",
+          "gross": "485.0000",
+          "deductions": "400.0000",
+          "net": "85.0000",
+          "status": "computed"
+        }
+      ],
+      "totals": {
+        "gross": "7854.4483",
+        "deductions": "961.3825",
+        "net": "6893.0658"
+      }
+    },
+    "statusText": "مكتمل",
+    "visibleRows": 11,
+    "rows": [
+      {
+        "alias": "E04",
+        "gross": "1,378.8933",
+        "deductions": "74.2650",
+        "net": "1,304.6283",
+        "status": "محتسَبة"
+      },
+      {
+        "alias": "E05",
+        "gross": "1,107.5649",
+        "deductions": "87.7500",
+        "net": "1,019.8149",
+        "status": "محتسَبة"
+      },
+      {
+        "alias": "E12",
+        "gross": "852.4358",
+        "deductions": "56.8500",
+        "net": "795.5858",
+        "status": "محتسَبة"
+      },
+      {
+        "alias": "E16",
+        "gross": "0.0000",
+        "deductions": "0.0000",
+        "net": "0.0000",
+        "status": "محتسَبة"
+      },
+      {
+        "alias": "E18",
+        "gross": "1,160.3106",
+        "deductions": "70.9200",
+        "net": "1,089.3906",
+        "status": "محتسَبة"
+      },
+      {
+        "alias": "E20",
+        "gross": "656.6615",
+        "deductions": "58.5075",
+        "net": "598.1540",
+        "status": "محتسَبة"
+      },
+      {
+        "alias": "E25",
+        "gross": "635.5053",
+        "deductions": "72.8925",
+        "net": "562.6128",
+        "status": "محتسَبة"
+      },
+      {
+        "alias": "E27",
+        "gross": "0.0000",
+        "deductions": "0.0000",
+        "net": "0.0000",
+        "status": "محتسَبة"
+      },
+      {
+        "alias": "E37",
+        "gross": "832.6758",
+        "deductions": "65.4375",
+        "net": "767.2383",
+        "status": "محتسَبة"
+      },
+      {
+        "alias": "E39",
+        "gross": "745.4011",
+        "deductions": "74.7600",
+        "net": "670.6411",
+        "status": "محتسَبة"
+      },
+      {
+        "alias": "E40",
+        "gross": "485.0000",
+        "deductions": "400.0000",
+        "net": "85.0000",
+        "status": "محتسَبة"
+      }
+    ],
+    "visibleTotals": {
+      "gross": "7,854.4483",
+      "deductions": "961.3825",
+      "net": "6,893.0658"
+    },
+    "undefinedDisplayFields": []
+  },
+  "moneyChecks": [
+    {
+      "alias": "E04",
+      "checks": {
+        "gross": true,
+        "deductions": true,
+        "net": true
+      }
+    },
+    {
+      "alias": "E05",
+      "checks": {
+        "gross": true,
+        "deductions": true,
+        "net": true
+      }
+    },
+    {
+      "alias": "E12",
+      "checks": {
+        "gross": true,
+        "deductions": true,
+        "net": true
+      }
+    },
+    {
+      "alias": "E16",
+      "checks": {
+        "gross": true,
+        "deductions": true,
+        "net": true
+      }
+    },
+    {
+      "alias": "E18",
+      "checks": {
+        "gross": true,
+        "deductions": true,
+        "net": true
+      }
+    },
+    {
+      "alias": "E20",
+      "checks": {
+        "gross": true,
+        "deductions": true,
+        "net": true
+      }
+    },
+    {
+      "alias": "E25",
+      "checks": {
+        "gross": true,
+        "deductions": true,
+        "net": true
+      }
+    },
+    {
+      "alias": "E27",
+      "checks": {
+        "gross": true,
+        "deductions": true,
+        "net": true
+      }
+    },
+    {
+      "alias": "E37",
+      "checks": {
+        "gross": true,
+        "deductions": true,
+        "net": true
+      }
+    },
+    {
+      "alias": "E39",
+      "checks": {
+        "gross": true,
+        "deductions": true,
+        "net": true
+      }
+    },
+    {
+      "alias": "E40",
+      "checks": {
+        "gross": true,
+        "deductions": true,
+        "net": true
+      }
+    }
+  ],
+  "footerChecks": {
+    "gross": true,
+    "deductions": true,
+    "net": true
+  },
+  "p4All": [
+    {
+      "alias": "E04",
+      "version": "01M4VF838Z4EXF0PHHNEK3GCBN",
+      "net": "صافي الشخص (المُجمَّع) 1,304.6283",
+      "lines": [
+        {
+          "id": "01M4VF83FTQF7XS1EKV9DNWFHV",
+          "type": "الأجر الأساسيعدد: 720,000 ثانية",
+          "quantity": "720,000",
+          "rate": "3.99274193548387096774958.2580",
+          "amount": "958.2580",
+          "text": "الأجر الأساسيعدد: 720,000 ثانية · 200 ساعة · السعر: 3.99274193548387096774958.2580تجاوز"
+        },
+        {
+          "id": "01M4VF83FVV4NRW4CWSRQV2XAC",
+          "type": "استحقاق يوم الراحةعدد: 144,000 ثانية",
+          "quantity": "144,000",
+          "rate": "3.992741935483870967740.0000",
+          "amount": "0.0000",
+          "text": "استحقاق يوم الراحةعدد: 144,000 ثانية · 40 ساعة · السعر: 3.992741935483870967740.0000تجاوز"
+        },
+        {
+          "id": "01M4VF83FV5XSZZZMM3BWJAJVS",
+          "type": "بدل العطلة الرسميةعدد: 0 ثانية",
+          "quantity": "0",
+          "rate": "3.992741935483870967740.0000",
+          "amount": "0.0000",
+          "text": "بدل العطلة الرسميةعدد: 0 ثانية · 0 ساعة · السعر: 3.992741935483870967740.0000تجاوز"
+        },
+        {
+          "id": "01M4VF83FW33P5PWWZY87P0V5Y",
+          "type": "العمل الإضافيعدد: 898,140 ثانية",
+          "quantity": "898,140",
+          "rate": null,
+          "amount": "0.0000",
+          "text": "العمل الإضافيعدد: 898,140 ثانية · 249.4833333333333333333333333333333333333 ساعة0.0000تجاوز"
+        },
+        {
+          "id": "01M4VF83FW1XA5D915M57B6G42",
+          "type": "العمل في يوم الراحةعدد: 252,840 ثانية",
+          "quantity": "252,840",
+          "rate": "3.99274193548387096774420.6353",
+          "amount": "420.6353",
+          "text": "العمل في يوم الراحةعدد: 252,840 ثانية · 70.23333333333333333333333333333333333333 ساعة · السعر: 3.99274193548387096774420.6353تجاوز"
+        },
+        {
+          "id": "01M4VF83J5GE0BDX23JWHEPQYP",
+          "type": "الضمان الاجتماعي — حصة العامل74.2650تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "74.2650",
+          "text": "الضمان الاجتماعي — حصة العامل74.2650تجاوز"
+        },
+        {
+          "id": "01M4VF83J6B6CZ0HJWN8ZH9TGS",
+          "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي141.1035تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "141.1035",
+          "text": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي141.1035تجاوز"
+        }
+      ]
+    },
+    {
+      "alias": "E05",
+      "version": "01M4VF838Z4EXF0PHHNEK3GCBN",
+      "net": "صافي الشخص (المُجمَّع) 1,019.8149",
+      "lines": [
+        {
+          "id": "01M4VF83G2XYH4B2BXQM7SXFKC",
+          "type": "الأجر الأساسيعدد: 777,000 ثانية",
+          "quantity": "777,000",
+          "rate": "5.131575000000000000001,107.5649",
+          "amount": "1,107.5649",
+          "text": "الأجر الأساسيعدد: 777,000 ثانية · 215.8333333333333333333333333333333333333 ساعة · السعر: 5.131575000000000000001,107.5649تجاوز"
+        },
+        {
+          "id": "01M4VF83G2XA11D8VRVR97X81J",
+          "type": "العمل الإضافيعدد: 114,240 ثانية",
+          "quantity": "114,240",
+          "rate": null,
+          "amount": "0.0000",
+          "text": "العمل الإضافيعدد: 114,240 ثانية · 31.73333333333333333333333333333333333333 ساعة0.0000تجاوز"
+        },
+        {
+          "id": "01M4VF83JNVW1Y46RZ3GWRM0F6",
+          "type": "الضمان الاجتماعي — حصة العامل87.7500تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "87.7500",
+          "text": "الضمان الاجتماعي — حصة العامل87.7500تجاوز"
+        },
+        {
+          "id": "01M4VF83JPWKDVSV716XCXFD4C",
+          "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي166.7250تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "166.7250",
+          "text": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي166.7250تجاوز"
+        }
+      ]
+    },
+    {
+      "alias": "E12",
+      "version": "01M4VF838Z4EXF0PHHNEK3GCBN",
+      "net": "صافي الشخص (المُجمَّع) 795.5858",
+      "lines": [
+        {
+          "id": "01M4VF83G8WGJ7HWWZC48Z8HCZ",
+          "type": "الأجر الأساسيعدد: 1,123,200 ثانية",
+          "quantity": "1,123,200",
+          "rate": "2.33950000000000000000729.9240",
+          "amount": "729.9240",
+          "text": "الأجر الأساسيعدد: 1,123,200 ثانية · 312 ساعة · السعر: 2.33950000000000000000729.9240تجاوز"
+        },
+        {
+          "id": "01M4VF83G8R8PCEJYZFJC28EQ0",
+          "type": "العمل الإضافيعدد: 97,320 ثانية",
+          "quantity": "97,320",
+          "rate": null,
+          "amount": "0.0000",
+          "text": "العمل الإضافيعدد: 97,320 ثانية · 27.03333333333333333333333333333333333333 ساعة0.0000تجاوز"
+        },
+        {
+          "id": "01M4VF83G92QVAWA76G4FWWZ62",
+          "type": "العمل في يوم الراحةعدد: 188,520 ثانية",
+          "quantity": "188,520",
+          "rate": "2.33950000000000000000122.5118",
+          "amount": "122.5118",
+          "text": "العمل في يوم الراحةعدد: 188,520 ثانية · 52.36666666666666666666666666666666666666 ساعة · السعر: 2.33950000000000000000122.5118تجاوز"
+        },
+        {
+          "id": "01M4VF83K44FD9XZXVR888SY39",
+          "type": "الضمان الاجتماعي — حصة العامل56.8500تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "56.8500",
+          "text": "الضمان الاجتماعي — حصة العامل56.8500تجاوز"
+        },
+        {
+          "id": "01M4VF83K4T81G3SG3JYJPQMPE",
+          "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي108.0150تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "108.0150",
+          "text": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي108.0150تجاوز"
+        }
+      ]
+    },
+    {
+      "alias": "E16",
+      "version": "01M4VF838Z4EXF0PHHNEK3GCBN",
+      "net": "صافي الشخص (المُجمَّع) 0.0000",
+      "lines": [
+        {
+          "id": "01M4VF83GDH0ERT2JQWTTBAJ77",
+          "type": "الأجر الأساسيعدد: 0 ثانية",
+          "quantity": "0",
+          "rate": "1.388887500000000000000.0000",
+          "amount": "0.0000",
+          "text": "الأجر الأساسيعدد: 0 ثانية · 0 ساعة · السعر: 1.388887500000000000000.0000تجاوز"
+        }
+      ]
+    },
+    {
+      "alias": "E18",
+      "version": "01M4VF838Z4EXF0PHHNEK3GCBN",
+      "net": "صافي الشخص (المُجمَّع) 1,089.3906",
+      "lines": [
+        {
+          "id": "01M4VF83GJ5KCM8PP3JS9XXS9C",
+          "type": "الأجر الأساسيعدد: 729,180 ثانية",
+          "quantity": "729,180",
+          "rate": "4.63529411764705882352938.8788",
+          "amount": "938.8788",
+          "text": "الأجر الأساسيعدد: 729,180 ثانية · 202.55 ساعة · السعر: 4.63529411764705882352938.8788تجاوز"
+        },
+        {
+          "id": "01M4VF83GJW4P705SKY96SARD7",
+          "type": "العمل الإضافيعدد: 99,780 ثانية",
+          "quantity": "99,780",
+          "rate": null,
+          "amount": "0.0000",
+          "text": "العمل الإضافيعدد: 99,780 ثانية · 27.71666666666666666666666666666666666666 ساعة0.0000تجاوز"
+        },
+        {
+          "id": "01M4VF83GJDJ0N960EAZ7RFW8A",
+          "type": "العمل في يوم الراحةعدد: 137,580 ثانية",
+          "quantity": "137,580",
+          "rate": "4.63529411764705882352221.4318",
+          "amount": "221.4318",
+          "text": "العمل في يوم الراحةعدد: 137,580 ثانية · 38.21666666666666666666666666666666666666 ساعة · السعر: 4.63529411764705882352221.4318تجاوز"
+        },
+        {
+          "id": "01M4VF83KYZ81QGR4SH9Q8XV83",
+          "type": "الضمان الاجتماعي — حصة العامل70.9200تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "70.9200",
+          "text": "الضمان الاجتماعي — حصة العامل70.9200تجاوز"
+        },
+        {
+          "id": "01M4VF83KZ2TMTBE48Y6Z3K7CG",
+          "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي134.7480تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "134.7480",
+          "text": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي134.7480تجاوز"
+        }
+      ]
+    },
+    {
+      "alias": "E20",
+      "version": "01M4VF838Z4EXF0PHHNEK3GCBN",
+      "net": "صافي الشخص (المُجمَّع) 598.1540",
+      "lines": [
+        {
+          "id": "01M4VF83GQWQXX5W6S7Z45YAV6",
+          "type": "الأجر الأساسيعدد: 509,100 ثانية",
+          "quantity": "509,100",
+          "rate": "4.64345238095238095238656.6615",
+          "amount": "656.6615",
+          "text": "الأجر الأساسيعدد: 509,100 ثانية · 141.4166666666666666666666666666666666666 ساعة · السعر: 4.64345238095238095238656.6615تجاوز"
+        },
+        {
+          "id": "01M4VF83GQKG9F4YAV529HQ5VM",
+          "type": "العمل الإضافيعدد: 2,040 ثانية",
+          "quantity": "2,040",
+          "rate": null,
+          "amount": "0.0000",
+          "text": "العمل الإضافيعدد: 2,040 ثانية · 0.5666666666666666666666666666666666666666 ساعة0.0000تجاوز"
+        },
+        {
+          "id": "01M4VF83PMZYKD53QFXFHAFX25",
+          "type": "بند تسوية0.0000تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "0.0000",
+          "text": "بند تسوية0.0000تجاوز"
+        },
+        {
+          "id": "01M4VF83MB3NES09VEY7VEJSV2",
+          "type": "الضمان الاجتماعي — حصة العامل58.5075تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "58.5075",
+          "text": "الضمان الاجتماعي — حصة العامل58.5075تجاوز"
+        },
+        {
+          "id": "01M4VF83MCZTG07QRYM2PSQ1DZ",
+          "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي111.1642تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "111.1642",
+          "text": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي111.1642تجاوز"
+        }
+      ]
+    },
+    {
+      "alias": "E25",
+      "version": "01M4VF838Z4EXF0PHHNEK3GCBN",
+      "net": "صافي الشخص (المُجمَّع) 562.6128",
+      "lines": [
+        {
+          "id": "01M4VF83GX9KFC2T15X9GY1Z05",
+          "type": "الأجر الأساسيعدد: 423,120 ثانية",
+          "quantity": "423,120",
+          "rate": "4.68382352941176470588550.5053",
+          "amount": "550.5053",
+          "text": "الأجر الأساسيعدد: 423,120 ثانية · 117.5333333333333333333333333333333333333 ساعة · السعر: 4.68382352941176470588550.5053تجاوز"
+        },
+        {
+          "id": "01M4VF83GX1GR0XS29PTD1RN32",
+          "type": "العمل الإضافيعدد: 18,300 ثانية",
+          "quantity": "18,300",
+          "rate": null,
+          "amount": "0.0000",
+          "text": "العمل الإضافيعدد: 18,300 ثانية · 5.083333333333333333333333333333333333333 ساعة0.0000تجاوز"
+        },
+        {
+          "id": "01M4VF83GY838DA1MZ7YM03088",
+          "type": "بدل شخصي",
+          "quantity": null,
+          "rate": "50.0000000000000000000050.0000",
+          "amount": "50.0000",
+          "text": "بدل شخصي · السعر: 50.0000000000000000000050.0000تجاوز"
+        },
+        {
+          "id": "01M4VF83PSYWSZCGATX76CM144",
+          "type": "بند تسوية35.0000تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "35.0000",
+          "text": "بند تسوية35.0000تجاوز"
+        },
+        {
+          "id": "01M4VF83MSQ6MP8JNNZ71Z0VZM",
+          "type": "الضمان الاجتماعي — حصة العامل71.6625تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "71.6625",
+          "text": "الضمان الاجتماعي — حصة العامل71.6625تجاوز"
+        },
+        {
+          "id": "01M4VF83MT1QZRQP6ZJ9CPQXCN",
+          "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي136.1587تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "136.1587",
+          "text": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي136.1587تجاوز"
+        },
+        {
+          "id": "01M4VF83PYVFN8FA5AQYPBK8SH",
+          "type": "بند تسوية-1.2300تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "-1.2300",
+          "text": "بند تسوية-1.2300تجاوز"
+        }
+      ]
+    },
+    {
+      "alias": "E27",
+      "version": "01M4VF838Z4EXF0PHHNEK3GCBN",
+      "net": "صافي الشخص (المُجمَّع) 0.0000",
+      "lines": [
+        {
+          "id": "01M4VF83H35RB5R2YR7H1XYD9X",
+          "type": "الأجر الأساسيعدد: 0 ثانية",
+          "quantity": "0",
+          "rate": "2.453700000000000000000.0000",
+          "amount": "0.0000",
+          "text": "الأجر الأساسيعدد: 0 ثانية · 0 ساعة · السعر: 2.453700000000000000000.0000تجاوز"
+        }
+      ]
+    },
+    {
+      "alias": "E37",
+      "version": "01M4VF838Z4EXF0PHHNEK3GCBN",
+      "net": "صافي الشخص (المُجمَّع) 767.2383",
+      "lines": [
+        {
+          "id": "01M4VF83H98GCP1HPH8SFZ119N",
+          "type": "الأجر الأساسيعدد: 907,020 ثانية",
+          "quantity": "907,020",
+          "rate": "3.30492500000000000000832.6758",
+          "amount": "832.6758",
+          "text": "الأجر الأساسيعدد: 907,020 ثانية · 251.95 ساعة · السعر: 3.30492500000000000000832.6758تجاوز"
+        },
+        {
+          "id": "01M4VF83H996JRDACHG4TYFDXZ",
+          "type": "العمل الإضافيعدد: 18,660 ثانية",
+          "quantity": "18,660",
+          "rate": null,
+          "amount": "0.0000",
+          "text": "العمل الإضافيعدد: 18,660 ثانية · 5.183333333333333333333333333333333333333 ساعة0.0000تجاوز"
+        },
+        {
+          "id": "01M4VF83NJX8401KR6DEE7JAW1",
+          "type": "الضمان الاجتماعي — حصة العامل65.4375تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "65.4375",
+          "text": "الضمان الاجتماعي — حصة العامل65.4375تجاوز"
+        },
+        {
+          "id": "01M4VF83NKYEV464CJKTW698CJ",
+          "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي124.3312تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "124.3312",
+          "text": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي124.3312تجاوز"
+        }
+      ]
+    },
+    {
+      "alias": "E39",
+      "version": "01M4VF838Z4EXF0PHHNEK3GCBN",
+      "net": "صافي الشخص (المُجمَّع) 670.6411",
+      "lines": [
+        {
+          "id": "01M4VF83HG3PF9S7SZJD422Q4C",
+          "type": "الأجر الأساسيعدد: 549,180 ثانية",
+          "quantity": "549,180",
+          "rate": "4.88627450980392156862745.4011",
+          "amount": "745.4011",
+          "text": "الأجر الأساسيعدد: 549,180 ثانية · 152.55 ساعة · السعر: 4.88627450980392156862745.4011تجاوز"
+        },
+        {
+          "id": "01M4VF83HHGZ7CDW29DCC5K2Y7",
+          "type": "العمل الإضافيعدد: 45,720 ثانية",
+          "quantity": "45,720",
+          "rate": null,
+          "amount": "0.0000",
+          "text": "العمل الإضافيعدد: 45,720 ثانية · 12.7 ساعة0.0000تجاوز"
+        },
+        {
+          "id": "01M4VF83P0K3BB2FC3QZ77E0Q2",
+          "type": "الضمان الاجتماعي — حصة العامل74.7600تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "74.7600",
+          "text": "الضمان الاجتماعي — حصة العامل74.7600تجاوز"
+        },
+        {
+          "id": "01M4VF83P1HSYVEED7BFSZZFZ3",
+          "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي142.0440تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "142.0440",
+          "text": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي142.0440تجاوز"
+        }
+      ]
+    },
+    {
+      "alias": "E40",
+      "version": "01M4VF838Z4EXF0PHHNEK3GCBN",
+      "net": "صافي الشخص (المُجمَّع) 85.0000",
+      "lines": [
+        {
+          "id": "01M4VF83HNPPP35MMH45JB3FE2",
+          "type": "الأجر الأساسيعدد: 0 ثانية",
+          "quantity": "0",
+          "rate": "4.560487500000000000000.0000",
+          "amount": "0.0000",
+          "text": "الأجر الأساسيعدد: 0 ثانية · 0 ساعة · السعر: 4.560487500000000000000.0000تجاوز"
+        },
+        {
+          "id": "01M4VF83HNH1ZDSZZHT23CV8CX",
+          "type": "بدل شخصي",
+          "quantity": null,
+          "rate": "485.00000000000000000000485.0000",
+          "amount": "485.0000",
+          "text": "بدل شخصي · السعر: 485.00000000000000000000485.0000تجاوز"
+        },
+        {
+          "id": "01M4VF83PD9SE1PAJPNW37256P",
+          "type": "قسط سلفة400.0000تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "400.0000",
+          "text": "قسط سلفة400.0000تجاوز"
+        }
+      ]
+    }
+  ],
+  "F01": "PASS",
+  "F02": "PASS"
+}

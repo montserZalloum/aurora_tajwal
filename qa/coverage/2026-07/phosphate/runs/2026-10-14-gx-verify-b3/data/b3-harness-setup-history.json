@@ -1,0 +1,35 @@
+[
+  {
+    "stage": "money-close",
+    "class": "harness",
+    "failure": {
+      "name": "HarnessError",
+      "kind": "DATABASE",
+      "message": "Guarded psql command exited with status 1; credentials and SQL text were omitted."
+    },
+    "corrected": true,
+    "retryPolicy": "Resumed from persisted checkpoint; no repeated payroll, freeze, assembly, settlement, or instruction writes."
+  },
+  {
+    "stage": "money-reclose",
+    "class": "harness",
+    "failure": {
+      "name": "AssertionError",
+      "message": "Expected values to be strictly equal:\n\n2 !== 1\n"
+    },
+    "corrected": true,
+    "retryPolicy": "Resumed from persisted checkpoint; no repeated payroll, freeze, assembly, settlement, or instruction writes."
+  },
+  {
+    "stage": "reopen-prescribed-seed-attempt",
+    "class": "environment-setup",
+    "failure": "The p6 loader inserts close domain; P11 reopen reads payroll. No reopen API sent. Standard p5 product loader then used on guarded clone.",
+    "corrected": true
+  },
+  {
+    "stage": "guard-import",
+    "class": "harness",
+    "failure": "@tajwal/e2e package is not root-resolvable; changed import to same shared library source as prior runs. Clone succeeded; migrate not run until corrected guard passed.",
+    "corrected": true
+  }
+]

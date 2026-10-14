@@ -1,0 +1,11 @@
+{
+  "textArtifactsRedacted": 0,
+  "tracesSanitized": 4,
+  "unsafeUserOrAuditScreenshotsMovedToPrivateExternal": [
+    "b3-authorized-reopen-before.png",
+    "b3-authorized-reopen-after.png",
+    "b3-reclose-readiness.png",
+    "b3-reclosed.png"
+  ],
+  "identifiersNeverPrinted": true
+}

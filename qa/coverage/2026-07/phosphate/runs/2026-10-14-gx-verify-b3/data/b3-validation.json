@@ -1,0 +1,28 @@
+{
+  "commands": [
+    {
+      "command": "pnpm -C packages/contracts build",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm -C api typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm -C app typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm exec tsc -b",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm -C tools/e2e typecheck",
+      "exitCode": 0
+    }
+  ],
+  "tests": "No new code/tests authored. Required verification is owning-role live browser journeys with independent/oracle SQL assertions. No whole API suite run.",
+  "productCodeChanged": false,
+  "sharedActionsChanged": false,
+  "buildUnderTest": "0dab591184bbfcb899360f09b9bf81686b1061cb"
+}

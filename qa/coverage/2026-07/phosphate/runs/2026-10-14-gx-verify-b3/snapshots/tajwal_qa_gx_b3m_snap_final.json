@@ -1,0 +1,7 @@
+{
+  "database": "tajwal_qa_gx_b3m_snap_final",
+  "template": "tajwal_qa_gx_b3m",
+  "stage": "Authorized reopen, audit/post-audit/payment correction, reclose and final refusals",
+  "APIstopped": true,
+  "appStopped": true
+}

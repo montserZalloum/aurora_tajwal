@@ -1,0 +1,95 @@
+{
+  "source": "qa/coverage/2026-07/phosphate/runs/2026-10-13-gx-verify-b1/r2/data/gx-b1-r2-independent-expected.json",
+  "sha256": "860a02b4f2abec0231f6415148417d1958b28fec9adf0fd8258ed54aad535d47",
+  "independentCalculator": "Prior QB1 calculator reconstructs written-rule money from pre-P2 raw inputs; no product calculator imported. B3 applies approved +35 less derived 1.23 only.",
+  "checks": [
+    {
+      "alias": "E04",
+      "baseIndependentNet": "1304.6283",
+      "approvedAdjustmentDelta": "0.0000",
+      "expectedNet": "1304.6283",
+      "actualNet": "1304.6283",
+      "matches": true
+    },
+    {
+      "alias": "E05",
+      "baseIndependentNet": "1019.8149",
+      "approvedAdjustmentDelta": "0.0000",
+      "expectedNet": "1019.8149",
+      "actualNet": "1019.8149",
+      "matches": true
+    },
+    {
+      "alias": "E12",
+      "baseIndependentNet": "795.5858",
+      "approvedAdjustmentDelta": "0.0000",
+      "expectedNet": "795.5858",
+      "actualNet": "795.5858",
+      "matches": true
+    },
+    {
+      "alias": "E16",
+      "baseIndependentNet": "0.0000",
+      "approvedAdjustmentDelta": "0.0000",
+      "expectedNet": "0.0000",
+      "actualNet": "0.0000",
+      "matches": true
+    },
+    {
+      "alias": "E18",
+      "baseIndependentNet": "1089.3906",
+      "approvedAdjustmentDelta": "0.0000",
+      "expectedNet": "1089.3906",
+      "actualNet": "1089.3906",
+      "matches": true
+    },
+    {
+      "alias": "E20",
+      "baseIndependentNet": "598.1540",
+      "approvedAdjustmentDelta": "0.0000",
+      "expectedNet": "598.1540",
+      "actualNet": "598.1540",
+      "matches": true
+    },
+    {
+      "alias": "E25",
+      "baseIndependentNet": "528.8428",
+      "approvedAdjustmentDelta": "33.7700",
+      "expectedNet": "562.6128",
+      "actualNet": "562.6128",
+      "matches": true
+    },
+    {
+      "alias": "E27",
+      "baseIndependentNet": "0.0000",
+      "approvedAdjustmentDelta": "0.0000",
+      "expectedNet": "0.0000",
+      "actualNet": "0.0000",
+      "matches": true
+    },
+    {
+      "alias": "E37",
+      "baseIndependentNet": "767.2383",
+      "approvedAdjustmentDelta": "0.0000",
+      "expectedNet": "767.2383",
+      "actualNet": "767.2383",
+      "matches": true
+    },
+    {
+      "alias": "E39",
+      "baseIndependentNet": "670.6411",
+      "approvedAdjustmentDelta": "0.0000",
+      "expectedNet": "670.6411",
+      "actualNet": "670.6411",
+      "matches": true
+    },
+    {
+      "alias": "E40",
+      "baseIndependentNet": "85.0000",
+      "approvedAdjustmentDelta": "0.0000",
+      "expectedNet": "85.0000",
+      "actualNet": "85.0000",
+      "matches": true
+    }
+  ]
+}

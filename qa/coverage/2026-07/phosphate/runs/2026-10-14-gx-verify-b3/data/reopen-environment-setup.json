@@ -1,0 +1,17 @@
+{
+  "class": "environment-setup",
+  "database": "tajwal_qa_gx_b3m",
+  "loader": "api/db/seed/p6/reason-codes.ts:loadCloseReasonCodes",
+  "envLoaded": "qa-env-money.sh exports guarded DATABASE_URL and DB credentials before import; loader uses appPool -> dbConfig DATABASE_URL",
+  "cwd": "api",
+  "exitCode": 0,
+  "SQLgrants": false,
+  "additionalStandardLoader": {
+    "loader": "api/db/seed/p5/reason-codes.ts:loadPayrollReasonCodes",
+    "reason": "P11Close.tsx:313 uses payroll for reopen; p6 close is used only for override",
+    "database": "tajwal_qa_gx_b3m",
+    "cwd": "api",
+    "exitCode": 0,
+    "noManualVocabulary": true
+  }
+}

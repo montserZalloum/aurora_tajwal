@@ -1,0 +1,29 @@
+{
+  "priorQB1Footer": {
+    "gross": "7854.4483",
+    "deductions": "960.1525",
+    "net": "6894.2958"
+  },
+  "approvedDerivedChange": {
+    "deductions": "+1.2300",
+    "net": "-1.2300",
+    "gross": "0.0000"
+  },
+  "expectedCurrentFooter": {
+    "gross": "7854.4483",
+    "deductions": "961.3825",
+    "net": "6893.0658"
+  },
+  "actualApiFooter": {
+    "gross": "7854.4483",
+    "deductions": "961.3825",
+    "net": "6893.0658"
+  },
+  "actualVisibleFooter": {
+    "gross": "7,854.4483",
+    "deductions": "961.3825",
+    "net": "6,893.0658"
+  },
+  "allMatch": true,
+  "interpretation": "F02 preserves aggregate semantics and precision. The only footer difference from QB1 is the explicitly approved F01 one-off deduction."
+}
