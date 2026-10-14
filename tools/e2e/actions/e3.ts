@@ -285,9 +285,30 @@ async function selectGrade(form: import('playwright-core').Locator, testId: stri
   if (!id) throw new HarnessError('SELECTOR_NOT_FOUND', `Could not identify E-3 grade ${value}.`)
   await control.selectOption(id)
 }
-export async function createContract(page: ActionPage, input: PersonKey & { site: string; department: string; jobTitle: string; jobTitleCode?: string; attendanceType: string; payRate: string; effectiveFrom: string; effectiveTo?: string; payRateKind?: string; isPrimary?: boolean; workPackage?: string; grade?: string | null }, opts: ActionOptions = {}) {
-  return action(page, 'createContract', opts, async () => {
-    await enter(page, input, opts)
+type ContractCreateInput = PersonKey & {
+  site: string
+  department: string
+  jobTitle: string
+  jobTitleCode?: string
+  attendanceType: string
+  payRate: string
+  effectiveFrom: string
+  effectiveTo?: string
+  payRateKind?: string
+  isPrimary?: boolean
+  workPackage?: string
+  grade?: string | null
+}
+
+async function createContractFromE3(
+  page: ActionPage,
+  input: ContractCreateInput,
+  opts: ActionOptions,
+  deviceWorkCode?: string,
+) {
+  const actionName = deviceWorkCode === undefined ? 'createContract' : 'createContractWithDeviceWorkCode'
+  return action(page, actionName, opts, async () => {
+    const personId = await enter(page, input, opts)
     await page.getByTestId('e3-add-contract').click()
     const form = page.getByTestId('dialog-add-contract')
     await chooseSearchableField(form.getByTestId('e3-site'), input.site, 'e3-site-option')
@@ -307,8 +328,78 @@ export async function createContract(page: ActionPage, input: PersonKey & { site
       await form.getByTestId('e3-work-package').selectOption(value)
     }
     if (input.effectiveTo) await form.getByTestId('e3-effective-to').fill(input.effectiveTo)
-    return clickAndWaitForApi(form.getByTestId('e3-submit-add'), { page, method: 'POST', urlPattern: '/api/persons/' })
+
+    if (deviceWorkCode === undefined) {
+      return clickAndWaitForApi(form.getByTestId('e3-submit-add'), { page, method: 'POST', urlPattern: `/api/persons/${personId}/contracts` })
+    }
+    if (!deviceWorkCode.trim() || deviceWorkCode.length > 60) {
+      throw new HarnessError('CONFIGURATION', 'E-3 device work code must be a non-empty value of at most 60 characters.')
+    }
+
+    let intercepted = 0
+    let interceptionFailure: string | null = null
+    const routePattern = `**/api/persons/${personId}/contracts`
+    const routeHandler = async (route: import('playwright-core').Route) => {
+      const request = route.request()
+      const url = new URL(request.url())
+      if (request.method() !== 'POST' || url.pathname !== `/api/persons/${personId}/contracts`) {
+        await route.continue()
+        return
+      }
+      if (intercepted !== 0) {
+        interceptionFailure = 'E-3 submitted more than one create request while setting the device work code.'
+        await route.abort('failed')
+        return
+      }
+      try {
+        const body = request.postDataJSON() as Record<string, unknown>
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
+          throw new Error('E-3 create request body was not an object.')
+        }
+        intercepted += 1
+        await route.continue({ postData: JSON.stringify({ ...body, device_work_code: deviceWorkCode }) })
+      } catch (error) {
+        interceptionFailure = error instanceof Error ? error.message : 'E-3 create request body could not be updated.'
+        await route.abort('failed')
+      }
+    }
+    await page.route(routePattern, routeHandler)
+    try {
+      let result: Awaited<ReturnType<typeof clickAndWaitForApi>>
+      try {
+        result = await clickAndWaitForApi(form.getByTestId('e3-submit-add'), {
+          page,
+          method: 'POST',
+          urlPattern: `/api/persons/${personId}/contracts`,
+        })
+      } catch (error) {
+        if (interceptionFailure) throw new HarnessError('AUTOMATION', `E-3 create-time device work code could not be sent: ${interceptionFailure}`)
+        throw error
+      }
+      if (interceptionFailure) throw new HarnessError('AUTOMATION', `E-3 create-time device work code could not be sent: ${interceptionFailure}`)
+      if (intercepted !== 1) throw new HarnessError('AUTOMATION', 'E-3 did not submit exactly one create request with the requested device work code.')
+      return result
+    } finally {
+      await page.unroute(routePattern, routeHandler)
+    }
   })
+}
+
+export async function createContract(page: ActionPage, input: ContractCreateInput, opts: ActionOptions = {}) {
+  return createContractFromE3(page, input, opts)
+}
+
+/**
+ * E-3 has no device-work-code control. This explicit workaround keeps contract terms in the real E-3 form,
+ * then adds the requested code to E-3's own create request before it reaches POST /persons/:id/contracts.
+ * It never amends a saved contract, which would create a dated successor.
+ */
+export async function createContractWithDeviceWorkCode(
+  page: ActionPage,
+  input: ContractCreateInput & { deviceWorkCode: string },
+  opts: ActionOptions = {},
+) {
+  return createContractFromE3(page, input, opts, input.deviceWorkCode)
 }
 export async function amendContract(page: ActionPage, input: PersonKey & { contract: string; newRate: string; effectiveFrom: string; reason: string; memoDate?: string; asOf?: string; workPackage?: string | null; grade?: string | null; correctionFromStart?: boolean }, opts: ActionOptions = {}) {
   return action(page, 'amendContract', opts, async () => {

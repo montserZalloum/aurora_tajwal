@@ -1,0 +1,625 @@
+{
+  "database": "tajwal_qa_cemo05_202605",
+  "period": "2026-05",
+  "convention": "OT-AUTH exact workbook-derived contract-day excess; one person-day authorization for each positive contract-day excess.",
+  "expectedCount": 51,
+  "expectedHours": 402,
+  "createdCount": 0,
+  "skippedMatchingCount": 0,
+  "authorizations": [],
+  "valid": false,
+  "plans": [
+    {
+      "alias": "O01",
+      "personId": "01M4WRECTEJ01SJ85V1DYNDWN3",
+      "contractId": "01M4WRG1CPTCWGACZMJT9HA9T0",
+      "contractKey": "O01-R28",
+      "contractRole": "primary",
+      "salaryRow": 28,
+      "date": "2026-05-04",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 28 2026-05-04"
+    },
+    {
+      "alias": "O01",
+      "personId": "01M4WRECTEJ01SJ85V1DYNDWN3",
+      "contractId": "01M4WRG1CPTCWGACZMJT9HA9T0",
+      "contractKey": "O01-R28",
+      "contractRole": "primary",
+      "salaryRow": 28,
+      "date": "2026-05-13",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 28 2026-05-13"
+    },
+    {
+      "alias": "O01",
+      "personId": "01M4WRECTEJ01SJ85V1DYNDWN3",
+      "contractId": "01M4WRG1CPTCWGACZMJT9HA9T0",
+      "contractKey": "O01-R28",
+      "contractRole": "primary",
+      "salaryRow": 28,
+      "date": "2026-05-31",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 28 2026-05-31"
+    },
+    {
+      "alias": "O02",
+      "personId": "01M4WREHVQ2212J3R3DKN0E2G5",
+      "contractId": "01M4WRG4E80TA4ZFD142SQEMPF",
+      "contractKey": "O02-R30",
+      "contractRole": "second",
+      "salaryRow": 30,
+      "date": "2026-05-23",
+      "hours": "2.00",
+      "sourceCell": "SALARY row 30 2026-05-23"
+    },
+    {
+      "alias": "O02",
+      "personId": "01M4WREHVQ2212J3R3DKN0E2G5",
+      "contractId": "01M4WRG4E80TA4ZFD142SQEMPF",
+      "contractKey": "O02-R30",
+      "contractRole": "second",
+      "salaryRow": 30,
+      "date": "2026-05-30",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 30 2026-05-30"
+    },
+    {
+      "alias": "O05",
+      "personId": "01M4WREZRJVQMAMQFE93Y7TY9H",
+      "contractId": "01M4WRG948BQZJMXBCJ3TDXH9E",
+      "contractKey": "O05-R34",
+      "contractRole": "primary",
+      "salaryRow": 34,
+      "date": "2026-05-31",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 34 2026-05-31"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-01",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-01"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-02",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-02"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-03",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-03"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-04",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-04"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-05",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-05"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-06",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-06"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-07",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-07"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-08",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-08"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-09",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-09"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-10",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-10"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-11",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-11"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-12",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-12"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-13",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-13"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-14",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-14"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-15",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-15"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-16",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-16"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-17",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-17"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-18",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-18"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-19",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-19"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-20",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-20"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-21",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-21"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-22",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-22"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-23",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-23"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-24",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-24"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-25",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-25"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-26",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-26"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-27",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-27"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-28",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-28"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-29",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-29"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-30",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-30"
+    },
+    {
+      "alias": "O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "contractKey": "O06-R35",
+      "contractRole": "primary",
+      "salaryRow": 35,
+      "date": "2026-05-31",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 35 2026-05-31"
+    },
+    {
+      "alias": "O10",
+      "personId": "01M4WRFPKJ13N4FDSGJF5XJMYB",
+      "contractId": "01M4WRGF69JAY3EQ505KDKBHEZ",
+      "contractKey": "O10-R39",
+      "contractRole": "primary",
+      "salaryRow": 39,
+      "date": "2026-05-03",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 39 2026-05-03"
+    },
+    {
+      "alias": "O10",
+      "personId": "01M4WRFPKJ13N4FDSGJF5XJMYB",
+      "contractId": "01M4WRGF69JAY3EQ505KDKBHEZ",
+      "contractKey": "O10-R39",
+      "contractRole": "primary",
+      "salaryRow": 39,
+      "date": "2026-05-09",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 39 2026-05-09"
+    },
+    {
+      "alias": "O10",
+      "personId": "01M4WRFPKJ13N4FDSGJF5XJMYB",
+      "contractId": "01M4WRGF69JAY3EQ505KDKBHEZ",
+      "contractKey": "O10-R39",
+      "contractRole": "primary",
+      "salaryRow": 39,
+      "date": "2026-05-10",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 39 2026-05-10"
+    },
+    {
+      "alias": "O10",
+      "personId": "01M4WRFPKJ13N4FDSGJF5XJMYB",
+      "contractId": "01M4WRGF69JAY3EQ505KDKBHEZ",
+      "contractKey": "O10-R39",
+      "contractRole": "primary",
+      "salaryRow": 39,
+      "date": "2026-05-11",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 39 2026-05-11"
+    },
+    {
+      "alias": "O10",
+      "personId": "01M4WRFPKJ13N4FDSGJF5XJMYB",
+      "contractId": "01M4WRGF69JAY3EQ505KDKBHEZ",
+      "contractKey": "O10-R39",
+      "contractRole": "primary",
+      "salaryRow": 39,
+      "date": "2026-05-12",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 39 2026-05-12"
+    },
+    {
+      "alias": "O10",
+      "personId": "01M4WRFPKJ13N4FDSGJF5XJMYB",
+      "contractId": "01M4WRGF69JAY3EQ505KDKBHEZ",
+      "contractKey": "O10-R39",
+      "contractRole": "primary",
+      "salaryRow": 39,
+      "date": "2026-05-16",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 39 2026-05-16"
+    },
+    {
+      "alias": "O10",
+      "personId": "01M4WRFPKJ13N4FDSGJF5XJMYB",
+      "contractId": "01M4WRGF69JAY3EQ505KDKBHEZ",
+      "contractKey": "O10-R39",
+      "contractRole": "primary",
+      "salaryRow": 39,
+      "date": "2026-05-17",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 39 2026-05-17"
+    },
+    {
+      "alias": "O10",
+      "personId": "01M4WRFPKJ13N4FDSGJF5XJMYB",
+      "contractId": "01M4WRGF69JAY3EQ505KDKBHEZ",
+      "contractKey": "O10-R39",
+      "contractRole": "primary",
+      "salaryRow": 39,
+      "date": "2026-05-18",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 39 2026-05-18"
+    },
+    {
+      "alias": "O10",
+      "personId": "01M4WRFPKJ13N4FDSGJF5XJMYB",
+      "contractId": "01M4WRGF69JAY3EQ505KDKBHEZ",
+      "contractKey": "O10-R39",
+      "contractRole": "primary",
+      "salaryRow": 39,
+      "date": "2026-05-19",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 39 2026-05-19"
+    },
+    {
+      "alias": "O10",
+      "personId": "01M4WRFPKJ13N4FDSGJF5XJMYB",
+      "contractId": "01M4WRGF69JAY3EQ505KDKBHEZ",
+      "contractKey": "O10-R39",
+      "contractRole": "primary",
+      "salaryRow": 39,
+      "date": "2026-05-20",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 39 2026-05-20"
+    },
+    {
+      "alias": "O10",
+      "personId": "01M4WRFPKJ13N4FDSGJF5XJMYB",
+      "contractId": "01M4WRGF69JAY3EQ505KDKBHEZ",
+      "contractKey": "O10-R39",
+      "contractRole": "primary",
+      "salaryRow": 39,
+      "date": "2026-05-21",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 39 2026-05-21"
+    },
+    {
+      "alias": "O10",
+      "personId": "01M4WRFPKJ13N4FDSGJF5XJMYB",
+      "contractId": "01M4WRGF69JAY3EQ505KDKBHEZ",
+      "contractKey": "O10-R39",
+      "contractRole": "primary",
+      "salaryRow": 39,
+      "date": "2026-05-23",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 39 2026-05-23"
+    },
+    {
+      "alias": "O10",
+      "personId": "01M4WRFPKJ13N4FDSGJF5XJMYB",
+      "contractId": "01M4WRGF69JAY3EQ505KDKBHEZ",
+      "contractKey": "O10-R39",
+      "contractRole": "primary",
+      "salaryRow": 39,
+      "date": "2026-05-24",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 39 2026-05-24"
+    },
+    {
+      "alias": "O10",
+      "personId": "01M4WRFPKJ13N4FDSGJF5XJMYB",
+      "contractId": "01M4WRGF69JAY3EQ505KDKBHEZ",
+      "contractKey": "O10-R39",
+      "contractRole": "primary",
+      "salaryRow": 39,
+      "date": "2026-05-30",
+      "hours": "8.00",
+      "sourceCell": "SALARY row 39 2026-05-30"
+    }
+  ],
+  "blocker": {
+    "code": "G-75-A17-REQUESTER-OPTIONS",
+    "classification": "product candidate / role-scope interoperability",
+    "proposedGap": "G-75",
+    "actor": "QA-CEMO05-DEPARTMENT-HEAD (department_head; G-29 department-only composite scope)",
+    "requester": "QA-CEMO05-SUPERVISOR (active staff; legal_entity plus department scopes)",
+    "attempt": "A-17 createPersonDayAuthorization reached the requester select and timed out because the requester id was absent from the option list. The failure occurs before submit, so no POST and no overtime_authorization row were created.",
+    "verifiedCause": "A-17 requester-options calls scopedStaffRequesterAccountQuery on ua.legal_entity_id; scoped() fails closed when the actor has no legal_entity data_scope. The G-29 department_head composite is intentionally department-only; the active QA supervisor is a staff requester in the same legal entity but is not visible in that query.",
+    "existingGapCheck": "No A-17 requester-scope gap is listed in qa/coverage/GAPS.md; propose G-75 for owner review. No manual A-13 scope grant was made."
+  },
+  "readback": {
+    "database": "tajwal_qa_cemo05_202605",
+    "siteOpenOtQueueCount": 51,
+    "otReasonCodeCount": 1,
+    "otAuthorizationCount": 0,
+    "qaDepartmentHead": {
+      "login": "QA-CEMO05-DEPARTMENT-HEAD",
+      "realm": "staff",
+      "status": "active",
+      "legalEntityId": "00000000000000000000000000",
+      "scopes": [
+        {
+          "kind": "department",
+          "ref": "01M4WRDF2K1WKA6XSVK5Z233SS"
+        }
+      ]
+    },
+    "qaSupervisor": {
+      "login": "QA-CEMO05-SUPERVISOR",
+      "realm": "staff",
+      "status": "active",
+      "legalEntityId": "00000000000000000000000000",
+      "scopes": [
+        {
+          "kind": "department",
+          "ref": "01M4WRDF2K1WKA6XSVK5Z233SS"
+        },
+        {
+          "kind": "legal_entity",
+          "ref": "00000000000000000000000000"
+        }
+      ]
+    }
+  },
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-cem05o/qa/coverage/2026-05/cementra-other/runs/2026-10-14-run-01/sql/1791971324537-stage2-cemo05-a17-requester-scope-blocker-readba.txt",
+  "actionAttempt": {
+    "actor": "QA-CEMO05-DEPARTMENT-HEAD (department_head; G-29 department-only composite scope)",
+    "requester": "QA-CEMO05-SUPERVISOR (active staff; legal_entity plus department scopes)",
+    "result": "BLOCKED before POST",
+    "classification": "G-75 candidate"
+  }
+}

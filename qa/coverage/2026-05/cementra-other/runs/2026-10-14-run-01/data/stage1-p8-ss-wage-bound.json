@@ -1,0 +1,44 @@
+{
+  "database": "tajwal_qa_cemo05_202605",
+  "actor": "U-152 / super-admin (P-8 is admin-only in the existing UI)",
+  "convention": "2026 SS wage bounds copied from the Cementra July P-8 recipe and api/db/seed/p5/ss-bounds.ts; floor is unset pending separate confirmation.",
+  "write": {
+    "status": 200,
+    "valid_from": "2026-01-01",
+    "valid_to": null,
+    "ceiling": "3733.0000",
+    "floor": null,
+    "employee_rate": "0.075000",
+    "employer_rate": "0.142500",
+    "source": "P-8 manual",
+    "confirmed": false,
+    "response": {
+      "rows": [
+        {
+          "id": "01M4WRH001H5EBT6RKEXSH3D37",
+          "legal_entity_id": "00000000000000000000000000",
+          "valid_from": "2026-01-01",
+          "valid_to": null,
+          "ceiling": "3733.0000",
+          "floor": null,
+          "employee_rate": "0.075000",
+          "employer_rate": "0.142500",
+          "source": "P-8 manual",
+          "confirmed": false
+        }
+      ],
+      "total_row_count": 1,
+      "totals": {}
+    }
+  },
+  "readback": {
+    "valid_from": "2026-01-01",
+    "valid_to": null,
+    "ceiling": "3733.0000",
+    "floor": null,
+    "employee_rate": "0.075000",
+    "employer_rate": "0.142500",
+    "source": "P-8 manual",
+    "confirmed": false
+  }
+}

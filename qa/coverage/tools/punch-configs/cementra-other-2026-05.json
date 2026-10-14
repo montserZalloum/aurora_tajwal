@@ -1,0 +1,51 @@
+{
+  "client": "cementra-other",
+  "workbook_timestamp": "2026-10-14T00:00:00Z",
+  "filename_prefix": "CEMENTRA-OTHER",
+  "business_timezone": "Asia/Amman",
+  "badge_prefix": "CEMO-OTHER-",
+  "alias_regex": "O\\d{2}",
+  "reference_hours_field": "salary_grid_hours",
+  "hours_key": "hours",
+  "reference_contract_mode": true,
+  "source_sheet": "SALARY F28:AJ39 joined by row to الدوام and 5_2026",
+  "default_shift_code": "kk-day-8h",
+  "pattern_shift_codes": {
+    "KK": "kk-day-8h"
+  },
+  "shift_definitions": {
+    "kk-day-8h": {
+      "start": "08:00",
+      "end": "16:00",
+      "break": "00:00",
+      "paid_hours": "8",
+      "basis": "Synthetic P-contract window. SALARY has 8 nominal hours per KK day but no clock or break times."
+    },
+    "kk-eve-8h": {
+      "start": "16:00",
+      "end": "00:00",
+      "break": "00:00",
+      "paid_hours": "8",
+      "basis": "Synthetic S-contract window. It follows the P window without overlap; checkout is on the next date."
+    }
+  },
+  "contract_shift_codes": {
+    "P": "kk-day-8h",
+    "S": "kk-eve-8h"
+  },
+  "contract_work_codes": {
+    "P": "CEMO-P",
+    "S": "CEMO-S"
+  },
+  "two_person_aliases": [
+    "O02",
+    "O04"
+  ],
+  "department": "الراجحي-اقسام",
+  "department_id": "1",
+  "department_id_note": "Synthetic import fixture ID only; the UI lane creates the department record.",
+  "worksheet_title": "CEMO May Synthetic",
+  "device_name": "Cementra Other May 2026 Synthetic",
+  "device_serial": "CEMENTRA-OTHER-MAY-SYNTH-01",
+  "data_source": "Synthetic"
+}

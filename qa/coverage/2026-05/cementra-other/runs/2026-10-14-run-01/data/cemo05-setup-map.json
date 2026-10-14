@@ -1,0 +1,284 @@
+{
+  "database": "tajwal_qa_cemo05_202605",
+  "client": "شركة سمنترا (Cementra)",
+  "site": "سمنترا — الأقسام الأخرى",
+  "department": "الراجحي-اقسام",
+  "source": "qa/coverage/2026-05/cementra-other/reference/employees.json",
+  "conventions": {
+    "billing": "Payroll only; no work package, A-4, B-1 or billed contracts.",
+    "peopleAndContracts": "10 aliases O01–O10 / 12 salary rows. O02 and O04 have concurrent P and S contracts.",
+    "jobTitles": "Trimmed titles are used; raw source values, including trailing spaces, are retained per contract.",
+    "attendance": "يوميات / KK. SALARY C is entered as a personal hourly JOD rate.",
+    "workCodes": "CEMO-P for P contracts and CEMO-S for S contracts in the create request; never amend.",
+    "dates": "Every contract starts 2026-05-01 and has no end date. Advance-bearer hire dates change separately through E-2.",
+    "rosterAdminScope": "U-140 / project_manager receives only legal-entity, site and department scopes through A-13 because G-29 has no scoped project-manager seed persona; G-29 accounts handle owning-role actions."
+  },
+  "people": [
+    {
+      "alias": "O01",
+      "contracts": [
+        {
+          "contractKey": "O01-R28",
+          "alias": "O01",
+          "salaryRow": 28,
+          "employeeNumber": "1",
+          "role": "primary",
+          "rawJobTitle": "التشدير",
+          "jobTitle": "التشدير",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.125",
+          "payRateSource": "C28",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D28",
+          "deviceWorkCode": "CEMO-P",
+          "contractStart": "2026-05-01",
+          "contractEnd": null
+        }
+      ]
+    },
+    {
+      "alias": "O02",
+      "contracts": [
+        {
+          "contractKey": "O02-R29",
+          "alias": "O02",
+          "salaryRow": 29,
+          "employeeNumber": "2",
+          "role": "primary",
+          "rawJobTitle": "الشافطه",
+          "jobTitle": "الشافطه",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.125",
+          "payRateSource": "C29",
+          "allowanceGeneralJod": "25",
+          "allowanceSource": "D29",
+          "deviceWorkCode": "CEMO-P",
+          "contractStart": "2026-05-01",
+          "contractEnd": null
+        },
+        {
+          "contractKey": "O02-R30",
+          "alias": "O02",
+          "salaryRow": 30,
+          "employeeNumber": "3",
+          "role": "second",
+          "rawJobTitle": "التشدير",
+          "jobTitle": "التشدير",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.125",
+          "payRateSource": "C30",
+          "allowanceGeneralJod": "25",
+          "allowanceSource": "D30",
+          "deviceWorkCode": "CEMO-S",
+          "contractStart": "2026-05-01",
+          "contractEnd": null
+        }
+      ]
+    },
+    {
+      "alias": "O03",
+      "contracts": [
+        {
+          "contractKey": "O03-R31",
+          "alias": "O03",
+          "salaryRow": 31,
+          "employeeNumber": "4",
+          "role": "primary",
+          "rawJobTitle": "الشافطه",
+          "jobTitle": "الشافطه",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.125",
+          "payRateSource": "C31",
+          "allowanceGeneralJod": "25",
+          "allowanceSource": "D31",
+          "deviceWorkCode": "CEMO-P",
+          "contractStart": "2026-05-01",
+          "contractEnd": null
+        }
+      ]
+    },
+    {
+      "alias": "O04",
+      "contracts": [
+        {
+          "contractKey": "O04-R32",
+          "alias": "O04",
+          "salaryRow": 32,
+          "employeeNumber": "5",
+          "role": "primary",
+          "rawJobTitle": "صيانه الاليات غسيل تشحيم ",
+          "jobTitle": "صيانه الاليات غسيل تشحيم",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.25",
+          "payRateSource": "C32",
+          "allowanceGeneralJod": "25",
+          "allowanceSource": "D32",
+          "deviceWorkCode": "CEMO-P",
+          "contractStart": "2026-05-01",
+          "contractEnd": null
+        },
+        {
+          "contractKey": "O04-R33",
+          "alias": "O04",
+          "salaryRow": 33,
+          "employeeNumber": "6",
+          "role": "second",
+          "rawJobTitle": "صيانه الاليات غسيل بناشر ",
+          "jobTitle": "صيانه الاليات غسيل بناشر",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "2.25",
+          "payRateSource": "C33",
+          "allowanceGeneralJod": "25",
+          "allowanceSource": "D33",
+          "deviceWorkCode": "CEMO-S",
+          "contractStart": "2026-05-01",
+          "contractEnd": null
+        }
+      ]
+    },
+    {
+      "alias": "O05",
+      "contracts": [
+        {
+          "contractKey": "O05-R34",
+          "alias": "O05",
+          "salaryRow": 34,
+          "employeeNumber": "7",
+          "role": "primary",
+          "rawJobTitle": "التشدير",
+          "jobTitle": "التشدير",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.125",
+          "payRateSource": "C34",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D34",
+          "deviceWorkCode": "CEMO-P",
+          "contractStart": "2026-05-01",
+          "contractEnd": null
+        }
+      ]
+    },
+    {
+      "alias": "O06",
+      "contracts": [
+        {
+          "contractKey": "O06-R35",
+          "alias": "O06",
+          "salaryRow": 35,
+          "employeeNumber": "8",
+          "role": "primary",
+          "rawJobTitle": "سلامه عامه ",
+          "jobTitle": "سلامه عامه",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.125",
+          "payRateSource": "C35",
+          "allowanceGeneralJod": "50",
+          "allowanceSource": "D35",
+          "deviceWorkCode": "CEMO-P",
+          "contractStart": "2026-05-01",
+          "contractEnd": null
+        }
+      ]
+    },
+    {
+      "alias": "O07",
+      "contracts": [
+        {
+          "contractKey": "O07-R36",
+          "alias": "O07",
+          "salaryRow": 36,
+          "employeeNumber": "9",
+          "role": "primary",
+          "rawJobTitle": "التشدير",
+          "jobTitle": "التشدير",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.125",
+          "payRateSource": "C36",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D36",
+          "deviceWorkCode": "CEMO-P",
+          "contractStart": "2026-05-01",
+          "contractEnd": null
+        }
+      ]
+    },
+    {
+      "alias": "O08",
+      "contracts": [
+        {
+          "contractKey": "O08-R37",
+          "alias": "O08",
+          "salaryRow": 37,
+          "employeeNumber": "10",
+          "role": "primary",
+          "rawJobTitle": "التشدير",
+          "jobTitle": "التشدير",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.125",
+          "payRateSource": "C37",
+          "allowanceGeneralJod": "25",
+          "allowanceSource": "D37",
+          "deviceWorkCode": "CEMO-P",
+          "contractStart": "2026-05-01",
+          "contractEnd": null
+        }
+      ]
+    },
+    {
+      "alias": "O09",
+      "contracts": [
+        {
+          "contractKey": "O09-R38",
+          "alias": "O09",
+          "salaryRow": 38,
+          "employeeNumber": "11",
+          "role": "primary",
+          "rawJobTitle": "صيانه الاليات غسيل",
+          "jobTitle": "صيانه الاليات غسيل",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.25",
+          "payRateSource": "C38",
+          "allowanceGeneralJod": "25",
+          "allowanceSource": "D38",
+          "deviceWorkCode": "CEMO-P",
+          "contractStart": "2026-05-01",
+          "contractEnd": null
+        }
+      ]
+    },
+    {
+      "alias": "O10",
+      "contracts": [
+        {
+          "contractKey": "O10-R39",
+          "alias": "O10",
+          "salaryRow": 39,
+          "employeeNumber": "12",
+          "role": "primary",
+          "rawJobTitle": "التشدير",
+          "jobTitle": "التشدير",
+          "attendanceType": "يوميات",
+          "patternCode": "KK",
+          "payRateJodPerHour": "1.125",
+          "payRateSource": "C39",
+          "allowanceGeneralJod": null,
+          "allowanceSource": "D39",
+          "deviceWorkCode": "CEMO-P",
+          "contractStart": "2026-05-01",
+          "contractEnd": null
+        }
+      ]
+    }
+  ]
+}

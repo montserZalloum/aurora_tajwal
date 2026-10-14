@@ -372,3 +372,15 @@ Sign action timing: Delta3 n=9 median1.143s/max1.180s/>10s0; fullJuly n=31 media
 | CEM05-UI delta 3 attempt 2: PH acceptances, sheets, BE, P-2 seq 1+2; stop after seq2 | interactive; shared actions and read-only DB evidence | unavailable (primary Codex session; no relay telemetry) | unavailable | 207 | 23 | 2 created; 12 files in run folder; 0 SQL; 2 edited after creation | 18 script reruns (selector-call count not emitted) | 13 named shared actions; 0 shared action files touched | 14 / 0 / 23 | 22 | 9 | 21/31 sheets approved; 10 remain T-2 blocked; both P-2 sequences completed 60/60 with zero halts; G-49 reproduced; G-23/G-55 rechecked; G-63/G-64 proposed |
 
 * Lane-metrics JSON: [stage3-lane-metrics.json](coverage/2026-05/cementra/runs/2026-10-13-run-01/data/stage3-lane-metrics.json). The 23 failed command events and 18 script reruns are not product counts by themselves; readiness blockers and every comparison difference are separately classified in the run [report](coverage/2026-05/cementra/runs/2026-10-13-run-01/REPORT.md) and [findings](coverage/2026-05/cementra/runs/2026-10-13-run-01/findings.md). Shared actions used: a17.createPersonDayAuthorization, a21.addReasonCode, c1.approveSheet, p2.readBlockers, p2.runPayroll, p2.selectPeriod, p7.addComponent, t16.approve, t2.acceptOutOfRosterViaDailySheet, t2.materialiseDailySheetFromT2, t2.signAndSend, t7.listQueueByKind, t7.readQueueOverview.
+
+### X. Cementra Other May 2026 coverage run-01 (14 Oct 2026)
+
+| Lane | Style | Model | Wall (relay) | Commands | Failed | Run scripts created | Shared actions used | Screenshots | Cases | Cmds/case | Harness / product |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| CEMO05-REF: reference, oracle, synthetic punches | file-only; shared reader/generator | gpt-6-luna/max | 35 min | — | — | — | — | 0 | 24 | — | 0 / 0 |
+| CEMO05-UI stage 0: isolated stack + T-10 smoke | Cementra May recipe | gpt-6-luna/high | 7 min | — | — | — | 1 | 1 | — | — | 0 / 0 |
+| CEMO05-UI delta 1: world to `_snap_world` | shared actions + WC-API | gpt-6-luna/max | 90 min | 385 | 53 | 11 | 0 counted (4 action files touched) | 46 | — | — | verifier fix (harness) / 0 |
+| CEMO05-UI delta 2: import → P-2 attempt 1 | shared actions | gpt-6-luna/max | 63 min | 297 | 36 | 13 | 14 | 10 | 24 | 12 | A-17 waits (harness) / G-75 |
+| CEMO05-UI delta 3: attempt 2 (PM OT auth, sheets, P-2) | shared actions only | gpt-6-luna/max | 37 min | 119 | 21 | 0 | 11 | 8 | 24 | 5 | helper ReferenceError retry (harness) / 0 |
+
+Metrics: `data/stage{1,2,3}-lane-metrics.json` in [the run folder](coverage/2026-05/cementra-other/runs/2026-10-14-run-01/). Attempt 2 reused every attempt-1 script (0 new), and commands per case fell from 12 to 5. Stage 1's 46 screenshots exceed proportional evidence (one per checkpoint); next run, brief «one screenshot per setup screen».

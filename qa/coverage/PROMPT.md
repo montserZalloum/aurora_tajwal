@@ -186,3 +186,13 @@ Do not touch other worktrees, branches, databases or uncommitted work.
 
 Final message: verdict counts, new vs already-known gaps (G-ids), new situations (K-ids), open owner
 rulings, actions added to the library, and any check you did not run.
+
+## Mistakes from Cementra Other May 2026 run-01 (do not repeat)
+
+From [the Cementra Other May run](2026-05/cementra-other/runs/2026-10-14-run-01/REPORT.md).
+
+29. **Authorise OT on A-17 with an entity-scoped role (the project manager), not the seeded department head.** The `db:seed:qa` department head is
+    department-scoped and A-17 lists requesters by legal-entity scope only (G-75): the picker is empty, nothing is authorised and every daily sheet stays
+    blocked. Until G-75 is fixed, brief the project manager for A-17 and record the department-head refusal once as G-75 evidence.
+30. **An audit P-2 runs on unapproved sheets by design** (PRD §1940 / PD-656: the full chain gates close, payment and freeze, not audit runs). A completed
+    P-2 is therefore no proof the sheets were approved: check sheet completion before you treat a compute as the verdict basis.

@@ -1,0 +1,1 @@
+{"id" : "01M4WRDE448F0T8XNJXN1KWX7R", "name_ar" : "سمنترا — الأقسام الأخرى", "profile_id" : "01M4WSATG13YE4Q1VWN8M81XDS", "profile_name" : "Cementra Other — May 2026", "profile_rule_set_id" : "01M4WSATG17K9E6RW8T6F2G4NC"}

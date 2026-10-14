@@ -1,0 +1,1 @@
+{"id" : "01M4WS6Z4TJDGXPAEFC0E2Q37X", "code" : "CEMO05-KK-EVE-2026-05", "start" : "2026-05-01", "end" : "2026-05-31", "cycleId" : "01M4WS6Y7S9YDYXAE87A5N94FA", "days" : 31, "workDays" : 31, "restDays" : 0, "workSeconds" : 892800, "wrongShiftDays" : 0, "fridayWorkDays" : 5, "nonWorkKinds" : 0}

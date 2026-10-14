@@ -1,0 +1,167 @@
+{
+  "client": "cementra-other",
+  "period": "2026-05",
+  "rules": [
+    {
+      "rule_id": "WB-01",
+      "rule": "Aliases O01–O10 follow SALARY row order. The two «1» suffix pairs are grouped by person only after checking simultaneous positive hours; direct May row evidence selects concurrent P/S contracts, not a dated rate transition.",
+      "source": [
+        "SALARY!B28:B39",
+        "SALARY!F28:AJ39",
+        "SALARY!AT29:AT30",
+        "SALARY!AT32:AT33",
+        "tools/corpus/units/05-cementra-other.py"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "WB-02",
+      "rule": "All SALARY rows use يوميات at a person-and-contract specific JOD/hour rate; the workbook pays all hours at the row hourly rate and reports roster excess at the same rate (×1.0).",
+      "source": [
+        "SALARY!C28:C39",
+        "SALARY!AU28:AU39",
+        "SALARY!AV28:AZ39",
+        "tools/corpus/units/05-cementra-other.py",
+        "docs/PRD.md §4.6"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WR-01",
+      "rule": "KK is 31 calendar days × 8 hours = 248 roster hours per contract. Friday is an ordinary scheduled day on KK; there is no weekly rest or public-holiday entitlement configured for this profile.",
+      "source": [
+        "SALARY!E28:E39",
+        "SALARY!F4:AJ4",
+        "tools/corpus/units/05-cementra-other.py",
+        "docs/requirements.md BR-1, BR-6a"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-02",
+      "rule": "Recorded hours are paid at the contract row personal hourly rate. Roster excess is classified as overtime but has no premium; same hourly rate ×1.0.",
+      "source": [
+        "SALARY!C28:C39",
+        "SALARY!F28:AJ39",
+        "الدوام!AK2:FK13",
+        "tools/corpus/units/05-cementra-other.py",
+        "docs/requirements.md BR-1, BR-21"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-03",
+      "rule": "General allowance D is prorated as D × dates with positive basic hours ÷ 31. Keep exact decimal arithmetic through gross/net; workbook-specific BA overrides are separately identified.",
+      "source": [
+        "SALARY!D28:D39",
+        "SALARY!BA28:BA39",
+        "docs/requirements.md BR-11",
+        "tools/corpus/units/05-cementra-other.py"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-04",
+      "rule": "Manual social-security entries show 290 JOD registered wage × 7.5% = 21.75 JOD once per person; workbook lists O02, O04 and O06. The default daily-wage rule counts 16 distinct attendance dates, so the list requires client confirmation where it differs.",
+      "source": [
+        "SALARY!BK28:BK39",
+        "SALARY!A28:A39",
+        "tools/corpus/units/05-cementra-other.py",
+        "docs/requirements.md BR-9a, BR-9c, BR-9d",
+        "qa/coverage/GAPS.md G-50, G-59"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "WR-05",
+      "rule": "No sick or annual leave is present for these aliases; Sick lookups and SALARY sick/annual hours and pay are zero. Sick and annual leave require an approved request, balance, and configured tier.",
+      "source": [
+        "Sick!B2:C28",
+        "SALARY!BF28:BI39",
+        "docs/requirements.md BR-10a, BR-10b, FR-PAY-2, FR-PAY-15"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WR-06",
+      "rule": "Only SALARY BL/BM are counted as posted advance recovery for this payroll oracle. The company-wide سلف amount has no voucher or period field and cannot establish a monthly repayment; reconcile per person before setup.",
+      "source": [
+        "SALARY!BL28:BM39",
+        "SALARY!BQ28:BQ39",
+        "سلف!A1:C207",
+        "docs/requirements.md BR-12",
+        "docs/phases/DECISIONS.md PD-402",
+        "qa/coverage/GAPS.md G-49, G-59"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "WR-07",
+      "rule": "خصومات has only a header row and SALARY other-deduction formula BN is zero; no other deduction is included.",
+      "source": [
+        "خصومات!A1:C1",
+        "SALARY!BN28:BN39"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WR-08",
+      "rule": "Tax is not computed from this workbook; use 0 only under the labelled G-28 coverage convention pending a tax owner ruling.",
+      "source": [
+        "qa/coverage/GAPS.md G-28",
+        "docs/phases/DECISIONS.md DD-5"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "WR-09",
+      "rule": "Gross is the sum of basic, overtime, Friday/rest, holiday work, allowance, leave and salary difference lines; net subtracts social security, posted advances, other deductions and tax. Bank amount truncates toward zero to 2 decimal places.",
+      "source": [
+        "SALARY!AV:BU",
+        "docs/requirements.md BR-12, BR-13, BR-21"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "CAL-01",
+      "rule": "Jordan May 2026 official holidays include Labour Day May 1, Independence Day May 25, and Eid al-Adha May 26–30 (the latter dates were officially announced); workbook attendance uses KK, not the M public-holiday pattern, and marks no PH work. Under this CEMO profile those dates remain ordinary attendance pending client-specific holiday handling.",
+      "source": [
+        "https://www.cbj.gov.jo/ebv4.0/root_storage/en/eb_list_page/banks_holidays_2026.pdf",
+        "https://www.pm.gov.jo/AR//NewsDetails/am0751",
+        "SALARY!E28:E39",
+        "الدوام!EF2:FK13",
+        "qa/coverage/GAPS.md G-64"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WR-10",
+      "rule": "This workbook provides payroll data only; no sale rate, invoice, purchase order, or billable allocation evidence is present.",
+      "source": [
+        "SALARY!AS28:AT39",
+        "5_2026!A3:AL19",
+        "docs/requirements.md BR-15"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "SYN-01",
+      "rule": "Synthetic punches create one contract-attributed In/Out pair for each positive contract-day, use P/S clock windows, one badge per person, and no pairs for zero-hour days. Times are conventions because the workbook gives hours but no clock times.",
+      "source": [
+        "SALARY!F28:AJ39",
+        "5_2026!D3:AH19",
+        "qa/coverage/tools/README.md synthetic punch rules 1–8",
+        "docs/requirements.md FR-EMP-1, FR-EMP-15"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "READER-01",
+      "rule": "Each formula in the mapped SALARY employee rows is independently recomputed from workbook inputs and compared with its cached value.",
+      "source": [
+        "formula cells in SALARY employee rows"
+      ],
+      "flag": "derived"
+    }
+  ]
+}

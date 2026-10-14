@@ -1,0 +1,1094 @@
+{
+  "database": "tajwal_qa_cemo05_202605",
+  "client": "شركة سمنترا (Cementra)",
+  "site": "سمنترا — الأقسام الأخرى",
+  "department": "الراجحي-اقسام",
+  "sourceProfile": "الصيانة — يوميات",
+  "siteProfile": {
+    "name": "Cementra Other — May 2026",
+    "id": "01M4WSATG13YE4Q1VWN8M81XDS",
+    "ruleSetId": "01M4WSATG17K9E6RW8T6F2G4NC",
+    "attachedToSite": true
+  },
+  "actors": {
+    "profileCloneAndEditAndApplyAndCompletenessDryRunPreview": "QA-CEMO05-PAYROLL / scoped payroll accountant",
+    "activation": "U-140 / project manager (only project_manager or super_admin can activate rules in the current permission matrix)"
+  },
+  "scope": "Site profile clone and site-targeted يوميات overrides; p0 system rule digest unchanged.",
+  "rules": {
+    "payModel": {
+      "kind": "pay_model",
+      "template": "daily_wage · v1",
+      "scope": "site + attendance_type=يوميات",
+      "parameters": {
+        "enabled": true,
+        "days_param": 31,
+        "day_divisor": 8,
+        "ot_rule_ref": "01M4WSB11SVKXYYMZRVYF9MMYZ",
+        "rate_source": "personal_hourly",
+        "fixed_site_rate": "0.0000",
+        "ratio_numerator": "1.0000",
+        "ratio_denominator": "1.0000"
+      },
+      "formula": "personal hourly rate × worked hours"
+    },
+    "overtime": {
+      "kind": "ot_rule",
+      "template": "default · v2",
+      "scope": "site + attendance_type=يوميات",
+      "parameters": {
+        "enabled": true,
+        "variant": "same_rate",
+        "multiplier": "1.0000",
+        "basic_hourly": "1.0000",
+        "base_override": null,
+        "basic_denominator": "1.0000",
+        "premium_denominator": "1.0000",
+        "premium_flat_hourly": "1.1250",
+        "ot_base_includes_allowances": false
+      },
+      "resolvedFormula": "same_rate ×1.0000; no premium"
+    },
+    "restDay": {
+      "kind": "rest_day_multiplier",
+      "scope": "site + attendance_type=يوميات",
+      "parameters": {
+        "enabled": false,
+        "multiplier": "1.0000"
+      },
+      "resolvedFormula": "disabled; KK has no rest days, including Fridays"
+    },
+    "restProration": {
+      "kind": "rest_proration",
+      "scope": "site + attendance_type=يوميات",
+      "parameters": {
+        "enabled": false,
+        "weighting": "none",
+        "nominal_day_hours": 8,
+        "min_qualifying_days": 0,
+        "partial_week_handling": "weighted"
+      },
+      "resolvedFormula": "disabled; weighting none; nominal day 8"
+    },
+    "publicHolidayMultiplier": {
+      "kind": "ph_multiplier",
+      "scope": "site + attendance_type=يوميات",
+      "parameters": {
+        "enabled": false,
+        "multiplier": "1.5000"
+      },
+      "resolvedFormula": "disabled; no PH days or premium"
+    },
+    "allowanceProration": {
+      "kind": "allowance_proration",
+      "scope": "CEMO site profile, attendance_type=يوميات",
+      "parameters": {
+        "enabled": true,
+        "numerator": "worked_days",
+        "cap_percent": "100.0000",
+        "denominator": "pattern_days",
+        "rounding_dp": 2
+      },
+      "resolvedFormula": "closest supported: worked_days ÷ pattern_days; May KK denominator read back as 31; no positive-basic-days or fixed-31 fields"
+    },
+    "holidayAllowance": {
+      "kind": "holiday_allowance",
+      "scope": "CEMO site profile",
+      "parameters": {
+        "source": "none",
+        "enabled": false,
+        "denial_cutoff": 0,
+        "bonus_multiplier": "1.0000",
+        "fixed_hours_per_day": 8,
+        "requires_continuity": true
+      },
+      "resolvedFormula": "disabled / none"
+    },
+    "socialSecurity": {
+      "policy": {
+        "mode": "by_employment_type",
+        "enabled": true,
+        "pot_source": "registered_wage",
+        "day_threshold": 16,
+        "employee_rate": "0.0750",
+        "employer_rate": "0.1425",
+        "min_distinct_days": 16,
+        "threshold_operator": "gte",
+        "first_month_threshold": 16,
+        "counted_entitled_states": []
+      },
+      "allocation": {
+        "enabled": true,
+        "fallback": "earliest_active_contract",
+        "strategy": "primary_contract"
+      },
+      "scope": "CEMO site profile"
+    }
+  },
+  "sampleContractsResolved": [
+    {
+      "alias": "O01",
+      "personId": "01M4WRECTEJ01SJ85V1DYNDWN3",
+      "jobNumber": "90000",
+      "contractId": "01M4WRG1CPTCWGACZMJT9HA9T0",
+      "jobTitle": "التشدير",
+      "isPrimary": true,
+      "attendanceType": "يوميات",
+      "payRate": "1.1250",
+      "payRateKind": "daily",
+      "effectiveFrom": "2026-05-01",
+      "ssEnrolled": false,
+      "registeredWage": "0.0000",
+      "resolvedRules": {
+        "pay_model": {
+          "id": "01M4WSE3A5K1K759TV2JHDC94S",
+          "template": "daily_wage",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "enabled": true,
+            "days_param": 31,
+            "day_divisor": 8,
+            "ot_rule_ref": "01M4WSB11SVKXYYMZRVYF9MMYZ",
+            "rate_source": "personal_hourly",
+            "fixed_site_rate": "0.0000",
+            "ratio_numerator": "1.0000",
+            "ratio_denominator": "1.0000"
+          }
+        },
+        "ot_rule": {
+          "id": "01M4WSE39X4M14XSY2RVHKSG1W",
+          "template": "default",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "enabled": true,
+            "variant": "same_rate",
+            "multiplier": "1.0000",
+            "basic_hourly": "1.0000",
+            "base_override": null,
+            "basic_denominator": "1.0000",
+            "premium_denominator": "1.0000",
+            "premium_flat_hourly": "1.1250",
+            "ot_base_includes_allowances": false
+          }
+        },
+        "rest_day_multiplier": {
+          "id": "01M4WSE3ACTXRQX0NZSVA73B71",
+          "template": "default",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "enabled": false,
+            "multiplier": "1.0000"
+          }
+        },
+        "rest_proration": {
+          "id": "01M4WSE3AJ3K5XCY4ZJ45HN081",
+          "template": "default",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "enabled": false,
+            "weighting": "none",
+            "nominal_day_hours": 8,
+            "min_qualifying_days": 0,
+            "partial_week_handling": "weighted"
+          }
+        },
+        "ph_multiplier": {
+          "id": "01M4WSE3AS7G9QY8FWZV8DFCCN",
+          "template": "default",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "enabled": false,
+            "multiplier": "1.5000"
+          }
+        },
+        "allowance_proration": {
+          "id": "01M4WSE398VDHYD7DT07AEQBZR",
+          "template": "default",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "enabled": true,
+            "numerator": "worked_days",
+            "cap_percent": "100.0000",
+            "denominator": "pattern_days",
+            "rounding_dp": 2
+          }
+        },
+        "holiday_allowance": {
+          "id": "01M4WSE37ZY59MH1R28W0ZTNKJ",
+          "template": "default",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "source": "none",
+            "enabled": false,
+            "denial_cutoff": 0,
+            "bonus_multiplier": "1.0000",
+            "fixed_hours_per_day": 8,
+            "requires_continuity": true
+          }
+        },
+        "ss_policy": {
+          "id": "01M4WSE39N3QWK0F8DCVZT57V4",
+          "template": "default",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "mode": "by_employment_type",
+            "enabled": true,
+            "pot_source": "registered_wage",
+            "day_threshold": 16,
+            "employee_rate": "0.0750",
+            "employer_rate": "0.1425",
+            "min_distinct_days": 16,
+            "threshold_operator": "gte",
+            "first_month_threshold": 16,
+            "counted_entitled_states": []
+          }
+        },
+        "ss_allocation": {
+          "id": "01M4WSE375JRHRGXN1WECTFHZ0",
+          "template": "default",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "enabled": true,
+            "fallback": "earliest_active_contract",
+            "strategy": "primary_contract"
+          }
+        }
+      },
+      "hourlyRateUsedByPersonalHourly": "1.1250"
+    },
+    {
+      "alias": "O04",
+      "personId": "01M4WREV3TNZ5W8REVERCREXZN",
+      "jobNumber": "90003",
+      "contractId": "01M4WRG6V8MAVS36MTXQFEN8JY",
+      "jobTitle": "صيانه الاليات غسيل تشحيم",
+      "isPrimary": true,
+      "attendanceType": "يوميات",
+      "payRate": "1.2500",
+      "payRateKind": "daily",
+      "effectiveFrom": "2026-05-01",
+      "ssEnrolled": true,
+      "registeredWage": "290.0000",
+      "resolvedRules": {
+        "pay_model": {
+          "id": "01M4WSE3A5K1K759TV2JHDC94S",
+          "template": "daily_wage",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "enabled": true,
+            "days_param": 31,
+            "day_divisor": 8,
+            "ot_rule_ref": "01M4WSB11SVKXYYMZRVYF9MMYZ",
+            "rate_source": "personal_hourly",
+            "fixed_site_rate": "0.0000",
+            "ratio_numerator": "1.0000",
+            "ratio_denominator": "1.0000"
+          }
+        },
+        "ot_rule": {
+          "id": "01M4WSE39X4M14XSY2RVHKSG1W",
+          "template": "default",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "enabled": true,
+            "variant": "same_rate",
+            "multiplier": "1.0000",
+            "basic_hourly": "1.0000",
+            "base_override": null,
+            "basic_denominator": "1.0000",
+            "premium_denominator": "1.0000",
+            "premium_flat_hourly": "1.1250",
+            "ot_base_includes_allowances": false
+          }
+        },
+        "rest_day_multiplier": {
+          "id": "01M4WSE3ACTXRQX0NZSVA73B71",
+          "template": "default",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "enabled": false,
+            "multiplier": "1.0000"
+          }
+        },
+        "rest_proration": {
+          "id": "01M4WSE3AJ3K5XCY4ZJ45HN081",
+          "template": "default",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "enabled": false,
+            "weighting": "none",
+            "nominal_day_hours": 8,
+            "min_qualifying_days": 0,
+            "partial_week_handling": "weighted"
+          }
+        },
+        "ph_multiplier": {
+          "id": "01M4WSE3AS7G9QY8FWZV8DFCCN",
+          "template": "default",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "enabled": false,
+            "multiplier": "1.5000"
+          }
+        },
+        "allowance_proration": {
+          "id": "01M4WSE398VDHYD7DT07AEQBZR",
+          "template": "default",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "enabled": true,
+            "numerator": "worked_days",
+            "cap_percent": "100.0000",
+            "denominator": "pattern_days",
+            "rounding_dp": 2
+          }
+        },
+        "holiday_allowance": {
+          "id": "01M4WSE37ZY59MH1R28W0ZTNKJ",
+          "template": "default",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "source": "none",
+            "enabled": false,
+            "denial_cutoff": 0,
+            "bonus_multiplier": "1.0000",
+            "fixed_hours_per_day": 8,
+            "requires_continuity": true
+          }
+        },
+        "ss_policy": {
+          "id": "01M4WSE39N3QWK0F8DCVZT57V4",
+          "template": "default",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "mode": "by_employment_type",
+            "enabled": true,
+            "pot_source": "registered_wage",
+            "day_threshold": 16,
+            "employee_rate": "0.0750",
+            "employer_rate": "0.1425",
+            "min_distinct_days": 16,
+            "threshold_operator": "gte",
+            "first_month_threshold": 16,
+            "counted_entitled_states": []
+          }
+        },
+        "ss_allocation": {
+          "id": "01M4WSE375JRHRGXN1WECTFHZ0",
+          "template": "default",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "enabled": true,
+            "fallback": "earliest_active_contract",
+            "strategy": "primary_contract"
+          }
+        }
+      },
+      "hourlyRateUsedByPersonalHourly": "1.2500"
+    },
+    {
+      "alias": "O04",
+      "personId": "01M4WREV3TNZ5W8REVERCREXZN",
+      "jobNumber": "90003",
+      "contractId": "01M4WRG7XWD2JAK0X6P83KAN09",
+      "jobTitle": "صيانه الاليات غسيل بناشر",
+      "isPrimary": false,
+      "attendanceType": "يوميات",
+      "payRate": "2.2500",
+      "payRateKind": "daily",
+      "effectiveFrom": "2026-05-01",
+      "ssEnrolled": true,
+      "registeredWage": "290.0000",
+      "resolvedRules": {
+        "pay_model": {
+          "id": "01M4WSE3A5K1K759TV2JHDC94S",
+          "template": "daily_wage",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "enabled": true,
+            "days_param": 31,
+            "day_divisor": 8,
+            "ot_rule_ref": "01M4WSB11SVKXYYMZRVYF9MMYZ",
+            "rate_source": "personal_hourly",
+            "fixed_site_rate": "0.0000",
+            "ratio_numerator": "1.0000",
+            "ratio_denominator": "1.0000"
+          }
+        },
+        "ot_rule": {
+          "id": "01M4WSE39X4M14XSY2RVHKSG1W",
+          "template": "default",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "enabled": true,
+            "variant": "same_rate",
+            "multiplier": "1.0000",
+            "basic_hourly": "1.0000",
+            "base_override": null,
+            "basic_denominator": "1.0000",
+            "premium_denominator": "1.0000",
+            "premium_flat_hourly": "1.1250",
+            "ot_base_includes_allowances": false
+          }
+        },
+        "rest_day_multiplier": {
+          "id": "01M4WSE3ACTXRQX0NZSVA73B71",
+          "template": "default",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "enabled": false,
+            "multiplier": "1.0000"
+          }
+        },
+        "rest_proration": {
+          "id": "01M4WSE3AJ3K5XCY4ZJ45HN081",
+          "template": "default",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "enabled": false,
+            "weighting": "none",
+            "nominal_day_hours": 8,
+            "min_qualifying_days": 0,
+            "partial_week_handling": "weighted"
+          }
+        },
+        "ph_multiplier": {
+          "id": "01M4WSE3AS7G9QY8FWZV8DFCCN",
+          "template": "default",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "enabled": false,
+            "multiplier": "1.5000"
+          }
+        },
+        "allowance_proration": {
+          "id": "01M4WSE398VDHYD7DT07AEQBZR",
+          "template": "default",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "enabled": true,
+            "numerator": "worked_days",
+            "cap_percent": "100.0000",
+            "denominator": "pattern_days",
+            "rounding_dp": 2
+          }
+        },
+        "holiday_allowance": {
+          "id": "01M4WSE37ZY59MH1R28W0ZTNKJ",
+          "template": "default",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "source": "none",
+            "enabled": false,
+            "denial_cutoff": 0,
+            "bonus_multiplier": "1.0000",
+            "fixed_hours_per_day": 8,
+            "requires_continuity": true
+          }
+        },
+        "ss_policy": {
+          "id": "01M4WSE39N3QWK0F8DCVZT57V4",
+          "template": "default",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "mode": "by_employment_type",
+            "enabled": true,
+            "pot_source": "registered_wage",
+            "day_threshold": 16,
+            "employee_rate": "0.0750",
+            "employer_rate": "0.1425",
+            "min_distinct_days": 16,
+            "threshold_operator": "gte",
+            "first_month_threshold": 16,
+            "counted_entitled_states": []
+          }
+        },
+        "ss_allocation": {
+          "id": "01M4WSE375JRHRGXN1WECTFHZ0",
+          "template": "default",
+          "scopeLevel": 3,
+          "priority": 0,
+          "parameters": {
+            "enabled": true,
+            "fallback": "earliest_active_contract",
+            "strategy": "primary_contract"
+          }
+        }
+      },
+      "hourlyRateUsedByPersonalHourly": "2.2500"
+    }
+  ],
+  "sourceProfileDigestBefore": "6772740e9512d617da0a959b8d40817a",
+  "sourceProfileDigestAfter": "6772740e9512d617da0a959b8d40817a",
+  "p0SystemRuleSetId": "bb972d7eb886d0b68320bf2da8",
+  "p0SystemRuleDigestBefore": "38f2169cd36e3cf6527e922535c9fbc7",
+  "p0SystemRuleDigestAfter": "38f2169cd36e3cf6527e922535c9fbc7",
+  "activeRuleSet": {
+    "id": "01M4WSE34GB8C6HKHSQGQHVMR3",
+    "name": "Tajwal — system rule set v1",
+    "status": "active",
+    "effective_from": "2026-05-01",
+    "version": 2
+  },
+  "unactivatedSiteDrafts": [
+    {
+      "id": "01M4WSBDDZA1FF5HZP8ED50Y4X",
+      "name": "Tajwal — system rule set v1",
+      "status": "draft",
+      "effective_from": null,
+      "version": 2,
+      "created_at": "2026-10-14 08:44:35.134283+00"
+    }
+  ],
+  "activation": {
+    "completeness": {
+      "id": "01M4WSTMM9F5SSEJ96J2K619PX",
+      "ruleSetId": "01M4WSE34GB8C6HKHSQGQHVMR3",
+      "versionHash": "437a107e74643753b7e12524b13a64cb743b6562bebfbc6e0eff88a8136be7b9",
+      "cohortCount": 12,
+      "errorCount": 0,
+      "warningCount": 0,
+      "rows": [],
+      "acknowledgedWarnings": [],
+      "acknowledgedBy": null,
+      "acknowledgedAt": null
+    },
+    "dryRun": {
+      "status": "complete",
+      "error": null,
+      "report_id": "01M4WSTNBH98HWH250R2167958",
+      "report_status": "complete",
+      "row_count": 0,
+      "summary": {
+        "reprocessing": {
+          "recordsRepaid": 0,
+          "openPeriodsAffected": 0,
+          "recordsReclassified": 0,
+          "closedPeriodsSkipped": 0,
+          "clientFinalDaysSkipped": 0,
+          "proposedPeriodsSkipped": 0
+        },
+        "skipped_kinds": 25,
+        "effective_from": "2026-10-14",
+        "employee_deltas": [],
+        "not_previewable": [],
+        "changed_subjects": 0,
+        "skipped_subjects": [
+          {
+            "reason": "pay_model.daily_wage (rule 01M4WSE3A5K1K759TV2JHDC94S) reads the contract rate — the cohort form cannot price it; compare payroll runs (GET /payroll/runs/{a}/diff/{b})",
+            "subject": {
+              "date": "2026-05-01",
+              "site": "01M4WRDE448F0T8XNJXN1KWX7R",
+              "tags": [],
+              "client": "01M4WRDD8H82T6306E4HV29PCT",
+              "job_title": "01M4WRDFSEASVWFXFXYGC3WT6Z",
+              "person_id": "01M4WRECTEJ01SJ85V1DYNDWN3",
+              "department": "01M4WRDF2K1WKA6XSVK5Z233SS",
+              "legal_entity": "TAJWAL",
+              "attendance_type": "يوميات",
+              "fingerprint_exempt": false
+            }
+          },
+          {
+            "reason": "pay_model.daily_wage (rule 01M4WSE3A5K1K759TV2JHDC94S) reads the contract rate — the cohort form cannot price it; compare payroll runs (GET /payroll/runs/{a}/diff/{b})",
+            "subject": {
+              "date": "2026-05-01",
+              "site": "01M4WRDE448F0T8XNJXN1KWX7R",
+              "tags": [],
+              "client": "01M4WRDD8H82T6306E4HV29PCT",
+              "job_title": "01M4WRDFSEASVWFXFXYGC3WT6Z",
+              "person_id": "01M4WREHVQ2212J3R3DKN0E2G5",
+              "department": "01M4WRDF2K1WKA6XSVK5Z233SS",
+              "legal_entity": "TAJWAL",
+              "attendance_type": "يوميات",
+              "fingerprint_exempt": false
+            }
+          },
+          {
+            "reason": "pay_model.daily_wage (rule 01M4WSE3A5K1K759TV2JHDC94S) reads the contract rate — the cohort form cannot price it; compare payroll runs (GET /payroll/runs/{a}/diff/{b})",
+            "subject": {
+              "date": "2026-05-01",
+              "site": "01M4WRDE448F0T8XNJXN1KWX7R",
+              "tags": [],
+              "client": "01M4WRDD8H82T6306E4HV29PCT",
+              "job_title": "01M4WRDGKHFMJ95MEPY18K6TT7",
+              "person_id": "01M4WREHVQ2212J3R3DKN0E2G5",
+              "department": "01M4WRDF2K1WKA6XSVK5Z233SS",
+              "legal_entity": "TAJWAL",
+              "attendance_type": "يوميات",
+              "fingerprint_exempt": false
+            }
+          },
+          {
+            "reason": "pay_model.daily_wage (rule 01M4WSE3A5K1K759TV2JHDC94S) reads the contract rate — the cohort form cannot price it; compare payroll runs (GET /payroll/runs/{a}/diff/{b})",
+            "subject": {
+              "date": "2026-05-01",
+              "site": "01M4WRDE448F0T8XNJXN1KWX7R",
+              "tags": [],
+              "client": "01M4WRDD8H82T6306E4HV29PCT",
+              "job_title": "01M4WRDGKHFMJ95MEPY18K6TT7",
+              "person_id": "01M4WREPEWZHYMMEFTJYEGB1VA",
+              "department": "01M4WRDF2K1WKA6XSVK5Z233SS",
+              "legal_entity": "TAJWAL",
+              "attendance_type": "يوميات",
+              "fingerprint_exempt": false
+            }
+          },
+          {
+            "reason": "pay_model.daily_wage (rule 01M4WSE3A5K1K759TV2JHDC94S) reads the contract rate — the cohort form cannot price it; compare payroll runs (GET /payroll/runs/{a}/diff/{b})",
+            "subject": {
+              "date": "2026-05-01",
+              "site": "01M4WRDE448F0T8XNJXN1KWX7R",
+              "tags": [],
+              "client": "01M4WRDD8H82T6306E4HV29PCT",
+              "job_title": "01M4WRDJVZ9AX4NTQET63F647V",
+              "person_id": "01M4WREV3TNZ5W8REVERCREXZN",
+              "department": "01M4WRDF2K1WKA6XSVK5Z233SS",
+              "legal_entity": "TAJWAL",
+              "attendance_type": "يوميات",
+              "fingerprint_exempt": false
+            }
+          },
+          {
+            "reason": "pay_model.daily_wage (rule 01M4WSE3A5K1K759TV2JHDC94S) reads the contract rate — the cohort form cannot price it; compare payroll runs (GET /payroll/runs/{a}/diff/{b})",
+            "subject": {
+              "date": "2026-05-01",
+              "site": "01M4WRDE448F0T8XNJXN1KWX7R",
+              "tags": [],
+              "client": "01M4WRDD8H82T6306E4HV29PCT",
+              "job_title": "01M4WRDKJB2NQD9H8Y98M09ECC",
+              "person_id": "01M4WREV3TNZ5W8REVERCREXZN",
+              "department": "01M4WRDF2K1WKA6XSVK5Z233SS",
+              "legal_entity": "TAJWAL",
+              "attendance_type": "يوميات",
+              "fingerprint_exempt": false
+            }
+          },
+          {
+            "reason": "pay_model.daily_wage (rule 01M4WSE3A5K1K759TV2JHDC94S) reads the contract rate — the cohort form cannot price it; compare payroll runs (GET /payroll/runs/{a}/diff/{b})",
+            "subject": {
+              "date": "2026-05-01",
+              "site": "01M4WRDE448F0T8XNJXN1KWX7R",
+              "tags": [],
+              "client": "01M4WRDD8H82T6306E4HV29PCT",
+              "job_title": "01M4WRDFSEASVWFXFXYGC3WT6Z",
+              "person_id": "01M4WREZRJVQMAMQFE93Y7TY9H",
+              "department": "01M4WRDF2K1WKA6XSVK5Z233SS",
+              "legal_entity": "TAJWAL",
+              "attendance_type": "يوميات",
+              "fingerprint_exempt": false
+            }
+          },
+          {
+            "reason": "pay_model.daily_wage (rule 01M4WSE3A5K1K759TV2JHDC94S) reads the contract rate — the cohort form cannot price it; compare payroll runs (GET /payroll/runs/{a}/diff/{b})",
+            "subject": {
+              "date": "2026-05-01",
+              "site": "01M4WRDE448F0T8XNJXN1KWX7R",
+              "tags": [],
+              "client": "01M4WRDD8H82T6306E4HV29PCT",
+              "job_title": "01M4WRDHBHJRH6J1G3ZWDXHXW3",
+              "person_id": "01M4WRF4BWVQ58HJSVDK9464CF",
+              "department": "01M4WRDF2K1WKA6XSVK5Z233SS",
+              "legal_entity": "TAJWAL",
+              "attendance_type": "يوميات",
+              "fingerprint_exempt": false
+            }
+          },
+          {
+            "reason": "pay_model.daily_wage (rule 01M4WSE3A5K1K759TV2JHDC94S) reads the contract rate — the cohort form cannot price it; compare payroll runs (GET /payroll/runs/{a}/diff/{b})",
+            "subject": {
+              "date": "2026-05-01",
+              "site": "01M4WRDE448F0T8XNJXN1KWX7R",
+              "tags": [],
+              "client": "01M4WRDD8H82T6306E4HV29PCT",
+              "job_title": "01M4WRDFSEASVWFXFXYGC3WT6Z",
+              "person_id": "01M4WRF8WX20FPCS59CV3JADA2",
+              "department": "01M4WRDF2K1WKA6XSVK5Z233SS",
+              "legal_entity": "TAJWAL",
+              "attendance_type": "يوميات",
+              "fingerprint_exempt": false
+            }
+          },
+          {
+            "reason": "pay_model.daily_wage (rule 01M4WSE3A5K1K759TV2JHDC94S) reads the contract rate — the cohort form cannot price it; compare payroll runs (GET /payroll/runs/{a}/diff/{b})",
+            "subject": {
+              "date": "2026-05-01",
+              "site": "01M4WRDE448F0T8XNJXN1KWX7R",
+              "tags": [],
+              "client": "01M4WRDD8H82T6306E4HV29PCT",
+              "job_title": "01M4WRDFSEASVWFXFXYGC3WT6Z",
+              "person_id": "01M4WRFDE4H7C297D171WWHKT5",
+              "department": "01M4WRDF2K1WKA6XSVK5Z233SS",
+              "legal_entity": "TAJWAL",
+              "attendance_type": "يوميات",
+              "fingerprint_exempt": false
+            }
+          },
+          {
+            "reason": "pay_model.daily_wage (rule 01M4WSE3A5K1K759TV2JHDC94S) reads the contract rate — the cohort form cannot price it; compare payroll runs (GET /payroll/runs/{a}/diff/{b})",
+            "subject": {
+              "date": "2026-05-01",
+              "site": "01M4WRDE448F0T8XNJXN1KWX7R",
+              "tags": [],
+              "client": "01M4WRDD8H82T6306E4HV29PCT",
+              "job_title": "01M4WRDJ42MVGX4PG3Z7WMHZKQ",
+              "person_id": "01M4WRFHZMNB6AYXJ1WACJT98G",
+              "department": "01M4WRDF2K1WKA6XSVK5Z233SS",
+              "legal_entity": "TAJWAL",
+              "attendance_type": "يوميات",
+              "fingerprint_exempt": false
+            }
+          },
+          {
+            "reason": "pay_model.daily_wage (rule 01M4WSE3A5K1K759TV2JHDC94S) reads the contract rate — the cohort form cannot price it; compare payroll runs (GET /payroll/runs/{a}/diff/{b})",
+            "subject": {
+              "date": "2026-05-01",
+              "site": "01M4WRDE448F0T8XNJXN1KWX7R",
+              "tags": [],
+              "client": "01M4WRDD8H82T6306E4HV29PCT",
+              "job_title": "01M4WRDFSEASVWFXFXYGC3WT6Z",
+              "person_id": "01M4WRFPKJ13N4FDSGJF5XJMYB",
+              "department": "01M4WRDF2K1WKA6XSVK5Z233SS",
+              "legal_entity": "TAJWAL",
+              "attendance_type": "يوميات",
+              "fingerprint_exempt": false
+            }
+          }
+        ],
+        "net_payroll_delta": "0.0000",
+        "affected_contracts": 0,
+        "evaluated_subjects": 0,
+        "evaluated_contracts": 0,
+        "unaffected_contracts": 0,
+        "period_before_effective": true,
+        "period_before_effective_message": "لا أثر لهذا التغيير على هذه الفترة لأنه يسري اعتباراً من 2026-10-14"
+      }
+    },
+    "activationPreview": {
+      "ruleSet": "01M4WSE34GB8C6HKHSQGQHVMR3",
+      "effectiveFrom": "2026-05-01",
+      "allowed": true,
+      "confirmDisabled": false,
+      "message": "لا توجد أشهر مفتوحة عليها سجلات حضور لإعادة احتسابها من هذا التاريخ"
+    },
+    "activation": {
+      "status": 201,
+      "json": {
+        "id": "01M4WSE34GB8C6HKHSQGQHVMR3",
+        "legalEntityId": "00000000000000000000000000",
+        "name": "Tajwal — system rule set v1",
+        "kind": "system",
+        "status": "active",
+        "version": 2,
+        "versionHash": "437a107e74643753b7e12524b13a64cb743b6562bebfbc6e0eff88a8136be7b9",
+        "effectiveFrom": "2026-05-01",
+        "forkedFromId": "bb972d7eb886d0b68320bf2da8",
+        "supersededBy": null,
+        "createdBy": "f956c2e1b75e01a5c0ebe2cacb",
+        "createdByDisplayName": "QA-CEMO05-PAYROLL",
+        "activatedBy": "8818d448799e42f594562a6219",
+        "activatedByDisplayName": "فادي النسور",
+        "dryRunReportId": "01M4WSTNBH98HWH250R2167958",
+        "completenessReportId": "01M4WSTMM9F5SSEJ96J2K619PX",
+        "reprocessing": {
+          "departmentMonthsQueued": 0,
+          "contractMonthsQueued": 0,
+          "proposedPeriodsSkipped": 0,
+          "closedPeriodsSkipped": 0
+        }
+      },
+      "url": "http://localhost:4783/api/rule-sets/01M4WSE34GB8C6HKHSQGQHVMR3/activate",
+      "method": "POST"
+    }
+  },
+  "activations": [
+    {
+      "completeness": {
+        "id": "01M4WSTMM9F5SSEJ96J2K619PX",
+        "ruleSetId": "01M4WSE34GB8C6HKHSQGQHVMR3",
+        "versionHash": "437a107e74643753b7e12524b13a64cb743b6562bebfbc6e0eff88a8136be7b9",
+        "cohortCount": 12,
+        "errorCount": 0,
+        "warningCount": 0,
+        "rows": [],
+        "acknowledgedWarnings": [],
+        "acknowledgedBy": null,
+        "acknowledgedAt": null
+      },
+      "dryRun": {
+        "status": "complete",
+        "error": null,
+        "report_id": "01M4WSTNBH98HWH250R2167958",
+        "report_status": "complete",
+        "row_count": 0,
+        "summary": {
+          "reprocessing": {
+            "recordsRepaid": 0,
+            "openPeriodsAffected": 0,
+            "recordsReclassified": 0,
+            "closedPeriodsSkipped": 0,
+            "clientFinalDaysSkipped": 0,
+            "proposedPeriodsSkipped": 0
+          },
+          "skipped_kinds": 25,
+          "effective_from": "2026-10-14",
+          "employee_deltas": [],
+          "not_previewable": [],
+          "changed_subjects": 0,
+          "skipped_subjects": [
+            {
+              "reason": "pay_model.daily_wage (rule 01M4WSE3A5K1K759TV2JHDC94S) reads the contract rate — the cohort form cannot price it; compare payroll runs (GET /payroll/runs/{a}/diff/{b})",
+              "subject": {
+                "date": "2026-05-01",
+                "site": "01M4WRDE448F0T8XNJXN1KWX7R",
+                "tags": [],
+                "client": "01M4WRDD8H82T6306E4HV29PCT",
+                "job_title": "01M4WRDFSEASVWFXFXYGC3WT6Z",
+                "person_id": "01M4WRECTEJ01SJ85V1DYNDWN3",
+                "department": "01M4WRDF2K1WKA6XSVK5Z233SS",
+                "legal_entity": "TAJWAL",
+                "attendance_type": "يوميات",
+                "fingerprint_exempt": false
+              }
+            },
+            {
+              "reason": "pay_model.daily_wage (rule 01M4WSE3A5K1K759TV2JHDC94S) reads the contract rate — the cohort form cannot price it; compare payroll runs (GET /payroll/runs/{a}/diff/{b})",
+              "subject": {
+                "date": "2026-05-01",
+                "site": "01M4WRDE448F0T8XNJXN1KWX7R",
+                "tags": [],
+                "client": "01M4WRDD8H82T6306E4HV29PCT",
+                "job_title": "01M4WRDFSEASVWFXFXYGC3WT6Z",
+                "person_id": "01M4WREHVQ2212J3R3DKN0E2G5",
+                "department": "01M4WRDF2K1WKA6XSVK5Z233SS",
+                "legal_entity": "TAJWAL",
+                "attendance_type": "يوميات",
+                "fingerprint_exempt": false
+              }
+            },
+            {
+              "reason": "pay_model.daily_wage (rule 01M4WSE3A5K1K759TV2JHDC94S) reads the contract rate — the cohort form cannot price it; compare payroll runs (GET /payroll/runs/{a}/diff/{b})",
+              "subject": {
+                "date": "2026-05-01",
+                "site": "01M4WRDE448F0T8XNJXN1KWX7R",
+                "tags": [],
+                "client": "01M4WRDD8H82T6306E4HV29PCT",
+                "job_title": "01M4WRDGKHFMJ95MEPY18K6TT7",
+                "person_id": "01M4WREHVQ2212J3R3DKN0E2G5",
+                "department": "01M4WRDF2K1WKA6XSVK5Z233SS",
+                "legal_entity": "TAJWAL",
+                "attendance_type": "يوميات",
+                "fingerprint_exempt": false
+              }
+            },
+            {
+              "reason": "pay_model.daily_wage (rule 01M4WSE3A5K1K759TV2JHDC94S) reads the contract rate — the cohort form cannot price it; compare payroll runs (GET /payroll/runs/{a}/diff/{b})",
+              "subject": {
+                "date": "2026-05-01",
+                "site": "01M4WRDE448F0T8XNJXN1KWX7R",
+                "tags": [],
+                "client": "01M4WRDD8H82T6306E4HV29PCT",
+                "job_title": "01M4WRDGKHFMJ95MEPY18K6TT7",
+                "person_id": "01M4WREPEWZHYMMEFTJYEGB1VA",
+                "department": "01M4WRDF2K1WKA6XSVK5Z233SS",
+                "legal_entity": "TAJWAL",
+                "attendance_type": "يوميات",
+                "fingerprint_exempt": false
+              }
+            },
+            {
+              "reason": "pay_model.daily_wage (rule 01M4WSE3A5K1K759TV2JHDC94S) reads the contract rate — the cohort form cannot price it; compare payroll runs (GET /payroll/runs/{a}/diff/{b})",
+              "subject": {
+                "date": "2026-05-01",
+                "site": "01M4WRDE448F0T8XNJXN1KWX7R",
+                "tags": [],
+                "client": "01M4WRDD8H82T6306E4HV29PCT",
+                "job_title": "01M4WRDJVZ9AX4NTQET63F647V",
+                "person_id": "01M4WREV3TNZ5W8REVERCREXZN",
+                "department": "01M4WRDF2K1WKA6XSVK5Z233SS",
+                "legal_entity": "TAJWAL",
+                "attendance_type": "يوميات",
+                "fingerprint_exempt": false
+              }
+            },
+            {
+              "reason": "pay_model.daily_wage (rule 01M4WSE3A5K1K759TV2JHDC94S) reads the contract rate — the cohort form cannot price it; compare payroll runs (GET /payroll/runs/{a}/diff/{b})",
+              "subject": {
+                "date": "2026-05-01",
+                "site": "01M4WRDE448F0T8XNJXN1KWX7R",
+                "tags": [],
+                "client": "01M4WRDD8H82T6306E4HV29PCT",
+                "job_title": "01M4WRDKJB2NQD9H8Y98M09ECC",
+                "person_id": "01M4WREV3TNZ5W8REVERCREXZN",
+                "department": "01M4WRDF2K1WKA6XSVK5Z233SS",
+                "legal_entity": "TAJWAL",
+                "attendance_type": "يوميات",
+                "fingerprint_exempt": false
+              }
+            },
+            {
+              "reason": "pay_model.daily_wage (rule 01M4WSE3A5K1K759TV2JHDC94S) reads the contract rate — the cohort form cannot price it; compare payroll runs (GET /payroll/runs/{a}/diff/{b})",
+              "subject": {
+                "date": "2026-05-01",
+                "site": "01M4WRDE448F0T8XNJXN1KWX7R",
+                "tags": [],
+                "client": "01M4WRDD8H82T6306E4HV29PCT",
+                "job_title": "01M4WRDFSEASVWFXFXYGC3WT6Z",
+                "person_id": "01M4WREZRJVQMAMQFE93Y7TY9H",
+                "department": "01M4WRDF2K1WKA6XSVK5Z233SS",
+                "legal_entity": "TAJWAL",
+                "attendance_type": "يوميات",
+                "fingerprint_exempt": false
+              }
+            },
+            {
+              "reason": "pay_model.daily_wage (rule 01M4WSE3A5K1K759TV2JHDC94S) reads the contract rate — the cohort form cannot price it; compare payroll runs (GET /payroll/runs/{a}/diff/{b})",
+              "subject": {
+                "date": "2026-05-01",
+                "site": "01M4WRDE448F0T8XNJXN1KWX7R",
+                "tags": [],
+                "client": "01M4WRDD8H82T6306E4HV29PCT",
+                "job_title": "01M4WRDHBHJRH6J1G3ZWDXHXW3",
+                "person_id": "01M4WRF4BWVQ58HJSVDK9464CF",
+                "department": "01M4WRDF2K1WKA6XSVK5Z233SS",
+                "legal_entity": "TAJWAL",
+                "attendance_type": "يوميات",
+                "fingerprint_exempt": false
+              }
+            },
+            {
+              "reason": "pay_model.daily_wage (rule 01M4WSE3A5K1K759TV2JHDC94S) reads the contract rate — the cohort form cannot price it; compare payroll runs (GET /payroll/runs/{a}/diff/{b})",
+              "subject": {
+                "date": "2026-05-01",
+                "site": "01M4WRDE448F0T8XNJXN1KWX7R",
+                "tags": [],
+                "client": "01M4WRDD8H82T6306E4HV29PCT",
+                "job_title": "01M4WRDFSEASVWFXFXYGC3WT6Z",
+                "person_id": "01M4WRF8WX20FPCS59CV3JADA2",
+                "department": "01M4WRDF2K1WKA6XSVK5Z233SS",
+                "legal_entity": "TAJWAL",
+                "attendance_type": "يوميات",
+                "fingerprint_exempt": false
+              }
+            },
+            {
+              "reason": "pay_model.daily_wage (rule 01M4WSE3A5K1K759TV2JHDC94S) reads the contract rate — the cohort form cannot price it; compare payroll runs (GET /payroll/runs/{a}/diff/{b})",
+              "subject": {
+                "date": "2026-05-01",
+                "site": "01M4WRDE448F0T8XNJXN1KWX7R",
+                "tags": [],
+                "client": "01M4WRDD8H82T6306E4HV29PCT",
+                "job_title": "01M4WRDFSEASVWFXFXYGC3WT6Z",
+                "person_id": "01M4WRFDE4H7C297D171WWHKT5",
+                "department": "01M4WRDF2K1WKA6XSVK5Z233SS",
+                "legal_entity": "TAJWAL",
+                "attendance_type": "يوميات",
+                "fingerprint_exempt": false
+              }
+            },
+            {
+              "reason": "pay_model.daily_wage (rule 01M4WSE3A5K1K759TV2JHDC94S) reads the contract rate — the cohort form cannot price it; compare payroll runs (GET /payroll/runs/{a}/diff/{b})",
+              "subject": {
+                "date": "2026-05-01",
+                "site": "01M4WRDE448F0T8XNJXN1KWX7R",
+                "tags": [],
+                "client": "01M4WRDD8H82T6306E4HV29PCT",
+                "job_title": "01M4WRDJ42MVGX4PG3Z7WMHZKQ",
+                "person_id": "01M4WRFHZMNB6AYXJ1WACJT98G",
+                "department": "01M4WRDF2K1WKA6XSVK5Z233SS",
+                "legal_entity": "TAJWAL",
+                "attendance_type": "يوميات",
+                "fingerprint_exempt": false
+              }
+            },
+            {
+              "reason": "pay_model.daily_wage (rule 01M4WSE3A5K1K759TV2JHDC94S) reads the contract rate — the cohort form cannot price it; compare payroll runs (GET /payroll/runs/{a}/diff/{b})",
+              "subject": {
+                "date": "2026-05-01",
+                "site": "01M4WRDE448F0T8XNJXN1KWX7R",
+                "tags": [],
+                "client": "01M4WRDD8H82T6306E4HV29PCT",
+                "job_title": "01M4WRDFSEASVWFXFXYGC3WT6Z",
+                "person_id": "01M4WRFPKJ13N4FDSGJF5XJMYB",
+                "department": "01M4WRDF2K1WKA6XSVK5Z233SS",
+                "legal_entity": "TAJWAL",
+                "attendance_type": "يوميات",
+                "fingerprint_exempt": false
+              }
+            }
+          ],
+          "net_payroll_delta": "0.0000",
+          "affected_contracts": 0,
+          "evaluated_subjects": 0,
+          "evaluated_contracts": 0,
+          "unaffected_contracts": 0,
+          "period_before_effective": true,
+          "period_before_effective_message": "لا أثر لهذا التغيير على هذه الفترة لأنه يسري اعتباراً من 2026-10-14"
+        }
+      },
+      "activationPreview": {
+        "ruleSet": "01M4WSE34GB8C6HKHSQGQHVMR3",
+        "effectiveFrom": "2026-05-01",
+        "allowed": true,
+        "confirmDisabled": false,
+        "message": "لا توجد أشهر مفتوحة عليها سجلات حضور لإعادة احتسابها من هذا التاريخ"
+      },
+      "activation": {
+        "status": 201,
+        "json": {
+          "id": "01M4WSE34GB8C6HKHSQGQHVMR3",
+          "legalEntityId": "00000000000000000000000000",
+          "name": "Tajwal — system rule set v1",
+          "kind": "system",
+          "status": "active",
+          "version": 2,
+          "versionHash": "437a107e74643753b7e12524b13a64cb743b6562bebfbc6e0eff88a8136be7b9",
+          "effectiveFrom": "2026-05-01",
+          "forkedFromId": "bb972d7eb886d0b68320bf2da8",
+          "supersededBy": null,
+          "createdBy": "f956c2e1b75e01a5c0ebe2cacb",
+          "createdByDisplayName": "QA-CEMO05-PAYROLL",
+          "activatedBy": "8818d448799e42f594562a6219",
+          "activatedByDisplayName": "فادي النسور",
+          "dryRunReportId": "01M4WSTNBH98HWH250R2167958",
+          "completenessReportId": "01M4WSTMM9F5SSEJ96J2K619PX",
+          "reprocessing": {
+            "departmentMonthsQueued": 0,
+            "contractMonthsQueued": 0,
+            "proposedPeriodsSkipped": 0,
+            "closedPeriodsSkipped": 0
+          }
+        },
+        "url": "http://localhost:4783/api/rule-sets/01M4WSE34GB8C6HKHSQGQHVMR3/activate",
+        "method": "POST"
+      }
+    }
+  ],
+  "tax": "Jordan-2026 brackets are applied separately by seed-tax-workaround.ts as a labelled WORKAROUND."
+}

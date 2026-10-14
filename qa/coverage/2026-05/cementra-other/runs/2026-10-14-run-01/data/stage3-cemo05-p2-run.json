@@ -1,0 +1,313 @@
+{
+  "database": "tajwal_qa_cemo05_202605",
+  "actor": "QA-CEMO05-PAYROLL / scoped payroll accountant",
+  "period": "2026-05",
+  "client": {
+    "id": "01M4WRDD8H82T6306E4HV29PCT",
+    "name": "شركة سمنترا (Cementra)",
+    "createdBy": "e51d1bddc5f511ad5b96fae0c3"
+  },
+  "site": {
+    "id": "01M4WRDE448F0T8XNJXN1KWX7R",
+    "name": "سمنترا — الأقسام الأخرى",
+    "profileId": "01M4WSATG13YE4Q1VWN8M81XDS",
+    "createdBy": "e51d1bddc5f511ad5b96fae0c3"
+  },
+  "department": {
+    "id": "01M4WRDF2K1WKA6XSVK5Z233SS",
+    "name": "الراجحي-اقسام",
+    "createdBy": "e51d1bddc5f511ad5b96fae0c3"
+  },
+  "stage": "audit",
+  "callsToP2RunAction": 1,
+  "before": {
+    "database": "tajwal_qa_cemo05_202605",
+    "periodStatus": null,
+    "attendance": 239,
+    "dailySheets": 31,
+    "completedApprovalInstances": 31,
+    "payrollRuns": 0,
+    "payslips": 0
+  },
+  "actionResult": {
+    "id": "01M4WZYMBSJDMMQT4Z0AK7PC5Z",
+    "status": "مكتمل",
+    "halts": [],
+    "response": {
+      "run_id": "01M4WZYMBSJDMMQT4Z0AK7PC5Z",
+      "job_id": "01M4WZYMBSJDMMQT4Z0AK7PC5Z"
+    }
+  },
+  "actionError": null,
+  "persistedRunCount": 1,
+  "runs": [
+    {
+      "id": "01M4WZYMBSJDMMQT4Z0AK7PC5Z",
+      "versionKind": "audit",
+      "sequence": 1,
+      "status": "completed",
+      "startedAt": "2026-10-14T10:39:56.281182+00:00",
+      "computedAt": "2026-10-14T10:39:56.499028+00:00"
+    }
+  ],
+  "payslipCount": 12,
+  "payslips": [
+    {
+      "jobNumber": "90000",
+      "personId": "01M4WRECTEJ01SJ85V1DYNDWN3",
+      "contractId": "01M4WRG1CPTCWGACZMJT9HA9T0",
+      "payslipId": "01M4WZYMJX57HEJK9W7CE0X8KX",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "243.0000",
+      "deductions": "0.0000",
+      "net": "243.0000",
+      "payrollRunId": "01M4WZYMBSJDMMQT4Z0AK7PC5Z",
+      "lineCount": 3,
+      "alias": "O01"
+    },
+    {
+      "jobNumber": "90001",
+      "personId": "01M4WREHVQ2212J3R3DKN0E2G5",
+      "contractId": "01M4WRG37JBE0E7PX69879ZF9G",
+      "payslipId": "01M4WZYMKDVXE9W0GW3HVMY0A8",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "205.9354",
+      "deductions": "221.7500",
+      "net": "-15.8146",
+      "payrollRunId": "01M4WZYMBSJDMMQT4Z0AK7PC5Z",
+      "lineCount": 6,
+      "alias": "O02"
+    },
+    {
+      "jobNumber": "90001",
+      "personId": "01M4WREHVQ2212J3R3DKN0E2G5",
+      "contractId": "01M4WRG4E80TA4ZFD142SQEMPF",
+      "payslipId": "01M4WZYMKV0QEMJ3FWXDPNHQB7",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "217.1854",
+      "deductions": "0.0000",
+      "net": "217.1854",
+      "payrollRunId": "01M4WZYMBSJDMMQT4Z0AK7PC5Z",
+      "lineCount": 3,
+      "alias": "O02"
+    },
+    {
+      "jobNumber": "90002",
+      "personId": "01M4WREPEWZHYMMEFTJYEGB1VA",
+      "contractId": "01M4WRG5KNVEGEJ492CHJTF4CB",
+      "payslipId": "01M4WZYMMBXF3GPKF8EX4KMFBR",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "9.8064",
+      "deductions": "0.0000",
+      "net": "9.8064",
+      "payrollRunId": "01M4WZYMBSJDMMQT4Z0AK7PC5Z",
+      "lineCount": 3,
+      "alias": "O03"
+    },
+    {
+      "jobNumber": "90003",
+      "personId": "01M4WREV3TNZ5W8REVERCREXZN",
+      "contractId": "01M4WRG6V8MAVS36MTXQFEN8JY",
+      "payslipId": "01M4WZYMMTAWQQAR8WJ645HA0E",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "335.0000",
+      "deductions": "230.1500",
+      "net": "104.8500",
+      "payrollRunId": "01M4WZYMBSJDMMQT4Z0AK7PC5Z",
+      "lineCount": 6,
+      "alias": "O04"
+    },
+    {
+      "jobNumber": "90003",
+      "personId": "01M4WREV3TNZ5W8REVERCREXZN",
+      "contractId": "01M4WRG7XWD2JAK0X6P83KAN09",
+      "payslipId": "01M4WZYMN969N7MD1HZP3EQQZN",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "583.0000",
+      "deductions": "0.0000",
+      "net": "583.0000",
+      "payrollRunId": "01M4WZYMBSJDMMQT4Z0AK7PC5Z",
+      "lineCount": 2,
+      "alias": "O04"
+    },
+    {
+      "jobNumber": "90004",
+      "personId": "01M4WREZRJVQMAMQFE93Y7TY9H",
+      "contractId": "01M4WRG948BQZJMXBCJ3TDXH9E",
+      "payslipId": "01M4WZYMNF4Q1CCQAFPM1BM786",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "225.0000",
+      "deductions": "0.0000",
+      "net": "225.0000",
+      "payrollRunId": "01M4WZYMBSJDMMQT4Z0AK7PC5Z",
+      "lineCount": 3,
+      "alias": "O05"
+    },
+    {
+      "jobNumber": "90005",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "contractId": "01M4WRGA960WNDMAHXCR1SWBAM",
+      "payslipId": "01M4WZYMNZ70D0MRREMYA13HP2",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "608.0000",
+      "deductions": "121.7500",
+      "net": "486.2500",
+      "payrollRunId": "01M4WZYMBSJDMMQT4Z0AK7PC5Z",
+      "lineCount": 7,
+      "alias": "O06"
+    },
+    {
+      "jobNumber": "90006",
+      "personId": "01M4WRF8WX20FPCS59CV3JADA2",
+      "contractId": "01M4WRGBHNKSDCJH6F0XM2KZFK",
+      "payslipId": "01M4WZYMP7H274E25TGD7V3H19",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "18.0000",
+      "deductions": "0.0000",
+      "net": "18.0000",
+      "payrollRunId": "01M4WZYMBSJDMMQT4Z0AK7PC5Z",
+      "lineCount": 2,
+      "alias": "O07"
+    },
+    {
+      "jobNumber": "90007",
+      "personId": "01M4WRFDE4H7C297D171WWHKT5",
+      "contractId": "01M4WRGCR83VSF38C9RMK4MBA5",
+      "payslipId": "01M4WZYMPRY28GP8VPGA5QXWCC",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "39.2258",
+      "deductions": "0.0000",
+      "net": "39.2258",
+      "payrollRunId": "01M4WZYMBSJDMMQT4Z0AK7PC5Z",
+      "lineCount": 3,
+      "alias": "O08"
+    },
+    {
+      "jobNumber": "90008",
+      "personId": "01M4WRFHZMNB6AYXJ1WACJT98G",
+      "contractId": "01M4WRGDZ9RB07QVFERHDPAA96",
+      "payslipId": "01M4WZYMQBTYTXMRR8TXMEYPN9",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "280.9677",
+      "deductions": "0.0000",
+      "net": "280.9677",
+      "payrollRunId": "01M4WZYMBSJDMMQT4Z0AK7PC5Z",
+      "lineCount": 3,
+      "alias": "O09"
+    },
+    {
+      "jobNumber": "90009",
+      "personId": "01M4WRFPKJ13N4FDSGJF5XJMYB",
+      "contractId": "01M4WRGF69JAY3EQ505KDKBHEZ",
+      "payslipId": "01M4WZYMQM4J7YT7E80ZDN7JW7",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "333.0000",
+      "deductions": "0.0000",
+      "net": "333.0000",
+      "payrollRunId": "01M4WZYMBSJDMMQT4Z0AK7PC5Z",
+      "lineCount": 3,
+      "alias": "O10"
+    }
+  ],
+  "personTotals": [
+    {
+      "alias": "O01",
+      "slipCount": 1,
+      "gross": "243.0000",
+      "deductions": "0.0000",
+      "net": "243.0000",
+      "halted": false
+    },
+    {
+      "alias": "O02",
+      "slipCount": 2,
+      "gross": "423.1208",
+      "deductions": "221.7500",
+      "net": "201.3708",
+      "halted": false
+    },
+    {
+      "alias": "O03",
+      "slipCount": 1,
+      "gross": "9.8064",
+      "deductions": "0.0000",
+      "net": "9.8064",
+      "halted": false
+    },
+    {
+      "alias": "O04",
+      "slipCount": 2,
+      "gross": "918.0000",
+      "deductions": "230.1500",
+      "net": "687.8500",
+      "halted": false
+    },
+    {
+      "alias": "O05",
+      "slipCount": 1,
+      "gross": "225.0000",
+      "deductions": "0.0000",
+      "net": "225.0000",
+      "halted": false
+    },
+    {
+      "alias": "O06",
+      "slipCount": 1,
+      "gross": "608.0000",
+      "deductions": "121.7500",
+      "net": "486.2500",
+      "halted": false
+    },
+    {
+      "alias": "O07",
+      "slipCount": 1,
+      "gross": "18.0000",
+      "deductions": "0.0000",
+      "net": "18.0000",
+      "halted": false
+    },
+    {
+      "alias": "O08",
+      "slipCount": 1,
+      "gross": "39.2258",
+      "deductions": "0.0000",
+      "net": "39.2258",
+      "halted": false
+    },
+    {
+      "alias": "O09",
+      "slipCount": 1,
+      "gross": "280.9677",
+      "deductions": "0.0000",
+      "net": "280.9677",
+      "halted": false
+    },
+    {
+      "alias": "O10",
+      "slipCount": 1,
+      "gross": "333.0000",
+      "deductions": "0.0000",
+      "net": "333.0000",
+      "halted": false
+    }
+  ],
+  "haltedPayslips": [],
+  "haltedPeople": [],
+  "closeOrPaymentActions": 0,
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-cem05o/qa/coverage/2026-05/cementra-other/runs/2026-10-14-run-01/sql/1791974397063-stage3-cemo05-p2-one-run-readback.txt"
+  ],
+  "stopRule": null
+}

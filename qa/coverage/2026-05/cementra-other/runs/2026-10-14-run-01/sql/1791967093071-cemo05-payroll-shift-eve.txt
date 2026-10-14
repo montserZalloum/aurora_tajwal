@@ -1,0 +1,1 @@
+[{"id" : "01M4WRM6GD0QCQKQJ2MYWK1JQB", "name" : "kk-eve-8h", "start" : "16:00:00", "end" : "00:00:00", "crosses" : true, "seconds" : 28800, "handover" : null, "site" : "01M4WRDE448F0T8XNJXN1KWX7R"}]

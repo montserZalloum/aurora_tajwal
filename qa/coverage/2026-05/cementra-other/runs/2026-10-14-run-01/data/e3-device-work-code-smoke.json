@@ -1,0 +1,15 @@
+{
+  "database": "tajwal_qa_cemo05_202605_snap_smoke_actions",
+  "actor": "QA-CEMO05-SMOKE-HR / scoped HR persona",
+  "action": "e3.createContractWithDeviceWorkCode",
+  "path": "E-3 form → POST /api/persons/:id/contracts with device_work_code in the create body",
+  "requestCode": "CEMO05-SMOKE",
+  "saved": {
+    "id": "01M4WPZ6Z7XY90QTKJVRNZCDE2",
+    "deviceWorkCode": "CEMO05-SMOKE",
+    "attendanceType": "يوميات",
+    "payRate": "1.2500",
+    "effectiveFrom": "2026-05-01",
+    "isPrimary": true
+  }
+}

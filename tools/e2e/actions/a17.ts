@@ -10,6 +10,15 @@ async function selectText(page:ActionPage,testId:string,text:string){
  return value
 }
 
+async function selectValue(page:ActionPage,testId:string,value:string){
+ const select=page.getByTestId(testId)
+ await page.waitForFunction(({testId,value})=>{
+  const node=document.querySelector(`[data-testid="${testId}"]`)
+  return node instanceof HTMLSelectElement&&Array.from(node.options).some(option=>option.value===value)
+ },{testId,value})
+ await select.selectOption(value)
+}
+
 /** Match A-17's name-only department options without a substring collision. */
 async function selectDepartment(page:ActionPage,name:string){
  const select=page.getByTestId('a17-target-department')
@@ -38,7 +47,7 @@ export async function createPersonDayAuthorization(page:ActionPage,input:{siteNa
   await modal.getByTestId('a17-valid-from').fill(input.date)
   await modal.getByTestId('a17-hour-ceiling').fill(input.hoursCeiling)
   await selectText(page,'a17-reason',input.reasonText)
-  await modal.getByTestId('a17-requester').selectOption(input.requesterId)
+  await selectValue(page,'a17-requester',input.requesterId)
   await modal.getByTestId('a17-note').fill(input.note)
   await modal.getByTestId('a17-attachment').setInputFiles(input.attachmentPath)
   const result=await clickAndWaitForApi(modal.getByTestId('a17-submit'),{page,method:'POST',urlPattern:'/api/overtime-authorizations',timeoutMs:60000})
@@ -64,7 +73,7 @@ export async function createDepartmentPeriodAuthorization(page:ActionPage,input:
   await modal.getByTestId('a17-valid-to').fill(input.toDate)
   await modal.getByTestId('a17-hour-ceiling').fill(input.hoursCeiling)
   await selectText(page,'a17-reason',input.reasonText)
-  await modal.getByTestId('a17-requester').selectOption(input.requesterId)
+  await selectValue(page,'a17-requester',input.requesterId)
   await modal.getByTestId('a17-note').fill(input.note)
   await modal.getByTestId('a17-attachment').setInputFiles(input.attachmentPath)
   const result=await clickAndWaitForApi(modal.getByTestId('a17-submit'),{page,method:'POST',urlPattern:'/api/overtime-authorizations',timeoutMs:60000})

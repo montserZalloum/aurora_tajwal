@@ -1,0 +1,25 @@
+case,K-id,verdict,class,evidence
+Rostered overtime,K-006,COV,product,data/stage3-cemo05-overtime-authorizations.json; data/stage3-cemo05-queue-dispositions.csv; system/payslips-r2.json; findings.md
+Concurrent second contract / double shift,K-007,PART,product (G-62 workaround),data/stage2-cemo05-import-2p.json; sql/1791970246488-stage2-cemo05-t5-two-person-segment-readback.txt
+Roster shortfall / blank KK dates,K-009,COV,input,data/stage3-cemo05-queue-dispositions.csv; system/attendance-r2.json; punches/README.md
+Current-month advance recovery,K-014,COV,input,system/payslips-r2.json; sql/1791974409841-stage3-cemo05-payslip-ss-advance-readback.txt
+Older advance recovery,K-015,COV,input,system/payslips-r2.json; data/stage3-cemo05-p2-preflight.json; sql/1791974409841-stage3-cemo05-payslip-ss-advance-readback.txt
+Person-level social security,K-017,COV,input,system/payslips-r2.json; sql/1791974409841-stage3-cemo05-payslip-ss-advance-readback.txt
+"Personal-hourly daily wage, no premium",K-047,COV,source_inconsistency,system/attendance-r2.json; compare/comparison.md; data/stage3-cemo05-money-line-classifications.csv
+General allowance proration,K-048,PART,owner_ruling_needed,system/payslips-r2.json; compare/comparison.md; data/stage3-cemo05-money-line-classifications.csv; needs-register.md
+Manual SS list vs 16-day default,K-049,COV,input,system/payslips-r2.json; data/stage3-cemo05-p2-preflight.json
+Company-wide ledger has no shared person/voucher key,K-051,N-E,input,reference/setup-inputs.md; needs-register.md
+Daily-sheet rows with no SALARY person,K-052,N-E,source_inconsistency,reference/self-check.md; reference/cases.md
+Daily source rate/allowance conflicts with SALARY,K-053,N-E,source_inconsistency,reference/self-check.md; reference/cases.md
+Exact allowance fractions and manual/formula exceptions,K-054,N-E,owner_ruling_needed,reference/self-check.md; needs-register.md
+First/last appearance is not a hire/termination date,K-032,COV,input,system/world.json; data/stage1-e2-hire-dates.json
+Blank scheduled day has no reason,K-033,COV,input,data/stage3-cemo05-queue-dispositions.csv; system/attendance-r2.json
+Raw title/name whitespace and suffix marker,K-035,N-E,source_inconsistency,system/world.json; reference/employees.json
+Work on an official public holiday,K-201,COV,input,system/world.json; system/attendance-r2.json; compare/comparison.md
+Site allowance from البدلات,K-202,N-E,input,reference/cases.md; needs-register.md
+Synthetic missing/reversed punches,K-101,N-E,input,punches/README.md; punches/manifest.json
+Synthetic unknown badge,K-102,N-E,input,punches/README.md; punches/manifest.json
+Synthetic duplicate device events,K-103,N-E,input,punches/README.md; punches/manifest.json
+Synthetic clock jitter,K-104,N-E,input,punches/README.md; punches/manifest.json
+Synthetic over-20-hour contract segment,K-105,N-E,input,punches/README.md; punches/manifest.json
+Synthetic quarter-hour edge variation,K-106,N-E,input,punches/README.md; punches/manifest.json

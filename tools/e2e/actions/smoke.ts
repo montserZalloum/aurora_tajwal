@@ -122,6 +122,12 @@ if (only === 'e3-job-title-code-fallback') {
   process.exit(0)
 }
 
+if (only === 'e3-device-work-code') {
+  const { runE3DeviceWorkCodeSmoke } = await import('./smoke-e3-device-work-code.js')
+  await runE3DeviceWorkCodeSmoke()
+  process.exit(0)
+}
+
 if (only === 'a3-contract-picker-dom') {
   const { runA3ContractPickerDomSmoke } = await import('./smoke-a3-contract-picker-dom.js')
   await runA3ContractPickerDomSmoke()
@@ -297,7 +303,7 @@ const needsLegacyFixture = !only || ![
   'a8', 'a9', 'a9-fork', 'a9-activation-preview', 'a10-code-refactor', 'a10-targeting-conjunction', 'a10-array-parameters', 'a10-scalar-array-refusal',
   'a11', 'a12', 'a13', 'a13-deactivate-user', 'a15', 'a16', 'a17-department-period', 'a18-invite', 'a18-offboard-client-representative', 'a18-offboard-same-day', 'a21',
   'b1-e12-jul29', 'b2-template-default', 'b2-e20-unpaired', 'b3', 'b4', 'b5-c16-p7',
-  'e1', 'e2-hire-date', 'e2-hire-date-read', 'e3-primary', 'e3-work-package', 'e3-site-picker', 'e3-contract-form', 'e3-first-day-package',
+  'e1', 'e2-hire-date', 'e2-hire-date-read', 'e3-primary', 'e3-device-work-code', 'e3-work-package', 'e3-site-picker', 'e3-contract-form', 'e3-first-day-package',
   'a13-site-picker', 't7-site-picker', 'e7', 'e7-name', 'p2-freeze', 'p3', 'p3-version-ids', 'p4-negative-net', 'p7-add',
   'p7-edit-adjustment', 'p7-same-actor-refusal', 'p7-post-close-refusal', 'p7-adjustment-action-state', 'p8-wage-bounds',
   'p10', 'p11-reopen', 'p2-existing-run-summary', 'p2-concurrent-starts', 'p12-assembly', 'r1', 'r2', 'r03-roster', 'r03-t7-site-filter',

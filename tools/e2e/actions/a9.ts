@@ -2,6 +2,13 @@ import { clickAndWaitForApi, gotoScreen } from '../index.js'
 import { businessRow, chooseMonth, onScreen, readTable } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
 
+async function ruleSetRow(page: ActionPage, key: string) {
+  // gotoScreen waits for the A-9 root, while the paged list arrives separately.
+  // Wait for its first rendered row before matching the requested stable id.
+  await page.getByTestId('a9-row').first().waitFor({ state: 'visible' })
+  return businessRow(page, 'a9-row', key)
+}
+
 export async function readRuleSets(page: ActionPage, input: { status?: string } = {}, opts: ActionOptions = {}) {
   return onScreen(page, 'A-9', 'readRuleSets', opts, async () => {
     await page.getByTestId('a9-row').first().waitFor({ state: 'visible' })
@@ -12,7 +19,7 @@ export async function readRuleSets(page: ActionPage, input: { status?: string } 
 
 export async function forkRuleSet(page: ActionPage, input: { ruleSet: string; ruleSetId?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-9', 'forkRuleSet', opts, async () => {
-    const row = await businessRow(page, 'a9-row', input.ruleSetId ?? input.ruleSet)
+    const row = await ruleSetRow(page, input.ruleSetId ?? input.ruleSet)
     await row.click()
     const fork = page.getByTestId('a9-fork').or(page.getByRole('button', { name: 'تفريع', exact: true })).first()
     await fork.waitFor({ state: 'visible' })
@@ -30,7 +37,7 @@ export async function runCompleteness(page: ActionPage, input: { ruleSetId: stri
 
 export async function dryRun(page: ActionPage, input: { ruleSet: string; ruleSetId?: string; period: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-9', 'dryRun', opts, async () => {
-    const row = await businessRow(page, 'a9-row', input.ruleSetId ?? input.ruleSet)
+    const row = await ruleSetRow(page, input.ruleSetId ?? input.ruleSet)
     await row.click()
     await chooseMonth(page.getByTestId('a9-dry-run-period'), input.period)
     return clickAndWaitForApi(page.getByTestId('a9-dry-run'), { page, method: 'POST', urlPattern: /\/api\/rule-sets\/[^/]+\/dry-run$/ })
@@ -39,7 +46,7 @@ export async function dryRun(page: ActionPage, input: { ruleSet: string; ruleSet
 
 export async function activateRuleSet(page: ActionPage, input: { ruleSet: string; ruleSetId?: string; reason: string; effectiveFrom: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-9', 'activateRuleSet', opts, async () => {
-    const row = await businessRow(page, 'a9-row', input.ruleSetId ?? input.ruleSet)
+    const row = await ruleSetRow(page, input.ruleSetId ?? input.ruleSet)
     await row.click()
     await page.getByTestId('a9-activate').click()
     const dialog = page.getByTestId('dialog-activate-rule-set')
@@ -57,7 +64,7 @@ export async function activateRuleSet(page: ActionPage, input: { ruleSet: string
 /** Read A-9's own backdate preview; this never confirms/activates the draft. */
 export async function previewActivation(page: ActionPage, input: { ruleSet: string; ruleSetId?: string; effectiveFrom: string; reason?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-9', 'previewActivation', opts, async () => {
-    const row = await businessRow(page, 'a9-row', input.ruleSetId ?? input.ruleSet)
+    const row = await ruleSetRow(page, input.ruleSetId ?? input.ruleSet)
     await row.click()
     const activate = page.getByTestId('a9-activate')
     await activate.waitFor({ state: 'visible' })

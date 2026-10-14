@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_cemo05_202605", "site" : "سمنترا — الأقسام الأخرى", "twoPersonBatch" : {"id" : "01M4WVZWMBCQ5ZB7QDVXCXZ4F9", "status" : "completed", "rowCount" : 208}, "fullBatchCount" : 0, "deviceEvents" : 208, "activePairs" : 104}

@@ -1,0 +1,662 @@
+{
+  "schema_version": 1,
+  "reader_profile": "cementra_other",
+  "client": "cementra-other",
+  "client_name": "Cementra",
+  "legal_name": null,
+  "period": "2026-05",
+  "timezone": "Asia/Amman",
+  "source_workbook": "docs/files-sent-from-them/Cementra Other Salary_5_2026.xlsx",
+  "sheets": {
+    "salary": "SALARY",
+    "attendance": "الدوام",
+    "friday": "Friday",
+    "sick": "Sick",
+    "advances": "سلف",
+    "deductions": "خصومات",
+    "daily_source": "5_2026"
+  },
+  "salary": {
+    "first_row": 28,
+    "last_row": 39,
+    "employee_number_col": "A",
+    "name_col": "B",
+    "rate_col": "C",
+    "allowance_col": "D",
+    "pattern_col": "E",
+    "day_first_col": "F",
+    "day_last_col": "AJ",
+    "pattern_first_row": 4,
+    "pattern_last_row": 26,
+    "pattern_code_col_in_template": "E",
+    "pattern_day_first_col": "F",
+    "pattern_day_last_col": "AJ",
+    "attendance_row_offset": -26,
+    "friday_row_offset": -1,
+    "employee_groups": [
+      {
+        "alias": "O01",
+        "salary_rows": [
+          28
+        ]
+      },
+      {
+        "alias": "O02",
+        "salary_rows": [
+          29,
+          30
+        ]
+      },
+      {
+        "alias": "O03",
+        "salary_rows": [
+          31
+        ]
+      },
+      {
+        "alias": "O04",
+        "salary_rows": [
+          32,
+          33
+        ]
+      },
+      {
+        "alias": "O05",
+        "salary_rows": [
+          34
+        ]
+      },
+      {
+        "alias": "O06",
+        "salary_rows": [
+          35
+        ]
+      },
+      {
+        "alias": "O07",
+        "salary_rows": [
+          36
+        ]
+      },
+      {
+        "alias": "O08",
+        "salary_rows": [
+          37
+        ]
+      },
+      {
+        "alias": "O09",
+        "salary_rows": [
+          38
+        ]
+      },
+      {
+        "alias": "O10",
+        "salary_rows": [
+          39
+        ]
+      }
+    ],
+    "contract_code_by_salary_row": {
+      "28": "P",
+      "29": "P",
+      "30": "S",
+      "31": "P",
+      "32": "P",
+      "33": "S",
+      "34": "P",
+      "35": "P",
+      "36": "P",
+      "37": "P",
+      "38": "P",
+      "39": "P"
+    },
+    "daily_source_row_by_salary_row": {
+      "28": 3,
+      "29": 5,
+      "30": 6,
+      "31": 7,
+      "32": 8,
+      "33": 9,
+      "34": 11,
+      "35": 12,
+      "36": 13,
+      "37": 14,
+      "38": 15,
+      "39": 17
+    },
+    "money_columns": [
+      "C",
+      "D",
+      "AV",
+      "AW",
+      "AX",
+      "AY",
+      "AZ",
+      "BA",
+      "BB",
+      "BC",
+      "BD",
+      "BE",
+      "BF",
+      "BG",
+      "BH",
+      "BI",
+      "BJ",
+      "BK",
+      "BL",
+      "BM",
+      "BN",
+      "BO",
+      "BP",
+      "BQ",
+      "BU"
+    ],
+  "sensitive_columns": [
+      "BR",
+      "BS",
+      "BV"
+    ],
+    "formula_columns": {
+      "AK": {
+        "kind": "sum_range",
+        "first_col": "F",
+        "last_col": "AJ"
+      },
+      "AL": {
+        "kind": "pattern_hours",
+        "pattern_col": "E"
+      },
+      "AM": {
+        "kind": "sheet_reference"
+      },
+      "AN": {
+        "kind": "sheet_reference"
+      },
+      "AO": {
+        "kind": "sheet_reference"
+      },
+      "AP": {
+        "kind": "sheet_reference"
+      },
+      "AQ": {
+        "kind": "sheet_reference"
+      },
+      "AR": {
+        "kind": "equality"
+      },
+      "AV": {
+        "kind": "pay_by_type",
+        "type_col": "AU",
+        "by_type": {
+          "يوميات": {
+            "kind": "ratio_components",
+            "hours_col": "AK",
+            "salary_col": "C",
+            "days_literal": "1",
+            "day_hours": "1"
+          },
+          "شهري": {
+            "kind": "ratio_components",
+            "hours_cols": [
+              "AM",
+              "AP"
+            ],
+            "salary_col": "C",
+            "days_cell": "$A$3",
+            "day_hours": "8"
+          }
+        }
+      },
+      "AZ": {
+        "kind": "sum_columns",
+        "columns": [
+          "AW",
+          "AY",
+          "AX"
+        ]
+      },
+      "BA": {
+        "kind": "allowance_proration",
+        "attendance_row_offset": -26,
+        "positive_count_first_col": "AK",
+        "positive_count_last_col": "BO",
+        "pattern_col": "E",
+        "pattern_code_col_in_template": "E",
+        "pattern_day_first_col": "F",
+        "pattern_day_last_col": "AJ",
+        "allowance_col": "D",
+        "row_overrides": {
+          "31": {
+            "kind": "constant_ratio",
+            "numerator": "25",
+            "denominator": "21"
+          }
+        }
+      },
+      "BD": {
+        "kind": "sum_columns",
+        "columns": [
+          "BA",
+          "BB",
+          "BC"
+        ]
+      },
+      "BF": {
+        "kind": "sumif_name",
+        "source": {
+          "sheet": "Sick",
+          "salary_name_col": "B",
+          "name_col": "B",
+          "sum_col": "C",
+          "first_row": 1,
+          "last_row": 20
+        }
+      },
+      "BG": {
+        "kind": "ratio_components",
+        "hours_col": "BF",
+        "salary_col": "C",
+        "days_cell": "$A$3",
+        "day_hours": "8",
+        "divisor": "3"
+      },
+      "BI": {
+        "kind": "ratio_components",
+        "hours_col": "BH",
+        "salary_col": "C",
+        "days_cell": "$A$3",
+        "day_hours": "8",
+        "divisor": "3"
+      },
+      "BJ": {
+        "kind": "sum_columns",
+        "columns": [
+          "AV",
+          "AZ",
+          "BD",
+          "BE",
+          "BG",
+          "BI"
+        ]
+      },
+      "BL": {
+        "kind": "zero_on_ref_error"
+      },
+      "BN": {
+        "kind": "zero_on_ref_error"
+      },
+      "BO": {
+        "kind": "sum_columns",
+        "columns": [
+          "BM",
+          "BL",
+          "BK",
+          "BN"
+        ]
+      },
+      "BP": {
+        "kind": "subtract",
+        "left_col": "BJ",
+        "right_col": "BO"
+      },
+      "BU": {
+        "kind": "truncation",
+        "column": "BP",
+        "digits": 2
+      },
+      "BW": {
+        "kind": "column_reference"
+      },
+      "BZ": {
+        "kind": "column_reference"
+      },
+      "CA": {
+        "kind": "count_range",
+        "first_col": "F",
+        "last_col": "AJ"
+      },
+      "AX": {
+        "kind": "ratio_components",
+        "hours_col": "AO",
+        "salary_col": "C",
+        "days_cell": "$A$3",
+        "day_hours": "8",
+        "multiplier": "1.5"
+      },
+      "AY": {
+        "kind": "pay_by_type",
+        "type_col": "AU",
+        "by_type": {
+          "شهري": {
+            "kind": "ratio_components",
+            "hours_col": "AQ",
+            "salary_col": "C",
+            "days_cell": "$A$3",
+            "day_hours": "8",
+            "multiplier": "1.5"
+          },
+          "شفتات": {
+            "kind": "ratio_components",
+            "hours_col": "AQ",
+            "salary_col": "C",
+            "days_cell": "$A$3",
+            "day_hours": "8",
+            "multiplier": "1.25"
+          }
+        },
+        "default": {
+          "kind": "ratio_components",
+          "hours_col": "AQ",
+          "salary_col": "C",
+          "days_literal": "1",
+          "day_hours": "1"
+        }
+      }
+    }
+  },
+  "attendance": {
+    "first_employee_row": 2,
+    "last_employee_row": 13,
+    "name_col": "B",
+    "pattern_code_col": "C",
+    "day_first_col": "D",
+    "day_last_col": "AH",
+    "hours_total_col": "AI",
+    "basic_first_col": "AK",
+    "overtime_first_col": "BR",
+    "rest_first_col": "CY",
+    "holiday_first_col": "EF",
+    "basic_total_col": "BP",
+    "overtime_total_col": "CW",
+    "rest_total_col": "ED",
+    "holiday_total_col": "FK"
+  },
+  "friday": {
+    "first_row": 27,
+    "last_row": 38,
+    "name_col": "B",
+    "value_columns": [
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "AJ",
+      "AK",
+      "AL",
+      "AM",
+      "AN",
+      "AO",
+      "AP",
+      "AU"
+    ]
+  },
+  "sick": {
+    "first_row": 2,
+    "last_row": 28,
+    "name_col": "B",
+    "hours_col": "C"
+  },
+  "advances": {
+    "first_row": 2,
+    "last_row": 207,
+    "employee_number_col": "A",
+    "name_col": "B",
+    "amount_col": "C",
+    "remaining_balance_col": "D"
+  },
+  "advance_rows_by_alias": {
+    "O01": [
+      19
+    ],
+    "O02": [
+      75
+    ],
+    "O03": [
+      96
+    ],
+    "O04": [
+      114
+    ],
+    "O06": [
+      153
+    ],
+    "O07": [
+      160
+    ],
+    "O08": [
+      163
+    ],
+    "O09": [
+      164
+    ]
+  },
+  "deductions": {
+    "first_row": 2,
+    "last_row": 2,
+    "name_col": "B",
+    "amount_col": "C"
+  },
+  "daily_source": {
+    "first_row": 3,
+    "last_row": 19,
+    "employee_number_col": "A",
+    "name_col": "B",
+    "department_col": "C",
+    "day_first_col": "D",
+    "day_last_col": "AH",
+    "total_col": "AI",
+    "rate_col": "AJ",
+    "allowance_col": "AK",
+    "pattern_col": "AL",
+    "ghost_rows": [
+      4,
+      10,
+      16,
+      18,
+      19
+    ]
+  },
+  "self_check_summary": "- Cross-sheet checks compare SALARY F:AJ to الدوام and 5_2026 day-by-day; verify row classification, Friday!AU against SALARY AP, advances ledger against posted BL/BM and BQ, Sick records against BF/BG, خصومات against BN, manual SS against the 16-attended-date default, and daily source summary metadata. Known disagreements remain visible as SI records.",
+  "rules": [
+    {
+      "rule_id": "WB-01",
+      "rule": "Aliases O01–O10 follow SALARY row order. The two «1» suffix pairs are grouped by person only after checking simultaneous positive hours; direct May row evidence selects concurrent P/S contracts, not a dated rate transition.",
+      "source": [
+        "SALARY!B28:B39",
+        "SALARY!F28:AJ39",
+        "SALARY!AT29:AT30",
+        "SALARY!AT32:AT33",
+        "tools/corpus/units/05-cementra-other.py"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "WB-02",
+      "rule": "All SALARY rows use يوميات at a person-and-contract specific JOD/hour rate; the workbook pays all hours at the row hourly rate and reports roster excess at the same rate (×1.0).",
+      "source": [
+        "SALARY!C28:C39",
+        "SALARY!AU28:AU39",
+        "SALARY!AV28:AZ39",
+        "tools/corpus/units/05-cementra-other.py",
+        "docs/PRD.md §4.6"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WR-01",
+      "rule": "KK is 31 calendar days × 8 hours = 248 roster hours per contract. Friday is an ordinary scheduled day on KK; there is no weekly rest or public-holiday entitlement configured for this profile.",
+      "source": [
+        "SALARY!E28:E39",
+        "SALARY!F4:AJ4",
+        "tools/corpus/units/05-cementra-other.py",
+        "docs/requirements.md BR-1, BR-6a"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-02",
+      "rule": "Recorded hours are paid at the contract row personal hourly rate. Roster excess is classified as overtime but has no premium; same hourly rate ×1.0.",
+      "source": [
+        "SALARY!C28:C39",
+        "SALARY!F28:AJ39",
+        "الدوام!AK2:FK13",
+        "tools/corpus/units/05-cementra-other.py",
+        "docs/requirements.md BR-1, BR-21"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-03",
+      "rule": "General allowance D is prorated as D × dates with positive basic hours ÷ 31. Keep exact decimal arithmetic through gross/net; workbook-specific BA overrides are separately identified.",
+      "source": [
+        "SALARY!D28:D39",
+        "SALARY!BA28:BA39",
+        "docs/requirements.md BR-11",
+        "tools/corpus/units/05-cementra-other.py"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-04",
+      "rule": "Manual social-security entries show 290 JOD registered wage × 7.5% = 21.75 JOD once per person; workbook lists O02, O04 and O06. The default daily-wage rule counts 16 distinct attendance dates, so the list requires client confirmation where it differs.",
+      "source": [
+        "SALARY!BK28:BK39",
+        "SALARY!A28:A39",
+        "tools/corpus/units/05-cementra-other.py",
+        "docs/requirements.md BR-9a, BR-9c, BR-9d",
+        "qa/coverage/GAPS.md G-50, G-59"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "WR-05",
+      "rule": "No sick or annual leave is present for these aliases; Sick lookups and SALARY sick/annual hours and pay are zero. Sick and annual leave require an approved request, balance, and configured tier.",
+      "source": [
+        "Sick!B2:C28",
+        "SALARY!BF28:BI39",
+        "docs/requirements.md BR-10a, BR-10b, FR-PAY-2, FR-PAY-15"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WR-06",
+      "rule": "Only SALARY BL/BM are counted as posted advance recovery for this payroll oracle. The company-wide سلف amount has no voucher or period field and cannot establish a monthly repayment; reconcile per person before setup.",
+      "source": [
+        "SALARY!BL28:BM39",
+        "SALARY!BQ28:BQ39",
+        "سلف!A1:C207",
+        "docs/requirements.md BR-12",
+        "docs/phases/DECISIONS.md PD-402",
+        "qa/coverage/GAPS.md G-49, G-59"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "WR-07",
+      "rule": "خصومات has only a header row and SALARY other-deduction formula BN is zero; no other deduction is included.",
+      "source": [
+        "خصومات!A1:C1",
+        "SALARY!BN28:BN39"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WR-08",
+      "rule": "Tax is not computed from this workbook; use 0 only under the labelled G-28 coverage convention pending a tax owner ruling.",
+      "source": [
+        "qa/coverage/GAPS.md G-28",
+        "docs/phases/DECISIONS.md DD-5"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "WR-09",
+      "rule": "Gross is the sum of basic, overtime, Friday/rest, holiday work, allowance, leave and salary difference lines; net subtracts social security, posted advances, other deductions and tax. Bank amount truncates toward zero to 2 decimal places.",
+      "source": [
+        "SALARY!AV:BU",
+        "docs/requirements.md BR-12, BR-13, BR-21"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "CAL-01",
+      "rule": "Jordan May 2026 official holidays include Labour Day May 1, Independence Day May 25, and Eid al-Adha May 26–30 (the latter dates were officially announced); workbook attendance uses KK, not the M public-holiday pattern, and marks no PH work. Under this CEMO profile those dates remain ordinary attendance pending client-specific holiday handling.",
+      "source": [
+        "https://www.cbj.gov.jo/ebv4.0/root_storage/en/eb_list_page/banks_holidays_2026.pdf",
+        "https://www.pm.gov.jo/AR//NewsDetails/am0751",
+        "SALARY!E28:E39",
+        "الدوام!EF2:FK13",
+        "qa/coverage/GAPS.md G-64"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WR-10",
+      "rule": "This workbook provides payroll data only; no sale rate, invoice, purchase order, or billable allocation evidence is present.",
+      "source": [
+        "SALARY!AS28:AT39",
+        "5_2026!A3:AL19",
+        "docs/requirements.md BR-15"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "SYN-01",
+      "rule": "Synthetic punches create one contract-attributed In/Out pair for each positive contract-day, use P/S clock windows, one badge per person, and no pairs for zero-hour days. Times are conventions because the workbook gives hours but no clock times.",
+      "source": [
+        "SALARY!F28:AJ39",
+        "5_2026!D3:AH19",
+        "qa/coverage/tools/README.md synthetic punch rules 1–8",
+        "docs/requirements.md FR-EMP-1, FR-EMP-15"
+      ],
+      "flag": "convention"
+    }
+  ],
+  "self_check_summary": "- Cross-sheet checks compare SALARY F:AJ to الدوام and 5_2026 day-by-day; verify row classification, Friday!AU against SALARY AP, Friday/rest pay against the no-rest KK rule, advances ledger against posted BL/BM and BQ, Sick records against BF/BG, خصومات against BN, manual SS against the 16-attended-date default, and daily source summary metadata. Known disagreements remain visible as SI records.",
+  "include_roster_code_by_day": true,
+  "source_inconsistency_profile": "may2026",
+  "twin_row_decisions_by_alias": {
+    "O02": {
+      "salary_rows": [
+        29,
+        30
+      ],
+      "contracts": [
+        "P",
+        "S"
+      ],
+      "selected": "concurrent_second_contract",
+      "corpus_reading": "rate_change_effective_from",
+      "source_cells": [
+        "SALARY!B29:B30",
+        "SALARY!C29:C30",
+        "SALARY!AT29:AT30",
+        "SALARY!F29:AJ30"
+      ],
+      "basis": "Both rows have positive hours on overlapping May dates, use distinct job titles (الشافطه / التشدير), and share a rate of 1.125 JOD/hour; simultaneous row-day hours cannot be a dated rate transition."
+    },
+    "O04": {
+      "salary_rows": [
+        32,
+        33
+      ],
+      "contracts": [
+        "P",
+        "S"
+      ],
+      "selected": "concurrent_second_contract",
+      "corpus_reading": "rate_change_effective_from",
+      "source_cells": [
+        "SALARY!B32:B33",
+        "SALARY!C32:C33",
+        "SALARY!AT32:AT33",
+        "SALARY!F32:AJ33"
+      ],
+      "basis": "Both rows have 8 hours on every May date, use distinct maintenance job titles, and have separate rates 1.25 and 2.25 JOD/hour; simultaneous row-day hours cannot be a dated rate transition."
+    }
+  },
+  "sick_cohort_scope_only": true,
+  "verify_friday_rest_pay": true
+}

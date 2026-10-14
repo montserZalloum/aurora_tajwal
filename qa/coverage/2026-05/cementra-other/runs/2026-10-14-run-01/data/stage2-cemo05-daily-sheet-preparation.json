@@ -1,0 +1,407 @@
+{
+  "database": "tajwal_qa_cemo05_202605",
+  "actor": "QA-CEMO05-SUPERVISOR / scoped site supervisor and sheet preparer",
+  "scope": {
+    "site": "سمنترا — الأقسام الأخرى",
+    "department": "الراجحي-اقسام"
+  },
+  "otAuthorization": {
+    "status": "BLOCKED",
+    "expectedCount": 51,
+    "expectedHours": 402,
+    "blocker": {
+      "code": "G-75-A17-REQUESTER-OPTIONS",
+      "classification": "product candidate / role-scope interoperability",
+      "proposedGap": "G-75",
+      "actor": "QA-CEMO05-DEPARTMENT-HEAD (department_head; G-29 department-only composite scope)",
+      "requester": "QA-CEMO05-SUPERVISOR (active staff; legal_entity plus department scopes)",
+      "attempt": "A-17 createPersonDayAuthorization reached the requester select and timed out because the requester id was absent from the option list. The failure occurs before submit, so no POST and no overtime_authorization row were created.",
+      "verifiedCause": "A-17 requester-options calls scopedStaffRequesterAccountQuery on ua.legal_entity_id; scoped() fails closed when the actor has no legal_entity data_scope. The G-29 department_head composite is intentionally department-only; the active QA supervisor is a staff requester in the same legal entity but is not visible in that query.",
+      "existingGapCheck": "No A-17 requester-scope gap is listed in qa/coverage/GAPS.md; propose G-75 for owner review. No manual A-13 scope grant was made."
+    }
+  },
+  "outcomes": [
+    {
+      "date": "2026-05-01",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-01; blockers=unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-02",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-02; blockers=unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-03",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-03; blockers=unauthorised_overtime,unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-04",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-04; blockers=unauthorised_overtime,unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-05",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-05; blockers=unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-06",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-06; blockers=unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-07",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-07; blockers=unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-08",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-08; blockers=unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-09",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-09; blockers=unauthorised_overtime,unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-10",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-10; blockers=unauthorised_overtime,unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-11",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-11; blockers=unauthorised_overtime,unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-12",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-12; blockers=unauthorised_overtime,unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-13",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-13; blockers=unauthorised_overtime,unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-14",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-14; blockers=unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-15",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-15; blockers=unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-16",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-16; blockers=unauthorised_overtime,unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-17",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-17; blockers=unauthorised_overtime,unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-18",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-18; blockers=unauthorised_overtime,unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-19",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-19; blockers=unauthorised_overtime,unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-20",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-20; blockers=unauthorised_overtime,unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-21",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-21; blockers=unauthorised_overtime,unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-22",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-22; blockers=unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-23",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-23; blockers=unauthorised_overtime,unauthorised_overtime,unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-24",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-24; blockers=unauthorised_overtime,unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-25",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-25; blockers=unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-26",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-26; blockers=unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-27",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-27; blockers=unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-28",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-28; blockers=unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-29",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-29; blockers=unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-30",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-30; blockers=unauthorised_overtime,unauthorised_overtime,unauthorised_overtime."
+    },
+    {
+      "date": "2026-05-31",
+      "result": "BLOCKED",
+      "errorKind": "UI_FEEDBACK_MISMATCH",
+      "message": "T-2 sheet readiness blocks sign/send for الراجحي-اقسام on 2026-05-31; blockers=unauthorised_overtime,unauthorised_overtime,unauthorised_overtime."
+    }
+  ],
+  "uiPasses": 0,
+  "uiBlocked": 31,
+  "uiFailures": 0,
+  "readback": {
+    "database": "tajwal_qa_cemo05_202605",
+    "count": 31,
+    "sheets": [
+      {
+        "date": "2026-05-01",
+        "id": "01M4WX121XB4MDFSX5ECQRXK6X",
+        "status": "open",
+        "attendanceRecords": 5
+      },
+      {
+        "date": "2026-05-02",
+        "id": "01M4WX13FQ97B3MPKDH7BWY0HM",
+        "status": "open",
+        "attendanceRecords": 9
+      },
+      {
+        "date": "2026-05-03",
+        "id": "01M4WX14SMS33WXQVPRVB0RXR2",
+        "status": "open",
+        "attendanceRecords": 9
+      },
+      {
+        "date": "2026-05-04",
+        "id": "01M4WX163A642BSAFCVC8B6CAX",
+        "status": "open",
+        "attendanceRecords": 9
+      },
+      {
+        "date": "2026-05-05",
+        "id": "01M4WX17CNSD11PZYBPFPFB1K6",
+        "status": "open",
+        "attendanceRecords": 10
+      },
+      {
+        "date": "2026-05-06",
+        "id": "01M4WX18NMVSGVP64RGBA6NHHG",
+        "status": "open",
+        "attendanceRecords": 9
+      },
+      {
+        "date": "2026-05-07",
+        "id": "01M4WX19YC1VCK0VHB48QKW2JZ",
+        "status": "open",
+        "attendanceRecords": 9
+      },
+      {
+        "date": "2026-05-08",
+        "id": "01M4WX1B7BAQSTNQPVH9DFAS20",
+        "status": "open",
+        "attendanceRecords": 3
+      },
+      {
+        "date": "2026-05-09",
+        "id": "01M4WX1CGN3DX8WKWT42ZV7BEM",
+        "status": "open",
+        "attendanceRecords": 9
+      },
+      {
+        "date": "2026-05-10",
+        "id": "01M4WX1DT39FNZMXN50DMQ6ERW",
+        "status": "open",
+        "attendanceRecords": 9
+      },
+      {
+        "date": "2026-05-11",
+        "id": "01M4WX1F2Y5YFVJYM26HG5ZBY9",
+        "status": "open",
+        "attendanceRecords": 10
+      },
+      {
+        "date": "2026-05-12",
+        "id": "01M4WX1GC4B3VW31XRD54J3WDN",
+        "status": "open",
+        "attendanceRecords": 9
+      },
+      {
+        "date": "2026-05-13",
+        "id": "01M4WX1HGYR8GFMAX0JRRB1XQS",
+        "status": "open",
+        "attendanceRecords": 8
+      },
+      {
+        "date": "2026-05-14",
+        "id": "01M4WX1JX641E25R200G1B1F0K",
+        "status": "open",
+        "attendanceRecords": 9
+      },
+      {
+        "date": "2026-05-15",
+        "id": "01M4WX1M1Z0K4VS3GB8G5WTAPY",
+        "status": "open",
+        "attendanceRecords": 4
+      },
+      {
+        "date": "2026-05-16",
+        "id": "01M4WX1NE1SJ2S41VRCPM1QT9Q",
+        "status": "open",
+        "attendanceRecords": 9
+      },
+      {
+        "date": "2026-05-17",
+        "id": "01M4WX1PPM7W3SRXT8JEYBSDBY",
+        "status": "open",
+        "attendanceRecords": 9
+      },
+      {
+        "date": "2026-05-18",
+        "id": "01M4WX1QZ34TFTK55DQ11EDA3M",
+        "status": "open",
+        "attendanceRecords": 9
+      },
+      {
+        "date": "2026-05-19",
+        "id": "01M4WX1S80GFJP1C1FNF4F4769",
+        "status": "open",
+        "attendanceRecords": 9
+      },
+      {
+        "date": "2026-05-20",
+        "id": "01M4WX1TGXQ7FACJ484595CJQ5",
+        "status": "open",
+        "attendanceRecords": 9
+      },
+      {
+        "date": "2026-05-21",
+        "id": "01M4WX1VT0MYYJWVE21YKGFFZJ",
+        "status": "open",
+        "attendanceRecords": 8
+      },
+      {
+        "date": "2026-05-22",
+        "id": "01M4WX1X26YFH6SBNMEW743109",
+        "status": "open",
+        "attendanceRecords": 4
+      },
+      {
+        "date": "2026-05-23",
+        "id": "01M4WX1YBH52HZH3ZYZ6JY7Z4K",
+        "status": "open",
+        "attendanceRecords": 10
+      },
+      {
+        "date": "2026-05-24",
+        "id": "01M4WX1ZMMN09ZR1KNBWWB215Q",
+        "status": "open",
+        "attendanceRecords": 9
+      },
+      {
+        "date": "2026-05-25",
+        "id": "01M4WX20XH6X74KXBG2GDHSYZE",
+        "status": "open",
+        "attendanceRecords": 8
+      },
+      {
+        "date": "2026-05-26",
+        "id": "01M4WX22641FC88STGER5TYQPJ",
+        "status": "open",
+        "attendanceRecords": 7
+      },
+      {
+        "date": "2026-05-27",
+        "id": "01M4WX23EMXJF67BRQ5YC8JVN7",
+        "status": "open",
+        "attendanceRecords": 3
+      },
+      {
+        "date": "2026-05-28",
+        "id": "01M4WX24RJDC1QP6FJKN81EYR6",
+        "status": "open",
+        "attendanceRecords": 4
+      },
+      {
+        "date": "2026-05-29",
+        "id": "01M4WX261TEW8VQ4ZMJYK1SZQV",
+        "status": "open",
+        "attendanceRecords": 3
+      },
+      {
+        "date": "2026-05-30",
+        "id": "01M4WX27AYKJQ1W730X5GT7FJ9",
+        "status": "open",
+        "attendanceRecords": 8
+      },
+      {
+        "date": "2026-05-31",
+        "id": "01M4WX28N2YBQ9EV2R67735JXZ",
+        "status": "open",
+        "attendanceRecords": 9
+      }
+    ]
+  },
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-cem05o/qa/coverage/2026-05/cementra-other/runs/2026-10-14-run-01/sql/1791971370568-stage2-cemo05-t2-sheet-preparation-readback.txt"
+}

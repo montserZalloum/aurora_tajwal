@@ -1,0 +1,16 @@
+{
+  "action": "a17.createDepartmentPeriodAuthorization",
+  "actor": "U-140",
+  "requester": "QA-CEMO05-SUPERVISOR",
+  "status": "authorised",
+  "id": "01M4WWV8AC7Q6N8R5QGHYA9P52",
+  "scope_kind": "department_period",
+  "from_date": "2026-05-01",
+  "to_date": "2026-05-31",
+  "hours_ceiling": "402.00",
+  "department_id": "01M4WRDF2K1WKA6XSVK5Z233SS",
+  "site_id": "01M4WRDE448F0T8XNJXN1KWX7R",
+  "requested_by_login": "QA-CEMO05-SUPERVISOR",
+  "authorised_by_login": "U-140",
+  "has_document": true
+}

@@ -1,0 +1,1 @@
+{"id" : "01M4WRZT0DGW4VGFQ24D2H7KK9", "code" : "CEMO05-KK-DAY-2026-05", "start" : "2026-05-01", "end" : "2026-05-31", "cycleId" : "01M4WRZS4XQS94MFCRRCESEC7P", "days" : 31, "workDays" : 31, "restDays" : 0, "workSeconds" : 892800, "wrongShiftDays" : 0, "fridayWorkDays" : 5, "nonWorkKinds" : 0}

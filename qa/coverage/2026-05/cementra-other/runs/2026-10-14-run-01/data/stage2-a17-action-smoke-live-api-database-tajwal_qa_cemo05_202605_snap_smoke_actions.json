@@ -1,0 +1,14 @@
+{
+  "stage": "stage2-a17-action-smoke",
+  "database": "tajwal_qa_cemo05_202605_snap_smoke_actions",
+  "apiSessions": [
+    {
+      "database": "tajwal_qa_cemo05_202605_snap_smoke_actions",
+      "application": "qa-cemo05-api",
+      "state": "idle"
+    }
+  ],
+  "actor": "U-152 technical identity check",
+  "apiPort": 3610,
+  "appPort": 4783
+}

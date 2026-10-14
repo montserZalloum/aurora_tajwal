@@ -1,0 +1,57 @@
+{
+  "database": "tajwal_qa_cemo05_202605",
+  "reusedClientFromP0": true,
+  "client": "شركة سمنترا (Cementra)",
+  "site": "سمنترا — الأقسام الأخرى",
+  "department": "الراجحي-اقسام",
+  "persistedIds": {
+    "legalEntityId": "00000000000000000000000000",
+    "clientId": "01M4WRDD8H82T6306E4HV29PCT",
+    "siteId": "01M4WRDE448F0T8XNJXN1KWX7R",
+    "departmentId": "01M4WRDF2K1WKA6XSVK5Z233SS"
+  },
+  "scopedRosterAdmin": {
+    "login": "U-140",
+    "role": "project_manager",
+    "scopes": [
+      {
+        "kind": "department",
+        "ref": "01M4WRDF2K1WKA6XSVK5Z233SS",
+        "validFrom": "2026-05-01"
+      },
+      {
+        "kind": "legal_entity",
+        "ref": "00000000000000000000000000",
+        "validFrom": "2026-05-01"
+      },
+      {
+        "kind": "site",
+        "ref": "01M4WRDE448F0T8XNJXN1KWX7R",
+        "validFrom": "2026-05-01"
+      }
+    ],
+    "configuredThrough": "A-13 by U-152; not a G-29 persona"
+  },
+  "jobTitles": [
+    "التشدير",
+    "الشافطه",
+    "سلامه عامه",
+    "صيانه الاليات غسيل",
+    "صيانه الاليات غسيل بناشر",
+    "صيانه الاليات غسيل تشحيم"
+  ],
+  "qaAccountSeed": {
+    "file": "qa-org.json",
+    "prefix": "QA-CEMO05",
+    "compositePersonas": [
+      "department_head"
+    ],
+    "command": "pnpm -C api db:seed:qa <absolute-path>/qa-org.json"
+  },
+  "billing": {
+    "workPackageContracts": 0,
+    "priceList": 0,
+    "invoices": 0,
+    "billingRuns": 0
+  }
+}

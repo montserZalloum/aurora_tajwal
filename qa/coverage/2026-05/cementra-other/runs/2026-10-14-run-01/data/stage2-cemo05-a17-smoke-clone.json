@@ -1,0 +1,13 @@
+{
+  "stage": "stage2-a17-action-smoke",
+  "source_database": "tajwal_qa_cemo05_202605_snap_world",
+  "target_database": "tajwal_qa_cemo05_202605_snap_smoke_actions",
+  "readback": {
+    "database": "tajwal_qa_cemo05_202605_snap_smoke_actions",
+    "persons": 10,
+    "contracts": 12,
+    "siteCount": 1,
+    "deviceEvents": 0
+  },
+  "dropped_at_utc": "2026-10-14T09:46:24.044908+00:00"
+}

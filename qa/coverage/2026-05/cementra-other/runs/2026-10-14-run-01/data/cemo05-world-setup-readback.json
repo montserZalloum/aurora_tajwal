@@ -1,0 +1,184 @@
+{
+  "database": "tajwal_qa_cemo05_202605",
+  "actors": {
+    "organizationAndTitles": "U-152 / administrator via A-1, A-2 and A-5",
+    "scopedAccounts": "QA-CEMO05-HR, QA-CEMO05-PAYROLL, QA-CEMO05-SUPERVISOR and QA-CEMO05-CLIENT seeded via G-29",
+    "approvalChainConfiguration": "U-140 / project manager via A-14 (the permission matrix gives chain updates to project_manager or super_admin); stations are scoped site supervisor, department head, HR and client representative roles, with no super-admin station",
+    "onboardingDraftAndSubmission": "QA-CEMO05-SUPERVISOR / scoped site supervisor via E-7",
+    "onboardingApproval": "QA-CEMO05-HR / scoped HR via E-7"
+  },
+  "organization": {
+    "client": "شركة سمنترا (Cementra)",
+    "site": "سمنترا — الأقسام الأخرى",
+    "department": "الراجحي-اقسام"
+  },
+  "approvalChain": {
+    "createdBeforeAnyDailySheet": true,
+    "dailySheetsBefore": 0,
+    "stations": [
+      {
+        "roleName": "مشرف الموقع",
+        "roleCode": "site_supervisor",
+        "kind": "preparer",
+        "required": true
+      },
+      {
+        "roleName": "رئيس القسم",
+        "roleCode": "department_head",
+        "kind": "supervisor",
+        "required": true
+      },
+      {
+        "roleName": "الموارد البشرية",
+        "roleCode": "hr",
+        "kind": "hr",
+        "required": true
+      },
+      {
+        "roleName": "ممثل العميل",
+        "roleCode": "external_client_rep",
+        "kind": "client_rep",
+        "required": true
+      }
+    ]
+  },
+  "scopedAccounts": [
+    {
+      "login": "QA-CEMO05-CLIENT",
+      "status": "active",
+      "scopes": [
+        {
+          "kind": "client",
+          "ref": "01M4WRDD8H82T6306E4HV29PCT",
+          "validFrom": "2020-01-01"
+        }
+      ]
+    },
+    {
+      "login": "QA-CEMO05-DEPARTMENT-HEAD",
+      "status": "active",
+      "scopes": [
+        {
+          "kind": "department",
+          "ref": "01M4WRDF2K1WKA6XSVK5Z233SS",
+          "validFrom": "2020-01-01"
+        }
+      ]
+    },
+    {
+      "login": "QA-CEMO05-HR",
+      "status": "active",
+      "scopes": [
+        {
+          "kind": "legal_entity",
+          "ref": "00000000000000000000000000",
+          "validFrom": "2020-01-01"
+        }
+      ]
+    },
+    {
+      "login": "QA-CEMO05-PAYROLL",
+      "status": "active",
+      "scopes": [
+        {
+          "kind": "legal_entity",
+          "ref": "00000000000000000000000000",
+          "validFrom": "2020-01-01"
+        }
+      ]
+    },
+    {
+      "login": "QA-CEMO05-SUPERVISOR",
+      "status": "active",
+      "scopes": [
+        {
+          "kind": "department",
+          "ref": "01M4WRDF2K1WKA6XSVK5Z233SS",
+          "validFrom": "2020-01-01"
+        },
+        {
+          "kind": "legal_entity",
+          "ref": "00000000000000000000000000",
+          "validFrom": "2020-01-01"
+        }
+      ]
+    }
+  ],
+  "people": [
+    {
+      "alias": "O01",
+      "nameAr": "موظف سمنترا O01",
+      "personId": "01M4WRECTEJ01SJ85V1DYNDWN3",
+      "jobNumber": "90000"
+    },
+    {
+      "alias": "O02",
+      "nameAr": "موظف سمنترا O02",
+      "personId": "01M4WREHVQ2212J3R3DKN0E2G5",
+      "jobNumber": "90001"
+    },
+    {
+      "alias": "O03",
+      "nameAr": "موظف سمنترا O03",
+      "personId": "01M4WREPEWZHYMMEFTJYEGB1VA",
+      "jobNumber": "90002"
+    },
+    {
+      "alias": "O04",
+      "nameAr": "موظف سمنترا O04",
+      "personId": "01M4WREV3TNZ5W8REVERCREXZN",
+      "jobNumber": "90003"
+    },
+    {
+      "alias": "O05",
+      "nameAr": "موظف سمنترا O05",
+      "personId": "01M4WREZRJVQMAMQFE93Y7TY9H",
+      "jobNumber": "90004"
+    },
+    {
+      "alias": "O06",
+      "nameAr": "موظف سمنترا O06",
+      "personId": "01M4WRF4BWVQ58HJSVDK9464CF",
+      "jobNumber": "90005"
+    },
+    {
+      "alias": "O07",
+      "nameAr": "موظف سمنترا O07",
+      "personId": "01M4WRF8WX20FPCS59CV3JADA2",
+      "jobNumber": "90006"
+    },
+    {
+      "alias": "O08",
+      "nameAr": "موظف سمنترا O08",
+      "personId": "01M4WRFDE4H7C297D171WWHKT5",
+      "jobNumber": "90007"
+    },
+    {
+      "alias": "O09",
+      "nameAr": "موظف سمنترا O09",
+      "personId": "01M4WRFHZMNB6AYXJ1WACJT98G",
+      "jobNumber": "90008"
+    },
+    {
+      "alias": "O10",
+      "nameAr": "موظف سمنترا O10",
+      "personId": "01M4WRFPKJ13N4FDSGJF5XJMYB",
+      "jobNumber": "90009"
+    }
+  ],
+  "readback": {
+    "database": "tajwal_qa_cemo05_202605",
+    "clientCount": 1,
+    "siteCount": 1,
+    "departmentCount": 1,
+    "peopleCount": 10,
+    "dailySheets": 0
+  },
+  "billing": {
+    "workPackages": 0,
+    "priceLists": 0,
+    "billedContracts": 0,
+    "invoices": 0,
+    "billingRuns": 0
+  }
+}

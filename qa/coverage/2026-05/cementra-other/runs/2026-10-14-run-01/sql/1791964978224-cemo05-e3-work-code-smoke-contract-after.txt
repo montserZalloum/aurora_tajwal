@@ -1,0 +1,1 @@
+{"id" : "01M4WPZ6Z7XY90QTKJVRNZCDE2", "deviceWorkCode" : "CEMO05-SMOKE", "attendanceType" : "يوميات", "payRate" : "1.2500", "effectiveFrom" : "2026-05-01", "isPrimary" : true}

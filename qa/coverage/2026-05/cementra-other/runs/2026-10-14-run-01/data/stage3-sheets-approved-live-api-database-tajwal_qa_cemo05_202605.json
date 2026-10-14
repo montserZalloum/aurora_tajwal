@@ -1,0 +1,49 @@
+{
+  "stage": "stage3-sheets-approved",
+  "database": "tajwal_qa_cemo05_202605",
+  "apiSessions": [
+    {
+      "database": "tajwal_qa_cemo05_202605",
+      "application": "qa-cemo05-api",
+      "state": "idle"
+    },
+    {
+      "database": "tajwal_qa_cemo05_202605",
+      "application": "qa-cemo05-api",
+      "state": "idle"
+    },
+    {
+      "database": "tajwal_qa_cemo05_202605",
+      "application": "qa-cemo05-api",
+      "state": "idle"
+    },
+    {
+      "database": "tajwal_qa_cemo05_202605",
+      "application": "qa-cemo05-api",
+      "state": "idle"
+    },
+    {
+      "database": "tajwal_qa_cemo05_202605",
+      "application": "qa-cemo05-api",
+      "state": "idle"
+    },
+    {
+      "database": "tajwal_qa_cemo05_202605",
+      "application": "qa-cemo05-api",
+      "state": "idle"
+    },
+    {
+      "database": "tajwal_qa_cemo05_202605",
+      "application": "qa-cemo05-api",
+      "state": "idle"
+    },
+    {
+      "database": "tajwal_qa_cemo05_202605",
+      "application": "qa-cemo05-api",
+      "state": "idle"
+    }
+  ],
+  "actor": "U-152 technical identity check",
+  "apiPort": 3610,
+  "appPort": 4783
+}

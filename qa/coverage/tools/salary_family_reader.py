@@ -12,6 +12,7 @@ Run with the QA venv:
 from __future__ import annotations
 
 import argparse
+import calendar
 import json
 import re
 import sys
@@ -2300,7 +2301,8 @@ class SalaryFamilyReader:
         day_first = col(cfg["day_first_col"])
         att_first = col(attendance_cfg["day_first_col"])
         daily_first = col(daily_cfg["day_first_col"])
-        days_in_month = 31
+        period_year, period_month = (int(part) for part in self.map["period"].split("-"))
+        days_in_month = calendar.monthrange(period_year, period_month)[1]
         classification_columns = {
             "basic": attendance_cfg["basic_first_col"],
             "overtime": attendance_cfg["overtime_first_col"],
@@ -2380,7 +2382,7 @@ class SalaryFamilyReader:
 
             daily_records: list[dict[str, Any]] = []
             for day in range(1, days_in_month + 1):
-                date_value = date(2026, 7, day).isoformat()
+                date_value = date(period_year, period_month, day).isoformat()
                 parts = []
                 for context in row_context:
                     row = context["row"]
@@ -2398,7 +2400,7 @@ class SalaryFamilyReader:
                             class_cell.value,
                             cell_source(self.sheets["attendance"], attendance_row, class_column),
                             formula=class_formula if isinstance(class_formula, str) and class_formula.startswith("=") else None)
-                    parts.append({
+                    part = {
                         "salary_row": row,
                         "contract_code": context["contract_code"],
                         "salary_grid_hours": field(self.salary_sheet, row, salary_col),
@@ -2406,7 +2408,10 @@ class SalaryFamilyReader:
                         "roster_hours": field(self.salary_sheet, context["pattern_row"], salary_col),
                         "classified_hours": daily_classification,
                         "daily_source_hours": field(self.sheets["daily_source"], daily_source_row, daily_col),
-                    })
+                    }
+                    if self.map.get("include_roster_code_by_day"):
+                        part["roster_code"] = field(self.salary_sheet, row, cfg["pattern_col"])
+                    parts.append(part)
                 grid_total = numeric_sum([part["salary_grid_hours"]["value"] for part in parts])
                 attendance_total = numeric_sum([part["attendance_hours"]["value"] for part in parts])
                 roster_total = numeric_sum([part["roster_hours"]["value"] for part in parts])
@@ -2427,6 +2432,13 @@ class SalaryFamilyReader:
                     },
                     "row_segments": parts,
                 }
+                if self.map.get("include_roster_code_by_day"):
+                    pattern_codes = {part["roster_code"]["value"] for part in parts}
+                    daily_record["roster_code"] = {
+                        "value": next(iter(pattern_codes)) if len(pattern_codes) == 1 else sorted(str(value) for value in pattern_codes),
+                        "sources": [part["roster_code"]["source"] for part in parts],
+                        "flag": "reference" if len(pattern_codes) == 1 else "source_inconsistency",
+                    }
                 daily_records.append(daily_record)
 
             friday_values = []
@@ -2515,15 +2527,37 @@ class SalaryFamilyReader:
                 "data_sources": {
                     "daily_attendance_sheet": self.sheets["daily_source"],
                     "daily_source_rows": [context["daily_source_row"] for context in row_context],
-                    "daily_attendance_note": "The 7_2026 sheet is the daily attendance input/source sheet; employee number, name, department, date hours, total, rate, allowance, and pattern appear in columns A:AL.",
+                    "daily_attendance_note": f"The {self.sheets['daily_source']} sheet is the daily attendance input/source sheet; employee number, name, department, date hours, total, rate, allowance, and pattern appear in columns A:AL.",
                 },
             }
+            twin_decision = self.map.get("twin_row_decisions_by_alias", {}).get(alias)
+            if twin_decision:
+                overlap_days = []
+                twin_rows = twin_decision["salary_rows"]
+                for day in range(1, days_in_month + 1):
+                    values = []
+                    for twin_row in twin_rows:
+                        column = get_column_letter(day_first + day - 1)
+                        values.append(dec(salary_ws[f"{column}{twin_row}"].value))
+                    if len(values) >= 2 and all(value > 0 for value in values):
+                        overlap_days.append(date(period_year, period_month, day).isoformat())
+                employee["twin_row_decision"] = {
+                    **twin_decision,
+                    "overlap_dates": overlap_days,
+                    "overlap_date_count": len(overlap_days),
+                    "row_job_titles": [{"salary_row": segment["salary_row"], "value": segment["job_title"]["value"],
+                                        "source": segment["job_title"]["source"]} for segment in segments],
+                    "row_rates": [{"salary_row": segment["salary_row"], "value": segment["rate_segment"]["amount"],
+                                   "source": segment["rate_segment"]["source"]} for segment in segments],
+                }
             employees.append(employee)
         return employees
 
     def cementra_other_cross_sheet_checks(self, employees: list[dict[str, Any]]) -> list[dict[str, Any]]:
         checks: list[dict[str, Any]] = []
         cfg, att_cfg, daily_cfg = self.salary_map, self.map["attendance"], self.map["daily_source"]
+        period_year, period_month = (int(part) for part in self.map["period"].split("-"))
+        days_in_month = calendar.monthrange(period_year, period_month)[1]
         salary_ws = self.sv
         attendance_ws = self.value_wb[self.sheets["attendance"]]
         daily_ws = self.value_wb[self.sheets["daily_source"]]
@@ -2540,7 +2574,7 @@ class SalaryFamilyReader:
                 grid_diffs = []
                 source_diffs = []
                 class_diffs = []
-                for day in range(1, 32):
+                for day in range(1, days_in_month + 1):
                     salary_column = get_column_letter(col(cfg["day_first_col"]) + day - 1)
                     attendance_column = get_column_letter(col(att_cfg["day_first_col"]) + day - 1)
                     daily_column = get_column_letter(col(daily_cfg["day_first_col"]) + day - 1)
@@ -2577,7 +2611,7 @@ class SalaryFamilyReader:
                                "passed": not grid_diffs and
                                sum((dec(salary_ws.cell(row, c).value) for c in range(col(cfg["day_first_col"]), col(cfg["day_last_col"]) + 1)), Decimal(0)) == dec(salary_ws[f"AK{row}"].value) ==
                                sum((dec(attendance_ws.cell(attendance_row, c).value) for c in range(col(att_cfg["day_first_col"]), col(att_cfg["day_last_col"]) + 1)), Decimal(0)) == dec(attendance_ws[f"{att_cfg['hours_total_col']}{attendance_row}"].value)})
-                checks.append({"check_id": f"CEMO-GRID-7_2026-{row}", "kind": "salary_grid_to_daily_source_sheet",
+                checks.append({"check_id": f"CEMO-GRID-{self.sheets['daily_source']}-{row}", "kind": "salary_grid_to_daily_source_sheet",
                                "daily_mismatches": source_diffs, "salary_row": row, "daily_source_row": daily_row,
                                "passed": not source_diffs})
                 daily_source_total = dec(daily_ws[f"{daily_cfg['total_col']}{daily_row}"].value)
@@ -2618,7 +2652,7 @@ class SalaryFamilyReader:
                                           dec(attendance_ws.cell(attendance_row, col(att_cfg["holiday_first_col"]) + day - 1).value)
                                           if salary_column == "AO" else
                                           dec(attendance_ws.cell(attendance_row, col(att_cfg["rest_first_col"]) + day - 1).value)
-                                          for day in range(1, 32)), Decimal(0))
+                                         for day in range(1, days_in_month + 1)), Decimal(0))
                     salary_total = dec(salary_ws[f"{salary_column}{row}"].value)
                     checks.append({"check_id": f"CEMO-TOTAL-{salary_column}-{row}", "kind": "salary_classification_total_to_dawam",
                                    "salary_value": json_value(salary_total), "dawam_value": json_value(expected_total),
@@ -2634,6 +2668,36 @@ class SalaryFamilyReader:
                                "salary_cell": cell_source(self.salary_sheet, row, "AP"),
                                "friday_cell": cell_source(self.sheets["friday"], friday_row, "AU"),
                                "passed": salary_friday == friday_value})
+                if self.map.get("verify_friday_rest_pay"):
+                    friday_observations = []
+                    for day in range(1, days_in_month + 1):
+                        calendar_day = date(period_year, period_month, day)
+                        if calendar_day.weekday() != 4:
+                            continue
+                        roster_value = dec(salary_ws.cell(segment["pattern_template_row"],
+                                                          col(cfg["pattern_day_first_col"]) + day - 1).value)
+                        actual_value = dec(salary_ws.cell(row, col(cfg["day_first_col"]) + day - 1).value)
+                        rest_value = dec(attendance_ws.cell(attendance_row,
+                                                            col(att_cfg["rest_first_col"]) + day - 1).value)
+                        if roster_value > 0 or actual_value > 0 or rest_value > 0:
+                            friday_observations.append({"date": calendar_day.isoformat(),
+                                "roster_hours": json_value(roster_value), "actual_hours": json_value(actual_value),
+                                "rest_day_hours": json_value(rest_value),
+                                "salary_grid_cell": cell_source(self.salary_sheet, row, col(cfg["day_first_col"]) + day - 1),
+                                "rest_class_cell": cell_source(self.sheets["attendance"], attendance_row,
+                                                               col(att_cfg["rest_first_col"]) + day - 1)})
+                    friday_rest_pay = dec(salary_ws[f"AY{row}"].value)
+                    friday_rest_hours = dec(salary_ws[f"AQ{row}"].value)
+                    checks.append({"check_id": f"CEMO-FRIDAY-REST-PAY-{row}",
+                                   "kind": "friday_roster_and_attendance_to_rest_pay",
+                                   "friday_ratio": json_value(friday_value),
+                                   "salary_rest_hours": json_value(friday_rest_hours),
+                                   "salary_rest_pay": json_value(friday_rest_pay),
+                                   "salary_rest_hours_cell": cell_source(self.salary_sheet, row, "AQ"),
+                                   "salary_rest_pay_cell": cell_source(self.salary_sheet, row, "AY"),
+                                   "friday_days": friday_observations,
+                                   "passed": friday_value == 0 and friday_rest_hours == 0 and friday_rest_pay == 0
+                                   and all(item["roster_hours"] not in (None, "0") for item in friday_observations)})
 
         daily_cfg = self.map["daily_source"]
         expected_source_rows = set(cfg["daily_source_row_by_salary_row"].values())
@@ -2668,12 +2732,37 @@ class SalaryFamilyReader:
                            if self.value_wb[self.sheets["sick"]][f"{self.map['sick']['name_col']}{row}"].value not in (None, "")]
         sick_nonzero_hours = [(row, self.value_wb[self.sheets["sick"]][f"{self.map['sick']['hours_col']}{row}"].value)
                               for row in sick_named_rows if dec(self.value_wb[self.sheets["sick"]][f"{self.map['sick']['hours_col']}{row}"].value) != 0]
-        checks.append({"check_id": "CEMO-SICK", "kind": "sick_sheet_to_salary_sick_pay", "named_sick_rows": sick_named_rows,
-                       "nonzero_sick_hours": sick_nonzero_hours,
-                       "salary_sick_hours": [{"alias": e["alias"], "salary_rows": [seg["salary_row"] for seg in e["source_rows"]],
-                                               "values": [seg["salary_columns"]["BF"]["value"] for seg in e["source_rows"]]} for e in employees],
-                       "passed": not sick_named_rows and not sick_nonzero_hours and all(dec(seg["salary_columns"]["BF"]["value"]) == 0
-                                                                                         for e in employees for seg in e["source_rows"])})
+        salary_sick_hours = [{"alias": e["alias"], "salary_rows": [seg["salary_row"] for seg in e["source_rows"]],
+                              "values": [seg["salary_columns"]["BF"]["value"] for seg in e["source_rows"]]} for e in employees]
+        if self.map.get("sick_cohort_scope_only"):
+            cohort_names = {norm_name(e["person_name"]["value"]): e["alias"] for e in employees}
+            cohort_rows = []
+            sick_mismatches = []
+            sick_ws = self.value_wb[self.sheets["sick"]]
+            for row in sick_named_rows:
+                key = norm_name(sick_ws[f"{self.map['sick']['name_col']}{row}"].value)
+                if key in cohort_names:
+                    cohort_rows.append(row)
+            for employee in employees:
+                key = norm_name(employee["person_name"]["value"])
+                sheet_hours = sum((dec(sick_ws[f"{self.map['sick']['hours_col']}{row}"].value)
+                                   for row in cohort_rows
+                                   if norm_name(sick_ws[f"{self.map['sick']['name_col']}{row}"].value) == key), Decimal(0))
+                salary_hours = sum((dec(segment["salary_columns"]["BF"]["value"])
+                                    for segment in employee["source_rows"]), Decimal(0))
+                if sheet_hours != salary_hours:
+                    sick_mismatches.append({"alias": employee["alias"], "sheet_hours": json_value(sheet_hours),
+                                            "salary_hours": json_value(salary_hours)})
+            checks.append({"check_id": "CEMO-SICK", "kind": "sick_sheet_to_salary_sick_pay",
+                           "named_sick_rows": sick_named_rows, "nonzero_sick_hours": sick_nonzero_hours,
+                           "cohort_named_rows": cohort_rows, "rows_outside_salary_cohort": len(sick_named_rows) - len(cohort_rows),
+                           "salary_sick_hours": salary_sick_hours, "cohort_mismatches": sick_mismatches,
+                           "passed": not sick_mismatches})
+        else:
+            checks.append({"check_id": "CEMO-SICK", "kind": "sick_sheet_to_salary_sick_pay", "named_sick_rows": sick_named_rows,
+                           "nonzero_sick_hours": sick_nonzero_hours, "salary_sick_hours": salary_sick_hours,
+                           "passed": not sick_named_rows and not sick_nonzero_hours and all(dec(seg["salary_columns"]["BF"]["value"]) == 0
+                                                                                             for e in employees for seg in e["source_rows"])})
 
         deduction_named_rows = [row for row in range(self.map["deductions"]["first_row"], self.map["deductions"]["last_row"] + 1)
                                 if self.value_wb[self.sheets["deductions"]][f"{self.map['deductions']['name_col']}{row}"].value not in (None, "")]
@@ -2731,6 +2820,9 @@ class SalaryFamilyReader:
         return checks
 
     def detect_cementra_other_source_inconsistencies(self, checks: list[dict[str, Any]]) -> None:
+        if self.map.get("source_inconsistency_profile") == "may2026":
+            self.detect_cementra_other_may_source_inconsistencies(checks)
+            return
         salary = self.sv
         groups = {group["alias"]: group["salary_rows"] for group in self.salary_map["employee_groups"]}
         records = [
@@ -2786,9 +2878,127 @@ class SalaryFamilyReader:
                 next_id += 1
         self.source_inconsistencies = records
 
+    def detect_cementra_other_may_source_inconsistencies(self, checks: list[dict[str, Any]]) -> None:
+        """Report May-specific conflicts while preserving the July reader output."""
+        records: list[dict[str, Any]] = []
+        next_id = 2
+
+        def add(kind: str, detail: str, evidence: Any, *, alias: str | None = None) -> None:
+            nonlocal next_id
+            item = {"id": f"SI-{next_id:03d}", "class": "source_inconsistency",
+                    "kind": kind, "detail": detail, "evidence": evidence}
+            if alias:
+                item["alias"] = alias
+            records.append(item)
+            next_id += 1
+
+        by_id = {check["check_id"]: check for check in checks}
+        daily_sheet = self.sheets["daily_source"]
+        ghosts = by_id["CEMO-DAILY-SOURCE-GHOSTS"]["ghost_rows_without_salary"]
+        if ghosts:
+            add("daily_source_ghost_rows_without_salary_person",
+                f"{daily_sheet} has {len(ghosts)} named rows outside the SALARY population; preserve them as ghosts and do not assign them to payroll people.",
+                ghosts)
+
+        name_check = by_id["CEMO-DAILY-SOURCE-NAMES"]
+        if name_check["mismatches"]:
+            add("salary_name_differs_from_daily_source_name",
+                f"Mapped SALARY and {daily_sheet} names differ after trimming the «1» contract suffix; row mapping is retained for review.",
+                name_check["mismatches"])
+
+        allowance_exceptions = []
+        cfg, att_cfg = self.salary_map, self.map["attendance"]
+        attendance_ws = self.value_wb[self.sheets["attendance"]]
+        for group in cfg["employee_groups"]:
+            for row in group["salary_rows"]:
+                attendance_row = row + cfg["attendance_row_offset"]
+                pattern_row = next(r for r in range(cfg["pattern_first_row"], cfg["pattern_last_row"] + 1)
+                                   if self.sv[f"{cfg['pattern_code_col_in_template']}{r}"].value == self.sv[f"{cfg['pattern_col']}{row}"].value)
+                worked_days = sum(1 for day in range(1, calendar.monthrange(*map(int, self.map["period"].split("-")))[1] + 1)
+                                  if dec(attendance_ws.cell(attendance_row, col(att_cfg["basic_first_col"]) + day - 1).value) > 0)
+                pattern_first, pattern_last = col(cfg["pattern_day_first_col"]), col(cfg["pattern_day_last_col"])
+                pattern_days = sum(1 for c in range(pattern_first, pattern_last + 1)
+                                   if dec(self.sv.cell(pattern_row, c).value) > 0)
+                allowance = dec(self.sv[f"{cfg['allowance_col']}{row}"].value)
+                expected = allowance * Decimal(worked_days) / Decimal(pattern_days) if pattern_days else Decimal(0)
+                actual = dec(self.sv[f"BA{row}"].value)
+                if abs(actual - expected) > TOLERANCE:
+                    formula = self.sf[f"BA{row}"].value
+                    allowance_exceptions.append({
+                        "alias": group["alias"], "salary_row": row,
+                        "formula": formula if isinstance(formula, str) and formula.startswith("=") else None,
+                        "cached_amount": json_value(actual), "rule_amount": json_value(expected),
+                        "positive_basic_days": worked_days, "pattern_days": pattern_days,
+                        "allowance_input": json_value(allowance),
+                        "allowance_source": cell_source(self.salary_sheet, row, cfg["allowance_col"]),
+                        "salary_amount_source": cell_source(self.salary_sheet, row, "BA"),
+                    })
+        if allowance_exceptions:
+            add("allowance_amount_differs_from_31_day_positive_basic_proration",
+                "SALARY BA differs from D × positive-basic dates ÷ KK's 31 days; retain the cached amount as workbook truth and use the written-rule candidate only pending owner ruling.",
+                allowance_exceptions)
+
+        metadata_diffs = [check for check in checks
+                          if check.get("check_id", "").startswith("CEMO-SOURCE-METADATA-")
+                          and check.get("passed") is False]
+        if metadata_diffs:
+            add("daily_source_summary_differs_from_salary_inputs",
+                f"{daily_sheet} summary rate and/or allowance fields disagree with mapped SALARY inputs; daily hours are audited separately.",
+                metadata_diffs)
+
+        advance_check = by_id["CEMO-ADVANCES"]
+        advance_key_diffs = [entry for entry in advance_check.get("salary_matched_ledger_rows", [])
+                             if str(entry.get("employee_number", "")).strip() not in
+                             {str(self.sv[f"{cfg['employee_number_col']}{row}"].value).strip()
+                              for row in entry.get("salary_rows", [])}]
+        if advance_key_diffs:
+            add("advance_ledger_number_differs_from_salary_number",
+                "The name-mapped سلف row uses a distinct employee number from SALARY; it is source evidence, not proof of a period repayment.",
+                advance_key_diffs)
+
+        ss_check = by_id["CEMO-SS-THRESHOLD"]
+        if not ss_check["passed"]:
+            add("manual_ss_list_differs_from_daily_16_day_default",
+                "Manual SALARY BK entries do not match the 16-attended-date default exactly; confirm enrolment and registered wage per person.",
+                {"eligible_without_BK": ss_check["eligible_without_BK"],
+                 "charged_below_16_dates": ss_check["charged_below_16_dates"]})
+
+        # Row overlap is checked directly from SALARY F:AJ; the corpus unit's
+        # dated-rate interpretation is incompatible with simultaneous hours.
+        for group in cfg["employee_groups"]:
+            decision = self.map.get("twin_row_decisions_by_alias", {}).get(group["alias"])
+            if not decision:
+                continue
+            overlap_days = []
+            first_col = col(cfg["day_first_col"])
+            days_in_month = calendar.monthrange(*map(int, self.map["period"].split("-")))[1]
+            for day in range(1, days_in_month + 1):
+                if all(dec(self.sv.cell(row, first_col + day - 1).value) > 0 for row in decision["salary_rows"]):
+                    overlap_days.append(day)
+            add("corpus_twin_rate_change_interpretation_conflicts_with_overlapping_contract_rows",
+                "The hand-reviewed corpus describes a dated rate change, but May SALARY rows carry simultaneous positive hours under distinct job titles; classify them as concurrent contracts under PROMPT lesson 21.",
+                {"alias": group["alias"], "corpus_reading": decision["corpus_reading"],
+                 "selected_reading": decision["selected"], "salary_rows": decision["salary_rows"],
+                 "overlap_days": overlap_days,
+                 "source_cells": decision["source_cells"]}, alias=group["alias"])
+
+        for formula_check in self.formula_checks:
+            if not formula_check["passed"]:
+                add("salary_formula_cached_value_mismatch",
+                    "Recomputed formula value differs from the workbook's cached result.", formula_check)
+
+        covered = {"CEMO-DAILY-SOURCE-GHOSTS", "CEMO-DAILY-SOURCE-NAMES", "CEMO-SS-THRESHOLD"} | {
+            check["check_id"] for check in metadata_diffs
+        }
+        for check in checks:
+            if check.get("passed") is False and check.get("check_id") not in covered:
+                add("cross_sheet_check_failed", "A cross-sheet check does not reconcile; inspect cell-level evidence.", check)
+        self.source_inconsistencies = records
+
     def cementra_other_reconciliation(self, employees: list[dict[str, Any]]) -> dict[str, Any]:
         daily_cfg = self.map["daily_source"]
         daily_ws = self.value_wb[self.sheets["daily_source"]]
+        sick_ws = self.value_wb[self.sheets["sick"]]
         salary_rows = set(range(self.salary_map["first_row"], self.salary_map["last_row"] + 1))
         mapped_daily = set(self.salary_map["daily_source_row_by_salary_row"].values())
         ghosts = [{"row": row, "employee_number": json_value(daily_ws[f"{daily_cfg['employee_number_col']}{row}"].value),
@@ -2796,6 +3006,13 @@ class SalaryFamilyReader:
                    "hours": json_value(daily_ws[f"{daily_cfg['total_col']}{row}"].value)}
                   for row in range(daily_cfg["first_row"], daily_cfg["last_row"] + 1)
                   if daily_ws[f"{daily_cfg['name_col']}{row}"].value and row not in mapped_daily]
+        sick_named_rows = [row for row in range(self.map["sick"]["first_row"], self.map["sick"]["last_row"] + 1)
+                           if sick_ws[f"{self.map['sick']['name_col']}{row}"].value not in (None, "")]
+        sick_cohort_rows = []
+        if self.map.get("sick_cohort_scope_only"):
+            cohort_names = {norm_name(employee["person_name"]["value"]) for employee in employees}
+            sick_cohort_rows = [row for row in sick_named_rows
+                                if norm_name(sick_ws[f"{self.map['sick']['name_col']}{row}"].value) in cohort_names]
         return {
             "SALARY": {"rows": len(salary_rows), "people": len(employees), "aliases": [employee["alias"] for employee in employees],
                        "person_to_rows": {employee["alias"]: employee["salary_rows"] for employee in employees},
@@ -2804,7 +3021,11 @@ class SalaryFamilyReader:
                                          "matches_salary_rows": len(salary_rows), "row_rule": "SALARY row − 26"},
             self.sheets["friday"]: {"rows": self.map["friday"]["last_row"] - self.map["friday"]["first_row"] + 1,
                                     "matches_salary_rows": len(salary_rows), "row_rule": "SALARY row − 1"},
-            self.sheets["sick"]: {"named_rows": 0, "nonzero_hours": 0},
+            self.sheets["sick"]: ({"named_rows": len(sick_named_rows),
+                                   "nonzero_hours": sum(1 for row in sick_named_rows
+                                                        if dec(sick_ws[f"{self.map['sick']['hours_col']}{row}"].value) != 0),
+                                   "cohort_named_rows": len(sick_cohort_rows)}
+                                  if self.map.get("sick_cohort_scope_only") else {"named_rows": 0, "nonzero_hours": 0}),
             self.sheets["deductions"]: {"named_rows": 0, "nonzero_amounts": 0},
             self.sheets["advances"]: {"numbered_rows": sum(1 for row in range(self.map["advances"]["first_row"], self.map["advances"]["last_row"] + 1)
                                                                if self.value_wb[self.sheets["advances"]][f"{self.map['advances']['employee_number_col']}{row}"].value not in (None, "")),
@@ -3060,14 +3281,18 @@ def main() -> int:
     passed_cross = checks_payload["cross_sheet_check_count"] - checks_payload["cross_sheet_mismatch_count"]
     if workbook_map.get("reader_profile") == "cementra_other":
         reconciliation = result["reconciliation"]
+        daily_sheet = workbook_map["sheets"]["daily_source"]
+        sick_info = reconciliation["Sick"]
+        sick_summary = (f"Sick={sick_info['named_rows']} named rows ({sick_info['cohort_named_rows']} in SALARY cohort)"
+                        if "cohort_named_rows" in sick_info else f"Sick={sick_info['named_rows']} named rows")
         employee_count_summary = (
             f"- Reconciliation: SALARY={reconciliation['SALARY']['rows']} rows → {reconciliation['SALARY']['people']} persons; "
             f"{reconciliation['SALARY']['twins_merged']} extra rows grouped; "
             f"الدوام={reconciliation['الدوام']['rows']} rows; Friday={reconciliation['Friday']['rows']} rows; "
-            f"7_2026={reconciliation['7_2026']['named_rows']} named rows, "
-            f"{reconciliation['7_2026']['ghost_count']} ghosts / {reconciliation['7_2026']['ghost_total_hours']} hours; "
+            f"{daily_sheet}={reconciliation[daily_sheet]['named_rows']} named rows, "
+            f"{reconciliation[daily_sheet]['ghost_count']} ghosts / {reconciliation[daily_sheet]['ghost_total_hours']} hours; "
             f"سلف={reconciliation['سلف']['numbered_rows']} numbered ledger rows; "
-            f"Sick={reconciliation['Sick']['named_rows']} named rows; خصومات={reconciliation['خصومات']['named_rows']} named rows."
+            f"{sick_summary}; خصومات={reconciliation['خصومات']['named_rows']} named rows."
         )
     elif workbook_map.get("reader_profile") == "cementra_main":
         reconciliation = result["reconciliation"]
@@ -3183,7 +3408,10 @@ def main() -> int:
                 elif kind:
                     description = kind
                 subject = item.get("check_id") or subject
-            lines.append(f"- `{item['id']}` `{item['kind']}` — {subject}; {description}.")
+            ending = "" if (workbook_map.get("reader_profile") == "cementra_other"
+                            and workbook_map.get("period") == "2026-05"
+                            and description.endswith(".")) else "."
+            lines.append(f"- `{item['id']}` `{item['kind']}` — {subject}; {description}{ending}")
     else:
         lines.append("- None detected.")
     lines.extend(["", f"Full cell-level evidence: [`self-check.json`](self-check.json).", ""])

@@ -1,0 +1,1 @@
+[{"kind" : "department", "ref" : "01M4WRDF2K1WKA6XSVK5Z233SS", "validFrom" : "2026-05-01"}, {"kind" : "legal_entity", "ref" : "00000000000000000000000000", "validFrom" : "2026-05-01"}, {"kind" : "site", "ref" : "01M4WRDE448F0T8XNJXN1KWX7R", "validFrom" : "2026-05-01"}]
