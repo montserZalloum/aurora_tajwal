@@ -1,0 +1,962 @@
+{
+  "schema_version": 1,
+  "reader_profile": "golden",
+  "client": "golden",
+  "client_name": "شركة المثلث الذهبي",
+  "legal_name": null,
+  "period": "2026-05",
+  "timezone": "Asia/Amman",
+  "source_workbook": "docs/files-sent-from-them/Golden Salry_5_2026.xlsx",
+  "sheets": {
+    "salary": "SALARY",
+    "attendance": "الدوام",
+    "friday": "Friday",
+    "annual": "Annual",
+    "sick": "SICK",
+    "advances": "سلف",
+    "deductions": "الخصمات"
+  },
+  "salary": {
+    "header_row": 26,
+    "first_row": 27,
+    "last_row": 40,
+    "employee_number_col": "A",
+    "name_col": "B",
+    "rate_col": "C",
+    "allowance_col": "D",
+    "pattern_code_col": "E",
+    "day_first_col": "F",
+    "day_last_col": "AJ",
+    "pattern_first_row": 4,
+    "pattern_last_row": 25,
+    "pattern_code_col_in_template": "E",
+    "pattern_day_first_col": "F",
+    "pattern_day_last_col": "AJ",
+    "attendance_row_offset": -25,
+    "department_col": "AS",
+    "job_title_col": "AT",
+    "attendance_type_col": "AU",
+    "payment_channel_col": "BU",
+    "alias_prefix": "D",
+    "money_columns": [
+      "C",
+      "D",
+      "AV",
+      "AW",
+      "AX",
+      "AY",
+      "AZ",
+      "BA",
+      "BB",
+      "BC",
+      "BD",
+      "BE",
+      "BF",
+      "BG",
+      "BH",
+      "BI",
+      "BJ",
+      "BK",
+      "BL",
+      "BM",
+      "BN",
+      "BO",
+      "BP",
+      "BQ",
+      "CA",
+      "CB",
+      "BU"
+    ],
+    "money_input_columns": [
+      "C",
+      "D",
+      "BB",
+      "BD",
+      "BJ",
+      "BK",
+      "BL",
+      "BM",
+      "BE",
+      "BG",
+      "CA",
+      "CB"
+    ],
+    "formula_columns": {
+      "AK": {
+        "kind": "sum_range",
+        "first_col": "F",
+        "last_col": "AJ"
+      },
+      "AL": {
+        "kind": "pattern_hours",
+        "pattern_col": "E",
+        "ignore_non_numeric": true
+      },
+      "AM": {
+        "kind": "sheet_reference"
+      },
+      "AN": {
+        "kind": "sheet_reference"
+      },
+      "AO": {
+        "kind": "sheet_reference"
+      },
+      "AP": {
+        "kind": "sheet_reference"
+      },
+      "AQ": {
+        "kind": "sheet_reference"
+      },
+      "AR": {
+        "kind": "equality"
+      },
+      "AV": {
+        "kind": "pay_by_type",
+        "type_col": "AU",
+        "by_type": {
+          "شهري": {
+            "kind": "ratio_components",
+            "hours_cols": [
+              "AM",
+              "AP"
+            ],
+            "salary_col": "C",
+            "days_cell": "$A$3",
+            "day_hours": "8"
+          },
+          "شفتات": {
+            "kind": "ratio_components",
+            "hours_col": "AM",
+            "salary_col": "C",
+            "denominator_col": "AL"
+          },
+          "يوميات": {
+            "kind": "ratio_components",
+            "hours_col": "AM",
+            "salary_col": "C",
+            "days_cell": "$C$5",
+            "day_hours": "1",
+            "divisor": "12"
+          }
+        },
+        "default": {
+          "kind": "ratio_components",
+          "hours_col": "AM",
+          "salary_col": "C",
+          "denominator_col": "AL"
+        }
+      },
+      "AW": {
+        "kind": "pay_by_type",
+        "type_col": "AU",
+        "by_type": {
+          "شهري": {
+            "kind": "ratio_components",
+            "hours_col": "AN",
+            "salary_col": "C",
+            "days_cell": "$A$3",
+            "day_hours": "8",
+            "multiplier": "1.25"
+          },
+          "شفتات": {
+            "kind": "ratio_components",
+            "hours_col": "AN",
+            "salary_col": "C",
+            "days_cell": "$A$3",
+            "day_hours": "8",
+            "multiplier": "1.25"
+          },
+          "يوميات": {
+            "kind": "flat_hours_rate",
+            "hours_col": "AN",
+            "rate_per_hour": "1.461693548387096774193548387"
+          }
+        },
+        "default": {
+          "kind": "flat_hours_rate",
+          "hours_col": "AN",
+          "rate_per_hour": "1.461693548387096774193548387"
+        }
+      },
+      "AX": {
+        "kind": "pay_by_type",
+        "type_col": "AU",
+        "by_type": {
+          "شهري": {
+            "kind": "ratio_components",
+            "hours_col": "AO",
+            "salary_col": "C",
+            "days_cell": "$A$3",
+            "day_hours": "8",
+            "multiplier": "1.25"
+          },
+          "شفتات": {
+            "kind": "ratio_components",
+            "hours_col": "AO",
+            "salary_col": "C",
+            "days_cell": "$A$3",
+            "day_hours": "8",
+            "multiplier": "1.25"
+          },
+          "يوميات": {
+            "kind": "flat_hours_rate",
+            "hours_col": "AO",
+            "rate_per_hour": "1.754032258064516129032258065"
+          }
+        },
+        "default": {
+          "kind": "flat_hours_rate",
+          "hours_col": "AO",
+          "rate_per_hour": "1.754032258064516129032258065"
+        }
+      },
+      "AY": {
+        "kind": "pay_by_type",
+        "type_col": "AU",
+        "by_type": {
+          "شهري": {
+            "kind": "ratio_components",
+            "hours_col": "AQ",
+            "salary_col": "C",
+            "days_cell": "$A$3",
+            "day_hours": "8",
+            "multiplier": "1.5"
+          },
+          "شفتات": {
+            "kind": "ratio_components",
+            "hours_col": "AQ",
+            "salary_col": "C",
+            "days_cell": "$A$3",
+            "day_hours": "8",
+            "multiplier": "1.25"
+          },
+          "يوميات": {
+            "kind": "flat_hours_rate",
+            "hours_col": "AQ",
+            "rate_per_hour": "1"
+          }
+        },
+        "default": {
+          "kind": "flat_hours_rate",
+          "hours_col": "AQ",
+          "rate_per_hour": "1"
+        }
+      },
+      "AZ": {
+        "kind": "sum_columns",
+        "columns": [
+          "AW",
+          "AY",
+          "AX"
+        ]
+      },
+      "BA": {
+        "kind": "allowance_proration",
+        "attendance_row_offset": -25,
+        "positive_count_first_col": "AK",
+        "positive_count_last_col": "BO",
+        "pattern_col": "E",
+        "pattern_code_col_in_template": "E",
+        "pattern_day_first_col": "F",
+        "pattern_day_last_col": "AJ",
+        "allowance_col": "D",
+        "ignore_non_numeric_pattern_days": true
+      },
+      "BC": {
+        "kind": "sum_columns",
+        "columns": [
+          "BA",
+          "BB"
+        ]
+      },
+      "BE": {
+        "kind": "sheet_reference"
+      },
+      "BF": {
+        "kind": "ratio_components",
+        "hours_col": "BE",
+        "salary_col": "C",
+        "days_cell": "$A$3",
+        "day_hours": "8"
+      },
+      "BG": {
+        "kind": "sheet_reference"
+      },
+      "BH": {
+        "kind": "ratio_components",
+        "hours_col": "BG",
+        "salary_col": "C",
+        "days_cell": "$A$3",
+        "day_hours": "8"
+      },
+      "BI": {
+        "kind": "sum_columns",
+        "columns": [
+          "AV",
+          "AZ",
+          "BC",
+          "BD",
+          "BF",
+          "BH"
+        ]
+      },
+      "BJ": {
+        "kind": "threshold_percent",
+        "count_first_col": "F",
+        "count_last_col": "AI",
+        "base_col": "C",
+        "rate": "0.075"
+      },
+      "BM": {
+        "kind": "sheet_reference"
+      },
+      "BN": {
+        "kind": "sum_columns",
+        "columns": [
+          "BL",
+          "BK",
+          "BJ",
+          "BM"
+        ]
+      },
+      "BO": {
+        "kind": "subtract",
+        "left_col": "BI",
+        "right_col": "BN"
+      },
+      "BQ": {
+        "kind": "column_reference"
+      },
+      "BV": {
+        "kind": "column_reference"
+      },
+      "BY": {
+        "kind": "column_reference"
+      },
+      "BZ": {
+        "kind": "count_range",
+        "first_col": "F",
+        "last_col": "AJ"
+      },
+      "CA": {
+        "kind": "multiply",
+        "left_col": "BI",
+        "factor": "0.6444444444444444444444444444"
+      },
+      "CB": {
+        "kind": "subtract",
+        "left_col": "BI",
+        "right_col": "CA"
+      }
+    }
+  },
+  "attendance": {
+    "first_employee_row": 2,
+    "last_employee_row": 15,
+    "name_col": "B",
+    "pattern_code_col": "C",
+    "day_first_col": "D",
+    "day_last_col": "AH",
+    "hours_total_col": "AI",
+    "daily_classification_columns": {
+      "basic": "AK",
+      "overtime": "BR",
+      "rest_day": "CY",
+      "public_holiday": "EF"
+    },
+    "classification_total_columns": {
+      "basic": "BP",
+      "overtime": "CW",
+      "rest_day": "ED",
+      "public_holiday": "FK"
+    }
+  },
+  "golden": {
+    "friday": {
+      "first_row": 26,
+      "last_row": 39,
+      "name_col": "B",
+      "salary_row_offset": -1,
+      "day_first_col": "F",
+      "slots_first_col": "AN",
+      "slots_total_col": "AT",
+      "weekly_ratio_total_col": "AU",
+      "eid_lump_col": "AV",
+      "attendance_type_col": "AW",
+      "first_column": "B",
+      "last_column": "AW",
+      "column_meanings": {
+        "A": "employee serial",
+        "B": "person name",
+        "C": "attendance code",
+        "D": "workday count",
+        "E": "attendance type",
+        "F:AJ": "copied day-by-day hours (May 1–31)",
+        "AN": "F1 slot",
+        "AO": "F2 slot",
+        "AP": "F3 slot",
+        "AQ": "F4 slot",
+        "AR": "F5 slot",
+        "AS": "F6 slot",
+        "AT": "sum of F1–F6",
+        "AU": "sum of F1–F6 plus Eid allowance hours; SALARY AP source",
+        "AV": "manual Eid allowance hours",
+        "AW": "attendance type"
+      }
+    },
+    "annual": {
+      "first_row": 4,
+      "last_row": 17,
+      "name_col": "B",
+      "salary_row_offset": -23,
+      "day_first_col": "C",
+      "summary_columns": [
+        "AH",
+        "AI",
+        "AJ",
+        "AK",
+        "AL"
+      ]
+    },
+    "sick": {
+      "first_row": 4,
+      "last_row": 17,
+      "name_col": "B",
+      "salary_row_offset": -23,
+      "day_first_col": "C",
+      "summary_columns": [
+        "AH",
+        "AI",
+        "AJ",
+        "AK",
+        "AL"
+      ]
+    },
+    "deductions": {
+      "first_row": 3,
+      "last_row": 16,
+      "name_col": "B",
+      "salary_row_offset": -24,
+      "day_first_col": "C",
+      "summary_columns": [
+        "AH",
+        "AI",
+        "AJ",
+        "AK",
+        "AL"
+      ]
+    },
+    "advances": {
+      "first_row": 2,
+      "last_row": 236,
+      "name_col": "B",
+      "number_col": "A",
+      "amount_col": "C",
+      "balance_col": "D"
+    }
+  },
+  "source_inconsistency_ledger": [
+    {
+      "kind": "deleted_formula_cell",
+      "alias": "D02",
+      "salary_cell": "AN28",
+      "counterfactual_rule_value": "65.5",
+      "detail": "Column formula was deleted; source cell is blank and its cached formula result cannot be replayed from the workbook.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; tools/corpus/units/05-golden.py DELETED_CELLS"
+    },
+    {
+      "kind": "deleted_formula_cell",
+      "alias": "D03",
+      "salary_cell": "AN29",
+      "counterfactual_rule_value": "77.5",
+      "detail": "Column formula was deleted; source cell is blank and its cached formula result cannot be replayed from the workbook.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; tools/corpus/units/05-golden.py DELETED_CELLS"
+    },
+    {
+      "kind": "deleted_formula_cell",
+      "alias": "D04",
+      "salary_cell": "AN30",
+      "counterfactual_rule_value": "0",
+      "detail": "Column formula was deleted; source cell is blank and its cached formula result cannot be replayed from the workbook.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; tools/corpus/units/05-golden.py DELETED_CELLS"
+    },
+    {
+      "kind": "deleted_formula_cell",
+      "alias": "D05",
+      "salary_cell": "AN31",
+      "counterfactual_rule_value": "0",
+      "detail": "Column formula was deleted; source cell is blank and its cached formula result cannot be replayed from the workbook.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; tools/corpus/units/05-golden.py DELETED_CELLS"
+    },
+    {
+      "kind": "deleted_formula_cell",
+      "alias": "D02",
+      "salary_cell": "AO28",
+      "counterfactual_rule_value": "0",
+      "detail": "Column formula was deleted; source cell is blank and its cached formula result cannot be replayed from the workbook.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; tools/corpus/units/05-golden.py DELETED_CELLS"
+    },
+    {
+      "kind": "deleted_formula_cell",
+      "alias": "D03",
+      "salary_cell": "AO29",
+      "counterfactual_rule_value": "0",
+      "detail": "Column formula was deleted; source cell is blank and its cached formula result cannot be replayed from the workbook.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; tools/corpus/units/05-golden.py DELETED_CELLS"
+    },
+    {
+      "kind": "deleted_formula_cell",
+      "alias": "D04",
+      "salary_cell": "AO30",
+      "counterfactual_rule_value": "0",
+      "detail": "Column formula was deleted; source cell is blank and its cached formula result cannot be replayed from the workbook.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; tools/corpus/units/05-golden.py DELETED_CELLS"
+    },
+    {
+      "kind": "deleted_formula_cell",
+      "alias": "D05",
+      "salary_cell": "AO31",
+      "counterfactual_rule_value": "0",
+      "detail": "Column formula was deleted; source cell is blank and its cached formula result cannot be replayed from the workbook.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; tools/corpus/units/05-golden.py DELETED_CELLS"
+    },
+    {
+      "kind": "deleted_formula_cell",
+      "alias": "D02",
+      "salary_cell": "AR28",
+      "counterfactual_rule_value": "True",
+      "detail": "Column formula was deleted; source cell is blank and its cached formula result cannot be replayed from the workbook.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; tools/corpus/units/05-golden.py DELETED_CELLS"
+    },
+    {
+      "kind": "deleted_formula_cell",
+      "alias": "D03",
+      "salary_cell": "AR29",
+      "counterfactual_rule_value": "True",
+      "detail": "Column formula was deleted; source cell is blank and its cached formula result cannot be replayed from the workbook.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; tools/corpus/units/05-golden.py DELETED_CELLS"
+    },
+    {
+      "kind": "deleted_formula_cell",
+      "alias": "D04",
+      "salary_cell": "AR30",
+      "counterfactual_rule_value": "True",
+      "detail": "Column formula was deleted; source cell is blank and its cached formula result cannot be replayed from the workbook.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; tools/corpus/units/05-golden.py DELETED_CELLS"
+    },
+    {
+      "kind": "deleted_formula_cell",
+      "alias": "D05",
+      "salary_cell": "AR31",
+      "counterfactual_rule_value": "True",
+      "detail": "Column formula was deleted; source cell is blank and its cached formula result cannot be replayed from the workbook.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; tools/corpus/units/05-golden.py DELETED_CELLS"
+    },
+    {
+      "kind": "deleted_formula_cell",
+      "alias": "D02",
+      "salary_cell": "AW28",
+      "counterfactual_rule_value": "277.32",
+      "detail": "Column formula was deleted; source cell is blank and its cached formula result cannot be replayed from the workbook.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; tools/corpus/units/05-golden.py DELETED_CELLS"
+    },
+    {
+      "kind": "deleted_formula_cell",
+      "alias": "D03",
+      "salary_cell": "AW29",
+      "counterfactual_rule_value": "375",
+      "detail": "Column formula was deleted; source cell is blank and its cached formula result cannot be replayed from the workbook.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; tools/corpus/units/05-golden.py DELETED_CELLS"
+    },
+    {
+      "kind": "deleted_formula_cell",
+      "alias": "D02",
+      "salary_cell": "AX28",
+      "counterfactual_rule_value": "0",
+      "detail": "Column formula was deleted; source cell is blank and its cached formula result cannot be replayed from the workbook.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; tools/corpus/units/05-golden.py DELETED_CELLS"
+    },
+    {
+      "kind": "deleted_formula_cell",
+      "alias": "D03",
+      "salary_cell": "AX29",
+      "counterfactual_rule_value": "0",
+      "detail": "Column formula was deleted; source cell is blank and its cached formula result cannot be replayed from the workbook.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; tools/corpus/units/05-golden.py DELETED_CELLS"
+    },
+    {
+      "kind": "deleted_formula_cell",
+      "alias": "D02",
+      "salary_cell": "AY28",
+      "counterfactual_rule_value": "134.64",
+      "detail": "Column formula was deleted; source cell is blank and its cached formula result cannot be replayed from the workbook.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; tools/corpus/units/05-golden.py DELETED_CELLS"
+    },
+    {
+      "kind": "deleted_formula_cell",
+      "alias": "D03",
+      "salary_cell": "AY29",
+      "counterfactual_rule_value": "0",
+      "detail": "Column formula was deleted; source cell is blank and its cached formula result cannot be replayed from the workbook.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; tools/corpus/units/05-golden.py DELETED_CELLS"
+    },
+    {
+      "kind": "deleted_formula_cell",
+      "alias": "D11",
+      "salary_cell": "BJ37",
+      "counterfactual_rule_value": "0",
+      "detail": "Employee social-security formula was deleted; the source cell is blank.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; tools/corpus/units/05-golden.py DELETED_CELLS"
+    },
+    {
+      "kind": "deleted_formula_cell",
+      "alias": "D12",
+      "salary_cell": "BJ38",
+      "counterfactual_rule_value": "0",
+      "detail": "Employee social-security formula was deleted; the source cell is blank.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; tools/corpus/units/05-golden.py DELETED_CELLS"
+    },
+    {
+      "kind": "deleted_formula_cell",
+      "alias": "D13",
+      "salary_cell": "BJ39",
+      "counterfactual_rule_value": "0",
+      "detail": "Employee social-security formula was deleted; the source cell is blank.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; tools/corpus/units/05-golden.py DELETED_CELLS"
+    },
+    {
+      "kind": "deleted_formula_cell",
+      "alias": "D14",
+      "salary_cell": "BJ40",
+      "counterfactual_rule_value": "0",
+      "detail": "Employee social-security formula was deleted; the source cell is blank.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; tools/corpus/units/05-golden.py DELETED_CELLS"
+    },
+    {
+      "kind": "manual_value_without_formula",
+      "alias": "D14",
+      "salary_cell": "BI40",
+      "manual_value": "274.78",
+      "detail": "Manual gross on a zero-hours row; no formula remains; PD-430 treats it as a reasoned manual difference override.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; docs/phases/DECISIONS.md PD-430"
+    },
+    {
+      "kind": "manual_value_without_formula",
+      "alias": "D04",
+      "salary_cell": "BM30",
+      "manual_value": "96.98",
+      "detail": "Manual deduction with an empty الخصمات row; no formula remains; PD-430 treats it as a reasoned manual deduction override.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; docs/phases/DECISIONS.md PD-430"
+    },
+    {
+      "kind": "person_scope_ss_threshold",
+      "alias": "D03",
+      "salary_cell": "BJ29",
+      "threshold": 12,
+      "detail": "Person-specific live formula threshold; the workbook uses 16 for most rows, with this explicit exception.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; SALARY formula"
+    },
+    {
+      "kind": "person_scope_ss_threshold",
+      "alias": "D04",
+      "salary_cell": "BJ30",
+      "threshold": 8,
+      "detail": "Person-specific live formula threshold; the workbook uses 16 for most rows, with this explicit exception.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; SALARY formula"
+    },
+    {
+      "kind": "person_scope_ss_threshold",
+      "alias": "D05",
+      "salary_cell": "BJ31",
+      "threshold": 8,
+      "detail": "Person-specific live formula threshold; the workbook uses 16 for most rows, with this explicit exception.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; SALARY formula"
+    },
+    {
+      "kind": "person_scope_ss_threshold",
+      "alias": "D10",
+      "salary_cell": "BJ36",
+      "threshold": 8,
+      "detail": "Person-specific live formula threshold; the workbook uses 16 for most rows, with this explicit exception.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §9; SALARY formula"
+    },
+    {
+      "kind": "friday_ratio_template_and_double_dip",
+      "detail": "Audit §9 reports 14 mismatched Friday slots in monthly rows (+93.51 JOD); eight 48-hour Eid blocks include May 29 while F5 pays eight more hours. Aggregate details and source cells are cross-linked in cases.md.",
+      "class": "source_inconsistency",
+      "source": "verification-scripts/05/golden/تحقق برمجي.md §§9–10; docs/requirements.md FR-FRI-8"
+    }
+  ],
+  "self_check_summary": "Every existing SALARY formula in rows 27–40 is independently recomputed against the cached value. Cross-sheet checks cover salary/attendance day grids and class partition, pattern-to-required hours, Annual/SICK dates and totals, advances, deductions, Friday columns and the 14-person row/name reconciliation. The exception ledger carries 22 deleted formulas, two manual-over-formula cells, four person-specific SS thresholds, and the Friday ratio/double-dip review.",
+  "rules": [
+    {
+      "rule_id": "WB-01",
+      "rule": "D01–D14 follow SALARY rows 27–40 in row order. SALARY A is the visible serial, B the real name, AS is labelled department but contains the client name, AT contains job titles, AU is attendance type, and E is the schedule code.",
+      "source": [
+        "SALARY!A27:B40",
+        "SALARY!AS27:AU40",
+        "SALARY!E27:E40"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-02",
+      "rule": "Pattern templates are SALARY rows 4–25; day 1–31 is F:AJ. SALARY required-hours AL is the sum of numeric template hours and the main actual-hours total AK is SUM(F:AJ).",
+      "source": [
+        "SALARY!E4:AJ25",
+        "SALARY!AL27:AL40",
+        "SALARY!AK27:AK40"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-03",
+      "rule": "Salary employee row maps to attendance row by SALARY row − 25. Salary actual grid F:AJ maps to الدوام D:AH; daily classes are basic AK:BO, OT BR:CX, rest CY:EC, PH EF:FJ; salary AM/AN/AO/AQ hold the class totals.",
+      "source": [
+        "SALARY!F27:AJ40",
+        "الدوام!D2:AH15",
+        "الدوام!AK2:FJ15",
+        "SALARY!AM27:AQ40"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-04",
+      "rule": "Friday rows 26–39 map to SALARY rows 27–40. Friday!AN:AS are F1–F6 slots, AT their total, AU total weekly/rest plus Eid hours, AV the manual Eid-hours block, and AW the attendance type; SALARY AP links to Friday AU.",
+      "source": [
+        "Friday!B2:AW39",
+        "SALARY!AP27:AP40"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-05",
+      "rule": "Annual and SICK rows 4–17 map to SALARY rows 27–40 and contain day-specific hours in C:AG. AK is each leave total. SALARY BG/BH are annual hours/pay; BE/BF are sick hours/pay.",
+      "source": [
+        "Annual!B4:AL17",
+        "SICK!B4:AL17",
+        "SALARY!BE27:BH40"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-06",
+      "rule": "سلف has headers only and no employee ledger row. الخصمات rows 3–16 align to SALARY rows 27–40; salary BM links to الخصمات AK except BM30 is manually overridden.",
+      "source": [
+        "سلف!A1:E236",
+        "الخصمات!A3:AL16",
+        "SALARY!BK27:BM40"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-07",
+      "rule": "Workbook monthly Basic AV = salary ÷ 248 × (basic-class hours + Friday!AU). Shift Basic = basic-class hours × salary ÷ required hours. Daily Basic = (basic hours ÷ 12) × (salary ÷ 27). Workbook OT and premium formulas are mapped individually and recomputed from their source inputs.",
+      "source": [
+        "SALARY!A3:C5",
+        "SALARY!AM27:AZ40",
+        "tools/corpus/units/05-golden.py"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WB-08",
+      "rule": "Workbook daily-wage overtime is hours × 290 ÷ 248 × 1.25; daily rest-day work is flat 1 JOD/hour. Shift and monthly premium formulas use C ÷ 248; shift premiums therefore differ from the written rule decided in PD-383.",
+      "source": [
+        "SALARY!AW27:AY40",
+        "tools/corpus/units/05-golden.py",
+        "docs/phases/DECISIONS.md PD-383, PD-428, PD-438"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WR-01",
+      "rule": "Classify actual hours on a work day as basic up to roster hours, with excess as OT; actual hours on an off-pattern day are rest-day work. A holiday calendar turns a rostered work day into PH, while a rest day remains rest (PD-66).",
+      "source": [
+        "docs/requirements.md BR-1, BR-2",
+        "docs/phases/DECISIONS.md PD-66",
+        "docs/PRD.md §5.2.3"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-02",
+      "rule": "Monthly pay uses salary ÷ (8×31), basic attendance, BR-6a paid-rest gap and any recognised PH roster hours. The single displayed monthly Basic line folds basic + rest entitlement + holiday allowance under PD-364. Shifts use salary ÷ required hours and receive no weekly rest or unworked-PH allowance.",
+      "source": [
+        "docs/requirements.md BR-3, BR-6, BR-6a, BR-8",
+        "docs/PRD.md §§5.5.1–5.5.3",
+        "docs/phases/DECISIONS.md PD-364"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-03",
+      "rule": "Written multipliers: monthly OT 1.25, rest 1.5, PH work 1.5; shifts OT 1.25, rest 1.25, PH work 1.5, all premiums use the basic denominator; daily OT follows this workbook site rate on 290÷248×1.25 and daily rest work is 1 JOD/hour per PD-438.",
+      "source": [
+        "docs/requirements.md §4.4 BR-2/BR-3",
+        "docs/phases/DECISIONS.md PD-383, PD-428, PD-438"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-04",
+      "rule": "BR-8 / PRD §5.5.3 pays monthly holiday allowance at the hours in each recognised PH date’s own roster cell, within Basic. All May PH national dates are 2026-05-01 and 2026-05-25 through 2026-05-30; the workbook contains no PH marks. On Golden M, those cells are all rest/zero, so the written allowance is zero. S1 has scheduled hours on those dates and S2 is off; K stays holiday-blind under the daily-wage matrix.",
+      "source": [
+        "docs/requirements.md BR-8, BR-22",
+        "docs/PRD.md §5.5.3",
+        "docs/phases/DECISIONS.md PD-66, PD-573",
+        "https://www.pm.gov.jo/AR//NewsDetails/am0751",
+        "SALARY!E4:AJ7"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-05",
+      "rule": "Annual and Sick are entered by person and source date. Each positive daily ledger entry must be on a date with no actual attendance; annual/sick leave pay uses the person’s own basic hourly rate and approved tier. Their leave days count toward monthly rest completion per FR-FRI-12.",
+      "source": [
+        "docs/requirements.md BR-10, BR-10a, BR-10b",
+        "docs/PRD.md §5.5.4, FR-FRI-12",
+        "Annual!C4:AG17",
+        "SICK!C4:AG17"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-06",
+      "rule": "General allowance proration is allowance × positive basic workdays ÷ numeric roster workdays; personal allowance is not prorated. Advances reduce net only when an instalment is posted; other deductions require a mapped ledger or a documented PD-430 override.",
+      "source": [
+        "docs/requirements.md BR-11, BR-12, BR-16",
+        "docs/phases/DECISIONS.md PD-430"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-07",
+      "rule": "Social Security is person-level at 7.5%; threshold eligibility and registered wage are setup inputs, not inferred from API code. TAX-JO2026 annualises taxable earnings, subtracts the 9,000 JOD exemption, applies the six repo brackets, then divides by 12 (G-28; accountant confirmation remains open).",
+      "source": [
+        "docs/requirements.md BR-9, BR-9a",
+        "qa/coverage/GAPS.md G-28",
+        "api/db/seed/p5/tax-brackets.ts:29-65",
+        "docs/phases/DECISIONS.md DD-5"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "CONV-SS-BK",
+      "rule": "CONVENTION SS-BK: enrol exactly workers with a nonzero employee SS amount in SALARY; registered wage equals the salary base C; employee share 7.5%; hire-date placeholder 2026-01-01. Four SS formula thresholds are person-specific at BJ29=12, BJ30=8, BJ31=8, BJ36=8; preserve those as per-person configuration if accepted.",
+      "source": [
+        "SALARY!BJ27:BJ40",
+        "SALARY!C27:C40",
+        "verification-scripts/05/golden/تحقق برمجي.md §9"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-ADV-BL",
+      "rule": "CONVENTION ADV-BL: any posted current advance column BK/BL would be treated as the May instalment, amount equals the posted instalment. For Golden, سلف is empty and the posted values are all zero/blank, so no advances are recovered.",
+      "source": [
+        "SALARY!BK27:BL40",
+        "سلف!A1:E236",
+        "docs/requirements.md BR-12"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-TAX-JO2026",
+      "rule": "CONVENTION TAX-JO2026 / G-28: use the repository’s static Jordan-2026 progressive tax brackets and 9,000 annual exemption; source table api/db/seed/p5/tax-brackets.ts:29-65. Tax remains a coverage convention pending accountant confirmation (DD-5).",
+      "source": [
+        "qa/coverage/GAPS.md G-28",
+        "api/db/seed/p5/tax-brackets.ts:29-65",
+        "docs/phases/DECISIONS.md DD-5"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-HIRE-PLACEHOLDER",
+      "rule": "CONVENTION HIRE-PLACEHOLDER: hire date 2026-01-01 for anyone with a Social Security, advance, or leave balance; otherwise contract start 2026-05-01. The workbook has no contract start dates.",
+      "source": [
+        "SALARY!A27:BU40",
+        "Annual!AI4:AJ17",
+        "SICK!AI4:AJ17"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-LEAVE-DATES",
+      "rule": "The Annual and SICK sheets have day-specific cells, so use their exact dates rather than synthetic dates. If a sheet row has aggregate hours but no dated grid entry, label it ANNUAL-NONE or SICK-NONE and do not invent leave.",
+      "source": [
+        "Annual!C4:AG17",
+        "SICK!C4:AG17",
+        "docs/requirements.md BR-10a, BR-10b"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "SYN-01",
+      "rule": "Synthetic punches use one exact-duration IN/OUT pair per positive workbook day at the selected shift start; there are no source clock/break times, so the zero-break shift windows are test conventions.",
+      "source": [
+        "SALARY!F27:AJ40",
+        "qa/coverage/tools/README.md synthetic punch rules 1–8"
+      ],
+      "flag": "convention"
+    }
+  ],
+  "public_holiday_dates": [
+    1,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30
+  ],
+  "holiday_blocks": [
+    {
+      "name": "Labour Day",
+      "dates": [
+        "2026-05-01"
+      ],
+      "source": "CBJ Banks Holidays 2026"
+    },
+    {
+      "name": "Independence Day + Eid al-Adha",
+      "dates": [
+        "2026-05-25",
+        "2026-05-26",
+        "2026-05-27",
+        "2026-05-28",
+        "2026-05-29",
+        "2026-05-30"
+      ],
+      "source": "Prime Ministry circular; Eid 26–30 May"
+    }
+  ]
+}

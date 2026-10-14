@@ -1,0 +1,1 @@
+[{"id" : "01M4XVWT2SBG3YGV5BC7P7NZC7", "personId" : "01M4XVSFHSK07Y5E2NDFKAJ908", "alias" : "غاصب جمعه عبد الغني العبيديين", "jobTitle" : "أمن بوابة", "attendanceType" : "شفتات", "payRate" : "430.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

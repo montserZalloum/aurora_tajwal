@@ -1,0 +1,1 @@
+{"id" : "01M4XW2P02F2YV35G3XAQ7Z5AC", "name" : "Tajwal — system rule set v1", "status" : "active", "effective_from" : "2026-05-01", "version" : 2}

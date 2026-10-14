@@ -1,0 +1,1478 @@
+{
+  "database": "tajwal_qa_gold05_202605",
+  "legalEntityId": "00000000000000000000000000",
+  "types": [
+    {
+      "actor": "QA-GOLD05-HR",
+      "action": "A-7 readTypes/createType",
+      "initialReadback": {
+        "types": [
+          {
+            "name": "إجازة سنوية",
+            "kind": "",
+            "accrual": "شهري",
+            "annualDays": "14.00 يوم",
+            "doc": "غير مطلوب"
+          },
+          {
+            "name": "إجازة مرضية",
+            "kind": "",
+            "accrual": "سنوي",
+            "annualDays": "14.00 يوم",
+            "doc": "غير مطلوب"
+          }
+        ]
+      },
+      "finalReadback": {
+        "types": [
+          {
+            "name": "إجازة سنوية",
+            "kind": "",
+            "accrual": "شهري",
+            "annualDays": "14.00 يوم",
+            "doc": "غير مطلوب"
+          },
+          {
+            "name": "إجازة مرضية",
+            "kind": "",
+            "accrual": "سنوي",
+            "annualDays": "14.00 يوم",
+            "doc": "غير مطلوب"
+          }
+        ]
+      },
+      "types": [
+        {
+          "name": "إجازة سنوية",
+          "id": "01M4XW3HS2092HS6EHQWRHCY0T",
+          "createdOrReused": true,
+          "tiers": [
+            {
+              "sequence": 1,
+              "fromDay": 1,
+              "toDay": null,
+              "percentage": "100.00",
+              "condition": "none",
+              "evidenceRequired": false
+            }
+          ]
+        },
+        {
+          "name": "إجازة مرضية",
+          "id": "01M4XW3K36G3HZ09P5W33NMHBW",
+          "createdOrReused": true,
+          "tiers": [
+            {
+              "sequence": 1,
+              "fromDay": 1,
+              "toDay": 14,
+              "percentage": "100.00",
+              "condition": "none",
+              "evidenceRequired": false
+            },
+            {
+              "sequence": 2,
+              "fromDay": 15,
+              "toDay": 28,
+              "percentage": "100.00",
+              "condition": "hospitalised",
+              "evidenceRequired": true
+            },
+            {
+              "sequence": 3,
+              "fromDay": 15,
+              "toDay": 28,
+              "percentage": "50.00",
+              "condition": "medical_committee",
+              "evidenceRequired": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "a10Policy": {
+    "unchanged": true,
+    "readFrom": "p0/site-profile rule; statutory sick policy is not changed here"
+  },
+  "e9": {
+    "actor": "QA-GOLD05-HR / scoped HR creates; QA-GOLD05-PAYROLL / scoped payroll verifies, reconciles and posts",
+    "convention": "CONVENTION LEAVE-BALANCE-UNIT; 20 positive leave-balance plans plus 12 verified E-2 hire-date prerequisite plans, zero/blank source balances omitted",
+    "batch": {
+      "id": "01M4XW3MCEAZJDDP4R9HNYMZEQ",
+      "status": "posted",
+      "asOf": "2026-05-01",
+      "source": "customer"
+    },
+    "plans": [
+      {
+        "alias": "90000",
+        "sourceRef": "GOLD05-LEAVE-D01-ANNUAL",
+        "status": "posted",
+        "kind": "leave_balance",
+        "days": "8.91",
+        "leaveType": "إجازة سنوية",
+        "leaveTypeId": "01M4XW3HS2092HS6EHQWRHCY0T",
+        "anchor": "2026-01-01",
+        "postedRef": {
+          "mass_grant": false,
+          "leave_balance_id": "01M4XWJ8X6MEJ7HVZPMQV2YW54"
+        }
+      },
+      {
+        "alias": "90000",
+        "sourceRef": "GOLD05-LEAVE-D01-SICK",
+        "status": "posted",
+        "kind": "leave_balance",
+        "days": "12.00",
+        "leaveType": "إجازة مرضية",
+        "leaveTypeId": "01M4XW3K36G3HZ09P5W33NMHBW",
+        "anchor": "2026-01-01",
+        "postedRef": {
+          "mass_grant": false,
+          "leave_balance_id": "01M4XWJ8XD8D9WWXQ8VZR7PVAP"
+        }
+      },
+      {
+        "alias": "90001",
+        "sourceRef": "GOLD05-LEAVE-D02-ANNUAL",
+        "status": "posted",
+        "kind": "leave_balance",
+        "days": "24.67",
+        "leaveType": "إجازة سنوية",
+        "leaveTypeId": "01M4XW3HS2092HS6EHQWRHCY0T",
+        "anchor": "2026-01-01",
+        "postedRef": {
+          "mass_grant": false,
+          "leave_balance_id": "01M4XWJ8XJDKFPSABHJAPD1GGT"
+        }
+      },
+      {
+        "alias": "90001",
+        "sourceRef": "GOLD05-LEAVE-D02-SICK",
+        "status": "posted",
+        "kind": "leave_balance",
+        "days": "14.00",
+        "leaveType": "إجازة مرضية",
+        "leaveTypeId": "01M4XW3K36G3HZ09P5W33NMHBW",
+        "anchor": "2026-01-01",
+        "postedRef": {
+          "mass_grant": false,
+          "leave_balance_id": "01M4XWJ8XPMXT6W6ZEHZGYFGVQ"
+        }
+      },
+      {
+        "alias": "90002",
+        "sourceRef": "GOLD05-LEAVE-D03-ANNUAL",
+        "status": "posted",
+        "kind": "leave_balance",
+        "days": "50.92",
+        "leaveType": "إجازة سنوية",
+        "leaveTypeId": "01M4XW3HS2092HS6EHQWRHCY0T",
+        "anchor": "2026-01-01",
+        "postedRef": {
+          "mass_grant": false,
+          "leave_balance_id": "01M4XWJ8XTFPH3DHJH39G39QXN"
+        }
+      },
+      {
+        "alias": "90002",
+        "sourceRef": "GOLD05-LEAVE-D03-SICK",
+        "status": "posted",
+        "kind": "leave_balance",
+        "days": "14.00",
+        "leaveType": "إجازة مرضية",
+        "leaveTypeId": "01M4XW3K36G3HZ09P5W33NMHBW",
+        "anchor": "2026-01-01",
+        "postedRef": {
+          "mass_grant": false,
+          "leave_balance_id": "01M4XWJ8XY5R5DVQZXZPPBQAHW"
+        }
+      },
+      {
+        "alias": "90003",
+        "sourceRef": "GOLD05-LEAVE-D04-SICK",
+        "status": "posted",
+        "kind": "leave_balance",
+        "days": "7.00",
+        "leaveType": "إجازة مرضية",
+        "leaveTypeId": "01M4XW3K36G3HZ09P5W33NMHBW",
+        "anchor": "2026-01-01",
+        "postedRef": {
+          "mass_grant": false,
+          "leave_balance_id": "01M4XWJ8Y13TRBFXDZCNG01YF7"
+        }
+      },
+      {
+        "alias": "90004",
+        "sourceRef": "GOLD05-LEAVE-D05-SICK",
+        "status": "posted",
+        "kind": "leave_balance",
+        "days": "7.00",
+        "leaveType": "إجازة مرضية",
+        "leaveTypeId": "01M4XW3K36G3HZ09P5W33NMHBW",
+        "anchor": "2026-01-01",
+        "postedRef": {
+          "mass_grant": false,
+          "leave_balance_id": "01M4XWJ8Y6NJM01WAATVCN9RFG"
+        }
+      },
+      {
+        "alias": "90005",
+        "sourceRef": "GOLD05-LEAVE-D06-SICK",
+        "status": "posted",
+        "kind": "leave_balance",
+        "days": "14.00",
+        "leaveType": "إجازة مرضية",
+        "leaveTypeId": "01M4XW3K36G3HZ09P5W33NMHBW",
+        "anchor": "2026-01-01",
+        "postedRef": {
+          "mass_grant": false,
+          "leave_balance_id": "01M4XWJ8YA0HF14BET38DPXGJW"
+        }
+      },
+      {
+        "alias": "90006",
+        "sourceRef": "GOLD05-LEAVE-D07-ANNUAL",
+        "status": "posted",
+        "kind": "leave_balance",
+        "days": "7.42",
+        "leaveType": "إجازة سنوية",
+        "leaveTypeId": "01M4XW3HS2092HS6EHQWRHCY0T",
+        "anchor": "2026-01-01",
+        "postedRef": {
+          "mass_grant": false,
+          "leave_balance_id": "01M4XWJ8YETB4R5JSPTPA9VNVA"
+        }
+      },
+      {
+        "alias": "90006",
+        "sourceRef": "GOLD05-LEAVE-D07-SICK",
+        "status": "posted",
+        "kind": "leave_balance",
+        "days": "14.00",
+        "leaveType": "إجازة مرضية",
+        "leaveTypeId": "01M4XW3K36G3HZ09P5W33NMHBW",
+        "anchor": "2026-01-01",
+        "postedRef": {
+          "mass_grant": false,
+          "leave_balance_id": "01M4XWJ8YHG39P2T1F710GARY8"
+        }
+      },
+      {
+        "alias": "90007",
+        "sourceRef": "GOLD05-LEAVE-D08-ANNUAL",
+        "status": "posted",
+        "kind": "leave_balance",
+        "days": "14.17",
+        "leaveType": "إجازة سنوية",
+        "leaveTypeId": "01M4XW3HS2092HS6EHQWRHCY0T",
+        "anchor": "2026-01-01",
+        "postedRef": {
+          "mass_grant": false,
+          "leave_balance_id": "01M4XWJ8YP5XYGFZKVEQHSX78K"
+        }
+      },
+      {
+        "alias": "90007",
+        "sourceRef": "GOLD05-LEAVE-D08-SICK",
+        "status": "posted",
+        "kind": "leave_balance",
+        "days": "14.00",
+        "leaveType": "إجازة مرضية",
+        "leaveTypeId": "01M4XW3K36G3HZ09P5W33NMHBW",
+        "anchor": "2026-01-01",
+        "postedRef": {
+          "mass_grant": false,
+          "leave_balance_id": "01M4XWJ8YT659A8AR3TQYFC4GN"
+        }
+      },
+      {
+        "alias": "90008",
+        "sourceRef": "GOLD05-LEAVE-D09-ANNUAL",
+        "status": "posted",
+        "kind": "leave_balance",
+        "days": "28.67",
+        "leaveType": "إجازة سنوية",
+        "leaveTypeId": "01M4XW3HS2092HS6EHQWRHCY0T",
+        "anchor": "2026-01-01",
+        "postedRef": {
+          "mass_grant": false,
+          "leave_balance_id": "01M4XWJ8YYCGXQHFZ00A5QVKKC"
+        }
+      },
+      {
+        "alias": "90008",
+        "sourceRef": "GOLD05-LEAVE-D09-SICK",
+        "status": "posted",
+        "kind": "leave_balance",
+        "days": "14.00",
+        "leaveType": "إجازة مرضية",
+        "leaveTypeId": "01M4XW3K36G3HZ09P5W33NMHBW",
+        "anchor": "2026-01-01",
+        "postedRef": {
+          "mass_grant": false,
+          "leave_balance_id": "01M4XWJ8Z1KJJ41B7Y2DYRV8NK"
+        }
+      },
+      {
+        "alias": "90009",
+        "sourceRef": "GOLD05-LEAVE-D10-ANNUAL",
+        "status": "posted",
+        "kind": "leave_balance",
+        "days": "10.67",
+        "leaveType": "إجازة سنوية",
+        "leaveTypeId": "01M4XW3HS2092HS6EHQWRHCY0T",
+        "anchor": "2026-01-01",
+        "postedRef": {
+          "mass_grant": false,
+          "leave_balance_id": "01M4XWJ8Z5RVZGSVAQZ1GJMVRG"
+        }
+      },
+      {
+        "alias": "90009",
+        "sourceRef": "GOLD05-LEAVE-D10-SICK",
+        "status": "posted",
+        "kind": "leave_balance",
+        "days": "14.00",
+        "leaveType": "إجازة مرضية",
+        "leaveTypeId": "01M4XW3K36G3HZ09P5W33NMHBW",
+        "anchor": "2026-01-01",
+        "postedRef": {
+          "mass_grant": false,
+          "leave_balance_id": "01M4XWJ8Z9BYA4MST1Y2RP40GN"
+        }
+      },
+      {
+        "alias": "90010",
+        "sourceRef": "GOLD05-LEAVE-D11-ANNUAL",
+        "status": "posted",
+        "kind": "leave_balance",
+        "days": "9.44",
+        "leaveType": "إجازة سنوية",
+        "leaveTypeId": "01M4XW3HS2092HS6EHQWRHCY0T",
+        "anchor": "2026-01-01",
+        "postedRef": {
+          "mass_grant": false,
+          "leave_balance_id": "01M4XWJ8ZDDRDH1AN8GAJVM5WJ"
+        }
+      },
+      {
+        "alias": "90010",
+        "sourceRef": "GOLD05-LEAVE-D11-SICK",
+        "status": "posted",
+        "kind": "leave_balance",
+        "days": "9.33",
+        "leaveType": "إجازة مرضية",
+        "leaveTypeId": "01M4XW3K36G3HZ09P5W33NMHBW",
+        "anchor": "2026-01-01",
+        "postedRef": {
+          "mass_grant": false,
+          "leave_balance_id": "01M4XWJ8ZGBH71M8C01YQHPT73"
+        }
+      },
+      {
+        "alias": "90011",
+        "sourceRef": "GOLD05-LEAVE-D12-SICK",
+        "status": "posted",
+        "kind": "leave_balance",
+        "days": "9.33",
+        "leaveType": "إجازة مرضية",
+        "leaveTypeId": "01M4XW3K36G3HZ09P5W33NMHBW",
+        "anchor": "2026-01-01",
+        "postedRef": {
+          "mass_grant": false,
+          "leave_balance_id": "01M4XWJ8ZQ5NEX9F191J9NKGFA"
+        }
+      }
+    ],
+    "hireDatePlans": [
+      {
+        "alias": "D01",
+        "sourceRef": "GOLD05-HIRE-D01",
+        "status": "posted",
+        "hireDate": "2026-01-01",
+        "postedRef": {
+          "person_id": "01M4XVS1MWX02C2HNJ9S0A4PDK"
+        }
+      },
+      {
+        "alias": "D02",
+        "sourceRef": "GOLD05-HIRE-D02",
+        "status": "posted",
+        "hireDate": "2026-01-01",
+        "postedRef": {
+          "person_id": "01M4XVS6C4B4151J12CM08B7CV"
+        }
+      },
+      {
+        "alias": "D03",
+        "sourceRef": "GOLD05-HIRE-D03",
+        "status": "posted",
+        "hireDate": "2026-01-01",
+        "postedRef": {
+          "person_id": "01M4XVSB0RZG8CJE6C1AVM9YSP"
+        }
+      },
+      {
+        "alias": "D04",
+        "sourceRef": "GOLD05-HIRE-D04",
+        "status": "posted",
+        "hireDate": "2026-01-01",
+        "postedRef": {
+          "person_id": "01M4XVSFHSK07Y5E2NDFKAJ908"
+        }
+      },
+      {
+        "alias": "D05",
+        "sourceRef": "GOLD05-HIRE-D05",
+        "status": "posted",
+        "hireDate": "2026-01-01",
+        "postedRef": {
+          "person_id": "01M4XVSM5V0X1EFFP2WT7C9RX8"
+        }
+      },
+      {
+        "alias": "D06",
+        "sourceRef": "GOLD05-HIRE-D06",
+        "status": "posted",
+        "hireDate": "2026-01-01",
+        "postedRef": {
+          "person_id": "01M4XVSRSXPFKSQF56REHWPWV0"
+        }
+      },
+      {
+        "alias": "D07",
+        "sourceRef": "GOLD05-HIRE-D07",
+        "status": "posted",
+        "hireDate": "2026-01-01",
+        "postedRef": {
+          "person_id": "01M4XVSXDNK9KYRMD85S6YBKD8"
+        }
+      },
+      {
+        "alias": "D08",
+        "sourceRef": "GOLD05-HIRE-D08",
+        "status": "posted",
+        "hireDate": "2026-01-01",
+        "postedRef": {
+          "person_id": "01M4XVT21AVXKCRGEKQ34XCSZG"
+        }
+      },
+      {
+        "alias": "D09",
+        "sourceRef": "GOLD05-HIRE-D09",
+        "status": "posted",
+        "hireDate": "2026-01-01",
+        "postedRef": {
+          "person_id": "01M4XVT6JQADFE7J6BTXC1VZ6W"
+        }
+      },
+      {
+        "alias": "D10",
+        "sourceRef": "GOLD05-HIRE-D10",
+        "status": "posted",
+        "hireDate": "2026-01-01",
+        "postedRef": {
+          "person_id": "01M4XVTB74880SA3MEB86VE199"
+        }
+      },
+      {
+        "alias": "D11",
+        "sourceRef": "GOLD05-HIRE-D11",
+        "status": "posted",
+        "hireDate": "2026-01-01",
+        "postedRef": {
+          "person_id": "01M4XVTFVJ17AK1AFNTAYVND6Q"
+        }
+      },
+      {
+        "alias": "D12",
+        "sourceRef": "GOLD05-HIRE-D12",
+        "status": "posted",
+        "hireDate": "2026-01-01",
+        "postedRef": {
+          "person_id": "01M4XVTMD9XER8DMZG29BQNQT0"
+        }
+      }
+    ],
+    "controls": [
+      {
+        "key": "advances_outstanding_total",
+        "value": "0.0000",
+        "status": "match"
+      },
+      {
+        "key": "advances_total",
+        "value": "0.0000",
+        "status": "match"
+      },
+      {
+        "key": "advances_withheld_total",
+        "value": "0.0000",
+        "status": "match"
+      },
+      {
+        "key": "hire_date_verified_count",
+        "value": "12.0000",
+        "status": "match"
+      },
+      {
+        "key": "in_flight_transfer_count",
+        "value": "0.0000",
+        "status": "match"
+      },
+      {
+        "key": "leave_liability_days:01M4XW3HS2092HS6EHQWRHCY0T",
+        "value": "154.8700",
+        "status": "match"
+      },
+      {
+        "key": "leave_liability_days:01M4XW3K36G3HZ09P5W33NMHBW",
+        "value": "142.6600",
+        "status": "match"
+      },
+      {
+        "key": "open_review_item_count",
+        "value": "0.0000",
+        "status": "match"
+      },
+      {
+        "key": "persons_in_batch_count",
+        "value": "12.0000",
+        "status": "match"
+      },
+      {
+        "key": "ss_registered_wage_total",
+        "value": "0.0000",
+        "status": "match"
+      },
+      {
+        "key": "suspense_held_total",
+        "value": "0.0000",
+        "status": "match"
+      },
+      {
+        "key": "withheld_unvouchered_total",
+        "value": "0.0000",
+        "status": "match"
+      }
+    ],
+    "sourceToEnteredDays": [
+      {
+        "alias": "D01",
+        "type": "annual",
+        "sourceHours": 71.2966,
+        "nominalDayHours": 8,
+        "exactDays": 8.912075,
+        "enteredDays": "8.91",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D01",
+        "type": "sick",
+        "sourceHours": 96,
+        "nominalDayHours": 8,
+        "exactDays": 12,
+        "enteredDays": "12.00",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D02",
+        "type": "annual",
+        "sourceHours": 197.33333333333334,
+        "nominalDayHours": 8,
+        "exactDays": 24.666666666666668,
+        "enteredDays": "24.67",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D02",
+        "type": "sick",
+        "sourceHours": 112,
+        "nominalDayHours": 8,
+        "exactDays": 14,
+        "enteredDays": "14.00",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D03",
+        "type": "annual",
+        "sourceHours": 407.33333333333337,
+        "nominalDayHours": 8,
+        "exactDays": 50.91666666666667,
+        "enteredDays": "50.92",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D03",
+        "type": "sick",
+        "sourceHours": 112,
+        "nominalDayHours": 8,
+        "exactDays": 14,
+        "enteredDays": "14.00",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D04",
+        "type": "sick",
+        "sourceHours": 112,
+        "nominalDayHours": 16,
+        "exactDays": 7,
+        "enteredDays": "7.00",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D05",
+        "type": "sick",
+        "sourceHours": 112,
+        "nominalDayHours": 16,
+        "exactDays": 7,
+        "enteredDays": "7.00",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D06",
+        "type": "sick",
+        "sourceHours": 112,
+        "nominalDayHours": 8,
+        "exactDays": 14,
+        "enteredDays": "14.00",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D07",
+        "type": "annual",
+        "sourceHours": 59.332899999999995,
+        "nominalDayHours": 8,
+        "exactDays": 7.416612499999999,
+        "enteredDays": "7.42",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D07",
+        "type": "sick",
+        "sourceHours": 112,
+        "nominalDayHours": 8,
+        "exactDays": 14,
+        "enteredDays": "14.00",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D08",
+        "type": "annual",
+        "sourceHours": 113.3329,
+        "nominalDayHours": 8,
+        "exactDays": 14.1666125,
+        "enteredDays": "14.17",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D08",
+        "type": "sick",
+        "sourceHours": 112,
+        "nominalDayHours": 8,
+        "exactDays": 14,
+        "enteredDays": "14.00",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D09",
+        "type": "annual",
+        "sourceHours": 229.3329,
+        "nominalDayHours": 8,
+        "exactDays": 28.6666125,
+        "enteredDays": "28.67",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D09",
+        "type": "sick",
+        "sourceHours": 112,
+        "nominalDayHours": 8,
+        "exactDays": 14,
+        "enteredDays": "14.00",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D10",
+        "type": "annual",
+        "sourceHours": 85.3329,
+        "nominalDayHours": 8,
+        "exactDays": 10.6666125,
+        "enteredDays": "10.67",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D10",
+        "type": "sick",
+        "sourceHours": 112,
+        "nominalDayHours": 8,
+        "exactDays": 14,
+        "enteredDays": "14.00",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D11",
+        "type": "annual",
+        "sourceHours": 113.3329,
+        "nominalDayHours": 12,
+        "exactDays": 9.444408333333334,
+        "enteredDays": "9.44",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D11",
+        "type": "sick",
+        "sourceHours": 112,
+        "nominalDayHours": 12,
+        "exactDays": 9.333333333333334,
+        "enteredDays": "9.33",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D12",
+        "type": "sick",
+        "sourceHours": 112,
+        "nominalDayHours": 12,
+        "exactDays": 9.333333333333334,
+        "enteredDays": "9.33",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      }
+    ]
+  },
+  "openingBalanceInputSummary": {
+    "positivePlanCount": 20,
+    "zeroOrBlankSourceBalancesOmitted": 8,
+    "sourceToDays": [
+      {
+        "alias": "D01",
+        "type": "annual",
+        "sourceHours": 71.2966,
+        "nominalDayHours": 8,
+        "exactDays": 8.912075,
+        "enteredDays": "8.91",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D01",
+        "type": "sick",
+        "sourceHours": 96,
+        "nominalDayHours": 8,
+        "exactDays": 12,
+        "enteredDays": "12.00",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D02",
+        "type": "annual",
+        "sourceHours": 197.33333333333334,
+        "nominalDayHours": 8,
+        "exactDays": 24.666666666666668,
+        "enteredDays": "24.67",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D02",
+        "type": "sick",
+        "sourceHours": 112,
+        "nominalDayHours": 8,
+        "exactDays": 14,
+        "enteredDays": "14.00",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D03",
+        "type": "annual",
+        "sourceHours": 407.33333333333337,
+        "nominalDayHours": 8,
+        "exactDays": 50.91666666666667,
+        "enteredDays": "50.92",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D03",
+        "type": "sick",
+        "sourceHours": 112,
+        "nominalDayHours": 8,
+        "exactDays": 14,
+        "enteredDays": "14.00",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D04",
+        "type": "sick",
+        "sourceHours": 112,
+        "nominalDayHours": 16,
+        "exactDays": 7,
+        "enteredDays": "7.00",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D05",
+        "type": "sick",
+        "sourceHours": 112,
+        "nominalDayHours": 16,
+        "exactDays": 7,
+        "enteredDays": "7.00",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D06",
+        "type": "sick",
+        "sourceHours": 112,
+        "nominalDayHours": 8,
+        "exactDays": 14,
+        "enteredDays": "14.00",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D07",
+        "type": "annual",
+        "sourceHours": 59.332899999999995,
+        "nominalDayHours": 8,
+        "exactDays": 7.416612499999999,
+        "enteredDays": "7.42",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D07",
+        "type": "sick",
+        "sourceHours": 112,
+        "nominalDayHours": 8,
+        "exactDays": 14,
+        "enteredDays": "14.00",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D08",
+        "type": "annual",
+        "sourceHours": 113.3329,
+        "nominalDayHours": 8,
+        "exactDays": 14.1666125,
+        "enteredDays": "14.17",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D08",
+        "type": "sick",
+        "sourceHours": 112,
+        "nominalDayHours": 8,
+        "exactDays": 14,
+        "enteredDays": "14.00",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D09",
+        "type": "annual",
+        "sourceHours": 229.3329,
+        "nominalDayHours": 8,
+        "exactDays": 28.6666125,
+        "enteredDays": "28.67",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D09",
+        "type": "sick",
+        "sourceHours": 112,
+        "nominalDayHours": 8,
+        "exactDays": 14,
+        "enteredDays": "14.00",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D10",
+        "type": "annual",
+        "sourceHours": 85.3329,
+        "nominalDayHours": 8,
+        "exactDays": 10.6666125,
+        "enteredDays": "10.67",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D10",
+        "type": "sick",
+        "sourceHours": 112,
+        "nominalDayHours": 8,
+        "exactDays": 14,
+        "enteredDays": "14.00",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D11",
+        "type": "annual",
+        "sourceHours": 113.3329,
+        "nominalDayHours": 12,
+        "exactDays": 9.444408333333334,
+        "enteredDays": "9.44",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D11",
+        "type": "sick",
+        "sourceHours": 112,
+        "nominalDayHours": 12,
+        "exactDays": 9.333333333333334,
+        "enteredDays": "9.33",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      },
+      {
+        "alias": "D12",
+        "type": "sick",
+        "sourceHours": 112,
+        "nominalDayHours": 12,
+        "exactDays": 9.333333333333334,
+        "enteredDays": "9.33",
+        "rounding": "nearest 0.01 day because leave balance storage uses two decimal days",
+        "anchor": "2026-01-01"
+      }
+    ],
+    "note": "A-7 sick type carries_over=true only because E-9 refuses an opening balance for carries_over=false; the A-10 policy remains sick_carries_over=false. E-9 days are stored at 0.01-day precision, and the contract-year anchor uses the saved E-2 placeholder pending client confirmation."
+  },
+  "requests": {
+    "actor": "QA-GOLD05-HR / scoped HR via P-5; each approved request is paid and counts toward rest",
+    "inputs": [
+      {
+        "alias": "D01",
+        "type": "annual",
+        "from": "2026-05-02",
+        "to": "2026-05-02",
+        "hours": 8
+      },
+      {
+        "alias": "D02",
+        "type": "annual",
+        "from": "2026-05-31",
+        "to": "2026-05-31",
+        "hours": 8
+      },
+      {
+        "alias": "D07",
+        "type": "annual",
+        "from": "2026-05-12",
+        "to": "2026-05-12",
+        "hours": 8
+      },
+      {
+        "alias": "D07",
+        "type": "annual",
+        "from": "2026-05-13",
+        "to": "2026-05-13",
+        "hours": 8
+      },
+      {
+        "alias": "D07",
+        "type": "annual",
+        "from": "2026-05-14",
+        "to": "2026-05-14",
+        "hours": 8
+      },
+      {
+        "alias": "D09",
+        "type": "annual",
+        "from": "2026-05-06",
+        "to": "2026-05-06",
+        "hours": 8
+      },
+      {
+        "alias": "D10",
+        "type": "annual",
+        "from": "2026-05-06",
+        "to": "2026-05-06",
+        "hours": 8
+      },
+      {
+        "alias": "D03",
+        "type": "sick",
+        "from": "2026-05-23",
+        "to": "2026-05-23",
+        "hours": 8
+      },
+      {
+        "alias": "D03",
+        "type": "sick",
+        "from": "2026-05-24",
+        "to": "2026-05-24",
+        "hours": 8
+      },
+      {
+        "alias": "D10",
+        "type": "sick",
+        "from": "2026-05-16",
+        "to": "2026-05-16",
+        "hours": 8
+      },
+      {
+        "alias": "D10",
+        "type": "sick",
+        "from": "2026-05-23",
+        "to": "2026-05-23",
+        "hours": 8
+      },
+      {
+        "alias": "D10",
+        "type": "sick",
+        "from": "2026-05-24",
+        "to": "2026-05-24",
+        "hours": 8
+      }
+    ],
+    "readback": [
+      {
+        "id": "01M4XWJACM9KYW5963D0959Z3M",
+        "alias": "D01",
+        "type": "annual",
+        "from": "2026-05-02",
+        "to": "2026-05-02",
+        "status": "approved"
+      },
+      {
+        "id": "01M4XWJCZD7NYR8QDA1P5KS9SY",
+        "alias": "D02",
+        "type": "annual",
+        "from": "2026-05-31",
+        "to": "2026-05-31",
+        "status": "approved"
+      },
+      {
+        "id": "01M4XWJFMCPNC7J30TZQD4Y6QC",
+        "alias": "D07",
+        "type": "annual",
+        "from": "2026-05-12",
+        "to": "2026-05-12",
+        "status": "approved"
+      },
+      {
+        "id": "01M4XWJJ8QF7BJH2XATB7QTTXQ",
+        "alias": "D07",
+        "type": "annual",
+        "from": "2026-05-13",
+        "to": "2026-05-13",
+        "status": "approved"
+      },
+      {
+        "id": "01M4XWJMY26K23NZTNQCCZ9JRG",
+        "alias": "D07",
+        "type": "annual",
+        "from": "2026-05-14",
+        "to": "2026-05-14",
+        "status": "approved"
+      },
+      {
+        "id": "01M4XWJQJZF9D0EQ8CE0X8X8WT",
+        "alias": "D09",
+        "type": "annual",
+        "from": "2026-05-06",
+        "to": "2026-05-06",
+        "status": "approved"
+      },
+      {
+        "id": "01M4XWJT7BSCHWZ3MPX4JSXK6P",
+        "alias": "D10",
+        "type": "annual",
+        "from": "2026-05-06",
+        "to": "2026-05-06",
+        "status": "approved"
+      },
+      {
+        "id": "01M4XWJWVQGHE7N261SW672SMP",
+        "alias": "D03",
+        "type": "sick",
+        "from": "2026-05-23",
+        "to": "2026-05-23",
+        "status": "approved"
+      },
+      {
+        "id": "01M4XWJZGJQ236K3SG7EY4STF1",
+        "alias": "D03",
+        "type": "sick",
+        "from": "2026-05-24",
+        "to": "2026-05-24",
+        "status": "approved"
+      },
+      {
+        "id": "01M4XWK25EMCNSFPCE680C19RZ",
+        "alias": "D10",
+        "type": "sick",
+        "from": "2026-05-16",
+        "to": "2026-05-16",
+        "status": "approved"
+      },
+      {
+        "id": "01M4XWK4TEY2ES4BMSSQ3G7VJD",
+        "alias": "D10",
+        "type": "sick",
+        "from": "2026-05-23",
+        "to": "2026-05-23",
+        "status": "approved"
+      },
+      {
+        "id": "01M4XWK7FSPK193NJS5YF0RH2Y",
+        "alias": "D10",
+        "type": "sick",
+        "from": "2026-05-24",
+        "to": "2026-05-24",
+        "status": "approved"
+      }
+    ],
+    "p5UiReadback": [
+      {
+        "alias": "D01",
+        "expectedRequests": 1,
+        "visibleRows": [
+          {
+            "requestId": "01M4XWJACM9KYW5963D0959Z3M",
+            "leaveType": "إجازة سنوية",
+            "dateRange": "02/05/202602/05/2026",
+            "status": "approved"
+          }
+        ]
+      },
+      {
+        "alias": "D02",
+        "expectedRequests": 1,
+        "visibleRows": [
+          {
+            "requestId": "01M4XWJCZD7NYR8QDA1P5KS9SY",
+            "leaveType": "إجازة سنوية",
+            "dateRange": "31/05/202631/05/2026",
+            "status": "approved"
+          }
+        ]
+      },
+      {
+        "alias": "D07",
+        "expectedRequests": 3,
+        "visibleRows": [
+          {
+            "requestId": "01M4XWJMY26K23NZTNQCCZ9JRG",
+            "leaveType": "إجازة سنوية",
+            "dateRange": "14/05/202614/05/2026",
+            "status": "approved"
+          },
+          {
+            "requestId": "01M4XWJJ8QF7BJH2XATB7QTTXQ",
+            "leaveType": "إجازة سنوية",
+            "dateRange": "13/05/202613/05/2026",
+            "status": "approved"
+          },
+          {
+            "requestId": "01M4XWJFMCPNC7J30TZQD4Y6QC",
+            "leaveType": "إجازة سنوية",
+            "dateRange": "12/05/202612/05/2026",
+            "status": "approved"
+          }
+        ]
+      },
+      {
+        "alias": "D09",
+        "expectedRequests": 1,
+        "visibleRows": [
+          {
+            "requestId": "01M4XWJQJZF9D0EQ8CE0X8X8WT",
+            "leaveType": "إجازة سنوية",
+            "dateRange": "06/05/202606/05/2026",
+            "status": "approved"
+          }
+        ]
+      },
+      {
+        "alias": "D10",
+        "expectedRequests": 4,
+        "visibleRows": [
+          {
+            "requestId": "01M4XWK7FSPK193NJS5YF0RH2Y",
+            "leaveType": "إجازة مرضية",
+            "dateRange": "24/05/202624/05/2026",
+            "status": "approved"
+          },
+          {
+            "requestId": "01M4XWK4TEY2ES4BMSSQ3G7VJD",
+            "leaveType": "إجازة مرضية",
+            "dateRange": "23/05/202623/05/2026",
+            "status": "approved"
+          },
+          {
+            "requestId": "01M4XWK25EMCNSFPCE680C19RZ",
+            "leaveType": "إجازة مرضية",
+            "dateRange": "16/05/202616/05/2026",
+            "status": "approved"
+          },
+          {
+            "requestId": "01M4XWJT7BSCHWZ3MPX4JSXK6P",
+            "leaveType": "إجازة سنوية",
+            "dateRange": "06/05/202606/05/2026",
+            "status": "approved"
+          }
+        ]
+      },
+      {
+        "alias": "D03",
+        "expectedRequests": 2,
+        "visibleRows": [
+          {
+            "requestId": "01M4XWJZGJQ236K3SG7EY4STF1",
+            "leaveType": "إجازة مرضية",
+            "dateRange": "24/05/202624/05/2026",
+            "status": "approved"
+          },
+          {
+            "requestId": "01M4XWJWVQGHE7N261SW672SMP",
+            "leaveType": "إجازة مرضية",
+            "dateRange": "23/05/202623/05/2026",
+            "status": "approved"
+          }
+        ]
+      }
+    ]
+  },
+  "balancesAfterApprovedRequests": [
+    {
+      "alias": "90000",
+      "leaveType": "إجازة سنوية",
+      "takenDays": "1.00",
+      "ledgerRows": 2,
+      "accruedDays": "0.00",
+      "openingDays": "8.91",
+      "adjustedDays": "0.00",
+      "availableDays": "7.91"
+    },
+    {
+      "alias": "90000",
+      "leaveType": "إجازة مرضية",
+      "takenDays": "0.00",
+      "ledgerRows": 1,
+      "accruedDays": "0.00",
+      "openingDays": "12.00",
+      "adjustedDays": "0.00",
+      "availableDays": "12.00"
+    },
+    {
+      "alias": "90001",
+      "leaveType": "إجازة سنوية",
+      "takenDays": "1.00",
+      "ledgerRows": 2,
+      "accruedDays": "0.00",
+      "openingDays": "24.67",
+      "adjustedDays": "0.00",
+      "availableDays": "23.67"
+    },
+    {
+      "alias": "90001",
+      "leaveType": "إجازة مرضية",
+      "takenDays": "0.00",
+      "ledgerRows": 1,
+      "accruedDays": "0.00",
+      "openingDays": "14.00",
+      "adjustedDays": "0.00",
+      "availableDays": "14.00"
+    },
+    {
+      "alias": "90002",
+      "leaveType": "إجازة سنوية",
+      "takenDays": "0.00",
+      "ledgerRows": 1,
+      "accruedDays": "0.00",
+      "openingDays": "50.92",
+      "adjustedDays": "0.00",
+      "availableDays": "50.92"
+    },
+    {
+      "alias": "90002",
+      "leaveType": "إجازة مرضية",
+      "takenDays": "2.00",
+      "ledgerRows": 3,
+      "accruedDays": "0.00",
+      "openingDays": "14.00",
+      "adjustedDays": "0.00",
+      "availableDays": "12.00"
+    },
+    {
+      "alias": "90003",
+      "leaveType": "إجازة مرضية",
+      "takenDays": "0.00",
+      "ledgerRows": 1,
+      "accruedDays": "0.00",
+      "openingDays": "7.00",
+      "adjustedDays": "0.00",
+      "availableDays": "7.00"
+    },
+    {
+      "alias": "90004",
+      "leaveType": "إجازة مرضية",
+      "takenDays": "0.00",
+      "ledgerRows": 1,
+      "accruedDays": "0.00",
+      "openingDays": "7.00",
+      "adjustedDays": "0.00",
+      "availableDays": "7.00"
+    },
+    {
+      "alias": "90005",
+      "leaveType": "إجازة مرضية",
+      "takenDays": "0.00",
+      "ledgerRows": 1,
+      "accruedDays": "0.00",
+      "openingDays": "14.00",
+      "adjustedDays": "0.00",
+      "availableDays": "14.00"
+    },
+    {
+      "alias": "90006",
+      "leaveType": "إجازة سنوية",
+      "takenDays": "3.00",
+      "ledgerRows": 4,
+      "accruedDays": "0.00",
+      "openingDays": "7.42",
+      "adjustedDays": "0.00",
+      "availableDays": "4.42"
+    },
+    {
+      "alias": "90006",
+      "leaveType": "إجازة مرضية",
+      "takenDays": "0.00",
+      "ledgerRows": 1,
+      "accruedDays": "0.00",
+      "openingDays": "14.00",
+      "adjustedDays": "0.00",
+      "availableDays": "14.00"
+    },
+    {
+      "alias": "90007",
+      "leaveType": "إجازة سنوية",
+      "takenDays": "0.00",
+      "ledgerRows": 1,
+      "accruedDays": "0.00",
+      "openingDays": "14.17",
+      "adjustedDays": "0.00",
+      "availableDays": "14.17"
+    },
+    {
+      "alias": "90007",
+      "leaveType": "إجازة مرضية",
+      "takenDays": "0.00",
+      "ledgerRows": 1,
+      "accruedDays": "0.00",
+      "openingDays": "14.00",
+      "adjustedDays": "0.00",
+      "availableDays": "14.00"
+    },
+    {
+      "alias": "90008",
+      "leaveType": "إجازة سنوية",
+      "takenDays": "1.00",
+      "ledgerRows": 2,
+      "accruedDays": "0.00",
+      "openingDays": "28.67",
+      "adjustedDays": "0.00",
+      "availableDays": "27.67"
+    },
+    {
+      "alias": "90008",
+      "leaveType": "إجازة مرضية",
+      "takenDays": "0.00",
+      "ledgerRows": 1,
+      "accruedDays": "0.00",
+      "openingDays": "14.00",
+      "adjustedDays": "0.00",
+      "availableDays": "14.00"
+    },
+    {
+      "alias": "90009",
+      "leaveType": "إجازة سنوية",
+      "takenDays": "1.00",
+      "ledgerRows": 2,
+      "accruedDays": "0.00",
+      "openingDays": "10.67",
+      "adjustedDays": "0.00",
+      "availableDays": "9.67"
+    },
+    {
+      "alias": "90009",
+      "leaveType": "إجازة مرضية",
+      "takenDays": "3.00",
+      "ledgerRows": 4,
+      "accruedDays": "0.00",
+      "openingDays": "14.00",
+      "adjustedDays": "0.00",
+      "availableDays": "11.00"
+    },
+    {
+      "alias": "90010",
+      "leaveType": "إجازة سنوية",
+      "takenDays": "0.00",
+      "ledgerRows": 1,
+      "accruedDays": "0.00",
+      "openingDays": "9.44",
+      "adjustedDays": "0.00",
+      "availableDays": "9.44"
+    },
+    {
+      "alias": "90010",
+      "leaveType": "إجازة مرضية",
+      "takenDays": "0.00",
+      "ledgerRows": 1,
+      "accruedDays": "0.00",
+      "openingDays": "9.33",
+      "adjustedDays": "0.00",
+      "availableDays": "9.33"
+    },
+    {
+      "alias": "90011",
+      "leaveType": "إجازة مرضية",
+      "takenDays": "0.00",
+      "ledgerRows": 1,
+      "accruedDays": "0.00",
+      "openingDays": "9.33",
+      "adjustedDays": "0.00",
+      "availableDays": "9.33"
+    }
+  ],
+  "moneyInputs": {
+    "advancePlans": 0,
+    "allowances": 0,
+    "personalAllowance": 0,
+    "manualDifferences": 0,
+    "manualDeductions": 0,
+    "manualGrossOverrides": 0
+  }
+}

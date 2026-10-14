@@ -1,0 +1,1 @@
+{"id" : "01M4XW4D32Q50JWZYP290M2J39", "sourceRef" : "GOLD05-LEAVE-D06-SICK", "status" : "entered", "kind" : "leave_balance", "amount" : null, "days" : "14.00", "leaveTypeId" : "01M4XW3K36G3HZ09P5W33NMHBW", "anchor" : "2026-01-01"}

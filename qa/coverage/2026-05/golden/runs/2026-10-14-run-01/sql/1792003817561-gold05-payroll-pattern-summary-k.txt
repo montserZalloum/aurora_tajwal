@@ -1,0 +1,1 @@
+{"id" : "01M4XW0FZ02A52VQ6ZVKC09M89", "code" : "GOLD05-K-STATIC31-MAY2026", "start" : "2026-05-01", "end" : "2026-05-31", "cycleId" : "01M4XW0F2D5240VA1FQR3ANBC1", "days" : 31, "workDays" : 23, "restDays" : 4, "publicHolidayDays" : 4, "scheduledSeconds" : 1166400, "workSecondsExcludingPublicHolidays" : 993600, "wrongShiftDays" : 0}

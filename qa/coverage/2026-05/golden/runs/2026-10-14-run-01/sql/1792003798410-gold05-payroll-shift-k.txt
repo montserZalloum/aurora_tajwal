@@ -1,0 +1,1 @@
+[{"id" : "01M4XVZX9K0GE395RPN1RNSNDA", "name" : "gold05-daily-k-12h", "start" : "08:00:00", "end" : "20:00:00", "crosses" : false, "seconds" : 43200, "handover" : null, "site" : "01M4XVR9X3J7S50QV152XD7T65"}]

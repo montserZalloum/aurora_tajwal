@@ -1,0 +1,5 @@
+GOLD05 final stop verification
+Worktree: /Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gold05
+Command: rtk lsof -nP -iTCP:3630 -iTCP:4803 -sTCP:LISTEN
+Result: no listener rows; exit status 1 from lsof means neither owned port has a listening process.
+No PID was killed by this check.

@@ -1,0 +1,198 @@
+{
+  "database": "tajwal_qa_gold05_202605",
+  "actor": "QA-GOLD05-PAYROLL / scoped payroll accountant",
+  "path": "P-7 → تسوية جديدة → signed settlement component",
+  "requested": [
+    {
+      "alias": "D05",
+      "sourceCell": "BD",
+      "magnitude": "64.17",
+      "sign": 1,
+      "categoryKey": "salary_difference",
+      "purpose": "salary difference",
+      "personId": "01M4XVSM5V0X1EFFP2WT7C9RX8",
+      "jobNumber": "90004",
+      "categoryLabel": "فروقات راتب — GOLD05 May 2026",
+      "signedAmount": "+64.17",
+      "reason": "GOLD05 May 2026 BD — workbook manual input; client voucher/reason remains pending"
+    },
+    {
+      "alias": "D08",
+      "sourceCell": "BD",
+      "magnitude": "5.19",
+      "sign": 1,
+      "categoryKey": "salary_difference",
+      "purpose": "salary difference",
+      "personId": "01M4XVT21AVXKCRGEKQ34XCSZG",
+      "jobNumber": "90007",
+      "categoryLabel": "فروقات راتب — GOLD05 May 2026",
+      "signedAmount": "+5.19",
+      "reason": "GOLD05 May 2026 BD — workbook manual input; client voucher/reason remains pending"
+    },
+    {
+      "alias": "D09",
+      "sourceCell": "BD",
+      "magnitude": "4.92",
+      "sign": 1,
+      "categoryKey": "salary_difference",
+      "purpose": "salary difference",
+      "personId": "01M4XVT6JQADFE7J6BTXC1VZ6W",
+      "jobNumber": "90008",
+      "categoryLabel": "فروقات راتب — GOLD05 May 2026",
+      "signedAmount": "+4.92",
+      "reason": "GOLD05 May 2026 BD — workbook manual input; client voucher/reason remains pending"
+    },
+    {
+      "alias": "D04",
+      "sourceCell": "BM30",
+      "magnitude": "96.98",
+      "sign": -1,
+      "categoryKey": "manual_deduction",
+      "purpose": "manual deduction",
+      "personId": "01M4XVSFHSK07Y5E2NDFKAJ908",
+      "jobNumber": "90003",
+      "categoryLabel": "خصم يدوي — GOLD05 May 2026",
+      "signedAmount": "-96.98",
+      "reason": "GOLD05 May 2026 BM30 — workbook manual input; client voucher/reason remains pending"
+    },
+    {
+      "alias": "D14",
+      "sourceCell": "BI40",
+      "magnitude": "274.78",
+      "sign": 1,
+      "categoryKey": "gross_override",
+      "purpose": "positive gross override",
+      "personId": "01M4XVTXQ2VNGA8VKVFHFHV1F4",
+      "jobNumber": "90013",
+      "categoryLabel": "تسوية إجمالي يدوية — GOLD05 May 2026",
+      "signedAmount": "+274.78",
+      "reason": "GOLD05 May 2026 BI40 — workbook manual input; client voucher/reason remains pending"
+    }
+  ],
+  "before": {
+    "database": "tajwal_qa_gold05_202605",
+    "mayPeriods": 0,
+    "mayPayrollRuns": 0,
+    "mayPayslips": 0,
+    "mayComponents": 0,
+    "postedAdvancePlans": 0,
+    "targetPersonLines": 0
+  },
+  "entered": [],
+  "readback": [],
+  "failure": {
+    "alias": "D05",
+    "errorName": "ProductError",
+    "errorKind": "API_NON_2XX",
+    "message": "The POST request returned HTTP 422.",
+    "status": 422,
+    "payload": {
+      "code": "ValidationFailed",
+      "message_ar": "فشل التحقق من صحة الطلب",
+      "message_en": "request body failed validation: payslip_id: Too small: expected string to have >=1 characters",
+      "details": {
+        "fields": [
+          {
+            "path": "payslip_id",
+            "code": "too_small",
+            "message_en": "Too small: expected string to have >=1 characters",
+            "message_ar": "فشل التحقق من صحة الحقل"
+          }
+        ]
+      },
+      "trace_id": "01M4XYYW9ESFYVMTDZJRMWJ5KH"
+    },
+    "screenOffer": {
+      "pageText": "نظام تجوال لإدارة الدوام والرواتب\nv1.1\nمتصل بالقاعدة المركزية\nإجمالي الموظفين:\n650\nحشد الشت داون:\n+456\n7\nملف\nعمليات\nتقارير\nمساعدة\nF2\nإدخال دوام\nF3\nبحث بالرقم الوظيفي\nCtrl+S\nحفظ\nشجرة الشاشات — 58 شاشة\nالإدارة والإعدادات\n14\nالعملاء والمواقع\nالعملاء والعقود التجارية\nالمواقع والأقسام\nحزم العمل وأوامر الشراء\nقوائم الأسعار\nالمرجعيات\nالمسميات الوظيفية والدرجات\nالقوائم المرجعية\nتقويم العطل الرسمية\nالأسباب\nمحرّك القواعد\nإصدارات مجموعات القواعد\nمحرّر القواعد\nبروفايلات المواقع\nاكتمال الإعدادات\n6\nالتاغات (الوسوم)\nالوصول والحوكمة\nمدد الطوابير والتصعيد\nالموظفون والعقود\n5\nملفات الموظفين\nسجل الموظفين\nربط وإدارة العقود المتعددة\nالحساب المالي للموظف\nنهاية الخدمة\nالهوية والربط\nالأرصدة الافتتاحية\nالروستر والمطلوب\n11\nتعريف الروستر\nأنواع الشفتات\nتعريفات الدورات\nسجل الأنماط\nالتخطيط والإسناد\nالخطة السنوية\nخط زمن الإسنادات\nاستثناء تغطية مؤقت\nأيام الانتقال\nالمطلوب والفروقات\nعرض المطلوب\nالأشهر الخاصة\nإعلان روستر العميل\nفروقات الروستر\nالدوام والحضور\n5\nالكشوف\nصندوق الاعتماد\nشهر الموظف الواحد\nالتعديلات والتوقيع\nالكشف اليومي الموقَّع\nالميدان والمزامنة\nتعارض الروستر مع الدوام\n8\nالروستر مقابل الفعلي\nالرواتب والصرف\n13\nالدورة والاحتساب\nلوحة الدورة الشهرية\nتشغيل الرواتب\nمقارنة الإصدارات\nقسيمة الراتب (السلب)\nالاستحقاقات\nطلبات الإجازات والأرصدة\nالسلف\n19\nالتسويات والفروقات\nتقدير الضمان الاجتماعي\nالصرف والإقفال\nدورة التواريخ الحرة\nالصرف وتعليمات الدفع\nإقفال الفترة\n3\nتجميع التسوية\nالتحويلات الداخلية\nالفوترة والربحية\n5\nالفوترة\nبنود الفوترة\nبنّاء الفواتير\nكشف الفوترة حسب مصدر التصنيف\nعروض الأسعار\nالتحليل\nالربحية\nالبوابات والتقارير\n5\nالإشعارات\nمركز الإشعارات\n7\nالتقارير\nمصمّم التقارير\nمشغّل التقارير والتصدير\nسجل الاستثناءات والتجاوزات\nمستكشف سجل التدقيق\nQA-GOLD05-PAYROLL\nمحاسب رواتب\n— طاقم تجوال\nنطاق البيانات: 1 نطاق\nالتسويات والفروقات\n\nفئات مصنّفة، مبالغ ± ، الفترة المستهدفة\n\nتسوية جديدة\nالموظف\nالفترة\nالكل\n2026-05\n2026-06\n2026-07\n2026-08\n2026-09\n2026-10\n2026-11\nصفوف التسويات\n0\nالإجمالي المحسوب للخادم\nبنود موجبة\n0\nفروقات لصالح العامل (±)\nبنود سالبة\n0\nفروقات خصم (±)\nفئات التعديلات المالية\n3\nالفئات المعتمدة في المرجعيات\nالتسويات والفروقات المصنَّفة\nDS-58\n\nتعديلات مالية لمرة واحدة على راتب الموظف: إضافة أو خصم بفئة ومبلغ وفترة وسبب. لا يؤثر الطلب في الراتب حتى يعتمده مستخدم آخر. تصحيح شهر مغلق يُسجَّل في فترة لاحقة مفتوحة.\n\nالموظف\tالفئة\tالمبلغ ±\tالفترة المستهدفة\tالنوع\tالحالة\tالسبب\tإجراء\nلا توجد بيانات\nمحسوب عن 0 تسوية\nتسوية جديدة\nFR-PAY-8\nالموظف\nمحمود جاد اللة بخيت السوالقة — 90004\nالفئة\nتسوية إجمالي يدوية — GOLD05 May 2026\nخصم يدوي — GOLD05 May 2026\nفروقات راتب — GOLD05 May 2026\nالإشارة\nإضافة (+)\nخصم (−)\nالمبلغ\nالمبلغ بالدينار حتى أربع خانات عشرية\nالفترة المستهدفة\n2026-05\n2026-06\n2026-07\n2026-08\n2026-09\n2026-10\n2026-11\nقسيمة الراتب\nFR-PAY-7\nلا قسيمة مُجمَّعة لهذه الفترة — تُحلّ عند الإنشاء\nالسبب *\nتعذّر إنشاء التسوية\nفشل التحقق من صحة الطلب\nإلغاء\nحفظ كمسوّدة\nالجلسة: نشطة — QA-GOLD05-PAYROLL — طاقم تجوال\n•\nAsia/Amman (UTC+03)\n•\nالشاشة: التسويات والفروقات — المرحلة P5\nبيانات تجريبية — واجهة عرض فقط\n•\nقواعد الرواتب النشطة: إصدار 7\n•\n0\n•\n14/10/2026 22:41",
+      "categoryLabels": [
+        "فروقات راتب — GOLD05 May 2026",
+        "خصم يدوي — GOLD05 May 2026",
+        "تسوية إجمالي يدوية — GOLD05 May 2026"
+      ],
+      "targetMonthVisible": true,
+      "currentSlipHint": true
+    },
+    "screenshot": "screenshots/stage2-p7-gold05-pre-p2-attempt.png"
+  },
+  "screenOffer": {
+    "pageText": "نظام تجوال لإدارة الدوام والرواتب\nv1.1\nمتصل بالقاعدة المركزية\nإجمالي الموظفين:\n650\nحشد الشت داون:\n+456\n7\nملف\nعمليات\nتقارير\nمساعدة\nF2\nإدخال دوام\nF3\nبحث بالرقم الوظيفي\nCtrl+S\nحفظ\nشجرة الشاشات — 58 شاشة\nالإدارة والإعدادات\n14\nالعملاء والمواقع\nالعملاء والعقود التجارية\nالمواقع والأقسام\nحزم العمل وأوامر الشراء\nقوائم الأسعار\nالمرجعيات\nالمسميات الوظيفية والدرجات\nالقوائم المرجعية\nتقويم العطل الرسمية\nالأسباب\nمحرّك القواعد\nإصدارات مجموعات القواعد\nمحرّر القواعد\nبروفايلات المواقع\nاكتمال الإعدادات\n6\nالتاغات (الوسوم)\nالوصول والحوكمة\nمدد الطوابير والتصعيد\nالموظفون والعقود\n5\nملفات الموظفين\nسجل الموظفين\nربط وإدارة العقود المتعددة\nالحساب المالي للموظف\nنهاية الخدمة\nالهوية والربط\nالأرصدة الافتتاحية\nالروستر والمطلوب\n11\nتعريف الروستر\nأنواع الشفتات\nتعريفات الدورات\nسجل الأنماط\nالتخطيط والإسناد\nالخطة السنوية\nخط زمن الإسنادات\nاستثناء تغطية مؤقت\nأيام الانتقال\nالمطلوب والفروقات\nعرض المطلوب\nالأشهر الخاصة\nإعلان روستر العميل\nفروقات الروستر\nالدوام والحضور\n5\nالكشوف\nصندوق الاعتماد\nشهر الموظف الواحد\nالتعديلات والتوقيع\nالكشف اليومي الموقَّع\nالميدان والمزامنة\nتعارض الروستر مع الدوام\n8\nالروستر مقابل الفعلي\nالرواتب والصرف\n13\nالدورة والاحتساب\nلوحة الدورة الشهرية\nتشغيل الرواتب\nمقارنة الإصدارات\nقسيمة الراتب (السلب)\nالاستحقاقات\nطلبات الإجازات والأرصدة\nالسلف\n19\nالتسويات والفروقات\nتقدير الضمان الاجتماعي\nالصرف والإقفال\nدورة التواريخ الحرة\nالصرف وتعليمات الدفع\nإقفال الفترة\n3\nتجميع التسوية\nالتحويلات الداخلية\nالفوترة والربحية\n5\nالفوترة\nبنود الفوترة\nبنّاء الفواتير\nكشف الفوترة حسب مصدر التصنيف\nعروض الأسعار\nالتحليل\nالربحية\nالبوابات والتقارير\n5\nالإشعارات\nمركز الإشعارات\n7\nالتقارير\nمصمّم التقارير\nمشغّل التقارير والتصدير\nسجل الاستثناءات والتجاوزات\nمستكشف سجل التدقيق\nQA-GOLD05-PAYROLL\nمحاسب رواتب\n— طاقم تجوال\nنطاق البيانات: 1 نطاق\nالتسويات والفروقات\n\nفئات مصنّفة، مبالغ ± ، الفترة المستهدفة\n\nتسوية جديدة\nالموظف\nالفترة\nالكل\n2026-05\n2026-06\n2026-07\n2026-08\n2026-09\n2026-10\n2026-11\nصفوف التسويات\n0\nالإجمالي المحسوب للخادم\nبنود موجبة\n0\nفروقات لصالح العامل (±)\nبنود سالبة\n0\nفروقات خصم (±)\nفئات التعديلات المالية\n3\nالفئات المعتمدة في المرجعيات\nالتسويات والفروقات المصنَّفة\nDS-58\n\nتعديلات مالية لمرة واحدة على راتب الموظف: إضافة أو خصم بفئة ومبلغ وفترة وسبب. لا يؤثر الطلب في الراتب حتى يعتمده مستخدم آخر. تصحيح شهر مغلق يُسجَّل في فترة لاحقة مفتوحة.\n\nالموظف\tالفئة\tالمبلغ ±\tالفترة المستهدفة\tالنوع\tالحالة\tالسبب\tإجراء\nلا توجد بيانات\nمحسوب عن 0 تسوية\nتسوية جديدة\nFR-PAY-8\nالموظف\nمحمود جاد اللة بخيت السوالقة — 90004\nالفئة\nتسوية إجمالي يدوية — GOLD05 May 2026\nخصم يدوي — GOLD05 May 2026\nفروقات راتب — GOLD05 May 2026\nالإشارة\nإضافة (+)\nخصم (−)\nالمبلغ\nالمبلغ بالدينار حتى أربع خانات عشرية\nالفترة المستهدفة\n2026-05\n2026-06\n2026-07\n2026-08\n2026-09\n2026-10\n2026-11\nقسيمة الراتب\nFR-PAY-7\nلا قسيمة مُجمَّعة لهذه الفترة — تُحلّ عند الإنشاء\nالسبب *\nتعذّر إنشاء التسوية\nفشل التحقق من صحة الطلب\nإلغاء\nحفظ كمسوّدة\nالجلسة: نشطة — QA-GOLD05-PAYROLL — طاقم تجوال\n•\nAsia/Amman (UTC+03)\n•\nالشاشة: التسويات والفروقات — المرحلة P5\nبيانات تجريبية — واجهة عرض فقط\n•\nقواعد الرواتب النشطة: إصدار 7\n•\n0\n•\n14/10/2026 22:41",
+    "categoryLabels": [
+      "فروقات راتب — GOLD05 May 2026",
+      "خصم يدوي — GOLD05 May 2026",
+      "تسوية إجمالي يدوية — GOLD05 May 2026"
+    ],
+    "targetMonthVisible": true,
+    "currentSlipHint": true
+  },
+  "p7RequiresComputedSlip": true,
+  "remaining": [
+    {
+      "alias": "D05",
+      "sourceCell": "BD",
+      "magnitude": "64.17",
+      "sign": 1,
+      "categoryKey": "salary_difference",
+      "purpose": "salary difference",
+      "personId": "01M4XVSM5V0X1EFFP2WT7C9RX8",
+      "jobNumber": "90004",
+      "categoryLabel": "فروقات راتب — GOLD05 May 2026",
+      "signedAmount": "+64.17",
+      "reason": "GOLD05 May 2026 BD — workbook manual input; client voucher/reason remains pending"
+    },
+    {
+      "alias": "D08",
+      "sourceCell": "BD",
+      "magnitude": "5.19",
+      "sign": 1,
+      "categoryKey": "salary_difference",
+      "purpose": "salary difference",
+      "personId": "01M4XVT21AVXKCRGEKQ34XCSZG",
+      "jobNumber": "90007",
+      "categoryLabel": "فروقات راتب — GOLD05 May 2026",
+      "signedAmount": "+5.19",
+      "reason": "GOLD05 May 2026 BD — workbook manual input; client voucher/reason remains pending"
+    },
+    {
+      "alias": "D09",
+      "sourceCell": "BD",
+      "magnitude": "4.92",
+      "sign": 1,
+      "categoryKey": "salary_difference",
+      "purpose": "salary difference",
+      "personId": "01M4XVT6JQADFE7J6BTXC1VZ6W",
+      "jobNumber": "90008",
+      "categoryLabel": "فروقات راتب — GOLD05 May 2026",
+      "signedAmount": "+4.92",
+      "reason": "GOLD05 May 2026 BD — workbook manual input; client voucher/reason remains pending"
+    },
+    {
+      "alias": "D04",
+      "sourceCell": "BM30",
+      "magnitude": "96.98",
+      "sign": -1,
+      "categoryKey": "manual_deduction",
+      "purpose": "manual deduction",
+      "personId": "01M4XVSFHSK07Y5E2NDFKAJ908",
+      "jobNumber": "90003",
+      "categoryLabel": "خصم يدوي — GOLD05 May 2026",
+      "signedAmount": "-96.98",
+      "reason": "GOLD05 May 2026 BM30 — workbook manual input; client voucher/reason remains pending"
+    },
+    {
+      "alias": "D14",
+      "sourceCell": "BI40",
+      "magnitude": "274.78",
+      "sign": 1,
+      "categoryKey": "gross_override",
+      "purpose": "positive gross override",
+      "personId": "01M4XVTXQ2VNGA8VKVFHFHV1F4",
+      "jobNumber": "90013",
+      "categoryLabel": "تسوية إجمالي يدوية — GOLD05 May 2026",
+      "signedAmount": "+274.78",
+      "reason": "GOLD05 May 2026 BI40 — workbook manual input; client voucher/reason remains pending"
+    }
+  ],
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gold05/qa/coverage/2026-05/golden/runs/2026-10-14-run-01/sql/1792006908021-stage2-gold05-p7-before-p2-preflight.txt"
+  ]
+}

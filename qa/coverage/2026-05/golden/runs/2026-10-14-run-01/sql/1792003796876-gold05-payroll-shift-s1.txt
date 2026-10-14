@@ -1,0 +1,1 @@
+[{"id" : "01M4XVZVSQWWWPGG57AAV3CW2E", "name" : "gold05-shift-s1-16h", "start" : "06:00:00", "end" : "22:00:00", "crosses" : false, "seconds" : 57600, "handover" : null, "site" : "01M4XVR9X3J7S50QV152XD7T65"}]

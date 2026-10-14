@@ -1,0 +1,4 @@
+GOLD05 May 2026 DB guard PASS database=tajwal_qa_gold05_202605 api_port=3630 app_port=4803
+tajwal_qa_gold05_202605
+tajwal_qa_gold05_202605_snap_p0
+

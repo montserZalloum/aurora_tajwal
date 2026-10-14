@@ -1,0 +1,1 @@
+{"id" : "01M4XW3VRX6154WMQR0G70AXMB", "sourceRef" : "GOLD05-LEAVE-D02-ANNUAL", "status" : "entered", "kind" : "leave_balance", "amount" : null, "days" : "24.67", "leaveTypeId" : "01M4XW3HS2092HS6EHQWRHCY0T", "anchor" : "2026-01-01"}

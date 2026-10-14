@@ -1,0 +1,282 @@
+{
+  "client": "golden",
+  "period": "2026-05",
+  "rules": [
+    {
+      "rule_id": "WB-01",
+      "rule": "D01–D14 follow SALARY rows 27–40 in row order. SALARY A is the visible serial, B the real name, AS is labelled department but contains the client name, AT contains job titles, AU is attendance type, and E is the schedule code.",
+      "source": [
+        "SALARY!A27:B40",
+        "SALARY!AS27:AU40",
+        "SALARY!E27:E40"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-02",
+      "rule": "Pattern templates are SALARY rows 4–25; day 1–31 is F:AJ. SALARY required-hours AL is the sum of numeric template hours and the main actual-hours total AK is SUM(F:AJ).",
+      "source": [
+        "SALARY!E4:AJ25",
+        "SALARY!AL27:AL40",
+        "SALARY!AK27:AK40"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-03",
+      "rule": "Salary employee row maps to attendance row by SALARY row − 25. Salary actual grid F:AJ maps to الدوام D:AH; daily classes are basic AK:BO, OT BR:CX, rest CY:EC, PH EF:FJ; salary AM/AN/AO/AQ hold the class totals.",
+      "source": [
+        "SALARY!F27:AJ40",
+        "الدوام!D2:AH15",
+        "الدوام!AK2:FJ15",
+        "SALARY!AM27:AQ40"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-04",
+      "rule": "Friday rows 26–39 map to SALARY rows 27–40. Friday!AN:AS are F1–F6 slots, AT their total, AU total weekly/rest plus Eid hours, AV the manual Eid-hours block, and AW the attendance type; SALARY AP links to Friday AU.",
+      "source": [
+        "Friday!B2:AW39",
+        "SALARY!AP27:AP40"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-05",
+      "rule": "Annual and SICK rows 4–17 map to SALARY rows 27–40 and contain day-specific hours in C:AG. AK is each leave total. SALARY BG/BH are annual hours/pay; BE/BF are sick hours/pay.",
+      "source": [
+        "Annual!B4:AL17",
+        "SICK!B4:AL17",
+        "SALARY!BE27:BH40"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-06",
+      "rule": "سلف has headers only and no employee ledger row. الخصمات rows 3–16 align to SALARY rows 27–40; salary BM links to الخصمات AK except BM30 is manually overridden.",
+      "source": [
+        "سلف!A1:E236",
+        "الخصمات!A3:AL16",
+        "SALARY!BK27:BM40"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-07",
+      "rule": "Workbook monthly Basic AV = salary ÷ 248 × (basic-class hours + Friday!AU). Shift Basic = basic-class hours × salary ÷ required hours. Daily Basic = (basic hours ÷ 12) × (salary ÷ 27). Workbook OT and premium formulas are mapped individually and recomputed from their source inputs.",
+      "source": [
+        "SALARY!A3:C5",
+        "SALARY!AM27:AZ40",
+        "tools/corpus/units/05-golden.py"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WB-08",
+      "rule": "Workbook daily-wage overtime is hours × 290 ÷ 248 × 1.25; daily rest-day work is flat 1 JOD/hour. Shift and monthly premium formulas use C ÷ 248; shift premiums therefore differ from the written rule decided in PD-383.",
+      "source": [
+        "SALARY!AW27:AY40",
+        "tools/corpus/units/05-golden.py",
+        "docs/phases/DECISIONS.md PD-383, PD-428, PD-438"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WR-01",
+      "rule": "Classify actual hours on a work day as basic up to roster hours, with excess as OT; actual hours on an off-pattern day are rest-day work. A holiday calendar turns a rostered work day into PH, while a rest day remains rest (PD-66).",
+      "source": [
+        "docs/requirements.md BR-1, BR-2",
+        "docs/phases/DECISIONS.md PD-66",
+        "docs/PRD.md §5.2.3"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-02",
+      "rule": "Monthly M uses salary ÷ 248 × (basic + BR-6a paid-rest gap × monthly completion ratio + recognised PH roster hours). The denominator is available non-PH pattern workdays; worked PH dates count in the completion numerator (PD-386), and approved annual/sick leave counts (FR-FRI-12). Basic, rest entitlement and holiday allowance fold into one Basic line (PD-364). Shifts use salary ÷ PH-exclusive required hours and receive no weekly rest or unworked-PH allowance.",
+      "source": [
+        "docs/requirements.md BR-3, BR-6, BR-6a, BR-8",
+        "docs/PRD.md §§5.5.1–5.5.3",
+        "docs/phases/DECISIONS.md PD-364"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-03",
+      "rule": "Written multipliers: monthly OT 1.25, rest 1.5, PH work 1.5; shifts OT 1.25, rest 1.25, PH work 1.5, all shift/monthly premiums use the basic denominator under PD-383. Golden daily OT is 290÷248×1.25. Golden daily rest work is the plain personal hourly rate C÷27÷12 under PD-438; workbook SALARY!AY instead pays a flat 1 JOD/hour, an accepted source difference.",
+      "source": [
+        "docs/requirements.md §4.4 BR-2/BR-3",
+        "docs/phases/DECISIONS.md PD-383, PD-428, PD-438"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-04",
+      "rule": "PD-573 pays the pattern hours for every recognised PH work date, worked or not, within Basic; worked PH hours separately receive ×1.5. CONVENTION CLIENT-PH-CALENDAR recognises May 25–30 only; May 1 is ordinary pending client Labour Day recognition. M has five PH work dates (25–28, 30) = 40 allowance hours if continuity passes; M Friday 29 remains rest. S1 has six PH dates = 96 hours and 160 required hours; K stays holiday-blind under BR-2.",
+      "source": [
+        "docs/requirements.md BR-8, BR-22",
+        "docs/PRD.md §5.5.3",
+        "docs/phases/DECISIONS.md PD-66, PD-573",
+        "https://www.pm.gov.jo/AR//NewsDetails/am0751",
+        "SALARY!E4:AJ7"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-05",
+      "rule": "Annual and Sick are entered by person and source date. Each positive daily ledger entry must be on a date with no actual attendance; annual/sick leave pay uses the person’s own basic hourly rate and approved tier. Their leave days count toward monthly rest completion per FR-FRI-12.",
+      "source": [
+        "docs/requirements.md BR-10, BR-10a, BR-10b",
+        "docs/PRD.md §5.5.4, FR-FRI-12",
+        "Annual!C4:AG17",
+        "SICK!C4:AG17"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-06",
+      "rule": "RULING GOLDEN-M-PATTERN: M is six pattern workdays followed by Friday rest: work May 2–7, 9–14, 16–21, 23–28, 30–31; rest Fridays 1, 8, 15, 22, 29. This gives 26 PH-inclusive roster days / 208 h, 5 PH workdays / 40 h, and 21 non-PH required days / 168 h. The workbook's May 25–30 blanks are a client Eid rostering override, not pattern rest.",
+      "source": [
+        "docs/phases/DECISIONS.md PD-66",
+        "SALARY!E4:AJ25 pattern templates",
+        "orchestrator ruling GOLD05-REF delta 1"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-07",
+      "rule": "Holiday continuity uses a paid annual/sick leave entry on an employed pattern-work boundary day as continuity coverage with zero worked hours (D02 Annual 2026-05-31). This applies FR-FRI-12's approved paid-leave count; D14 has no attendance or leave and fails continuity. A-10's holiday_allowance requires_continuity and denial_cutoff=0 express the configured rule.",
+      "source": [
+        "docs/requirements.md FR-FRI-7, FR-FRI-12",
+        "docs/phases/DECISIONS.md PD-387, PD-573",
+        "Annual!AG5 (D02 2026-05-31)"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-06",
+      "rule": "General allowance proration is allowance × positive basic workdays ÷ numeric roster workdays; personal allowance is not prorated. Advances reduce net only when an instalment is posted; other deductions require a mapped ledger or a documented PD-430 override.",
+      "source": [
+        "docs/requirements.md BR-11, BR-12, BR-16",
+        "docs/phases/DECISIONS.md PD-430"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-07",
+      "rule": "Social Security is person-level at 7.5%; threshold eligibility and registered wage are setup inputs, not inferred from API code. TAX-JO2026 annualises taxable earnings, subtracts the 9,000 JOD exemption, applies the six repo brackets, then divides by 12 (G-28; accountant confirmation remains open).",
+      "source": [
+        "docs/requirements.md BR-9, BR-9a",
+        "qa/coverage/GAPS.md G-28",
+        "api/db/seed/p5/tax-brackets.ts:29-65",
+        "docs/phases/DECISIONS.md DD-5"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "CONV-SS-BK",
+      "rule": "CONVENTION SS-BK: enrol exactly workers with a nonzero employee SS amount in SALARY (D01–D10); registered wage equals salary base C; employee share 7.5%; hire-date placeholder 2026-01-01. Source formula thresholds are D03=12, D04=8, D05=8, D10=8 days versus 16 for other live formulas. Preserve these as person-specific metadata/override candidates if accepted. Person-level enrolment, registered wage and threshold overrides are system inputs (FR-EMP-10; PRD §9.2); A-10 also exposes the ss_policy default. BR-9a otherwise treats established monthly-salaried people as covered without an attendance threshold. BJ37:BJ40 are deleted, so D11–D14 remain excluded by this explicit convention pending confirmation.",
+      "source": [
+        "SALARY!BJ27:BJ40",
+        "SALARY!C27:C40",
+        "verification-scripts/05/golden/تحقق برمجي.md §9",
+        "docs/requirements.md FR-EMP-10, BR-9a",
+        "docs/PRD.md §9.2"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-ADV-BL",
+      "rule": "CONVENTION ADV-BL: any posted current advance column BK/BL would be treated as the May instalment, amount equals the posted instalment. For Golden, سلف is empty and the posted values are all zero/blank, so no advances are recovered.",
+      "source": [
+        "SALARY!BK27:BL40",
+        "سلف!A1:E236",
+        "docs/requirements.md BR-12"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-TAX-JO2026",
+      "rule": "CONVENTION TAX-JO2026 / G-28: use the repository’s static Jordan-2026 progressive tax brackets and 9,000 annual exemption; source table api/db/seed/p5/tax-brackets.ts:29-65. Tax remains a coverage convention pending accountant confirmation (DD-5).",
+      "source": [
+        "qa/coverage/GAPS.md G-28",
+        "api/db/seed/p5/tax-brackets.ts:29-65",
+        "docs/phases/DECISIONS.md DD-5"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-HIRE-PLACEHOLDER",
+      "rule": "CONVENTION HIRE-PLACEHOLDER: hire date 2026-01-01 for anyone with Social Security, an advance balance, or an opening annual/sick leave balance; otherwise contract start 2026-05-01. The workbook has no contract start dates.",
+      "source": [
+        "SALARY!A27:BU40",
+        "Annual!AI4:AJ17",
+        "SICK!AI4:AJ17"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-LEAVE-DATES",
+      "rule": "CONVENTION LEAVE-DATE-SOURCE: the Annual and SICK sheets have day-specific cells, so use their exact dates rather than synthetic dates. If a sheet row has aggregate hours but no dated grid entry, label it ANNUAL-NONE or SICK-NONE and do not invent leave.",
+      "source": [
+        "Annual!C4:AG17",
+        "SICK!C4:AG17",
+        "docs/requirements.md BR-10a, BR-10b"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-LEAVE-BALANCE-UNIT",
+      "rule": "CONVENTION LEAVE-BALANCE-UNIT: the workbook stores opening/closing Annual and SICK balances as hours while BR-10a stores system balances in days. Convert each opening workbook balance to a setup-day equivalent using the person's nominal roster day (M=8 h, S1/S2=16 h, K=12 h); confirm the actual opening balances, entitlement, and contract-year anchor with the client.",
+      "source": [
+        "Annual!AI4:AK17",
+        "SICK!AI4:AK17",
+        "docs/requirements.md BR-10a",
+        "docs/PRD.md §5.5.4"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-MANUAL-OVERRIDES",
+      "rule": "CONVENTION MANUAL-OVERRIDES: preserve SALARY BD differences, BM30=96.98, and BI40=274.78 as explicit lines under PD-430, with reason/evidence confirmation still required. BI40 is a positive earning override, not a salary difference column.",
+      "source": [
+        "SALARY!BD31,BD34:BD35",
+        "SALARY!BM30",
+        "SALARY!BI40",
+        "docs/phases/DECISIONS.md PD-430",
+        "verification-scripts/05/golden/تحقق برمجي.md §9"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-CLIENT-PH-CALENDAR",
+      "rule": "CONVENTION CLIENT-PH-CALENDAR: recognise May 25–30 (25 Independence Day, 26–30 Eid al-Adha) for the written-rule oracle, pending client calendar confirmation. May 1 Labour Day is not recognised and is ordinary unless the client confirms otherwise. Convert only a rostered work-pattern date to PH; pattern rests stay rest, and daily-wage K is never PH-marked.",
+      "source": [
+        "docs/requirements.md BR-2, BR-22, FR-FRI-11",
+        "docs/PRD.md §§5.4.2, 5.5.3",
+        "docs/phases/DECISIONS.md PD-66, PD-573",
+        "https://www.pm.gov.jo/AR//NewsDetails/am0751",
+        "SALARY!E4:AJ25"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-CLOCKS",
+      "rule": "CONVENTION CLOCKS: synthetic punches use one exact-duration IN/OUT pair per positive workbook day at the selected shift start; there are no source clock/break times, so the zero-break shift windows are test conventions.",
+      "source": [
+        "SALARY!F27:AJ40",
+        "qa/coverage/tools/README.md synthetic punch rules 1–8"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "READER-01",
+      "rule": "Each formula in the mapped SALARY employee rows is independently recomputed from workbook inputs and compared with its cached value.",
+      "source": [
+        "formula cells in SALARY employee rows"
+      ],
+      "flag": "derived"
+    }
+  ]
+}

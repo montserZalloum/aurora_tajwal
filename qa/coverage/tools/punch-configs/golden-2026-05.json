@@ -1,0 +1,60 @@
+{
+  "client": "golden",
+  "workbook_timestamp": "2026-10-14T00:00:00Z",
+  "filename_prefix": "GOLDEN",
+  "business_timezone": "Asia/Amman",
+  "badge_prefix": "GOLD-",
+  "alias_regex": "D\\d{2}",
+  "reference_hours_field": "salary_grid_hours",
+  "hours_key": "hours",
+  "seconds_precision": true,
+  "source_sheet": "SALARY!F27:AJ40 joined by row to الدوام!D2:AH15",
+  "default_shift_code": "golden-monthly-8h",
+  "pattern_shift_codes": {
+    "M": "golden-monthly-8h",
+    "S1": "golden-s1-16h-day",
+    "S2": "golden-s2-16h-night",
+    "K": "golden-k-12h-day"
+  },
+  "shift_definitions": {
+    "golden-monthly-8h": {
+      "start": "08:00",
+      "end": "16:00",
+      "break": "00:00",
+      "paid_hours": "8",
+      "basis": "Synthetic day window for the M 8 h pattern. The workbook supplies daily hours only; no source clock or break time was provided."
+    },
+    "golden-s1-16h-day": {
+      "start": "06:00",
+      "end": "22:00",
+      "break": "00:00",
+      "paid_hours": "16",
+      "basis": "Synthetic day window for the S1 16 h pattern. The workbook supplies daily hours only; no source clock or break time was provided."
+    },
+    "golden-s2-16h-night": {
+      "start": "14:00",
+      "end": "06:00",
+      "break": "00:00",
+      "paid_hours": "16",
+      "basis": "Synthetic night window for the S2 16 h pattern; checkout is next date. The workbook supplies daily hours only; no source clock or break time was provided."
+    },
+    "golden-k-12h-day": {
+      "start": "08:00",
+      "end": "20:00",
+      "break": "00:00",
+      "paid_hours": "12",
+      "basis": "Synthetic day window for the K 12 h pattern. The workbook supplies daily hours only; no source clock or break time was provided."
+    }
+  },
+  "two_person_aliases": [
+    "D01",
+    "D05"
+  ],
+  "department": "عام",
+  "department_id": "1",
+  "department_id_note": "Temporary import-fixture department; SALARY!AS contains the company name rather than a department. The UI lane should create this test department unless client input supplies the real one.",
+  "worksheet_title": "Golden May Synthetic",
+  "device_name": "Golden May 2026 Synthetic",
+  "device_serial": "GOLD-2026-05-SYNTH-01",
+  "data_source": "Synthetic"
+}

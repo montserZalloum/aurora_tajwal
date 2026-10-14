@@ -1,0 +1,1 @@
+[{"id" : "01M4XVWP1EA712DZ37FTYZSHTP", "personId" : "01M4XVS1MWX02C2HNJ9S0A4PDK", "alias" : "صابرين صلاح إبراهيم السودة", "jobTitle" : "سكرتيرة", "attendanceType" : "شهري", "payRate" : "500.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

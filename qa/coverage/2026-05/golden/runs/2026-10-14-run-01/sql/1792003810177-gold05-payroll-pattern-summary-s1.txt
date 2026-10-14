@@ -1,0 +1,1 @@
+{"id" : "01M4XW08RWE0F1S84J0T0BZFG2", "code" : "GOLD05-S1-7ON7OFF-MAY2026", "start" : "2026-05-01", "end" : "2026-05-31", "cycleId" : "01M4XW07WAP6DMW8PMPHDH2M37", "days" : 31, "workDays" : 10, "restDays" : 15, "publicHolidayDays" : 6, "scheduledSeconds" : 921600, "workSecondsExcludingPublicHolidays" : 576000, "wrongShiftDays" : 0}

@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gold05_202605", "periodStatus" : null, "attendance" : 278, "dailySheets" : 31, "completedApprovalInstances" : 31, "payrollRuns" : 0, "payslips" : 0}

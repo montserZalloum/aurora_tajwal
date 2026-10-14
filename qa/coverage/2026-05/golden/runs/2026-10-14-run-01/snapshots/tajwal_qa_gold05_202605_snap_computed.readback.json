@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gold05_202605_snap_computed", "stage" : "computed", "migrationHead" : "1282", "persons" : 14, "contracts" : 14, "deviceEvents" : 556, "activePairs" : 278, "openMayQueueItems" : 31, "maySheets" : 31, "completedMaySheets" : 31, "mayPayrollRuns" : 1, "mayPayslips" : 14, "settlementLines" : 0}

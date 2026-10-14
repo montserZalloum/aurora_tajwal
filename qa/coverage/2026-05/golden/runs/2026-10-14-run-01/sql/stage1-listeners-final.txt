@@ -1,0 +1,2 @@
+GOLD05 stack stop check after world snapshot (2026-10-14T19:07:26Z)
+TCP 3630 and 4803 clear

@@ -1,0 +1,1 @@
+{"id" : "01M4XXY1T21PVGJ75Z3Q3SH56K", "domain" : "overtime_authorization", "nameAr" : "تفويض OT-AUTH — GOLD05 May 2026 QA", "nameEn" : "GOLD05 May 2026 synthetic OT authorization", "requiresNote" : true, "requiresApproval" : false, "createdByRaw" : null, "createdByLogin" : null}

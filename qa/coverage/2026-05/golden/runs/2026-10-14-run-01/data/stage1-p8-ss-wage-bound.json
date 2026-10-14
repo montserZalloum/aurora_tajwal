@@ -1,0 +1,44 @@
+{
+  "database": "tajwal_qa_gold05_202605",
+  "actor": "U-152 / super-admin (P-8 is admin-only in the existing UI)",
+  "convention": "CONVENTION SS-BK: Golden values use the adapted May P-8 recipe and api/db/seed/p5/ss-bounds.ts; floor is unset pending separate confirmation.",
+  "write": {
+    "status": 200,
+    "valid_from": "2026-01-01",
+    "valid_to": null,
+    "ceiling": "3733.0000",
+    "floor": null,
+    "employee_rate": "0.075000",
+    "employer_rate": "0.142500",
+    "source": "P-8 manual",
+    "confirmed": false,
+    "response": {
+      "rows": [
+        {
+          "id": "01M4XW0TQ1WHW58DFTY6MGYC2M",
+          "legal_entity_id": "00000000000000000000000000",
+          "valid_from": "2026-01-01",
+          "valid_to": null,
+          "ceiling": "3733.0000",
+          "floor": null,
+          "employee_rate": "0.075000",
+          "employer_rate": "0.142500",
+          "source": "P-8 manual",
+          "confirmed": false
+        }
+      ],
+      "total_row_count": 1,
+      "totals": {}
+    }
+  },
+  "readback": {
+    "valid_from": "2026-01-01",
+    "valid_to": null,
+    "ceiling": "3733.0000",
+    "floor": null,
+    "employee_rate": "0.075000",
+    "employer_rate": "0.142500",
+    "source": "P-8 manual",
+    "confirmed": false
+  }
+}

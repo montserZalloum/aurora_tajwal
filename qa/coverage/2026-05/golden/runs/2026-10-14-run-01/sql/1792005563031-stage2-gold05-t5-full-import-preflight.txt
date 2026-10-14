@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gold05_202605", "site" : "موقع المثلث الذهبي — غير مسمى", "twoPersonBatch" : {"id" : "01M4XXNKH4CA0XTMEWV6NMR5C1", "status" : "completed", "rowCount" : 72}, "fullBatchCount" : 0, "deviceEvents" : 72, "activePairs" : 36}

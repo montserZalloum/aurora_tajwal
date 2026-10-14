@@ -1,0 +1,1 @@
+[{"id" : "01M4XVWYXBTC6NFCVAX3HBZMX4", "personId" : "01M4XVSXDNK9KYRMD85S6YBKD8", "alias" : "محمود خالد محمود النعانعة", "jobTitle" : "مأمور قبان", "attendanceType" : "شهري", "payRate" : "350.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gold05_202605", "categories" : [{"id" : "01M4XYX792JGYJEVWKCYJ43CQY", "nameAr" : "تسوية إجمالي يدوية — GOLD05 May 2026", "sign" : 1}, {"id" : "01M4XYX6CV7QGKFQMVC9TJ5VP8", "nameAr" : "خصم يدوي — GOLD05 May 2026", "sign" : -1}, {"id" : "01M4XYX5JXMN9STTHB6F31NQ94", "nameAr" : "فروقات راتب — GOLD05 May 2026", "sign" : 1}]}

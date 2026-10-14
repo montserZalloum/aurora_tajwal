@@ -1,0 +1,1 @@
+[{"id" : "01M4XVX02VN2N5CCDZBB37H185", "personId" : "01M4XVT21AVXKCRGEKQ34XCSZG", "alias" : "محمد رائد ناهض ياسين", "jobTitle" : "سائق جك", "attendanceType" : "شهري", "payRate" : "475.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

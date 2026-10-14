@@ -1,0 +1,30 @@
+{
+  "payslip_comparator_rows": 238,
+  "payslip_rows_different_from_workbook": 71,
+  "payslip_rows_different_from_written_rule_over_tolerance_0_0001": 36,
+  "payslip_rows_different_from_written_rule_over_tolerance_0_0005": 26,
+  "payslip_adjudicated_rows": 74,
+  "payslip_adjudication_classes": {
+    "harness": 29,
+    "source_inconsistency": 19,
+    "input": 1,
+    "product": 25
+  },
+  "hour_comparator_rows": 1736,
+  "hour_cells_different_from_workbook": 74,
+  "hour_cells_different_from_written_rule": 30,
+  "hour_adjudicated_cells": 74,
+  "hour_adjudication_classes": {
+    "source_inconsistency": 44,
+    "product": 30
+  },
+  "all_adjudicated_rows": 148,
+  "all_adjudication_classes": {
+    "source_inconsistency": 63,
+    "product": 55,
+    "harness": 29,
+    "input": 1
+  },
+  "money_tolerance_jod": "0.0005",
+  "evidence": "compare/adjudication.csv"
+}

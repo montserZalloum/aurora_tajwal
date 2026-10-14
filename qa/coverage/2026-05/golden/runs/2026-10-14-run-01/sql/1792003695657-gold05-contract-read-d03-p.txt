@@ -1,0 +1,1 @@
+[{"id" : "01M4XVWRYCJQN54SF2FXSBFGSB", "personId" : "01M4XVSB0RZG8CJE6C1AVM9YSP", "alias" : "محمد حمد مطر السعادنة", "jobTitle" : "سائق جك", "attendanceType" : "شهري", "payRate" : "960.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

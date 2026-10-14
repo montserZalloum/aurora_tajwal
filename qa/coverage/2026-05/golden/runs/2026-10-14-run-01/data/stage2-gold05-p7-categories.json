@@ -1,0 +1,89 @@
+{
+  "database": "tajwal_qa_gold05_202605",
+  "actor": "U-152 / A-6 lookup administrator",
+  "route": "A-6 → فئات التسويات; existing shared a6.readLookup/createLookup actions",
+  "screenOffer": {
+    "fields": [
+      "الفئة",
+      "اتجاه السطر"
+    ],
+    "signs": {
+      "positive": "+1",
+      "negative": "-1"
+    },
+    "perClientScope": false
+  },
+  "before": [],
+  "created": [
+    {
+      "key": "salary_difference",
+      "nameAr": "فروقات راتب — GOLD05 May 2026",
+      "sign": 1,
+      "use": "D05 +64.17, D08 +5.19, D09 +4.92",
+      "id": "01M4XYX5JXMN9STTHB6F31NQ94",
+      "status": 201,
+      "actor": "U-152 / A-6 administrator"
+    },
+    {
+      "key": "manual_deduction",
+      "nameAr": "خصم يدوي — GOLD05 May 2026",
+      "sign": -1,
+      "use": "D04 −96.98",
+      "id": "01M4XYX6CV7QGKFQMVC9TJ5VP8",
+      "status": 201,
+      "actor": "U-152 / A-6 administrator"
+    },
+    {
+      "key": "gross_override",
+      "nameAr": "تسوية إجمالي يدوية — GOLD05 May 2026",
+      "sign": 1,
+      "use": "D14 +274.78 positive earning override",
+      "id": "01M4XYX792JGYJEVWKCYJ43CQY",
+      "status": 201,
+      "actor": "U-152 / A-6 administrator"
+    }
+  ],
+  "categories": [
+    {
+      "key": "salary_difference",
+      "nameAr": "فروقات راتب — GOLD05 May 2026",
+      "sign": 1,
+      "use": "D05 +64.17, D08 +5.19, D09 +4.92"
+    },
+    {
+      "key": "manual_deduction",
+      "nameAr": "خصم يدوي — GOLD05 May 2026",
+      "sign": -1,
+      "use": "D04 −96.98"
+    },
+    {
+      "key": "gross_override",
+      "nameAr": "تسوية إجمالي يدوية — GOLD05 May 2026",
+      "sign": 1,
+      "use": "D14 +274.78 positive earning override"
+    }
+  ],
+  "readback": [
+    {
+      "id": "01M4XYX792JGYJEVWKCYJ43CQY",
+      "nameAr": "تسوية إجمالي يدوية — GOLD05 May 2026",
+      "sign": 1
+    },
+    {
+      "id": "01M4XYX6CV7QGKFQMVC9TJ5VP8",
+      "nameAr": "خصم يدوي — GOLD05 May 2026",
+      "sign": -1
+    },
+    {
+      "id": "01M4XYX5JXMN9STTHB6F31NQ94",
+      "nameAr": "فروقات راتب — GOLD05 May 2026",
+      "sign": 1
+    }
+  ],
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gold05/qa/coverage/2026-05/golden/runs/2026-10-14-run-01/sql/1792006851729-stage2-gold05-p7-category-before.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gold05/qa/coverage/2026-05/golden/runs/2026-10-14-run-01/sql/1792006856065-stage2-gold05-p7-category-readback.txt"
+  ],
+  "valid": true,
+  "note": "A-6 offers only a category name and sign. Three labels keep differences, D04 deduction and D14 positive gross override distinct."
+}

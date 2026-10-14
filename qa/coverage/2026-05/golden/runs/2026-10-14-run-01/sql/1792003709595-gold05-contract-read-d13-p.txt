@@ -1,0 +1,1 @@
+[{"id" : "01M4XVX6JNJ4V833HS0P79EZM9", "personId" : "01M4XVTS20ET317DGER39AN91V", "alias" : "محمد إبراهيم عبداللطيف إبراهيم", "jobTitle" : "عامل تحميل وتنزيل", "attendanceType" : "يوميات", "payRate" : "450.0000", "payRateKind" : "daily", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

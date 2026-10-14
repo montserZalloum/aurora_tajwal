@@ -184,10 +184,11 @@ async function fillCreateTiers(dialog: Locator, tiers: LeaveTierDraft[], timeout
   }
 }
 
-export async function readTypes(page: ActionPage, _input: object = {}, opts: ActionOptions = {}) {
+export async function readTypes(page: ActionPage, input: { expectedNames?: string[] } = {}, opts: ActionOptions = {}) {
   return onScreen(page, 'A-7', 'readTypes', opts, async () => {
     await page.getByTestId('a7-create').or(page.getByRole('button', { name: 'نوع إجازة جديد', exact: true })).first().waitFor({ state: 'visible' })
     const table = page.locator('main table').first()
+    for (const name of input.expectedNames ?? []) await table.getByText(name, { exact: true }).waitFor({ state: 'visible' })
     return { types: await readTable(table).catch(() => []) }
   })
 }

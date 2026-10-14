@@ -1,0 +1,1 @@
+[{"id" : "01M4XVX5D5PFSMDFNFXESZ7ECS", "personId" : "01M4XVTMD9XER8DMZG29BQNQT0", "alias" : "احمد جمال احمد عبدالكريم", "jobTitle" : "عامل تحميل وتنزيل", "attendanceType" : "يوميات", "payRate" : "450.0000", "payRateKind" : "daily", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

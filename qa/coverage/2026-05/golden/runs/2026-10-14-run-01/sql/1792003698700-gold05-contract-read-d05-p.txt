@@ -1,0 +1,1 @@
+[{"id" : "01M4XVWVWZNKJ38EZE4PDEM2W5", "personId" : "01M4XVSM5V0X1EFFP2WT7C9RX8", "alias" : "محمود جاد اللة بخيت السوالقة", "jobTitle" : "أمن بوابة", "attendanceType" : "شفتات", "payRate" : "450.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

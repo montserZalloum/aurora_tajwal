@@ -207,3 +207,18 @@ From [the GAS May run](2026-05/gas/runs/2026-10-14-run-01/REPORT.md).
 32. **A midnight pair from a PH work day into a calendar holiday that is a rest day for the pattern splits under PD-349** (post-midnight hours ordinary),
     and the `midnight_ph_choice` candidates are identical. That is G-77 (owner ruling), not «uncertain synthetic»: check `evidence.firstPass` vs the
     candidates on the item before classifying a BR-5a difference.
+
+## Mistakes from Golden May 2026 run-01 (do not repeat)
+
+From [the Golden May run](2026-05/golden/runs/2026-10-14-run-01/REPORT.md).
+
+33. **The legal entity is Tajwal's own employing entity, not the client.** Create the client on A-1 under p0's default legal entity; there is no
+    screen to create a legal entity. A brief that said «new legal entity» cost a full lane round (the lane rightly stopped).
+34. **A workbook that blanks the Eid days out of a monthly pattern is not evidence they are rest days.** Build the pattern from the weekly rule
+    (e.g. 6-on/1-off, Friday rest) and let the client calendar convert the work days to PH (PD-66, PD-573: allowance on every recognised PH day,
+    worked or not). REF first encoded Golden's blank 25–30 as pattern rest, which zeroed the holiday allowance for every monthly person.
+35. **P-7 refuses before a computed run.** Plan P-2 → P-7 → P-2 sequence 2 when the workbook has فروقات / manual amounts — safe only when nobody has
+    an advance (G-49); with advances, ask before the first P-2.
+36. **p0 has no annual/sick leave types and E-9 refuses an opening sick balance on a non-carrying sick type.** Create the types on A-7 in the world
+    stage and record the carry-over workaround (G-81) if opening sick balances are entered.
+

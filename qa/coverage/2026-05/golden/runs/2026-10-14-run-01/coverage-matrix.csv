@@ -1,0 +1,31 @@
+case,K-id,verdict,class,evidence
+16-hour fixed day shift,K-001,COV,input,system/payslips.json; system/attendance.json
+16-hour fixed night shift crossing midnight,K-002,COV,input,data/stage2-gold05-import-full.json; sql/1792005568710-stage2-gold05-t5-full-import-readback.txt
+Different shift patterns and required hours,K-004,COV,input,system/world.json; system/attendance.json
+Overtime on a rostered work date,K-006,PART,product G-64,data/stage2-gold05-overtime-authorizations.json; system/attendance.json; compare/adjudication.csv
+Work on an off-pattern rest day,K-008,PART,product G-80,data/stage2-gold05-rest-ph-acceptances.json; system/payslips.json
+Rostered absence and shortfall,K-009,COV,input,data/stage2-gold05-queue-classifications.csv; data/stage2-gold05-queue-read.json
+Annual leave within the source balance,K-010,COV,input,system/world.json; system/payslips.json
+Paid sick leave,K-012,COV,input,system/world.json; system/payslips.json
+Current or old advance recovery,K-014/K-015,N-E,input,calc/expected.json; data/stage2-gold05-p2-preflight.json
+One-off other deduction,K-016,COV,input (D04 −96.98 via P-7; orchestrator review),data/stage2-gold05-p7-lines.json; system/payslips.json
+Person-level employee SS at 7.5%,K-017,COV,input,system/payslips.json; sql/1792007580328-stage2-gold05-payslip-ss-advance-readback-r2.txt
+Duplicate daily sources disagree,K-019,N-E,source_inconsistency,reference/setup-inputs.md; calc/expected.json
+Monthly pay with paid-rest and Friday worksheet inputs,K-020,PART,product G-55,system/payslips.json; sql/stage2-gold05-trace-adjudication.json; compare/adjudication.csv
+Daily-wage pay on a fixed pattern,K-021,PART,product G-64 and G-80,system/attendance.json; system/payslips.json; compare/adjudication.csv
+Zero attendance normally zero net,K-023,COV,"input (D14: basic 0, rest 0, allowance denied; orchestrator review)",data/stage2-gold05-p7-lines.json; system/payslips.json
+SS count window omits day 31,K-027,N-E,source_inconsistency,reference/setup-inputs.md; needs-register.md
+First/last workbook attendance is mid-month or missing,K-032,COV,input,system/world.json; data/stage2-gold05-p2-preflight.json
+Department column contains client name,K-035,N-E,source_inconsistency,reference/setup-inputs.md; needs-register.md
+General/personal allowance inputs,K-048/K-202,N-E,input,reference/setup-inputs.md; system/payslips.json
+Eid allowance continuity PH roster hours and Friday double-pay,K-056,COV,source_inconsistency,system/world.json; system/payslips.json; compare/adjudication.csv
+Signed salary differences,K-057,PART,product / proposed G-79 (P-7 lines excluded from the taxable base),data/stage2-gold05-p7-lines.json; system/payslips.json
+Repeated names or employee numbers,K-058/K-042,N-E,input,system/world.json; calc/expected.json
+Deleted SS formula cells,K-061,N-E,input,reference/setup-inputs.md; data/stage2-gold05-p2-preflight.json
+Workbook audit controls and row reconciliation,K-063,N-E,source_inconsistency,reference/self-check.md; calc/expected.json
+Manual Eid block plus Friday double payment,K-064,N-E,source_inconsistency,calc/expected.json; compare/adjudication.csv
+Deleted salary class and premium formulas,K-065,N-E,source_inconsistency,calc/expected.json; compare/adjudication.csv
+Client/legal name placed in department field,K-066,N-E,workbook-only; folded into K-035 by the orchestrator,reference/setup-inputs.md; system/world.json
+Manual gross on a zero-hour person,K-067,COV,"input (BI40 274.78 carried as a P-7 line, PD-430; orchestrator review)",data/stage2-gold05-p7-lines.json; system/payslips.json
+Device noise and punch behaviour,K-101–K-106,N-E,uncertain (synthetic),punches/README.md; punches/manifest.json
+Work on a public holiday,K-201,COV,input,data/stage2-gold05-rest-ph-acceptances.json; system/attendance.json; system/payslips.json

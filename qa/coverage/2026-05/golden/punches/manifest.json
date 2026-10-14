@@ -1,0 +1,134 @@
+{
+  "client": "golden",
+  "period": "2026-05",
+  "business_timezone": "Asia/Amman",
+  "source_workbook": "docs/files-sent-from-them/Golden Salry_5_2026.xlsx",
+  "source_reference_json": "qa/coverage/2026-05/golden/reference/employees.json",
+  "source_sheet": "SALARY!F27:AJ40 joined by row to الدوام!D2:AH15",
+  "source_employee_count": 14,
+  "source_person_day_count": 434,
+  "start_table": {
+    "golden-monthly-8h": {
+      "start": "08:00",
+      "end": "16:00",
+      "break": "00:00",
+      "paid_hours": "8",
+      "basis": "Synthetic day window for the M 8 h pattern. The workbook supplies daily hours only; no source clock or break time was provided."
+    },
+    "golden-s1-16h-day": {
+      "start": "06:00",
+      "end": "22:00",
+      "break": "00:00",
+      "paid_hours": "16",
+      "basis": "Synthetic day window for the S1 16 h pattern. The workbook supplies daily hours only; no source clock or break time was provided."
+    },
+    "golden-s2-16h-night": {
+      "start": "14:00",
+      "end": "06:00",
+      "break": "00:00",
+      "paid_hours": "16",
+      "basis": "Synthetic night window for the S2 16 h pattern; checkout is next date. The workbook supplies daily hours only; no source clock or break time was provided."
+    },
+    "golden-k-12h-day": {
+      "start": "08:00",
+      "end": "20:00",
+      "break": "00:00",
+      "paid_hours": "12",
+      "basis": "Synthetic day window for the K 12 h pattern. The workbook supplies daily hours only; no source clock or break time was provided."
+    }
+  },
+  "pattern_shift_codes": {
+    "M": "golden-monthly-8h",
+    "S1": "golden-s1-16h-day",
+    "S2": "golden-s2-16h-night",
+    "K": "golden-k-12h-day"
+  },
+  "shift_code_by_alias": {
+    "D01": "golden-monthly-8h",
+    "D02": "golden-monthly-8h",
+    "D03": "golden-monthly-8h",
+    "D04": "golden-s2-16h-night",
+    "D05": "golden-s1-16h-day",
+    "D06": "golden-monthly-8h",
+    "D07": "golden-monthly-8h",
+    "D08": "golden-monthly-8h",
+    "D09": "golden-monthly-8h",
+    "D10": "golden-monthly-8h",
+    "D11": "golden-k-12h-day",
+    "D12": "golden-k-12h-day",
+    "D13": "golden-k-12h-day",
+    "D14": "golden-monthly-8h"
+  },
+  "alias_to_synthetic_badge": {
+    "D01": "GOLD-D01",
+    "D02": "GOLD-D02",
+    "D03": "GOLD-D03",
+    "D04": "GOLD-D04",
+    "D05": "GOLD-D05",
+    "D06": "GOLD-D06",
+    "D07": "GOLD-D07",
+    "D08": "GOLD-D08",
+    "D09": "GOLD-D09",
+    "D10": "GOLD-D10",
+    "D11": "GOLD-D11",
+    "D12": "GOLD-D12",
+    "D13": "GOLD-D13",
+    "D14": "GOLD-D14"
+  },
+  "synthetic_badge_rule": "GOLD-<alias> is generated from the coverage alias; no real badge is copied.",
+  "bio_time_layout": {
+    "title_row": "Transaction",
+    "worksheet_title": "Golden May Synthetic",
+    "date_window": "2026-05-01 through the first day of the next month 23:59:59, matching the declared window convention",
+    "employee_header": "Employee: <alias> [<synthetic badge>] Position: [] Department: عام[1]",
+    "columns": [
+      "Date",
+      "Time",
+      "Punch State",
+      "Mask",
+      "Temperature",
+      "Work Code",
+      "Work Code Alias",
+      "Serial Number",
+      "Device Name",
+      "Data Sources"
+    ],
+    "punch_states": [
+      "Check In",
+      "Check Out"
+    ]
+  },
+  "generator_git_revision": "074f705c7d1a30a81c271244a732a51f0cadd4cd",
+  "generator_source_sha256": "d5c94496cc7c44345bced55c3dbe5e9fba70f6519a38bbdcf8e0bc1c85b68313",
+  "generator_worktree_dirty_at_generation": true,
+  "outputs": {
+    "GOLDEN-2026-05-SYNTHETIC.xlsx": {
+      "sheet": "Golden May Synthetic",
+      "physical_rows": 586,
+      "event_count": 556,
+      "self_test": {
+        "file": "GOLDEN-2026-05-SYNTHETIC.xlsx",
+        "employees_checked": 14,
+        "employee_days_checked": 434,
+        "nonzero_days_with_pair": 278,
+        "zero_days_without_punches": 156,
+        "span_mismatches": [],
+        "passed": true
+      }
+    },
+    "GOLDEN-2026-05-SYNTHETIC-2p.xlsx": {
+      "sheet": "Golden May Synthetic",
+      "physical_rows": 78,
+      "event_count": 72,
+      "self_test": {
+        "file": "GOLDEN-2026-05-SYNTHETIC-2p.xlsx",
+        "employees_checked": 2,
+        "employee_days_checked": 62,
+        "nonzero_days_with_pair": 36,
+        "zero_days_without_punches": 26,
+        "span_mismatches": [],
+        "passed": true
+      }
+    }
+  }
+}

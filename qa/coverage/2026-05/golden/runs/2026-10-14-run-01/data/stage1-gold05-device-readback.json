@@ -1,0 +1,36 @@
+{
+  "database": "tajwal_qa_gold05_202605",
+  "actor": "U-140 / project manager roster owner",
+  "created": true,
+  "device": {
+    "id": "01M4XWKPAAMRBWF64MZXDXXFGQ",
+    "serial": "GOLD05-UI-SYNTH-01",
+    "name": "Golden May Synthetic Punch Device",
+    "model": "BioTime",
+    "siteId": "01M4XVR9X3J7S50QV152XD7T65",
+    "siteName": "موقع المثلث الذهبي — غير مسمى",
+    "clientName": "شركة المثلث الذهبي",
+    "badgeSource": "device",
+    "connection": "pull",
+    "retired": false
+  },
+  "uiRowCount": 1,
+  "manifestBadgeCount": 14,
+  "manifestBadgesByAlias": {
+    "D01": "GOLD-D01",
+    "D02": "GOLD-D02",
+    "D03": "GOLD-D03",
+    "D04": "GOLD-D04",
+    "D05": "GOLD-D05",
+    "D06": "GOLD-D06",
+    "D07": "GOLD-D07",
+    "D08": "GOLD-D08",
+    "D09": "GOLD-D09",
+    "D10": "GOLD-D10",
+    "D11": "GOLD-D11",
+    "D12": "GOLD-D12",
+    "D13": "GOLD-D13",
+    "D14": "GOLD-D14"
+  },
+  "badgeMappingStatus": "E-4 creates one site-scoped manual client_badge identifier per registered person before import."
+}

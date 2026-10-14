@@ -1,0 +1,1 @@
+[{"id" : "01M4XW3K36G3HZ09P5W33NMHBW", "name" : "إجازة مرضية", "kind" : "sick", "annualEntitlement" : "14.00", "accrualRule" : "annual_grant", "windowKind" : "per_contract_year", "carriesOver" : true, "expiresWithContractYear" : true, "requiresDocument" : false, "countsTowardRest" : true}]

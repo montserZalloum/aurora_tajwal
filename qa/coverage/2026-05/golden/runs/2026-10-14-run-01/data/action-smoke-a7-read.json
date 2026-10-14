@@ -1,0 +1,18 @@
+{
+  "buildCommit": "074f705c7d1a30a81c271244a732a51f0cadd4cd",
+  "database": "tajwal_qa_gold05_202605",
+  "actorRole": "HR",
+  "token": "a7-read",
+  "status": "PASS",
+  "result": {
+    "typeRows": 2,
+    "expectedNames": [
+      "إجازة سنوية",
+      "إجازة مرضية"
+    ],
+    "visibleExpectedNames": [
+      "إجازة سنوية",
+      "إجازة مرضية"
+    ]
+  }
+}

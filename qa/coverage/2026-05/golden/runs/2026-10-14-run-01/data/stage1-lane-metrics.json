@@ -1,0 +1,23 @@
+{
+  "label": "/Users/montaser/projects/corex-customers/tajwal-qa-work/lanes-gold05/ui/out-d1",
+  "models": "gpt-6-luna/max",
+  "wallMinutes": 54,
+  "shellCommands": 349,
+  "failedCommands": 36,
+  "scriptReruns": 10,
+  "runScriptsCreated": 5,
+  "runScriptFilesInFolder": 0,
+  "runSqlFilesInFolder": 0,
+  "runScriptsEditedAfterCreate": 5,
+  "sharedActionFilesTouched": 0,
+  "sharedActionsUsed": 0,
+  "sharedActionNames": [],
+  "evidence": {
+    "screenshots": 79,
+    "traces": 0,
+    "dataFiles": 9,
+    "total": 88
+  },
+  "businessCases": "unavailable",
+  "commandsPerCase": "unavailable"
+}

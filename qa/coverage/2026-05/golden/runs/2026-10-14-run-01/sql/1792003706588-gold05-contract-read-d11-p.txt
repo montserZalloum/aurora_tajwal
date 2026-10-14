@@ -1,0 +1,1 @@
+[{"id" : "01M4XVX3JTVS33ZR7M8X3BHMGA", "personId" : "01M4XVTFVJ17AK1AFNTAYVND6Q", "alias" : "احمد حمدي عبد السند امين عبد السند", "jobTitle" : "عامل تحميل وتنزيل", "attendanceType" : "يوميات", "payRate" : "450.0000", "payRateKind" : "daily", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

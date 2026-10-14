@@ -1,0 +1,9 @@
+{
+  "snapshot": "tajwal_qa_gold05_202605_snap_world",
+  "stage": "world",
+  "source_database": "tajwal_qa_gold05_202605",
+  "git_rev": "074f705c7d1a30a81c271244a732a51f0cadd4cd",
+  "created_at_utc": "2026-10-14T19:02:17.894Z",
+  "world_readback": "system/world.json",
+  "timestamp_note": "The immutable clone was created immediately before the final read-back. The first reader assertion failed before the snapshot script wrote its metadata, so capturedAtUtc is the recorded snapshot-ready time."
+}

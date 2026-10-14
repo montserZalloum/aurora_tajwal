@@ -34,12 +34,13 @@ export async function runFixRetestActionSmoke(token: FixRetestSmokeToken): Promi
   const tadamonE9Smoke = token === 'e9-installment-schedule' && config.expectedDb === 'tajwal_qa_tadamon_202607_r2'
   // The env-driven E-4 badge-map smoke runs on any guarded tajwal_qa_* clone (QA-A Phosphate run).
   const guardedE4MapBadgeSmoke = token === 'e4-map-badge' && Boolean(config.expectedDb?.startsWith('tajwal_qa_'))
+  const guardedA7ReadSmoke = token === 'a7-read' && Boolean(config.expectedDb?.startsWith('tajwal_qa_'))
   const standaloneT7Smoke = token === 't7-paired-fails-closed' || token === 't7-deep-link' || token === 't7-midnight-detail' || token === 't7-filtered-row-deep-link' || token === 't7-pending-detail-waiter'
-  if (!config.expectedDb?.startsWith('tajwal_qa_pfr') && !amcoUiSmoke && !tadamonUiSmoke && !tadamonE9Smoke && !standaloneT7Smoke && !guardedE4MapBadgeSmoke) {
+  if (!config.expectedDb?.startsWith('tajwal_qa_pfr') && !amcoUiSmoke && !tadamonUiSmoke && !tadamonE9Smoke && !standaloneT7Smoke && !guardedE4MapBadgeSmoke && !guardedA7ReadSmoke) {
     throw new HarnessError('CONFIGURATION', 'Phosphate fix-retest action smoke requires one guarded pfr clone.')
   }
   const browser = await launchBrowser(config)
-  const userId = token === 't2-readiness-links' || token === 't2-grid-cell' ? 'U-121' : token === 't2-immutable' || token === 't2-manual-immutable' || token === 't16-inbox-read' || token === 't7-queue-overview' || token === 't7-paired-fails-closed' || token === 't7-deep-link' || token === 't7-midnight-detail' || token === 't7-filtered-row-deep-link' ? 'U-140' : token === 'p12-readiness' ? 'U-104' : 'U-133'
+  const userId = token === 't2-readiness-links' || token === 't2-grid-cell' ? 'U-121' : token === 't2-immutable' || token === 't2-manual-immutable' || token === 't16-inbox-read' || token === 't7-queue-overview' || token === 't7-paired-fails-closed' || token === 't7-deep-link' || token === 't7-midnight-detail' || token === 't7-filtered-row-deep-link' ? 'U-140' : token === 'p12-readiness' ? 'U-104' : token === 'a7-read' ? process.env.TAJWAL_E2E_A7_READ_USER_ID?.trim() || 'U-133' : 'U-133'
   const actorRole = token === 't7-pending-detail-waiter' ? 'test_harness' : token === 't2-readiness-links' || token === 't2-grid-cell' ? 'preparer' : token === 't2-immutable' || token === 't2-manual-immutable' || token === 't16-inbox-read' || token === 't7-queue-overview' || token === 't7-paired-fails-closed' || token === 't7-deep-link' || token === 't7-midnight-detail' || token === 't7-filtered-row-deep-link' ? 'project_manager' : token === 'p12-readiness' ? 'payroll_accountant' : 'HR'
   const context = await createContext(browser, { config, ...(token === 't7-pending-detail-waiter' ? {} : { userId }) })
   try {
@@ -180,8 +181,18 @@ export async function runFixRetestActionSmoke(token: FixRetestSmokeToken): Promi
       if (mapped.status < 200 || mapped.status >= 300) throw new HarnessError('CONFIGURATION', 'E-4 mapping action smoke did not receive success.')
       result = { alias, status: mapped.status, scope: mapped.scope, reprocessReported: mapped.reprocess !== null && mapped.reprocess !== undefined }
     } else if (token === 'a7-read') {
-      const read = await a7.readTypes(page, {}, { config })
-      result = { typeRows: read.types.length }
+      const namesRaw = process.env.TAJWAL_E2E_A7_EXPECTED_NAMES?.trim()
+      let expectedNames: string[] = []
+      if (namesRaw) {
+        try { expectedNames = JSON.parse(namesRaw) as string[] } catch { throw new HarnessError('CONFIGURATION', 'TAJWAL_E2E_A7_EXPECTED_NAMES must be a JSON string array.') }
+        if (!Array.isArray(expectedNames) || expectedNames.some((name) => typeof name !== 'string' || !name.trim())) {
+          throw new HarnessError('CONFIGURATION', 'TAJWAL_E2E_A7_EXPECTED_NAMES must be a JSON string array of non-empty names.')
+        }
+      }
+      const read = await a7.readTypes(page, { expectedNames }, { config, ...(expectedNames.length ? { evidence: 'shot', evidenceKey: 'action-smoke-a7-read-expected-names' } : {}) })
+      const visibleExpectedNames = expectedNames.filter((name) => read.types.some((row) => Object.values(row).includes(name)))
+      if (visibleExpectedNames.length !== expectedNames.length) throw new HarnessError('CONFIGURATION', `A-7 expected-name readback omitted rows: ${JSON.stringify({ expectedNames, visibleExpectedNames })}.`)
+      result = { typeRows: read.types.length, expectedNames, visibleExpectedNames }
     } else if (token === 'e9-read') {
       const read = await e9.readWorkbench(page, {}, { config })
       result = { hasBatchPicker: read.hasBatchPicker, planRows: read.planRows, canOpenBatch: read.canOpenBatch }

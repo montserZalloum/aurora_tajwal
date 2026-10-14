@@ -1,0 +1,1 @@
+{"id" : "01M4XWKPAAMRBWF64MZXDXXFGQ", "serial" : "GOLD05-UI-SYNTH-01", "name" : "Golden May Synthetic Punch Device", "model" : "BioTime", "siteId" : "01M4XVR9X3J7S50QV152XD7T65", "siteName" : "موقع المثلث الذهبي — غير مسمى", "clientName" : "شركة المثلث الذهبي", "badgeSource" : "device", "connection" : "pull", "retired" : false}

@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gold05_202605", "mayRuns" : [{"id" : "01M4XZ3WGJRZ5ECCTS369CVY23", "sequence" : 1, "status" : "completed"}], "mayPayslips" : 14, "maySettlementLines" : 0, "targetPersonLines" : 0, "advanceCount" : 0, "postedAdvancePlans" : 0, "mayAdvanceInstallments" : 0, "mayAdvanceRecovery" : "0"}

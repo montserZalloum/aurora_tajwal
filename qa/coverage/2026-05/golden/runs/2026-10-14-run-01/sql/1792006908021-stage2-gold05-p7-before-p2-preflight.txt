@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gold05_202605", "mayPeriods" : 0, "mayPayrollRuns" : 0, "mayPayslips" : 0, "mayComponents" : 0, "postedAdvancePlans" : 0, "targetPersonLines" : 0}

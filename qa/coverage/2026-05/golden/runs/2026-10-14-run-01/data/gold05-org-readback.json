@@ -1,0 +1,89 @@
+{
+  "database": "tajwal_qa_gold05_202605",
+  "organizationActor": "U-152 / admin owner via A-1/A-2/A-5; legal-entity provisioning route recorded separately",
+  "organization": {
+    "legalEntityId": "00000000000000000000000000",
+    "clientId": "01M4XVR91ZCVKBEB8SEWY44PFR",
+    "client": "شركة المثلث الذهبي",
+    "siteId": "01M4XVR9X3J7S50QV152XD7T65",
+    "site": "موقع المثلث الذهبي — غير مسمى",
+    "departmentId": "01M4XVRAWMNHY9SFP870TVN9T1",
+    "department": "عام"
+  },
+  "clientCreatedOrReused": "created through A-1",
+  "billing": {
+    "workPackages": 0,
+    "A4PriceLists": 0,
+    "billedContracts": 0,
+    "invoices": 0,
+    "billingRuns": 0
+  },
+  "jobTitles": [
+    {
+      "title": "أمن بوابة",
+      "convention": "Normalized from setup-inputs.md; D04/D05 source variants collapsed to «أمن بوابة»."
+    },
+    {
+      "title": "سائق جك",
+      "convention": "Normalized from setup-inputs.md; D04/D05 source variants collapsed to «أمن بوابة»."
+    },
+    {
+      "title": "سكرتيرة",
+      "convention": "Normalized from setup-inputs.md; D04/D05 source variants collapsed to «أمن بوابة»."
+    },
+    {
+      "title": "عامل",
+      "convention": "CONVENTION D14-JOB-TITLE; source SALARY!AT is blank, use Sheet1!AK «عامل» (SI-019)."
+    },
+    {
+      "title": "عامل تحميل وتنزيل",
+      "convention": "Normalized from setup-inputs.md; D04/D05 source variants collapsed to «أمن بوابة»."
+    },
+    {
+      "title": "مأمور قبان",
+      "convention": "Normalized from setup-inputs.md; D04/D05 source variants collapsed to «أمن بوابة»."
+    },
+    {
+      "title": "مدير تكنولوجيا معلومات ونائب مدير الموقع",
+      "convention": "Normalized from setup-inputs.md; D04/D05 source variants collapsed to «أمن بوابة»."
+    },
+    {
+      "title": "موظف عمليات",
+      "convention": "Normalized from setup-inputs.md; D04/D05 source variants collapsed to «أمن بوابة»."
+    }
+  ],
+  "qaOrgFile": "qa-org.json",
+  "qaAccountSeed": {
+    "prefix": "QA-GOLD05",
+    "compositePersonas": [
+      "department_head"
+    ],
+    "command": "pnpm -C api db:seed:qa <absolute-path>/qa-org.json"
+  },
+  "projectManager": {
+    "login": "U-140",
+    "seededBy": "p0",
+    "roles": [
+      "project_manager"
+    ],
+    "scopes": [
+      {
+        "kind": "department",
+        "ref": "01M4XVRAWMNHY9SFP870TVN9T1",
+        "validFrom": "2026-05-01"
+      },
+      {
+        "kind": "legal_entity",
+        "ref": "00000000000000000000000000",
+        "validFrom": "2026-05-01"
+      },
+      {
+        "kind": "site",
+        "ref": "01M4XVR9X3J7S50QV152XD7T65",
+        "validFrom": "2026-05-01"
+      }
+    ],
+    "scopeActor": "U-152 via A-13",
+    "nextStageOtAuthorizer": true
+  }
+}

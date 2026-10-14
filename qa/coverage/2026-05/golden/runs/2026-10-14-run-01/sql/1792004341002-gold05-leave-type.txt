@@ -1,0 +1,1 @@
+[{"id" : "01M4XW3HS2092HS6EHQWRHCY0T", "name" : "إجازة سنوية", "kind" : "annual", "annualEntitlement" : "14.00", "accrualRule" : "monthly_pro_rata", "windowKind" : "per_contract_year", "carriesOver" : true, "expiresWithContractYear" : false, "requiresDocument" : false, "countsTowardRest" : true}]

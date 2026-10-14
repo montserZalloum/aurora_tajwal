@@ -1,0 +1,1 @@
+[{"id" : "01M4XVX19E3C29RBCS5H406MV5", "personId" : "01M4XVT6JQADFE7J6BTXC1VZ6W", "alias" : "طراد ياسين موفق عبد ياسين", "jobTitle" : "موظف عمليات", "attendanceType" : "شهري", "payRate" : "450.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

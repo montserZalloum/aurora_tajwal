@@ -1,0 +1,11 @@
+{
+  "database": "tajwal_qa_gold05_202605",
+  "period": "2026-05",
+  "departmentId": "01M4XVRAWMNHY9SFP870TVN9T1",
+  "priorRunId": "01M4XZ3WGJRZ5ECCTS369CVY23",
+  "state": "attempted",
+  "calls": 1,
+  "persistedRunCount": 2,
+  "sequence2RunId": "01M4XZB7E8MAES9Y9RVBNH0YRA",
+  "writtenAt": "2026-10-14T19:48:35.822Z"
+}

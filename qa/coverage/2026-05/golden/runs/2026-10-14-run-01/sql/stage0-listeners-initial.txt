@@ -1,0 +1,4 @@
+COMMAND   PID     USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+node    29725 montaser   16u  IPv4 0x4535af2963782b02      0t0  TCP 127.0.0.1:3002 (LISTEN)
+node    39443 montaser   16u  IPv4 0x94291ae0c6c47b9a      0t0  TCP 127.0.0.1:3003 (LISTEN)
+node    46593 montaser   48u  IPv6 0xb47b5a0c7588a694      0t0  TCP [::1]:5273 (LISTEN)

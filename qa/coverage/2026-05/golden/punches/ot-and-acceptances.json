@@ -1,0 +1,2692 @@
+{
+  "schema_version": 1,
+  "client": "golden",
+  "period": "2026-05",
+  "timezone": "Asia/Amman",
+  "national_public_holiday_dates": [
+    "2026-05-25",
+    "2026-05-26",
+    "2026-05-27",
+    "2026-05-28",
+    "2026-05-29",
+    "2026-05-30"
+  ],
+  "holiday_handling": "CONVENTION CLIENT-PH-CALENDAR recognizes May 25–30 only; May 1 is ordinary. M uses 6-on/1-off with Friday rest, so its PH work days are 25–28 and 30 and May 29 remains rest. D05/S1 has six PH work dates / 96 h. K stays holiday-blind in the oracle (BR-2).",
+  "overtime_authorisations": [
+    {
+      "alias": "D02",
+      "date": "2026-05-02",
+      "actual_hours": "12",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "4",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D02",
+      "date": "2026-05-05",
+      "actual_hours": "18",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "10",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D02",
+      "date": "2026-05-09",
+      "actual_hours": "12.5",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "4.5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D02",
+      "date": "2026-05-13",
+      "actual_hours": "18",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "10",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D02",
+      "date": "2026-05-14",
+      "actual_hours": "16",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "8",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D02",
+      "date": "2026-05-16",
+      "actual_hours": "10",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "2",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D02",
+      "date": "2026-05-17",
+      "actual_hours": "11",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "3",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D02",
+      "date": "2026-05-19",
+      "actual_hours": "14",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "6",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D02",
+      "date": "2026-05-20",
+      "actual_hours": "16",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "8",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D02",
+      "date": "2026-05-21",
+      "actual_hours": "18",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "10",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D03",
+      "date": "2026-05-03",
+      "actual_hours": "10",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "2",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D03",
+      "date": "2026-05-05",
+      "actual_hours": "18.5",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "10.5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D03",
+      "date": "2026-05-09",
+      "actual_hours": "12.5",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "4.5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D03",
+      "date": "2026-05-11",
+      "actual_hours": "11",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "3",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D03",
+      "date": "2026-05-12",
+      "actual_hours": "11.5",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "3.5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D03",
+      "date": "2026-05-13",
+      "actual_hours": "18",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "10",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D03",
+      "date": "2026-05-16",
+      "actual_hours": "17",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "9",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D03",
+      "date": "2026-05-17",
+      "actual_hours": "13",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D03",
+      "date": "2026-05-19",
+      "actual_hours": "14",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "6",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D03",
+      "date": "2026-05-20",
+      "actual_hours": "16",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "8",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D03",
+      "date": "2026-05-21",
+      "actual_hours": "14",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "6",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D03",
+      "date": "2026-05-31",
+      "actual_hours": "18",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "10",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-09",
+      "actual_hours": "11",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "3",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-13",
+      "actual_hours": "18",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "10",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-14",
+      "actual_hours": "16",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "8",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-16",
+      "actual_hours": "17.5",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "9.5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-17",
+      "actual_hours": "9",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "1",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-19",
+      "actual_hours": "14",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "6",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-20",
+      "actual_hours": "14",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "6",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-21",
+      "actual_hours": "16",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "8",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-23",
+      "actual_hours": "16",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "8",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-24",
+      "actual_hours": "13",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-25",
+      "actual_hours": "13",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "5",
+      "expected_classification": "public_holiday_work",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": "PH-day excess is authorized but the day's actual hours remain classified as PH work; it is not paid again as separate OT."
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-26",
+      "actual_hours": "12",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "4",
+      "expected_classification": "public_holiday_work",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": "PH-day excess is authorized but the day's actual hours remain classified as PH work; it is not paid again as separate OT."
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-28",
+      "actual_hours": "9.5",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "1.5",
+      "expected_classification": "public_holiday_work",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": "PH-day excess is authorized but the day's actual hours remain classified as PH work; it is not paid again as separate OT."
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-30",
+      "actual_hours": "16",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "8",
+      "expected_classification": "public_holiday_work",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": "PH-day excess is authorized but the day's actual hours remain classified as PH work; it is not paid again as separate OT."
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-31",
+      "actual_hours": "9",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "1",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D07",
+      "date": "2026-05-07",
+      "actual_hours": "13",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D07",
+      "date": "2026-05-09",
+      "actual_hours": "11",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "3",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D07",
+      "date": "2026-05-16",
+      "actual_hours": "17.5",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "9.5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D07",
+      "date": "2026-05-20",
+      "actual_hours": "14",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "6",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D07",
+      "date": "2026-05-21",
+      "actual_hours": "16",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "8",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D07",
+      "date": "2026-05-23",
+      "actual_hours": "16",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "8",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D07",
+      "date": "2026-05-24",
+      "actual_hours": "13",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D07",
+      "date": "2026-05-25",
+      "actual_hours": "13",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "5",
+      "expected_classification": "public_holiday_work",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": "PH-day excess is authorized but the day's actual hours remain classified as PH work; it is not paid again as separate OT."
+    },
+    {
+      "alias": "D07",
+      "date": "2026-05-26",
+      "actual_hours": "12",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "4",
+      "expected_classification": "public_holiday_work",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": "PH-day excess is authorized but the day's actual hours remain classified as PH work; it is not paid again as separate OT."
+    },
+    {
+      "alias": "D07",
+      "date": "2026-05-28",
+      "actual_hours": "9.5",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "1.5",
+      "expected_classification": "public_holiday_work",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": "PH-day excess is authorized but the day's actual hours remain classified as PH work; it is not paid again as separate OT."
+    },
+    {
+      "alias": "D07",
+      "date": "2026-05-30",
+      "actual_hours": "9",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "1",
+      "expected_classification": "public_holiday_work",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": "PH-day excess is authorized but the day's actual hours remain classified as PH work; it is not paid again as separate OT."
+    },
+    {
+      "alias": "D07",
+      "date": "2026-05-31",
+      "actual_hours": "9",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "1",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D08",
+      "date": "2026-05-02",
+      "actual_hours": "12",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "4",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D08",
+      "date": "2026-05-05",
+      "actual_hours": "18",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "10",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D08",
+      "date": "2026-05-07",
+      "actual_hours": "13",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D08",
+      "date": "2026-05-09",
+      "actual_hours": "12.5",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "4.5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D08",
+      "date": "2026-05-10",
+      "actual_hours": "11",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "3",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D08",
+      "date": "2026-05-11",
+      "actual_hours": "11",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "3",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D08",
+      "date": "2026-05-12",
+      "actual_hours": "11.5",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "3.5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D08",
+      "date": "2026-05-13",
+      "actual_hours": "18",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "10",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D08",
+      "date": "2026-05-14",
+      "actual_hours": "16",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "8",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D08",
+      "date": "2026-05-16",
+      "actual_hours": "12.5",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "4.5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D08",
+      "date": "2026-05-19",
+      "actual_hours": "14",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "6",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D08",
+      "date": "2026-05-20",
+      "actual_hours": "14",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "6",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D08",
+      "date": "2026-05-21",
+      "actual_hours": "14",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "6",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D08",
+      "date": "2026-05-23",
+      "actual_hours": "16",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "8",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D08",
+      "date": "2026-05-24",
+      "actual_hours": "13",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D08",
+      "date": "2026-05-25",
+      "actual_hours": "13",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "5",
+      "expected_classification": "public_holiday_work",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": "PH-day excess is authorized but the day's actual hours remain classified as PH work; it is not paid again as separate OT."
+    },
+    {
+      "alias": "D08",
+      "date": "2026-05-28",
+      "actual_hours": "9.5",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "1.5",
+      "expected_classification": "public_holiday_work",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": "PH-day excess is authorized but the day's actual hours remain classified as PH work; it is not paid again as separate OT."
+    },
+    {
+      "alias": "D08",
+      "date": "2026-05-30",
+      "actual_hours": "16",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "8",
+      "expected_classification": "public_holiday_work",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": "PH-day excess is authorized but the day's actual hours remain classified as PH work; it is not paid again as separate OT."
+    },
+    {
+      "alias": "D08",
+      "date": "2026-05-31",
+      "actual_hours": "12",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "4",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D09",
+      "date": "2026-05-04",
+      "actual_hours": "11.5",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "3.5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D09",
+      "date": "2026-05-05",
+      "actual_hours": "18",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "10",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D09",
+      "date": "2026-05-07",
+      "actual_hours": "13",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D09",
+      "date": "2026-05-09",
+      "actual_hours": "11",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "3",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D09",
+      "date": "2026-05-13",
+      "actual_hours": "18",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "10",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D09",
+      "date": "2026-05-14",
+      "actual_hours": "15",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "7",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D09",
+      "date": "2026-05-16",
+      "actual_hours": "17.5",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "9.5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D09",
+      "date": "2026-05-20",
+      "actual_hours": "9",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "1",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D09",
+      "date": "2026-05-21",
+      "actual_hours": "17",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "9",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D09",
+      "date": "2026-05-23",
+      "actual_hours": "18",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "10",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D09",
+      "date": "2026-05-24",
+      "actual_hours": "13",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D09",
+      "date": "2026-05-25",
+      "actual_hours": "13",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "5",
+      "expected_classification": "public_holiday_work",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": "PH-day excess is authorized but the day's actual hours remain classified as PH work; it is not paid again as separate OT."
+    },
+    {
+      "alias": "D09",
+      "date": "2026-05-26",
+      "actual_hours": "12",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "4",
+      "expected_classification": "public_holiday_work",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": "PH-day excess is authorized but the day's actual hours remain classified as PH work; it is not paid again as separate OT."
+    },
+    {
+      "alias": "D09",
+      "date": "2026-05-28",
+      "actual_hours": "9.5",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "1.5",
+      "expected_classification": "public_holiday_work",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": "PH-day excess is authorized but the day's actual hours remain classified as PH work; it is not paid again as separate OT."
+    },
+    {
+      "alias": "D09",
+      "date": "2026-05-30",
+      "actual_hours": "16",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "8",
+      "expected_classification": "public_holiday_work",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": "PH-day excess is authorized but the day's actual hours remain classified as PH work; it is not paid again as separate OT."
+    },
+    {
+      "alias": "D09",
+      "date": "2026-05-31",
+      "actual_hours": "12",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "4",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D10",
+      "date": "2026-05-04",
+      "actual_hours": "11.5",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "3.5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D10",
+      "date": "2026-05-05",
+      "actual_hours": "16",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "8",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D10",
+      "date": "2026-05-07",
+      "actual_hours": "13",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D10",
+      "date": "2026-05-09",
+      "actual_hours": "11",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "3",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D10",
+      "date": "2026-05-20",
+      "actual_hours": "9",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "1",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D10",
+      "date": "2026-05-21",
+      "actual_hours": "14",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "6",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D10",
+      "date": "2026-05-31",
+      "actual_hours": "9",
+      "shift_nominal_hours": "8",
+      "authorisation_hours": "1",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D11",
+      "date": "2026-05-05",
+      "actual_hours": "16",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "4",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D11",
+      "date": "2026-05-07",
+      "actual_hours": "13",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "1",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D11",
+      "date": "2026-05-13",
+      "actual_hours": "18",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "6",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D11",
+      "date": "2026-05-14",
+      "actual_hours": "16",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "4",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D11",
+      "date": "2026-05-16",
+      "actual_hours": "15",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "3",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D11",
+      "date": "2026-05-17",
+      "actual_hours": "13",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "1",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D11",
+      "date": "2026-05-19",
+      "actual_hours": "15",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "3",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D11",
+      "date": "2026-05-20",
+      "actual_hours": "13",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "1",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D11",
+      "date": "2026-05-21",
+      "actual_hours": "15",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "3",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D11",
+      "date": "2026-05-22",
+      "actual_hours": "16",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "4",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D11",
+      "date": "2026-05-23",
+      "actual_hours": "16",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "4",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D11",
+      "date": "2026-05-24",
+      "actual_hours": "13.5",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "1.5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D11",
+      "date": "2026-05-25",
+      "actual_hours": "13",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "1",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D11",
+      "date": "2026-05-30",
+      "actual_hours": "14",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "2",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D11",
+      "date": "2026-05-31",
+      "actual_hours": "13",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "1",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D12",
+      "date": "2026-05-05",
+      "actual_hours": "16",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "4",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D12",
+      "date": "2026-05-07",
+      "actual_hours": "13",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "1",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D12",
+      "date": "2026-05-13",
+      "actual_hours": "18",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "6",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D12",
+      "date": "2026-05-14",
+      "actual_hours": "16",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "4",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D12",
+      "date": "2026-05-16",
+      "actual_hours": "15",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "3",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D12",
+      "date": "2026-05-17",
+      "actual_hours": "13",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "1",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D12",
+      "date": "2026-05-19",
+      "actual_hours": "15",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "3",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D12",
+      "date": "2026-05-20",
+      "actual_hours": "13",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "1",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D12",
+      "date": "2026-05-21",
+      "actual_hours": "15",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "3",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D12",
+      "date": "2026-05-22",
+      "actual_hours": "15.5",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "3.5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D12",
+      "date": "2026-05-23",
+      "actual_hours": "16",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "4",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D12",
+      "date": "2026-05-24",
+      "actual_hours": "13.5",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "1.5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D12",
+      "date": "2026-05-25",
+      "actual_hours": "13",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "1",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D12",
+      "date": "2026-05-30",
+      "actual_hours": "14",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "2",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D12",
+      "date": "2026-05-31",
+      "actual_hours": "13",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "1",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-19",
+      "actual_hours": "15",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "3",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-20",
+      "actual_hours": "13.67",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "1.67",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-21",
+      "actual_hours": "17",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-22",
+      "actual_hours": "15.5",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "3.5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-23",
+      "actual_hours": "16",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "4",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-24",
+      "actual_hours": "13.5",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "1.5",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-25",
+      "actual_hours": "13",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "1",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-30",
+      "actual_hours": "14",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "2",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-31",
+      "actual_hours": "13",
+      "shift_nominal_hours": "12",
+      "authorisation_hours": "1",
+      "expected_classification": "overtime",
+      "authorisation_reason": "hours_above_nominal_on_rostered_day",
+      "note": null
+    }
+  ],
+  "overtime_totals_hours_by_alias": {
+    "D01": "0",
+    "D02": "65.5",
+    "D03": "77.5",
+    "D04": "0",
+    "D05": "0",
+    "D06": "84.0",
+    "D07": "57.0",
+    "D08": "105.0",
+    "D09": "95.5",
+    "D10": "27.5",
+    "D11": "39.5",
+    "D12": "39.0",
+    "D13": "22.67",
+    "D14": "0"
+  },
+  "overtime_total_hours": "613.17",
+  "rest_day_work_acceptances": [
+    {
+      "alias": "D02",
+      "date": "2026-05-15",
+      "hours": "10.5",
+      "expected_classification": "rest_day_work"
+    },
+    {
+      "alias": "D02",
+      "date": "2026-05-22",
+      "hours": "16",
+      "expected_classification": "rest_day_work"
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-15",
+      "hours": "10.5",
+      "expected_classification": "rest_day_work"
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-22",
+      "hours": "16",
+      "expected_classification": "rest_day_work"
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-29",
+      "hours": "7.5",
+      "expected_classification": "rest_day_work"
+    },
+    {
+      "alias": "D07",
+      "date": "2026-05-22",
+      "hours": "12",
+      "expected_classification": "rest_day_work"
+    },
+    {
+      "alias": "D07",
+      "date": "2026-05-29",
+      "hours": "7.5",
+      "expected_classification": "rest_day_work"
+    },
+    {
+      "alias": "D08",
+      "date": "2026-05-15",
+      "hours": "10.5",
+      "expected_classification": "rest_day_work"
+    },
+    {
+      "alias": "D08",
+      "date": "2026-05-22",
+      "hours": "15",
+      "expected_classification": "rest_day_work"
+    },
+    {
+      "alias": "D08",
+      "date": "2026-05-29",
+      "hours": "7.5",
+      "expected_classification": "rest_day_work"
+    },
+    {
+      "alias": "D09",
+      "date": "2026-05-15",
+      "hours": "4.5",
+      "expected_classification": "rest_day_work"
+    },
+    {
+      "alias": "D09",
+      "date": "2026-05-22",
+      "hours": "16",
+      "expected_classification": "rest_day_work"
+    },
+    {
+      "alias": "D09",
+      "date": "2026-05-29",
+      "hours": "7.5",
+      "expected_classification": "rest_day_work"
+    },
+    {
+      "alias": "D11",
+      "date": "2026-05-29",
+      "hours": "8",
+      "expected_classification": "rest_day_work"
+    },
+    {
+      "alias": "D12",
+      "date": "2026-05-29",
+      "hours": "8",
+      "expected_classification": "rest_day_work"
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-29",
+      "hours": "8",
+      "expected_classification": "rest_day_work"
+    }
+  ],
+  "rest_day_work_totals_hours_by_alias": {
+    "D01": "0",
+    "D02": "26.5",
+    "D03": "0",
+    "D04": "0",
+    "D05": "0",
+    "D06": "34.0",
+    "D07": "19.5",
+    "D08": "33.0",
+    "D09": "28.0",
+    "D10": "0",
+    "D11": "8",
+    "D12": "8",
+    "D13": "8",
+    "D14": "0"
+  },
+  "rest_day_work_total_hours": "165.0",
+  "public_holiday_work_acceptances": [
+    {
+      "alias": "D05",
+      "date": "2026-05-25",
+      "hours": "16",
+      "expected_classification": "public_holiday_work"
+    },
+    {
+      "alias": "D05",
+      "date": "2026-05-26",
+      "hours": "16",
+      "expected_classification": "public_holiday_work"
+    },
+    {
+      "alias": "D05",
+      "date": "2026-05-27",
+      "hours": "16",
+      "expected_classification": "public_holiday_work"
+    },
+    {
+      "alias": "D05",
+      "date": "2026-05-28",
+      "hours": "16",
+      "expected_classification": "public_holiday_work"
+    },
+    {
+      "alias": "D05",
+      "date": "2026-05-29",
+      "hours": "16",
+      "expected_classification": "public_holiday_work"
+    },
+    {
+      "alias": "D05",
+      "date": "2026-05-30",
+      "hours": "16",
+      "expected_classification": "public_holiday_work"
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-25",
+      "hours": "13",
+      "expected_classification": "public_holiday_work"
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-26",
+      "hours": "12",
+      "expected_classification": "public_holiday_work"
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-28",
+      "hours": "9.5",
+      "expected_classification": "public_holiday_work"
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-30",
+      "hours": "16",
+      "expected_classification": "public_holiday_work"
+    },
+    {
+      "alias": "D07",
+      "date": "2026-05-25",
+      "hours": "13",
+      "expected_classification": "public_holiday_work"
+    },
+    {
+      "alias": "D07",
+      "date": "2026-05-26",
+      "hours": "12",
+      "expected_classification": "public_holiday_work"
+    },
+    {
+      "alias": "D07",
+      "date": "2026-05-28",
+      "hours": "9.5",
+      "expected_classification": "public_holiday_work"
+    },
+    {
+      "alias": "D07",
+      "date": "2026-05-30",
+      "hours": "9",
+      "expected_classification": "public_holiday_work"
+    },
+    {
+      "alias": "D08",
+      "date": "2026-05-25",
+      "hours": "13",
+      "expected_classification": "public_holiday_work"
+    },
+    {
+      "alias": "D08",
+      "date": "2026-05-26",
+      "hours": "6",
+      "expected_classification": "public_holiday_work"
+    },
+    {
+      "alias": "D08",
+      "date": "2026-05-28",
+      "hours": "9.5",
+      "expected_classification": "public_holiday_work"
+    },
+    {
+      "alias": "D08",
+      "date": "2026-05-30",
+      "hours": "16",
+      "expected_classification": "public_holiday_work"
+    },
+    {
+      "alias": "D09",
+      "date": "2026-05-25",
+      "hours": "13",
+      "expected_classification": "public_holiday_work"
+    },
+    {
+      "alias": "D09",
+      "date": "2026-05-26",
+      "hours": "12",
+      "expected_classification": "public_holiday_work"
+    },
+    {
+      "alias": "D09",
+      "date": "2026-05-28",
+      "hours": "9.5",
+      "expected_classification": "public_holiday_work"
+    },
+    {
+      "alias": "D09",
+      "date": "2026-05-30",
+      "hours": "16",
+      "expected_classification": "public_holiday_work"
+    }
+  ],
+  "public_holiday_work_totals_hours_by_alias": {
+    "D01": "0",
+    "D02": "0",
+    "D03": "0",
+    "D04": "0",
+    "D05": "96",
+    "D06": "50.5",
+    "D07": "43.5",
+    "D08": "44.5",
+    "D09": "50.5",
+    "D10": "0",
+    "D11": "0",
+    "D12": "0",
+    "D13": "0",
+    "D14": "0"
+  },
+  "public_holiday_work_total_hours": "285.0",
+  "g64_k_ph_calendar_overlay_dates": [
+    {
+      "alias": "D11",
+      "date": "2026-05-25",
+      "hours": "13",
+      "hours_moved_to_ph": "13",
+      "oracle_classification": "overtime",
+      "g64_overlay_classification": "public_holiday_work_seconds; GAS May product behavior prices daily-wage PH hours in Basic",
+      "hours_moved_from_basic": "12",
+      "hours_moved_from_overtime": "1",
+      "hours_moved_from_rest_day_work": "0",
+      "basic_rate_jod_per_hour": "1.388888888888888888888888889",
+      "overtime_rate_jod_per_hour": "1.461693548387096774193548388",
+      "cash_delta_if_g64_overlay_applied_jod": "-0.072804659498207885304659499",
+      "cash_basis": "G-64: PH-classified K hours price in Basic at C÷324; only hours otherwise paid at Golden OT rate 290÷248×1.25 change cash. K remains holiday-blind in the oracle (BR-2)."
+    },
+    {
+      "alias": "D11",
+      "date": "2026-05-26",
+      "hours": "12",
+      "hours_moved_to_ph": "12",
+      "oracle_classification": "basic",
+      "g64_overlay_classification": "public_holiday_work_seconds; GAS May product behavior prices daily-wage PH hours in Basic",
+      "hours_moved_from_basic": "12",
+      "hours_moved_from_overtime": "0",
+      "hours_moved_from_rest_day_work": "0",
+      "basic_rate_jod_per_hour": "1.388888888888888888888888889",
+      "overtime_rate_jod_per_hour": "1.461693548387096774193548388",
+      "cash_delta_if_g64_overlay_applied_jod": "-0.000000000000000000000000000",
+      "cash_basis": "G-64: PH-classified K hours price in Basic at C÷324; only hours otherwise paid at Golden OT rate 290÷248×1.25 change cash. K remains holiday-blind in the oracle (BR-2)."
+    },
+    {
+      "alias": "D11",
+      "date": "2026-05-28",
+      "hours": "12",
+      "hours_moved_to_ph": "12",
+      "oracle_classification": "basic",
+      "g64_overlay_classification": "public_holiday_work_seconds; GAS May product behavior prices daily-wage PH hours in Basic",
+      "hours_moved_from_basic": "12",
+      "hours_moved_from_overtime": "0",
+      "hours_moved_from_rest_day_work": "0",
+      "basic_rate_jod_per_hour": "1.388888888888888888888888889",
+      "overtime_rate_jod_per_hour": "1.461693548387096774193548388",
+      "cash_delta_if_g64_overlay_applied_jod": "-0.000000000000000000000000000",
+      "cash_basis": "G-64: PH-classified K hours price in Basic at C÷324; only hours otherwise paid at Golden OT rate 290÷248×1.25 change cash. K remains holiday-blind in the oracle (BR-2)."
+    },
+    {
+      "alias": "D11",
+      "date": "2026-05-30",
+      "hours": "14",
+      "hours_moved_to_ph": "14",
+      "oracle_classification": "overtime",
+      "g64_overlay_classification": "public_holiday_work_seconds; GAS May product behavior prices daily-wage PH hours in Basic",
+      "hours_moved_from_basic": "12",
+      "hours_moved_from_overtime": "2",
+      "hours_moved_from_rest_day_work": "0",
+      "basic_rate_jod_per_hour": "1.388888888888888888888888889",
+      "overtime_rate_jod_per_hour": "1.461693548387096774193548388",
+      "cash_delta_if_g64_overlay_applied_jod": "-0.145609318996415770609318998",
+      "cash_basis": "G-64: PH-classified K hours price in Basic at C÷324; only hours otherwise paid at Golden OT rate 290÷248×1.25 change cash. K remains holiday-blind in the oracle (BR-2)."
+    },
+    {
+      "alias": "D12",
+      "date": "2026-05-25",
+      "hours": "13",
+      "hours_moved_to_ph": "13",
+      "oracle_classification": "overtime",
+      "g64_overlay_classification": "public_holiday_work_seconds; GAS May product behavior prices daily-wage PH hours in Basic",
+      "hours_moved_from_basic": "12",
+      "hours_moved_from_overtime": "1",
+      "hours_moved_from_rest_day_work": "0",
+      "basic_rate_jod_per_hour": "1.388888888888888888888888889",
+      "overtime_rate_jod_per_hour": "1.461693548387096774193548388",
+      "cash_delta_if_g64_overlay_applied_jod": "-0.072804659498207885304659499",
+      "cash_basis": "G-64: PH-classified K hours price in Basic at C÷324; only hours otherwise paid at Golden OT rate 290÷248×1.25 change cash. K remains holiday-blind in the oracle (BR-2)."
+    },
+    {
+      "alias": "D12",
+      "date": "2026-05-26",
+      "hours": "12",
+      "hours_moved_to_ph": "12",
+      "oracle_classification": "basic",
+      "g64_overlay_classification": "public_holiday_work_seconds; GAS May product behavior prices daily-wage PH hours in Basic",
+      "hours_moved_from_basic": "12",
+      "hours_moved_from_overtime": "0",
+      "hours_moved_from_rest_day_work": "0",
+      "basic_rate_jod_per_hour": "1.388888888888888888888888889",
+      "overtime_rate_jod_per_hour": "1.461693548387096774193548388",
+      "cash_delta_if_g64_overlay_applied_jod": "-0.000000000000000000000000000",
+      "cash_basis": "G-64: PH-classified K hours price in Basic at C÷324; only hours otherwise paid at Golden OT rate 290÷248×1.25 change cash. K remains holiday-blind in the oracle (BR-2)."
+    },
+    {
+      "alias": "D12",
+      "date": "2026-05-28",
+      "hours": "12",
+      "hours_moved_to_ph": "12",
+      "oracle_classification": "basic",
+      "g64_overlay_classification": "public_holiday_work_seconds; GAS May product behavior prices daily-wage PH hours in Basic",
+      "hours_moved_from_basic": "12",
+      "hours_moved_from_overtime": "0",
+      "hours_moved_from_rest_day_work": "0",
+      "basic_rate_jod_per_hour": "1.388888888888888888888888889",
+      "overtime_rate_jod_per_hour": "1.461693548387096774193548388",
+      "cash_delta_if_g64_overlay_applied_jod": "-0.000000000000000000000000000",
+      "cash_basis": "G-64: PH-classified K hours price in Basic at C÷324; only hours otherwise paid at Golden OT rate 290÷248×1.25 change cash. K remains holiday-blind in the oracle (BR-2)."
+    },
+    {
+      "alias": "D12",
+      "date": "2026-05-30",
+      "hours": "14",
+      "hours_moved_to_ph": "14",
+      "oracle_classification": "overtime",
+      "g64_overlay_classification": "public_holiday_work_seconds; GAS May product behavior prices daily-wage PH hours in Basic",
+      "hours_moved_from_basic": "12",
+      "hours_moved_from_overtime": "2",
+      "hours_moved_from_rest_day_work": "0",
+      "basic_rate_jod_per_hour": "1.388888888888888888888888889",
+      "overtime_rate_jod_per_hour": "1.461693548387096774193548388",
+      "cash_delta_if_g64_overlay_applied_jod": "-0.145609318996415770609318998",
+      "cash_basis": "G-64: PH-classified K hours price in Basic at C÷324; only hours otherwise paid at Golden OT rate 290÷248×1.25 change cash. K remains holiday-blind in the oracle (BR-2)."
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-25",
+      "hours": "13",
+      "hours_moved_to_ph": "13",
+      "oracle_classification": "overtime",
+      "g64_overlay_classification": "public_holiday_work_seconds; GAS May product behavior prices daily-wage PH hours in Basic",
+      "hours_moved_from_basic": "12",
+      "hours_moved_from_overtime": "1",
+      "hours_moved_from_rest_day_work": "0",
+      "basic_rate_jod_per_hour": "1.388888888888888888888888889",
+      "overtime_rate_jod_per_hour": "1.461693548387096774193548388",
+      "cash_delta_if_g64_overlay_applied_jod": "-0.072804659498207885304659499",
+      "cash_basis": "G-64: PH-classified K hours price in Basic at C÷324; only hours otherwise paid at Golden OT rate 290÷248×1.25 change cash. K remains holiday-blind in the oracle (BR-2)."
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-26",
+      "hours": "12",
+      "hours_moved_to_ph": "12",
+      "oracle_classification": "basic",
+      "g64_overlay_classification": "public_holiday_work_seconds; GAS May product behavior prices daily-wage PH hours in Basic",
+      "hours_moved_from_basic": "12",
+      "hours_moved_from_overtime": "0",
+      "hours_moved_from_rest_day_work": "0",
+      "basic_rate_jod_per_hour": "1.388888888888888888888888889",
+      "overtime_rate_jod_per_hour": "1.461693548387096774193548388",
+      "cash_delta_if_g64_overlay_applied_jod": "-0.000000000000000000000000000",
+      "cash_basis": "G-64: PH-classified K hours price in Basic at C÷324; only hours otherwise paid at Golden OT rate 290÷248×1.25 change cash. K remains holiday-blind in the oracle (BR-2)."
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-28",
+      "hours": "12",
+      "hours_moved_to_ph": "12",
+      "oracle_classification": "basic",
+      "g64_overlay_classification": "public_holiday_work_seconds; GAS May product behavior prices daily-wage PH hours in Basic",
+      "hours_moved_from_basic": "12",
+      "hours_moved_from_overtime": "0",
+      "hours_moved_from_rest_day_work": "0",
+      "basic_rate_jod_per_hour": "1.388888888888888888888888889",
+      "overtime_rate_jod_per_hour": "1.461693548387096774193548388",
+      "cash_delta_if_g64_overlay_applied_jod": "-0.000000000000000000000000000",
+      "cash_basis": "G-64: PH-classified K hours price in Basic at C÷324; only hours otherwise paid at Golden OT rate 290÷248×1.25 change cash. K remains holiday-blind in the oracle (BR-2)."
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-30",
+      "hours": "14",
+      "hours_moved_to_ph": "14",
+      "oracle_classification": "overtime",
+      "g64_overlay_classification": "public_holiday_work_seconds; GAS May product behavior prices daily-wage PH hours in Basic",
+      "hours_moved_from_basic": "12",
+      "hours_moved_from_overtime": "2",
+      "hours_moved_from_rest_day_work": "0",
+      "basic_rate_jod_per_hour": "1.388888888888888888888888889",
+      "overtime_rate_jod_per_hour": "1.461693548387096774193548388",
+      "cash_delta_if_g64_overlay_applied_jod": "-0.145609318996415770609318998",
+      "cash_basis": "G-64: PH-classified K hours price in Basic at C÷324; only hours otherwise paid at Golden OT rate 290÷248×1.25 change cash. K remains holiday-blind in the oracle (BR-2)."
+    }
+  ],
+  "g64_k_ph_overlay_hours_by_alias": {
+    "D01": "0",
+    "D02": "0",
+    "D03": "0",
+    "D04": "0",
+    "D05": "0",
+    "D06": "0",
+    "D07": "0",
+    "D08": "0",
+    "D09": "0",
+    "D10": "0",
+    "D11": "51",
+    "D12": "51",
+    "D13": "51",
+    "D14": "0"
+  },
+  "g64_k_ph_overlay_hours_total": "153",
+  "g64_k_hours_moved_from_overtime_by_alias": {
+    "D01": "0",
+    "D02": "0",
+    "D03": "0",
+    "D04": "0",
+    "D05": "0",
+    "D06": "0",
+    "D07": "0",
+    "D08": "0",
+    "D09": "0",
+    "D10": "0",
+    "D11": "3",
+    "D12": "3",
+    "D13": "3",
+    "D14": "0"
+  },
+  "g64_k_hours_moved_from_overtime_total": "9",
+  "g64_k_cash_delta_by_alias_jod": {
+    "D01": "0",
+    "D02": "0",
+    "D03": "0",
+    "D04": "0",
+    "D05": "0",
+    "D06": "0",
+    "D07": "0",
+    "D08": "0",
+    "D09": "0",
+    "D10": "0",
+    "D11": "-0.218413978494623655913978497",
+    "D12": "-0.218413978494623655913978497",
+    "D13": "-0.218413978494623655913978497",
+    "D14": "0"
+  },
+  "g64_k_cash_delta_total_jod": "-0.655241935483870967741935491",
+  "rostered_shortfalls_by_alias": {
+    "D01": {
+      "raw_days": 1,
+      "uncovered_days": 0,
+      "raw_hours": "8",
+      "uncovered_hours": "0"
+    },
+    "D02": {
+      "raw_days": 1,
+      "uncovered_days": 0,
+      "raw_hours": "8",
+      "uncovered_hours": "0"
+    },
+    "D03": {
+      "raw_days": 2,
+      "uncovered_days": 0,
+      "raw_hours": "16",
+      "uncovered_hours": "0"
+    },
+    "D04": {
+      "raw_days": 0,
+      "uncovered_days": 0,
+      "raw_hours": "0",
+      "uncovered_hours": "0"
+    },
+    "D05": {
+      "raw_days": 0,
+      "uncovered_days": 0,
+      "raw_hours": "0",
+      "uncovered_hours": "0"
+    },
+    "D06": {
+      "raw_days": 6,
+      "uncovered_days": 6,
+      "raw_hours": "48",
+      "uncovered_hours": "48"
+    },
+    "D07": {
+      "raw_days": 3,
+      "uncovered_days": 0,
+      "raw_hours": "24",
+      "uncovered_hours": "0"
+    },
+    "D08": {
+      "raw_days": 0,
+      "uncovered_days": 0,
+      "raw_hours": "0",
+      "uncovered_hours": "0"
+    },
+    "D09": {
+      "raw_days": 1,
+      "uncovered_days": 0,
+      "raw_hours": "8",
+      "uncovered_hours": "0"
+    },
+    "D10": {
+      "raw_days": 4,
+      "uncovered_days": 0,
+      "raw_hours": "32",
+      "uncovered_hours": "0"
+    },
+    "D11": {
+      "raw_days": 0,
+      "uncovered_days": 0,
+      "raw_hours": "0",
+      "uncovered_hours": "0"
+    },
+    "D12": {
+      "raw_days": 0,
+      "uncovered_days": 0,
+      "raw_hours": "0",
+      "uncovered_hours": "0"
+    },
+    "D13": {
+      "raw_days": 16,
+      "uncovered_days": 16,
+      "raw_hours": "192",
+      "uncovered_hours": "192"
+    },
+    "D14": {
+      "raw_days": 21,
+      "uncovered_days": 21,
+      "raw_hours": "168",
+      "uncovered_hours": "168"
+    }
+  },
+  "rostered_shortfall_dates": [
+    {
+      "alias": "D01",
+      "date": "2026-05-02",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "8",
+      "uncovered_absence_hours": "0",
+      "leave_covered": true,
+      "public_holiday": false
+    },
+    {
+      "alias": "D02",
+      "date": "2026-05-31",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "8",
+      "uncovered_absence_hours": "0",
+      "leave_covered": true,
+      "public_holiday": false
+    },
+    {
+      "alias": "D03",
+      "date": "2026-05-23",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "8",
+      "uncovered_absence_hours": "0",
+      "leave_covered": true,
+      "public_holiday": false
+    },
+    {
+      "alias": "D03",
+      "date": "2026-05-24",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "8",
+      "uncovered_absence_hours": "0",
+      "leave_covered": true,
+      "public_holiday": false
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-02",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-03",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-04",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-05",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-06",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D06",
+      "date": "2026-05-07",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D07",
+      "date": "2026-05-12",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "8",
+      "uncovered_absence_hours": "0",
+      "leave_covered": true,
+      "public_holiday": false
+    },
+    {
+      "alias": "D07",
+      "date": "2026-05-13",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "8",
+      "uncovered_absence_hours": "0",
+      "leave_covered": true,
+      "public_holiday": false
+    },
+    {
+      "alias": "D07",
+      "date": "2026-05-14",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "8",
+      "uncovered_absence_hours": "0",
+      "leave_covered": true,
+      "public_holiday": false
+    },
+    {
+      "alias": "D09",
+      "date": "2026-05-06",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "8",
+      "uncovered_absence_hours": "0",
+      "leave_covered": true,
+      "public_holiday": false
+    },
+    {
+      "alias": "D10",
+      "date": "2026-05-06",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "8",
+      "uncovered_absence_hours": "0",
+      "leave_covered": true,
+      "public_holiday": false
+    },
+    {
+      "alias": "D10",
+      "date": "2026-05-16",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "8",
+      "uncovered_absence_hours": "0",
+      "leave_covered": true,
+      "public_holiday": false
+    },
+    {
+      "alias": "D10",
+      "date": "2026-05-23",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "8",
+      "uncovered_absence_hours": "0",
+      "leave_covered": true,
+      "public_holiday": false
+    },
+    {
+      "alias": "D10",
+      "date": "2026-05-24",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "8",
+      "uncovered_absence_hours": "0",
+      "leave_covered": true,
+      "public_holiday": false
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-02",
+      "rostered_hours": "12",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "12",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "12",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-03",
+      "rostered_hours": "12",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "12",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "12",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-04",
+      "rostered_hours": "12",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "12",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "12",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-05",
+      "rostered_hours": "12",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "12",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "12",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-06",
+      "rostered_hours": "12",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "12",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "12",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-07",
+      "rostered_hours": "12",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "12",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "12",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-09",
+      "rostered_hours": "12",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "12",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "12",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-10",
+      "rostered_hours": "12",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "12",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "12",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-11",
+      "rostered_hours": "12",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "12",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "12",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-12",
+      "rostered_hours": "12",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "12",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "12",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-13",
+      "rostered_hours": "12",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "12",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "12",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-14",
+      "rostered_hours": "12",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "12",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "12",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-15",
+      "rostered_hours": "12",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "12",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "12",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-16",
+      "rostered_hours": "12",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "12",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "12",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-17",
+      "rostered_hours": "12",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "12",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "12",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-18",
+      "rostered_hours": "12",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "12",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "12",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D14",
+      "date": "2026-05-02",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D14",
+      "date": "2026-05-03",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D14",
+      "date": "2026-05-04",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D14",
+      "date": "2026-05-05",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D14",
+      "date": "2026-05-06",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D14",
+      "date": "2026-05-07",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D14",
+      "date": "2026-05-09",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D14",
+      "date": "2026-05-10",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D14",
+      "date": "2026-05-11",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D14",
+      "date": "2026-05-12",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D14",
+      "date": "2026-05-13",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D14",
+      "date": "2026-05-14",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D14",
+      "date": "2026-05-16",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D14",
+      "date": "2026-05-17",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D14",
+      "date": "2026-05-18",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D14",
+      "date": "2026-05-19",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D14",
+      "date": "2026-05-20",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D14",
+      "date": "2026-05-21",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D14",
+      "date": "2026-05-23",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D14",
+      "date": "2026-05-24",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    },
+    {
+      "alias": "D14",
+      "date": "2026-05-31",
+      "rostered_hours": "8",
+      "actual_hours": "0",
+      "raw_shortfall_hours": "8",
+      "leave_hours": "0",
+      "uncovered_absence_hours": "8",
+      "leave_covered": false,
+      "public_holiday": false
+    }
+  ],
+  "leave_sick_person_dates_to_enter": [
+    {
+      "alias": "D01",
+      "leave_type": "annual",
+      "date": "2026-05-02",
+      "hours": "8",
+      "source": {
+        "sheet": "Annual",
+        "cell": "D4",
+        "row": 4,
+        "column": "D"
+      },
+      "screen": "P-5 leave request/approval; opening balance E-9"
+    },
+    {
+      "alias": "D02",
+      "leave_type": "annual",
+      "date": "2026-05-31",
+      "hours": "8",
+      "source": {
+        "sheet": "Annual",
+        "cell": "AG5",
+        "row": 5,
+        "column": "AG"
+      },
+      "screen": "P-5 leave request/approval; opening balance E-9"
+    },
+    {
+      "alias": "D03",
+      "leave_type": "sick",
+      "date": "2026-05-23",
+      "hours": "8",
+      "source": {
+        "sheet": "SICK",
+        "cell": "Y6",
+        "row": 6,
+        "column": "Y"
+      },
+      "screen": "P-5 leave request/approval; opening balance E-9"
+    },
+    {
+      "alias": "D03",
+      "leave_type": "sick",
+      "date": "2026-05-24",
+      "hours": "8",
+      "source": {
+        "sheet": "SICK",
+        "cell": "Z6",
+        "row": 6,
+        "column": "Z"
+      },
+      "screen": "P-5 leave request/approval; opening balance E-9"
+    },
+    {
+      "alias": "D07",
+      "leave_type": "annual",
+      "date": "2026-05-12",
+      "hours": "8",
+      "source": {
+        "sheet": "Annual",
+        "cell": "N10",
+        "row": 10,
+        "column": "N"
+      },
+      "screen": "P-5 leave request/approval; opening balance E-9"
+    },
+    {
+      "alias": "D07",
+      "leave_type": "annual",
+      "date": "2026-05-13",
+      "hours": "8",
+      "source": {
+        "sheet": "Annual",
+        "cell": "O10",
+        "row": 10,
+        "column": "O"
+      },
+      "screen": "P-5 leave request/approval; opening balance E-9"
+    },
+    {
+      "alias": "D07",
+      "leave_type": "annual",
+      "date": "2026-05-14",
+      "hours": "8",
+      "source": {
+        "sheet": "Annual",
+        "cell": "P10",
+        "row": 10,
+        "column": "P"
+      },
+      "screen": "P-5 leave request/approval; opening balance E-9"
+    },
+    {
+      "alias": "D09",
+      "leave_type": "annual",
+      "date": "2026-05-06",
+      "hours": "8",
+      "source": {
+        "sheet": "Annual",
+        "cell": "H12",
+        "row": 12,
+        "column": "H"
+      },
+      "screen": "P-5 leave request/approval; opening balance E-9"
+    },
+    {
+      "alias": "D10",
+      "leave_type": "annual",
+      "date": "2026-05-06",
+      "hours": "8",
+      "source": {
+        "sheet": "Annual",
+        "cell": "H13",
+        "row": 13,
+        "column": "H"
+      },
+      "screen": "P-5 leave request/approval; opening balance E-9"
+    },
+    {
+      "alias": "D10",
+      "leave_type": "sick",
+      "date": "2026-05-16",
+      "hours": "8",
+      "source": {
+        "sheet": "SICK",
+        "cell": "R13",
+        "row": 13,
+        "column": "R"
+      },
+      "screen": "P-5 leave request/approval; opening balance E-9"
+    },
+    {
+      "alias": "D10",
+      "leave_type": "sick",
+      "date": "2026-05-23",
+      "hours": "8",
+      "source": {
+        "sheet": "SICK",
+        "cell": "Y13",
+        "row": 13,
+        "column": "Y"
+      },
+      "screen": "P-5 leave request/approval; opening balance E-9"
+    },
+    {
+      "alias": "D10",
+      "leave_type": "sick",
+      "date": "2026-05-24",
+      "hours": "8",
+      "source": {
+        "sheet": "SICK",
+        "cell": "Z13",
+        "row": 13,
+        "column": "Z"
+      },
+      "screen": "P-5 leave request/approval; opening balance E-9"
+    }
+  ],
+  "conventions": [
+    "CONVENTION CLIENT-PH-CALENDAR: 2026-05-25 through 2026-05-30 only; May 1 is ordinary pending client Labour Day recognition input.",
+    "CONVENTION GOLDEN-M-PATTERN: 6-on/1-off with Fridays at rest; workbook Eid blanks do not redefine the M pattern.",
+    "OT authorization hours are actual hours above each pattern shift's nominal duration on a rostered work day; none is inferred on a rest-day work acceptance.",
+    "PH acceptance includes D05/S1 May 25–30 and M D06–D09 on May 25/26/28/30; May 29 remains M Friday rest (PD-66/PD-573).",
+    "G-64 K calendar-overlay dates are listed separately; the written-rule K oracle remains holiday-blind (BR-2).",
+    "Leave entries use source dates and hours; no dates are synthesized because both sheets provide dated entries."
+  ]
+}
