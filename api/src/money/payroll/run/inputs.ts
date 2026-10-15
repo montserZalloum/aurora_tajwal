@@ -21,6 +21,10 @@ import type { WriteContext } from '../../../platform/db/repository.js'
 import { createSnapshotResolver } from '../../../operations/classification/index.js'
 import { isFixedPayExempt } from '../../../operations/attendance/facts/fixed-pay-exempt.js'
 import { rosterDays } from '../../../operations/rostering/index.js'
+import {
+  cycleParticipantContracts,
+  type CycleParticipantContract,
+} from '../cycles/participant-contracts.js'
 import type { PremiumWindowInput } from '../index.js'
 
 /**
@@ -427,24 +431,14 @@ async function loadPeriodWindow(run: RunRow): Promise<PeriodWindow> {
   }
 }
 
-type ContractRow = {
-  id: string
-  person_id: string
-  site_id: string | null
-  department_id: string | null
-  job_title_id: string | null
-  grade_id: string | null
-  contract_type_id: string | null
-  attendance_type: AttendanceType
-  pay_rate_kind: PayRateKind
-  pay_rate: string
-  effective_from: string
-  effective_to: string | null
-  overtime_eligible: boolean
-  is_primary: boolean
-  legal_entity_code: string
-  client_id: string | null
-}
+type ContractRow = Omit<
+  CycleParticipantContract,
+  'participation_personal_daily_rate' | 'participation_routing' | 'participation_depth'
+> &
+  Partial<Pick<
+    CycleParticipantContract,
+    'participation_personal_daily_rate' | 'participation_routing' | 'participation_depth'
+  >>
 
 /**
  * E2E-R02-020: liveness is the half-open RANGE `[effective_from, effective_to)` and NEVER the
@@ -476,13 +470,19 @@ async function loadContracts(
        AND ec.effective_from <= $2::date
        AND (ec.effective_to IS NULL OR ec.effective_to > $3::date)`
   if (run.pay_cycle_id) {
-    const { rows } = await queryable().query<ContractRow>(
-      `${base}
-         AND ec.id IN (SELECT employment_contract_id FROM pay_cycle_participation WHERE pay_cycle_id = $4)
-        ORDER BY ec.id`,
-      [legalEntityId, window.periodEnd, window.periodStart, run.pay_cycle_id],
+    // Every cycle consumer resolves this same selected-root chain. This loader adds only its
+    // pricing overlap predicate; attendance gates and start routing consume the same members.
+    const rows = await cycleParticipantContracts(
+      queryable(),
+      run.pay_cycle_id,
+      legalEntityId,
+      window.periodEnd,
     )
-    return rows
+    return rows.filter(
+      (contract) =>
+        contract.effective_from <= window.periodEnd &&
+        (contract.effective_to === null || contract.effective_to > window.periodStart),
+    )
   }
   // An accounting period is (department, month) — spec §1.1, BR-19(1): «the accounting
   // close is ALWAYS per calendar month, per department» — so its run prices the
@@ -1417,16 +1417,16 @@ async function readContractInputs(
   const leaveRequests = await readLeave(contract.id, window)
   let rosterSeconds = 0
 
-  const participation = run.pay_cycle_id
-    ? (
-        await queryable().query<{ personal_daily_rate: string | null; routing: string }>(
-          `SELECT personal_daily_rate::text AS personal_daily_rate, routing
-             FROM pay_cycle_participation
-            WHERE pay_cycle_id = $1 AND employment_contract_id = $2`,
-          [run.pay_cycle_id, contract.id],
-        )
-      ).rows[0] ?? null
-    : null
+  const participation =
+    run.pay_cycle_id && contract.participation_routing !== undefined
+      ? {
+          personalDailyRate:
+            contract.participation_depth === 0 || contract.pay_rate_kind !== 'daily'
+              ? contract.participation_personal_daily_rate ?? null
+              : contract.pay_rate,
+          routing: contract.participation_routing,
+        }
+      : null
 
   const classifiedDays: PayrollClassifiedDay[] = dates.map((date) => {
     const classified = classifiedByDate.get(date)
@@ -1504,9 +1504,7 @@ async function readContractInputs(
       fingerprintExempt: person.fingerprint_exempt,
       primaryContractId: person.primary_contract_id,
     },
-    participation: participation
-      ? { personalDailyRate: participation.personal_daily_rate, routing: participation.routing }
-      : null,
+    participation,
     rollup,
     ...(monthly.trace === undefined ? {} : { roundingTrace: monthly.trace }),
     classifiedDays,

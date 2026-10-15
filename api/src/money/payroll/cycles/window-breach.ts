@@ -6,6 +6,7 @@ import {
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import type { CycleWindowBreachDetector } from '../index.js'
+import { cycleParticipantContracts } from './participant-contracts.js'
 
 /**
  * P5-T17 — `CycleWindowBreachDetector` (spec §1.1, §2.14; FR-PAY-16, requirements.md:235).
@@ -114,17 +115,26 @@ export async function readCycleWindowBreaches(
   const cycle = cycles[0]
   if (!cycle) return null
 
+  const participants = await cycleParticipantContracts(
+    tx,
+    payCycleId,
+    cycle.legal_entity_id,
+    cycle.period_end,
+  )
   const { rows: breaches } = await tx.query<CycleWindowBreach>(
     `SELECT ar.id, ar.person_id, to_char(ar.entry_date, 'YYYY-MM-DD') AS entry_date
        FROM attendance_record ar
-       JOIN pay_cycle_participation pcp
-         ON pcp.employment_contract_id = ar.employment_contract_id
-        AND pcp.pay_cycle_id = $1
-      WHERE ar.legal_entity_id = $4
-        AND (ar.entry_date < $2::date
-             OR ($3::date IS NOT NULL AND ar.entry_date > $3::date))
+      WHERE ar.legal_entity_id = $1
+        AND ar.employment_contract_id = ANY($2::text[])
+        AND (ar.entry_date < $3::date
+             OR ($4::date IS NOT NULL AND ar.entry_date > $4::date))
       ORDER BY ar.entry_date, ar.id`,
-    [payCycleId, cycle.period_start, cycle.period_end, cycle.legal_entity_id],
+    [
+      cycle.legal_entity_id,
+      participants.map((contract) => contract.id),
+      cycle.period_start,
+      cycle.period_end,
+    ],
   )
   return { cycle, breaches }
 }
