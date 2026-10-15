@@ -40,6 +40,7 @@ type PersonListDbRow = {
 function parseScopeRow(
   raw: PersonListQuery['scope'],
   ctx: ScopeContext,
+  contractWindow?: { from: number; to: number },
 ): { column: string; existsClause: (paramIndex: number, asOfIndex: number) => string } | undefined {
   if (!raw) return undefined
   // A narrowing INSIDE the caller's granted scopes, never a widening of them: a name
@@ -57,8 +58,7 @@ function parseScopeRow(
       existsClause: (i, asOf) =>
         `EXISTS (SELECT 1 FROM employment_contract ecs JOIN site ss ON ss.id = ecs.site_id
                   WHERE ecs.person_id = p.id AND ss.client_id = $${i}
-                    AND ecs.effective_from <= $${asOf}::date
-                    AND (ecs.effective_to IS NULL OR $${asOf}::date < ecs.effective_to))`,
+                    AND ${contractDatePredicate('ecs', asOf, contractWindow)})`,
     }
   }
   const column = { site: 'site_id', department: 'department_id', work_package: 'work_package_id' }[raw.kind]
@@ -67,9 +67,64 @@ function parseScopeRow(
     existsClause: (i, asOf) =>
       `EXISTS (SELECT 1 FROM employment_contract ecs
                 WHERE ecs.person_id = p.id AND ecs.${column} = $${i}
-                  AND ecs.effective_from <= $${asOf}::date
-                  AND (ecs.effective_to IS NULL OR $${asOf}::date < ecs.effective_to))`,
+                  AND ${contractDatePredicate('ecs', asOf, contractWindow)})`,
   }
+}
+
+function contractDatePredicate(
+  alias: string,
+  asOfIndex: number,
+  contractWindow?: { from: number; to: number },
+): string {
+  if (!contractWindow) {
+    return `${alias}.effective_from <= $${asOfIndex}::date
+      AND (${alias}.effective_to IS NULL OR $${asOfIndex}::date < ${alias}.effective_to)`
+  }
+  return `${alias}.effective_from <= $${contractWindow.to}::date
+      AND (${alias}.effective_to IS NULL OR ${alias}.effective_to > $${contractWindow.from}::date)`
+}
+
+/** A date-aware copy of the person grant predicate, local to GET /persons. The shared
+ *  `personInScopeClause()` remains the default for every caller that does not pass a window. */
+function personInContractWindowScopeClause(
+  ctx: ScopeContext,
+  values: unknown[],
+  contractWindow: { from: number; to: number },
+): string | undefined {
+  const columns: ReadonlyArray<readonly [
+    'client' | 'site' | 'department' | 'work_package',
+    string,
+  ]> = [
+    ['client', 'scope_site.client_id'],
+    ['site', 'scope_ec.site_id'],
+    ['department', 'scope_ec.department_id'],
+    ['work_package', 'scope_ec.work_package_id'],
+  ]
+  const granted = columns.filter(([kind]) => ctx.scopes.some((scope) => scope.kind === kind))
+  if (granted.length === 0) return undefined
+
+  const scopeClauses = granted.map(([kind, column]) => {
+    const before = values.length
+    const scopedContract = scoped(
+      {
+        text: `SELECT 1
+                 FROM employment_contract scope_ec
+                 JOIN site scope_site ON scope_site.id = scope_ec.site_id
+                WHERE scope_ec.id = visible_ec.id`,
+        values: values.slice(),
+      },
+      ctx,
+      { [kind]: column },
+    )
+    values.push(...scopedContract.values.slice(before))
+    return `EXISTS (${scopedContract.text})`
+  })
+
+  return `EXISTS (SELECT 1
+                    FROM employment_contract visible_ec
+                   WHERE visible_ec.person_id = p.id
+                     AND ${contractDatePredicate('visible_ec', 1, contractWindow)}
+                     AND (${scopeClauses.join(' OR ')}))`
 }
 
 export async function searchPersons(
@@ -78,6 +133,12 @@ export async function searchPersons(
 ): Promise<ListResult<PersonListRow>> {
   const values: unknown[] = [ctx.asOf]
   const asOfIdx = 1
+  const contractWindow = query.contract_window_from !== undefined && query.contract_window_to !== undefined
+    ? (() => {
+      values.push(query.contract_window_from, query.contract_window_to)
+      return { from: values.length - 1, to: values.length }
+    })()
+    : undefined
   const conditions: string[] = []
 
   // §2.7, twice over. `andFilterScope()` narrows the ?site / ?attendance_type / ?tag
@@ -100,6 +161,7 @@ export async function searchPersons(
   // The LEFT JOIN is always in the query, so this one is always used.
   const rowScope = contractScopeClause(ctx, values, 'ec')
   const andRowScope = rowScope ? ` AND ${rowScope}` : ''
+  const contractDate = (alias: string) => contractDatePredicate(alias, asOfIdx, contractWindow)
 
   // FR-EMP-8: a person field onboarding created and HR has not approved is not a
   // member of the workforce E-1 lists by default.
@@ -127,8 +189,17 @@ export async function searchPersons(
     conditions.push(
       `EXISTS (SELECT 1 FROM employment_contract ecs
                 WHERE ecs.person_id = p.id AND ecs.site_id = $${i}
-                  AND ecs.effective_from <= $${asOfIdx}::date
-                  AND (ecs.effective_to IS NULL OR $${asOfIdx}::date < ecs.effective_to)${andFilterScope()})`,
+                  AND ${contractDate('ecs')}${andFilterScope()})`,
+    )
+  }
+
+  if (query.department) {
+    values.push(query.department)
+    const i = values.length
+    conditions.push(
+      `EXISTS (SELECT 1 FROM employment_contract ecs
+                WHERE ecs.person_id = p.id AND ecs.department_id = $${i}
+                  AND ${contractDate('ecs')}${andFilterScope()})`,
     )
   }
 
@@ -138,8 +209,7 @@ export async function searchPersons(
     conditions.push(
       `EXISTS (SELECT 1 FROM employment_contract ecs
                 WHERE ecs.person_id = p.id AND ecs.attendance_type = $${i}
-                  AND ecs.effective_from <= $${asOfIdx}::date
-                  AND (ecs.effective_to IS NULL OR $${asOfIdx}::date < ecs.effective_to)${andFilterScope()})`,
+                  AND ${contractDate('ecs')}${andFilterScope()})`,
     )
   }
 
@@ -156,7 +226,7 @@ export async function searchPersons(
     )
   }
 
-  const scopeNarrowing = parseScopeRow(query.scope, ctx)
+  const scopeNarrowing = parseScopeRow(query.scope, ctx, contractWindow)
   if (scopeNarrowing) {
     if (scopeNarrowing.column === 'FALSE') {
       conditions.push('FALSE')
@@ -168,11 +238,14 @@ export async function searchPersons(
 
   // §2.7's own sentence: a `data_scope` row of kind client/site/department/work_package
   // is a predicate over `employment_contract`, and the person is visible when ANY of his
-  // live contracts is in scope. It sits in the WHERE and not in a join, so the aggregate
-  // CTE below counts exactly the people this caller may see — INV-9's «the whole set» is
-  // the whole SCOPED set, and a rep must never learn the estate's headcount from a number
+  // live contracts (or contracts overlapping the supplied window) is in scope. The
+  // predicate sits in the WHERE and not in a join, so the aggregate CTE below counts
+  // exactly the people this caller may see — INV-9's «the whole set» is the whole SCOPED
+  // set, and a rep must never learn the estate's headcount from a number
   // at the bottom of his own list.
-  const personInScope = personInScopeClause(ctx, values, asOfIdx)
+  const personInScope = contractWindow
+    ? personInContractWindowScopeClause(ctx, values, contractWindow)
+    : personInScopeClause(ctx, values, asOfIdx)
   if (personInScope) conditions.push(personInScope)
 
   // PD-310 / P3-FIX-10: `scoped()` decides WHERE vs AND with a /\bwhere\b/i test over
@@ -191,8 +264,7 @@ export async function searchPersons(
       FROM person p
       LEFT JOIN employment_contract ec
         ON ec.person_id = p.id
-       AND ec.effective_from <= $${asOfIdx}::date
-       AND (ec.effective_to IS NULL OR $${asOfIdx}::date < ec.effective_to)${andRowScope}
+       AND ${contractDate('ec')}${andRowScope}
       LEFT JOIN tag_membership tm
         ON tm.subject_kind = 'contract' AND tm.subject_ref = ec.id
        AND tm.valid_from <= $${asOfIdx}::date

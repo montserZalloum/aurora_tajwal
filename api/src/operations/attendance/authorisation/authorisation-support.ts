@@ -39,10 +39,11 @@ export const LEGAL_ENTITY_SCOPE = { legal_entity: 'legal_entity_id' } as const
 export const STAFF_REQUESTER_ACCOUNT_PREDICATE = "ua.realm = 'staff' AND ua.is_system = false"
 
 /**
- * Builds a legal-entity-scoped staff account lookup for create validation and A-17's
- * requester picker. Keep one outer WHERE clause: `scoped()` appends its data-scope
- * predicate by inspecting the query text, so a subquery WHERE would choose the wrong
- * connector.
+ * Builds the scoped staff account lookup for create validation and A-17's requester
+ * picker. Entity-scoped users retain the legal-entity query; department/site users anchor
+ * eligibility to the target department. Keep the legacy query's outer WHERE shape:
+ * `scoped()` inspects query text to choose its connector, so a subquery WHERE can bind a
+ * tenancy predicate to the wrong join.
  */
 export function scopedStaffRequesterAccountQuery(
   ctx: ScopeContext,
@@ -51,8 +52,16 @@ export function scopedStaffRequesterAccountQuery(
     accountId?: string
     excludeAccountId?: string
     activeOnly?: boolean
+    departmentId?: string
   },
 ): { text: string; values: unknown[] } {
+  // Keep the established entity path unchanged. Department/site permissions use
+  // the target department as their anchor because overtime_authorization itself
+  // is stored at legal-entity scope.
+  if (!ctx.scopes.some((scope) => scope.kind === 'legal_entity')) {
+    return lowerScopeStaffRequesterQuery(ctx, options)
+  }
+
   const values: unknown[] = []
   const predicates = [STAFF_REQUESTER_ACCOUNT_PREDICATE]
   if (options.activeOnly) predicates.push("ua.status = 'active'")
@@ -72,6 +81,143 @@ export function scopedStaffRequesterAccountQuery(
     ctx,
     'ua.legal_entity_id',
   )
+}
+
+function lowerScopeStaffRequesterQuery(
+  ctx: ScopeContext,
+  options: {
+    select: string
+    accountId?: string
+    excludeAccountId?: string
+    activeOnly?: boolean
+    departmentId?: string
+  },
+): { text: string; values: unknown[] } {
+  const departmentRefs = [...new Set(ctx.scopes.filter((scope) => scope.kind === 'department').map((scope) => scope.ref))]
+  const siteRefs = [...new Set(ctx.scopes.filter((scope) => scope.kind === 'site').map((scope) => scope.ref))]
+  const values: unknown[] = [departmentRefs, siteRefs, ctx.asOf]
+  let targetDepartmentFilter = ''
+  if (options.departmentId !== undefined) {
+    values.push(options.departmentId)
+    targetDepartmentFilter = ` AND d.id = $${values.length}`
+  }
+
+  const predicates = [STAFF_REQUESTER_ACCOUNT_PREDICATE]
+  if (options.activeOnly) predicates.push("ua.status = 'active'")
+  if (options.accountId !== undefined) {
+    values.push(options.accountId)
+    predicates.push(`ua.id = $${values.length}`)
+  }
+  // A lower-scoped head can see themselves in this narrow picker as requested by
+  // the A-17 workflow. The controller's existing SOD check still refuses self-approval.
+  // Entity-scoped callers retain their previous exclusion above.
+  const targetScopeMatches = `(
+    (requester_scope.scope_kind = 'department' AND requester_scope.scope_ref = target_department.id)
+    OR (requester_scope.scope_kind = 'site' AND requester_scope.scope_ref = target_department.site_id)
+    OR (requester_scope.scope_kind = 'legal_entity' AND requester_scope.scope_ref = target_department.legal_entity_id)
+    OR (requester_scope.scope_kind = 'client' AND requester_scope.scope_ref = target_department.client_id)
+  )`
+  const actorIndex = values.length + 1
+  values.push(ctx.principal.userAccountId)
+
+  return {
+    text: `WITH target_departments AS (
+      SELECT d.id, d.site_id, d.legal_entity_id, s.client_id
+        FROM department d
+        JOIN site s ON s.id = d.site_id
+       WHERE (d.id = ANY($1::text[]) OR d.site_id = ANY($2::text[]))${targetDepartmentFilter}
+    )
+    SELECT ${options.select}
+      FROM user_account ua
+     WHERE ${predicates.join(' AND ')}
+       AND (
+         (ua.id = $${actorIndex} AND EXISTS (SELECT 1 FROM target_departments))
+         OR EXISTS (
+           SELECT 1
+             FROM data_scope requester_scope
+             JOIN target_departments target_department ON ${targetScopeMatches}
+            WHERE requester_scope.user_account_id = ua.id
+              AND requester_scope.withdrawn_at IS NULL
+              AND requester_scope.valid_from <= $3::date
+              AND (requester_scope.valid_to IS NULL OR $3::date < requester_scope.valid_to)
+              AND ua.legal_entity_id = target_department.legal_entity_id
+         )
+       )`,
+    values,
+  }
+}
+
+function departmentScopeRefs(ctx: ScopeContext): { departments: string[]; sites: string[] } {
+  return {
+    departments: [...new Set(ctx.scopes.filter((scope) => scope.kind === 'department').map((scope) => scope.ref))],
+    sites: [...new Set(ctx.scopes.filter((scope) => scope.kind === 'site').map((scope) => scope.ref))],
+  }
+}
+
+function departmentQueryForCaller(ctx: ScopeContext, departmentId: string): { text: string; values: unknown[] } {
+  if (ctx.scopes.some((scope) => scope.kind === 'legal_entity')) {
+    return scopedByLegalEntity(
+      { text: 'SELECT legal_entity_id FROM department WHERE id = $1', values: [departmentId] },
+      ctx,
+    )
+  }
+  const refs = departmentScopeRefs(ctx)
+  return {
+    text: `SELECT d.legal_entity_id
+             FROM department d
+            WHERE d.id = $1
+              AND (d.id = ANY($2::text[]) OR d.site_id = ANY($3::text[]))`,
+    values: [departmentId, refs.departments, refs.sites],
+  }
+}
+
+/** Target a reference/reason read through the department grant without passing a nested
+ *  WHERE through `scoped()` (whose connector check would attach it to a join). */
+function lowerScopeReferenceQuery(
+  ctx: ScopeContext,
+  table: string,
+  selectedColumns: string,
+  referenceId: string,
+  departmentId: string,
+  scopeKind?: OtScopeKind,
+  fromDate?: string,
+  toDate?: string,
+): { text: string; values: unknown[] } {
+  const refs = departmentScopeRefs(ctx)
+  const values: unknown[] = [referenceId, departmentId, refs.departments, refs.sites]
+  const withinWindow = (alias: string) => {
+    if (fromDate === undefined || toDate === undefined) return ''
+    values.push(fromDate, toDate)
+    const fromIndex = values.length - 1
+    const toIndex = values.length
+    return ` AND ${alias}.effective_from <= $${toIndex}::date
+             AND (${alias}.effective_to IS NULL OR ${alias}.effective_to > $${fromIndex}::date)`
+  }
+
+  let targetMatch = ''
+  if (scopeKind === 'person_day' || scopeKind === 'person_period') {
+    const window = withinWindow('target_contract')
+    targetMatch = ` AND EXISTS (
+      SELECT 1 FROM employment_contract target_contract
+       WHERE target_contract.person_id = ref.id
+         AND target_contract.department_id = target.id${window}
+    )`
+  } else if (scopeKind === 'contract_period') {
+    const window = withinWindow('ref')
+    targetMatch = ` AND ref.department_id = target.id${window}`
+  } else if (scopeKind === 'department_period') {
+    targetMatch = ' AND ref.id = target.id'
+  }
+
+  return {
+    text: `SELECT ${selectedColumns}
+             FROM ${table} ref
+             JOIN department target ON target.id = $2
+            WHERE ref.id = $1
+              AND ref.legal_entity_id = target.legal_entity_id
+              AND (target.id = ANY($3::text[]) OR target.site_id = ANY($4::text[]))${targetMatch}`,
+    values,
+  }
 }
 
 export function scopedByLegalEntity<Q extends { text: string; values: unknown[] }>(
@@ -251,19 +397,27 @@ export async function assertCreateReferencesResolve(
 ): Promise<{ legalEntityId: string }> {
   const pool = appPool()
   const scopeRefTable = OT_SCOPE_REF_TARGET[body.scope_kind]
+  const legalEntityScoped = ctx.scopes.some((scope) => scope.kind === 'legal_entity')
 
-  const scopeRefQuery = scopedByLegalEntity(
-    { text: `SELECT legal_entity_id FROM ${scopeRefTable} WHERE id = $1`, values: [body.scope_ref] },
-    ctx,
-  )
-  const departmentQuery = scopedByLegalEntity(
-    { text: 'SELECT legal_entity_id FROM department WHERE id = $1', values: [body.department_id] },
-    ctx,
-  )
-  const reasonCodeQuery = scopedByLegalEntity(
-    { text: 'SELECT legal_entity_id, domain, retired_at FROM reason_code WHERE id = $1', values: [body.reason_code_id] },
-    ctx,
-  )
+  const scopeRefQuery = legalEntityScoped
+    ? scopedByLegalEntity(
+      { text: `SELECT legal_entity_id FROM ${scopeRefTable} WHERE id = $1`, values: [body.scope_ref] },
+      ctx,
+    )
+    : lowerScopeReferenceQuery(
+      ctx, scopeRefTable, 'ref.legal_entity_id', body.scope_ref, body.department_id,
+      body.scope_kind, body.from_date, body.to_date,
+    )
+  const departmentQuery = departmentQueryForCaller(ctx, body.department_id)
+  const reasonCodeQuery = legalEntityScoped
+    ? scopedByLegalEntity(
+      { text: 'SELECT legal_entity_id, domain, retired_at FROM reason_code WHERE id = $1', values: [body.reason_code_id] },
+      ctx,
+    )
+    : lowerScopeReferenceQuery(
+      ctx, 'reason_code', 'ref.legal_entity_id, ref.domain, ref.retired_at',
+      body.reason_code_id, body.department_id,
+    )
   // R2-006 (rules-engine QA run 02): `requested_by` names the STAFF USER who requested the
   // overtime (0303's `requested_by <> authorised_by` CHECK, PRD §7.3) — never checked for
   // existence before this fix, so A-17's own bug (posting the targeted employee's PERSON id)
@@ -275,6 +429,7 @@ export async function assertCreateReferencesResolve(
   const requestedByQuery = scopedStaffRequesterAccountQuery(ctx, {
     select: 'ua.legal_entity_id',
     accountId: body.requested_by,
+    departmentId: body.department_id,
   })
 
   const [scopeRefResult, departmentResult, reasonCodeResult, requestedByResult] = await Promise.all([

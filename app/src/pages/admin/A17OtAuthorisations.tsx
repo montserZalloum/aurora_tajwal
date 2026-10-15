@@ -56,7 +56,8 @@ import { useDepartmentNames, usePersonNames, useUserNames, useWorkPackageNames }
  *   API takes it from the signed-in user (§7.3 segregation of duties). The form
  *   names «مقدِّم الطلب» (`requested_by`) instead: the STAFF USER who requested the
  *   overtime — never the employee it is for (R2-006) — picked from live staff
- *   accounts, excluding the session's own (it can never legally be the requester).
+ *   accounts. Entity-scoped lists exclude the session; lower-scope lists may show the
+ *   current department/site head, while the create-time SOD check refuses self-approval.
  *
  *   THE OUTSTANDING LIST IS THE SERVER'S TRUTH. `GET /overtime/unauthorised`
  *   ships EMPTY in phase 3 by design (the detector is phase 4's,
@@ -115,8 +116,9 @@ const PERIOD = `${SEED_PERIOD.year}-${String(SEED_PERIOD.month).padStart(2, '0')
  * and the LIST query's `LEFT JOIN user_account requested_user ON requested_user.id =
  * oa.requested_by` (`authorisation-support.ts`) already treated it as an account id —
  * A-17 alone disagreed. «مقدِّم الطلب» is now its OWN picker, over live STAFF accounts
- * (`useOtRequesterOptions`), excluding the session's own account on the server
- * (`authorised_by` is ALWAYS the session, so a self row can never legally be `requested_by`).
+ * (`useOtRequesterOptions`). Entity-scoped lists exclude the session; a department/site
+ * scoped list may show the current user for discovery, but `authorised_by` is ALWAYS the
+ * session and the create endpoint still refuses self-approval.
  * The server now validates `requested_by` names an existing staff account too
  * (`assertCreateReferencesResolve`, 422 `not_found` otherwise) — a person id can no
  * longer slip through even if some future caller bypasses this screen's own picker.
@@ -208,32 +210,41 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // `Draft` for what each field names server-side and why.
   const sitesQuery = useSites()
   const departmentsQuery = useAllDepartments()
-  const personsQuery = usePersons()
   const workPackagesQuery = useWorkPackages()
   const sites = sitesQuery.data?.rows ?? []
   const departments = departmentsQuery.data?.rows ?? []
-  const persons = personsQuery.data?.rows ?? []
   const workPackages = workPackagesQuery.data?.rows ?? []
   const siteNameById = useMemo(() => new Map(sites.map((s) => [s.id, s.name_ar])), [sites])
   // Once each vocabulary has loaded the picker shows its first entry for the current
   // site — the same "effective id" fallback `effectiveReasonCodeId` below already uses
   // for the same reason: `submit()` resolves a real id before any payload is built, so
-  // an empty one can never leave this screen. `siteId` narrows persons/departments the
-  // same way it always narrowed the seed-data arrays.
+  // an empty one can never leave this screen. Site and department constrain the server
+  // person query, together with the authorization window below.
   const effectiveSiteId = draft.siteId || sites[0]?.id || ''
-  const sitePersons = personsForSite(persons, effectiveSiteId)
   const siteDepartments = departmentsForSite(departments, effectiveSiteId)
-  const effectivePersonId = draft.targetPersonId || sitePersons[0]?.id || ''
   const effectiveDeptId = draft.targetDeptId || siteDepartments[0]?.id || ''
+  const personWindowTo = draft.scope === 'person_day' ? draft.from : draft.to
+  const hasValidPersonWindow = /^\d{4}-\d{2}-\d{2}$/.test(draft.from) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(personWindowTo) && draft.from <= personWindowTo
+  const personsQuery = usePersons({
+    site: effectiveSiteId || undefined,
+    department: effectiveDeptId || undefined,
+    contract_window_from: draft.from || undefined,
+    contract_window_to: personWindowTo || undefined,
+  }, { enabled: modalOpen && !!effectiveSiteId && !!effectiveDeptId && hasValidPersonWindow })
+  const persons = personsQuery.isPlaceholderData ? [] : (personsQuery.data?.rows ?? [])
+  const sitePersons = personsForSite(persons, effectiveSiteId)
+  const effectivePersonId = draft.targetPersonId || sitePersons[0]?.id || ''
   const effectivePkgId = draft.targetPkgId || workPackages[0]?.id || ''
   // R2-006: «مقدِّم الطلب» (`requested_by`) — a live STAFF account, never the employee.
-  // `authorised_by` is ALWAYS the session (`ctx.actorId`, `overtime-authorization.service.ts`),
-  // so the session's own account can never legally be the requester — excluded outright,
-  // the same "the default list is what a picker may still offer" rule A-1/A-6/
-  // A-10's own tag picker already follows for a row that must never be offered.
+  // Entity-scoped lists exclude the session; lower-scope lists may include the head so they
+  // can see their own eligibility. `authorised_by` is always the session, so create still
+  // refuses self-approval.
   const staffUsersQuery = useOtRequesterOptions()
   const staffRequesters = staffUsersQuery.data?.rows ?? []
-  const effectiveRequesterId = draft.targetRequesterId || staffRequesters[0]?.id || ''
+  const sessionAccountId = meQuery.data?.user?.id
+  const defaultRequesterId = staffRequesters.find((user) => user.id !== sessionAccountId)?.id ?? staffRequesters[0]?.id
+  const effectiveRequesterId = draft.targetRequesterId || defaultRequesterId || ''
   // The contract picker for `contract_period` reads the SELECTED person's own contracts,
   // live on the authorisation's own `from` date (never "today" — the contract has to be
   // live on the date the hours are FOR, not on the date somebody happens to be filling
@@ -355,8 +366,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     }
     // Every id below is now a live row's own id (site/department/person/contract/work
     // package/staff requester), never a `@tajwal/seed-data` fixture — `assertCreateReferencesResolve`
-    // (server-side) checks `scope_ref`/`department_id`/`requested_by` exist in the caller's
-    // own legal entity; a stale or missing pick here 422s there rather than posting a fiction.
+    // (server-side) checks each reference against the caller's legal-entity or lower-scope
+    // department/site grants; a stale or missing pick 422s there rather than posting a fiction.
     const scopeRef = scopeRefFor()
     if (!scopeRef || !effectiveDeptId || !effectiveRequesterId) {
       setNotice('تعذّر تحديد المرجع أو القسم أو مقدِّم الطلب — تأكد من تحميل القوائم ثم أعد المحاولة.')
@@ -612,7 +623,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             data-testid={TESTIDS.a17.targetMode}
             options={(Object.keys(SCOPE_AR) as OtScopeKind[]).map((s) => ({ value: s, label: SCOPE_AR[s] }))}
             value={draft.scope}
-            onChange={(scope) => setDraft((d) => ({ ...d, scope: scope as OtScopeKind }))}
+            onChange={(scope) => setDraft((d) => ({ ...d, scope: scope as OtScopeKind, targetPersonId: '', targetContractId: '' }))}
           />
         </Field>
 
@@ -636,7 +647,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {/* `department_id` is required on EVERY scope kind (third meeting §1.2:
               recognition is configured per department), not only on «قسم». */}
           <Field label="القسم — يُقيَّد به الاعتراف" required>
-            <Select data-testid={TESTIDS.a17.targetDepartment} value={effectiveDeptId} onChange={(e) => setDraft((d) => ({ ...d, targetDeptId: e.target.value }))}>
+            <Select data-testid={TESTIDS.a17.targetDepartment} value={effectiveDeptId} onChange={(e) => setDraft((d) => ({ ...d, targetDeptId: e.target.value, targetPersonId: '', targetContractId: '' }))}>
               {siteDepartments.map((dep) => <option key={dep.id} value={dep.id}>{dep.name_ar}</option>)}
             </Select>
           </Field>
@@ -687,11 +698,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           )}
 
           <Field label={draft.scope === 'person_day' ? 'التاريخ' : 'من تاريخ'} required>
-            <Input data-testid={TESTIDS.a17.validFrom} type="date" numeric value={draft.from} onChange={(e) => setDraft((d) => ({ ...d, from: e.target.value }))} />
+            <Input data-testid={TESTIDS.a17.validFrom} type="date" numeric value={draft.from} onChange={(e) => setDraft((d) => ({ ...d, from: e.target.value, targetPersonId: '', targetContractId: '' }))} />
           </Field>
           {draft.scope !== 'person_day' && (
             <Field label="إلى تاريخ" required>
-              <Input data-testid={TESTIDS.a17.validTo} type="date" numeric value={draft.to} onChange={(e) => setDraft((d) => ({ ...d, to: e.target.value }))} />
+              <Input data-testid={TESTIDS.a17.validTo} type="date" numeric value={draft.to} onChange={(e) => setDraft((d) => ({ ...d, to: e.target.value, targetPersonId: '', targetContractId: '' }))} />
             </Field>
           )}
           <Field label="سقف الساعات" hint="اتركه فارغًا لتفويض مفتوح السقف — الصفر حظر وليس سقفًا">
@@ -714,7 +725,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Field
             label="مقدِّم الطلب"
             required
-            hint="من طاقم العمل طلب هذه الساعات — يجب أن يختلف عن المفوِّض (أنت)؛ لا يظهر حسابك في القائمة لهذا السبب"
+            hint="من طاقم العمل طلب هذه الساعات — يجب أن يختلف عن المفوِّض (أنت)؛ قد يظهر حسابك ضمن نطاق القسم أو الموقع، لكن لا يمكن اعتماده كمقدِّم للطلب"
           >
             <Select
               data-testid={TESTIDS.a17.targetRequester}

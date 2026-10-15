@@ -108,8 +108,13 @@ export type PersonListQuery = {
    * than somebody else's.
    */
   scope?: { kind: ScopeKind; ref: string }
-  /** A person is visible at a site when any LIVE contract of his is there (A3, A4). */
+  /** A person is visible at a site when a contract is live today or overlaps the optional window. */
   site?: string
+  /** A17 may narrow a person picker to one department. */
+  department?: string
+  /** Optional authorization-window overlap probe used by A17's historical picker. */
+  contract_window_from?: string
+  contract_window_to?: string
   attendance_type?: AttendanceType
   status?: PersonStatus
   /** Contract-level membership (`tag_membership(subject_kind = 'contract')`, PD-10). */
