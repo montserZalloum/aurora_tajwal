@@ -668,6 +668,8 @@ export interface AllowanceCalculator {
       personId: string
       periodRef: string
       resolved?: { ruleId: string; parameters: Record<string, unknown> }
+      /** The payroll run's snapshotted pay model; daily-wage patterns retain PH dates as work. */
+      dailyWage?: boolean
       /**
        * PD-673 §12.2 item 4 — the run's verdict for this contract on the run's decision
        * date. When true the general allowance's numerator is the contract's ENTITLED days

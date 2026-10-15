@@ -112,7 +112,8 @@ export async function loadContract(
  *
  * DENOMINATOR — the contract's `pattern_day` work days (`day_kind = 'work'`, never
  * المطلوب), read through `rostering_day()` (0299), which is the override-first walk
- * phase 2 already owns. A public-holiday or rest day is not a pattern work day.
+ * phase 2 already owns. For daily-wage contracts, a PH overlay on a work pattern day is
+ * counted as a normal pattern day (G-64 / requirements §4.4); rest remains rest.
  *
  * NUMERATOR — spec §2.8's `days_with_basic > 0`. Where phase-4 rows exist for the window
  * they are the ONLY source (`day_classification.basic_seconds > 0`): a worked rest day
@@ -122,7 +123,8 @@ export async function loadContract(
  * (the gate fixtures' `classify: false`) falls back to the attendance record's own
  * `payable_seconds`. A worked 6 h transition day carries a positive figure and counts as
  * a FULL day; a PH day is excluded from the numerator even when it was worked, because a
- * PH's pay is the holiday machinery's, not this ratio's.
+ * PH's pay is the holiday machinery's, not this ratio's. Daily-wage PH dates are ordinary
+ * work days under §4.4, so their positive basic classification remains in the numerator.
  */
 export async function countPatternAndWorked(
   q: Pick<pg.Pool, 'query'>,
@@ -134,12 +136,14 @@ export async function countPatternAndWorked(
    * contract, which keeps the classification/record walk below unchanged.
    */
   fixedPayExempt?: { unpaidLeaveDates: readonly string[] },
+  dailyWage = false,
 ): Promise<{ patternDays: number; workedDays: number }> {
   const pattern = await q.query<{ n: number }>(
     `SELECT count(*)::int AS n
        FROM rostering_day(ARRAY[$1]::text[], $2::date, $3::date)
-      WHERE day_kind = 'work'`,
-    [contractId, from, to],
+      WHERE day_kind = 'work'
+         OR ($4::boolean AND day_kind = 'public_holiday')`,
+    [contractId, from, to, dailyWage],
   )
   const ph = await q.query<{ date: string }>(
     `SELECT date::text AS date
@@ -181,11 +185,12 @@ export async function countPatternAndWorked(
       `SELECT rd.date::text AS date
          FROM rostering_day(ARRAY[$1]::text[], $2::date, $3::date) rd
          JOIN employment_contract ec ON ec.id = $1
-        WHERE rd.day_kind = 'work'
+        WHERE (rd.day_kind = 'work'
+            OR ($4::boolean AND rd.day_kind = 'public_holiday'))
           AND rd.date >= GREATEST($2::date, ec.effective_from)
           AND rd.date < COALESCE(ec.effective_to, $3::date + 1)
         ORDER BY rd.date`,
-      [contractId, from, to],
+      [contractId, from, to, dailyWage],
     )
     return {
       patternDays: pattern.rows[0]?.n ?? 0,
@@ -216,7 +221,7 @@ export async function countPatternAndWorked(
               AND payable_seconds > 0`,
           [contractId, from, to],
         )
-  const workedDays = worked.rows.filter((row) => !publicHolidays.has(row.date)).length
+  const workedDays = worked.rows.filter((row) => dailyWage || !publicHolidays.has(row.date)).length
 
   return { patternDays: pattern.rows[0]?.n ?? 0, workedDays }
 }

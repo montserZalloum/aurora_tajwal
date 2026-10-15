@@ -498,6 +498,8 @@ async function allowanceLines(
       employmentContractId: input.contract.id,
       personId: input.person.id,
       periodRef: input.periodRef,
+      // Use the contract's snapshotted pay_model: PH dates remain pattern/worked days for K.
+      dailyWage: input.resolved.pay_model?.code === 'daily_wage',
       ...(resolved && resolved.ruleId
         ? { resolved: { ruleId: resolved.ruleId, parameters: resolved.parameters } }
         : {}),
