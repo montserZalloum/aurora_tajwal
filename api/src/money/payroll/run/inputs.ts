@@ -21,6 +21,10 @@ import type { WriteContext } from '../../../platform/db/repository.js'
 import { createSnapshotResolver } from '../../../operations/classification/index.js'
 import { isFixedPayExempt } from '../../../operations/attendance/facts/fixed-pay-exempt.js'
 import { rosterDays } from '../../../operations/rostering/index.js'
+import {
+  cycleParticipantContracts,
+  type CycleParticipantContract,
+} from '../cycles/participant-contracts.js'
 import type { PremiumWindowInput } from '../index.js'
 
 /**
@@ -427,27 +431,14 @@ async function loadPeriodWindow(run: RunRow): Promise<PeriodWindow> {
   }
 }
 
-type ContractRow = {
-  id: string
-  person_id: string
-  site_id: string | null
-  department_id: string | null
-  job_title_id: string | null
-  grade_id: string | null
-  contract_type_id: string | null
-  attendance_type: AttendanceType
-  pay_rate_kind: PayRateKind
-  pay_rate: string
-  effective_from: string
-  effective_to: string | null
-  overtime_eligible: boolean
-  is_primary: boolean
-  legal_entity_code: string
-  client_id: string | null
-  participation_personal_daily_rate?: string | null
-  participation_routing?: string
-  participation_depth?: number
-}
+type ContractRow = Omit<
+  CycleParticipantContract,
+  'participation_personal_daily_rate' | 'participation_routing' | 'participation_depth'
+> &
+  Partial<Pick<
+    CycleParticipantContract,
+    'participation_personal_daily_rate' | 'participation_routing' | 'participation_depth'
+  >>
 
 /**
  * E2E-R02-020: liveness is the half-open RANGE `[effective_from, effective_to)` and NEVER the
@@ -479,54 +470,19 @@ async function loadContracts(
        AND ec.effective_from <= $2::date
        AND (ec.effective_to IS NULL OR ec.effective_to > $3::date)`
   if (run.pay_cycle_id) {
-    // A cycle records participation on the contract selected when the cycle was made.
-    // E-3 closes that contract and links its successor with supersedes_contract_id; walk
-    // forward so each live dated segment remains in the same cycle without mutating the
-    // cycle's saved participation row. The closest explicitly selected ancestor supplies
-    // routing/rate metadata, while an inherited daily successor uses its own contract rate.
-    const { rows } = await queryable().query<ContractRow>(
-      `WITH RECURSIVE participant_chain AS (
-         SELECT ec.id, ec.person_id, ec.legal_entity_id,
-                pp.personal_daily_rate, pp.routing, 0 AS depth,
-                ARRAY[ec.id] AS path
-           FROM pay_cycle_participation pp
-           JOIN employment_contract ec ON ec.id = pp.employment_contract_id
-          WHERE pp.pay_cycle_id = $4
-            AND ec.legal_entity_id = $1
-         UNION ALL
-         SELECT successor.id, successor.person_id, successor.legal_entity_id,
-                participant_chain.personal_daily_rate, participant_chain.routing,
-                participant_chain.depth + 1,
-                participant_chain.path || successor.id
-           FROM participant_chain
-           JOIN employment_contract successor
-             ON successor.supersedes_contract_id = participant_chain.id
-            AND successor.person_id = participant_chain.person_id
-            AND successor.legal_entity_id = participant_chain.legal_entity_id
-            AND successor.effective_from <= $2::date
-          WHERE NOT successor.id = ANY(participant_chain.path)
-       )
-       SELECT DISTINCT ON (ec.id)
-              ec.id, ec.person_id, ec.site_id, ec.department_id, ec.job_title_id, ec.grade_id,
-              ec.contract_type_id, ec.attendance_type, ec.pay_rate_kind, ec.pay_rate::text AS pay_rate,
-              to_char(ec.effective_from, 'YYYY-MM-DD') AS effective_from,
-              CASE WHEN ec.effective_to IS NULL THEN NULL ELSE to_char(ec.effective_to, 'YYYY-MM-DD') END AS effective_to,
-              ec.overtime_eligible, ec.is_primary,
-              le.code AS legal_entity_code, s.client_id,
-              participant_chain.personal_daily_rate::text AS participation_personal_daily_rate,
-              participant_chain.routing AS participation_routing,
-              participant_chain.depth AS participation_depth
-         FROM employment_contract ec
-         JOIN participant_chain ON participant_chain.id = ec.id
-         JOIN legal_entity le ON le.id = ec.legal_entity_id
-         LEFT JOIN site s ON s.id = ec.site_id
-        WHERE ec.legal_entity_id = $1
-          AND ec.effective_from <= $2::date
-          AND (ec.effective_to IS NULL OR ec.effective_to > $3::date)
-        ORDER BY ec.id, participant_chain.depth ASC`,
-      [legalEntityId, window.periodEnd, window.periodStart, run.pay_cycle_id],
+    // Every cycle consumer resolves this same selected-root chain. This loader adds only its
+    // pricing overlap predicate; attendance gates and start routing consume the same members.
+    const rows = await cycleParticipantContracts(
+      queryable(),
+      run.pay_cycle_id,
+      legalEntityId,
+      window.periodEnd,
     )
-    return rows
+    return rows.filter(
+      (contract) =>
+        contract.effective_from <= window.periodEnd &&
+        (contract.effective_to === null || contract.effective_to > window.periodStart),
+    )
   }
   // An accounting period is (department, month) — spec §1.1, BR-19(1): «the accounting
   // close is ALWAYS per calendar month, per department» — so its run prices the

@@ -52,6 +52,7 @@ import {
   type PayrollInputs,
 } from './inputs.js'
 import { writePayrollInputSnapshot } from './snapshot.js'
+import { cycleParticipantContracts } from '../cycles/participant-contracts.js'
 import {
   unapprovedDaysBlockerForCycle,
   unapprovedDaysBlockerForPeriodRun,
@@ -182,20 +183,24 @@ async function resolveSubjectScope(input: StartPayrollRunInput, tx: Tx): Promise
   const cycle = rows[0]
   if (!cycle) throw new Error(`start: no pay_cycle ${input.pay_cycle_id}`)
   const end = cycle.period_end ?? cycle.period_start
+  const chainEnd = cycle.period_end ?? lastDayOfMonth(cycle.period_start.slice(0, 7))
   // PD-629: a cycle's settlement is booked in its END month (PD-441) — refuse the start when
-  // that month is proposed/closed for a participant's department. The start month is
-  // irrelevant (a 13 Apr → 17 May cycle runs with April closed).
-  const { rows: departments } = await tx.query<{ department_id: string }>(
-    `SELECT DISTINCT ec.department_id
-       FROM pay_cycle_participation pcp
-       JOIN employment_contract ec ON ec.id = pcp.employment_contract_id
-      WHERE pcp.pay_cycle_id = $1 AND ec.department_id IS NOT NULL`,
-    [cycle.id],
-  )
+  // each participating contract segment's department. The start month is irrelevant (a
+  // 13 Apr → 17 May cycle runs with April closed); a successor's department still counts.
+  const cycleContracts = await cycleParticipantContracts(tx, cycle.id, cycle.legal_entity_id, chainEnd)
+  const departmentIds = [...new Set(
+    cycleContracts
+      .filter(
+        (contract) =>
+          contract.effective_from <= chainEnd &&
+          (contract.effective_to === null || contract.effective_to > cycle.period_start),
+      )
+      .flatMap((contract) => contract.department_id === null ? [] : [contract.department_id]),
+  )]
   await assertBookingMonthOpen(tx, {
     legalEntityId: cycle.legal_entity_id,
     yearMonth: end.slice(0, 7),
-    departmentIds: departments.map((row) => row.department_id),
+    departmentIds,
     action: 'start',
   })
   return {
@@ -751,7 +756,6 @@ export function createPayrollRunService() {
               approvalBlocker = await unapprovedDaysBlockerForCycle(tx, {
                 legalEntityId: scope.legalEntityId,
                 payCycleId: scope.payCycleId,
-                employmentContractIds: classified.contractIds,
                 runId,
                 basisMode: 'capture',
               })

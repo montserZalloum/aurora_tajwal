@@ -15,6 +15,7 @@ import type { Tx } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { today } from '../../../platform/time.js'
 import { cycleEffectiveEnd } from '../run/inputs.js'
+import { cycleParticipantContracts } from '../cycles/participant-contracts.js'
 import {
   readAttendanceDayApprovalPredicate,
   type AttendanceApprovalScope,
@@ -566,7 +567,6 @@ export async function unapprovedDaysBlockerForCycle(
   args: {
     legalEntityId: string
     payCycleId: string
-    employmentContractIds?: readonly string[]
     runId?: string
     basisMode?: ApprovalBasisMode
   },
@@ -577,11 +577,20 @@ export async function unapprovedDaysBlockerForCycle(
   )
   const cycle = cycles[0]
   if (!cycle) throw new Error(`unapprovedDaysBlockerForCycle: no pay_cycle ${args.payCycleId}`)
-  const participantIds = args.employmentContractIds ?? (await tx.query<{ employment_contract_id: string }>(
-    'SELECT employment_contract_id FROM pay_cycle_participation WHERE pay_cycle_id = $1 AND legal_entity_id = $2',
-    [args.payCycleId, args.legalEntityId],
-  )).rows.map((row) => row.employment_contract_id)
   const cycleToDate = cycleEffectiveEnd(cycle.period_start, cycle.period_end)
+  const participantContracts = await cycleParticipantContracts(
+    tx,
+    args.payCycleId,
+    args.legalEntityId,
+    cycleToDate,
+  )
+  const participantIds = participantContracts
+    .filter(
+      (contract) =>
+        contract.effective_from <= cycleToDate &&
+        (contract.effective_to === null || contract.effective_to > cycle.period_start),
+    )
+    .map((contract) => contract.id)
   return approvalBlockerForScope(tx, {
     scope: {
       legalEntityId: args.legalEntityId,
