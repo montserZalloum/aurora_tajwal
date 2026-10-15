@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import { ATTENDANCE_TYPES, type AttendanceType, type MobilizationInvalidReason } from '@tajwal/contracts'
 import { cn } from '../../lib/utils'
+import { TESTIDS } from '../../testids'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
@@ -77,6 +78,7 @@ type SheetRow = {
   national_id: string
   id_or_passport: string
   job_title_id: string
+  device_work_code: string
   /** A decimal STRING from the first keystroke to the contract (INV-5). */
   daily_rate: string
   start_date: string
@@ -223,6 +225,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       national_id: '',
       id_or_passport: '',
       job_title_id: '',
+      device_work_code: '',
       daily_rate: '',
       start_date: sheetDate,
       readiness: { medical: false, safety: false, equipment: false },
@@ -245,6 +248,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       national_id: '',
       id_or_passport: '',
       job_title_id: row.job_title_id,
+      device_work_code: row.device_work_code,
       daily_rate: row.daily_rate,
       start_date: row.start_date,
       readiness: { ...row.readiness },
@@ -293,6 +297,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       national_id: row.national_id.trim() || null,
       id_or_passport: row.id_or_passport.trim() || null,
       job_title_id: row.job_title_id || null,
+      device_work_code: row.device_work_code.trim() || null,
       // `grade_id` has no control on this sheet and no lookup behind it yet; sending the
       // job title's seed grade would be a value nobody chose.
       grade_id: null,
@@ -388,6 +393,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <option value="">— بلا مهنة —</option>
           {jobTitles.map((j) => <option key={j.id} value={j.id}>{j.name_ar}</option>)}
         </Select>
+      ),
+    },
+    {
+      key: 'device_work_code', header: 'رمز العمل على الجهاز', width: '170px',
+      render: (r) => (
+        <Input
+          data-testid={TESTIDS.e8.deviceWorkCode}
+          data-row-key={String(r.row_no)}
+          value={r.device_work_code}
+          onChange={(e) => updateRow(r.key, { device_work_code: e.target.value })}
+          disabled={locked}
+          maxLength={60}
+          className="text-sm w-36"
+        />
       ),
     },
     {

@@ -85,6 +85,7 @@ export function monthRange(from: string, to: string | null, year: number): [numb
 export type AddForm = {
   site_id: string
   work_package_id: string
+  device_work_code: string
   department_id: string
   job_title_id: string
   /** Empty means «بدون درجة» and prices from A-4's all-grades cell. */
@@ -201,7 +202,9 @@ export function allowanceScopeLabelAr(scope: string): string {
 
 /** Live on `asOf` under the half-open `[valid_from, valid_to)` (PD-39). */
 export function allowanceIsLive(allowance: ContractAllowanceReadRow, asOf: string): boolean {
-  return allowance.valid_from <= asOf && (allowance.valid_to === null || asOf < allowance.valid_to)
+  return allowance.voided_at === null &&
+    allowance.valid_from <= asOf &&
+    (allowance.valid_to === null || asOf < allowance.valid_to)
 }
 
 /** The windows live on a date, in `valid_from` order — what the contract row shows. */
@@ -245,7 +248,7 @@ export function toCreateBody(form: AddForm) {
     overtime_eligible: form.overtime_eligible && overtimeAllowedFor(attendanceType),
     is_primary: form.is_primary,
     pay_model_override_id: null,
-    device_work_code: null,
+    device_work_code: form.device_work_code.trim() || null,
   }
 }
 
@@ -291,7 +294,11 @@ export function toAmendChanges(form: {
   contract: { attendance_type: string; pay_rate_kind: PayRateKind; overtime_eligible: boolean }
 }): Record<string, unknown> {
   if (form.correction_from_start) {
-    return form.pay_rate.trim() ? { pay_rate: form.pay_rate.trim() } : {}
+    const correction: Record<string, unknown> = {}
+    if (form.pay_rate.trim()) correction.pay_rate = form.pay_rate.trim()
+    if (form.work_package_changed) correction.work_package_id = form.work_package_id ?? null
+    if (form.grade_changed) correction.grade_id = form.grade_id || null
+    return correction
   }
   const changes: Record<string, unknown> = { ...shapeCorrectionsFor(form.contract) }
   if (form.pay_rate.trim()) changes.pay_rate = form.pay_rate.trim()

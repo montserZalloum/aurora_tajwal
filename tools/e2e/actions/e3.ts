@@ -329,59 +329,17 @@ async function createContractFromE3(
     }
     if (input.effectiveTo) await form.getByTestId('e3-effective-to').fill(input.effectiveTo)
 
-    if (deviceWorkCode === undefined) {
-      return clickAndWaitForApi(form.getByTestId('e3-submit-add'), { page, method: 'POST', urlPattern: `/api/persons/${personId}/contracts` })
-    }
-    if (!deviceWorkCode.trim() || deviceWorkCode.length > 60) {
-      throw new HarnessError('CONFIGURATION', 'E-3 device work code must be a non-empty value of at most 60 characters.')
-    }
-
-    let intercepted = 0
-    let interceptionFailure: string | null = null
-    const routePattern = `**/api/persons/${personId}/contracts`
-    const routeHandler = async (route: import('playwright-core').Route) => {
-      const request = route.request()
-      const url = new URL(request.url())
-      if (request.method() !== 'POST' || url.pathname !== `/api/persons/${personId}/contracts`) {
-        await route.continue()
-        return
+    if (deviceWorkCode !== undefined) {
+      if (!deviceWorkCode.trim() || deviceWorkCode.length > 60) {
+        throw new HarnessError('CONFIGURATION', 'E-3 device work code must be a non-empty value of at most 60 characters.')
       }
-      if (intercepted !== 0) {
-        interceptionFailure = 'E-3 submitted more than one create request while setting the device work code.'
-        await route.abort('failed')
-        return
-      }
-      try {
-        const body = request.postDataJSON() as Record<string, unknown>
-        if (!body || typeof body !== 'object' || Array.isArray(body)) {
-          throw new Error('E-3 create request body was not an object.')
-        }
-        intercepted += 1
-        await route.continue({ postData: JSON.stringify({ ...body, device_work_code: deviceWorkCode }) })
-      } catch (error) {
-        interceptionFailure = error instanceof Error ? error.message : 'E-3 create request body could not be updated.'
-        await route.abort('failed')
-      }
+      await form.getByTestId('e3-device-work-code').fill(deviceWorkCode)
     }
-    await page.route(routePattern, routeHandler)
-    try {
-      let result: Awaited<ReturnType<typeof clickAndWaitForApi>>
-      try {
-        result = await clickAndWaitForApi(form.getByTestId('e3-submit-add'), {
-          page,
-          method: 'POST',
-          urlPattern: `/api/persons/${personId}/contracts`,
-        })
-      } catch (error) {
-        if (interceptionFailure) throw new HarnessError('AUTOMATION', `E-3 create-time device work code could not be sent: ${interceptionFailure}`)
-        throw error
-      }
-      if (interceptionFailure) throw new HarnessError('AUTOMATION', `E-3 create-time device work code could not be sent: ${interceptionFailure}`)
-      if (intercepted !== 1) throw new HarnessError('AUTOMATION', 'E-3 did not submit exactly one create request with the requested device work code.')
-      return result
-    } finally {
-      await page.unroute(routePattern, routeHandler)
-    }
+    return clickAndWaitForApi(form.getByTestId('e3-submit-add'), {
+      page,
+      method: 'POST',
+      urlPattern: `/api/persons/${personId}/contracts`,
+    })
   })
 }
 
@@ -390,9 +348,8 @@ export async function createContract(page: ActionPage, input: ContractCreateInpu
 }
 
 /**
- * E-3 has no device-work-code control. This explicit workaround keeps contract terms in the real E-3 form,
- * then adds the requested code to E-3's own create request before it reaches POST /persons/:id/contracts.
- * It never amends a saved contract, which would create a dated successor.
+ * Fills the optional device work code through E-3's form. It never amends a saved contract,
+ * which would create a dated successor.
  */
 export async function createContractWithDeviceWorkCode(
   page: ActionPage,
@@ -401,7 +358,7 @@ export async function createContractWithDeviceWorkCode(
 ) {
   return createContractFromE3(page, input, opts, input.deviceWorkCode)
 }
-export async function amendContract(page: ActionPage, input: PersonKey & { contract: string; newRate: string; effectiveFrom: string; reason: string; memoDate?: string; asOf?: string; workPackage?: string | null; grade?: string | null; correctionFromStart?: boolean }, opts: ActionOptions = {}) {
+export async function amendContract(page: ActionPage, input: PersonKey & { contract: string; newRate?: string; effectiveFrom: string; reason: string; memoDate?: string; asOf?: string; workPackage?: string | null; grade?: string | null; correctionFromStart?: boolean }, opts: ActionOptions = {}) {
   return action(page, 'amendContract', opts, async () => {
     await enter(page, input, opts)
     if (input.asOf) await page.getByTestId('e3-as-of').fill(input.asOf)
@@ -420,7 +377,7 @@ export async function amendContract(page: ActionPage, input: PersonKey & { contr
       if (input.memoDate) await form.getByTestId('e3-amend-memo-date').fill(input.memoDate)
       await form.getByTestId('e3-amend-effective-from').fill(input.effectiveFrom)
     }
-    await form.getByTestId('e3-amend-pay-rate').fill(input.newRate)
+    if (input.newRate !== undefined) await form.getByTestId('e3-amend-pay-rate').fill(input.newRate)
     if (input.workPackage !== undefined) {
       if (!input.workPackage) await form.getByTestId('e3-amend-work-package').selectOption('')
       else {
@@ -491,5 +448,24 @@ export async function endAllowance(page: ActionPage, input: PersonKey & { contra
     await form.getByTestId('e3-allowance-end-date').fill(input.effectiveTo)
     await form.getByTestId('e3-allowance-end-reason').fill(input.reason)
     return clickAndWaitForApi(form.getByTestId('e3-confirm-allowance-end'), { page, method: 'POST', urlPattern: '/end' })
+  })
+}
+
+export async function voidAllowance(page: ActionPage, input: PersonKey & { contract: string; allowance: string; reason: string; asOf?: string }, opts: ActionOptions = {}) {
+  return action(page, 'voidAllowance', opts, async () => {
+    await allowances(page, input, opts)
+    const row = await businessRow(page, 'e3-allowance-row', input.allowance)
+    const voidButton = row.getByTestId('e3-allowance-void')
+    if (await voidButton.count()) await voidButton.click()
+    else await row.getByRole('button', { name: 'إلغاء البدل' }).click()
+    const dialog = page.getByTestId('dialog-e3-allowance-void')
+    const reason = dialog.getByTestId('e3-allowance-void-reason')
+    if (await reason.count()) await reason.fill(input.reason)
+    else await dialog.getByLabel('سبب الإلغاء').fill(input.reason)
+    const confirm = dialog.getByTestId('e3-confirm-allowance-void')
+    return clickAndWaitForApi(
+      await confirm.count() ? confirm : dialog.getByRole('button', { name: 'تأكيد إلغاء البدل' }),
+      { page, method: 'POST', urlPattern: '/void' },
+    )
   })
 }

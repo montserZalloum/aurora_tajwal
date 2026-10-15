@@ -12,6 +12,7 @@ import type {
   CreatePersonInput,
   EmploymentContractRow,
   EndContractAllowanceInput,
+  VoidContractAllowanceInput,
   MergeCandidateRow,
   MergeCandidateStatus,
   MergeExecuteInput,
@@ -410,6 +411,13 @@ export interface ContractService {
     contractId: string,
     allowanceId: string,
     input: EndContractAllowanceInput,
+    ctx: ScopeContext,
+  ): Promise<ContractAllowanceReadRow>
+  /** Voids a mis-keyed row with a mandatory reason while its affected payroll is still open. */
+  voidAllowance(
+    contractId: string,
+    allowanceId: string,
+    input: VoidContractAllowanceInput,
     ctx: ScopeContext,
   ): Promise<ContractAllowanceReadRow>
 }

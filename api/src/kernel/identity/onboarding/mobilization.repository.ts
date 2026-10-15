@@ -73,6 +73,7 @@ export type MobilizationRowDbRow = {
   id_or_passport: string | null
   job_title_id: string | null
   grade_id: string | null
+  device_work_code: string | null
   daily_rate: string | null
   start_date: string | null
   readiness: Readiness
@@ -93,7 +94,7 @@ const BATCH_COLUMNS = `
 
 const ROW_COLUMNS = `
   r.batch_id, r.row_no, r.name_ar, r.national_id, r.id_or_passport, r.job_title_id,
-  r.grade_id, r.daily_rate::text AS daily_rate, r.start_date::text AS start_date,
+  r.grade_id, r.device_work_code, r.daily_rate::text AS daily_rate, r.start_date::text AS start_date,
   r.readiness, r.notes, r.outcome, r.invalid_reasons, r.person_id, r.contract_id,
   p.name_ar AS person_name_ar, r.candidate_person_id, cp.name_ar AS candidate_person_name_ar
 `
@@ -317,15 +318,15 @@ export async function insertRows(
   if (rows.length === 0) return
   await tx.query(
     `INSERT INTO mobilization_row
-       (batch_id, row_no, name_ar, national_id, id_or_passport, job_title_id, grade_id,
+       (batch_id, row_no, name_ar, national_id, id_or_passport, job_title_id, grade_id, device_work_code,
         daily_rate, start_date, readiness, notes, outcome, invalid_reasons, person_id,
         candidate_person_id)
      SELECT $1, r.row_no, r.name_ar, r.national_id, r.id_or_passport, r.job_title_id,
-            r.grade_id, r.daily_rate::numeric, r.start_date::date, r.readiness, r.notes,
+            r.grade_id, r.device_work_code, r.daily_rate::numeric, r.start_date::date, r.readiness, r.notes,
             r.outcome, r.invalid_reasons, r.person_id, r.candidate_person_id
        FROM jsonb_to_recordset($2::jsonb) AS r(
          row_no int, name_ar text, national_id text, id_or_passport text, job_title_id text,
-         grade_id text, daily_rate text, start_date text, readiness jsonb, notes text,
+         grade_id text, device_work_code text, daily_rate text, start_date text, readiness jsonb, notes text,
          outcome text, invalid_reasons text[], person_id text, candidate_person_id text)`,
     [batchId, JSON.stringify(rows)],
   )

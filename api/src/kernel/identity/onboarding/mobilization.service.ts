@@ -479,7 +479,7 @@ export class PgMobilizationService implements MobilizationService {
             // moving it is `POST /contracts/{id}/set-primary`, a decision with an audit row.
             is_primary: row.outcome === 'new_person',
             pay_model_override_id: null,
-            device_work_code: null,
+            device_work_code: row.device_work_code,
           },
           ctx,
         )

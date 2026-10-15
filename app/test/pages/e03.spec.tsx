@@ -906,6 +906,7 @@ describe('adding a third contract', () => {
     expect(queryOf(optionsRead?.url ?? '').get('site_id')).toBe(CEM)
     expect(queryOf(optionsRead?.url ?? '').get('effective_from')).toBe('2026-05-01')
     fireEvent.change(packageSelect, { target: { value: WORK_PACKAGE } })
+    setField(TESTIDS.e3.deviceWorkCode, 'CEMO05-07')
     clickButton(/تثبيت/)
 
     const [post] = await waitFor(() => {
@@ -937,6 +938,7 @@ describe('adding a third contract', () => {
     expect(body.effective_from).toBe('2026-05-01')
     expect(body.site_id).toBe(CEM)
     expect(body.work_package_id).toBe(WORK_PACKAGE)
+    expect(body.device_work_code).toBe('CEMO05-07')
   })
 
   it('shows the no-package billing hint and sends null when no package is selected', async () => {
@@ -1443,6 +1445,7 @@ describe('amending a rate', () => {
     mount(`?person=${ZAID}`)
     const monthly = await seededRows().then(() => row(C_MONTHLY))
     expect(within(monthly).getByTestId(TESTIDS.e3.contractWorkPackage).textContent).toContain('حزمة الصيانة · عميل الإسمنت · عقد الإسمنت')
+    expect(within(monthly).getByTestId(TESTIDS.e3.contractDeviceWorkCode).textContent).toBe('WC-PACK-01')
   })
 
   it('derives the first day at the new rate from the memo date as memo + 1 day', async () => {
@@ -1539,7 +1542,7 @@ describe('amending a rate', () => {
     expect(String(body.reason).trim().length).toBeGreaterThan(0)
   })
 
-  it('offers an explicit first-day pay-rate correction with a required reason', async () => {
+  it('offers an explicit first-day correction for pay rate, package, and grade with a required reason', async () => {
     serveSeededState()
     const corrected = contractRow({ ...suction, pay_rate: AMENDED_DAILY_RATE })
     serve('POST', new RegExp(`^/api/contracts/${C_DAILY}/amend$`), {
@@ -1558,6 +1561,12 @@ describe('amending a rate', () => {
     await waitFor(() => expect(effectiveFrom.value).toBe(suction.effective_from))
     expect(effectiveFrom.disabled || effectiveFrom.readOnly).toBe(true)
     expect(dialog.queryByTestId(TESTIDS.e3.amendMemoDate)).toBeNull()
+    const workPackage = dialog.getByTestId(TESTIDS.e3.amendWorkPackage) as HTMLSelectElement
+    await waitFor(() => expect([...workPackage.options].some((option) => option.value === WORK_PACKAGE)).toBe(true))
+    fireEvent.change(workPackage, { target: { value: WORK_PACKAGE } })
+    const grade = dialog.getByTestId(TESTIDS.e3.amendGrade) as HTMLSelectElement
+    await waitFor(() => expect([...grade.options].some((option) => option.value === GRADE_OPERATOR)).toBe(true))
+    fireEvent.change(grade, { target: { value: GRADE_OPERATOR } })
 
     fireEvent.change(dialog.getByTestId(TESTIDS.e3.amendPayRate), { target: { value: AMENDED_DAILY_RATE } })
     fireEvent.change(dialog.getByTestId(TESTIDS.e3.amendReason), {
@@ -1573,9 +1582,13 @@ describe('amending a rate', () => {
     const body = bodyOf(post)
     expect(body.effective_from).toBe(suction.effective_from)
     expect(body.correction_from_start).toBe(true)
-    expect(body.changes).toEqual({ pay_rate: AMENDED_DAILY_RATE })
+    expect(body.changes).toEqual({
+      pay_rate: AMENDED_DAILY_RATE,
+      work_package_id: WORK_PACKAGE,
+      grade_id: GRADE_OPERATOR,
+    })
     expect(String(body.reason).trim()).toContain('تصحيح أجر يوميات')
-    expect(screen.getByText('اعتُمد تصحيح الأجر من بداية العقد')).toBeTruthy()
+    expect(screen.getByText('اعتُمد التصحيح من بداية العقد')).toBeTruthy()
   })
 
   it('does not send a first-day correction without a reason', async () => {
@@ -1951,6 +1964,9 @@ type ApiAllowanceRow = {
   note: string | null
   created_by: string | null
   created_at: string
+  voided_at: string | null
+  voided_by: string | null
+  void_reason: string | null
 }
 
 function allowanceRow(over: Partial<ApiAllowanceRow> & { id: string }): ApiAllowanceRow {
@@ -1964,6 +1980,9 @@ function allowanceRow(over: Partial<ApiAllowanceRow> & { id: string }): ApiAllow
     note: null,
     created_by: null,
     created_at: '2026-01-01T00:00:00.000Z',
+    voided_at: null,
+    voided_by: null,
+    void_reason: null,
     ...over,
   }
 }
@@ -2127,6 +2146,42 @@ describe('E2E-R02-003 · E-3 captures, amends and ends a contract’s recurring 
       return posts
     })
     expect(bodyOf(post).effective_to).toBe('2026-04-01')
+  })
+
+  it('voids a mis-keyed allowance through the reasoned confirmation dialog', async () => {
+    serveSeededState()
+    serve('GET', ALLOWANCES_PATH, {
+      body: { rows: [allowanceRow({ id: 'CALW-1' })], total_row_count: 1 },
+    })
+    serve('POST', new RegExp('^/api/contracts/' + C_MONTHLY + '/allowances/CALW-1/void$'), {
+      status: 201,
+      body: allowanceRow({
+        id: 'CALW-1',
+        voided_at: '2026-09-15T09:00:00.000Z',
+        voided_by: 'QA-HR',
+        void_reason: 'أُدخل البدل على العقد الخطأ',
+      }),
+    })
+
+    mount('?person=' + ZAID)
+    await seededRows()
+    openAllowances(C_MONTHLY)
+
+    const manager = screen.getByTestId(TESTIDS.e3.allowancesDialog)
+    await waitFor(() => within(manager).getByTestId(TESTIDS.e3.allowanceVoid))
+    fireEvent.click(within(manager).getByTestId(TESTIDS.e3.allowanceVoid))
+    const confirmDialog = screen.getByTestId(TESTIDS.e3.allowanceVoidDialog)
+    fireEvent.change(within(confirmDialog).getByTestId(TESTIDS.e3.allowanceVoidReason), {
+      target: { value: 'أُدخل البدل على العقد الخطأ' },
+    })
+    fireEvent.click(within(confirmDialog).getByTestId(TESTIDS.e3.confirmAllowanceVoid))
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /\/allowances\/CALW-1\/void$/)
+      if (!posts.length) throw new Error('the allowance void action sent nothing')
+      return posts
+    })
+    expect(bodyOf(post).reason).toBe('أُدخل البدل على العقد الخطأ')
   })
 })
 

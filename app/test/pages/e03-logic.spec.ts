@@ -40,6 +40,7 @@ describe('monthRange', () => {
 const addForm: AddForm = {
   site_id: 'SITE-1',
   work_package_id: '',
+  device_work_code: '',
   department_id: '',
   job_title_id: 'JT-1',
   grade_id: '',
@@ -66,6 +67,10 @@ describe('toCreateBody', () => {
   it('sends the selected grade, while an empty selector leaves the contract ungraded', () => {
     expect(toCreateBody({ ...addForm, grade_id: 'GRADE-A' }).grade_id).toBe('GRADE-A')
     expect(toCreateBody(addForm).grade_id).toBeNull()
+  })
+  it('sends the optional device work code the operator entered', () => {
+    const body = toCreateBody({ ...addForm, device_work_code: 'CEMO05-07' } as AddForm & { device_work_code: string })
+    expect(body.device_work_code).toBe('CEMO05-07')
   })
   it('derives pay_rate_kind from the three attendance types the client ruled', () => {
     // «ما رح يكون شهري ويكون ريته يومي» (call of 21 Sep). The three below are his own
@@ -158,7 +163,7 @@ describe('toAmendChanges', () => {
   it('carries the pay rate that was typed, trimmed', () => {
     expect(toAmendChanges({ pay_rate: ' 2.2500 ', contract: dailyContract })).toEqual({ pay_rate: '2.2500' })
   })
-  it('limits a first-day correction to the typed pay rate, including for legacy contract shapes', () => {
+  it('allows a first-day correction to carry only pay rate, package, and grade', () => {
     expect(toAmendChanges({
       correction_from_start: true,
       pay_rate: ' 25.0000 ',
@@ -167,7 +172,15 @@ describe('toAmendChanges', () => {
       grade_id: 'GRADE-B',
       grade_changed: true,
       contract: legacyShifts,
-    })).toEqual({ pay_rate: '25.0000' })
+    })).toEqual({ pay_rate: '25.0000', work_package_id: 'WP-OTHER', grade_id: 'GRADE-B' })
+    expect(toAmendChanges({
+      correction_from_start: true, pay_rate: '', work_package_id: 'WP-1',
+      work_package_changed: true, contract: legacyShifts,
+    })).toEqual({ work_package_id: 'WP-1' })
+    expect(toAmendChanges({
+      correction_from_start: true, pay_rate: '', work_package_id: null,
+      work_package_changed: true, contract: legacyShifts,
+    })).toEqual({ work_package_id: null })
     expect(toAmendChanges({ correction_from_start: true, pay_rate: '', contract: legacyShifts })).toEqual({})
   })
   it('leaves an untouched grade unnamed, sends a changed grade, and allows an explicit clear', () => {

@@ -874,6 +874,12 @@ export type ContractAllowanceEndVars = {
   reason: string
 }
 
+export type ContractAllowanceVoidVars = {
+  contractId: string
+  allowanceId: string
+  reason: string
+}
+
 /** `GET /contracts/{id}/allowances` — every window, ended ones included. */
 export function useContractAllowances(
   contractId: string | undefined,
@@ -949,6 +955,28 @@ export function useEndContractAllowance(): UseMutationResult<
       mutationFn: ({ contractId, allowanceId, ...body }: ContractAllowanceEndVars) =>
         api.post<ContractAllowanceReadRow>(
           `/contracts/${contractId}/allowances/${allowanceId}/end`,
+          body,
+        ),
+      onSuccess: (_row, vars) => {
+        void client.invalidateQueries({ queryKey: KEYS.contractAllowances(vars.contractId) })
+      },
+    },
+    client,
+  )
+}
+
+/** Audited, reason-required correction for a contract allowance. */
+export function useVoidContractAllowance(): UseMutationResult<
+  ContractAllowanceReadRow,
+  ApiError,
+  ContractAllowanceVoidVars
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ contractId, allowanceId, ...body }: ContractAllowanceVoidVars) =>
+        api.post<ContractAllowanceReadRow>(
+          '/contracts/' + contractId + '/allowances/' + allowanceId + '/void',
           body,
         ),
       onSuccess: (_row, vars) => {

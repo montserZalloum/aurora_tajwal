@@ -593,8 +593,9 @@ export type ContractChanges = z.infer<typeof contractChangesSchema>
  * `effective_from` is REQUIRED, and that is the whole point of the schema. A8's undated
  * memo («فني سقايل» with no date) was never split in the source system, so a rate change
  * silently applied to the whole month. Here an amendment without a date is a 422 — never a
- * silent split at today's date. The narrow N-6 correction is explicitly flagged and may
- * name only `pay_rate` at the contract's own original `effective_from`, while that affected
+ * silent split at today's date. The N-6/G-43 correction is explicitly flagged and may
+ * name only `pay_rate`, `work_package_id`, and/or `grade_id` at the contract's own original
+ * `effective_from`, while that affected
  * period remains financially open.
  *
  * The date is the FIRST DAY AT THE NEW RATE (DD-9's shipped default pays the memo day at
@@ -605,7 +606,7 @@ export const amendContractSchema = z
   .object({
     effective_from: dateString,
     changes: contractChangesSchema,
-    /** Explicit N-6 path: correct only the pay rate from this row's original first day. */
+    /** N-6/G-43 path: correct pay rate, work package, and/or grade from the original first day. */
     correction_from_start: z.literal(true).optional(),
     /**
      * REQUIRED. Spec §7 lists «contract amendment» among the sensitive operations whose
@@ -630,18 +631,19 @@ export const amendContractSchema = z
       const changedKeys = Object.keys(amendment.changes).filter(
         (key) => amendment.changes[key as keyof ContractChanges] !== undefined,
       )
-      if (changedKeys.some((key) => key !== 'pay_rate')) {
+      const correctableFromStart = new Set(['pay_rate', 'work_package_id', 'grade_id'])
+      if (changedKeys.some((key) => !correctableFromStart.has(key))) {
         ctx.addIssue({
           code: 'custom',
-          message: 'a first-day correction may change only the contract pay rate',
+          message: 'a first-day correction may change only pay rate, work package, and grade',
           path: ['changes'],
         })
       }
-      if (amendment.changes.pay_rate === undefined) {
+      if (changedKeys.length === 0) {
         ctx.addIssue({
           code: 'custom',
-          message: 'a first-day correction requires a new pay rate',
-          path: ['changes', 'pay_rate'],
+          message: 'a first-day correction must change at least one correctable field',
+          path: ['changes'],
         })
       }
     }
@@ -781,6 +783,10 @@ export const endContractAllowanceSchema = z.object({
   reason: reasonText,
 })
 export type EndContractAllowanceInput = z.infer<typeof endContractAllowanceSchema>
+
+/** `POST /contracts/{id}/allowances/{allowanceId}/void`; the complete transition is audited. */
+export const voidContractAllowanceSchema = z.object({ reason: reasonText })
+export type VoidContractAllowanceInput = z.infer<typeof voidContractAllowanceSchema>
 
 // ------------------------------------------------------------------- resolution
 
@@ -1121,6 +1127,10 @@ export type ContractAllowanceReadRow = {
   note: string | null
   created_by: string | null
   created_at: string
+  /** Voiding keeps the dated row for audit and excludes it from payroll. */
+  voided_at: string | null
+  voided_by: string | null
+  void_reason: string | null
 }
 
 /**

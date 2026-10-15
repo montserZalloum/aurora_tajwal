@@ -12,6 +12,7 @@ import {
   type CreateContractInput,
   type EmploymentContractRow,
   type EndContractAllowanceInput,
+  type VoidContractAllowanceInput,
   type FieldError,
   type SetPrimaryContractInput,
 } from '@tajwal/contracts'
@@ -61,7 +62,8 @@ import {
   readPersonStatus,
   readScopedContractRowOrThrow,
   setPersonPrimaryContract,
-  updateContractPayRate,
+  updateContractFromStart,
+  voidContractAllowance,
   type ContractDbRow,
 } from './contract.repository.js'
 
@@ -309,6 +311,17 @@ function allowanceReasonRequired(): DomainError {
     messageAr: 'سبب تعديل البدل مطلوب',
     messageEn: 'an allowance change is a sensitive operation and requires a reason',
     details: { permission: 'identity.allowance.manage' },
+  })
+}
+
+function allowanceVoidLocked(allowanceId: string, reason: 'settled' | 'closed_month'): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 409,
+    messageAr: 'لا يمكن إلغاء هذا البدل بعد احتسابه أو إقفال شهر يشمله؛ استخدم إجراء الإنهاء من تاريخ لاحق يسمح به النظام.',
+    messageEn:
+      'this allowance cannot be voided after payroll settlement or a closed month; end it from a later date instead',
+    details: { allowance_id: allowanceId, refusal_reason: reason, suggested_action: 'end_from_later_date' },
   })
 }
 
@@ -687,7 +700,7 @@ export class PgContractService implements ContractService {
     })
   }
 
-  /** N-6's only in-place contract write: the audited correction of a mistaken first-day rate. */
+  /** N-6/G-43: audited correction of the permitted contract fields from their first day. */
   async correctRateFromStart(
     contractId: string,
     input: AmendContractInput & { correction_from_start: true },
@@ -704,7 +717,7 @@ export class PgContractService implements ContractService {
         code: DOMAIN_ERROR_CODES.ReasonRequired,
         status: 422,
         messageAr: 'سبب التصحيح مطلوب',
-        messageEn: 'a first-day pay-rate correction requires a reason',
+        messageEn: 'a first-day contract correction requires a reason',
         details: { permission: 'identity.contract.amend' },
       })
     }
@@ -731,10 +744,29 @@ export class PgContractService implements ContractService {
       const changedKeys = Object.keys(input.changes).filter(
         (key) => input.changes[key as keyof AmendContractInput['changes']] !== undefined,
       )
-      if (changedKeys.some((key) => key !== 'pay_rate') || input.changes.pay_rate === undefined) {
+      const correctableFromStart = new Set(['pay_rate', 'work_package_id', 'grade_id'])
+      if (changedKeys.some((key) => !correctableFromStart.has(key))) {
         throw validationFailed(
-          [field('changes', 'rate_only_correction', 'تصحيح بداية العقد يغيّر الأجر فقط', 'a first-day correction may change only pay_rate')],
-          'a first-day correction may change only the contract pay rate',
+          [field('changes', 'first_day_field_not_correctable', 'تصحيح بداية العقد يقتصر على الأجر وحزمة العمل والدرجة', 'a first-day correction may change only pay rate, work package, and grade')],
+          'a first-day correction may change only pay rate, work package, and grade',
+        )
+      }
+      if (changedKeys.length === 0) {
+        throw validationFailed(
+          [field('changes', 'first_day_change_required', 'اختر قيمة واحدة على الأقل لتصحيحها من بداية العقد', 'a first-day correction must change at least one correctable field')],
+          'a first-day correction must change at least one correctable field',
+        )
+      }
+      if (input.changes.grade_id !== undefined && input.changes.grade_id !== null) {
+        await assertGradeBelongsToJobTitle(tx, input.changes.grade_id, before.job_title_id)
+      }
+      if (input.changes.work_package_id !== undefined && input.changes.work_package_id !== null) {
+        await assertWorkPackageCoherent(
+          tx,
+          input.changes.work_package_id,
+          before.site_id,
+          before.effective_from,
+          ctx.principal.legalEntityId,
         )
       }
 
@@ -744,12 +776,16 @@ export class PgContractService implements ContractService {
         before.effective_from,
         before.effective_to,
       )
-      const correctionReason = `تصحيح الأجر من بداية العقد: ${input.reason.trim()}`
-      const changed = await updateContractPayRate(tx, contractId, input.changes.pay_rate)
+      const correctionReason = `تصحيح من بداية العقد: ${input.reason.trim()}`
+      const changed = await updateContractFromStart(tx, contractId, {
+        ...(input.changes.pay_rate === undefined ? {} : { pay_rate: input.changes.pay_rate }),
+        ...(input.changes.work_package_id === undefined ? {} : { work_package_id: input.changes.work_package_id }),
+        ...(input.changes.grade_id === undefined ? {} : { grade_id: input.changes.grade_id }),
+      })
       if (!changed) {
         throw validationFailed(
-          [field('changes.pay_rate', 'unchanged_rate', 'الأجر الجديد يساوي الأجر المسجّل حالياً', 'the corrected pay rate must differ from the stored rate')],
-          'a first-day correction must change the stored pay rate',
+          [field('changes', 'unchanged_first_day_correction', 'القيم المختارة مطابقة لما هو مسجّل على العقد حالياً', 'the supplied first-day correction values match the contract already stored')],
+          'a first-day correction must change a stored contract value',
         )
       }
       const corrected = await readContractRowOrThrow(tx, contractId, before.effective_from)
@@ -825,8 +861,8 @@ export class PgContractService implements ContractService {
             field(
               'effective_from',
               'first_day_correction_required',
-              'لتصحيح الأجر من اليوم الأول اختر تصحيح الأجر من بداية العقد',
-              'use the explicit first-day correction option to change the rate from this date',
+              'لتصحيح قيمة من اليوم الأول اختر تصحيح من بداية العقد',
+              'use the explicit first-day correction option to change an amendable value from this date',
             ),
           ],
           'changing the contract rate from its original first day requires the explicit correction option',
@@ -1191,6 +1227,12 @@ export class PgContractService implements ContractService {
       const contract = await readContractRowOrThrow(tx, contractId, input.effective_from)
       const predecessor = await readContractAllowanceOrThrow(tx, allowanceId)
       if (predecessor.employment_contract_id !== contractId) throw allowanceNotOnContract(allowanceId)
+      if (predecessor.voided_at !== null) {
+        throw validationFailed(
+          [field('allowance_id', 'already_voided', 'لا يمكن تعديل بدل ملغي', 'a voided allowance cannot be amended')],
+          'a voided allowance cannot be amended',
+        )
+      }
 
       if (input.effective_from <= predecessor.valid_from) {
         throw validationFailed(
@@ -1307,6 +1349,12 @@ export class PgContractService implements ContractService {
       const contract = await readContractRowOrThrow(tx, contractId, input.effective_to)
       const before = await readContractAllowanceOrThrow(tx, allowanceId)
       if (before.employment_contract_id !== contractId) throw allowanceNotOnContract(allowanceId)
+      if (before.voided_at !== null) {
+        throw validationFailed(
+          [field('allowance_id', 'already_voided', 'لا يمكن إنهاء بدل ملغي', 'a voided allowance cannot be ended')],
+          'a voided allowance cannot be ended',
+        )
+      }
 
       if (input.effective_to <= before.valid_from) {
         throw validationFailed(
@@ -1360,6 +1408,73 @@ export class PgContractService implements ContractService {
         before: mapContractAllowanceRow(before),
         after,
         reason: input.reason,
+      })
+      return after
+    })
+  }
+
+  /** G-82: void a mis-keyed row without changing its dated window or deleting its history. */
+  async voidAllowance(
+    contractId: string,
+    allowanceId: string,
+    input: VoidContractAllowanceInput,
+    ctx: ScopeContext,
+  ): Promise<ContractAllowanceReadRow> {
+    if (!input.reason || input.reason.trim() === '') throw allowanceReasonRequired()
+    return inTransaction(async (tx) => {
+      await tx.query('SELECT id FROM contract_allowance WHERE id = $1 FOR UPDATE', [allowanceId])
+      const beforeDb = await readContractAllowanceOrThrow(tx, allowanceId)
+      if (beforeDb.employment_contract_id !== contractId) throw allowanceNotOnContract(allowanceId)
+      const contract = await readScopedContractRowOrThrow(tx, contractId, beforeDb.valid_from, ctx)
+      const before = mapContractAllowanceRow(beforeDb)
+      if (before.voided_at !== null) {
+        throw validationFailed(
+          [field('allowance_id', 'already_voided', 'هذا البدل ملغي بالفعل', 'this contract allowance is already voided')],
+          'this contract allowance is already voided',
+        )
+      }
+
+      try {
+        await assertNoClosedPeriodOver(
+          tx,
+          [contract.department_id],
+          before.valid_from,
+          before.valid_to,
+        )
+      } catch (error) {
+        if (error instanceof DomainError && error.code === DOMAIN_ERROR_CODES.PeriodClosed) {
+          throw allowanceVoidLocked(allowanceId, 'closed_month')
+        }
+        throw error
+      }
+
+      const allowanceSource = `contract_allowance#${allowanceId}`
+      const { rows: settledLines } = await tx.query<{ payslip_id: string }>(
+        `SELECT DISTINCT p.id AS payslip_id
+           FROM payslip_line pl
+           JOIN resolution_trace rt ON rt.id = pl.trace_id
+           JOIN payslip p ON p.id = pl.payslip_id
+           LEFT JOIN settlement s ON p.id = ANY(s.payslip_ids)
+           LEFT JOIN payment_instruction pi ON pi.settlement_id = s.id
+          WHERE rt.steps @> jsonb_build_array(jsonb_build_object('from', $1::text))
+            AND (p.status = 'settled' OR s.status = 'settled' OR pi.payment_file_id IS NOT NULL)
+          LIMIT 1`,
+        [allowanceSource],
+      )
+      if (settledLines.length > 0) throw allowanceVoidLocked(allowanceId, 'settled')
+
+      const reason = input.reason.trim()
+      await voidContractAllowance(tx, allowanceId, {
+        actorId: ctx.principal.userAccountId,
+        reason,
+      })
+      const after = mapContractAllowanceRow(await readContractAllowanceOrThrow(tx, allowanceId))
+      await auditAllowanceWrite(ctx, {
+        contractId,
+        action: 'update',
+        before,
+        after,
+        reason: `إلغاء بدل العقد: ${reason}`,
       })
       return after
     })
