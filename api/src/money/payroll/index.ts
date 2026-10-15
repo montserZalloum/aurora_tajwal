@@ -323,6 +323,8 @@ export type PayModelEvaluationInput = {
   otRuleParameters: Record<string, unknown> | null
   /** The resolved multipliers, as decimal strings; null when the kind resolved nothing. */
   restDayMultiplier: string | null
+  /** The winning `rest_day_multiplier` rule; null when the kind resolved nothing. */
+  restDayRuleId?: string | null
   phMultiplier: string | null
   /** PD-13 / third meeting §5.1: true when the period ends before the gate date — all OT authorised. */
   authorisationGateOff: boolean
@@ -396,6 +398,7 @@ export type PremiumWindowInput = {
   holidaySeconds: number
   otRuleParameters: Record<string, unknown> | null
   restDayMultiplier: string | null
+  restDayRuleId?: string | null
   phMultiplier: string | null
 }
 

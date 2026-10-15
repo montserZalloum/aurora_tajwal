@@ -12,9 +12,9 @@ describe('G-19/G-20/G-49 · general employee adjustments and provisional recover
   beforeAll(async () => { app = await createTestApp() })
   afterAll(async () => { await app?.close() })
 
-  async function world(periodRef = '2026-05') {
+  async function world(periodRef = '2026-05', payRate = '290.0000') {
     await seedPayrollRuleLayer()
-    const month = await seedPayrollMonthFixture({ period: periodRef, attendanceType: 'شهري', payRateKind: 'monthly', payRate: '290.0000', ssEnrolled: false, hoursPerDay: 8, restWeekdays: [5], approvalState: 'unsigned' })
+    const month = await seedPayrollMonthFixture({ period: periodRef, attendanceType: 'شهري', payRateKind: 'monthly', payRate, ssEnrolled: false, hoursPerDay: 8, restWeekdays: [5], approvalState: 'unsigned' })
     const period = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: periodRef, status: 'open' })
     await completeDepartmentDaysFixture({ departmentId: month.department.id, yearMonth: periodRef })
     const lookups = await seedLookupsFixture({ commercialContractId: month.org.commercialContractId })
@@ -30,6 +30,21 @@ describe('G-19/G-20/G-49 · general employee adjustments and provisional recover
   }
   async function amounts(runId: string, personId: string, type = 'settlement_component') {
     return (await ownerPool().query<{ id: string; amount: string; net: string }>(`SELECT l.id,l.amount::text,p.net::text FROM payslip p JOIN payslip_line l ON l.payslip_id=p.id WHERE p.payroll_run_id=$1 AND p.person_id=$2 AND l.line_type=$3 ORDER BY l.sequence`, [runId, personId, type])).rows
+  }
+  async function taxableBase(runId: string, personId: string): Promise<string> {
+    const { rows } = await ownerPool().query<{
+      steps: Array<{ label: string; value: string }>
+    }>(
+      `SELECT t.steps
+         FROM payslip p
+         JOIN payslip_line l ON l.payslip_id = p.id AND l.line_type = 'income_tax'
+         JOIN resolution_trace t ON t.id = l.trace_id
+        WHERE p.payroll_run_id = $1 AND p.person_id = $2`,
+      [runId, personId],
+    )
+    const base = rows[0]?.steps.find((step) => step.label === 'taxable_base')?.value
+    if (base === undefined) throw new Error(`no income-tax taxable_base trace for ${personId} in ${runId}`)
+    return base
   }
   async function propose(w: Awaited<ReturnType<typeof world>>, body = w.body) {
     const response = await w.maker.agent.post('/api/settlement-components').send(body)
@@ -48,6 +63,58 @@ describe('G-19/G-20/G-49 · general employee adjustments and provisional recover
     await approve(w, id)
     expect(await net(w.slip.id)).toBe(expected)
     expect(await amounts(w.run.run_id, w.month.person.id)).toHaveLength(1)
+  })
+
+  it('G-79 · tax includes approved positive and negative components and excludes a pending component', async () => {
+    const w = await world('2026-05', '1500.0000')
+    const positiveId = await propose(w, {
+      ...w.body,
+      amount: '50.0000',
+      settlement_category_id: w.positive,
+    })
+    const negativeId = await propose(w, { ...w.body, amount: '-25.0000' })
+    await propose(w, {
+      ...w.body,
+      amount: '20.0000',
+      settlement_category_id: w.positive,
+    })
+    await approve(w, positiveId)
+    await approve(w, negativeId)
+
+    const { rows: definitions } = await ownerPool().query<{ line_types_included: string[] }>(
+      `SELECT line_types_included FROM taxable_base_definition
+        WHERE legal_entity_id = $1 AND valid_from <= '2026-05-31'::date
+          AND (valid_to IS NULL OR valid_to > '2026-05-31'::date)
+        ORDER BY valid_from DESC LIMIT 1`,
+      [w.month.org.legalEntityId],
+    )
+    expect(definitions[0]?.line_types_included).toContain('settlement_component')
+    expect(await taxableBase(w.run.run_id, w.month.person.id)).toBe('1500.0000')
+
+    const next = await createPayrollRunService().start(
+      { accounting_period_id: w.period.id, version_kind: 'audit' },
+      CTX,
+    )
+    const { rows: components } = await ownerPool().query<{
+      amount: string
+      payable: boolean
+      adjustment_status: string
+    }>(
+      `SELECT l.amount::text AS amount, l.payable, l.adjustment_status
+         FROM payslip p JOIN payslip_line l ON l.payslip_id = p.id
+        WHERE p.payroll_run_id = $1 AND p.person_id = $2 AND l.line_type = 'settlement_component'
+        ORDER BY l.sequence`,
+      [next.run_id, w.month.person.id],
+    )
+    expect(components).toHaveLength(3)
+    expect(components.filter((line) => line.payable).map((line) => line.amount).toSorted()).toEqual([
+      '-25.0000',
+      '50.0000',
+    ])
+    const pending = components.filter((line) => !line.payable)
+    expect(pending).toHaveLength(1)
+    expect(pending[0]?.adjustment_status).not.toBe('approved')
+    expect(await taxableBase(next.run_id, w.month.person.id)).toBe('1525.0000')
   })
 
   it('requires a trimmed reason, matching period and approval permission, and refuses self approval', async () => {

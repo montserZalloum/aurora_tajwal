@@ -5,6 +5,7 @@ import type { ScopeContext } from '../../../src/kernel/iam/index.js'
 import { createSettlementService } from '../../../src/money/disbursement/index.js'
 import { createAllowanceCalculator } from '../../../src/money/payroll/allowances.factories.js'
 import { createPayrollRunService } from '../../../src/money/payroll/index.js'
+import { createTraceStore } from '../../../src/kernel/rules/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { PERMISSIONS } from '../../authz/matrix.js'
 import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
@@ -39,11 +40,10 @@ import { freezePaymentRunForTest } from '../../support/freeze-payroll-run.js'
  * C12's figure — no rounding up to 1.9231); two CONCURRENT contracts never pool into one
  * figure (each contract's chain sums to its own 25.0000).
  *
- * KNOWN, NOT FIXED HERE (`it.fails` below): the pay-model lines have the same per-version cut.
- * A 500 monthly salary amended on 2 Jul with its rate unchanged stores 16.1290 + 483.8709 =
- * 499.9999 against the unamended twin's 500.0000. Its fix is a person-level chain carry in
- * `run/compute.ts` (filed with the G-58 evidence); when it lands this witness turns red and
- * becomes a plain `it`.
+ * G-60: the pay-model lines had the same per-version cut. A 500 monthly salary amended on
+ * 2 Jul with its rate unchanged stored 16.1290 + 483.8709 = 499.9999 against the unamended
+ * twin's 500.0000. The plain `it` below is the red-first regression for the person-level
+ * chain carry in `run/compute.ts`; nearby cases pin rate changes, three segments, and premiums.
  */
 
 const CTX: WriteContext = {
@@ -56,7 +56,7 @@ const PERIOD = P5_PERIOD_JULY
 const BOUNDARY = '2026-07-02'
 const ACTOR_ID = 'G58ACTOR00000000000000000'
 
-function actor(org: OrgFixture): ScopeContext {
+function actor(org: OrgFixture, asOf = BOUNDARY): ScopeContext {
   return {
     principal: {
       userAccountId: ACTOR_ID,
@@ -72,7 +72,7 @@ function actor(org: OrgFixture): ScopeContext {
       { kind: 'department', ref: org.openDepartmentId },
       { kind: 'work_package', ref: org.workPackageId },
     ],
-    asOf: BOUNDARY,
+    asOf,
   }
 }
 
@@ -114,11 +114,21 @@ async function grant(contractId: string, org: OrgFixture, scope: 'general' | 'pe
   )
 }
 
-async function amend(contractId: string, org: OrgFixture, code: string): Promise<string> {
+async function amend(
+  contractId: string,
+  org: OrgFixture,
+  code: string,
+  effectiveFrom = BOUNDARY,
+  payRate?: string,
+): Promise<string> {
   const result = await createContractService().amend(
     contractId,
-    { effective_from: BOUNDARY, changes: { device_work_code: code }, reason: 'G-58 witness (WC-API shape)' },
-    actor(org),
+    {
+      effective_from: effectiveFrom,
+      changes: { device_work_code: code, ...(payRate === undefined ? {} : { pay_rate: payRate }) },
+      reason: 'G-58 witness (WC-API shape)',
+    },
+    actor(org, effectiveFrom),
   )
   return result.successor.id
 }
@@ -140,6 +150,25 @@ async function stored(runId: string, contractIds: string[], lineType: string): P
     [runId, contractIds, lineType],
   )
   return rows.map((row) => row.amount)
+}
+
+async function storedLines(runId: string, contractIds: string[], lineType: string) {
+  const { rows } = await ownerPool().query<{
+    employment_contract_id: string
+    amount: string
+    exact_amount: string
+    unit_rate: string | null
+    hour_class: string | null
+    trace_id: string | null
+  }>(
+    `SELECT p.employment_contract_id, l.amount::text AS amount, l.exact_amount::text AS exact_amount,
+            l.unit_rate::text AS unit_rate, l.hour_class, l.trace_id
+       FROM payslip_line l JOIN payslip p ON p.id = l.payslip_id
+      WHERE p.payroll_run_id = $1 AND p.employment_contract_id = ANY($2::text[]) AND l.line_type = $3
+      ORDER BY p.employment_contract_id`,
+    [runId, contractIds, lineType],
+  )
+  return rows
 }
 
 async function personNet(runId: string, personId: string): Promise<string> {
@@ -249,7 +278,7 @@ describe('G-58 · a split allowance is cut to 4 dp once, not once per contract v
     expect(settled.settlement.net_payable).toBe(truncate(Money.of(amendedNet, 4), 2).toString())
   }, 120_000)
 
-  it.fails('KNOWN: monthly basic across a same-rate amendment sums to the unamended salary (500.0000)', async () => {
+  it('monthly basic across a same-rate amendment sums to the unamended salary (500.0000)', async () => {
     await seedPayrollRuleLayer()
     const base = {
       period: PERIOD,
@@ -271,7 +300,108 @@ describe('G-58 · a split allowance is cut to 4 dp once, not once per contract v
     const period = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: PERIOD })
     await completeDepartmentDaysFixture({ departmentId: month.department.id, yearMonth: PERIOD })
     const started = await createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'payment' }, CTX)
-    // Today: ['16.1290', '483.8709'] → 499.9999.
-    expect(sum(await stored(started.run_id, [month.contract.id, successorId], 'basic'))).toBe('500.0000')
+    const parts = await storedLines(started.run_id, [month.contract.id, successorId], 'basic')
+    expect(parts.map((part) => [part.employment_contract_id, part.amount]).sort()).toEqual(
+      [[month.contract.id, '16.1290'], [successorId, '483.8710']].sort(),
+    )
+    expect(sum(parts.map((part) => part.amount))).toBe('500.0000')
+    const traces = await Promise.all(parts.map((part) => createTraceStore().get(part.trace_id!)))
+    const carryByContract = new Map(parts.map((part, index) => [
+      part.employment_contract_id,
+      traces[index]?.steps.some((step) => step.label === 'split_truncation_carry') ?? false,
+    ]))
+    expect(carryByContract.get(month.contract.id)).toBe(false)
+    expect(carryByContract.get(successorId)).toBe(true)
+  }, 120_000)
+
+  it('same-rate basic across three contract versions is cut once (16.1290 + 161.2903 + 322.5807 = 500.0000)', async () => {
+    await seedPayrollRuleLayer()
+    const month = await seedPayrollMonthFixture({
+      period: PERIOD,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '500.0000',
+      hoursPerDay: 8,
+      contractFrom: '2026-01-01',
+      ssEnrolled: false,
+      primary: true,
+    })
+    await ownerPool().query(
+      `INSERT INTO user_account (id, realm, login, display_name, status, created_by)
+       VALUES ($1, 'staff', 'g58-actor', 'g58-actor', 'active', 'g58') ON CONFLICT DO NOTHING`,
+      [ACTOR_ID],
+    )
+    const middleId = await amend(month.contract.id, month.org, 'CEMO-P', '2026-07-02')
+    const lastId = await amend(middleId, month.org, 'CEMO-P-2', '2026-07-12')
+    const period = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: PERIOD })
+    await completeDepartmentDaysFixture({ departmentId: month.department.id, yearMonth: PERIOD })
+    const started = await createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'payment' }, CTX)
+
+    const parts = await stored(started.run_id, [month.contract.id, middleId, lastId], 'basic')
+    expect(parts.toSorted()).toEqual(['16.1290', '161.2903', '322.5807'])
+    expect(sum(parts)).toBe('500.0000')
+  }, 120_000)
+
+  it('a mid-month rate change starts a new carry group; each segment keeps its own rate (500 → 600)', async () => {
+    await seedPayrollRuleLayer()
+    const month = await seedPayrollMonthFixture({
+      period: PERIOD,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '500.0000',
+      hoursPerDay: 8,
+      contractFrom: '2026-01-01',
+      ssEnrolled: false,
+      primary: true,
+    })
+    await ownerPool().query(
+      `INSERT INTO user_account (id, realm, login, display_name, status, created_by)
+       VALUES ($1, 'staff', 'g58-actor', 'g58-actor', 'active', 'g58') ON CONFLICT DO NOTHING`,
+      [ACTOR_ID],
+    )
+    const successorId = await amend(month.contract.id, month.org, 'CEMO-P', '2026-07-16', '600.0000')
+    const period = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: PERIOD })
+    await completeDepartmentDaysFixture({ departmentId: month.department.id, yearMonth: PERIOD })
+    const started = await createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'payment' }, CTX)
+
+    const parts = await storedLines(started.run_id, [month.contract.id, successorId], 'basic')
+    expect(parts.map((part) => [part.employment_contract_id, part.amount]).sort()).toEqual(
+      [[month.contract.id, '241.9354'], [successorId, '309.6774']].sort(),
+    )
+    // Carry groups are keyed by the contract chain's uninterrupted pay rate: the 500 and 600
+    // segments are each cut at their own stored 4-dp line, with no remainder crossing the change.
+    expect(sum(parts.map((part) => part.amount))).toBe('551.6128')
+  }, 120_000)
+
+  it('same-rate hourly OT and rest premiums carry the final 4-dp remainder across versions', async () => {
+    await seedPayrollRuleLayer()
+    const month = await seedPayrollMonthFixture({
+      period: PERIOD,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '500.0000',
+      hoursPerDay: 8,
+      restWeekdays: [5],
+      secondsByDay: { 3: 3600, 8: 9 * 3600, 18: 9 * 3600, 24: 3600 },
+      contractFrom: '2026-01-01',
+      ssEnrolled: false,
+      primary: true,
+    })
+    await ownerPool().query(
+      `INSERT INTO user_account (id, realm, login, display_name, status, created_by)
+       VALUES ($1, 'staff', 'g58-actor', 'g58-actor', 'active', 'g58') ON CONFLICT DO NOTHING`,
+      [ACTOR_ID],
+    )
+    const successorId = await amend(month.contract.id, month.org, 'CEMO-P', '2026-07-16')
+    const period = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: PERIOD })
+    await completeDepartmentDaysFixture({ departmentId: month.department.id, yearMonth: PERIOD })
+    const started = await createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'payment' }, CTX)
+
+    const overtime = await storedLines(started.run_id, [month.contract.id, successorId], 'overtime')
+    const rest = await storedLines(started.run_id, [month.contract.id, successorId], 'rest_day_work')
+    expect(overtime.map((line) => line.amount).toSorted()).toEqual(['2.5201', '2.5202'])
+    expect(rest.map((line) => line.amount).toSorted()).toEqual(['3.0241', '3.0242'])
+    expect(sum(overtime.map((line) => line.amount))).toBe('5.0403')
+    expect(sum(rest.map((line) => line.amount))).toBe('6.0483')
   }, 120_000)
 })
