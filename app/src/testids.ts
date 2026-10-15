@@ -564,7 +564,7 @@ export const TESTIDS = {
     segmentCorrectionT6: 't7-segment-correction-t6',
     geographicRecordSubject: 't7-geographic-record-subject',
     assignee: 't7-assignee', resolve: 't7-resolve', defer: 't7-defer', escalate: 't7-escalate',
-    resolutionRef: 't7-resolution-ref', confirmResolution: 't7-confirm-resolution', cancelResolution: 't7-cancel-resolution',
+    resolutionRef: 't7-resolution-ref', discardReason: 't7-discard-reason', resolutionNote: 't7-resolution-note', confirmResolution: 't7-confirm-resolution', cancelResolution: 't7-cancel-resolution',
     deferDialog: 'dialog-defer-queue-item', deferUntil: 't7-defer-until', deferReason: 't7-defer-reason', deferNote: 't7-defer-note', confirmDefer: 't7-confirm-defer',
   },
   p1: {

@@ -52,6 +52,7 @@ function queueDetail(overrides: Partial<ReviewQueueItemDetail> = {}): ReviewQueu
     due_at: '2099-01-01T06:10:00+02:00',
     deferred_until: null,
     defer_reason_code_id: null,
+    defer_note: null,
     resolution_kind: null,
     resolution_ref: null,
     resolution_note: null,

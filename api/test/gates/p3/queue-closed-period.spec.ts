@@ -72,7 +72,7 @@ describe('T-7 decisions respect the item date’s frozen department period', () 
         ? await seedReasonCode({ domain: 'attendance', code: 'R03_QUEUE_DEFER' })
         : undefined
       const body = action === 'resolve'
-        ? { resolution_kind: 'discarded' }
+        ? { resolution_kind: 'discarded', note: 'سبب اختبار الشهر المقفل' }
         : action === 'defer'
           ? { until: '2026-10-05T00:00:00.000Z', reason_code_id: reasonCodeId }
           : {}
@@ -95,7 +95,7 @@ describe('T-7 decisions respect the item date’s frozen department period', () 
 
     const response = await agent
       .post(`/api/review-queue/${item.id}/resolve`)
-      .send({ resolution_kind: 'discarded' })
+      .send({ resolution_kind: 'discarded', note: 'سبب اختبار الفترة المقترحة' })
 
     expect(response.status, response.text).toBe(409)
     expect(response.body.code).toBe('PeriodProposed')

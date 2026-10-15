@@ -350,7 +350,7 @@ describe('tenancy probes — a session in a SECOND legal entity, against the FIR
       kind: 'unpaired_punch',
       subjectRef: { punch_event_id: 'T29-PROBE-RESOLVE-1' },
     })
-    const body = { resolution_kind: 'discarded' }
+    const body = { resolution_kind: 'discarded', note: 'سبب اختبار رفض الوصول بين الكيانات' }
 
     // POSITIVE CONTROL (M2): the same body, as an entity-1 session, must succeed (201).
     const control = await app.asStaff()

@@ -138,13 +138,18 @@ With the isolated stack's `DATABASE_URL`, `QA_EXPECTED_DB=tajwal_qa_<run>` and
 pnpm -C api db:seed:qa /absolute/path/to/run/qa-org.json
 ```
 
-This account-only layer never invokes `seedThrough`/`seedAll`. It validates the
-organization hierarchy and the connected database before writing. It refuses
-non-QA databases and collisions with accounts it did not create. A rerun withdraws
-old grants on these synthetic accounts and applies exactly the declared scope;
-IDs stay stable and unrelated users, roles, role permissions and business data
-are untouched. The password stays in the environment. Use another `QA-<key>`
-prefix for a second independently scoped cohort.
+This QA layer never invokes `seedThrough`/`seedAll` or creates business fixtures. It
+ensures the product's reason catalogs through their existing idempotent loaders:
+`seedReasonCodes` (base seed data), `loadPhase1ReasonCodes`,
+`loadPayrollReasonCodes`, `loadWorkflowReasonCodes`, `loadCloseReasonCodes`, and
+`loadMigrationReasonCodes`. These loaders cover the base, identity-merge, payroll,
+workflow, close, and reserved migration reason vocabularies. It validates the
+organization hierarchy and connected database before writing, and refuses non-QA
+databases and collisions with accounts it did not create. A rerun withdraws old
+grants on these synthetic accounts and applies exactly the declared scope; IDs stay
+stable and unrelated users, roles, role permissions, and business data are untouched.
+The password stays in the environment. Use another `QA-<key>` prefix for a second
+independently scoped cohort.
 
 | Login suffix | Role from the existing permission matrix | Data scope |
 | --- | --- | --- |

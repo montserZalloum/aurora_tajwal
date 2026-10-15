@@ -190,6 +190,7 @@ function queueRow(
     assigned_at: null,
     deferred_until: null,
     defer_reason_code_id: null,
+    defer_note: null,
     resolution_kind: null,
     resolution_ref: null,
     resolution_note: null,
@@ -489,6 +490,7 @@ beforeEach(() => {
           row.status = 'deferred'
           row.deferred_until = typeof body.until === 'string' ? body.until : null
           row.defer_reason_code_id = typeof body.reason_code_id === 'string' ? body.reason_code_id : null
+          row.defer_note = typeof body.note === 'string' ? body.note : null
         } else if (action === 'escalate') {
           row.status = 'escalated'
           row.escalated_at = '2026-09-07T12:00:00+03:00'
@@ -505,6 +507,7 @@ beforeEach(() => {
           row.status = 'resolved'
           row.resolution_kind = typeof body.resolution_kind === 'string' ? (body.resolution_kind as ResolutionKind) : null
           row.resolution_ref = (body.resolution_ref ?? null) as ReviewQueueItemRow['resolution_ref']
+          row.resolution_note = typeof body.note === 'string' ? body.note : null
           row.resolved_at = '2026-09-07T12:00:00+03:00'
         }
         row.updated_at = '2026-09-07T12:00:00+03:00'
@@ -904,6 +907,7 @@ describe('a deferral records its reason and must NOT clear the overdue mark — 
 
     fireEvent.click(rowAt(OVERDUE_IDX))
     fireEvent.click(await waitFor(() => screen.getByRole('button', { name: 'تأجيل مع سبب' })))
+    fireEvent.change(screen.getByTestId(TESTIDS.t7.deferNote), { target: { value: 'مراجعة مستندات المصدر' } })
     // PD-291: «تأكيد التأجيل» stays DISABLED until the reason catalogue has loaded
     // and a reason is chosen — the helper waits for the ENABLED button, never taps a
     // dead one.
@@ -916,6 +920,10 @@ describe('a deferral records its reason and must NOT clear the overdue mark — 
     })
     fireEvent.click(confirm)
 
+    await waitFor(() => {
+      expect(postedBodies.find((post) => post.action === 'defer')?.body).toMatchObject({ note: 'مراجعة مستندات المصدر' })
+    })
+
     // The deferral itself is recorded — the detail's «مؤجَّل —» line, fed by the
     // refetched item — proof the defer action actually ran, not merely that nothing
     // changed.
@@ -925,6 +933,8 @@ describe('a deferral records its reason and must NOT clear the overdue mark — 
       }
     })
     expect(document.body.textContent, 'no "مؤجَّل" note appeared — the defer action did not run').toContain('مؤجَّل')
+    expect(document.body.textContent).toContain('ملاحظة التأجيل:')
+    expect(document.body.textContent).toContain('مراجعة مستندات المصدر')
 
     expect(
       rowAt(OVERDUE_IDX).textContent,
@@ -945,6 +955,10 @@ describe('resolve takes the item out of the open list (gate.md §3 item 7)', () 
     // so the detail renders the single outright «حل» button — awaited, because the
     // detail is a round trip.
     fireEvent.click(await waitFor(() => screen.getByRole('button', { name: 'حل' })))
+    fireEvent.change(await waitFor(() => screen.getByTestId(TESTIDS.t7.discardReason)), {
+      target: { value: 'سبب اختبار تجاهل البند بعد مراجعته' },
+    })
+    fireEvent.click(screen.getByTestId(TESTIDS.t7.confirmResolution))
 
     await waitFor(() => {
       if (mainListRows().length !== before - 1) {
@@ -955,6 +969,36 @@ describe('resolve takes the item out of the open list (gate.md §3 item 7)', () 
       mainListRows().length,
       'resolving the item did not remove exactly one row from the open list',
     ).toBe(before - 1)
+  })
+
+  it('requires and shows the trimmed reason for a discard in the item detail history', async () => {
+    const itemId = DEFAULT_KIND_ROWS[OVERDUE_IDX]!.id
+    const reason = 'تصرّف اختباري: لا يوجد مقابل في المصدر'
+    mount()
+    await awaitList()
+    fireEvent.click(rowAt(OVERDUE_IDX))
+    fireEvent.click(await waitFor(() => screen.getByRole('button', { name: 'حل' })))
+
+    const reasonField = await waitFor(() => screen.getByLabelText('سبب تجاهل البند'))
+    const confirm = screen.getByTestId(TESTIDS.t7.confirmResolution) as HTMLButtonElement
+    expect(confirm.disabled).toBe(true)
+    fireEvent.change(reasonField, { target: { value: '  x  ' } })
+    expect(confirm.disabled).toBe(true)
+    fireEvent.change(reasonField, { target: { value: `  ${reason}  ` } })
+    expect(confirm.disabled).toBe(false)
+    fireEvent.click(confirm)
+
+    await waitFor(() => {
+      expect(postedBodies.find((post) => post.id === itemId && post.action === 'resolve')?.body).toMatchObject({
+        resolution_kind: 'discarded',
+        resolution_ref: null,
+        note: reason,
+      })
+    })
+
+    cleanup()
+    mount(`/attendance/queues?item=${encodeURIComponent(itemId)}`)
+    expect(await screen.findByText(reason)).toBeTruthy()
   })
 })
 

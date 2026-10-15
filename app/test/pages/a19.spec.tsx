@@ -90,7 +90,7 @@ const OVERDUE_ITEM = {
   escalates_to_role_id: null, escalates_to_role_name_ar: 'مسؤول اختبار A19', escalated_at: null,
   blocks_close: true, queue_sla_rule_id: 'RULE-A19-1',
   status: 'open', assigned_to: null, assigned_to_name_ar: null, assigned_at: null,
-  deferred_until: null, defer_reason_code_id: null,
+  deferred_until: null, defer_reason_code_id: null, defer_note: null,
   resolution_kind: null, resolution_ref: null, resolution_note: null, resolved_by: null,
   resolved_by_name_ar: null, resolved_at: null, reason_code_id: null,
   created_at: '2026-07-01T06:00:00+03:00', updated_at: '2026-07-01T06:00:00+03:00',

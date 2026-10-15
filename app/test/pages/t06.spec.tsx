@@ -1370,6 +1370,7 @@ const CONFLICT_ROW: ReviewQueueItemRow = {
   assigned_at: null,
   deferred_until: null,
   defer_reason_code_id: null,
+  defer_note: null,
   resolution_kind: null,
 } as unknown as ReviewQueueItemRow
 

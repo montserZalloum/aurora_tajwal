@@ -199,18 +199,17 @@ export class PgQueueService implements QueueService {
       await assertQueueItemPeriodOpen(tx, before)
 
       // NEVER moves due_at (PD-155: a deferral is the human saying "not yet", never a way to
-      // push the SLA out) and, just as deliberately, never checks `reason_code.requires_note`
-      // — deferQueueItemSchema carries no note field and 0302 has no column for one, so any
-      // such enforcement here would refuse every request the schema itself accepts.
+      // push the SLA out). The optional note is retained separately from a later resolution.
       //
       // `aged_since` IS LEFT UNCHANGED. No PD rules on this (0302's own comments contradict
       // each other about it — see queue-sla-escalation.spec.ts's file header) and the
       // simplest thing is to do nothing to a column nothing here is asked to move.
       await tx.query(
         `UPDATE review_queue_item
-            SET status = 'deferred', deferred_until = $2::timestamptz, defer_reason_code_id = $3
+            SET status = 'deferred', deferred_until = $2::timestamptz,
+                defer_reason_code_id = $3, defer_note = $4
           WHERE id = $1`,
-        [id, input.until, input.reason_code_id],
+        [id, input.until, input.reason_code_id, input.note?.trim() || null],
       )
       return requireQueueItemRow(await readQueueItemDetailRow(tx, id), id)
     })
@@ -259,6 +258,15 @@ export class PgQueueService implements QueueService {
       // whoever clicked last — never raised by Postgres, so it can only be caught here.
       assertQueueItemStatusAdmits('resolve', before)
       await assertQueueItemPeriodOpen(tx, before)
+      const resolutionNote = input.note?.trim() || null
+      if (input.resolution_kind === 'discarded' && (resolutionNote === null || resolutionNote.length < 3)) {
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.ValidationFailed,
+          status: 422,
+          messageAr: 'اكتب سبباً للتجاهل لا يقل عن ثلاثة أحرف',
+          messageEn: 'discarding a review item requires a reason of at least three characters',
+        })
+      }
       const protectedDate = stringField(before.subject_ref, 'entry_date') ?? stringField(before.evidence, 'entry_date')
       if (before.department_id && protectedDate) await assertAttendanceDayNotClientFinal(tx, {
         legalEntityId: before.legal_entity_id,
@@ -404,7 +412,7 @@ export class PgQueueService implements QueueService {
           id,
           input.resolution_kind,
           resolutionRef ? JSON.stringify(resolutionRef) : null,
-          input.note ?? null,
+          resolutionNote,
           ctx.actorId,
           input.reason_code_id ?? null,
         ],
@@ -957,7 +965,7 @@ async function performQueueAction(
       action: 'update',
       before,
       after,
-      reason: ctx.reason ?? null,
+      reason: after.resolution_note ?? after.defer_note ?? ctx.reason ?? null,
       reasonCodeId: null,
       ip: ctx.ip ?? null,
       station: ctx.station ?? null,

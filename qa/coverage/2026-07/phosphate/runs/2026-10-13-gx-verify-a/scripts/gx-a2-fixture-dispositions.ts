@@ -149,7 +149,10 @@ try {
       }
       // Discarded has no resolution-ref field in the product contract; the exact fixture
       // reason is recorded above as orchestration provenance, not as persisted source evidence.
-      const response = await t7.resolveItem(page, { resolution: 'discarded' }, { config })
+      const response = await t7.resolveItem(page, {
+        resolution: 'discarded',
+        reason: 'تصرّف اختباري gx-a2: لا يوجد مقابل في المصدر المورَّد؛ بانتظار قرار المالك/المصدر',
+      }, { config })
       Object.assign(outcome, { status: response.status >= 200 && response.status < 300 ? 'PASS' : 'NON_PASS', httpStatus: response.status, durationMs: Math.round(performance.now() - started) })
       if (response.status < 200 || response.status >= 300) Object.assign(outcome, { class: 'product', kindOfFailure: 'RESOLUTION_HTTP_NON_2XX' })
     } catch (error) {
