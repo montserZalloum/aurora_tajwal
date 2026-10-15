@@ -133,6 +133,66 @@ describe('G-29 QA persona seed uses production authorization', () => {
     expect((await ownerPool().query('SELECT count(*)::int AS n FROM role_permission')).rows).toEqual(permissions.rows)
   })
 
+  it('QA seeding ensures product reason vocabularies and is idempotent on rerun', async () => {
+    await catalog()
+    const org = await seedOrgFixture({ n: 91 })
+    const { rows: databaseRows } = await ownerPool().query<{ name: string }>('SELECT current_database() AS name')
+    const priorExpectedDb = process.env.QA_EXPECTED_DB
+    const priorPassword = process.env.QA_SEED_PASSWORD
+    process.env.QA_EXPECTED_DB = databaseRows[0]!.name
+    process.env.QA_SEED_PASSWORD = 'qa-reason-vocabulary-spec-password'
+    const manifest = { ...qaOrg(org), prefix: 'QA-GF-MISC-REASON-CODES' }
+    const readVocabulary = async () => {
+      const { rows } = await ownerPool().query<{ domain: string; name_ar: string }>(
+        `SELECT domain, name_ar FROM reason_code
+          WHERE legal_entity_id = default_legal_entity_id()
+            AND ((domain = 'identity_merge' AND name_ar = 'ملفان لشخص واحد — نفس الرقم الوطني')
+              OR (domain = 'payroll' AND name_ar = 'إعادة فتح شهر مقفل')
+              OR (domain = 'workflow' AND name_ar = 'الساعات لا تطابق كشف الموقع')
+              OR (domain = 'close' AND name_ar = 'إعادة فتح شهر مقفل'))
+          ORDER BY domain, name_ar`,
+      )
+      return rows
+    }
+    const readOtherProductVocabularies = async () => {
+      const { rows: base } = await ownerPool().query<{ id: string; name_ar: string }>(
+        `SELECT id, name_ar FROM reason_code
+          WHERE legal_entity_id = default_legal_entity_id() AND domain = 'attendance_correction'
+          ORDER BY id`,
+      )
+      const { rows: reserved } = await ownerPool().query<{ system_key: string }>(
+        `SELECT system_key FROM reason_code
+          WHERE legal_entity_id = default_legal_entity_id() AND system_key LIKE 'migration.%'
+          ORDER BY system_key`,
+      )
+      return { base, reserved }
+    }
+    try {
+      const first = await seedQaUsers(manifest)
+      const afterFirst = await readVocabulary()
+      const otherAfterFirst = await readOtherProductVocabularies()
+      const second = await seedQaUsers(manifest)
+      const afterSecond = await readVocabulary()
+      const otherAfterSecond = await readOtherProductVocabularies()
+      expect(afterFirst).toEqual([
+        { domain: 'close', name_ar: 'إعادة فتح شهر مقفل' },
+        { domain: 'identity_merge', name_ar: 'ملفان لشخص واحد — نفس الرقم الوطني' },
+        { domain: 'payroll', name_ar: 'إعادة فتح شهر مقفل' },
+        { domain: 'workflow', name_ar: 'الساعات لا تطابق كشف الموقع' },
+      ])
+      expect(otherAfterFirst.base.length).toBeGreaterThan(0)
+      expect(otherAfterFirst.reserved).toContainEqual({ system_key: 'migration.opening_post' })
+      expect(second).toEqual(first)
+      expect(afterSecond).toEqual(afterFirst)
+      expect(otherAfterSecond).toEqual(otherAfterFirst)
+    } finally {
+      if (priorExpectedDb === undefined) delete process.env.QA_EXPECTED_DB
+      else process.env.QA_EXPECTED_DB = priorExpectedDb
+      if (priorPassword === undefined) delete process.env.QA_SEED_PASSWORD
+      else process.env.QA_SEED_PASSWORD = priorPassword
+    }
+  })
+
   it('keeps the composite department-only by default and explicitly opts into entity scope for dual-access QA', async () => {
     await catalog()
     const org = await seedOrgFixture({ n: 1 })

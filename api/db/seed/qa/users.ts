@@ -3,6 +3,7 @@ import type pg from 'pg'
 import { appPool } from '../../../src/platform/db/pool.js'
 import { ROLE_REALM, type RoleCode } from '../../../test/authz/matrix.js'
 import { seedId } from '../ids.js'
+import { ensureQaReasonCodeVocabularies } from './reason-codes.js'
 
 export interface QaOrgScope {
   legalEntityId: string
@@ -59,7 +60,7 @@ async function withdrawOptionalDepartmentHead(tx: pg.PoolClient, login: string):
   await tx.query('UPDATE data_scope SET withdrawn_at=now() WHERE user_account_id=$1 AND withdrawn_at IS NULL', [id])
 }
 
-/** Account-only QA layer. Call AFTER creating the coverage run's organization, never seedAll. */
+/** QA persona and reason-catalog layer. Call AFTER creating the coverage run's organization, never seedAll. */
 export async function seedQaUsers(org: QaOrgScope): Promise<Record<string, string>> {
   const compositePersonas = new Set(org.compositePersonas ?? [])
   if (org.compositeEntityScope && !compositePersonas.has('hr_site_supervisor')) {
@@ -87,6 +88,10 @@ export async function seedQaUsers(org: QaOrgScope): Promise<Record<string, strin
       [org.departmentId, org.siteId, org.clientId, org.legalEntityId],
     )
     if (!hierarchy[0]) throw new Error('QA organization IDs must name one existing legal entity/client/site/department hierarchy')
+
+    // QA snapshot clones may predate later phase catalogs. Reuse the idempotent product
+    // loaders so seeded screens have the same closed reason vocabularies as a full seed.
+    await ensureQaReasonCodeVocabularies()
 
     // HR and payroll are central-office, entity-wide personas. P-2 scopes its runs
     // by legal entity, and T-2 reads do not enforce a department restriction beside
