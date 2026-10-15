@@ -651,7 +651,14 @@ function buildEvaluatorInput(
   // P5-FIX-08 (a): a rule with `enabled: false` is NO rule — the resolver merges the
   // template's defaults, so a disabled multiplier still carries `1.5000`; the evaluator
   // must see null so PD-407's fold prices the worked hours as basic.
-  const restMultiplier = enabledParameter(input.resolved.rest_day_multiplier?.parameters, 'multiplier')
+  const restDayParameters = input.resolved.rest_day_multiplier?.parameters
+  const restDayVariant = restDayParameters?.['variant']
+  const restMultiplier = restDayVariant === 'flat_per_hour'
+    ? undefined
+    : enabledParameter(restDayParameters, 'multiplier')
+  const restFlatHourly = restDayVariant === 'flat_per_hour'
+    ? enabledParameter(restDayParameters, 'flat_hourly')
+    : undefined
   const phMultiplier = enabledParameter(input.resolved.ph_multiplier?.parameters, 'multiplier')
   return {
     employmentContractId: input.contract.id,
@@ -682,6 +689,7 @@ function buildEvaluatorInput(
     ruleSetVersion: input.ruleSetVersion,
     otRuleParameters: input.resolved.ot_rule?.parameters ?? null,
     restDayMultiplier: typeof restMultiplier === 'string' ? restMultiplier : null,
+    restDayFlatHourly: typeof restFlatHourly === 'string' ? restFlatHourly : null,
     phMultiplier: typeof phMultiplier === 'string' ? phMultiplier : null,
     // PD-562 (RE-010) — passthrough only; absent for the common single-window case.
     premiumWindows: input.premiumWindows,

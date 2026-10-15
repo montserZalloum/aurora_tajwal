@@ -139,6 +139,23 @@ describe('P5-FIX-05 (a) · unit_rate is the PER-HOUR rate on every hour-class li
     expect(truncate(new Dec(basicLine(lines).exactAmount), 4).toString(), '240 h × 500/324').toBe('370.3703')
   })
 
+  it('prices daily-wage rest work at an exact flat 1.0000 JOD/h when that mode is selected', async () => {
+    const { lines } = await createPayrollEvaluator().evaluate(
+      input({
+        parameters: { rate_source: 'personal_flat_day', day_divisor: 8 },
+        payRate: '14.0000',
+        restDaySeconds: hours(3),
+        actualSeconds: hours(3),
+        restDayMultiplier: null,
+        restDayFlatHourly: '1.0000',
+      }),
+      CTX,
+    )
+    const rest = lines.find((line) => line.lineType === 'rest_day_work')
+    expect(rest?.unitRate).toBe('1.00000000000000000000')
+    expect(rest?.amount, '3 hours × exactly 1 JOD/hour').toBe('3.0000')
+  })
+
   it('flat_cycle 40 ÷ 12: 3.333333… per hour', () => {
     const lines = createPayModelPricer('flat_cycle').price(
       input({

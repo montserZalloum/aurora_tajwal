@@ -190,15 +190,18 @@ export function buildPremiumLines(input: PayModelEvaluationInput): EvaluatedLine
     )
   }
 
-  if (input.restDaySeconds > 0 && input.restDayMultiplier != null) {
+  if (input.restDaySeconds > 0 && (input.restDayMultiplier != null || input.restDayFlatHourly != null)) {
     const hours = new Dec(input.restDaySeconds).div(3600)
+    const flatHourly = input.restDayFlatHourly
     lines.push(
       line({
         lineType: 'rest_day_work',
         hourClass: 'rest_day',
         quantitySeconds: input.restDaySeconds,
-        unitRate: scale20(basicHourly),
-        exactAmount: hours.mul(basicHourly).mul(new Dec(input.restDayMultiplier)).toString(),
+        unitRate: flatHourly == null ? scale20(basicHourly) : scale20(new Dec(flatHourly)),
+        exactAmount: flatHourly == null
+          ? hours.mul(basicHourly).mul(new Dec(input.restDayMultiplier!)).toString()
+          : hours.mul(new Dec(flatHourly)).toString(),
         ruleId: input.ruleId,
       }),
     )

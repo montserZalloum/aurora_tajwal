@@ -181,7 +181,7 @@ export const TEMPLATE_CURRENT_VERSION: Record<RuleKind, number> = {
   pay_model: 1,
   rest_proration: 2,
   ph_multiplier: 1,
-  rest_day_multiplier: 1,
+  rest_day_multiplier: 2,
   holiday_allowance: 2,
   ot_rule: 2,
   ot_authorization: 1,

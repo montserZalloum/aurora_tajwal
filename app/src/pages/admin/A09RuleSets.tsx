@@ -371,6 +371,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const dryRun = useDryRun(effectiveId)
   const dryRunBusy = dryRun.isPending || (jobForCurrentSet && !dryRunJobQuery.isError && currentJob?.status !== 'complete' && currentJob?.status !== 'failed')
   const [dryRunPeriod, setDryRunPeriod] = useState(currentPeriod)
+  const [dryRunEffectiveFrom, setDryRunEffectiveFrom] = useState(() => businessToday())
 
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [reason, setReason] = useState('')
@@ -483,14 +484,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   function openActivate() {
     setReason('')
-    setEffectiveFrom(businessToday())
+    setEffectiveFrom(dryRunEffectiveFrom)
     setConfirmOpen(true)
   }
 
   function runDryRun() {
     if (!effectiveId || dryRunBusy) return
     const ruleSetId = effectiveId
-    dryRun.mutate({ period: dryRunPeriod }, { onSuccess: (accepted) => {
+    dryRun.mutate({ period: dryRunPeriod, effective_from: dryRunEffectiveFrom }, { onSuccess: (accepted) => {
       setDryRunJob({ ruleSetId, jobId: accepted.job_id })
       setTab('dryrun')
     } })
@@ -715,7 +716,24 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="flex items-center gap-2">
                 {canRunDryRun && (
                   <span className="flex items-center gap-1.5">
-                    <MonthPicker data-testid={TESTIDS.a9.dryRunPeriod} value={dryRunPeriod} onChange={setDryRunPeriod} disabled={dryRunBusy} />
+                    <MonthPicker
+                      data-testid={TESTIDS.a9.dryRunPeriod}
+                      value={dryRunPeriod}
+                      onChange={(period) => {
+                        setDryRunPeriod(period)
+                        setDryRunEffectiveFrom(`${period}-01`)
+                      }}
+                      disabled={dryRunBusy}
+                    />
+                    <Field label="تاريخ السريان للمعاينة">
+                      <Input
+                        data-testid={TESTIDS.a9.dryRunEffectiveFrom}
+                        type="date"
+                        value={dryRunEffectiveFrom}
+                        onChange={(event) => setDryRunEffectiveFrom(event.target.value)}
+                        disabled={dryRunBusy}
+                      />
+                    </Field>
                     <Button
                       data-testid={TESTIDS.a9.dryRun}
                       variant="secondary"

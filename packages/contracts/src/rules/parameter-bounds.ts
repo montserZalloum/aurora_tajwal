@@ -44,6 +44,7 @@ export const MONEY_PARAMETER_BOUNDS: Partial<Record<RuleKind, Record<string, Mon
     // day; ≤0 zeroes or inverts pay (R2-005's live repro). No cited multiplier in the
     // PRD/spec/corpus exceeds 3×; 10× is a generous ceiling, not a policy number.
     multiplier: { min: 0, exclusiveMin: true, max: 10, reasonEn: 'a rest-day multiplier must be a positive number, no more than 10×' },
+    flat_hourly: { min: 0, max: 100000, reasonEn: 'a flat hourly rate cannot be negative' },
   },
   ph_multiplier: {
     multiplier: { min: 0, exclusiveMin: true, max: 10, reasonEn: 'a public-holiday multiplier must be a positive number, no more than 10×' },

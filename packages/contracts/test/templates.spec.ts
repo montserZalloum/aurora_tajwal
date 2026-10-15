@@ -17,6 +17,7 @@ import { fingerprintExemptPolicyParameters } from '../src/rules/templates/finger
 import { incomeTaxParameters } from '../src/rules/templates/income_tax.js'
 import { eosParameters } from '../src/rules/templates/eos.js'
 import { otRuleParameters } from '../src/rules/templates/ot_rule.js'
+import { restDayMultiplierParameters } from '../src/rules/templates/rest_day_multiplier.js'
 import {
   QUEUE_KINDS_BLOCKING_CLOSE,
   queueSlaParameters,
@@ -112,6 +113,16 @@ describe('phase 5 · pay_model codes (PD-359)', () => {
 })
 
 describe('phase 5 · v2 schemas ship the spec §3 defaults', () => {
+  it('rest_day_multiplier v2 selects multiplier by default and keeps the flat JOD/hour option', () => {
+    expect(TEMPLATE_CURRENT_VERSION.rest_day_multiplier).toBe(2)
+    expect(restDayMultiplierParameters.parse({})).toEqual({
+      enabled: true,
+      variant: 'multiplier',
+      multiplier: '1.5000',
+      flat_hourly: '1.0000',
+    })
+  })
+
   it('rest_proration', () => {
     expect(restProrationParameters.parse({})).toEqual({
       enabled: true,
@@ -250,6 +261,15 @@ describe('phase 5 · v2 schemas ship the spec §3 defaults', () => {
 })
 
 describe('phase 5 · v1 parameters parse under the v2 schema (PD-358)', () => {
+  it('rest_day_multiplier v1 values still select the original multiplier behavior', () => {
+    expect(restDayMultiplierParameters.parse({ enabled: true, multiplier: '1.5000' })).toEqual({
+      enabled: true,
+      variant: 'multiplier',
+      multiplier: '1.5000',
+      flat_hourly: '1.0000',
+    })
+  })
+
   const v1Cases: Array<[string, { schema: { parse: (v: unknown) => unknown }; v1: Record<string, unknown>; newKey: string }]> = [
     ['rest_proration', { schema: restProrationParameters, v1: { enabled: true, min_qualifying_days: 0, weighting: 'weekly' }, newKey: 'nominal_day_hours' }],
     ['holiday_allowance', { schema: holidayAllowanceParameters, v1: { enabled: true, bonus_multiplier: '1.0000', source: 'roster_hours_of_day' }, newKey: 'denial_cutoff' }],

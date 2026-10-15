@@ -16,6 +16,7 @@ export type DryRunJobData = {
   job_id: string
   rule_set_id: string
   period: string
+  effective_from?: string
   requested_by: string
   version_hash: string
 }
@@ -59,7 +60,12 @@ function progress(data: DryRunJobData, status: JobRow['status'], reportId?: stri
 }
 
 /** A POST only persists intent and sends a queue message. It never invokes the evaluator. */
-export async function enqueueDryRunJob(ruleSetId: string, period: string, requestedBy: string): Promise<{ job_id: string; status: 'queued' }> {
+export async function enqueueDryRunJob(
+  ruleSetId: string,
+  period: string,
+  requestedBy: string,
+  effectiveFrom?: string,
+): Promise<{ job_id: string; status: 'queued' }> {
   const { rows } = await appPool().query<{ version_hash: string | null }>(
     'SELECT version_hash FROM rule_set WHERE id = $1', [ruleSetId],
   )
@@ -67,11 +73,12 @@ export async function enqueueDryRunJob(ruleSetId: string, period: string, reques
   const versionHash = rows[0].version_hash ?? await createRuleSetService().versionHash(ruleSetId)
   const data: DryRunJobData = {
     job_id: ulid(), rule_set_id: ruleSetId, period, requested_by: requestedBy, version_hash: versionHash,
+    ...(effectiveFrom ? { effective_from: effectiveFrom } : {}),
   }
   await appPool().query(
-    `INSERT INTO dry_run_job (id, rule_set_id, period, requested_by, version_hash)
-     VALUES ($1, $2, $3, $4, $5)`,
-    [data.job_id, ruleSetId, period, requestedBy, versionHash],
+    `INSERT INTO dry_run_job (id, rule_set_id, period, effective_from, requested_by, version_hash)
+     VALUES ($1, $2, $3, $4::date, $5, $6)`,
+    [data.job_id, ruleSetId, period, effectiveFrom ?? null, requestedBy, versionHash],
   )
   try {
     const sent = await (await queue()).send(DRY_RUN_QUEUE, data)
@@ -113,7 +120,11 @@ export async function handleDryRunJob(data: DryRunJobData): Promise<void> {
   progress(data, 'running')
   try {
     const runner = createPgDryRunner({ evaluator: createMonthlyEvaluator(), cohorts: createContractCohortSource() })
-    const report = await runner.run(data.rule_set_id, data.period, data.requested_by, data.job_id, data.version_hash)
+    const report = await runner.run(data.rule_set_id, data.period, data.requested_by, {
+      effectiveFrom: data.effective_from,
+      reportId: data.job_id,
+      expectedHash: data.version_hash,
+    })
     await appPool().query(
       `UPDATE dry_run_job SET status = 'complete', report_id = $2, updated_at = now() WHERE id = $1`,
       [data.job_id, report.id],

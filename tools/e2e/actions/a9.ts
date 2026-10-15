@@ -35,11 +35,12 @@ export async function runCompleteness(page: ActionPage, input: { ruleSetId: stri
   })
 }
 
-export async function dryRun(page: ActionPage, input: { ruleSet: string; ruleSetId?: string; period: string }, opts: ActionOptions = {}) {
+export async function dryRun(page: ActionPage, input: { ruleSet: string; ruleSetId?: string; period: string; effectiveFrom?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-9', 'dryRun', opts, async () => {
     const row = await ruleSetRow(page, input.ruleSetId ?? input.ruleSet)
     await row.click()
     await chooseMonth(page.getByTestId('a9-dry-run-period'), input.period)
+    await page.getByTestId('a9-dry-run-effective-from').fill(input.effectiveFrom ?? `${input.period}-01`)
     return clickAndWaitForApi(page.getByTestId('a9-dry-run'), { page, method: 'POST', urlPattern: /\/api\/rule-sets\/[^/]+\/dry-run$/ })
   })
 }

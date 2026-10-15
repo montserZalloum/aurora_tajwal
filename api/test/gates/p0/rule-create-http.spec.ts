@@ -30,10 +30,37 @@ const RULE_EXISTING = fixtureId('RULEEXIST', 1)
 describe('POST /rule-sets/{id}/rules over HTTP — RE-001', () => {
   let app!: TestApp
   let templateId!: string
+  let classificationTemplateId!: string
 
   beforeEach(async () => {
     const templates = await seedTemplates()
     templateId = templates.get('ph_multiplier')!.id
+    // `seedTemplates()` intentionally provides a minimal v1 fixture for most P0
+    // cases. This save-path case needs the current weekday array field, so give it a
+    // dedicated schema instead of pretending the frozen v1 template declared it.
+    classificationTemplateId = fixtureId('TPLCLASSARRAY', 1)
+    await ownerPool().query(
+      `INSERT INTO rule_template
+         (id, kind, code, name_ar, template_version, parameter_schema, implementation_key)
+       VALUES ($1, 'classification_source', 'array-roundtrip', 'مصدر التصنيف', 1, $2::jsonb, 'NotImplementedTemplate')
+       ON CONFLICT (id) DO NOTHING`,
+      [
+        classificationTemplateId,
+        JSON.stringify({
+          type: 'object',
+          required: ['enabled', 'weekday_as_holiday'],
+          properties: {
+            enabled: { type: 'boolean', default: true },
+            weekday_as_holiday: {
+              type: 'array',
+              default: [],
+              items: { type: 'integer', minimum: 1, maximum: 7 },
+            },
+          },
+          additionalProperties: false,
+        }),
+      ],
+    )
     await seedDraftRuleSet({
       id: SET_DRAFT,
       name: 'RE-001 draft',
@@ -84,6 +111,36 @@ describe('POST /rule-sets/{id}/rules over HTTP — RE-001', () => {
     expect(body.ruleSetId).toBe(SET_DRAFT)
     expect(body.scopeLevel).toBe(SCOPE_LEVELS.site)
     expect(body.templateId).toBe(templateId)
+  })
+
+  it('saves and reloads weekday_as_holiday as a JSON number array over the HTTP rule path', async () => {
+    const { agent } = await app.asStaff()
+    const refusedString = await agent.post(`/api/rule-sets/${SET_DRAFT}/rules`).send({
+      kind: 'classification_source',
+      targeting: target('site', 'eq', 'SITE-JPMC'),
+      priority: 5,
+      scope_level: SCOPE_LEVELS.site,
+      template_id: classificationTemplateId,
+      parameters: { enabled: true, weekday_as_holiday: '[1,5]' },
+    })
+    expect(refusedString.status).toBe(422)
+
+    const response = await agent.post(`/api/rule-sets/${SET_DRAFT}/rules`).send({
+      kind: 'classification_source',
+      targeting: target('site', 'eq', 'SITE-JPMC'),
+      priority: 5,
+      scope_level: SCOPE_LEVELS.site,
+      template_id: classificationTemplateId,
+      parameters: { enabled: true, weekday_as_holiday: [1, 5] },
+    })
+
+    expect(response.status, response.text).toBeLessThan(300)
+    const savedSet = await agent.get(`/api/rule-sets/${SET_DRAFT}`)
+    expect(savedSet.status, savedSet.text).toBe(200)
+    const savedRule = (savedSet.body as { rules: Array<{ kind: string; parameters: Record<string, unknown> }> }).rules
+      .find((row) => row.kind === 'classification_source')
+    expect(savedRule?.parameters.weekday_as_holiday).toEqual([1, 5])
+    expect((savedRule?.parameters.weekday_as_holiday as unknown[]).every((day) => typeof day === 'number')).toBe(true)
   })
 
   it('creates a new row when the body carries no id', async () => {

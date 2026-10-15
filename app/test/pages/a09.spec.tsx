@@ -1368,6 +1368,7 @@ describe('the dry-run control', () => {
     // A period the fixed clock's default month is not, so the request is checked
     // against a value the control had to be TOLD, not one it happened to open on.
     fireEvent.change(monthSelect(), { target: { value: '2026-05' } })
+    expect(screen.getByTestId('a9-dry-run-effective-from')).toHaveProperty('value', '2026-05-01')
     fireEvent.click(run)
 
     const [post] = await waitFor(() => {
@@ -1376,7 +1377,7 @@ describe('the dry-run control', () => {
       return posts
     })
     expect(post?.url).toBe(`/api/rule-sets/${V2}/dry-run`)
-    expect(JSON.parse(String(post?.init.body ?? '{}'))).toEqual({ period: '2026-05' })
+    expect(JSON.parse(String(post?.init.body ?? '{}'))).toEqual({ period: '2026-05', effective_from: '2026-05-01' })
 
     await waitFor(() => expect(screen.getByTestId(TESTIDS.a9.dryRunProgress).textContent).toMatch(/انتظار|تشغيل/))
 

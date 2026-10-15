@@ -177,6 +177,8 @@ export type TemplateRow = {
 /** A `dry_run_report` row's per-subject line — money fields are strings (INV-5). */
 export type DryRunRow = {
   subject: Partial<TargetingSubject>
+  employment_contract_id?: string
+  person_name_ar?: string | null
   before: string
   after: string
   delta: string
@@ -502,13 +504,13 @@ export function useSaveRule(): UseMutationResult<
 /** `POST /rule-sets/{id}/dry-run` accepts a job; the report is read on completion. */
 export function useDryRun(
   ruleSetId: string | undefined,
-): UseMutationResult<DryRunStartResponse, ApiError, { period: string }> {
+): UseMutationResult<DryRunStartResponse, ApiError, { period: string; effective_from?: string }> {
   const { client } = useAmbientClient()
   return useMutation(
     {
-      mutationFn: async ({ period }: { period: string }) =>
+      mutationFn: async (input: { period: string; effective_from?: string }) =>
         dryRunStartResponseSchema.parse(
-          await api.post<unknown>(`/rule-sets/${ruleSetId}/dry-run`, dryRunStartInputSchema.parse({ period })),
+          await api.post<unknown>(`/rule-sets/${ruleSetId}/dry-run`, dryRunStartInputSchema.parse(input)),
         ),
     },
     client,

@@ -324,7 +324,7 @@ if (only && approvalRoutingTokens.has(only)) {
 const needsLegacyFixture = !only || ![
   'a1', 'a1-code-refactor', 'a1-successor', 'a2', 'a2-site-name-scope', 'a3-work-package', 'a4', 'a4-grade-picker', 'a5',
   'a6', 'a6-reserved-reason', 'a6-negative-category', 'a7', 'a7-kind-inspection', 'a7-create', 'a7-create-scheduled-type',
-  'a8', 'a9', 'a9-fork', 'a9-activation-preview', 'a10-code-refactor', 'a10-targeting-conjunction', 'a10-array-parameters', 'a10-scalar-array-refusal',
+  'a8', 'a9', 'a9-fork', 'a9-activation-preview', 'a10-code-refactor', 'a10-targeting-conjunction', 'a10-array-parameters', 'a10-scalar-array-roundtrip',
   'a11', 'a12', 'a13', 'a13-deactivate-user', 'a15', 'a16', 'a17-department-period', 'a18-invite', 'a18-offboard-client-representative', 'a18-offboard-same-day', 'a21',
   'b1-e12-jul29', 'b2-template-default', 'b2-e20-unpaired', 'b3', 'b4', 'b5-c16-p7',
   'e1', 'e2-hire-date', 'e2-hire-date-read', 'e3-primary', 'e3-device-work-code', 'e3-work-package', 'e3-site-picker', 'e3-contract-form', 'e3-first-day-package',
@@ -1862,60 +1862,53 @@ const cases: Record<string, () => Promise<void>> = {
     if (!createdSite || !createdAttendance || createReadback.scopeLevel !== 3) throw new Error(`A-10 conjunction create readback failed: ${createReadbackRaw}`)
     writeFileSync(path.join(config.runDir, 'data/action-smoke-a10-targeting-conjunction.json'), `${JSON.stringify({ actor: 'U-104', action: 'a10.createRule/editRule targeting conjunction', profileName, profileId: profile.profileId, ruleSetId: profile.ruleSetId, placeholderPreserved: true, site: site.name, appendedTarget: appendedTarget, createdRule: createReadback }, null, 2)}\n`, { mode: 0o600 })
   },
-  'a10-scalar-array-refusal': async () => {
+  'a10-scalar-array-roundtrip': async () => {
     const ruleSetPath = path.join(config.runDir, 'data/billing-rule-set.json')
-    if (!existsSync(ruleSetPath)) throw new HarnessError('CONFIGURATION', 'A-10 scalar-array refusal smoke requires the A-9 fork smoke output.')
+    if (!existsSync(ruleSetPath)) throw new HarnessError('CONFIGURATION', 'A-10 scalar-array roundtrip smoke requires the A-9 fork smoke output.')
     const fork = JSON.parse(readFileSync(ruleSetPath, 'utf8')) as { id?: string; ruleSetId?: string }
     const ruleSetId = String(fork.id ?? fork.ruleSetId ?? '')
-    if (!ruleSetId) throw new HarnessError('CONFIGURATION', 'A-10 scalar-array refusal smoke could not identify its draft rule set.')
+    if (!ruleSetId) throw new HarnessError('CONFIGURATION', 'A-10 scalar-array roundtrip smoke could not identify its draft rule set.')
     const site = JSON.parse(readonlyQuery(
       `SELECT json_build_object('id',id,'name',name_ar)::text FROM site WHERE name_ar='تضامن' ORDER BY id LIMIT 1`,
       { name: 'tadamon-a10-array-site-fixture', config },
     ).result.trim()) as { id: string; name: string }
-    if (!site.id) throw new HarnessError('CONFIGURATION', 'A-10 scalar-array refusal smoke needs the Tadamon site fixture.')
-    const notes = 'Tadamon A-10 primitive-array refusal smoke'
+    if (!site.id) throw new HarnessError('CONFIGURATION', 'A-10 scalar-array roundtrip smoke needs the Tadamon site fixture.')
+    const notes = 'Tadamon A-10 weekday scalar-array roundtrip smoke'
     const priorCount = Number(readonlyQuery(
       `SELECT count(*) FROM rule WHERE rule_set_id='${ruleSetId}' AND kind='classification_source' AND notes='${notes}' AND archived_at IS NULL`,
-      { name: 'tadamon-a10-array-refusal-precheck', config },
+      { name: 'tadamon-a10-array-roundtrip-precheck', config },
     ).result.trim())
-    if (priorCount) throw new HarnessError('CONFIGURATION', 'The A-10 scalar-array refusal smoke found a persisted rule from a prior attempt.')
-    let refusal: ProductError | undefined
-    try {
-      await a10.createRule(page, {
-        kind: 'classification_source',
-        template: 'default · v3',
-        ruleSetId,
-        priority: 30,
-        targeting: { attribute: 'site', operator: 'eq', value: site.id },
-        parameters: {
-          enabled: true,
-          source: 'roster_comparison',
-          standard_day_hours: '10',
-          calendar_base: 'roster_comparison',
-          date_overrides: [],
-          partial_hour_unit: '0.1',
-          time_parsing: 'hh:mm',
-          weekday_as_holiday: [],
-        },
-        notes,
-      }, { config, evidence: 'shot', evidenceKey: 'tadamon-a10-weekday-array-refusal' })
-    } catch (error) {
-      if (!(error instanceof ProductError) || error.kind !== 'API_NON_2XX') throw error
-      refusal = error
+    if (priorCount) throw new HarnessError('CONFIGURATION', 'The A-10 scalar-array roundtrip smoke found a persisted rule from a prior attempt.')
+    const created = await a10.createRule(page, {
+      kind: 'classification_source',
+      template: 'default · v3',
+      ruleSetId,
+      priority: 30,
+      targeting: { attribute: 'site', operator: 'eq', value: site.id },
+      parameters: {
+        enabled: true,
+        source: 'roster_comparison',
+        standard_day_hours: '10',
+        calendar_base: 'roster_comparison',
+        date_overrides: [],
+        partial_hour_unit: '0.1',
+        time_parsing: 'hh:mm',
+        weekday_as_holiday: [5, 6],
+      },
+      notes,
+    }, { config, evidence: 'shot', evidenceKey: 'tadamon-a10-weekday-array-roundtrip' })
+    if (created.status < 200 || created.status >= 300) throw new Error(`A-10 scalar-array save returned HTTP ${created.status}`)
+    const readbackRaw = readonlyQuery(
+      `SELECT json_build_object('id',id,'parameters',parameters)::text FROM rule WHERE rule_set_id='${ruleSetId}' AND kind='classification_source' AND notes='${notes}' AND archived_at IS NULL`,
+      { name: 'tadamon-a10-array-roundtrip-readback', config },
+    ).result.trim()
+    const readback = JSON.parse(readbackRaw) as { id: string; parameters: Record<string, unknown> }
+    const weekdays = readback.parameters.weekday_as_holiday
+    if (!readback.id || !Array.isArray(weekdays) || JSON.stringify(weekdays) !== '[5,6]' || !weekdays.every(day => typeof day === 'number')) {
+      throw new Error(`A-10 weekday array did not round-trip as JSON numbers: ${readbackRaw}`)
     }
-    const payload = refusal?.payload as { details?: { fields?: Array<{ path?: string; code?: string; message_en?: string }> } } | undefined
-    const rejectedFields = (payload?.details?.fields ?? []).map((field) => ({ path: field.path, code: field.code, message_en: field.message_en }))
-    if (!refusal || refusal.status !== 422 || !rejectedFields.some((field) => field.path === 'parameters.weekday_as_holiday' && field.code === 'invalid_type')) {
-      throw new Error(`A-10 did not expose the scalar-array type refusal through the UI: ${JSON.stringify({ status: refusal?.status, rejectedFields })}`)
-    }
-    const formValue = await page.locator('[name="parameters.weekday_as_holiday"]').inputValue().catch(() => '')
-    const persisted = Number(readonlyQuery(
-      `SELECT count(*) FROM rule WHERE rule_set_id='${ruleSetId}' AND kind='classification_source' AND notes='${notes}' AND archived_at IS NULL`,
-      { name: 'tadamon-a10-array-refusal-readback', config },
-    ).result.trim())
-    if (formValue !== '[]' || persisted !== 0) throw new Error(`A-10 refusal evidence mismatch: ${JSON.stringify({ formValue, persisted })}`)
-    const evidence = { actor: 'U-104', action: 'a10.createRule expected refusal', ruleSetId, site, inputValue: formValue, status: refusal.status, rejectedFields, persistedRules: persisted, classification: 'product' }
-    writeFileSync(path.join(config.runDir, 'data/a10-weekday-scalar-array-ui-refusal.json'), `${JSON.stringify(evidence, null, 2)}\n`, { mode: 0o600 })
+    const evidence = { actor: 'U-104', action: 'a10.createRule', ruleSetId, site, ruleId: readback.id, weekday_as_holiday: weekdays }
+    writeFileSync(path.join(config.runDir, 'data/a10-weekday-scalar-array-roundtrip.json'), `${JSON.stringify(evidence, null, 2)}\n`, { mode: 0o600 })
   },
   a12: async () => {
     const admin = await createContext(browser, { config, userId: 'U-152' })

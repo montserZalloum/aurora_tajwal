@@ -282,11 +282,11 @@ export class RuleSetController {
   @HttpCode(202)
   async dryRun(
     @Param('id') ruleSetId: string,
-    @Body(zodBody(dryRunStartInputSchema)) body: { period: string },
+    @Body(zodBody(dryRunStartInputSchema)) body: { period: string; effective_from?: string },
     @Req() req: HttpRequest,
   ): Promise<{ job_id: string; status: 'queued' }> {
     const ctx = requestScope(req)
-    return enqueueDryRunJob(ruleSetId, body.period, ctx.principal.userAccountId)
+    return enqueueDryRunJob(ruleSetId, body.period, ctx.principal.userAccountId, body.effective_from)
   }
 
   /** Durable read covers a missed SSE message and never exposes another actor's job. */
