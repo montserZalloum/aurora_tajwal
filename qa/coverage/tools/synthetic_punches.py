@@ -115,10 +115,17 @@ def alias_badge(alias: str, config: dict[str, Any] | None = None) -> str:
     return f"{config.get('badge_prefix', 'AMCO-')}{alias}"
 
 
-def employee_clock_plan(employee: dict[str, Any], config: dict[str, Any]) -> dict[str, str]:
+def employee_clock_plan(
+    employee: dict[str, Any], config: dict[str, Any], day_record: dict[str, Any] | None = None
+) -> dict[str, str]:
     alias = employee["alias"]
     pattern = employee.get("pattern_code")
-    shift_code = (config.get("pattern_shift_codes", {}).get(pattern)
+    day_shift = None
+    if day_record:
+        day_shift = (config.get("shift_code_by_alias_date", {}).get(alias, {})
+                     .get(day_record.get("date")))
+    shift_code = (day_shift
+                  or config.get("pattern_shift_codes", {}).get(pattern)
                   or config.get("employee_shift_codes", {}).get(alias)
                   or config["default_shift_code"])
     definition = config.get("shift_definitions", {}).get(shift_code, {})
@@ -170,7 +177,7 @@ def punch_pair(
             raise ValueError(f"No contract shift start for {shift_code!r} ({employee['alias']}:{contract['contract_code']})")
         parse_hhmm(plan["start"])
     else:
-        plan = employee_clock_plan(employee, config)
+        plan = employee_clock_plan(employee, config, day_record)
     day = date.fromisoformat(day_record["date"])
     start_time = parse_hhmm(plan["start"])
     start = datetime.combine(day, start_time)
@@ -487,6 +494,23 @@ def self_test_file(path: Path, employees: list[dict[str, Any]], config: dict[str
                     "punch_span_hours": format(actual_hours.normalize(), "f"),
                     "reason": "punch span does not equal workbook hours",
                 })
+            plan = employee_clock_plan(employee, config, day_record)
+            actual_start = check_ins[0]["time"][:5] if len(check_ins[0]["time"]) == 8 else check_ins[0]["time"]
+            actual_shift_codes = [code for code, definition in config.get("shift_definitions", {}).items()
+                                  if definition.get("start") == actual_start]
+            actual_shift_code = actual_shift_codes[0] if len(actual_shift_codes) == 1 else (
+                plan["shift_code"] if plan["shift_code"] in actual_shift_codes else "ambiguous")
+            shift_code_mismatch = bool(config.get("shift_code_by_alias_date")) and plan["shift_code"] not in actual_shift_codes
+            if actual_start != plan["start"] or shift_code_mismatch:
+                span_mismatches.append({
+                    "alias": alias,
+                    "date": day_record["date"],
+                    "expected_shift_code": plan["shift_code"],
+                    "expected_start": plan["start"],
+                    "actual_shift_code": actual_shift_code,
+                    "actual_start": check_ins[0]["time"],
+                    "reason": "punch start or shift code differs from the date-specific roster plan",
+                })
     result = {
         "file": path.name,
         "employees_checked": len(employees),
@@ -656,6 +680,8 @@ def main() -> None:
             two_path.name: {"sheet": two_info["sheet"], "physical_rows": two_info["physical_rows"], "event_count": two_info["event_count"], "self_test": two_check},
         },
     }
+    if config.get("shift_code_by_alias_date"):
+        manifest["shift_code_by_alias_date"] = config["shift_code_by_alias_date"]
     if config.get("reference_contract_mode"):
         manifest.update({
             "source_contract_count": contract_count,

@@ -1,0 +1,302 @@
+{
+  "database": "tajwal_qa_maint05_202605_snap_computed_r2",
+  "payroll_run_id": "01M4ZD8TC1A5PYBNQEJZRPZ2VY",
+  "person_count": 42,
+  "verified": true,
+  "people": [
+    {
+      "alias": "N01",
+      "gross": "918.3534",
+      "deductions": "103.4176",
+      "net": "814.9358",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N02",
+      "gross": "588.1814",
+      "deductions": "80.0000",
+      "net": "508.1814",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N03",
+      "gross": "499.2219",
+      "deductions": "133.7500",
+      "net": "365.4719",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N04",
+      "gross": "640.6706",
+      "deductions": "80.0000",
+      "net": "560.6706",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N05",
+      "gross": "1126.1662",
+      "deductions": "371.3083",
+      "net": "754.8579",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N06",
+      "gross": "547.4173",
+      "deductions": "100.0000",
+      "net": "447.4173",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N07",
+      "gross": "611.9716",
+      "deductions": "130.0000",
+      "net": "481.9716",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N08",
+      "gross": "496.4625",
+      "deductions": "30.0000",
+      "net": "466.4625",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N09",
+      "gross": "669.9596",
+      "deductions": "130.0000",
+      "net": "539.9596",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N10",
+      "gross": "868.1832",
+      "deductions": "200.9091",
+      "net": "667.2741",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N11",
+      "gross": "1291.0886",
+      "deductions": "258.2755",
+      "net": "1032.8131",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N12",
+      "gross": "248.7168",
+      "deductions": "0.0000",
+      "net": "248.7168",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N13",
+      "gross": "936.7942",
+      "deductions": "203.4022",
+      "net": "733.3920",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N14",
+      "gross": "1452.4192",
+      "deductions": "209.4085",
+      "net": "1243.0107",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N15",
+      "gross": "1066.2297",
+      "deductions": "219.0614",
+      "net": "847.1683",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N16",
+      "gross": "765.7867",
+      "deductions": "245.7893",
+      "net": "519.9974",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N17",
+      "gross": "510.1189",
+      "deductions": "130.0000",
+      "net": "380.1189",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N18",
+      "gross": "799.8796",
+      "deductions": "47.4939",
+      "net": "752.3857",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N19",
+      "gross": "1047.4173",
+      "deductions": "109.8708",
+      "net": "937.5465",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N20",
+      "gross": "607.6131",
+      "deductions": "130.0000",
+      "net": "477.6131",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N21",
+      "gross": "434.0820",
+      "deductions": "180.0000",
+      "net": "254.0820",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N22",
+      "gross": "948.3366",
+      "deductions": "213.1668",
+      "net": "735.1698",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N23",
+      "gross": "934.4539",
+      "deductions": "204.2226",
+      "net": "730.2313",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N24",
+      "gross": "528.4579",
+      "deductions": "80.0000",
+      "net": "448.4579",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N25",
+      "gross": "705.4434",
+      "deductions": "130.0000",
+      "net": "575.4434",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N26",
+      "gross": "972.6125",
+      "deductions": "313.6306",
+      "net": "658.9819",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N27",
+      "gross": "984.1641",
+      "deductions": "156.7082",
+      "net": "827.4559",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N28",
+      "gross": "926.1854",
+      "deductions": "203.8092",
+      "net": "722.3762",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N29",
+      "gross": "2074.5160",
+      "deductions": "565.9032",
+      "net": "1508.6128",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N30",
+      "gross": "924.3951",
+      "deductions": "153.7197",
+      "net": "770.6754",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N31",
+      "gross": "1549.3832",
+      "deductions": "209.1049",
+      "net": "1340.2783",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N32",
+      "gross": "676.7134",
+      "deductions": "330.0000",
+      "net": "346.7134",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N33",
+      "gross": "573.9917",
+      "deductions": "110.0000",
+      "net": "463.9917",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N34",
+      "gross": "949.6975",
+      "deductions": "104.9848",
+      "net": "844.7127",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N35",
+      "gross": "915.0505",
+      "deductions": "553.2525",
+      "net": "361.7980",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N36",
+      "gross": "1086.4514",
+      "deductions": "414.8225",
+      "net": "671.6289",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N37",
+      "gross": "1114.1486",
+      "deductions": "65.2647",
+      "net": "1048.8839",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N38",
+      "gross": "647.6188",
+      "deductions": "112.9032",
+      "net": "534.7156",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N39",
+      "gross": "513.3063",
+      "deductions": "100.0000",
+      "net": "413.3063",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N40",
+      "gross": "605.9233",
+      "deductions": "80.0000",
+      "net": "525.9233",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N41",
+      "gross": "36.7127",
+      "deductions": "0.0000",
+      "net": "36.7127",
+      "residual": "0.0000"
+    },
+    {
+      "alias": "N42",
+      "gross": "871.8244",
+      "deductions": "201.0912",
+      "net": "670.7332",
+      "residual": "0.0000"
+    }
+  ]
+}

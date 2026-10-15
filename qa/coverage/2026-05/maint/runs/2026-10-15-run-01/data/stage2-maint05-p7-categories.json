@@ -1,0 +1,65 @@
+{
+  "database": "tajwal_qa_maint05_202605",
+  "actor": "U-152 / A-6 lookup administrator",
+  "route": "A-6 → فئات التسويات; existing shared a6.readLookup/createLookup actions",
+  "screenOffer": {
+    "fields": [
+      "الفئة",
+      "اتجاه السطر"
+    ],
+    "signs": {
+      "positive": "+1",
+      "negative": "-1"
+    },
+    "perClientScope": false
+  },
+  "before": [],
+  "created": [
+    {
+      "key": "salary_difference",
+      "nameAr": "فروقات راتب — MAINT05 May 2026",
+      "sign": 1,
+      "id": "01M4ZD23C9YZCZJZRX1PJDRA18",
+      "status": 201,
+      "actor": "U-152 / A-6 administrator"
+    },
+    {
+      "key": "manual_deduction",
+      "nameAr": "خصم يدوي — MAINT05 May 2026",
+      "sign": -1,
+      "id": "01M4ZD246J56GD4K7V56TSR13R",
+      "status": 201,
+      "actor": "U-152 / A-6 administrator"
+    }
+  ],
+  "categories": [
+    {
+      "key": "salary_difference",
+      "nameAr": "فروقات راتب — MAINT05 May 2026",
+      "sign": 1
+    },
+    {
+      "key": "manual_deduction",
+      "nameAr": "خصم يدوي — MAINT05 May 2026",
+      "sign": -1
+    }
+  ],
+  "readback": [
+    {
+      "id": "01M4ZD246J56GD4K7V56TSR13R",
+      "nameAr": "خصم يدوي — MAINT05 May 2026",
+      "sign": -1
+    },
+    {
+      "id": "01M4ZD23C9YZCZJZRX1PJDRA18",
+      "nameAr": "فروقات راتب — MAINT05 May 2026",
+      "sign": 1
+    }
+  ],
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-maint05/qa/coverage/2026-05/maint/runs/2026-10-15-run-01/sql/1792055247499-stage2-maint05-p7-category-before.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-maint05/qa/coverage/2026-05/maint/runs/2026-10-15-run-01/sql/1792055251266-stage2-maint05-p7-category-readback.txt"
+  ],
+  "valid": true,
+  "note": "A-6 offers only a category name and sign. The two labels distinguish positive workbook differences from negative manual deductions."
+}

@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3NTPQ9GYFMX7CKBF06VHS", "personId" : "01M4Z3HQ1QJB8HVV1J3J0TP1K3", "alias" : "طايل عواد سالم الدليمان الهقيش", "jobTitle" : "Helper", "attendanceType" : "شهري", "payRate" : "400.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

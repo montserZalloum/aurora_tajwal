@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3P597FXGFSP3FGW0BHC7D", "personId" : "01M4Z3K0C25PPX4K5AYH68MK4S", "alias" : "عمر مسلم حربي الهويمل", "jobTitle" : "Welder", "attendanceType" : "شهري", "payRate" : "600.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

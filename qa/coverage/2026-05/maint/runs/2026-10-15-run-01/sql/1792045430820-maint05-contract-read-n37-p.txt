@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3PDZ9SQ2781G6M6XCZR56", "personId" : "01M4Z3M0A663339GJ6EXRPH1KV", "alias" : "محمود اسحاق فرهود عيد", "jobTitle" : "Scaff.", "attendanceType" : "شهري", "payRate" : "650.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

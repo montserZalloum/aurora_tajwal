@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3NREV42P9T2X7X7FQ2EFB", "personId" : "01M4Z3HDXTGBY3PPVMMGFYWCMF", "alias" : "صبري باز حسيب السيد", "jobTitle" : "Technician", "attendanceType" : "شهري", "payRate" : "600.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

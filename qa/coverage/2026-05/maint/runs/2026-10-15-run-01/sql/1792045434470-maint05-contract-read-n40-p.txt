@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3PHGXYKVCF11K7GQ8BZ1T", "personId" : "01M4Z3ME2YAB698SGN3R7XPG9K", "alias" : "مؤيد لافي احمد ابوعبيد", "jobTitle" : "Helper", "attendanceType" : "شهري", "payRate" : "400.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

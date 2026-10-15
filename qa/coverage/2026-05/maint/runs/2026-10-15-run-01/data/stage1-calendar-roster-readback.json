@@ -1,0 +1,3192 @@
+{
+  "database": "tajwal_qa_maint05_202605",
+  "actorByAction": {
+    "shiftAndCycles": "U-140 / entity-scoped project manager",
+    "holidays": "QA-MAINT05-HR / scoped HR",
+    "assignments": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+  },
+  "scope": {
+    "legalEntityId": "00000000000000000000000000",
+    "siteId": "01M4Z3E4KYK27DHY98X1R2CY2H",
+    "siteName": "MHD صيانة — العطارات",
+    "departmentId": "01M4Z3E5KEMSQCFGQ36JEB1ESX",
+    "departmentName": "Maintenance",
+    "holidayCalendarScope": "legal_entity"
+  },
+  "shift": {
+    "id": "01M4Z4DC7SQ34B46QZC952NQNZ",
+    "name": "maint-day-8h",
+    "start": "08:00:00",
+    "end": "16:00:00",
+    "crosses": false,
+    "seconds": 28800,
+    "handover": null,
+    "site": "01M4Z3E4KYK27DHY98X1R2CY2H",
+    "hours": 8,
+    "breakMinutes": 0,
+    "convention": "CONVENTION CLOCKS-DAY; MP D/N roster not modelled."
+  },
+  "cyclesCreated": [
+    {
+      "code": "R-1",
+      "cycleCode": "MNT05-CYCLE-R-1",
+      "cycleDays": 7,
+      "anchorDate": "2026-05-01"
+    },
+    {
+      "code": "R-2",
+      "cycleCode": "MNT05-CYCLE-R-2",
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01"
+    },
+    {
+      "code": "R-3",
+      "cycleCode": "MNT05-CYCLE-R-3",
+      "cycleDays": 7,
+      "anchorDate": "2026-05-01"
+    },
+    {
+      "code": "R-4",
+      "cycleCode": "MNT05-CYCLE-R-4",
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01"
+    },
+    {
+      "code": "R-5",
+      "cycleCode": "MNT05-CYCLE-R-5",
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01"
+    },
+    {
+      "code": "R-6",
+      "cycleCode": "MNT05-CYCLE-R-6",
+      "cycleDays": 7,
+      "anchorDate": "2026-05-01"
+    },
+    {
+      "code": "R-7",
+      "cycleCode": "MNT05-CYCLE-R-7",
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01"
+    },
+    {
+      "code": "R-8",
+      "cycleCode": "MNT05-CYCLE-R-8",
+      "cycleDays": 7,
+      "anchorDate": "2026-05-01"
+    },
+    {
+      "code": "R-9",
+      "cycleCode": "MNT05-CYCLE-R-9",
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01"
+    },
+    {
+      "code": "R-10",
+      "cycleCode": "MNT05-CYCLE-R-10",
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01"
+    },
+    {
+      "code": "R-11",
+      "cycleCode": "MNT05-CYCLE-R-11",
+      "cycleDays": 7,
+      "anchorDate": "2026-05-01"
+    },
+    {
+      "code": "R-12",
+      "cycleCode": "MNT05-CYCLE-R-12",
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01"
+    },
+    {
+      "code": "R-13",
+      "cycleCode": "MNT05-CYCLE-R-13",
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01"
+    },
+    {
+      "code": "R-14",
+      "cycleCode": "MNT05-CYCLE-R-14",
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01"
+    },
+    {
+      "code": "R-15",
+      "cycleCode": "MNT05-CYCLE-R-15",
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01"
+    },
+    {
+      "code": "R-16",
+      "cycleCode": "MNT05-CYCLE-R-16",
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01"
+    },
+    {
+      "code": "R-17",
+      "cycleCode": "MNT05-CYCLE-R-17",
+      "cycleDays": 13,
+      "anchorDate": "2026-05-01"
+    },
+    {
+      "code": "R-18",
+      "cycleCode": "MNT05-CYCLE-R-18",
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01"
+    }
+  ],
+  "patterns": [
+    {
+      "code": "R-1",
+      "patternId": "01M4Z4DE1SYBVCMJDY3S4659C6",
+      "generatedFromCycleId": "01M4Z4DD67HVA26CFVDF8SZCZZ",
+      "sourcePatternCodes": [
+        "MHD19"
+      ],
+      "aliases": [
+        "N31"
+      ],
+      "cycleDays": 7,
+      "anchorDate": "2026-05-01",
+      "scheduledWorkDays": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        10,
+        11,
+        12,
+        13,
+        14,
+        17,
+        18,
+        19,
+        20,
+        21,
+        24,
+        25,
+        26,
+        27,
+        28,
+        31
+      ],
+      "restDays": [
+        1,
+        2,
+        8,
+        9,
+        15,
+        16,
+        22,
+        23,
+        29,
+        30
+      ],
+      "MayRequiredHours": 136,
+      "expectedRequiredHours": 136,
+      "may25To30DayClasses": [
+        {
+          "date": "2026-05-25",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-26",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-27",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-28",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-29",
+          "dayKind": "rest",
+          "seconds": 0,
+          "shiftName": null
+        },
+        {
+          "date": "2026-05-30",
+          "dayKind": "rest",
+          "seconds": 0,
+          "shiftName": null
+        }
+      ],
+      "sampleAssignment": {
+        "alias": "N31",
+        "patternId": "0735514251F5A826C23758EDD3",
+        "patternCode": "MNT05-CYCLE-R-1",
+        "periodKind": "cycle",
+        "generatedFromCycleId": "01M4Z4DD67HVA26CFVDF8SZCZZ",
+        "May25To30DayClasses": [
+          {
+            "date": "2026-05-25",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-26",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-27",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-28",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-29",
+            "dayKind": "rest",
+            "seconds": 0
+          },
+          {
+            "date": "2026-05-30",
+            "dayKind": "rest",
+            "seconds": 0
+          }
+        ]
+      },
+      "exact": true
+    },
+    {
+      "code": "R-2",
+      "patternId": "01M4Z4DFVFPH5HC9FAC4VRPDJW",
+      "generatedFromCycleId": "01M4Z4DEZDMXP5W0H2NEE1K6Z5",
+      "sourcePatternCodes": [
+        "MHD14"
+      ],
+      "aliases": [
+        "N25"
+      ],
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01",
+      "scheduledWorkDays": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        31
+      ],
+      "restDays": [
+        1,
+        2,
+        15,
+        16,
+        29,
+        30
+      ],
+      "MayRequiredHours": 168,
+      "expectedRequiredHours": 168,
+      "may25To30DayClasses": [
+        {
+          "date": "2026-05-25",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-26",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-27",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-28",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-29",
+          "dayKind": "rest",
+          "seconds": 0,
+          "shiftName": null
+        },
+        {
+          "date": "2026-05-30",
+          "dayKind": "rest",
+          "seconds": 0,
+          "shiftName": null
+        }
+      ],
+      "sampleAssignment": {
+        "alias": "N25",
+        "patternId": "0735DF6917FECD7E623DD9DC8C",
+        "patternCode": "MNT05-CYCLE-R-2",
+        "periodKind": "cycle",
+        "generatedFromCycleId": "01M4Z4DEZDMXP5W0H2NEE1K6Z5",
+        "May25To30DayClasses": [
+          {
+            "date": "2026-05-25",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-26",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-27",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-28",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-29",
+            "dayKind": "rest",
+            "seconds": 0
+          },
+          {
+            "date": "2026-05-30",
+            "dayKind": "rest",
+            "seconds": 0
+          }
+        ]
+      },
+      "exact": true
+    },
+    {
+      "code": "R-3",
+      "patternId": "01M4Z4DHKRSSPDJB3ETBCG01MR",
+      "generatedFromCycleId": "01M4Z4DGR5GGZTTRQ8AB1431GY",
+      "sourcePatternCodes": [
+        "M",
+        "MHD4"
+      ],
+      "aliases": [
+        "N01",
+        "N02",
+        "N10",
+        "N13",
+        "N15",
+        "N18",
+        "N21",
+        "N36",
+        "N39",
+        "N41"
+      ],
+      "cycleDays": 7,
+      "anchorDate": "2026-05-01",
+      "scheduledWorkDays": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        30,
+        31
+      ],
+      "restDays": [
+        1,
+        8,
+        15,
+        22,
+        29
+      ],
+      "MayRequiredHours": 168,
+      "expectedRequiredHours": 168,
+      "may25To30DayClasses": [
+        {
+          "date": "2026-05-25",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-26",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-27",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-28",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-29",
+          "dayKind": "rest",
+          "seconds": 0,
+          "shiftName": null
+        },
+        {
+          "date": "2026-05-30",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        }
+      ],
+      "sampleAssignment": {
+        "alias": "N01",
+        "patternId": "07352B37BF9BC4F23AA00840B6",
+        "patternCode": "MNT05-CYCLE-R-3",
+        "periodKind": "cycle",
+        "generatedFromCycleId": "01M4Z4DGR5GGZTTRQ8AB1431GY",
+        "May25To30DayClasses": [
+          {
+            "date": "2026-05-25",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-26",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-27",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-28",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-29",
+            "dayKind": "rest",
+            "seconds": 0
+          },
+          {
+            "date": "2026-05-30",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          }
+        ]
+      },
+      "exact": true
+    },
+    {
+      "code": "R-4",
+      "patternId": "01M4Z4DKCHT2DAGKZ7K9ZFZ5P6",
+      "generatedFromCycleId": "01M4Z4DJHHHWV6RXMW6WYESE63",
+      "sourcePatternCodes": [
+        "MHD7"
+      ],
+      "aliases": [
+        "N08",
+        "N26"
+      ],
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01",
+      "scheduledWorkDays": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        30,
+        31
+      ],
+      "restDays": [
+        1,
+        14,
+        15,
+        28,
+        29
+      ],
+      "MayRequiredHours": 176,
+      "expectedRequiredHours": 176,
+      "may25To30DayClasses": [
+        {
+          "date": "2026-05-25",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-26",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-27",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-28",
+          "dayKind": "rest",
+          "seconds": 0,
+          "shiftName": null
+        },
+        {
+          "date": "2026-05-29",
+          "dayKind": "rest",
+          "seconds": 0,
+          "shiftName": null
+        },
+        {
+          "date": "2026-05-30",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        }
+      ],
+      "sampleAssignment": {
+        "alias": "N08",
+        "patternId": "073503325BA64C28A88D6B2C5F",
+        "patternCode": "MNT05-CYCLE-R-4",
+        "periodKind": "cycle",
+        "generatedFromCycleId": "01M4Z4DJHHHWV6RXMW6WYESE63",
+        "May25To30DayClasses": [
+          {
+            "date": "2026-05-25",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-26",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-27",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-28",
+            "dayKind": "rest",
+            "seconds": 0
+          },
+          {
+            "date": "2026-05-29",
+            "dayKind": "rest",
+            "seconds": 0
+          },
+          {
+            "date": "2026-05-30",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          }
+        ]
+      },
+      "exact": true
+    },
+    {
+      "code": "R-5",
+      "patternId": "01M4Z4DN5TJZYR8H2D56YW3VPH",
+      "generatedFromCycleId": "01M4Z4DMA93BD6P5SF9E5VKDN0",
+      "sourcePatternCodes": [
+        "MHD6"
+      ],
+      "aliases": [
+        "N32"
+      ],
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01",
+      "scheduledWorkDays": [
+        1,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29
+      ],
+      "restDays": [
+        2,
+        3,
+        16,
+        17,
+        30,
+        31
+      ],
+      "MayRequiredHours": 160,
+      "expectedRequiredHours": 160,
+      "may25To30DayClasses": [
+        {
+          "date": "2026-05-25",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-26",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-27",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-28",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-29",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-30",
+          "dayKind": "rest",
+          "seconds": 0,
+          "shiftName": null
+        }
+      ],
+      "sampleAssignment": {
+        "alias": "N32",
+        "patternId": "073547277C1F1D3C804E54A198",
+        "patternCode": "MNT05-CYCLE-R-5",
+        "periodKind": "cycle",
+        "generatedFromCycleId": "01M4Z4DMA93BD6P5SF9E5VKDN0",
+        "May25To30DayClasses": [
+          {
+            "date": "2026-05-25",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-26",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-27",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-28",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-29",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-30",
+            "dayKind": "rest",
+            "seconds": 0
+          }
+        ]
+      },
+      "exact": true
+    },
+    {
+      "code": "R-6",
+      "patternId": "01M4Z4DQ1QK7VCPYDHJRV0A6GS",
+      "generatedFromCycleId": "01M4Z4DP65126MKX5H4VX9X0F0",
+      "sourcePatternCodes": [
+        "MHD1"
+      ],
+      "aliases": [
+        "N06",
+        "N22",
+        "N23",
+        "N29",
+        "N37"
+      ],
+      "cycleDays": 7,
+      "anchorDate": "2026-05-01",
+      "scheduledWorkDays": [
+        1,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        31
+      ],
+      "restDays": [
+        2,
+        9,
+        16,
+        23,
+        30
+      ],
+      "MayRequiredHours": 168,
+      "expectedRequiredHours": 168,
+      "may25To30DayClasses": [
+        {
+          "date": "2026-05-25",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-26",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-27",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-28",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-29",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-30",
+          "dayKind": "rest",
+          "seconds": 0,
+          "shiftName": null
+        }
+      ],
+      "sampleAssignment": {
+        "alias": "N06",
+        "patternId": "07352522FE88798D199A026F78",
+        "patternCode": "MNT05-CYCLE-R-6",
+        "periodKind": "cycle",
+        "generatedFromCycleId": "01M4Z4DP65126MKX5H4VX9X0F0",
+        "May25To30DayClasses": [
+          {
+            "date": "2026-05-25",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-26",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-27",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-28",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-29",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-30",
+            "dayKind": "rest",
+            "seconds": 0
+          }
+        ]
+      },
+      "exact": true
+    },
+    {
+      "code": "R-7",
+      "patternId": "01M4Z4DRVGPQ0EGQ2P2E5DE1GF",
+      "generatedFromCycleId": "01M4Z4DR0Z59ZGREW2BJESXCNK",
+      "sourcePatternCodes": [
+        "MHD18"
+      ],
+      "aliases": [
+        "N30",
+        "N33"
+      ],
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01",
+      "scheduledWorkDays": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30
+      ],
+      "restDays": [
+        3,
+        4,
+        17,
+        18,
+        31
+      ],
+      "MayRequiredHours": 160,
+      "expectedRequiredHours": 160,
+      "may25To30DayClasses": [
+        {
+          "date": "2026-05-25",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-26",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-27",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-28",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-29",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-30",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        }
+      ],
+      "sampleAssignment": {
+        "alias": "N30",
+        "patternId": "0735144F597EFF22BA115B8988",
+        "patternCode": "MNT05-CYCLE-R-7",
+        "periodKind": "cycle",
+        "generatedFromCycleId": "01M4Z4DR0Z59ZGREW2BJESXCNK",
+        "May25To30DayClasses": [
+          {
+            "date": "2026-05-25",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-26",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-27",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-28",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-29",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-30",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          }
+        ]
+      },
+      "exact": true
+    },
+    {
+      "code": "R-8",
+      "patternId": "01M4Z4DTNBNWMWWNP77SJKHH2E",
+      "generatedFromCycleId": "01M4Z4DSTVDZS0XYKABXKH09KR",
+      "sourcePatternCodes": [
+        "MHD2"
+      ],
+      "aliases": [
+        "N11"
+      ],
+      "cycleDays": 7,
+      "anchorDate": "2026-05-01",
+      "scheduledWorkDays": [
+        1,
+        2,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30
+      ],
+      "restDays": [
+        3,
+        10,
+        17,
+        24,
+        31
+      ],
+      "MayRequiredHours": 160,
+      "expectedRequiredHours": 160,
+      "may25To30DayClasses": [
+        {
+          "date": "2026-05-25",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-26",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-27",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-28",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-29",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-30",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        }
+      ],
+      "sampleAssignment": {
+        "alias": "N11",
+        "patternId": "0735FAB93C19DFF1D278D4BFF5",
+        "patternCode": "MNT05-CYCLE-R-8",
+        "periodKind": "cycle",
+        "generatedFromCycleId": "01M4Z4DSTVDZS0XYKABXKH09KR",
+        "May25To30DayClasses": [
+          {
+            "date": "2026-05-25",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-26",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-27",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-28",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-29",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-30",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          }
+        ]
+      },
+      "exact": true
+    },
+    {
+      "code": "R-9",
+      "patternId": "01M4Z4DWG5CBPZ2SZXF2RTBDT7",
+      "generatedFromCycleId": "01M4Z4DVN7Q6VG9CVDNNJM4193",
+      "sourcePatternCodes": [
+        "MHD11"
+      ],
+      "aliases": [
+        "N05",
+        "N17",
+        "N38"
+      ],
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01",
+      "scheduledWorkDays": [
+        1,
+        2,
+        3,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "restDays": [
+        4,
+        5,
+        18,
+        19
+      ],
+      "MayRequiredHours": 168,
+      "expectedRequiredHours": 168,
+      "may25To30DayClasses": [
+        {
+          "date": "2026-05-25",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-26",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-27",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-28",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-29",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-30",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        }
+      ],
+      "sampleAssignment": {
+        "alias": "N05",
+        "patternId": "0735247D444630ECD1EFCBC75C",
+        "patternCode": "MNT05-CYCLE-R-9",
+        "periodKind": "cycle",
+        "generatedFromCycleId": "01M4Z4DVN7Q6VG9CVDNNJM4193",
+        "May25To30DayClasses": [
+          {
+            "date": "2026-05-25",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-26",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-27",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-28",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-29",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-30",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          }
+        ]
+      },
+      "exact": true
+    },
+    {
+      "code": "R-10",
+      "patternId": "01M4Z4DYD4TENP6XJSWMJDB4YS",
+      "generatedFromCycleId": "01M4Z4DXGG5SMCE0GNYNT0AVD8",
+      "sourcePatternCodes": [
+        "MHD5"
+      ],
+      "aliases": [
+        "N19",
+        "N34"
+      ],
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01",
+      "scheduledWorkDays": [
+        1,
+        2,
+        3,
+        4,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "restDays": [
+        5,
+        6,
+        19,
+        20
+      ],
+      "MayRequiredHours": 168,
+      "expectedRequiredHours": 168,
+      "may25To30DayClasses": [
+        {
+          "date": "2026-05-25",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-26",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-27",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-28",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-29",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-30",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        }
+      ],
+      "sampleAssignment": {
+        "alias": "N19",
+        "patternId": "0735CB52FE3CB55ED40D3921BE",
+        "patternCode": "MNT05-CYCLE-R-10",
+        "periodKind": "cycle",
+        "generatedFromCycleId": "01M4Z4DXGG5SMCE0GNYNT0AVD8",
+        "May25To30DayClasses": [
+          {
+            "date": "2026-05-25",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-26",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-27",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-28",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-29",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-30",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          }
+        ]
+      },
+      "exact": true
+    },
+    {
+      "code": "R-11",
+      "patternId": "01M4Z4E07ZAJN1YXGXCJ7KQV0C",
+      "generatedFromCycleId": "01M4Z4DZCBKFAQ8CS4Z28SKB14",
+      "sourcePatternCodes": [
+        "MHD13"
+      ],
+      "aliases": [
+        "N04",
+        "N12"
+      ],
+      "cycleDays": 7,
+      "anchorDate": "2026-05-01",
+      "scheduledWorkDays": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "restDays": [
+        5,
+        12,
+        19,
+        26
+      ],
+      "MayRequiredHours": 176,
+      "expectedRequiredHours": 176,
+      "may25To30DayClasses": [
+        {
+          "date": "2026-05-25",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-26",
+          "dayKind": "rest",
+          "seconds": 0,
+          "shiftName": null
+        },
+        {
+          "date": "2026-05-27",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-28",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-29",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-30",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        }
+      ],
+      "sampleAssignment": {
+        "alias": "N04",
+        "patternId": "0735EFCEFEF29E6DF971C043F5",
+        "patternCode": "MNT05-CYCLE-R-11",
+        "periodKind": "cycle",
+        "generatedFromCycleId": "01M4Z4DZCBKFAQ8CS4Z28SKB14",
+        "May25To30DayClasses": [
+          {
+            "date": "2026-05-25",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-26",
+            "dayKind": "rest",
+            "seconds": 0
+          },
+          {
+            "date": "2026-05-27",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-28",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-29",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-30",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          }
+        ]
+      },
+      "exact": true
+    },
+    {
+      "code": "R-12",
+      "patternId": "01M4Z4E23B2K6C3CR9SZWKYW2R",
+      "generatedFromCycleId": "01M4Z4E179D3EK791TBYA9KSHB",
+      "sourcePatternCodes": [
+        "MHD3"
+      ],
+      "aliases": [
+        "N14",
+        "N20"
+      ],
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01",
+      "scheduledWorkDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "restDays": [
+        7,
+        8,
+        21,
+        22
+      ],
+      "MayRequiredHours": 168,
+      "expectedRequiredHours": 168,
+      "may25To30DayClasses": [
+        {
+          "date": "2026-05-25",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-26",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-27",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-28",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-29",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-30",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        }
+      ],
+      "sampleAssignment": {
+        "alias": "N14",
+        "patternId": "07356774BBD342D954141F353F",
+        "patternCode": "MNT05-CYCLE-R-12",
+        "periodKind": "cycle",
+        "generatedFromCycleId": "01M4Z4E179D3EK791TBYA9KSHB",
+        "May25To30DayClasses": [
+          {
+            "date": "2026-05-25",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-26",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-27",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-28",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-29",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-30",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          }
+        ]
+      },
+      "exact": true
+    },
+    {
+      "code": "R-13",
+      "patternId": "01M4Z4E40A7TZ3MC4ZD623QHY7",
+      "generatedFromCycleId": "01M4Z4E344X8GJFX1VA805JY90",
+      "sourcePatternCodes": [
+        "MHD17"
+      ],
+      "aliases": [
+        "N07"
+      ],
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01",
+      "scheduledWorkDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "restDays": [
+        8,
+        9,
+        22,
+        23
+      ],
+      "MayRequiredHours": 168,
+      "expectedRequiredHours": 168,
+      "may25To30DayClasses": [
+        {
+          "date": "2026-05-25",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-26",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-27",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-28",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-29",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-30",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        }
+      ],
+      "sampleAssignment": {
+        "alias": "N07",
+        "patternId": "073512D7D004BEC14E0100824A",
+        "patternCode": "MNT05-CYCLE-R-13",
+        "periodKind": "cycle",
+        "generatedFromCycleId": "01M4Z4E344X8GJFX1VA805JY90",
+        "May25To30DayClasses": [
+          {
+            "date": "2026-05-25",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-26",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-27",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-28",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-29",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-30",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          }
+        ]
+      },
+      "exact": true
+    },
+    {
+      "code": "R-14",
+      "patternId": "01M4Z4E5W7TRTJXAREZAEC398A",
+      "generatedFromCycleId": "01M4Z4E5032RZATHET3EF5MD8F",
+      "sourcePatternCodes": [
+        "MHD9"
+      ],
+      "aliases": [
+        "N28",
+        "N40"
+      ],
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01",
+      "scheduledWorkDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "restDays": [
+        9,
+        10,
+        23,
+        24
+      ],
+      "MayRequiredHours": 168,
+      "expectedRequiredHours": 168,
+      "may25To30DayClasses": [
+        {
+          "date": "2026-05-25",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-26",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-27",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-28",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-29",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-30",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        }
+      ],
+      "sampleAssignment": {
+        "alias": "N28",
+        "patternId": "07359E465B42CB1EA7F00FED01",
+        "patternCode": "MNT05-CYCLE-R-14",
+        "periodKind": "cycle",
+        "generatedFromCycleId": "01M4Z4E5032RZATHET3EF5MD8F",
+        "May25To30DayClasses": [
+          {
+            "date": "2026-05-25",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-26",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-27",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-28",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-29",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-30",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          }
+        ]
+      },
+      "exact": true
+    },
+    {
+      "code": "R-15",
+      "patternId": "01M4Z4E7R3BKJ2GQMP3D5TCFHF",
+      "generatedFromCycleId": "01M4Z4E6VFDE7KMCWA1V8FBABE",
+      "sourcePatternCodes": [
+        "MHD15"
+      ],
+      "aliases": [
+        "N27"
+      ],
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01",
+      "scheduledWorkDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "restDays": [
+        10,
+        11,
+        24,
+        25
+      ],
+      "MayRequiredHours": 176,
+      "expectedRequiredHours": 176,
+      "may25To30DayClasses": [
+        {
+          "date": "2026-05-25",
+          "dayKind": "rest",
+          "seconds": 0,
+          "shiftName": null
+        },
+        {
+          "date": "2026-05-26",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-27",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-28",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-29",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-30",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        }
+      ],
+      "sampleAssignment": {
+        "alias": "N27",
+        "patternId": "0735FB6F7C35706D1B1EA1CBAB",
+        "patternCode": "MNT05-CYCLE-R-15",
+        "periodKind": "cycle",
+        "generatedFromCycleId": "01M4Z4E6VFDE7KMCWA1V8FBABE",
+        "May25To30DayClasses": [
+          {
+            "date": "2026-05-25",
+            "dayKind": "rest",
+            "seconds": 0
+          },
+          {
+            "date": "2026-05-26",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-27",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-28",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-29",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-30",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          }
+        ]
+      },
+      "exact": true
+    },
+    {
+      "code": "R-16",
+      "patternId": "01M4Z4E9MJJA6ZV46BFSK7Y6TA",
+      "generatedFromCycleId": "01M4Z4E8RWYPMT1CZH31TD7JNK",
+      "sourcePatternCodes": [
+        "MHD10"
+      ],
+      "aliases": [
+        "N09",
+        "N16",
+        "N24",
+        "N35"
+      ],
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01",
+      "scheduledWorkDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "restDays": [
+        11,
+        12,
+        25,
+        26
+      ],
+      "MayRequiredHours": 184,
+      "expectedRequiredHours": 184,
+      "may25To30DayClasses": [
+        {
+          "date": "2026-05-25",
+          "dayKind": "rest",
+          "seconds": 0,
+          "shiftName": null
+        },
+        {
+          "date": "2026-05-26",
+          "dayKind": "rest",
+          "seconds": 0,
+          "shiftName": null
+        },
+        {
+          "date": "2026-05-27",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-28",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-29",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-30",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        }
+      ],
+      "sampleAssignment": {
+        "alias": "N09",
+        "patternId": "07357955284AED3B8CEC05F238",
+        "patternCode": "MNT05-CYCLE-R-16",
+        "periodKind": "cycle",
+        "generatedFromCycleId": "01M4Z4E8RWYPMT1CZH31TD7JNK",
+        "May25To30DayClasses": [
+          {
+            "date": "2026-05-25",
+            "dayKind": "rest",
+            "seconds": 0
+          },
+          {
+            "date": "2026-05-26",
+            "dayKind": "rest",
+            "seconds": 0
+          },
+          {
+            "date": "2026-05-27",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-28",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-29",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-30",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          }
+        ]
+      },
+      "exact": true
+    },
+    {
+      "code": "R-17",
+      "patternId": "01M4Z4ED2XJG53FPSFT2H5KM7C",
+      "generatedFromCycleId": null,
+      "sourcePatternCodes": [
+        "MHD8"
+      ],
+      "aliases": [
+        "N03"
+      ],
+      "cycleDays": 13,
+      "anchorDate": "2026-05-01",
+      "scheduledWorkDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        28,
+        29,
+        30,
+        31
+      ],
+      "restDays": [
+        12,
+        13,
+        26,
+        27
+      ],
+      "MayRequiredHours": 184,
+      "expectedRequiredHours": 184,
+      "may25To30DayClasses": [
+        {
+          "date": "2026-05-25",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-26",
+          "dayKind": "rest",
+          "seconds": 0,
+          "shiftName": null
+        },
+        {
+          "date": "2026-05-27",
+          "dayKind": "rest",
+          "seconds": 0,
+          "shiftName": null
+        },
+        {
+          "date": "2026-05-28",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-29",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-30",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        }
+      ],
+      "sampleAssignment": {
+        "alias": "N03",
+        "patternId": "01M4Z4ED2XJG53FPSFT2H5KM7C",
+        "patternCode": "R-17",
+        "periodKind": "monthly_slice",
+        "generatedFromCycleId": null,
+        "May25To30DayClasses": [
+          {
+            "date": "2026-05-25",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-26",
+            "dayKind": "rest",
+            "seconds": 0
+          },
+          {
+            "date": "2026-05-27",
+            "dayKind": "rest",
+            "seconds": 0
+          },
+          {
+            "date": "2026-05-28",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-29",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-30",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          }
+        ]
+      },
+      "exact": true
+    },
+    {
+      "code": "R-18",
+      "patternId": "01M4Z4EC9C1KP046BM6D1WPZ13",
+      "generatedFromCycleId": "01M4Z4EBD92SDBPWZRGJ40ASWW",
+      "sourcePatternCodes": [
+        "MHD16"
+      ],
+      "aliases": [
+        "N42"
+      ],
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01",
+      "scheduledWorkDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        29,
+        30,
+        31
+      ],
+      "restDays": [
+        13,
+        14,
+        27,
+        28
+      ],
+      "MayRequiredHours": 184,
+      "expectedRequiredHours": 184,
+      "may25To30DayClasses": [
+        {
+          "date": "2026-05-25",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-26",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-27",
+          "dayKind": "rest",
+          "seconds": 0,
+          "shiftName": null
+        },
+        {
+          "date": "2026-05-28",
+          "dayKind": "rest",
+          "seconds": 0,
+          "shiftName": null
+        },
+        {
+          "date": "2026-05-29",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        },
+        {
+          "date": "2026-05-30",
+          "dayKind": "public_holiday",
+          "seconds": 28800,
+          "shiftName": "maint-day-8h"
+        }
+      ],
+      "sampleAssignment": {
+        "alias": "N42",
+        "patternId": "07354CDCAB9DED82F0AD3D9559",
+        "patternCode": "MNT05-CYCLE-R-18",
+        "periodKind": "cycle",
+        "generatedFromCycleId": "01M4Z4EBD92SDBPWZRGJ40ASWW",
+        "May25To30DayClasses": [
+          {
+            "date": "2026-05-25",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-26",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-27",
+            "dayKind": "rest",
+            "seconds": 0
+          },
+          {
+            "date": "2026-05-28",
+            "dayKind": "rest",
+            "seconds": 0
+          },
+          {
+            "date": "2026-05-29",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          },
+          {
+            "date": "2026-05-30",
+            "dayKind": "public_holiday",
+            "seconds": 28800
+          }
+        ]
+      },
+      "exact": true
+    }
+  ],
+  "assignments": [
+    {
+      "alias": "N31",
+      "jobNumber": "90030",
+      "contractId": "01M4Z3P6FTTQG34K17X1M9KYRZ",
+      "sourcePatternCode": "R-1",
+      "sourcePatternId": "01M4Z4DE1SYBVCMJDY3S4659C6",
+      "assignedPatternCode": "MNT05-CYCLE-R-1",
+      "assignedPatternId": "0735514251F5A826C23758EDD3",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DD67HVA26CFVDF8SZCZZ",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N25",
+      "jobNumber": "90024",
+      "contractId": "01M4Z3NZBN0KE1Z6NJN85NJY4H",
+      "sourcePatternCode": "R-2",
+      "sourcePatternId": "01M4Z4DFVFPH5HC9FAC4VRPDJW",
+      "assignedPatternCode": "MNT05-CYCLE-R-2",
+      "assignedPatternId": "0735DF6917FECD7E623DD9DC8C",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DEZDMXP5W0H2NEE1K6Z5",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N01",
+      "jobNumber": "90000",
+      "contractId": "01M4Z3N2SA6RCR6259X117REPY",
+      "sourcePatternCode": "R-3",
+      "sourcePatternId": "01M4Z4DHKRSSPDJB3ETBCG01MR",
+      "assignedPatternCode": "MNT05-CYCLE-R-3",
+      "assignedPatternId": "07352B37BF9BC4F23AA00840B6",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DGR5GGZTTRQ8AB1431GY",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N02",
+      "jobNumber": "90001",
+      "contractId": "01M4Z3N4KJP85RWN8CH6DXPQ7X",
+      "sourcePatternCode": "R-3",
+      "sourcePatternId": "01M4Z4DHKRSSPDJB3ETBCG01MR",
+      "assignedPatternCode": "MNT05-CYCLE-R-3",
+      "assignedPatternId": "07352B37BF9BC4F23AA00840B6",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DGR5GGZTTRQ8AB1431GY",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N10",
+      "jobNumber": "90009",
+      "contractId": "01M4Z3NDPBAT4NY5SPZRZ0KQKH",
+      "sourcePatternCode": "R-3",
+      "sourcePatternId": "01M4Z4DHKRSSPDJB3ETBCG01MR",
+      "assignedPatternCode": "MNT05-CYCLE-R-3",
+      "assignedPatternId": "07352B37BF9BC4F23AA00840B6",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DGR5GGZTTRQ8AB1431GY",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N13",
+      "jobNumber": "90012",
+      "contractId": "01M4Z3NHAQ938MJ3FJ8R1BCTJV",
+      "sourcePatternCode": "R-3",
+      "sourcePatternId": "01M4Z4DHKRSSPDJB3ETBCG01MR",
+      "assignedPatternCode": "MNT05-CYCLE-R-3",
+      "assignedPatternId": "07352B37BF9BC4F23AA00840B6",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DGR5GGZTTRQ8AB1431GY",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N15",
+      "jobNumber": "90014",
+      "contractId": "01M4Z3NKP8JP6H3MNF34VTSB03",
+      "sourcePatternCode": "R-3",
+      "sourcePatternId": "01M4Z4DHKRSSPDJB3ETBCG01MR",
+      "assignedPatternCode": "MNT05-CYCLE-R-3",
+      "assignedPatternId": "07352B37BF9BC4F23AA00840B6",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DGR5GGZTTRQ8AB1431GY",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N18",
+      "jobNumber": "90017",
+      "contractId": "01M4Z3NQ7TAE1HYJVREQFKPJ7D",
+      "sourcePatternCode": "R-3",
+      "sourcePatternId": "01M4Z4DHKRSSPDJB3ETBCG01MR",
+      "assignedPatternCode": "MNT05-CYCLE-R-3",
+      "assignedPatternId": "07352B37BF9BC4F23AA00840B6",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DGR5GGZTTRQ8AB1431GY",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N21",
+      "jobNumber": "90020",
+      "contractId": "01M4Z3NTPQ9GYFMX7CKBF06VHS",
+      "sourcePatternCode": "R-3",
+      "sourcePatternId": "01M4Z4DHKRSSPDJB3ETBCG01MR",
+      "assignedPatternCode": "MNT05-CYCLE-R-3",
+      "assignedPatternId": "07352B37BF9BC4F23AA00840B6",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DGR5GGZTTRQ8AB1431GY",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N36",
+      "jobNumber": "90035",
+      "contractId": "01M4Z3PCVEQ8SA030YE1VFA24K",
+      "sourcePatternCode": "R-3",
+      "sourcePatternId": "01M4Z4DHKRSSPDJB3ETBCG01MR",
+      "assignedPatternCode": "MNT05-CYCLE-R-3",
+      "assignedPatternId": "07352B37BF9BC4F23AA00840B6",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DGR5GGZTTRQ8AB1431GY",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N39",
+      "jobNumber": "90038",
+      "contractId": "01M4Z3PGBCTMQ2655ZKPZM3E6K",
+      "sourcePatternCode": "R-3",
+      "sourcePatternId": "01M4Z4DHKRSSPDJB3ETBCG01MR",
+      "assignedPatternCode": "MNT05-CYCLE-R-3",
+      "assignedPatternId": "07352B37BF9BC4F23AA00840B6",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DGR5GGZTTRQ8AB1431GY",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N41",
+      "jobNumber": "90040",
+      "contractId": "01M4Z3PJS2A6SRF6VRDB62791T",
+      "sourcePatternCode": "R-3",
+      "sourcePatternId": "01M4Z4DHKRSSPDJB3ETBCG01MR",
+      "assignedPatternCode": "MNT05-CYCLE-R-3",
+      "assignedPatternId": "07352B37BF9BC4F23AA00840B6",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DGR5GGZTTRQ8AB1431GY",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N08",
+      "jobNumber": "90007",
+      "contractId": "01M4Z3NBGAW8MQQT2EXE16R70P",
+      "sourcePatternCode": "R-4",
+      "sourcePatternId": "01M4Z4DKCHT2DAGKZ7K9ZFZ5P6",
+      "assignedPatternCode": "MNT05-CYCLE-R-4",
+      "assignedPatternId": "073503325BA64C28A88D6B2C5F",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DJHHHWV6RXMW6WYESE63",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N26",
+      "jobNumber": "90025",
+      "contractId": "01M4Z3P0HP4NWH88TSPHSYSQ03",
+      "sourcePatternCode": "R-4",
+      "sourcePatternId": "01M4Z4DKCHT2DAGKZ7K9ZFZ5P6",
+      "assignedPatternCode": "MNT05-CYCLE-R-4",
+      "assignedPatternId": "073503325BA64C28A88D6B2C5F",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DJHHHWV6RXMW6WYESE63",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N32",
+      "jobNumber": "90031",
+      "contractId": "01M4Z3P870AGEN8D4TFEZ1FJF7",
+      "sourcePatternCode": "R-5",
+      "sourcePatternId": "01M4Z4DN5TJZYR8H2D56YW3VPH",
+      "assignedPatternCode": "MNT05-CYCLE-R-5",
+      "assignedPatternId": "073547277C1F1D3C804E54A198",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DMA93BD6P5SF9E5VKDN0",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N06",
+      "jobNumber": "90005",
+      "contractId": "01M4Z3N99G6J5XQVHS6W08S1VS",
+      "sourcePatternCode": "R-6",
+      "sourcePatternId": "01M4Z4DQ1QK7VCPYDHJRV0A6GS",
+      "assignedPatternCode": "MNT05-CYCLE-R-6",
+      "assignedPatternId": "07352522FE88798D199A026F78",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DP65126MKX5H4VX9X0F0",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N22",
+      "jobNumber": "90021",
+      "contractId": "01M4Z3NVWP7G912A6TZJH7AV90",
+      "sourcePatternCode": "R-6",
+      "sourcePatternId": "01M4Z4DQ1QK7VCPYDHJRV0A6GS",
+      "assignedPatternCode": "MNT05-CYCLE-R-6",
+      "assignedPatternId": "07352522FE88798D199A026F78",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DP65126MKX5H4VX9X0F0",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N23",
+      "jobNumber": "90022",
+      "contractId": "01M4Z3NX262REYRRGMZA9DCE9Y",
+      "sourcePatternCode": "R-6",
+      "sourcePatternId": "01M4Z4DQ1QK7VCPYDHJRV0A6GS",
+      "assignedPatternCode": "MNT05-CYCLE-R-6",
+      "assignedPatternId": "07352522FE88798D199A026F78",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DP65126MKX5H4VX9X0F0",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N29",
+      "jobNumber": "90028",
+      "contractId": "01M4Z3P437MSY6F9K9NNEXZDAH",
+      "sourcePatternCode": "R-6",
+      "sourcePatternId": "01M4Z4DQ1QK7VCPYDHJRV0A6GS",
+      "assignedPatternCode": "MNT05-CYCLE-R-6",
+      "assignedPatternId": "07352522FE88798D199A026F78",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DP65126MKX5H4VX9X0F0",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N37",
+      "jobNumber": "90036",
+      "contractId": "01M4Z3PDZ9SQ2781G6M6XCZR56",
+      "sourcePatternCode": "R-6",
+      "sourcePatternId": "01M4Z4DQ1QK7VCPYDHJRV0A6GS",
+      "assignedPatternCode": "MNT05-CYCLE-R-6",
+      "assignedPatternId": "07352522FE88798D199A026F78",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DP65126MKX5H4VX9X0F0",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N30",
+      "jobNumber": "90029",
+      "contractId": "01M4Z3P597FXGFSP3FGW0BHC7D",
+      "sourcePatternCode": "R-7",
+      "sourcePatternId": "01M4Z4DRVGPQ0EGQ2P2E5DE1GF",
+      "assignedPatternCode": "MNT05-CYCLE-R-7",
+      "assignedPatternId": "0735144F597EFF22BA115B8988",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DR0Z59ZGREW2BJESXCNK",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N33",
+      "jobNumber": "90032",
+      "contractId": "01M4Z3P9AZ9PYMANRW55NQKF0X",
+      "sourcePatternCode": "R-7",
+      "sourcePatternId": "01M4Z4DRVGPQ0EGQ2P2E5DE1GF",
+      "assignedPatternCode": "MNT05-CYCLE-R-7",
+      "assignedPatternId": "0735144F597EFF22BA115B8988",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DR0Z59ZGREW2BJESXCNK",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N11",
+      "jobNumber": "90010",
+      "contractId": "01M4Z3NEY7EF9TFY2VSBXXBPZ8",
+      "sourcePatternCode": "R-8",
+      "sourcePatternId": "01M4Z4DTNBNWMWWNP77SJKHH2E",
+      "assignedPatternCode": "MNT05-CYCLE-R-8",
+      "assignedPatternId": "0735FAB93C19DFF1D278D4BFF5",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DSTVDZS0XYKABXKH09KR",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N05",
+      "jobNumber": "90004",
+      "contractId": "01M4Z3N82D58PV453XYSB996C7",
+      "sourcePatternCode": "R-9",
+      "sourcePatternId": "01M4Z4DWG5CBPZ2SZXF2RTBDT7",
+      "assignedPatternCode": "MNT05-CYCLE-R-9",
+      "assignedPatternId": "0735247D444630ECD1EFCBC75C",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DVN7Q6VG9CVDNNJM4193",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N17",
+      "jobNumber": "90016",
+      "contractId": "01M4Z3NP2A31MENVAY1TEVJJ7P",
+      "sourcePatternCode": "R-9",
+      "sourcePatternId": "01M4Z4DWG5CBPZ2SZXF2RTBDT7",
+      "assignedPatternCode": "MNT05-CYCLE-R-9",
+      "assignedPatternId": "0735247D444630ECD1EFCBC75C",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DVN7Q6VG9CVDNNJM4193",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N38",
+      "jobNumber": "90037",
+      "contractId": "01M4Z3PF5C43ESDRAEHK28R8A9",
+      "sourcePatternCode": "R-9",
+      "sourcePatternId": "01M4Z4DWG5CBPZ2SZXF2RTBDT7",
+      "assignedPatternCode": "MNT05-CYCLE-R-9",
+      "assignedPatternId": "0735247D444630ECD1EFCBC75C",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DVN7Q6VG9CVDNNJM4193",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N19",
+      "jobNumber": "90018",
+      "contractId": "01M4Z3NREV42P9T2X7X7FQ2EFB",
+      "sourcePatternCode": "R-10",
+      "sourcePatternId": "01M4Z4DYD4TENP6XJSWMJDB4YS",
+      "assignedPatternCode": "MNT05-CYCLE-R-10",
+      "assignedPatternId": "0735CB52FE3CB55ED40D3921BE",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DXGG5SMCE0GNYNT0AVD8",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N34",
+      "jobNumber": "90033",
+      "contractId": "01M4Z3PAGD2JBMP074RW70MQSE",
+      "sourcePatternCode": "R-10",
+      "sourcePatternId": "01M4Z4DYD4TENP6XJSWMJDB4YS",
+      "assignedPatternCode": "MNT05-CYCLE-R-10",
+      "assignedPatternId": "0735CB52FE3CB55ED40D3921BE",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DXGG5SMCE0GNYNT0AVD8",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N04",
+      "jobNumber": "90003",
+      "contractId": "01M4Z3N6VW6YN6RNCWH0P1BS4J",
+      "sourcePatternCode": "R-11",
+      "sourcePatternId": "01M4Z4E07ZAJN1YXGXCJ7KQV0C",
+      "assignedPatternCode": "MNT05-CYCLE-R-11",
+      "assignedPatternId": "0735EFCEFEF29E6DF971C043F5",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DZCBKFAQ8CS4Z28SKB14",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N12",
+      "jobNumber": "90011",
+      "contractId": "01M4Z3NG4P842VDTS7955B1GEF",
+      "sourcePatternCode": "R-11",
+      "sourcePatternId": "01M4Z4E07ZAJN1YXGXCJ7KQV0C",
+      "assignedPatternCode": "MNT05-CYCLE-R-11",
+      "assignedPatternId": "0735EFCEFEF29E6DF971C043F5",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4DZCBKFAQ8CS4Z28SKB14",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N14",
+      "jobNumber": "90013",
+      "contractId": "01M4Z3NJG7RTSD1JN54635QJ8S",
+      "sourcePatternCode": "R-12",
+      "sourcePatternId": "01M4Z4E23B2K6C3CR9SZWKYW2R",
+      "assignedPatternCode": "MNT05-CYCLE-R-12",
+      "assignedPatternId": "07356774BBD342D954141F353F",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4E179D3EK791TBYA9KSHB",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N20",
+      "jobNumber": "90019",
+      "contractId": "01M4Z3NSJ92TH94QZJKFMP7CHP",
+      "sourcePatternCode": "R-12",
+      "sourcePatternId": "01M4Z4E23B2K6C3CR9SZWKYW2R",
+      "assignedPatternCode": "MNT05-CYCLE-R-12",
+      "assignedPatternId": "07356774BBD342D954141F353F",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4E179D3EK791TBYA9KSHB",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N07",
+      "jobNumber": "90006",
+      "contractId": "01M4Z3NAAG525HAK4Z6MC8FKGH",
+      "sourcePatternCode": "R-13",
+      "sourcePatternId": "01M4Z4E40A7TZ3MC4ZD623QHY7",
+      "assignedPatternCode": "MNT05-CYCLE-R-13",
+      "assignedPatternId": "073512D7D004BEC14E0100824A",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4E344X8GJFX1VA805JY90",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N28",
+      "jobNumber": "90027",
+      "contractId": "01M4Z3P2XQN37CYZ0V4C9QBW66",
+      "sourcePatternCode": "R-14",
+      "sourcePatternId": "01M4Z4E5W7TRTJXAREZAEC398A",
+      "assignedPatternCode": "MNT05-CYCLE-R-14",
+      "assignedPatternId": "07359E465B42CB1EA7F00FED01",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4E5032RZATHET3EF5MD8F",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N40",
+      "jobNumber": "90039",
+      "contractId": "01M4Z3PHGXYKVCF11K7GQ8BZ1T",
+      "sourcePatternCode": "R-14",
+      "sourcePatternId": "01M4Z4E5W7TRTJXAREZAEC398A",
+      "assignedPatternCode": "MNT05-CYCLE-R-14",
+      "assignedPatternId": "07359E465B42CB1EA7F00FED01",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4E5032RZATHET3EF5MD8F",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N27",
+      "jobNumber": "90026",
+      "contractId": "01M4Z3P1PPDA32QC8ZVZT517CC",
+      "sourcePatternCode": "R-15",
+      "sourcePatternId": "01M4Z4E7R3BKJ2GQMP3D5TCFHF",
+      "assignedPatternCode": "MNT05-CYCLE-R-15",
+      "assignedPatternId": "0735FB6F7C35706D1B1EA1CBAB",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4E6VFDE7KMCWA1V8FBABE",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N09",
+      "jobNumber": "90008",
+      "contractId": "01M4Z3NCKVZYSSEWZJZR7APG1P",
+      "sourcePatternCode": "R-16",
+      "sourcePatternId": "01M4Z4E9MJJA6ZV46BFSK7Y6TA",
+      "assignedPatternCode": "MNT05-CYCLE-R-16",
+      "assignedPatternId": "07357955284AED3B8CEC05F238",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4E8RWYPMT1CZH31TD7JNK",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N16",
+      "jobNumber": "90015",
+      "contractId": "01M4Z3NMW9W6HKT4WS4XAYH8B0",
+      "sourcePatternCode": "R-16",
+      "sourcePatternId": "01M4Z4E9MJJA6ZV46BFSK7Y6TA",
+      "assignedPatternCode": "MNT05-CYCLE-R-16",
+      "assignedPatternId": "07357955284AED3B8CEC05F238",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4E8RWYPMT1CZH31TD7JNK",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N24",
+      "jobNumber": "90023",
+      "contractId": "01M4Z3NY7PYH25GMWQM6RJMYFX",
+      "sourcePatternCode": "R-16",
+      "sourcePatternId": "01M4Z4E9MJJA6ZV46BFSK7Y6TA",
+      "assignedPatternCode": "MNT05-CYCLE-R-16",
+      "assignedPatternId": "07357955284AED3B8CEC05F238",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4E8RWYPMT1CZH31TD7JNK",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N35",
+      "jobNumber": "90034",
+      "contractId": "01M4Z3PBNYWVV70YNCRMZX0JNX",
+      "sourcePatternCode": "R-16",
+      "sourcePatternId": "01M4Z4E9MJJA6ZV46BFSK7Y6TA",
+      "assignedPatternCode": "MNT05-CYCLE-R-16",
+      "assignedPatternId": "07357955284AED3B8CEC05F238",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4E8RWYPMT1CZH31TD7JNK",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N03",
+      "jobNumber": "90002",
+      "contractId": "01M4Z3N5P54R06VY4BA372QE8S",
+      "sourcePatternCode": "R-17",
+      "sourcePatternId": "01M4Z4ED2XJG53FPSFT2H5KM7C",
+      "assignedPatternCode": "R-17",
+      "assignedPatternId": "01M4Z4ED2XJG53FPSFT2H5KM7C",
+      "assignedPatternKind": "monthly_slice",
+      "generatedFromCycleId": null,
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    },
+    {
+      "alias": "N42",
+      "jobNumber": "90041",
+      "contractId": "01M4Z3PM018T8YWSN82AFEEPM7",
+      "sourcePatternCode": "R-18",
+      "sourcePatternId": "01M4Z4EC9C1KP046BM6D1WPZ13",
+      "assignedPatternCode": "MNT05-CYCLE-R-18",
+      "assignedPatternId": "07354CDCAB9DED82F0AD3D9559",
+      "assignedPatternKind": "cycle",
+      "generatedFromCycleId": "01M4Z4EBD92SDBPWZRGJ40ASWW",
+      "validFrom": "2026-05-01",
+      "validTo": null,
+      "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor"
+    }
+  ],
+  "holidayCalendar": {
+    "year": 2026,
+    "scope": "legal_entity",
+    "dates": [
+      {
+        "id": "01M4Z4FJEPBQH7VJMY71YFSP5X",
+        "date": "2026-05-25",
+        "name": "عيد الاستقلال 2026",
+        "confirmed": true,
+        "blockId": null
+      },
+      {
+        "id": "01M4Z4FKBAMBT3QXV0EPTEDSYG",
+        "date": "2026-05-26",
+        "name": "عيد الأضحى 2026",
+        "confirmed": true,
+        "blockId": "01M4Z4FKAZSWH1XPN9EKK8EFYY"
+      },
+      {
+        "id": "01M4Z4FKBZXXHBH368D9QMY1CV",
+        "date": "2026-05-27",
+        "name": "عيد الأضحى 2026",
+        "confirmed": true,
+        "blockId": "01M4Z4FKAZSWH1XPN9EKK8EFYY"
+      },
+      {
+        "id": "01M4Z4FKCYY6J58RKDRV2H7K2F",
+        "date": "2026-05-28",
+        "name": "عيد الأضحى 2026",
+        "confirmed": true,
+        "blockId": "01M4Z4FKAZSWH1XPN9EKK8EFYY"
+      },
+      {
+        "id": "01M4Z4FKDQ4688EVR9DF0VZ6B0",
+        "date": "2026-05-29",
+        "name": "عيد الأضحى 2026",
+        "confirmed": true,
+        "blockId": "01M4Z4FKAZSWH1XPN9EKK8EFYY"
+      },
+      {
+        "id": "01M4Z4FKE9MEADAVP2Y5WJ03WJ",
+        "date": "2026-05-30",
+        "name": "عيد الأضحى 2026",
+        "confirmed": true,
+        "blockId": "01M4Z4FKAZSWH1XPN9EKK8EFYY"
+      }
+    ],
+    "May1Ordinary": true,
+    "listActionReadback": {
+      "year": 2026,
+      "rows": [
+        {
+          "select": "",
+          "date": "25/05/2026",
+          "dow": "إثنين",
+          "name": "عيد الاستقلال 2026",
+          "affected": "17",
+          "flags": "مؤكدةأكّدها QA-MAINT05-HR · 15/10/2026",
+          "act": "إلغاء التأكيدأرشفة"
+        },
+        {
+          "select": "",
+          "date": "26/05/2026",
+          "dow": "ثلاثاء",
+          "name": "عيد الأضحى 2026اليوم 1 من 5 · 26/05/2026",
+          "affected": "16",
+          "flags": "مؤكدةأكّدها QA-MAINT05-HR · 15/10/2026",
+          "act": "إلغاء التأكيدأرشفة"
+        },
+        {
+          "select": "",
+          "date": "27/05/2026",
+          "dow": "أربعاء",
+          "name": "عيد الأضحى 2026اليوم 2 من 5 · 27/05/2026",
+          "affected": "17",
+          "flags": "مؤكدةأكّدها QA-MAINT05-HR · 15/10/2026",
+          "act": "إلغاء التأكيدأرشفة"
+        },
+        {
+          "select": "",
+          "date": "28/05/2026",
+          "dow": "خميس",
+          "name": "عيد الأضحى 2026اليوم 3 من 5 · 28/05/2026",
+          "affected": "17",
+          "flags": "مؤكدةأكّدها QA-MAINT05-HR · 15/10/2026",
+          "act": "إلغاء التأكيدأرشفة"
+        },
+        {
+          "select": "",
+          "date": "29/05/2026",
+          "dow": "جمعة",
+          "name": "عيد الأضحى 2026اليوم 4 من 5 · 29/05/2026",
+          "affected": "14",
+          "flags": "مؤكدةأكّدها QA-MAINT05-HR · 15/10/2026",
+          "act": "إلغاء التأكيدأرشفة"
+        },
+        {
+          "select": "",
+          "date": "30/05/2026",
+          "dow": "سبت",
+          "name": "عيد الأضحى 2026اليوم 5 من 5 · 30/05/2026",
+          "affected": "14",
+          "flags": "مؤكدةأكّدها QA-MAINT05-HR · 15/10/2026",
+          "act": "إلغاء التأكيدأرشفة"
+        }
+      ]
+    },
+    "note": "A-8 exposes an annual legal-entity calendar, not a site/department selector; calendars in p0 had no May 2026 entries."
+  },
+  "r17Convention": {
+    "label": "CONVENTION R-17-PH-OVERRIDE",
+    "cycle": "13-day, anchor 2026-05-01; R-2 cycle kept as source record.",
+    "pattern": "Authored R-3 monthly projection retains the two table exceptions: May 25 work (public holiday) and May 27 rest; generated R-2 snapshots refuse edits.",
+    "exceptions": [
+      {
+        "day": 25,
+        "expected": "work",
+        "cycle": "rest"
+      },
+      {
+        "day": 27,
+        "expected": "rest",
+        "cycle": "work"
+      }
+    ]
+  },
+  "totals": {
+    "patterns": 18,
+    "assignments": 42,
+    "holidayDates": 6,
+    "May1Entered": false
+  }
+}

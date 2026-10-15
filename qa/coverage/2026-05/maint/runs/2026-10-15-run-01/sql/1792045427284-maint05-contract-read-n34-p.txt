@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3PAGD2JBMP074RW70MQSE", "personId" : "01M4Z3KJPAR0RVWZZYXHK5HPZG", "alias" : "محمد حمدي الشبرواي موسى", "jobTitle" : "Technician", "attendanceType" : "شهري", "payRate" : "600.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

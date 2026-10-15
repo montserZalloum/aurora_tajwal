@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_maint05_202605", "site" : "MHD صيانة — العطارات", "twoPersonBatch" : {"id" : "01M4ZAQV13CD5Z7QFKA1K8M5X1", "status" : "completed", "rowCount" : 94}, "fullBatchCount" : 0, "deviceEvents" : 94, "activePairs" : 47}

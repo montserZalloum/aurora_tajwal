@@ -1,0 +1,457 @@
+{
+  "database": "tajwal_qa_maint05_202605",
+  "actors": {
+    "organizationAndTitles": "U-152 / administrator via A-1, A-2 and A-5",
+    "scopedAccounts": "QA-MAINT05-HR, QA-MAINT05-PAYROLL, QA-MAINT05-SUPERVISOR and QA-MAINT05-CLIENT seeded via G-29",
+    "approvalChainConfiguration": "U-140 / project manager via A-14 (the permission matrix gives chain updates to project_manager or super_admin); stations are scoped site supervisor, department head, HR and client representative roles, with no super-admin station",
+    "onboardingDraftAndSubmission": "QA-MAINT05-SUPERVISOR / scoped site supervisor via E-7",
+    "onboardingApproval": "QA-MAINT05-HR / scoped HR via E-7"
+  },
+  "organization": {
+    "client": "شركة العطارات للتشغيل والصيانة (OMCO)",
+    "site": "MHD صيانة — العطارات",
+    "department": "Maintenance"
+  },
+  "approvalChain": {
+    "createdBeforeAnyDailySheet": true,
+    "dailySheetsBefore": 0,
+    "stations": [
+      {
+        "roleName": "مشرف الموقع",
+        "roleCode": "site_supervisor",
+        "kind": "preparer",
+        "required": true
+      },
+      {
+        "roleName": "رئيس القسم",
+        "roleCode": "department_head",
+        "kind": "supervisor",
+        "required": true
+      },
+      {
+        "roleName": "الموارد البشرية",
+        "roleCode": "hr",
+        "kind": "hr",
+        "required": true
+      },
+      {
+        "roleName": "ممثل العميل",
+        "roleCode": "external_client_rep",
+        "kind": "client_rep",
+        "required": true
+      }
+    ]
+  },
+  "scopedAccounts": [
+    {
+      "login": "QA-MAINT05-CLIENT",
+      "status": "active",
+      "realm": "external",
+      "clientId": "01M4Z3E3RC6YV02J7CM3V4QA5C",
+      "roles": [
+        "external_client_rep"
+      ],
+      "scopes": [
+        {
+          "kind": "client",
+          "ref": "01M4Z3E3RC6YV02J7CM3V4QA5C",
+          "validFrom": "2020-01-01",
+          "validTo": null
+        }
+      ],
+      "externalLink": {
+        "clientId": "01M4Z3E3RC6YV02J7CM3V4QA5C",
+        "verifiedAt": "2026-10-15 06:19:29.515314+00"
+      }
+    },
+    {
+      "login": "QA-MAINT05-DEPARTMENT-HEAD",
+      "status": "active",
+      "realm": "staff",
+      "clientId": null,
+      "roles": [
+        "department_head"
+      ],
+      "scopes": [
+        {
+          "kind": "department",
+          "ref": "01M4Z3E5KEMSQCFGQ36JEB1ESX",
+          "validFrom": "2020-01-01",
+          "validTo": null
+        }
+      ],
+      "externalLink": null
+    },
+    {
+      "login": "QA-MAINT05-HR",
+      "status": "active",
+      "realm": "staff",
+      "clientId": null,
+      "roles": [
+        "hr"
+      ],
+      "scopes": [
+        {
+          "kind": "legal_entity",
+          "ref": "00000000000000000000000000",
+          "validFrom": "2020-01-01",
+          "validTo": null
+        }
+      ],
+      "externalLink": null
+    },
+    {
+      "login": "QA-MAINT05-PAYROLL",
+      "status": "active",
+      "realm": "staff",
+      "clientId": null,
+      "roles": [
+        "payroll_accountant"
+      ],
+      "scopes": [
+        {
+          "kind": "legal_entity",
+          "ref": "00000000000000000000000000",
+          "validFrom": "2020-01-01",
+          "validTo": null
+        }
+      ],
+      "externalLink": null
+    },
+    {
+      "login": "QA-MAINT05-SUPERVISOR",
+      "status": "active",
+      "realm": "staff",
+      "clientId": null,
+      "roles": [
+        "site_supervisor"
+      ],
+      "scopes": [
+        {
+          "kind": "department",
+          "ref": "01M4Z3E5KEMSQCFGQ36JEB1ESX",
+          "validFrom": "2020-01-01",
+          "validTo": null
+        },
+        {
+          "kind": "legal_entity",
+          "ref": "00000000000000000000000000",
+          "validFrom": "2020-01-01",
+          "validTo": null
+        }
+      ],
+      "externalLink": null
+    }
+  ],
+  "people": [
+    {
+      "alias": "N01",
+      "nameAr": "احمد علي حسن الداوديه",
+      "personId": "01M4Z3EV5ZYABF8VCGCCBAN6DT",
+      "jobNumber": "90000",
+      "employeeNumber": "274571"
+    },
+    {
+      "alias": "N02",
+      "nameAr": "احمد محمد حامد القوابعه",
+      "personId": "01M4Z3EZTRD0KBG12AASJKQFBY",
+      "jobNumber": "90001",
+      "employeeNumber": "92813"
+    },
+    {
+      "alias": "N03",
+      "nameAr": "اكرم عبدالله سعيد الروله",
+      "personId": "01M4Z3F4EV6JBBD3YDEWZQNZB1",
+      "jobNumber": "90002",
+      "employeeNumber": "143466"
+    },
+    {
+      "alias": "N04",
+      "nameAr": "انس زيدان عبدالله المرابحه",
+      "personId": "01M4Z3F9287T5D0H7TTSG8JPHC",
+      "jobNumber": "90003",
+      "employeeNumber": "213715"
+    },
+    {
+      "alias": "N05",
+      "nameAr": "ايوب محمد احمد ابو شيخه",
+      "personId": "01M4Z3FDPKHEP11NVN96MV2Y1Z",
+      "jobNumber": "90004",
+      "employeeNumber": "52094"
+    },
+    {
+      "alias": "N06",
+      "nameAr": "بلال حاتم عبدالله المرابحه",
+      "personId": "01M4Z3FJ7Z5BRJE4XXWRF9YQE1",
+      "jobNumber": "90005",
+      "employeeNumber": "52051"
+    },
+    {
+      "alias": "N07",
+      "nameAr": "بهاءالدين محمود عبدربه الزغبي",
+      "personId": "01M4Z3FPVP657JJTF977KG25H7",
+      "jobNumber": "90006",
+      "employeeNumber": "92768"
+    },
+    {
+      "alias": "N08",
+      "nameAr": "تامر وليد سليمان الشقارين",
+      "personId": "01M4Z3FVF3R592V2ZDPPHHEKA6",
+      "jobNumber": "90007",
+      "employeeNumber": "274575"
+    },
+    {
+      "alias": "N09",
+      "nameAr": "ثائر امين احمد الدغيمات",
+      "personId": "01M4Z3G00ACVXHK8JSVFW1YYBM",
+      "jobNumber": "90008",
+      "employeeNumber": "213712"
+    },
+    {
+      "alias": "N10",
+      "nameAr": "حابس ملهى حسين الجويعد",
+      "personId": "01M4Z3G4MX4NX2SQ92M3XDKNBM",
+      "jobNumber": "90009",
+      "employeeNumber": "92831"
+    },
+    {
+      "alias": "N11",
+      "nameAr": "حسام ابراهيم حمد الزغبي",
+      "personId": "01M4Z3G98ZX14G3GKFMD7D2E3G",
+      "jobNumber": "90010",
+      "employeeNumber": "82308"
+    },
+    {
+      "alias": "N12",
+      "nameAr": "حسام عصمت محمد الحمراني",
+      "personId": "01M4Z3GDX5N87VB488N92HQT9C",
+      "jobNumber": "90011",
+      "employeeNumber": "234043"
+    },
+    {
+      "alias": "N13",
+      "nameAr": "خالد علي عوض الله عيد",
+      "personId": "01M4Z3GJDS2EWJYY5727EHWSBT",
+      "jobNumber": "90012",
+      "employeeNumber": "82374"
+    },
+    {
+      "alias": "N14",
+      "nameAr": "خضر خليل خضر خيرالله",
+      "personId": "01M4Z3GQ1ZTXGQ5ZP4B16W92FE",
+      "jobNumber": "90013",
+      "employeeNumber": "82229"
+    },
+    {
+      "alias": "N15",
+      "nameAr": "سردام راغافان سيندو راغافان",
+      "personId": "01M4Z3GVKJJGBH5CE7N995QNTH",
+      "jobNumber": "90014",
+      "employeeNumber": "223900"
+    },
+    {
+      "alias": "N16",
+      "nameAr": "سليم محمد يوسف ذياب",
+      "personId": "01M4Z3H07JE7FDHCSGDTZ3TB9M",
+      "jobNumber": "90015",
+      "employeeNumber": "92795"
+    },
+    {
+      "alias": "N17",
+      "nameAr": "سيف عبدالله ماجد الضلاعين",
+      "personId": "01M4Z3H4RXS3ED18JNRBHYBHE4",
+      "jobNumber": "90016",
+      "employeeNumber": "223782"
+    },
+    {
+      "alias": "N18",
+      "nameAr": "شادي عواد عايد النبع",
+      "personId": "01M4Z3H99NWBG16030002HE5SZ",
+      "jobNumber": "90017",
+      "employeeNumber": "92833"
+    },
+    {
+      "alias": "N19",
+      "nameAr": "صبري باز حسيب السيد",
+      "personId": "01M4Z3HDXTGBY3PPVMMGFYWCMF",
+      "jobNumber": "90018",
+      "employeeNumber": "264567"
+    },
+    {
+      "alias": "N20",
+      "nameAr": "طارق عيسى رزق ابوعليا",
+      "personId": "01M4Z3HJGGWGP63BXT1D87SYVT",
+      "jobNumber": "90019",
+      "employeeNumber": "123053"
+    },
+    {
+      "alias": "N21",
+      "nameAr": "طايل عواد سالم الدليمان الهقيش",
+      "personId": "01M4Z3HQ1QJB8HVV1J3J0TP1K3",
+      "jobNumber": "90020",
+      "employeeNumber": "82306"
+    },
+    {
+      "alias": "N22",
+      "nameAr": "عاطف حسن محمد طه",
+      "personId": "01M4Z3HVJM5JKPTCAJNPCVSNG7",
+      "jobNumber": "90021",
+      "employeeNumber": "284948"
+    },
+    {
+      "alias": "N23",
+      "nameAr": "عبدالله محمود حسن ابو عليا",
+      "personId": "01M4Z3J01ZWFNNCHKANA528H99",
+      "jobNumber": "90022",
+      "employeeNumber": "82337"
+    },
+    {
+      "alias": "N24",
+      "nameAr": "عبدالهادي حسين فايز زايد",
+      "personId": "01M4Z3J4NVBSTB6XNBK74SYMGJ",
+      "jobNumber": "90023",
+      "employeeNumber": "112895"
+    },
+    {
+      "alias": "N25",
+      "nameAr": "عدي موسى زعل هويمل",
+      "personId": "01M4Z3J96WZ88C939YH7GR9WE6",
+      "jobNumber": "90024",
+      "employeeNumber": "143412"
+    },
+    {
+      "alias": "N26",
+      "nameAr": "عزالدين نائل صبحي المريدي",
+      "personId": "01M4Z3JDVQPPEV738E69CF77HJ",
+      "jobNumber": "90025",
+      "employeeNumber": "123237"
+    },
+    {
+      "alias": "N27",
+      "nameAr": "علاء حسن الخلف",
+      "personId": "01M4Z3JJH61GFX15JJMCETACCK",
+      "jobNumber": "90026",
+      "employeeNumber": "223776"
+    },
+    {
+      "alias": "N28",
+      "nameAr": "عمر عطاالله عبدالصمد جعارات",
+      "personId": "01M4Z3JQ6YGCER5NRP9W4CMTEY",
+      "jobNumber": "90027",
+      "employeeNumber": "274579"
+    },
+    {
+      "alias": "N29",
+      "nameAr": "عمر محمد محمد علي السكري",
+      "personId": "01M4Z3JVTAZ2BH2PB5BYE6T6TS",
+      "jobNumber": "90028",
+      "employeeNumber": "41968"
+    },
+    {
+      "alias": "N30",
+      "nameAr": "عمر مسلم حربي الهويمل",
+      "personId": "01M4Z3K0C25PPX4K5AYH68MK4S",
+      "jobNumber": "90029",
+      "employeeNumber": "149"
+    },
+    {
+      "alias": "N31",
+      "nameAr": "عوني ماجد عبدالرحمن نعوم",
+      "personId": "01M4Z3K50QCNKX0T4E7YKVN15D",
+      "jobNumber": "90030",
+      "employeeNumber": "223961"
+    },
+    {
+      "alias": "N32",
+      "nameAr": "كايد محمد عبدالله ابو ارقيبه",
+      "personId": "01M4Z3K9G5AB0QNH6R6MNA2GMK",
+      "jobNumber": "90031",
+      "employeeNumber": "123249"
+    },
+    {
+      "alias": "N33",
+      "nameAr": "ماجد محمد احمد ابوزيد",
+      "personId": "01M4Z3KE4AFY3HSCABJB7J55M0",
+      "jobNumber": "90032",
+      "employeeNumber": "234163"
+    },
+    {
+      "alias": "N34",
+      "nameAr": "محمد حمدي الشبرواي موسى",
+      "personId": "01M4Z3KJPAR0RVWZZYXHK5HPZG",
+      "jobNumber": "90033",
+      "employeeNumber": "264566"
+    },
+    {
+      "alias": "N35",
+      "nameAr": "محمد صالح شتيوي العايد",
+      "personId": "01M4Z3KQAYC4CP00F8Y3CTGA7D",
+      "jobNumber": "90034",
+      "employeeNumber": "234055"
+    },
+    {
+      "alias": "N36",
+      "nameAr": "محمد مصطفى منصور عبدالمتجلي",
+      "personId": "01M4Z3KVR0PB36WBYRBCX4VZDK",
+      "jobNumber": "90035",
+      "employeeNumber": "193634"
+    },
+    {
+      "alias": "N37",
+      "nameAr": "محمود اسحاق فرهود عيد",
+      "personId": "01M4Z3M0A663339GJ6EXRPH1KV",
+      "jobNumber": "90036",
+      "employeeNumber": "41980"
+    },
+    {
+      "alias": "N38",
+      "nameAr": "معتز عبدالله محمد جعفر",
+      "personId": "01M4Z3M4X5ESW1ZKC71JDVSZC3",
+      "jobNumber": "90037",
+      "employeeNumber": "274576"
+    },
+    {
+      "alias": "N39",
+      "nameAr": "منيب سليمان عيد القاضي",
+      "personId": "01M4Z3M9F0E3Q248Z3DA26FF47",
+      "jobNumber": "90038",
+      "employeeNumber": "112932"
+    },
+    {
+      "alias": "N40",
+      "nameAr": "مؤيد لافي احمد ابوعبيد",
+      "personId": "01M4Z3ME2YAB698SGN3R7XPG9K",
+      "jobNumber": "90039",
+      "employeeNumber": "123073"
+    },
+    {
+      "alias": "N41",
+      "nameAr": "نضال اسماعيل سليمان المرافي",
+      "personId": "01M4Z3MJHCXJDV65P19NSS1PTP",
+      "jobNumber": "90040",
+      "employeeNumber": "285163"
+    },
+    {
+      "alias": "N42",
+      "nameAr": "هشام محمود محمد اسماعيل",
+      "personId": "01M4Z3MQ34SPPFP2BHQ1T9AG9T",
+      "jobNumber": "90041",
+      "employeeNumber": "92662"
+    }
+  ],
+  "readback": {
+    "database": "tajwal_qa_maint05_202605",
+    "clientCount": 1,
+    "siteCount": 1,
+    "departmentCount": 1,
+    "peopleCount": 42,
+    "dailySheets": 0
+  },
+  "billing": {
+    "workPackages": 0,
+    "priceLists": 0,
+    "billedContracts": 0,
+    "invoices": 0,
+    "billingRuns": 0
+  }
+}

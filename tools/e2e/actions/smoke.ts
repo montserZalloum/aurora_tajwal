@@ -86,6 +86,12 @@ if (only === 't16-returned-segment-editor-shot') {
   process.exit(0)
 }
 
+if (only === 'a7-carry-over') {
+  const { runA7CarryOverWorkaroundSmoke } = await import('./smoke-a7-carry-over-workaround.js')
+  await runA7CarryOverWorkaroundSmoke()
+  process.exit(0)
+}
+
 if (only === 'a9-fork-id') {
   const { runA9ForkIdSmoke } = await import('./smoke-a9-fork-id.js')
   await runA9ForkIdSmoke()

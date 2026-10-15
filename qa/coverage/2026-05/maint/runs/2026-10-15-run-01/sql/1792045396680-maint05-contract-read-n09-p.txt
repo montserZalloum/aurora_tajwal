@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3NCKVZYSSEWZJZR7APG1P", "personId" : "01M4Z3G00ACVXHK8JSVFW1YYBM", "alias" : "ثائر امين احمد الدغيمات", "jobTitle" : "Helper", "attendanceType" : "شهري", "payRate" : "400.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

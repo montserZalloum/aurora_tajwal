@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3NKP8JP6H3MNF34VTSB03", "personId" : "01M4Z3GVKJJGBH5CE7N995QNTH", "alias" : "سردام راغافان سيندو راغافان", "jobTitle" : "Technician", "attendanceType" : "شهري", "payRate" : "710.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

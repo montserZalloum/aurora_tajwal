@@ -1,0 +1,9 @@
+{
+  "snapshot": "tajwal_qa_maint05_202605_snap_world2",
+  "stage": "world2",
+  "source_database": "tajwal_qa_maint05_202605",
+  "git_rev": "80dcb3a643bfd14dd6e195a3518398130736c587",
+  "created_at_utc": "2026-10-15T08:24:56.378331+00:00",
+  "readback": "snapshots/tajwal_qa_maint05_202605_snap_world2.readback.json",
+  "world_readback": "system/world2.json"
+}

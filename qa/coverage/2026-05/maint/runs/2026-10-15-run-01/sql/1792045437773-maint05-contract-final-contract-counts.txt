@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_maint05_202605", "people" : 42, "contracts" : 42, "primaryContracts" : 42, "workPackages" : 0, "extraActiveContracts" : 0}

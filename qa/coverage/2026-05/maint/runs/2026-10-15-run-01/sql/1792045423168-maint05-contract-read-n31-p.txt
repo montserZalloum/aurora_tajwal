@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3P6FTTQG34K17X1M9KYRZ", "personId" : "01M4Z3K50QCNKX0T4E7YKVN15D", "alias" : "عوني ماجد عبدالرحمن نعوم", "jobTitle" : "فني صيانة", "attendanceType" : "شهري", "payRate" : "2000.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

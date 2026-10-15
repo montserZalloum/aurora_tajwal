@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_maint05_202605", "runs" : [{"id" : "01M4ZCSW316NMVTM243YWP19R4", "sequence" : 1, "status" : "completed"}], "payslipCount" : 42, "settlementLineCount" : 5, "advanceInstallments" : 41, "advanceAmount" : "4950.0000"}

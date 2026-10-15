@@ -1,0 +1,54 @@
+{
+  "client": "maint",
+  "workbook_timestamp": "2026-10-15T00:00:00Z",
+  "filename_prefix": "MAINT",
+  "business_timezone": "Asia/Amman",
+  "badge_prefix": "MNT-",
+  "alias_regex": "N\\d{2}",
+  "reference_hours_field": "salary_grid_hours",
+  "hours_key": "hours",
+  "seconds_precision": true,
+  "source_sheet": "SALARY!F28:AJ70; MP (2) D/N/OFF retained as source roster information only",
+  "default_shift_code": "maint-day-8h",
+  "pattern_shift_codes": {
+    "M": "maint-day-8h",
+    "MHD1": "maint-day-8h",
+    "MHD10": "maint-day-8h",
+    "MHD11": "maint-day-8h",
+    "MHD13": "maint-day-8h",
+    "MHD14": "maint-day-8h",
+    "MHD15": "maint-day-8h",
+    "MHD16": "maint-day-8h",
+    "MHD17": "maint-day-8h",
+    "MHD18": "maint-day-8h",
+    "MHD19": "maint-day-8h",
+    "MHD2": "maint-day-8h",
+    "MHD3": "maint-day-8h",
+    "MHD4": "maint-day-8h",
+    "MHD5": "maint-day-8h",
+    "MHD6": "maint-day-8h",
+    "MHD7": "maint-day-8h",
+    "MHD8": "maint-day-8h",
+    "MHD9": "maint-day-8h"
+  },
+  "shift_definitions": {
+    "maint-day-8h": {
+      "start": "08:00",
+      "end": "16:00",
+      "break": "00:00",
+      "paid_hours": "8",
+      "basis": "CONVENTION CLOCKS-DAY: every person-day starts 08:00; end is IN plus source hours; zero break."
+    }
+  },
+  "two_person_aliases": [
+    "N01",
+    "N25"
+  ],
+  "department": "Maintenance",
+  "department_id": "1",
+  "department_id_note": "Synthetic import fixture ID only; canonical setup department is Maintenance; raw SALARY value 'Maintenence ' is an SI.",
+  "worksheet_title": "Maint May Synthetic",
+  "device_name": "Maint MHD May 2026 Synthetic",
+  "device_serial": "MAINT-2026-05-SYNTH-01",
+  "data_source": "Synthetic"
+}

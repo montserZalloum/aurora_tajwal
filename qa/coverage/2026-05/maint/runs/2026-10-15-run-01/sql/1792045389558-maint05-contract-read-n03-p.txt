@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3N5P54R06VY4BA372QE8S", "personId" : "01M4Z3F4EV6JBBD3YDEWZQNZB1", "alias" : "اكرم عبدالله سعيد الروله", "jobTitle" : "Helper", "attendanceType" : "شهري", "payRate" : "450.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

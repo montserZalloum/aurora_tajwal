@@ -1,0 +1,1061 @@
+{
+  "database": "tajwal_qa_maint05_202605",
+  "actor": "QA-MAINT05-HR / scoped HR owning role",
+  "action": "p5.approveRequest via the UI for the 14 pending requests; p5.readRequests used for the UI readback.",
+  "before": [
+    {
+      "id": "01M4Z5YE3SMQKGNMSRYE28S143",
+      "alias": "N01",
+      "jobNumber": "90000",
+      "from": "2026-05-09",
+      "to": "2026-05-09",
+      "days": "1.00",
+      "status": "approved"
+    },
+    {
+      "id": "01M4Z5ZHYCG7HC9C8QNJ6P0EN9",
+      "alias": "N01",
+      "jobNumber": "90000",
+      "from": "2026-05-10",
+      "to": "2026-05-10",
+      "days": "1.00",
+      "status": "requested"
+    },
+    {
+      "id": "01M4Z70F1TQDMPVG7CH9G0X6NH",
+      "alias": "N01",
+      "jobNumber": "90000",
+      "from": "2026-05-16",
+      "to": "2026-05-16",
+      "days": "1.00",
+      "status": "requested"
+    },
+    {
+      "id": "01M4Z70HEAJ2CK98W3JJXR6SMN",
+      "alias": "N01",
+      "jobNumber": "90000",
+      "from": "2026-05-17",
+      "to": "2026-05-17",
+      "days": "1.00",
+      "status": "requested"
+    },
+    {
+      "id": "01M4Z70M01A85EES0NZXR3WJRB",
+      "alias": "N01",
+      "jobNumber": "90000",
+      "from": "2026-05-21",
+      "to": "2026-05-21",
+      "days": "1.00",
+      "status": "requested"
+    },
+    {
+      "id": "01M4Z70PE5P5X0AERZ6DF285AX",
+      "alias": "N01",
+      "jobNumber": "90000",
+      "from": "2026-05-23",
+      "to": "2026-05-23",
+      "days": "1.00",
+      "status": "requested"
+    },
+    {
+      "id": "01M4Z71H2V61V4C2NYBM9GMD6Y",
+      "alias": "N07",
+      "jobNumber": "90006",
+      "from": "2026-05-01",
+      "to": "2026-05-01",
+      "days": "1.00",
+      "status": "approved"
+    },
+    {
+      "id": "01M4Z71KRKE867G4HJ8RZF7QYK",
+      "alias": "N07",
+      "jobNumber": "90006",
+      "from": "2026-05-10",
+      "to": "2026-05-10",
+      "days": "1.00",
+      "status": "requested"
+    },
+    {
+      "id": "01M4Z71PCHM6EE6D884BNHMDCC",
+      "alias": "N07",
+      "jobNumber": "90006",
+      "from": "2026-05-28",
+      "to": "2026-05-28",
+      "days": "1.00",
+      "status": "requested"
+    },
+    {
+      "id": "01M4Z70RZZSY6DCZN0GBWN96MF",
+      "alias": "N16",
+      "jobNumber": "90015",
+      "from": "2026-05-01",
+      "to": "2026-05-01",
+      "days": "1.00",
+      "status": "approved"
+    },
+    {
+      "id": "01M4Z70VMTKFTZY98YR955MN70",
+      "alias": "N16",
+      "jobNumber": "90015",
+      "from": "2026-05-08",
+      "to": "2026-05-08",
+      "days": "1.00",
+      "status": "requested"
+    },
+    {
+      "id": "01M4Z70YA6BF24R7769ACN13YQ",
+      "alias": "N16",
+      "jobNumber": "90015",
+      "from": "2026-05-09",
+      "to": "2026-05-09",
+      "days": "1.00",
+      "status": "requested"
+    },
+    {
+      "id": "01M4Z710ZNSS89XXK56BA222FM",
+      "alias": "N16",
+      "jobNumber": "90015",
+      "from": "2026-05-10",
+      "to": "2026-05-10",
+      "days": "1.00",
+      "status": "requested"
+    },
+    {
+      "id": "01M4Z713MKFB90DZ7PSDM14253",
+      "alias": "N16",
+      "jobNumber": "90015",
+      "from": "2026-05-19",
+      "to": "2026-05-19",
+      "days": "1.00",
+      "status": "requested"
+    },
+    {
+      "id": "01M4Z716BGV07D942MNDYMJ481",
+      "alias": "N16",
+      "jobNumber": "90015",
+      "from": "2026-05-31",
+      "to": "2026-05-31",
+      "days": "1.00",
+      "status": "requested"
+    },
+    {
+      "id": "01M4Z7191HQRXG3WBNTD70QJWQ",
+      "alias": "N23",
+      "jobNumber": "90022",
+      "from": "2026-05-03",
+      "to": "2026-05-03",
+      "days": "1.00",
+      "status": "approved"
+    },
+    {
+      "id": "01M4Z71BQYFWXW69ASM1RN82YW",
+      "alias": "N23",
+      "jobNumber": "90022",
+      "from": "2026-05-10",
+      "to": "2026-05-10",
+      "days": "1.00",
+      "status": "requested"
+    },
+    {
+      "id": "01M4Z71ECV5NPB8ETCMF2BCRPX",
+      "alias": "N23",
+      "jobNumber": "90022",
+      "from": "2026-05-11",
+      "to": "2026-05-11",
+      "days": "1.00",
+      "status": "requested"
+    }
+  ],
+  "attempts": [
+    {
+      "requestId": "01M4Z5ZHYCG7HC9C8QNJ6P0EN9",
+      "alias": "N01",
+      "from": "2026-05-10",
+      "result": "approved",
+      "status": 200,
+      "tierApplied": [
+        {
+          "date": "2026-05-10",
+          "day_index": 1,
+          "day_counter": 2,
+          "reason_ar": "الشريحة 1 (1–14) بنسبة 100.00٪ — الشرط «بدون شرط»",
+          "sequence": 1,
+          "tier_sequence": 1,
+          "pct": "100.00",
+          "pay_percentage": "100.00",
+          "condition_kind": "none",
+          "evidence_key": null,
+          "condition_evidence_key": null
+        }
+      ],
+      "cappedAtBalance": false
+    },
+    {
+      "requestId": "01M4Z70F1TQDMPVG7CH9G0X6NH",
+      "alias": "N01",
+      "from": "2026-05-16",
+      "result": "approved",
+      "status": 200,
+      "tierApplied": [
+        {
+          "date": "2026-05-16",
+          "day_index": 1,
+          "day_counter": 3,
+          "reason_ar": "الشريحة 1 (1–14) بنسبة 100.00٪ — الشرط «بدون شرط»",
+          "sequence": 1,
+          "tier_sequence": 1,
+          "pct": "100.00",
+          "pay_percentage": "100.00",
+          "condition_kind": "none",
+          "evidence_key": null,
+          "condition_evidence_key": null
+        }
+      ],
+      "cappedAtBalance": false
+    },
+    {
+      "requestId": "01M4Z70HEAJ2CK98W3JJXR6SMN",
+      "alias": "N01",
+      "from": "2026-05-17",
+      "result": "approved",
+      "status": 200,
+      "tierApplied": [
+        {
+          "date": "2026-05-17",
+          "day_index": 1,
+          "day_counter": 4,
+          "reason_ar": "الشريحة 1 (1–14) بنسبة 100.00٪ — الشرط «بدون شرط»",
+          "sequence": 1,
+          "tier_sequence": 1,
+          "pct": "100.00",
+          "pay_percentage": "100.00",
+          "condition_kind": "none",
+          "evidence_key": null,
+          "condition_evidence_key": null
+        }
+      ],
+      "cappedAtBalance": false
+    },
+    {
+      "requestId": "01M4Z70M01A85EES0NZXR3WJRB",
+      "alias": "N01",
+      "from": "2026-05-21",
+      "result": "approved",
+      "status": 200,
+      "tierApplied": [
+        {
+          "date": "2026-05-21",
+          "day_index": 1,
+          "day_counter": 5,
+          "reason_ar": "الشريحة 1 (1–14) بنسبة 100.00٪ — الشرط «بدون شرط»",
+          "sequence": 1,
+          "tier_sequence": 1,
+          "pct": "100.00",
+          "pay_percentage": "100.00",
+          "condition_kind": "none",
+          "evidence_key": null,
+          "condition_evidence_key": null
+        }
+      ],
+      "cappedAtBalance": false
+    },
+    {
+      "requestId": "01M4Z70PE5P5X0AERZ6DF285AX",
+      "alias": "N01",
+      "from": "2026-05-23",
+      "result": "approved",
+      "status": 200,
+      "tierApplied": [
+        {
+          "date": "2026-05-23",
+          "day_index": 1,
+          "day_counter": 6,
+          "reason_ar": "الشريحة 1 (1–14) بنسبة 100.00٪ — الشرط «بدون شرط»",
+          "sequence": 1,
+          "tier_sequence": 1,
+          "pct": "100.00",
+          "pay_percentage": "100.00",
+          "condition_kind": "none",
+          "evidence_key": null,
+          "condition_evidence_key": null
+        }
+      ],
+      "cappedAtBalance": false
+    },
+    {
+      "requestId": "01M4Z71KRKE867G4HJ8RZF7QYK",
+      "alias": "N07",
+      "from": "2026-05-10",
+      "result": "approved",
+      "status": 200,
+      "tierApplied": [
+        {
+          "date": "2026-05-10",
+          "day_index": 1,
+          "day_counter": 2,
+          "reason_ar": "الشريحة 1 (1–14) بنسبة 100.00٪ — الشرط «بدون شرط»",
+          "sequence": 1,
+          "tier_sequence": 1,
+          "pct": "100.00",
+          "pay_percentage": "100.00",
+          "condition_kind": "none",
+          "evidence_key": null,
+          "condition_evidence_key": null
+        }
+      ],
+      "cappedAtBalance": false
+    },
+    {
+      "requestId": "01M4Z71PCHM6EE6D884BNHMDCC",
+      "alias": "N07",
+      "from": "2026-05-28",
+      "result": "approved",
+      "status": 200,
+      "tierApplied": [
+        {
+          "date": "2026-05-28",
+          "day_index": 1,
+          "day_counter": 3,
+          "reason_ar": "الشريحة 1 (1–14) بنسبة 100.00٪ — الشرط «بدون شرط»",
+          "sequence": 1,
+          "tier_sequence": 1,
+          "pct": "100.00",
+          "pay_percentage": "100.00",
+          "condition_kind": "none",
+          "evidence_key": null,
+          "condition_evidence_key": null
+        }
+      ],
+      "cappedAtBalance": false
+    },
+    {
+      "requestId": "01M4Z70VMTKFTZY98YR955MN70",
+      "alias": "N16",
+      "from": "2026-05-08",
+      "result": "approved",
+      "status": 200,
+      "tierApplied": [
+        {
+          "date": "2026-05-08",
+          "day_index": 1,
+          "day_counter": 2,
+          "reason_ar": "الشريحة 1 (1–14) بنسبة 100.00٪ — الشرط «بدون شرط»",
+          "sequence": 1,
+          "tier_sequence": 1,
+          "pct": "100.00",
+          "pay_percentage": "100.00",
+          "condition_kind": "none",
+          "evidence_key": null,
+          "condition_evidence_key": null
+        }
+      ],
+      "cappedAtBalance": false
+    },
+    {
+      "requestId": "01M4Z70YA6BF24R7769ACN13YQ",
+      "alias": "N16",
+      "from": "2026-05-09",
+      "result": "approved",
+      "status": 200,
+      "tierApplied": [
+        {
+          "date": "2026-05-09",
+          "day_index": 1,
+          "day_counter": 3,
+          "reason_ar": "الشريحة 1 (1–14) بنسبة 100.00٪ — الشرط «بدون شرط»",
+          "sequence": 1,
+          "tier_sequence": 1,
+          "pct": "100.00",
+          "pay_percentage": "100.00",
+          "condition_kind": "none",
+          "evidence_key": null,
+          "condition_evidence_key": null
+        }
+      ],
+      "cappedAtBalance": false
+    },
+    {
+      "requestId": "01M4Z710ZNSS89XXK56BA222FM",
+      "alias": "N16",
+      "from": "2026-05-10",
+      "result": "approved",
+      "status": 200,
+      "tierApplied": [
+        {
+          "date": "2026-05-10",
+          "day_index": 1,
+          "day_counter": 4,
+          "reason_ar": "الشريحة 1 (1–14) بنسبة 100.00٪ — الشرط «بدون شرط»",
+          "sequence": 1,
+          "tier_sequence": 1,
+          "pct": "100.00",
+          "pay_percentage": "100.00",
+          "condition_kind": "none",
+          "evidence_key": null,
+          "condition_evidence_key": null
+        }
+      ],
+      "cappedAtBalance": false
+    },
+    {
+      "requestId": "01M4Z713MKFB90DZ7PSDM14253",
+      "alias": "N16",
+      "from": "2026-05-19",
+      "result": "approved",
+      "status": 200,
+      "tierApplied": [
+        {
+          "date": "2026-05-19",
+          "day_index": 1,
+          "day_counter": 5,
+          "reason_ar": "الشريحة 1 (1–14) بنسبة 100.00٪ — الشرط «بدون شرط»",
+          "sequence": 1,
+          "tier_sequence": 1,
+          "pct": "100.00",
+          "pay_percentage": "100.00",
+          "condition_kind": "none",
+          "evidence_key": null,
+          "condition_evidence_key": null
+        }
+      ],
+      "cappedAtBalance": false
+    },
+    {
+      "requestId": "01M4Z716BGV07D942MNDYMJ481",
+      "alias": "N16",
+      "from": "2026-05-31",
+      "result": "approved",
+      "status": 200,
+      "tierApplied": [
+        {
+          "date": "2026-05-31",
+          "day_index": 1,
+          "day_counter": 6,
+          "reason_ar": "الشريحة 1 (1–14) بنسبة 100.00٪ — الشرط «بدون شرط»",
+          "sequence": 1,
+          "tier_sequence": 1,
+          "pct": "100.00",
+          "pay_percentage": "100.00",
+          "condition_kind": "none",
+          "evidence_key": null,
+          "condition_evidence_key": null
+        }
+      ],
+      "cappedAtBalance": false
+    },
+    {
+      "requestId": "01M4Z71BQYFWXW69ASM1RN82YW",
+      "alias": "N23",
+      "from": "2026-05-10",
+      "result": "approved",
+      "status": 200,
+      "tierApplied": [
+        {
+          "date": "2026-05-10",
+          "day_index": 1,
+          "day_counter": 2,
+          "reason_ar": "الشريحة 1 (1–14) بنسبة 100.00٪ — الشرط «بدون شرط»",
+          "sequence": 1,
+          "tier_sequence": 1,
+          "pct": "100.00",
+          "pay_percentage": "100.00",
+          "condition_kind": "none",
+          "evidence_key": null,
+          "condition_evidence_key": null
+        }
+      ],
+      "cappedAtBalance": false
+    },
+    {
+      "requestId": "01M4Z71ECV5NPB8ETCMF2BCRPX",
+      "alias": "N23",
+      "from": "2026-05-11",
+      "result": "approved",
+      "status": 200,
+      "tierApplied": [
+        {
+          "date": "2026-05-11",
+          "day_index": 1,
+          "day_counter": 3,
+          "reason_ar": "الشريحة 1 (1–14) بنسبة 100.00٪ — الشرط «بدون شرط»",
+          "sequence": 1,
+          "tier_sequence": 1,
+          "pct": "100.00",
+          "pay_percentage": "100.00",
+          "condition_kind": "none",
+          "evidence_key": null,
+          "condition_evidence_key": null
+        }
+      ],
+      "cappedAtBalance": false
+    }
+  ],
+  "failure": null,
+  "after": [
+    {
+      "id": "01M4Z5YE3SMQKGNMSRYE28S143",
+      "alias": "N01",
+      "jobNumber": "90000",
+      "from": "2026-05-09",
+      "to": "2026-05-09",
+      "days": "1.00",
+      "status": "approved"
+    },
+    {
+      "id": "01M4Z5ZHYCG7HC9C8QNJ6P0EN9",
+      "alias": "N01",
+      "jobNumber": "90000",
+      "from": "2026-05-10",
+      "to": "2026-05-10",
+      "days": "1.00",
+      "status": "approved"
+    },
+    {
+      "id": "01M4Z70F1TQDMPVG7CH9G0X6NH",
+      "alias": "N01",
+      "jobNumber": "90000",
+      "from": "2026-05-16",
+      "to": "2026-05-16",
+      "days": "1.00",
+      "status": "approved"
+    },
+    {
+      "id": "01M4Z70HEAJ2CK98W3JJXR6SMN",
+      "alias": "N01",
+      "jobNumber": "90000",
+      "from": "2026-05-17",
+      "to": "2026-05-17",
+      "days": "1.00",
+      "status": "approved"
+    },
+    {
+      "id": "01M4Z70M01A85EES0NZXR3WJRB",
+      "alias": "N01",
+      "jobNumber": "90000",
+      "from": "2026-05-21",
+      "to": "2026-05-21",
+      "days": "1.00",
+      "status": "approved"
+    },
+    {
+      "id": "01M4Z70PE5P5X0AERZ6DF285AX",
+      "alias": "N01",
+      "jobNumber": "90000",
+      "from": "2026-05-23",
+      "to": "2026-05-23",
+      "days": "1.00",
+      "status": "approved"
+    },
+    {
+      "id": "01M4Z71H2V61V4C2NYBM9GMD6Y",
+      "alias": "N07",
+      "jobNumber": "90006",
+      "from": "2026-05-01",
+      "to": "2026-05-01",
+      "days": "1.00",
+      "status": "approved"
+    },
+    {
+      "id": "01M4Z71KRKE867G4HJ8RZF7QYK",
+      "alias": "N07",
+      "jobNumber": "90006",
+      "from": "2026-05-10",
+      "to": "2026-05-10",
+      "days": "1.00",
+      "status": "approved"
+    },
+    {
+      "id": "01M4Z71PCHM6EE6D884BNHMDCC",
+      "alias": "N07",
+      "jobNumber": "90006",
+      "from": "2026-05-28",
+      "to": "2026-05-28",
+      "days": "1.00",
+      "status": "approved"
+    },
+    {
+      "id": "01M4Z70RZZSY6DCZN0GBWN96MF",
+      "alias": "N16",
+      "jobNumber": "90015",
+      "from": "2026-05-01",
+      "to": "2026-05-01",
+      "days": "1.00",
+      "status": "approved"
+    },
+    {
+      "id": "01M4Z70VMTKFTZY98YR955MN70",
+      "alias": "N16",
+      "jobNumber": "90015",
+      "from": "2026-05-08",
+      "to": "2026-05-08",
+      "days": "1.00",
+      "status": "approved"
+    },
+    {
+      "id": "01M4Z70YA6BF24R7769ACN13YQ",
+      "alias": "N16",
+      "jobNumber": "90015",
+      "from": "2026-05-09",
+      "to": "2026-05-09",
+      "days": "1.00",
+      "status": "approved"
+    },
+    {
+      "id": "01M4Z710ZNSS89XXK56BA222FM",
+      "alias": "N16",
+      "jobNumber": "90015",
+      "from": "2026-05-10",
+      "to": "2026-05-10",
+      "days": "1.00",
+      "status": "approved"
+    },
+    {
+      "id": "01M4Z713MKFB90DZ7PSDM14253",
+      "alias": "N16",
+      "jobNumber": "90015",
+      "from": "2026-05-19",
+      "to": "2026-05-19",
+      "days": "1.00",
+      "status": "approved"
+    },
+    {
+      "id": "01M4Z716BGV07D942MNDYMJ481",
+      "alias": "N16",
+      "jobNumber": "90015",
+      "from": "2026-05-31",
+      "to": "2026-05-31",
+      "days": "1.00",
+      "status": "approved"
+    },
+    {
+      "id": "01M4Z7191HQRXG3WBNTD70QJWQ",
+      "alias": "N23",
+      "jobNumber": "90022",
+      "from": "2026-05-03",
+      "to": "2026-05-03",
+      "days": "1.00",
+      "status": "approved"
+    },
+    {
+      "id": "01M4Z71BQYFWXW69ASM1RN82YW",
+      "alias": "N23",
+      "jobNumber": "90022",
+      "from": "2026-05-10",
+      "to": "2026-05-10",
+      "days": "1.00",
+      "status": "approved"
+    },
+    {
+      "id": "01M4Z71ECV5NPB8ETCMF2BCRPX",
+      "alias": "N23",
+      "jobNumber": "90022",
+      "from": "2026-05-11",
+      "to": "2026-05-11",
+      "days": "1.00",
+      "status": "approved"
+    }
+  ],
+  "approvedCount": 18,
+  "pendingCount": 0,
+  "totalCount": 18,
+  "uiReadback": [
+    {
+      "alias": "N01",
+      "expectedRows": 6,
+      "rows": [
+        {
+          "requestId": "01M4Z70PE5P5X0AERZ6DF285AX",
+          "leaveType": "إجازة مرضية",
+          "dateRange": "23/05/202623/05/2026",
+          "status": "approved"
+        },
+        {
+          "requestId": "01M4Z70M01A85EES0NZXR3WJRB",
+          "leaveType": "إجازة مرضية",
+          "dateRange": "21/05/202621/05/2026",
+          "status": "approved"
+        },
+        {
+          "requestId": "01M4Z70HEAJ2CK98W3JJXR6SMN",
+          "leaveType": "إجازة مرضية",
+          "dateRange": "17/05/202617/05/2026",
+          "status": "approved"
+        },
+        {
+          "requestId": "01M4Z70F1TQDMPVG7CH9G0X6NH",
+          "leaveType": "إجازة مرضية",
+          "dateRange": "16/05/202616/05/2026",
+          "status": "approved"
+        },
+        {
+          "requestId": "01M4Z5ZHYCG7HC9C8QNJ6P0EN9",
+          "leaveType": "إجازة مرضية",
+          "dateRange": "10/05/202610/05/2026",
+          "status": "approved"
+        },
+        {
+          "requestId": "01M4Z5YE3SMQKGNMSRYE28S143",
+          "leaveType": "إجازة مرضية",
+          "dateRange": "09/05/202609/05/2026",
+          "status": "approved"
+        }
+      ]
+    },
+    {
+      "alias": "N07",
+      "expectedRows": 3,
+      "rows": [
+        {
+          "requestId": "01M4Z71PCHM6EE6D884BNHMDCC",
+          "leaveType": "إجازة مرضية",
+          "dateRange": "28/05/202628/05/2026",
+          "status": "approved"
+        },
+        {
+          "requestId": "01M4Z71KRKE867G4HJ8RZF7QYK",
+          "leaveType": "إجازة مرضية",
+          "dateRange": "10/05/202610/05/2026",
+          "status": "approved"
+        },
+        {
+          "requestId": "01M4Z71H2V61V4C2NYBM9GMD6Y",
+          "leaveType": "إجازة مرضية",
+          "dateRange": "01/05/202601/05/2026",
+          "status": "approved"
+        }
+      ]
+    },
+    {
+      "alias": "N16",
+      "expectedRows": 6,
+      "rows": [
+        {
+          "requestId": "01M4Z716BGV07D942MNDYMJ481",
+          "leaveType": "إجازة مرضية",
+          "dateRange": "31/05/202631/05/2026",
+          "status": "approved"
+        },
+        {
+          "requestId": "01M4Z713MKFB90DZ7PSDM14253",
+          "leaveType": "إجازة مرضية",
+          "dateRange": "19/05/202619/05/2026",
+          "status": "approved"
+        },
+        {
+          "requestId": "01M4Z710ZNSS89XXK56BA222FM",
+          "leaveType": "إجازة مرضية",
+          "dateRange": "10/05/202610/05/2026",
+          "status": "approved"
+        },
+        {
+          "requestId": "01M4Z70YA6BF24R7769ACN13YQ",
+          "leaveType": "إجازة مرضية",
+          "dateRange": "09/05/202609/05/2026",
+          "status": "approved"
+        },
+        {
+          "requestId": "01M4Z70VMTKFTZY98YR955MN70",
+          "leaveType": "إجازة مرضية",
+          "dateRange": "08/05/202608/05/2026",
+          "status": "approved"
+        },
+        {
+          "requestId": "01M4Z70RZZSY6DCZN0GBWN96MF",
+          "leaveType": "إجازة مرضية",
+          "dateRange": "01/05/202601/05/2026",
+          "status": "approved"
+        }
+      ]
+    },
+    {
+      "alias": "N23",
+      "expectedRows": 3,
+      "rows": [
+        {
+          "requestId": "01M4Z71ECV5NPB8ETCMF2BCRPX",
+          "leaveType": "إجازة مرضية",
+          "dateRange": "11/05/202611/05/2026",
+          "status": "approved"
+        },
+        {
+          "requestId": "01M4Z71BQYFWXW69ASM1RN82YW",
+          "leaveType": "إجازة مرضية",
+          "dateRange": "10/05/202610/05/2026",
+          "status": "approved"
+        },
+        {
+          "requestId": "01M4Z7191HQRXG3WBNTD70QJWQ",
+          "leaveType": "إجازة مرضية",
+          "dateRange": "03/05/202603/05/2026",
+          "status": "approved"
+        }
+      ]
+    }
+  ],
+  "balances": [
+    {
+      "alias": "N01",
+      "asOf": "2026-01-01",
+      "openingDays": "14.00",
+      "accrued": "0.00",
+      "taken": "0.00",
+      "adjusted": "0.00",
+      "available": "14.00",
+      "contractYearAnchor": "2026-01-01",
+      "source": "opening",
+      "reasonCodeId": null
+    },
+    {
+      "alias": "N01",
+      "asOf": "2026-10-15",
+      "openingDays": "0.00",
+      "accrued": "0.00",
+      "taken": "1.00",
+      "adjusted": "0.00",
+      "available": "-1.00",
+      "contractYearAnchor": "2026-05-01",
+      "source": "request",
+      "reasonCodeId": null
+    },
+    {
+      "alias": "N01",
+      "asOf": "2026-10-15",
+      "openingDays": "0.00",
+      "accrued": "0.00",
+      "taken": "1.00",
+      "adjusted": "0.00",
+      "available": "-1.00",
+      "contractYearAnchor": "2026-05-01",
+      "source": "request",
+      "reasonCodeId": null
+    },
+    {
+      "alias": "N01",
+      "asOf": "2026-10-15",
+      "openingDays": "0.00",
+      "accrued": "0.00",
+      "taken": "1.00",
+      "adjusted": "0.00",
+      "available": "-1.00",
+      "contractYearAnchor": "2026-05-01",
+      "source": "request",
+      "reasonCodeId": null
+    },
+    {
+      "alias": "N01",
+      "asOf": "2026-10-15",
+      "openingDays": "0.00",
+      "accrued": "0.00",
+      "taken": "1.00",
+      "adjusted": "0.00",
+      "available": "-1.00",
+      "contractYearAnchor": "2026-05-01",
+      "source": "request",
+      "reasonCodeId": null
+    },
+    {
+      "alias": "N01",
+      "asOf": "2026-10-15",
+      "openingDays": "0.00",
+      "accrued": "0.00",
+      "taken": "1.00",
+      "adjusted": "0.00",
+      "available": "-1.00",
+      "contractYearAnchor": "2026-05-01",
+      "source": "request",
+      "reasonCodeId": null
+    },
+    {
+      "alias": "N01",
+      "asOf": "2026-10-15",
+      "openingDays": "0.00",
+      "accrued": "0.00",
+      "taken": "1.00",
+      "adjusted": "0.00",
+      "available": "-1.00",
+      "contractYearAnchor": "2026-05-01",
+      "source": "request",
+      "reasonCodeId": null
+    },
+    {
+      "alias": "N07",
+      "asOf": "2026-01-01",
+      "openingDays": "14.00",
+      "accrued": "0.00",
+      "taken": "0.00",
+      "adjusted": "0.00",
+      "available": "14.00",
+      "contractYearAnchor": "2026-01-01",
+      "source": "opening",
+      "reasonCodeId": null
+    },
+    {
+      "alias": "N07",
+      "asOf": "2026-10-15",
+      "openingDays": "0.00",
+      "accrued": "0.00",
+      "taken": "1.00",
+      "adjusted": "0.00",
+      "available": "-1.00",
+      "contractYearAnchor": "2026-05-01",
+      "source": "request",
+      "reasonCodeId": null
+    },
+    {
+      "alias": "N07",
+      "asOf": "2026-10-15",
+      "openingDays": "0.00",
+      "accrued": "0.00",
+      "taken": "1.00",
+      "adjusted": "0.00",
+      "available": "-1.00",
+      "contractYearAnchor": "2026-05-01",
+      "source": "request",
+      "reasonCodeId": null
+    },
+    {
+      "alias": "N07",
+      "asOf": "2026-10-15",
+      "openingDays": "0.00",
+      "accrued": "0.00",
+      "taken": "1.00",
+      "adjusted": "0.00",
+      "available": "-1.00",
+      "contractYearAnchor": "2026-05-01",
+      "source": "request",
+      "reasonCodeId": null
+    },
+    {
+      "alias": "N16",
+      "asOf": "2026-01-01",
+      "openingDays": "14.00",
+      "accrued": "0.00",
+      "taken": "0.00",
+      "adjusted": "0.00",
+      "available": "14.00",
+      "contractYearAnchor": "2026-01-01",
+      "source": "opening",
+      "reasonCodeId": null
+    },
+    {
+      "alias": "N16",
+      "asOf": "2026-10-15",
+      "openingDays": "0.00",
+      "accrued": "0.00",
+      "taken": "1.00",
+      "adjusted": "0.00",
+      "available": "-1.00",
+      "contractYearAnchor": "2026-05-01",
+      "source": "request",
+      "reasonCodeId": null
+    },
+    {
+      "alias": "N16",
+      "asOf": "2026-10-15",
+      "openingDays": "0.00",
+      "accrued": "0.00",
+      "taken": "1.00",
+      "adjusted": "0.00",
+      "available": "-1.00",
+      "contractYearAnchor": "2026-05-01",
+      "source": "request",
+      "reasonCodeId": null
+    },
+    {
+      "alias": "N16",
+      "asOf": "2026-10-15",
+      "openingDays": "0.00",
+      "accrued": "0.00",
+      "taken": "1.00",
+      "adjusted": "0.00",
+      "available": "-1.00",
+      "contractYearAnchor": "2026-05-01",
+      "source": "request",
+      "reasonCodeId": null
+    },
+    {
+      "alias": "N16",
+      "asOf": "2026-10-15",
+      "openingDays": "0.00",
+      "accrued": "0.00",
+      "taken": "1.00",
+      "adjusted": "0.00",
+      "available": "-1.00",
+      "contractYearAnchor": "2026-05-01",
+      "source": "request",
+      "reasonCodeId": null
+    },
+    {
+      "alias": "N16",
+      "asOf": "2026-10-15",
+      "openingDays": "0.00",
+      "accrued": "0.00",
+      "taken": "1.00",
+      "adjusted": "0.00",
+      "available": "-1.00",
+      "contractYearAnchor": "2026-05-01",
+      "source": "request",
+      "reasonCodeId": null
+    },
+    {
+      "alias": "N16",
+      "asOf": "2026-10-15",
+      "openingDays": "0.00",
+      "accrued": "0.00",
+      "taken": "1.00",
+      "adjusted": "0.00",
+      "available": "-1.00",
+      "contractYearAnchor": "2026-05-01",
+      "source": "request",
+      "reasonCodeId": null
+    },
+    {
+      "alias": "N23",
+      "asOf": "2026-01-01",
+      "openingDays": "14.00",
+      "accrued": "0.00",
+      "taken": "0.00",
+      "adjusted": "0.00",
+      "available": "14.00",
+      "contractYearAnchor": "2026-01-01",
+      "source": "opening",
+      "reasonCodeId": null
+    },
+    {
+      "alias": "N23",
+      "asOf": "2026-10-15",
+      "openingDays": "0.00",
+      "accrued": "0.00",
+      "taken": "1.00",
+      "adjusted": "0.00",
+      "available": "-1.00",
+      "contractYearAnchor": "2026-05-01",
+      "source": "request",
+      "reasonCodeId": null
+    },
+    {
+      "alias": "N23",
+      "asOf": "2026-10-15",
+      "openingDays": "0.00",
+      "accrued": "0.00",
+      "taken": "1.00",
+      "adjusted": "0.00",
+      "available": "-1.00",
+      "contractYearAnchor": "2026-05-01",
+      "source": "request",
+      "reasonCodeId": null
+    },
+    {
+      "alias": "N23",
+      "asOf": "2026-10-15",
+      "openingDays": "0.00",
+      "accrued": "0.00",
+      "taken": "1.00",
+      "adjusted": "0.00",
+      "available": "-1.00",
+      "contractYearAnchor": "2026-05-01",
+      "source": "request",
+      "reasonCodeId": null
+    }
+  ]
+}

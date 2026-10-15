@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3PGBCTMQ2655ZKPZM3E6K", "personId" : "01M4Z3M9F0E3Q248Z3DA26FF47", "alias" : "منيب سليمان عيد القاضي", "jobTitle" : "Store In charge", "attendanceType" : "شهري", "payRate" : "400.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

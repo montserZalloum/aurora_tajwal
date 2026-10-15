@@ -1,0 +1,31 @@
+{
+  "database": "tajwal_qa_maint05_202605",
+  "convention": "CONVENTION OT-REASON",
+  "actor": "U-152 / A-21 admin reason-catalog role",
+  "reason": {
+    "id": "01M4Z69RCFZ2DC3SPX0DVTEC8N",
+    "domain": "overtime_authorization",
+    "nameAr": "تشغيل/صيانة طارئة",
+    "nameEn": "Emergency operation or maintenance",
+    "requiresNote": true,
+    "requiresApproval": false,
+    "createdByLogin": null
+  },
+  "created": true,
+  "beforeUi": [
+    {
+      "النطاق": "لا توجد رموز أسباب في هذا النطاق بعد"
+    }
+  ],
+  "afterUi": [
+    {
+      "domain": "اعتماد العمل الإضافي",
+      "name_ar": "تشغيل/صيانة طارئة",
+      "name_en": "Emergency operation or maintenance",
+      "requires_note": "نعم",
+      "requires_approval": "لا"
+    }
+  ],
+  "active": true,
+  "use": "A-21 reason available for entity-scoped project-manager OT authorization in the next stage."
+}

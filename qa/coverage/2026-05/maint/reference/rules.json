@@ -1,0 +1,347 @@
+{
+  "client": "maint",
+  "period": "2026-05",
+  "rules": [
+    {
+      "rule_id": "WB-01",
+      "rule": "42 named employees are aliased N01–N42 in SALARY row order; the 43rd slot, SALARY row 32, is blank and retained in reconciliation as a ghost, not as a person.",
+      "source": [
+        "SALARY!A28:CA70"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-02",
+      "rule": "The SALARY pattern block is rows 4–26, days 1–31 are F:AJ; each unique pattern is keyed by E. Required-hours AL is numeric template hours summed with text PH markers excluded.",
+      "source": [
+        "SALARY!E4:AJ26",
+        "SALARY!AL28:AL70"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-03",
+      "rule": "SALARY row r maps to attendance row r−26. SALARY actual grid F:AJ maps to الدوام D:AH; daily classes are basic AK:BO, overtime BR:CX, rest CY:EC, PH EF:FJ; summary columns are BP/CW/ED/FK.",
+      "source": [
+        "SALARY!F28:AJ70",
+        "الدوام!D2:FK44"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-04",
+      "rule": "Friday employee row is SALARY row−1. F:AJ is a manually duplicated attendance grid; AN:AS are F1–F6, AT sums them, AU=AT+AV, AV is the manual Eid-hours block, AW mirrors attendance type, and SALARY AP links AU.",
+      "source": [
+        "Friday!A27:AX69",
+        "SALARY!AP28:AP70"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-05",
+      "rule": "Annual maps SALARY row r to Annual row r−26; C:AG are daily hours, AH sums leave days, AJ is prior balance, AK is total; BI = BH ÷ (8×A3) × C ÷ 3. Annual has no positive leave this month.",
+      "source": [
+        "Annual!B2:AK44",
+        "SALARY!BH28:BI70"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-06",
+      "rule": "Sick is an aggregate list without dates: employee number A, name B, hours C. SALARY BF sums Sick!C by exact normalized name and BG = BF ÷ (8×A3) × C ÷ 3.",
+      "source": [
+        "Sick!A2:C28",
+        "SALARY!BF28:BG70"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-07",
+      "rule": "SALARY BY is the employee number used by BL's exact VLOOKUP into سلف A:C. The advances sheet carries employee number, name, amount, and an empty remainder column D; BL returns the first matching amount.",
+      "source": [
+        "SALARY!BY28:BY70",
+        "سلف!A1:D207",
+        "SALARY!BL28:BL70"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-08",
+      "rule": "خصومات rows 2–5 are exact-name lookups for SALARY BN, except manual cells without formulas; the only ledger row is employee 274576 at 24 JOD.",
+      "source": [
+        "خصومات!A1:C5",
+        "SALARY!BN28:BN70"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-09",
+      "rule": "Workbook classifications assign actual hours on PH-marked pattern cells to PH; on numeric pattern days up to roster hours is basic and excess is OT; actual hours on blank pattern days are rest-day work. Continuity is AM+AN+AQ+AO=AK.",
+      "source": [
+        "SALARY!AM28:AR70",
+        "الدوام!AK2:FK44",
+        "tools/corpus/units/05-maint.py COLUMN_MAP"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WB-10",
+      "rule": "All employees are شهري. Workbook basic AV=(C÷248)×(basic hours+Friday AU); OT and rest/PH premiums use C÷248 with monthly ×1.25/×1.5/×1.5; source salary formulas are recomputed independently.",
+      "source": [
+        "SALARY!A3:C3",
+        "SALARY!AU28:AY70",
+        "tools/corpus/units/05-maint.py"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-11",
+      "rule": "General allowance BA is D × positive basic-classified attendance days ÷ numeric non-PH pattern workdays; BB personal allowance is 100 JOD on SALARY row 43 = N15 and BB44 (N16) is blank; BC and BE are source inputs; BM is the separate older-advance installment; BD sums BA:BC.",
+      "source": [
+        "SALARY!BA28:BE70",
+        "SALARY!BM28:BM70",
+        "الدوام!AK2:BO44",
+        "SALARY!E4:AJ26"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-12",
+      "rule": "Sick and annual leave pay use hours × salary ÷248 ÷3; gross BJ sums AV+AZ+BD+BE+BG+BI; deductions BO=BM+BL+BK+BN; BP=BJ−BO; BU=TRUNC(BP,2).",
+      "source": [
+        "SALARY!BF28:BU70"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-13",
+      "rule": "Workbook SS formula is C×7.5% when COUNT(F:AJ)>15. The exception ledger includes manual/deleted cells, including amounts that differ from the formula counterfactual.",
+      "source": [
+        "SALARY!C28:C70",
+        "SALARY!BK28:BK70",
+        "tools/corpus/units/05-maint.py REPORT_EXCEPTIONS"
+      ],
+      "flag": "reference"
+    },
+    {
+      "rule_id": "WB-14",
+      "rule": "May 25–30 are PH markers in every SALARY template except unused K. The customer calendar convention recognizes 25–30; 1 May remains ordinary pending client confirmation. Infer PH work/rest from each SALARY pattern cycle; MP (2) D/N/OFF is source-only comparison data. PD-66 keeps a pattern-rest day as rest inside the holiday span.",
+      "source": [
+        "SALARY!E4:AJ26",
+        "May 2026 MHD Maint. MP (2)!E2:AI41 (source-only cross-check)",
+        "docs/phases/DECISIONS.md PD-66, PD-573"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-01",
+      "rule": "Monthly basic rate is salary÷248; premium denominator equals basic under BR-3/PD-383. One displayed Basic line folds ordinary basic, paid rest, and holiday allowance under PD-364.",
+      "source": [
+        "docs/requirements.md BR-3, BR-6a, BR-8",
+        "docs/phases/DECISIONS.md PD-364, PD-383"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-02",
+      "rule": "BR-6a paid rest = MAX(0,8×employed_days−PH-inclusive roster hours) × monthly completion ratio (worked qualifying pattern days ÷ available pattern workdays); PH days count in the numerator but are excluded from the denominator (PD-386); paid leave counts under FR-FRI-12.",
+      "source": [
+        "docs/requirements.md BR-6, BR-6a",
+        "docs/PRD.md §§5.5.1–5.5.3",
+        "docs/phases/DECISIONS.md PD-386"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-03",
+      "rule": "Monthly OT ×1.25, rest-day work ×1.5, PH work ×1.5, each priced on C÷248. PH work hours stack with the holiday allowance; a recognised PH converts only a pattern work day, and a rest day remains rest (PD-66/PD-573).",
+      "source": [
+        "docs/requirements.md BR-1, BR-2, BR-3, BR-8",
+        "docs/phases/DECISIONS.md PD-66, PD-573"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-04",
+      "rule": "Monthly PH allowance is the day's own roster hours for each recognized PH work date, worked or not, if whole-month continuity and denial_cutoff=0 pass; May 25–30 are the client-calendar convention, May 1 is not assumed.",
+      "source": [
+        "docs/requirements.md BR-8, BR-22, FR-FRI-7",
+        "docs/PRD.md §5.5.3",
+        "docs/phases/DECISIONS.md PD-66, PD-573"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-05",
+      "rule": "Written-rule sick pay uses the configured first tier: first 14 days at 100% under FR-PAY-15 / BR-10a; paid Sick hours also count toward BR-6a completion under FR-FRI-12. Workbook BG instead uses BF ÷ (8×A3) × C ÷ 3, so the source formula and written-rule amount differ and remain OR-MAINT-04 for owner review. Sick dates are synthetic because the sheet stores aggregate hours only; N07's 24 Sick h exceed ordinary non-PH shortfall capacity by 2.5 h, placed on a zero-attendance scheduled PH date and flagged as SI. Annual has no used days.",
+      "source": [
+        "docs/requirements.md FR-PAY-15, BR-6a, BR-10a, FR-FRI-12",
+        "docs/PRD.md §§5.5.2, 5.5.4",
+        "docs/phases/DECISIONS.md PD-386",
+        "SALARY!BF28:BG70",
+        "Sick!A2:C28",
+        "Annual!C2:AG61"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-06",
+      "rule": "General allowance is prorated by positive-basic days ÷ pattern workdays; personal allowance is never prorated. Approved current advance instalments and other documented deductions reduce net; deviations are first-class reasoned overrides.",
+      "source": [
+        "docs/requirements.md BR-11, BR-12, BR-16",
+        "docs/phases/DECISIONS.md PD-430"
+      ],
+      "flag": "derived"
+    },
+    {
+      "rule_id": "WR-07",
+      "rule": "BR-9a/9c use one person-level 7.5% SS subscription; monthly workers are covered regardless of attendance days except a first month below 16 days. The corpus/workbook's strict >15-day `full_salary` threshold is retained as source evidence (WB-13), not applied uniformly to this monthly cohort. SS-BK enrolls employees with nonzero cached BK and derives registered wage as BK÷7.5%, subject to the effective wage bounds under BR-9d/G-50. Tax uses TAX-JO2026 progressive annual brackets and the 9,000 exemption under G-28, pending accountant confirmation.",
+      "source": [
+        "docs/requirements.md BR-9, BR-9a, BR-9c, BR-9d",
+        "docs/PRD.md §5.5.6",
+        "tools/corpus/units/05-maint.py _ss_pots()/rules.ss_policy",
+        "qa/coverage/GAPS.md G-28, G-50",
+        "qa/coverage/2026-05/golden/runs/2026-10-14-run-01/calc/README.md",
+        "qa/coverage/2026-05/gas/runs/2026-10-14-run-01/calc/README.md"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-SS-BK",
+      "rule": "CONVENTION SS-BK: enroll exactly employees with nonzero SALARY BK; registered wage = BK÷0.075; employee share is 7.5%; use hire placeholder 2026-01-01 for enrollees. This equals C for everyone except N11=600 (C=1000), N29=300 (C=1280), N31=4000 (C=2000); if 4000 is refused for N31, fallback C gives SS=150 rather than 300.",
+      "source": [
+        "SALARY!C28:C70",
+        "SALARY!BK28:BK70",
+        "qa/coverage/2026-05/golden/runs/2026-10-14-run-01/calc/README.md",
+        "qa/coverage/2026-05/gas/runs/2026-10-14-run-01/calc/README.md"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-ADV-BL",
+      "rule": "CONVENTION ADV-BL: treat the first exact employee-number voucher returned by SALARY BL as the current May installment. Enter before P-2 sequence 1; blank ledger remainder means outstanding balance and schedule are unknown.",
+      "source": [
+        "SALARY!BY28:BY70",
+        "SALARY!BL28:BL70",
+        "سلف!A1:D207",
+        "docs/requirements.md BR-12"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-ADV-OLD",
+      "rule": "CONVENTION ADV-OLD: each nonzero SALARY BM `سلف قديمة` value is the May installment of a second older advance, entered as an advance (not P-7) for N10, N15, N21, N26, N29 and N36. Re-check carry to P-2 sequence 2 under fixed G-49 / PD-735 / PD-742.",
+      "source": [
+        "SALARY!BM28:BM70",
+        "docs/requirements.md BR-12",
+        "docs/phases/DECISIONS.md PD-735, PD-742"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-TAX-JO2026",
+      "rule": "CONVENTION TAX-JO2026 / G-28: apply the static Jordan-2026 progressive brackets with a 9,000 JOD annual exemption; accountant confirmation remains open.",
+      "source": [
+        "qa/coverage/GAPS.md G-28",
+        "qa/coverage/2026-05/gas/runs/2026-10-14-run-01/calc/README.md",
+        "docs/phases/DECISIONS.md DD-5"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-HIRE-PLACEHOLDER",
+      "rule": "CONVENTION HIRE-PLACEHOLDER: use 2026-01-01 for anyone with SS, advances, or leave balance; otherwise contract start 2026-05-01. No hire/contract dates are present in this workbook.",
+      "source": [
+        "SALARY!A28:CA70",
+        "سلف!A2:D207",
+        "Sick!A2:C28",
+        "Annual!B2:AK61"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-LEAVE-DATES",
+      "rule": "Sick carries aggregate hours only; synthesize dates against uncovered hours on scheduled workdays, prefer whole-shift capacity, and never exceed the date's 8-hour missing capacity. Use a scheduled PH date only after ordinary non-PH shortfall capacity is exhausted; label synthetic dates and source inconsistency. N07's partial 0.5–2.5 h requests are not expressible by a whole-day P-5 form; the sidecar provides a replace-not-add 3×8 h zero-attendance fallback, preferring non-PH dates. No positive Annual leave date is present.",
+      "source": [
+        "Sick!A2:C28",
+        "Annual!C2:AG61",
+        "docs/requirements.md BR-10a",
+        "qa/coverage/2026-05/maint/punches/ot-and-acceptances.json"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-CLIENT-PH-CALENDAR",
+      "rule": "Recognize May 25–30 only (Independence Day + Eid); May 1 Labour Day is ordinary for this oracle pending client confirmation. Infer PH work/rest from the SALARY pattern cycle; pattern rests remain rests. MP (2) D/N/OFF is source-only and discrepancies are SIs.",
+      "source": [
+        "qa/coverage/2026-05/golden/runs/2026-10-14-run-01/calc/README.md",
+        "docs/phases/DECISIONS.md PD-66, PD-573",
+        "SALARY!E4:AJ26",
+        "May 2026 MHD Maint. MP (2)!E2:AI41 (source-only cross-check)"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-CLOCKS-DAY",
+      "rule": "CONVENTION CLOCKS-DAY: every positive person-day uses maint-day-8h, IN 08:00, zero break, OUT=IN+hours. MP D/N is source roster information only; it does not select a clock or premium. N13's 24 h on 2 May is one pair 08:00 to 08:00 next day; BR-5 entry date is 2 May (K-105 N-E).",
+      "source": [
+        "SALARY!F28:AJ70",
+        "SALARY!G41",
+        "May 2026 MHD Maint. MP (2)!E2:AI41",
+        "docs/requirements.md BR-5",
+        "qa/coverage/tools/README.md synthetic punch rules"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-SITE-INPUT",
+      "rule": "CONVENTION SITE-INPUT: use p0's Tajwal legal entity, A-1 client شركة العطارات للتشغيل والصيانة (OMCO), site MHD صيانة — العطارات, and normalized department Maintenance. Raw SALARY `Maintenence ` is retained as SI evidence.",
+      "source": [
+        "qa/coverage/PROMPT.md lesson 6, lesson 33",
+        "SALARY!AS28:AS70",
+        "A-1 client setup"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-ALLOWANCE-MECHANISM",
+      "rule": "Use E-3 contract allowance kinds/scopes for general D, personal BB and per-grant bonus BC under BR-11 and PD-371. JPMC July used E-3 for general/personal and had no nonzero BC bonus. P-7 is used for the signed BE and manual BN one-off adjustments.",
+      "source": [
+        "docs/requirements.md BR-11, FR-PAY-1",
+        "docs/PRD.md §5.5.5",
+        "docs/phases/DECISIONS.md PD-371, PD-734",
+        "qa/coverage/2026-07/jpmc-shadeeh/runs/2026-10-12-run-01/REPORT.md"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-PAYROLL-ORDER",
+      "rule": "Run P-2 sequence 1, then create/approve P-7 entries, then run P-2 sequence 2 (lesson 35). G-49 is fixed by PD-735/PD-742; verify current and older advances carry exactly once to sequence 2.",
+      "source": [
+        "qa/coverage/PROMPT.md lesson 35",
+        "docs/phases/DECISIONS.md PD-735, PD-742",
+        "qa/coverage/GAPS.md G-49"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "CONV-P7-MANUAL",
+      "rule": "CONVENTION P7-MANUAL: BE differences are signed positive P-7 entries; manual BN deductions are entered as signed-negative P-7 adjustments with reason and separate approval under PD-734. BM is ADV-OLD, BB/BC are contract allowance kinds, and none are P-7 inputs. Preserve exact source amounts; show P-7 display values to six decimals, half up.",
+      "source": [
+        "SALARY!BE28:BE70",
+        "SALARY!BN28:BN70",
+        "docs/phases/DECISIONS.md PD-430, PD-734",
+        "qa/coverage/GAPS.md G-19, G-20"
+      ],
+      "flag": "convention"
+    },
+    {
+      "rule_id": "READER-01",
+      "rule": "Each formula in the mapped SALARY employee rows is independently recomputed from workbook inputs and compared with its cached value.",
+      "source": [
+        "formula cells in SALARY employee rows"
+      ],
+      "flag": "derived"
+    }
+  ]
+}

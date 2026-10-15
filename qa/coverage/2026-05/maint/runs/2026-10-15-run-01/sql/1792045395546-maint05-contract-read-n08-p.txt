@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3NBGAW8MQQT2EXE16R70P", "personId" : "01M4Z3FVF3R592V2ZDPPHHEKA6", "alias" : "تامر وليد سليمان الشقارين", "jobTitle" : "Helper", "attendanceType" : "شهري", "payRate" : "400.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

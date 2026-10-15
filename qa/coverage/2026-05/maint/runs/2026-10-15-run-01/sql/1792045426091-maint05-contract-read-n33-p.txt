@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3P9AZ9PYMANRW55NQKF0X", "personId" : "01M4Z3KE4AFY3HSCABJB7J55M0", "alias" : "ماجد محمد احمد ابوزيد", "jobTitle" : "Helper", "attendanceType" : "شهري", "payRate" : "400.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

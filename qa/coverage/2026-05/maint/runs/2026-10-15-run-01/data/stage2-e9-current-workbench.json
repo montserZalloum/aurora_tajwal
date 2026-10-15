@@ -1,0 +1,25 @@
+{
+  "database": "tajwal_qa_maint05_202605",
+  "actor": "QA-MAINT05-HR",
+  "batches": [
+    {
+      "id": "01M4Z5N1JER17DH3H2B215GCZB",
+      "label": "MAINT05-MAY26-OPENING-ADV",
+      "status": "posted",
+      "asOf": "2026-05-01",
+      "source": "customer"
+    }
+  ],
+  "workbench": {
+    "hasBatchPicker": true,
+    "planRows": 77,
+    "canOpenBatch": false,
+    "asOfDateShown": true,
+    "asOfDateText": "01/05/2026",
+    "batchStatusShown": true
+  },
+  "url": "http://localhost:4813/employee/opening-balances",
+  "canOpenBatch": false,
+  "selectedBatchStatus": "posted",
+  "note": "Read-only check after E-9 defaulted to the existing non-void batch; no new batch or plan was written."
+}

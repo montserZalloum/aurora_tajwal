@@ -1,0 +1,46 @@
+{
+  "basic": [
+    "basic"
+  ],
+  "overtime": [
+    "overtime"
+  ],
+  "rest_day_work": [
+    "rest_day_work"
+  ],
+  "rest_entitlement": [
+    "rest_entitlement"
+  ],
+  "holiday_allowance": [
+    "holiday_allowance"
+  ],
+  "public_holiday_work": [
+    "holiday_work"
+  ],
+  "allowances": [
+    "allowance_general",
+    "allowance_personal",
+    "allowance_purpose"
+  ],
+  "salary_difference": [
+    "salary_difference"
+  ],
+  "other_deductions": [
+    "manual_deduction"
+  ],
+  "annual_leave_pay": [
+    "annual_leave_pay"
+  ],
+  "sick_leave_pay": [
+    "sick_leave_pay"
+  ],
+  "advance_repayment_total": [
+    "advance_repayment"
+  ],
+  "social_security": [
+    "ss_employee"
+  ],
+  "income_tax": [
+    "income_tax"
+  ]
+}

@@ -13,9 +13,11 @@ from __future__ import annotations
 
 import argparse
 import calendar
+import difflib
 import json
 import re
 import sys
+import unicodedata
 from collections import Counter, defaultdict
 from datetime import date, datetime
 from decimal import Decimal, ROUND_HALF_UP
@@ -62,6 +64,46 @@ def norm_name(value: Any) -> str:
     if not isinstance(value, str):
         return ""
     return " ".join(value.strip().casefold().split())
+
+
+def maint_name_key(value: Any) -> str:
+    """Normalize the spelling and spacing variants in the Maint client roster."""
+    if not isinstance(value, str):
+        return ""
+    text = unicodedata.normalize("NFKC", value).replace("\xa0", " ")
+    text = re.sub(r"[إأآا]", "ا", text)
+    text = re.sub(r"[ىي]", "ي", text)
+    text = text.replace("ة", "ه")
+    text = re.sub(r"[ً-ْـ]", "", text)
+    return re.sub(r"\s+", "", text)
+
+
+def maint_name_tokens(value: Any) -> list[str]:
+    if not isinstance(value, str):
+        return []
+    text = unicodedata.normalize("NFKC", value).replace("\xa0", " ")
+    text = re.sub(r"[إأآا]", "ا", text).replace("ة", "ه")
+    text = re.sub(r"[ىي]", "ي", text)
+    text = re.sub(r"[ً-ْـ]", "", text)
+    raw = [token for token in re.split(r"\s+", text.strip()) if token]
+    result: list[str] = []
+    index = 0
+    while index < len(raw):
+        if raw[index] in {"عبد", "ابو", "أبو"} and index + 1 < len(raw):
+            result.append(raw[index] + raw[index + 1])
+            index += 2
+        else:
+            result.append(raw[index])
+            index += 1
+    return result
+
+
+def maint_name_similarity(left: Any, right: Any) -> float:
+    left_tokens, right_tokens = maint_name_tokens(left), maint_name_tokens(right)
+    left_set, right_set = set(left_tokens), set(right_tokens)
+    token_score = len(left_set & right_set) / max(1, min(len(left_set), len(right_set)))
+    text_score = difflib.SequenceMatcher(None, maint_name_key(left), maint_name_key(right)).ratio()
+    return max(token_score, text_score)
 
 
 def cementra_token_name(value: Any) -> list[str]:
@@ -369,8 +411,10 @@ class SalaryFamilyReader:
             matches = [r for r in range(source["first_row"], source["last_row"] + 1)
                        if str(ws[f"{source['key_col']}{r}"].value).strip() == str(key).strip()
                        and (not source.get("ignore_blank_key") or ws[f"{source['key_col']}{r}"].value not in (None, ""))]
-            if len(matches) > 1:
+            if len(matches) > 1 and not source.get("first_match"):
                 raise ValueError(f"Non-unique lookup key {key!r} for SALARY row {row}")
+            if source.get("first_match"):
+                matches = matches[:1]
             return dec(ws[f"{source['return_col']}{matches[0]}"].value) if matches else Decimal(0)
 
         if kind == "zero_on_ref_error":
@@ -400,6 +444,9 @@ class SalaryFamilyReader:
     def audit_formulas(self) -> None:
         first, last = self.salary_map["first_row"], self.salary_map["last_row"]
         for row in range(first, last + 1):
+            if self.map.get("skip_empty_name_formula_rows") and not norm_name(
+                    self.sv[f"{self.salary_map['name_col']}{row}"].value):
+                continue
             for c in range(1, self.sf.max_column + 1):
                 formula = self.sf.cell(row, c).value
                 if not (isinstance(formula, str) and formula.startswith("=")):
@@ -1664,7 +1711,820 @@ class SalaryFamilyReader:
         for index, record in enumerate(self.source_inconsistencies, 1):
             record["id"] = f"SI-{index:03d}"
 
+    def build_maint_employees(self) -> list[dict[str, Any]]:
+        cfg = self.salary_map
+        att_cfg = self.map["attendance"]
+        roster_cfg = self.map["client_roster"]
+        annual_cfg = self.map["annual_leave"]
+        sick_cfg = self.map["sick_leave"]
+        advance_cfg = self.map["advances"]
+        deduction_cfg = self.map["deductions"]
+        scratch_cfg = self.map["scratch"]
+        salary_ws, attendance_ws = self.sv, self.value_wb[self.sheets["attendance"]]
+        roster_ws = self.value_wb[self.sheets["client_roster"]]
+        salary_formula_ws = self.sf
+
+        def record(sheet_name: str, row: int, column: str | int, *, recompute_salary: bool = False) -> dict[str, Any]:
+            value_ws = self.value_wb[sheet_name]
+            formula_ws = self.formula_wb[sheet_name]
+            formula = formula_ws.cell(row, col(column)).value
+            value = value_ws.cell(row, col(column)).value
+            if recompute_salary and sheet_name == self.salary_sheet and isinstance(formula, str) and formula.startswith("="):
+                value = self.formula_value(row, col(column))
+            return source_value(value, cell_source(sheet_name, row, column),
+                                formula=formula if isinstance(formula, str) and formula.startswith("=") else None)
+
+        pattern_rows: dict[str, int] = {}
+        pattern_records: dict[str, dict[str, Any]] = {}
+        pattern_periods: dict[str, int] = {}
+        pattern_status: dict[str, dict[int, bool]] = {}
+        holiday_dates = set(self.map["holiday_calendar"]["recognized_dates"])
+        holiday_days = {int(value[-2:]) for value in holiday_dates}
+        for row in range(cfg["pattern_first_row"], cfg["pattern_last_row"] + 1):
+            code = salary_ws[f"{cfg['pattern_code_col_in_template']}{row}"].value
+            if code in (None, ""):
+                continue
+            code = str(code)
+            pattern_rows[code] = row
+            grid = [salary_ws.cell(row, col(cfg["pattern_day_first_col"]) + day - 1).value for day in range(1, 32)]
+            known: dict[int, bool] = {}
+            for day, value in enumerate(grid, 1):
+                if value == "PH":
+                    continue
+                known[day] = isinstance(value, (int, float, Decimal)) and not isinstance(value, bool) and dec(value) > 0
+            period = 1
+            for candidate in range(1, 15):
+                phases: dict[int, bool] = {}
+                compatible = True
+                for day, worked in known.items():
+                    phase = (day - 1) % candidate
+                    if phase in phases and phases[phase] != worked:
+                        compatible = False
+                        break
+                    phases[phase] = worked
+                if compatible:
+                    period = candidate
+                    break
+            phases = {}
+            for day, worked in known.items():
+                phases[(day - 1) % period] = worked
+            inferred = {day: phases.get((day - 1) % period, False) for day in range(1, 32)}
+            pattern_periods[code] = period
+            pattern_status[code] = inferred
+            pattern_records[code] = {
+                "pattern_code": code,
+                "template_row": row,
+                "cycle_days": period,
+                "anchor_date": f"{self.map['period']}-01",
+                "hours_by_day": [source_value(grid[day - 1], cell_source(self.salary_sheet, row,
+                    col(cfg["pattern_day_first_col"]) + day - 1)) for day in range(1, 32)],
+                "required_hours": json_value(sum((dec(value) for value in grid if isinstance(value, (int, float, Decimal))
+                                                   and not isinstance(value, bool)), Decimal(0))),
+                "rest_days_outside_ph": [day for day, value in enumerate(grid, 1) if value is None],
+                "ph_marker_days": [day for day, value in enumerate(grid, 1) if value == "PH"],
+                "inferred_work_days_in_ph_block": [day for day in holiday_days if inferred[day]],
+                "cycle_basis": "shortest repeating period consistent with the SALARY pattern outside PH markers; PH work/rest dates are inferred from that cycle, with MP D/N/OFF retained only as source comparison",
+            }
+
+        roster_rows: list[dict[str, Any]] = []
+        for row in range(roster_cfg["first_data_row"], roster_cfg["last_data_row"] + 1):
+            name = roster_ws[f"{roster_cfg['arabic_name_col']}{row}"].value
+            if name in (None, ""):
+                continue
+            day_codes = [roster_ws.cell(row, col(roster_cfg["day_first_col"]) + day - 1).value for day in range(1, 32)]
+            roster_rows.append({
+                "row": row,
+                "name": name,
+                "english_name": roster_ws[f"{roster_cfg['english_name_col']}{row}"].value,
+                "job_title": roster_ws[f"{roster_cfg['job_title_col']}{row}"].value,
+                "pattern_code": roster_ws[f"{roster_cfg['pattern_col']}{row}"].value,
+                "duty": roster_ws[f"{roster_cfg['duty_col']}{row}"].value,
+                "workdays": roster_ws[f"{roster_cfg['workdays_col']}{row}"].value,
+                "day_codes": day_codes,
+            })
+
+        salary_rows = [row for row in range(cfg["first_row"], cfg["last_row"] + 1)
+                       if norm_name(salary_ws[f"{cfg['name_col']}{row}"].value)]
+        roster_match_by_salary_row: dict[int, tuple[dict[str, Any], float]] = {}
+        used_roster_rows: set[int] = set()
+        for salary_row in salary_rows:
+            salary_name = salary_ws[f"{cfg['name_col']}{salary_row}"].value
+            ranked = sorted(((maint_name_similarity(salary_name, entry["name"]), entry) for entry in roster_rows),
+                            key=lambda pair: pair[0], reverse=True)
+            if ranked and ranked[0][0] >= 0.75 and ranked[0][1]["row"] not in used_roster_rows:
+                score, entry = ranked[0]
+                roster_match_by_salary_row[salary_row] = (entry, score)
+                used_roster_rows.add(entry["row"])
+
+        # A few workbook sheets use normalized Arabic names; the roster matching above
+        # is intentionally stricter and does not attach the three unrelated names.
+        sick_ws = self.value_wb[self.sheets["sick_leave"]]
+        advances_ws = self.value_wb[self.sheets["advances"]]
+        deductions_ws = self.value_wb[self.sheets["deductions"]]
+        annual_ws = self.value_wb[self.sheets["annual_leave"]]
+        friday_ws = self.value_wb[self.sheets["friday"]]
+        scratch_ws = self.value_wb[self.sheets["scratch"]]
+        friday_cfg = self.map["friday"]
+        scratch_rows: dict[str, list[int]] = defaultdict(list)
+        for row in range(scratch_cfg["first_data_row"], scratch_cfg["last_data_row"] + 1):
+            key = maint_name_key(scratch_ws[f"{scratch_cfg['name_col']}{row}"].value)
+            if key:
+                scratch_rows[key].append(row)
+
+        employees: list[dict[str, Any]] = []
+        blank_rows: list[int] = []
+        for row in range(cfg["first_row"], cfg["last_row"] + 1):
+            salary_name = salary_ws[f"{cfg['name_col']}{row}"].value
+            if not norm_name(salary_name):
+                blank_rows.append(row)
+                continue
+            alias = f"N{len(employees) + 1:02d}"
+            attendance_row = row + att_cfg["first_employee_row"] - cfg["first_row"]
+            pattern_code = str(salary_ws[f"{cfg['pattern_code_col']}{row}"].value or "")
+            pattern_row = pattern_rows.get(pattern_code)
+            if pattern_row is None:
+                raise ValueError(f"SALARY row {row} names unknown pattern {pattern_code!r}")
+            matched_roster, roster_score = roster_match_by_salary_row.get(row, (None, 0.0))
+            friday_row = row - friday_cfg["salary_row_offset"]
+            annual_row = row - 26
+
+            salary_columns: dict[str, Any] = {}
+            for column in range(1, self.sf.max_column + 1):
+                letter = get_column_letter(column)
+                header = salary_ws.cell(cfg["header_row"], column).value
+                value_record = record(self.salary_sheet, row, letter, recompute_salary=True)
+                sensitive = (letter in cfg.get("sensitive_columns", []) or
+                             (isinstance(header, str) and header.strip().casefold() in SENSITIVE_HEADERS))
+                if sensitive:
+                    value_record["value"] = None
+                    value_record["redacted"] = True
+                salary_columns[letter] = {"header": json_value(header), **value_record}
+
+            pattern_grid = [salary_ws.cell(pattern_row, col(cfg["pattern_day_first_col"]) + day - 1).value
+                            for day in range(1, 32)]
+            pattern_template = pattern_records[pattern_code]
+            days: list[dict[str, Any]] = []
+            for day in range(1, 32):
+                salary_column = col(cfg["day_first_col"]) + day - 1
+                attendance_column = col(att_cfg["day_first_col"]) + day - 1
+                raw_roster = pattern_grid[day - 1]
+                client_code = matched_roster["day_codes"][day - 1] if matched_roster else None
+                scheduled = pattern_status[pattern_code][day]
+                if (day in holiday_days and matched_roster
+                        and self.map.get("payroll_holiday_schedule_basis") == "client_roster"):
+                    scheduled = str(client_code or "").strip().upper() in {"D", "N"}
+                raw_actual = salary_ws.cell(row, salary_column).value
+                actual_hours = dec(raw_actual) if isinstance(raw_actual, (int, float, Decimal)) and not isinstance(raw_actual, bool) else Decimal(0)
+                roster_hours = Decimal(8) if scheduled else Decimal(0)
+                att_classes: dict[str, Any] = {}
+                for kind, first_col in att_cfg["daily_classification_columns"].items():
+                    class_column = col(first_col) + day - 1
+                    class_formula = self.formula_wb[self.sheets["attendance"]].cell(attendance_row, class_column).value
+                    att_classes[kind] = source_value(attendance_ws.cell(attendance_row, class_column).value,
+                        cell_source(self.sheets["attendance"], attendance_row, class_column),
+                        formula=class_formula if isinstance(class_formula, str) and class_formula.startswith("=") else None)
+
+                # Maint's MP D/N code is source roster information only. The
+                # workbook map selects the single payroll clock convention;
+                # preserve the raw D/N value above in client_roster_code.
+                shift_code = self.map.get("payroll_clock_shift_code")
+                if shift_code is None and matched_roster:
+                    shift_value = str(client_code or "").strip().upper()
+                    if shift_value in {"D", "N"}:
+                        shift_code = "maint-day-8h" if shift_value == "D" else "maint-night-8h"
+                    else:
+                        active_codes = [str(code).strip().upper() for code in matched_roster["day_codes"]
+                                        if str(code or "").strip().upper() in {"D", "N"}]
+                        shift_value = active_codes[0] if active_codes else "D"
+                        shift_code = "maint-day-8h" if shift_value == "D" else "maint-night-8h"
+                if shift_code is None:
+                    shift_code = "maint-day-8h"
+
+                days.append({
+                    "day": day,
+                    "date": f"{self.map['period']}-{day:02d}",
+                    "pattern_code": source_value(pattern_code, cell_source(self.salary_sheet, row, cfg["pattern_code_col"])),
+                    "roster_code": source_value(raw_roster, cell_source(self.salary_sheet, pattern_row, salary_column)),
+                    "roster_hours": source_value(json_value(dec(raw_roster) if isinstance(raw_roster, (int, float, Decimal)) and not isinstance(raw_roster, bool) else Decimal(0)),
+                                                   cell_source(self.salary_sheet, pattern_row, salary_column)),
+                    "written_rule_roster_hours": json_value(roster_hours),
+                    "pattern_workday": scheduled,
+                    "calendar_public_holiday": f"{self.map['period']}-{day:02d}" in holiday_dates,
+                    "client_roster_code": source_value(client_code, cell_source(self.sheets["client_roster"], matched_roster["row"],
+                        col(roster_cfg["day_first_col"]) + day - 1) if matched_roster else cell_source(self.sheets["client_roster"], 1, roster_cfg["day_first_col"])),
+                    "salary_grid_code": source_value(raw_actual, cell_source(self.salary_sheet, row, salary_column)),
+                    "salary_grid_hours": source_value(json_value(actual_hours), cell_source(self.salary_sheet, row, salary_column)),
+                    "attendance_grid_code": record(self.sheets["attendance"], attendance_row, attendance_column),
+                    "hours": record(self.sheets["attendance"], attendance_row, attendance_column),
+                    "classified_hours": att_classes,
+                    "shift_code": shift_code,
+                })
+
+            annual_daily = [record(self.sheets["annual_leave"], annual_row,
+                                   col(annual_cfg["day_first_col"]) + day - 1) for day in range(1, 32)]
+            annual_dates = [{"date": f"{self.map['period']}-{day:02d}", "hours": value["value"], "source": value["source"]}
+                            for day, value in enumerate(annual_daily, 1) if dec(value["value"]) > 0]
+            annual_record = {
+                "row": annual_row,
+                "daily_hours": annual_daily,
+                "leave_dates": annual_dates,
+                "summary_columns": {letter: record(self.sheets["annual_leave"], annual_row, letter)
+                                    for letter in ("AH", "AJ", "AK")},
+                "employee_number": record(self.sheets["annual_leave"], annual_row, "A"),
+                "name": record(self.sheets["annual_leave"], annual_row, "B"),
+            }
+
+            sick_rows = []
+            employee_number = salary_ws[f"{cfg['employee_number_col']}{row}"].value
+            for sick_row in range(sick_cfg["first_row"], sick_cfg["last_row"] + 1):
+                sick_name = sick_ws[f"{sick_cfg['name_col']}{sick_row}"].value
+                if maint_name_key(sick_name) == maint_name_key(salary_name):
+                    sick_rows.append({"row": sick_row,
+                        "employee_number": record(self.sheets["sick_leave"], sick_row, sick_cfg["employee_number_col"]),
+                        "name": record(self.sheets["sick_leave"], sick_row, sick_cfg["name_col"]),
+                        "hours": record(self.sheets["sick_leave"], sick_row, sick_cfg["hours_col"]),
+                        "dates_present": False,
+                        "synthetic_dates": []})
+
+            advance_rows = []
+            for advance_row in range(advance_cfg["first_row"], advance_cfg["last_row"] + 1):
+                ledger_number = advances_ws[f"{advance_cfg['employee_number_col']}{advance_row}"].value
+                ledger_name = advances_ws[f"{advance_cfg['name_col']}{advance_row}"].value
+                number_match = ledger_number not in (None, "") and str(ledger_number).strip() == str(employee_number or "").strip()
+                name_match = maint_name_key(ledger_name) == maint_name_key(salary_name)
+                if number_match or name_match:
+                    advance_rows.append({"row": advance_row,
+                        "employee_number": record(self.sheets["advances"], advance_row, advance_cfg["employee_number_col"]),
+                        "name": record(self.sheets["advances"], advance_row, advance_cfg["name_col"]),
+                        "amount": record(self.sheets["advances"], advance_row, advance_cfg["amount_col"]),
+                        "remainder": record(self.sheets["advances"], advance_row, advance_cfg["remainder_col"]),
+                        "matched_by": "employee_number" if number_match else "name"})
+
+            deduction_rows = []
+            for deduction_row in range(deduction_cfg["first_row"], deduction_cfg["last_row"] + 1):
+                ledger_number = deductions_ws[f"{deduction_cfg['employee_number_col']}{deduction_row}"].value
+                ledger_name = deductions_ws[f"{deduction_cfg['name_col']}{deduction_row}"].value
+                number_match = ledger_number not in (None, "") and str(ledger_number).strip() == str(employee_number or "").strip()
+                name_match = maint_name_key(ledger_name) == maint_name_key(salary_name)
+                if number_match or name_match:
+                    deduction_rows.append({"row": deduction_row,
+                        "employee_number": record(self.sheets["deductions"], deduction_row, deduction_cfg["employee_number_col"]),
+                        "name": record(self.sheets["deductions"], deduction_row, deduction_cfg["name_col"]),
+                        "amount": record(self.sheets["deductions"], deduction_row, deduction_cfg["amount_col"])})
+
+            friday_daily = [record(self.sheets["friday"], friday_row, col(friday_cfg["day_first_col"]) + day - 1)
+                            for day in range(1, 32)]
+            friday_columns = {get_column_letter(column): record(self.sheets["friday"], friday_row, column)
+                              for column in range(col(friday_cfg["first_column"]), col(friday_cfg["last_column"]) + 1)}
+            friday = {
+                "row": friday_row,
+                "daily_grid": friday_daily,
+                "weekly_slots": {f"F{index + 1}": friday_columns[get_column_letter(col(friday_cfg["manual_slots_first_col"]) + index)]
+                                 for index in range(6)},
+                "slots_total": friday_columns[friday_cfg["manual_slots_total_col"]],
+                "paid_rest_hours": friday_columns[friday_cfg["paid_rest_hours_col"]],
+                "eid_allowance_hours": friday_columns[friday_cfg["eid_lump_col"]],
+                "attendance_type": friday_columns[friday_cfg["attendance_type_col"]],
+                "column_meanings": friday_cfg["column_meanings"],
+                "headers": {"row_1": [record(self.sheets["friday"], 1, c) for c in range(1, col(friday_cfg["last_column"]) + 1)],
+                            "row_2": [record(self.sheets["friday"], 2, c) for c in range(1, col(friday_cfg["last_column"]) + 1)]},
+                "columns": friday_columns,
+            }
+
+            scratch_matches = scratch_rows.get(maint_name_key(salary_name), [])
+            scratch_record = None
+            if len(scratch_matches) == 1:
+                scratch_row = scratch_matches[0]
+                scratch_record = {
+                    "row": scratch_row,
+                    "name": record(self.sheets["scratch"], scratch_row, scratch_cfg["name_col"]),
+                    "daily_hours": [record(self.sheets["scratch"], scratch_row, col(scratch_cfg["day_first_col"]) + day - 1)
+                                    for day in range(1, 32)],
+                    "reported_hours": record(self.sheets["scratch"], scratch_row, scratch_cfg["reported_hours_col"]),
+                    "rate": record(self.sheets["scratch"], scratch_row, scratch_cfg["rate_col"]),
+                    "work_type": record(self.sheets["scratch"], scratch_row, scratch_cfg["work_type_col"]),
+                    "job_title": record(self.sheets["scratch"], scratch_row, scratch_cfg["job_title_col"]),
+                    "gross": record(self.sheets["scratch"], scratch_row, scratch_cfg["gross_col"]),
+                    "net": record(self.sheets["scratch"], scratch_row, scratch_cfg["net_col"]),
+                    "columns": {get_column_letter(column): record(self.sheets["scratch"], scratch_row, column)
+                                for column in range(1, scratch_ws.max_column + 1)},
+                }
+
+            client_roster_record = None
+            if matched_roster:
+                client_roster_record = {
+                    "row": matched_roster["row"],
+                    "match_score": round(roster_score, 4),
+                    "english_name": source_value(matched_roster["english_name"], cell_source(self.sheets["client_roster"], matched_roster["row"], roster_cfg["english_name_col"])),
+                    "arabic_name": source_value(matched_roster["name"], cell_source(self.sheets["client_roster"], matched_roster["row"], roster_cfg["arabic_name_col"])),
+                    "job_title": source_value(matched_roster["job_title"], cell_source(self.sheets["client_roster"], matched_roster["row"], roster_cfg["job_title_col"])),
+                    "pattern_code": source_value(matched_roster["pattern_code"], cell_source(self.sheets["client_roster"], matched_roster["row"], roster_cfg["pattern_col"])),
+                    "duty": source_value(matched_roster["duty"], cell_source(self.sheets["client_roster"], matched_roster["row"], roster_cfg["duty_col"])),
+                    "workdays": source_value(matched_roster["workdays"], cell_source(self.sheets["client_roster"], matched_roster["row"], roster_cfg["workdays_col"])),
+                    "daily_codes": [source_value(code, cell_source(self.sheets["client_roster"], matched_roster["row"],
+                        col(roster_cfg["day_first_col"]) + day - 1)) for day, code in enumerate(matched_roster["day_codes"], 1)],
+                }
+
+            person = {
+                "alias": alias,
+                "salary_row": row,
+                "attendance_row": attendance_row,
+                "salary_serial": record(self.salary_sheet, row, cfg["serial_col"]),
+                "employee_number": record(self.salary_sheet, row, cfg["employee_number_col"]),
+                "name": record(self.salary_sheet, row, cfg["name_col"]),
+                "department": record(self.salary_sheet, row, cfg["department_col"]),
+                "department_normalized": str(salary_ws[f"{cfg['department_col']}{row}"].value or "").strip(),
+                "job_title": record(self.salary_sheet, row, cfg["job_title_col"]),
+                "client_job_title": client_roster_record["job_title"] if client_roster_record else None,
+                "attendance_type": record(self.salary_sheet, row, cfg["attendance_type_col"]),
+                "pattern_code": record(self.salary_sheet, row, cfg["pattern_code_col"]),
+                "payment_channel": record(self.salary_sheet, row, cfg["payment_channel_col"]),
+                "pattern_template_row": pattern_row,
+                "pattern_cycle": {key: value for key, value in pattern_template.items() if key != "hours_by_day"},
+                "days": days,
+                "salary_columns": salary_columns,
+                "salary_money_columns": {letter: salary_columns[letter] for letter in cfg["money_columns"]},
+                "friday_sheet": friday,
+                "annual_leave": annual_record,
+                "sick_leave": {"rows": sick_rows, "aggregate_hours": json_value(sum((dec(entry["hours"]["value"]) for entry in sick_rows), Decimal(0))),
+                               "dates_present": False, "synthetic_dates": []},
+                "advance_records": advance_rows,
+                "deduction_records": deduction_rows,
+                "client_roster": client_roster_record,
+                "scratch_sheet1": scratch_record,
+                "identity_review": {
+                    "normalized_name": maint_name_key(salary_name),
+                    "duplicate_name_aliases": [],
+                    "duplicate_employee_number_aliases": [],
+                    "name_ends_in_ascii_1": str(salary_name).strip().endswith("1"),
+                },
+            }
+            employees.append(person)
+
+        name_aliases: dict[str, list[str]] = defaultdict(list)
+        number_aliases: dict[str, list[str]] = defaultdict(list)
+        for employee in employees:
+            name_aliases[maint_name_key(employee["name"]["value"])].append(employee["alias"])
+            number_aliases[str(employee["employee_number"]["value"] or "").strip()].append(employee["alias"])
+        for employee in employees:
+            name_key = maint_name_key(employee["name"]["value"])
+            number_key = str(employee["employee_number"]["value"] or "").strip()
+            employee["identity_review"]["duplicate_name_aliases"] = name_aliases[name_key] if len(name_aliases[name_key]) > 1 else []
+            employee["identity_review"]["duplicate_employee_number_aliases"] = number_aliases[number_key] if len(number_aliases[number_key]) > 1 else []
+
+        self.maint_reconciliation_seed = {
+            "blank_salary_rows": blank_rows,
+            "pattern_templates": list(pattern_records.values()),
+            "pattern_template_count": len(pattern_records),
+            "pattern_template_codes": list(pattern_records),
+            "unused_pattern_codes": sorted(set(pattern_records) - {str(e["pattern_code"]["value"]) for e in employees}),
+            "pattern_periods": pattern_periods,
+            "roster_rows": len(roster_rows),
+            "roster_rows_matched": sorted(used_roster_rows),
+            "roster_unmatched_salary_aliases": [employee["alias"] for employee in employees if not employee["client_roster"]],
+            "roster_unmatched_rows": [entry for entry in roster_rows if entry["row"] not in used_roster_rows],
+            "scratch_rows": {key: rows for key, rows in scratch_rows.items()},
+        }
+        return employees
+
+    def maint_cross_sheet_checks(self, employees: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        checks: list[dict[str, Any]] = []
+        att_cfg, friday_cfg = self.map["attendance"], self.map["friday"]
+        annual_cfg, sick_cfg = self.map["annual_leave"], self.map["sick_leave"]
+        advance_cfg, deduction_cfg = self.map["advances"], self.map["deductions"]
+        roster_cfg, scratch_cfg = self.map["client_roster"], self.map["scratch"]
+        att_ws = self.value_wb[self.sheets["attendance"]]
+        salary_ws = self.sv
+        friday_ws = self.value_wb[self.sheets["friday"]]
+        annual_ws = self.value_wb[self.sheets["annual_leave"]]
+        sick_ws = self.value_wb[self.sheets["sick_leave"]]
+        advances_ws = self.value_wb[self.sheets["advances"]]
+        deductions_ws = self.value_wb[self.sheets["deductions"]]
+        roster_ws = self.value_wb[self.sheets["client_roster"]]
+        scratch_ws = self.value_wb[self.sheets["scratch"]]
+        roster_rows = [{"row": row, "name": roster_ws[f"{roster_cfg['arabic_name_col']}{row}"].value}
+                       for row in range(roster_cfg["first_data_row"], roster_cfg["last_data_row"] + 1)
+                       if norm_name(roster_ws[f"{roster_cfg['arabic_name_col']}{row}"].value)]
+
+        def add(check_id: str, kind: str, passed: bool, **fields: Any) -> None:
+            checks.append({"check_id": check_id, "kind": kind, **fields, "passed": passed})
+
+        for employee in employees:
+            alias, salary_row, attendance_row = employee["alias"], employee["salary_row"], employee["attendance_row"]
+            name = employee["name"]["value"]
+            salary_hours = [dec(day["salary_grid_hours"]["value"]) for day in employee["days"]]
+            attendance_hours = [dec(day["hours"]["value"]) for day in employee["days"]]
+            hour_diffs = [{"date": day["date"], "salary_hours": day["salary_grid_hours"]["value"],
+                           "attendance_hours": day["hours"]["value"], "salary_cell": day["salary_grid_hours"]["source"],
+                           "attendance_cell": day["hours"]["source"]}
+                          for day, left, right in zip(employee["days"], salary_hours, attendance_hours) if left != right]
+            add(f"ATT-GRID-{alias}", "salary_grid_to_attendance_daily_hours",
+                not hour_diffs and sum(salary_hours, Decimal(0)) == dec(employee["salary_columns"]["AK"]["value"]),
+                salary_row=salary_row, attendance_row=attendance_row, mismatches=hour_diffs,
+                salary_total=json_value(sum(salary_hours, Decimal(0))),
+                attendance_total=json_value(sum(attendance_hours, Decimal(0))),
+                salary_total_cell=employee["salary_columns"]["AK"]["source"],
+                attendance_total_cell=cell_source(self.sheets["attendance"], attendance_row, att_cfg["hours_total_col"]))
+
+            class_diffs: list[dict[str, Any]] = []
+            for day in employee["days"]:
+                actual = dec(day["salary_grid_hours"]["value"])
+                raw_roster = day["roster_code"]["value"]
+                roster_hours = dec(day["roster_hours"]["value"])
+                if raw_roster == "PH":
+                    expected = {"basic": Decimal(0), "overtime": Decimal(0), "rest_day": Decimal(0), "public_holiday": actual}
+                elif roster_hours > 0:
+                    expected = {"basic": min(actual, roster_hours), "overtime": max(actual - roster_hours, Decimal(0)),
+                                "rest_day": Decimal(0), "public_holiday": Decimal(0)}
+                else:
+                    expected = {"basic": Decimal(0), "overtime": Decimal(0), "rest_day": actual, "public_holiday": Decimal(0)}
+                observed = {key: dec(value["value"]) for key, value in day["classified_hours"].items()}
+                if expected != observed:
+                    class_diffs.append({"date": day["date"], "expected": {key: json_value(value) for key, value in expected.items()},
+                                        "observed": {key: json_value(value) for key, value in observed.items()},
+                                        "source_cells": {key: value["source"] for key, value in day["classified_hours"].items()}})
+            add(f"ATT-CLASS-{alias}", "grid_to_dawam_daily_classification",
+                not class_diffs, mismatches=class_diffs)
+
+            for kind, salary_col in (("basic", "AM"), ("overtime", "AN"), ("public_holiday", "AO"), ("rest_day", "AQ")):
+                total_col = att_cfg["classification_total_columns"][kind]
+                salary_value = dec(employee["salary_columns"][salary_col]["value"])
+                sheet_value = dec(att_ws[f"{total_col}{attendance_row}"].value)
+                add(f"{salary_col}-DAWAM-{alias}", "salary_class_total_to_dawam_summary",
+                    abs(salary_value - sheet_value) <= TOLERANCE, salary_value=json_value(salary_value),
+                    attendance_value=json_value(sheet_value), salary_cell=cell_source(self.salary_sheet, salary_row, salary_col),
+                    attendance_cell=cell_source(self.sheets["attendance"], attendance_row, total_col))
+
+            pattern_row = employee["pattern_template_row"]
+            required = sum((dec(salary_ws.cell(pattern_row, col(self.salary_map["pattern_day_first_col"]) + day - 1).value)
+                            for day in range(1, 32)
+                            if isinstance(salary_ws.cell(pattern_row, col(self.salary_map["pattern_day_first_col"]) + day - 1).value,
+                                           (int, float, Decimal)) and not isinstance(salary_ws.cell(pattern_row,
+                                col(self.salary_map["pattern_day_first_col"]) + day - 1).value, bool)), Decimal(0))
+            add(f"PATTERN-{alias}", "pattern_template_to_required_hours",
+                abs(required - dec(employee["salary_columns"]["AL"]["value"])) <= TOLERANCE,
+                pattern_code=employee["pattern_code"]["value"], template_hours=json_value(required),
+                salary_required_hours=employee["salary_columns"]["AL"]["value"],
+                pattern_cells=[cell_source(self.salary_sheet, pattern_row, c) for c in range(col(self.salary_map["pattern_day_first_col"]),
+                    col(self.salary_map["pattern_day_last_col"]) + 1)])
+
+            if employee.get("client_roster"):
+                holiday_roster_diffs = []
+                for day in employee["days"]:
+                    if day["date"] not in self.map["holiday_calendar"]["recognized_dates"]:
+                        continue
+                    roster_code = str((day.get("client_roster_code") or {}).get("value") or "").strip().upper()
+                    if roster_code not in {"D", "N", "OFF"}:
+                        continue
+                    roster_work = roster_code in {"D", "N"}
+                    if roster_work != bool(day["pattern_workday"]):
+                        holiday_roster_diffs.append({
+                            "date": day["date"],
+                            "client_roster_code": roster_code,
+                            "client_roster_workday": roster_work,
+                            "salary_pattern_cycle_workday": bool(day["pattern_workday"]),
+                            "salary_pattern_code": employee["pattern_code"]["value"],
+                            "client_cell": day["client_roster_code"]["source"],
+                            "salary_pattern_cell": day["roster_code"]["source"],
+                            "payroll_basis": "SALARY pattern cycle; MP D/N/OFF is source-only",
+                        })
+                add(f"MP-PH-CYCLE-{alias}", "source_only_mp_ph_status_to_salary_pattern_cycle",
+                    not holiday_roster_diffs, alias=alias, mismatches=holiday_roster_diffs,
+                    passed_basis="SALARY pattern cycle drives the PH work/rest status; this check only records MP source contradictions")
+
+            friday_row = employee["friday_sheet"]["row"]
+            salary_ap = dec(employee["salary_columns"]["AP"]["value"])
+            friday_au = dec(friday_ws[f"{friday_cfg['paid_rest_hours_col']}{friday_row}"].value)
+            add(f"FRIDAY-LINK-{alias}", "salary_ap_to_friday_au",
+                abs(salary_ap - friday_au) <= TOLERANCE, salary_value=json_value(salary_ap),
+                friday_value=json_value(friday_au), salary_cell=cell_source(self.salary_sheet, salary_row, "AP"),
+                friday_cell=cell_source(self.sheets["friday"], friday_row, friday_cfg["paid_rest_hours_col"]))
+            friday_diffs = []
+            for day, fr_cell in enumerate(employee["friday_sheet"]["daily_grid"], 1):
+                salary_cell = employee["days"][day - 1]["salary_grid_hours"]
+                fr_value = fr_cell["value"]
+                sal_value = salary_cell["value"]
+                if dec(fr_value) != dec(sal_value):
+                    friday_diffs.append({"day": day, "date": f"{self.map['period']}-{day:02d}",
+                                         "friday_value": json_value(fr_value), "salary_value": json_value(sal_value),
+                                         "friday_cell": fr_cell["source"], "salary_cell": salary_cell["source"]})
+            add(f"FRIDAY-GRID-{alias}", "duplicate_friday_grid_to_salary_grid", not friday_diffs,
+                mismatches=friday_diffs)
+            slots_total = sum((dec(value["value"]) for value in employee["friday_sheet"]["weekly_slots"].values()), Decimal(0))
+            cached_slots = dec(employee["friday_sheet"]["slots_total"]["value"])
+            eid_hours = dec(employee["friday_sheet"]["eid_allowance_hours"]["value"])
+            paid_hours = dec(employee["friday_sheet"]["paid_rest_hours"]["value"])
+            add(f"FRIDAY-SLOTS-{alias}", "friday_slots_to_manual_totals",
+                abs(slots_total - cached_slots) <= TOLERANCE and abs(cached_slots + eid_hours - paid_hours) <= TOLERANCE,
+                slot_sum=json_value(slots_total), slots_total=json_value(cached_slots), eid_hours=json_value(eid_hours),
+                paid_hours=json_value(paid_hours),
+                slot_cells=[value["source"] for value in employee["friday_sheet"]["weekly_slots"].values()],
+                totals_cells=[employee["friday_sheet"]["slots_total"]["source"], employee["friday_sheet"]["paid_rest_hours"]["source"]])
+
+            annual_row = employee["annual_leave"]["row"]
+            annual_grid_total = sum((dec(value["value"]) for value in employee["annual_leave"]["daily_hours"]), Decimal(0))
+            annual_sheet_total = dec(annual_ws[f"{annual_cfg['taken_hours_col']}{annual_row}"].value)
+            annual_link = dec(employee["salary_columns"]["BH"]["value"])
+            add(f"ANNUAL-{alias}", "annual_daily_grid_to_taken_and_salary_hours",
+                annual_grid_total == annual_sheet_total == annual_link,
+                daily_hours=json_value(annual_grid_total), annual_taken=json_value(annual_sheet_total),
+                salary_hours=json_value(annual_link), daily_cells=[value["source"] for value in employee["annual_leave"]["daily_hours"]],
+                annual_total_cell=cell_source(self.sheets["annual_leave"], annual_row, annual_cfg["taken_hours_col"]),
+                salary_cell=cell_source(self.salary_sheet, salary_row, "BH"))
+
+            sick_hours = sum((dec(item["hours"]["value"]) for item in employee["sick_leave"]["rows"]), Decimal(0))
+            salary_sick = dec(employee["salary_columns"]["BF"]["value"])
+            add(f"SICK-{alias}", "sick_aggregate_ledger_to_salary_hours",
+                abs(sick_hours - salary_sick) <= TOLERANCE,
+                ledger_hours=json_value(sick_hours), salary_hours=json_value(salary_sick),
+                ledger_cells=[item["hours"]["source"] for item in employee["sick_leave"]["rows"]],
+                salary_cell=cell_source(self.salary_sheet, salary_row, "BF"))
+            ordinary_sick_capacity = sum((max(Decimal(8) - dec(day["salary_grid_hours"]["value"]), Decimal(0))
+                                          for day in employee["days"]
+                                          if day["pattern_workday"] and not day["calendar_public_holiday"]), Decimal(0))
+            add(f"SICK-DATE-CAPACITY-{alias}", "aggregate_sick_hours_fit_ordinary_scheduled_shortfall",
+                sick_hours <= ordinary_sick_capacity + TOLERANCE,
+                aggregate_sick_hours=json_value(sick_hours),
+                ordinary_scheduled_shortfall_capacity=json_value(ordinary_sick_capacity),
+                note="Sick has aggregate hours only; a synthetic date allocation cannot exceed non-PH scheduled missing hours without a source exception.",
+                sick_ledger_cells=[item["hours"]["source"] for item in employee["sick_leave"]["rows"]],
+                daily_grid_cells=[day["salary_grid_hours"]["source"] for day in employee["days"]
+                                  if day["pattern_workday"] and not day["calendar_public_holiday"]])
+
+            advance_number = str(employee["employee_number"]["value"] or "").strip()
+            advance_matches = [row for row in range(advance_cfg["first_row"], advance_cfg["last_row"] + 1)
+                               if str(advances_ws[f"{advance_cfg['employee_number_col']}{row}"].value or "").strip() == advance_number
+                               and advance_number]
+            expected_current_advance = dec(advances_ws[f"{advance_cfg['amount_col']}{advance_matches[0]}"].value) if advance_matches else Decimal(0)
+            salary_current_advance = dec(employee["salary_columns"]["BL"]["value"])
+            add(f"ADVANCE-{alias}", "employee_number_lookup_to_current_advance",
+                abs(expected_current_advance - salary_current_advance) <= TOLERANCE,
+                employee_number=employee["employee_number"]["value"], matched_rows=advance_matches,
+                ledger_first_amount=json_value(expected_current_advance), salary_amount=json_value(salary_current_advance),
+                salary_cell=cell_source(self.salary_sheet, salary_row, "BL"),
+                ledger_cells=[cell_source(self.sheets["advances"], row, advance_cfg["amount_col"]) for row in advance_matches])
+
+            deduction_matches = [row for row in range(self.map["deductions"]["first_row"], self.map["deductions"]["last_row"] + 1)
+                                 if maint_name_key(deductions_ws[f"{self.map['deductions']['name_col']}{row}"].value) == maint_name_key(name)]
+            expected_deduction = dec(deductions_ws[f"{self.map['deductions']['amount_col']}{deduction_matches[0]}"].value) if deduction_matches else Decimal(0)
+            salary_deduction = dec(employee["salary_columns"]["BN"]["value"])
+            add(f"DEDUCTION-{alias}", "name_lookup_to_deduction_ledger",
+                abs(expected_deduction - salary_deduction) <= TOLERANCE,
+                matched_rows=deduction_matches, ledger_amount=json_value(expected_deduction), salary_amount=json_value(salary_deduction),
+                salary_cell=cell_source(self.salary_sheet, salary_row, "BN"),
+                ledger_cells=[cell_source(self.sheets["deductions"], match, self.map["deductions"]["amount_col"]) for match in deduction_matches])
+
+            if employee["client_roster"]:
+                client_row = employee["client_roster"]["row"]
+                pattern_code = str(employee["pattern_code"]["value"])
+                template_row = employee["pattern_template_row"]
+                grid_diffs = []
+                for day in range(1, 32):
+                    mp_code = roster_ws.cell(client_row, col(roster_cfg["day_first_col"]) + day - 1).value
+                    expected_cell = "PH" if day in set(int(x[-2:]) for x in roster_cfg["holiday_dates"]) else (
+                        8 if str(mp_code or "").strip().upper() in {"D", "N"} else None)
+                    sal_code = salary_ws.cell(template_row, col(self.salary_map["pattern_day_first_col"]) + day - 1).value
+                    if sal_code != expected_cell:
+                        grid_diffs.append({"day": day, "client_code": mp_code, "expected_salary_pattern": expected_cell,
+                                           "salary_pattern": json_value(sal_code),
+                                           "client_cell": cell_source(self.sheets["client_roster"], client_row,
+                                               col(roster_cfg["day_first_col"]) + day - 1),
+                                           "pattern_cell": cell_source(self.salary_sheet, template_row,
+                                               col(self.salary_map["pattern_day_first_col"]) + day - 1)})
+                add(f"MP-PATTERN-{alias}", "client_roster_codes_to_salary_pattern",
+                    not grid_diffs, roster_row=client_row, salary_pattern=pattern_code,
+                    roster_pattern=employee["client_roster"]["pattern_code"]["value"],
+                    pattern_code_differs=pattern_code != str(employee["client_roster"]["pattern_code"]["value"]),
+                    mismatches=grid_diffs,
+                    roster_name_cell=cell_source(self.sheets["client_roster"], client_row, roster_cfg["arabic_name_col"]),
+                    salary_name_cell=cell_source(self.salary_sheet, salary_row, "B"))
+
+            scratch = employee.get("scratch_sheet1")
+            if scratch:
+                scratch_grid_diffs = []
+                scratch_total = Decimal(0)
+                for day, scratch_cell in enumerate(scratch["daily_hours"], 1):
+                    scratch_value = dec(scratch_cell["value"])
+                    salary_value = dec(employee["days"][day - 1]["salary_grid_hours"]["value"])
+                    scratch_total += scratch_value
+                    if scratch_value != salary_value:
+                        scratch_grid_diffs.append({"day": day, "scratch_value": json_value(scratch_value),
+                            "salary_value": json_value(salary_value), "scratch_cell": scratch_cell["source"],
+                            "salary_cell": employee["days"][day - 1]["salary_grid_hours"]["source"]})
+                reported = dec(scratch["reported_hours"]["value"])
+                add(f"SHEET1-GRID-{alias}", "scratch_daily_grid_to_salary_grid",
+                    not scratch_grid_diffs, scratch_row=scratch["row"], mismatches=scratch_grid_diffs,
+                    scratch_grid_hours=json_value(scratch_total), scratch_reported_hours=json_value(reported),
+                    salary_grid_hours=json_value(sum(salary_hours, Decimal(0))))
+                add(f"SHEET1-TOTAL-{alias}", "scratch_grid_sum_to_reported_hours",
+                    abs(scratch_total - reported) <= TOLERANCE, scratch_row=scratch["row"],
+                    grid_hours=json_value(scratch_total), reported_hours=json_value(reported),
+                    grid_cells=[value["source"] for value in scratch["daily_hours"]],
+                    reported_cell=scratch["reported_hours"]["source"])
+
+        # Workbook-wide roster and scratch-sheet reconciliation.
+        matched_aliases = {employee["alias"]: employee for employee in employees if employee["client_roster"]}
+        matched_scratch_rows = {employee["scratch_sheet1"]["row"] for employee in employees if employee["scratch_sheet1"]}
+        scratch_named = [row for row in range(scratch_cfg["first_data_row"], scratch_cfg["last_data_row"] + 1)
+                         if norm_name(scratch_ws[f"{scratch_cfg['name_col']}{row}"].value)]
+        scratch_ghosts = [{"row": row, "name": scratch_ws[f"{scratch_cfg['name_col']}{row}"].value,
+                           "hours": json_value(scratch_ws[f"{scratch_cfg['reported_hours_col']}{row}"].value),
+                           "net": json_value(scratch_ws[f"{scratch_cfg['net_col']}{row}"].value)}
+                          for row in scratch_named if row not in matched_scratch_rows]
+        salary_net = sum((dec(e["salary_columns"]["BU"]["value"]) for e in employees), Decimal(0))
+        scratch_net = sum((dec(scratch_ws[f"{scratch_cfg['net_col']}{row}"].value) for row in scratch_named), Decimal(0))
+        add("MP-RECONCILIATION", "client_roster_to_salary_person_reconciliation",
+            len(matched_aliases) == len(employees) and len(self.maint_reconciliation_seed["roster_unmatched_rows"]) == 0,
+            salary_people=len(employees), roster_people=len(roster_rows), matched_aliases=sorted(matched_aliases),
+            unmatched_salary_aliases=self.maint_reconciliation_seed["roster_unmatched_salary_aliases"],
+            unmatched_roster_rows=self.maint_reconciliation_seed["roster_unmatched_rows"])
+        add("SHEET1-RECONCILIATION", "scratch_rows_to_salary_people",
+            not scratch_ghosts and len(scratch_named) == len(employees),
+            salary_people=len(employees), scratch_people=len(scratch_named), matched_rows=sorted(matched_scratch_rows),
+            ghost_rows=scratch_ghosts, salary_net_total=json_value(salary_net), scratch_net_total=json_value(scratch_net),
+            net_difference=json_value(scratch_net - salary_net),
+            classification="parallel flat-rate workbook-only calculation")
+        return checks
+
+    def maint_reconciliation(self, employees: list[dict[str, Any]]) -> dict[str, Any]:
+        salary_ws = self.sv
+        attendance_ws = self.value_wb[self.sheets["attendance"]]
+        friday_ws = self.value_wb[self.sheets["friday"]]
+        annual_ws = self.value_wb[self.sheets["annual_leave"]]
+        sick_ws = self.value_wb[self.sheets["sick_leave"]]
+        advances_ws = self.value_wb[self.sheets["advances"]]
+        deductions_ws = self.value_wb[self.sheets["deductions"]]
+        roster_ws = self.value_wb[self.sheets["client_roster"]]
+        scratch_ws = self.value_wb[self.sheets["scratch"]]
+        cfg = self.salary_map
+        all_names = {maint_name_key(employee["name"]["value"]): employee["alias"] for employee in employees}
+        duplicate_names: dict[str, list[str]] = defaultdict(list)
+        duplicate_numbers: dict[str, list[str]] = defaultdict(list)
+        for employee in employees:
+            duplicate_names[maint_name_key(employee["name"]["value"])].append(employee["alias"])
+            duplicate_numbers[str(employee["employee_number"]["value"] or "").strip()].append(employee["alias"])
+        salary_slots = [{"row": row, "name": salary_ws[f"B{row}"].value}
+                        for row in range(cfg["first_row"], cfg["last_row"] + 1)]
+        def named_rows(sheet_name: str, name_col: str, first: int, last: int) -> list[dict[str, Any]]:
+            ws = self.value_wb[sheet_name]
+            return [{"row": row, "name": ws[f"{name_col}{row}"].value}
+                    for row in range(first, last + 1) if norm_name(ws[f"{name_col}{row}"].value)]
+        sick_rows = named_rows(self.sheets["sick_leave"], "B", 2, 28)
+        advances_rows = [row for row in range(2, 208) if advances_ws[f"A{row}"].value not in (None, "") or norm_name(advances_ws[f"B{row}"].value)]
+        no_number_advances = [row for row in advances_rows if advances_ws[f"A{row}"].value in (None, "")]
+        deductions_rows = named_rows(self.sheets["deductions"], "B", 2, 5)
+        roster_named = named_rows(self.sheets["client_roster"], "C", 3, 41)
+        scratch_named = named_rows(self.sheets["scratch"], "A", 2, 44)
+        return {
+            "SALARY": {"employee_slots": len(salary_slots), "people": len(employees),
+                       "blank_rows": self.maint_reconciliation_seed["blank_salary_rows"],
+                       "blank_slots": [entry for entry in salary_slots if not norm_name(entry["name"])],
+                       "unique_normalized_names": len(duplicate_names),
+                       "duplicate_names": {key: aliases for key, aliases in duplicate_names.items() if len(aliases) > 1},
+                       "duplicate_employee_numbers": {key: aliases for key, aliases in duplicate_numbers.items() if key and len(aliases) > 1},
+                       "names_ending_in_ascii_1": [employee["alias"] for employee in employees if employee["identity_review"]["name_ends_in_ascii_1"]]},
+            self.sheets["attendance"]: {"rows": 60, "named_rows": sum(1 for row in range(2, 62) if norm_name(attendance_ws[f"B{row}"].value)),
+                "salary_people_matched": sum(1 for employee in employees if norm_name(attendance_ws[f"B{employee['attendance_row']}"] .value) == norm_name(employee["name"]["value"]))},
+            self.sheets["friday"]: {"employee_rows": 43, "mapped_people": len(employees),
+                "mapped_rows": [employee["friday_sheet"]["row"] for employee in employees]},
+            self.sheets["annual_leave"]: {"named_rows": sum(1 for row in range(2, 62) if norm_name(annual_ws[f"B{row}"].value)),
+                "cohort_rows": len(employees), "positive_daily_leave_rows": sum(1 for employee in employees if employee["annual_leave"]["leave_dates"])},
+            self.sheets["sick_leave"]: {"named_rows": len(sick_rows), "cohort_named_rows": sum(1 for row in sick_rows if maint_name_key(row["name"]) in all_names),
+                "ghost_rows": [row for row in sick_rows if maint_name_key(row["name"]) not in all_names]},
+            self.sheets["advances"]: {"ledger_rows": len(advances_rows), "cohort_vouchers": sum(len(employee["advance_records"]) for employee in employees),
+                "cohort_aliases_with_advance": [employee["alias"] for employee in employees if employee["advance_records"]],
+                "rows_without_employee_number": no_number_advances,
+                "rows_without_employee_number_amount": json_value(sum((dec(advances_ws[f"C{row}"].value) for row in no_number_advances), Decimal(0)))},
+            self.sheets["deductions"]: {"named_rows": len(deductions_rows), "cohort_rows": sum(1 for row in deductions_rows if maint_name_key(row["name"]) in all_names),
+                "ghost_rows": [row for row in deductions_rows if maint_name_key(row["name"]) not in all_names]},
+            self.sheets["client_roster"]: {"named_rows": len(roster_named), "matched_aliases": [employee["alias"] for employee in employees if employee["client_roster"]],
+                "unmatched_salary_aliases": self.maint_reconciliation_seed["roster_unmatched_salary_aliases"],
+                "unmatched_roster_rows": self.maint_reconciliation_seed["roster_unmatched_rows"]},
+            self.sheets["scratch"]: {"named_rows": len(scratch_named), "matched_aliases": [employee["alias"] for employee in employees if employee["scratch_sheet1"]],
+                "ghost_rows": [{"row": entry["row"], "name": entry["name"]} for entry in scratch_named
+                               if entry["row"] not in {employee["scratch_sheet1"]["row"] for employee in employees if employee["scratch_sheet1"]}]},
+            "pattern_templates": {"rows": list(range(cfg["pattern_first_row"], cfg["pattern_last_row"] + 1)),
+                "pattern_count": self.maint_reconciliation_seed["pattern_template_count"],
+                "pattern_codes": self.maint_reconciliation_seed["pattern_template_codes"],
+                "used_codes": sorted({str(employee["pattern_code"]["value"]) for employee in employees}),
+                "unused_codes": self.maint_reconciliation_seed["unused_pattern_codes"],
+                "cycle_days_by_code": self.maint_reconciliation_seed["pattern_periods"]},
+        }
+
+    def maint_source_inconsistencies(self, checks: list[dict[str, Any]], employees: list[dict[str, Any]]) -> None:
+        records: list[dict[str, Any]] = []
+        delta_records: list[dict[str, Any]] = []
+        mp_ph_mismatches: list[tuple[str, dict[str, Any]]] = []
+        roster_cfg = self.map["client_roster"]
+
+        def add(kind: str, source: str, detail: str, *, alias: str | None = None,
+                cells: list[dict[str, Any]] | None = None, evidence: Any = None) -> None:
+            records.append({"class": "source_inconsistency", "kind": kind, "alias": alias,
+                            "source": source, "detail": detail, "cells": cells or [], "evidence": evidence})
+
+        by_row = {employee["salary_row"]: employee for employee in employees}
+        for exception in self.map.get("corpus_exceptions", []):
+            employee = by_row.get(exception["row"])
+            if employee is None:
+                continue
+            add("corpus_report_exception", exception["source"], exception["detail"],
+                alias=employee["alias"], cells=[cell_source(self.salary_sheet, exception["row"], exception["column"])],
+                evidence={key: exception[key] for key in ("cell", "kind", "file_value", "formula_value", "delta")})
+
+        formula_exception_cells = {entry["cell"] for entry in self.map.get("corpus_exceptions", [])}
+        for check in checks:
+            if check["passed"]:
+                continue
+            check_id = check["check_id"]
+            if check_id.startswith("MP-PH-CYCLE-"):
+                alias = check_id.rsplit("-", 1)[-1]
+                mp_ph_mismatches.extend((alias, mismatch) for mismatch in check.get("mismatches", []))
+                continue
+            if check_id.startswith("DEDUCTION-") and any(
+                    cell in formula_exception_cells for cell in [f"BN{by_row[e['salary_row']]['salary_row']}" for e in employees if e["alias"] in check_id]):
+                continue
+            if check_id.startswith("SHEET1-GRID-") and check.get("mismatches"):
+                alias = check_id.rsplit("-", 1)[-1]
+                for mismatch in check["mismatches"]:
+                    add("sheet1_daily_grid_disagrees_with_salary", f"{self.sheets['scratch']}!{mismatch['scratch_cell']['cell']} vs SALARY!{mismatch['salary_cell']['cell']}",
+                        "Sheet1 is a parallel flat-rate workbook calculation; its daily hours differ from the primary SALARY grid.",
+                        alias=alias, cells=[mismatch["scratch_cell"], mismatch["salary_cell"]], evidence=mismatch)
+                continue
+            add("cross_sheet_reconciliation_failed", check.get("kind", check_id),
+                f"Cross-sheet check {check_id} did not reconcile.", alias=check_id.rsplit("-", 1)[-1],
+                cells=check.get("cells", []), evidence=check)
+
+        for employee in employees:
+            raw_department = employee["department"]["value"]
+            if isinstance(raw_department, str) and raw_department != raw_department.strip():
+                add("department_trailing_whitespace", "SALARY!AS", "Raw department has trailing whitespace; normalized value is retained separately.",
+                    alias=employee["alias"], cells=[employee["department"]["source"]],
+                    evidence={"raw_value": raw_department, "normalized_value": raw_department.strip()})
+        for employee in employees:
+            roster = employee.get("client_roster")
+            if roster and str(employee["pattern_code"]["value"]) != str(roster["pattern_code"]["value"]):
+                add("client_roster_pattern_code_differs", "SALARY pattern code vs client MP (2)",
+                    "The source pattern labels differ, although the daily schedule templates are equivalent.",
+                    alias=employee["alias"], cells=[employee["pattern_code"]["source"], roster["pattern_code"]["source"]],
+                    evidence={"salary_pattern": employee["pattern_code"]["value"], "client_pattern": roster["pattern_code"]["value"]})
+
+        for alias in self.maint_reconciliation_seed["roster_unmatched_salary_aliases"]:
+            employee = next(item for item in employees if item["alias"] == alias)
+            add("salary_person_absent_from_client_roster", "SALARY vs May 2026 MHD Maint. MP (2)",
+                "The salary person has no client roster row; SALARY pattern is retained and PH-block schedule is inferred from its cycle.",
+                alias=alias, cells=[employee["name"]["source"], cell_source(self.sheets["client_roster"], 1, "C")])
+
+        # The row-level summary exposes this explicit classification contradiction.
+        duties: dict[str, list[str]] = defaultdict(list)
+        for employee in employees:
+            if employee["client_roster"]:
+                duties[str(employee["client_roster"]["duty"]["value"])].append(employee["alias"])
+        for duty, aliases in sorted(duties.items()):
+            if duty in {"12*2", "6*1"}:
+                add("client_duty_label_conflicts_with_salary_monthly_type", "May 2026 MHD Maint. MP (2)!AJ vs SALARY!AU",
+                    f"Client roster duty is {duty} while every matched SALARY row is شهري with 8-hour pattern cells; no pay model is inferred from the duty label.",
+                    cells=[cell_source(self.sheets["client_roster"], next(e["client_roster"]["row"] for e in employees
+                        if e["alias"] in aliases), roster_cfg["duty_col"]),
+                        by_row[next(e["salary_row"] for e in employees if e["alias"] in aliases)]["attendance_type"]["source"]],
+                    evidence={"duty": duty, "aliases": aliases})
+
+        names_by_pattern: dict[str, list[str]] = defaultdict(list)
+        for employee in employees:
+            names_by_pattern[str(employee["pattern_code"]["value"])].append(employee["alias"])
+        patterns = {entry["pattern_code"]: entry for entry in self.maint_reconciliation_seed["pattern_templates"]}
+        if "M" in patterns and "MHD4" in patterns and patterns["M"]["required_hours"] == patterns["MHD4"]["required_hours"]:
+            m_row, m4_row = patterns["M"]["template_row"], patterns["MHD4"]["template_row"]
+            if all(self.equal(self.sv.cell(m_row, c).value, self.sv.cell(m4_row, c).value)
+                   for c in range(col(self.salary_map["pattern_day_first_col"]), col(self.salary_map["pattern_day_last_col"]) + 1)):
+                add("duplicate_pattern_templates", "SALARY!E4:AJ26", "Pattern M is cell-identical to MHD4; this is a workbook-only duplicate label.",
+                    cells=[cell_source(self.salary_sheet, m_row, "E"), cell_source(self.salary_sheet, m4_row, "E")],
+                    evidence={"aliases": names_by_pattern.get("M", []) + names_by_pattern.get("MHD4", [])})
+
+        for note in self.map.get("source_inconsistency_notes", []):
+            cells = [cell_source(self.sheets.get(ref["sheet"], ref["sheet"]), ref["row"], ref["column"])
+                     for ref in note.get("cell_refs", [])]
+            delta_records.append({"class": "source_inconsistency", "kind": note["kind"],
+                "alias": note.get("alias"), "source": note["source"], "detail": note["detail"],
+                "cells": cells, "evidence": note.get("evidence")})
+
+        for alias, mismatch in mp_ph_mismatches:
+            delta_records.append({"class": "source_inconsistency",
+                "kind": "mp_ph_status_disagrees_with_salary_pattern_cycle", "alias": alias,
+                "source": f"{mismatch['client_cell']['sheet']}!{mismatch['client_cell']['cell']} vs SALARY pattern cycle",
+                "detail": "MP D/N/OFF remains source-only. The payroll PH work/rest status follows the SALARY pattern cycle.",
+                "cells": [mismatch["client_cell"], mismatch["salary_pattern_cell"]],
+                "evidence": mismatch})
+
+        self.source_inconsistencies = records
+        self.source_inconsistencies.sort(key=lambda record: (record.get("kind", ""), record.get("alias") or "",
+                                                               json.dumps(record.get("cells", []), ensure_ascii=False, sort_keys=True)))
+        self.source_inconsistencies.extend(delta_records)
+        for index, record in enumerate(self.source_inconsistencies, 1):
+            record["id"] = f"SI-{index:03d}"
+
     def build_employees(self) -> list[dict[str, Any]]:
+        if self.map.get("reader_profile") == "maint":
+            return self.build_maint_employees()
         if self.map.get("reader_profile") == "golden":
             return self.build_golden_employees()
         if self.map.get("reader_profile") == "gas":
@@ -4142,6 +5002,10 @@ class SalaryFamilyReader:
             checks = self.cementra_other_cross_sheet_checks(employees)
             self.detect_cementra_other_source_inconsistencies(checks)
             reconciliation = self.cementra_other_reconciliation(employees)
+        elif self.map.get("reader_profile") == "maint":
+            checks = self.maint_cross_sheet_checks(employees)
+            self.maint_source_inconsistencies(checks, employees)
+            reconciliation = self.maint_reconciliation(employees)
         elif self.map.get("reader_profile") == "jpmc_shadeeh":
             self.detect_jpmc_source_inconsistencies(employees)
             checks = self.jpmc_cross_sheet_checks(employees)
@@ -4228,7 +5092,7 @@ def main() -> int:
     rules_path = output / "rules.json"
     check_json_path = output / "self-check.json"
     employee_payload = {key: result[key] for key in ("schema_version", "client", "period", "timezone", "source_workbook", "source_sheets", "employee_count", "employees", "reconciliation")}
-    if workbook_map.get("reader_profile") in {"cementra_other", "cementra_main", "gas", "golden"}:
+    if workbook_map.get("reader_profile") in {"cementra_other", "cementra_main", "gas", "golden", "maint"}:
         employee_payload["client_name"] = result["client_name"]
         employee_payload["legal_name"] = result["legal_name"]
     write_json(employees_path, employee_payload)
@@ -4250,7 +5114,21 @@ def main() -> int:
     write_json(check_json_path, checks_payload)
     passed_formulas = checks_payload["formula_check_count"] - checks_payload["formula_mismatch_count"]
     passed_cross = checks_payload["cross_sheet_check_count"] - checks_payload["cross_sheet_mismatch_count"]
-    if workbook_map.get("reader_profile") == "cementra_other":
+    if workbook_map.get("reader_profile") == "maint":
+        reconciliation = result["reconciliation"]
+        salary_recon = reconciliation["SALARY"]
+        employee_count_summary = (
+            f"- Reconciliation: SALARY={salary_recon['employee_slots']} slots → {salary_recon['people']} people; "
+            f"{len(salary_recon['blank_rows'])} blank slot(s), {len(salary_recon['duplicate_names'])} duplicate normalized names, "
+            f"{len(salary_recon['duplicate_employee_numbers'])} duplicate employee numbers; "
+            f"الدوام={reconciliation['الدوام']['named_rows']} named rows; Friday={reconciliation['Friday']['mapped_people']} mapped; "
+            f"Annual={reconciliation['Annual']['named_rows']} names/{reconciliation['Annual']['positive_daily_leave_rows']} with leave; "
+            f"Sick={reconciliation['Sick']['named_rows']} names/{reconciliation['Sick']['cohort_named_rows']} cohort; "
+            f"سلف={reconciliation['سلف']['ledger_rows']} voucher rows/{len(reconciliation['سلف']['cohort_aliases_with_advance'])} cohort holders; "
+            f"MP (2)={reconciliation['May 2026 MHD Maint. MP (2)']['named_rows']} names; "
+            f"Sheet1={reconciliation['Sheet1']['named_rows']} rows/{len(reconciliation['Sheet1']['ghost_rows'])} ghost."
+        )
+    elif workbook_map.get("reader_profile") == "cementra_other":
         reconciliation = result["reconciliation"]
         daily_sheet = workbook_map["sheets"]["daily_source"]
         sick_info = reconciliation["Sick"]
@@ -4344,6 +5222,9 @@ def main() -> int:
         "",
         "## Source inconsistencies", "",
     ]
+    if workbook_map.get("reader_profile") == "maint":
+        lines[8] = "- Formula checks cover every formula cell in a named SALARY employee row; the blank row slot remains in reconciliation."
+        lines[9] = "- Cross-sheet checks cover daily grid/classification, formula summaries, pattern hours, Friday slots/grid, Annual, Sick, advances, deductions, client roster and Sheet1."
     k202 = next((item for item in result["cross_sheet_checks"] if item["check_id"] == "K-202-ALLOWANCE-SITE"), None)
     if k202:
         lines.insert(10, f"- K-202 allowance/SITE evidence: {'PASS' if k202['passed'] else 'CHECK'}; `البدلات!AL` nonzero={k202['allowance_sheet_nonzero_count']}, SALARY BA nonzero={k202['salary_BA_nonzero_count']}, SITE!D numeric values={k202['SITE_D_data_numeric_count']}.")

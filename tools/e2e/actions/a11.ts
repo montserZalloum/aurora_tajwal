@@ -20,7 +20,10 @@ async function selectSiteByName(select: ReturnType<ActionPage['locator']>, name:
   await select.selectOption(matches[0]!.value)
 }
 
-async function profileRow(page: ActionPage, name: string, profileId?: string) {
+async function profileRow(page: ActionPage, name: string, profileId?: string, timeoutMs?: number) {
+  // A-11 routes before the profile-list query settles. Wait for the first rendered card
+  // before checking an exact profile ID, otherwise a valid newly cloned profile looks missing.
+  await page.getByTestId('a11-row').first().waitFor({ state: 'visible', timeout: timeoutMs ?? 30_000 })
   if (profileId) {
     const row = page.locator(`[data-testid="a11-row"][data-row-key="${profileId}"]`)
     const count = await row.count()
@@ -37,7 +40,7 @@ async function profileRow(page: ActionPage, name: string, profileId?: string) {
 
 export async function cloneProfile(page: ActionPage, input: { profile: string; name: string; note?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-11', 'cloneProfile', opts, async () => {
-    const row = await profileRow(page, input.profile)
+    const row = await profileRow(page, input.profile, undefined, opts.config?.timeoutMs)
     // The clone icon sits at the card's outer edge in the RTL grid. On narrower
     // viewports the adjacent card can cover that edge, so activate the visible
     // button through its keyboard contract instead of relying on pointer hit-testing.
@@ -55,7 +58,7 @@ export async function cloneProfile(page: ActionPage, input: { profile: string; n
 /** Clones with the app's proposed free name untouched and returns that name with the response. */
 export async function cloneProfileUsingProposal(page: ActionPage, input: { profile: string; note?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-11', 'cloneProfileUsingProposal', opts, async () => {
-    const row = await profileRow(page, input.profile)
+    const row = await profileRow(page, input.profile, undefined, opts.config?.timeoutMs)
     await row.getByTestId('a11-clone').press('Enter')
     const dialog = page.getByTestId('dialog-clone-profile')
     await dialog.waitFor({ state: 'visible' })
@@ -73,7 +76,7 @@ export async function cloneProfileUsingProposal(page: ActionPage, input: { profi
 /** Submits a caller-chosen colliding name and returns both API refusal and clone-dialog error text. */
 export async function probeCloneNameCollision(page: ActionPage, input: { profile: string; name: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-11', 'probeCloneNameCollision', opts, async () => {
-    const row = await profileRow(page, input.profile)
+    const row = await profileRow(page, input.profile, undefined, opts.config?.timeoutMs)
     await row.getByTestId('a11-clone').press('Enter')
     const dialog = page.getByTestId('dialog-clone-profile')
     await dialog.waitFor({ state: 'visible' })
@@ -97,7 +100,7 @@ export async function readProfiles(page: ActionPage, opts: ActionOptions = {}) {
 /** Opens the apply dialog and reads the visible client-qualified site options. */
 export async function inspectApplySiteOptions(page: ActionPage, input: { profile: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-11', 'inspectApplySiteOptions', opts, async () => {
-    const row = await profileRow(page, input.profile)
+    const row = await profileRow(page, input.profile, undefined, opts.config?.timeoutMs)
     await row.getByTestId('a11-apply-to-site').click()
     const dialog = page.getByTestId('dialog-apply-profile')
     await dialog.waitFor({ state: 'visible' })
@@ -111,7 +114,7 @@ export async function inspectApplySiteOptions(page: ActionPage, input: { profile
 
 export async function applyProfileToSite(page: ActionPage, input: { profile: string; profileId?: string; site: string; siteId?: string; reason: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-11', 'applyProfileToSite', opts, async () => {
-    const row = await profileRow(page, input.profile, input.profileId)
+    const row = await profileRow(page, input.profile, input.profileId, opts.config?.timeoutMs)
     await row.getByTestId('a11-apply-to-site').click()
     const dialog = page.getByTestId('dialog-apply-profile')
     await dialog.waitFor({ state: 'visible' })

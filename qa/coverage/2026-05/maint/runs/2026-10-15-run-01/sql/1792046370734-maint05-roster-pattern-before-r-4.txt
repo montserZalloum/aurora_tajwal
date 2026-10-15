@@ -1,0 +1,1 @@
+[{"id" : "01M4Z4DKCHT2DAGKZ7K9ZFZ5P6", "code" : "R-4", "periodStart" : "2026-05-01", "periodEnd" : "2026-05-31", "periodKind" : "monthly_slice", "cycleId" : "01M4Z4DJHHHWV6RXMW6WYESE63"}]

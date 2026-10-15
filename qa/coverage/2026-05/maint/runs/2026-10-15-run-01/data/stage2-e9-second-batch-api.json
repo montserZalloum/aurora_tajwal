@@ -1,0 +1,54 @@
+{
+  "database": "tajwal_qa_maint05_202605",
+  "actor": "QA-MAINT05-HR / scoped HR owning role",
+  "workaround": "WORKAROUND E9-SECOND-BATCH",
+  "endpoint": "POST /api/opening-balances/batches (same endpoint used by E-9 form)",
+  "uiPathAttempt": {
+    "url": "http://localhost:4813/employee/opening-balances with no batch query parameter",
+    "result": "No open form: E-9 auto-selected the only non-void batch, already posted; selector has no empty/new option.",
+    "evidence": "data/stage2-e9-current-workbench.json; screenshots/stage2-e9-maint05-current-workbench.png"
+  },
+  "payload": {
+    "as_of_date": "2026-05-01",
+    "label_ar": "MAINT05-MAY26-SICK-OPENING",
+    "control_source": "customer"
+  },
+  "idempotencyKey": "maint05-e9-second-b8e0acb7-fc95-4219-9b24-12d95412de88",
+  "status": 409,
+  "body": {
+    "code": "OpeningBatchPosted",
+    "message_ar": "رُحّلت دفعة الأرصدة الافتتاحية — استخدم مسار الفروقات للقيود اللاحقة",
+    "message_en": "an opening balance batch has posted; use the adjustment path for later entries",
+    "details": {
+      "batch_id": "01M4Z5N1JER17DH3H2B215GCZB"
+    },
+    "trace_id": "01M4Z9BX9MBEMJ675QZKFWQ7DB"
+  },
+  "before": {
+    "currentDatabase": "tajwal_qa_maint05_202605",
+    "batches": [
+      {
+        "id": "01M4Z5N1JER17DH3H2B215GCZB",
+        "label": "MAINT05-MAY26-OPENING-ADV",
+        "status": "posted",
+        "asOf": "2026-05-01",
+        "source": "customer",
+        "openedBy": "1c956cf234cd12184329feb79f"
+      }
+    ]
+  },
+  "after": {
+    "currentDatabase": "tajwal_qa_maint05_202605",
+    "batches": [
+      {
+        "id": "01M4Z5N1JER17DH3H2B215GCZB",
+        "label": "MAINT05-MAY26-OPENING-ADV",
+        "status": "posted",
+        "asOf": "2026-05-01",
+        "source": "customer",
+        "openedBy": "1c956cf234cd12184329feb79f"
+      }
+    ]
+  },
+  "createdBatchId": null
+}

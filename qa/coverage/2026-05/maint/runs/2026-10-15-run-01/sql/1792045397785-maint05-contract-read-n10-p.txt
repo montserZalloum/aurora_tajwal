@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3NDPBAT4NY5SPZRZ0KQKH", "personId" : "01M4Z3G4MX4NX2SQ92M3XDKNBM", "alias" : "حابس ملهى حسين الجويعد", "jobTitle" : "Technician", "attendanceType" : "شهري", "payRate" : "600.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

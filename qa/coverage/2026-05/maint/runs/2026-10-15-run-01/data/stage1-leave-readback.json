@@ -1,0 +1,1988 @@
+{
+  "database": "tajwal_qa_maint05_202605",
+  "legalEntityId": "00000000000000000000000000",
+  "site": "MHD صيانة — العطارات",
+  "actors": {
+    "createTypesAndRequests": "QA-MAINT05-HR / scoped HR owning role",
+    "approveRequests": "QA-MAINT05-HR / scoped HR owning role"
+  },
+  "types": {
+    "actor": "QA-MAINT05-HR / scoped HR owning role",
+    "initial": {
+      "types": [
+        {
+          "name": "إجازة سنوية",
+          "kind": "",
+          "accrual": "شهري",
+          "annualDays": "14.00 يوم",
+          "doc": "غير مطلوب"
+        },
+        {
+          "name": "إجازة مرضية",
+          "kind": "",
+          "accrual": "سنوي",
+          "annualDays": "14.00 يوم",
+          "doc": "غير مطلوب"
+        }
+      ]
+    },
+    "final": {
+      "types": [
+        {
+          "name": "إجازة سنوية",
+          "kind": "",
+          "accrual": "شهري",
+          "annualDays": "14.00 يوم",
+          "doc": "غير مطلوب"
+        },
+        {
+          "name": "إجازة مرضية",
+          "kind": "",
+          "accrual": "سنوي",
+          "annualDays": "14.00 يوم",
+          "doc": "غير مطلوب"
+        }
+      ]
+    },
+    "types": [
+      {
+        "id": "01M4Z5YB0ZNH2M6WDW7E90RD10",
+        "name": "إجازة سنوية",
+        "kind": "annual",
+        "annualEntitlement": "14.00",
+        "accrualRule": "monthly_pro_rata",
+        "windowKind": "per_contract_year",
+        "carriesOver": true,
+        "expiresWithContractYear": false,
+        "requiresDocument": false,
+        "countsTowardRest": true,
+        "tiers": [
+          {
+            "sequence": 1,
+            "fromDay": 1,
+            "toDay": null,
+            "percentage": "100.00",
+            "condition": "none",
+            "evidenceRequired": false
+          }
+        ],
+        "created": false
+      },
+      {
+        "id": "01M4Z5YC8D9X5A1HVXGR1ZTWM6",
+        "name": "إجازة مرضية",
+        "kind": "sick",
+        "annualEntitlement": "14.00",
+        "accrualRule": "annual_grant",
+        "windowKind": "per_contract_year",
+        "carriesOver": false,
+        "expiresWithContractYear": true,
+        "requiresDocument": false,
+        "countsTowardRest": true,
+        "tiers": [
+          {
+            "sequence": 1,
+            "fromDay": 1,
+            "toDay": 14,
+            "percentage": "100.00",
+            "condition": "none",
+            "evidenceRequired": false
+          },
+          {
+            "sequence": 2,
+            "fromDay": 15,
+            "toDay": 28,
+            "percentage": "100.00",
+            "condition": "hospitalised",
+            "evidenceRequired": true
+          },
+          {
+            "sequence": 3,
+            "fromDay": 15,
+            "toDay": 28,
+            "percentage": "50.00",
+            "condition": "medical_committee",
+            "evidenceRequired": true
+          }
+        ],
+        "created": false
+      }
+    ]
+  },
+  "balanceReadback": {
+    "rows": [
+      {
+        "alias": "N01",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N01",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0.00",
+        "accruedDays": "0.00",
+        "takenDays": "1.00",
+        "adjustedDays": "0.00",
+        "availableDays": "-1.00",
+        "ledgerRows": 1
+      },
+      {
+        "alias": "N02",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N02",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N03",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N03",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N04",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N04",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N05",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N05",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N06",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N06",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N07",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N07",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0.00",
+        "accruedDays": "0.00",
+        "takenDays": "1.00",
+        "adjustedDays": "0.00",
+        "availableDays": "-1.00",
+        "ledgerRows": 1
+      },
+      {
+        "alias": "N08",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N08",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N09",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N09",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N10",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N10",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N11",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N11",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N12",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N12",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N13",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N13",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N14",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N14",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N15",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N15",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N16",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N16",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0.00",
+        "accruedDays": "0.00",
+        "takenDays": "1.00",
+        "adjustedDays": "0.00",
+        "availableDays": "-1.00",
+        "ledgerRows": 1
+      },
+      {
+        "alias": "N17",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N17",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N18",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N18",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N19",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N19",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N20",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N20",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N21",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N21",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N22",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N22",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N23",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N23",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0.00",
+        "accruedDays": "0.00",
+        "takenDays": "1.00",
+        "adjustedDays": "0.00",
+        "availableDays": "-1.00",
+        "ledgerRows": 1
+      },
+      {
+        "alias": "N24",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N24",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N25",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N25",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N26",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N26",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N27",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N27",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N28",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N28",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N29",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N29",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N30",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N30",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N31",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N31",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N32",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N32",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N33",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N33",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N34",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N34",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N35",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N35",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N36",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N36",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N37",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N37",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N38",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N38",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N39",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N39",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N40",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N40",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N41",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N41",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N42",
+        "leaveType": "إجازة سنوية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      },
+      {
+        "alias": "N42",
+        "leaveType": "إجازة مرضية",
+        "openingDays": "0",
+        "accruedDays": "0",
+        "takenDays": "0",
+        "adjustedDays": "0",
+        "availableDays": "0",
+        "ledgerRows": 0
+      }
+    ],
+    "openingBalancePlansCreated": 0,
+    "reason": "Maint setup map contains no sourced opening leave-balance amounts; Sick values are aggregate hours, and E-9 sick carry-over workaround is therefore not needed."
+  },
+  "requests": {
+    "rows": [
+      {
+        "id": "01M4Z5YE3SMQKGNMSRYE28S143",
+        "alias": "N01",
+        "type": "إجازة مرضية",
+        "from": "2026-05-09",
+        "to": "2026-05-09",
+        "days": "1.00",
+        "status": "approved",
+        "tierApplied": [
+          {
+            "pct": "100.00",
+            "date": "2026-05-09",
+            "sequence": 1,
+            "day_index": 1,
+            "reason_ar": "الشريحة 1 (1–14) بنسبة 100.00٪ — الشرط «بدون شرط»",
+            "day_counter": 1,
+            "evidence_key": null,
+            "tier_sequence": 1,
+            "condition_kind": "none",
+            "pay_percentage": "100.00",
+            "condition_evidence_key": null
+          }
+        ],
+        "countsTowardRest": true
+      },
+      {
+        "id": "01M4Z5ZHYCG7HC9C8QNJ6P0EN9",
+        "alias": "N01",
+        "type": "إجازة مرضية",
+        "from": "2026-05-10",
+        "to": "2026-05-10",
+        "days": "1.00",
+        "status": "requested",
+        "tierApplied": [],
+        "countsTowardRest": null
+      },
+      {
+        "id": "01M4Z70F1TQDMPVG7CH9G0X6NH",
+        "alias": "N01",
+        "type": "إجازة مرضية",
+        "from": "2026-05-16",
+        "to": "2026-05-16",
+        "days": "1.00",
+        "status": "requested",
+        "tierApplied": [],
+        "countsTowardRest": null
+      },
+      {
+        "id": "01M4Z70HEAJ2CK98W3JJXR6SMN",
+        "alias": "N01",
+        "type": "إجازة مرضية",
+        "from": "2026-05-17",
+        "to": "2026-05-17",
+        "days": "1.00",
+        "status": "requested",
+        "tierApplied": [],
+        "countsTowardRest": null
+      },
+      {
+        "id": "01M4Z70M01A85EES0NZXR3WJRB",
+        "alias": "N01",
+        "type": "إجازة مرضية",
+        "from": "2026-05-21",
+        "to": "2026-05-21",
+        "days": "1.00",
+        "status": "requested",
+        "tierApplied": [],
+        "countsTowardRest": null
+      },
+      {
+        "id": "01M4Z70PE5P5X0AERZ6DF285AX",
+        "alias": "N01",
+        "type": "إجازة مرضية",
+        "from": "2026-05-23",
+        "to": "2026-05-23",
+        "days": "1.00",
+        "status": "requested",
+        "tierApplied": [],
+        "countsTowardRest": null
+      },
+      {
+        "id": "01M4Z71H2V61V4C2NYBM9GMD6Y",
+        "alias": "N07",
+        "type": "إجازة مرضية",
+        "from": "2026-05-01",
+        "to": "2026-05-01",
+        "days": "1.00",
+        "status": "approved",
+        "tierApplied": [
+          {
+            "pct": "100.00",
+            "date": "2026-05-01",
+            "sequence": 1,
+            "day_index": 1,
+            "reason_ar": "الشريحة 1 (1–14) بنسبة 100.00٪ — الشرط «بدون شرط»",
+            "day_counter": 1,
+            "evidence_key": null,
+            "tier_sequence": 1,
+            "condition_kind": "none",
+            "pay_percentage": "100.00",
+            "condition_evidence_key": null
+          }
+        ],
+        "countsTowardRest": true
+      },
+      {
+        "id": "01M4Z71KRKE867G4HJ8RZF7QYK",
+        "alias": "N07",
+        "type": "إجازة مرضية",
+        "from": "2026-05-10",
+        "to": "2026-05-10",
+        "days": "1.00",
+        "status": "requested",
+        "tierApplied": [],
+        "countsTowardRest": null
+      },
+      {
+        "id": "01M4Z71PCHM6EE6D884BNHMDCC",
+        "alias": "N07",
+        "type": "إجازة مرضية",
+        "from": "2026-05-28",
+        "to": "2026-05-28",
+        "days": "1.00",
+        "status": "requested",
+        "tierApplied": [],
+        "countsTowardRest": null
+      },
+      {
+        "id": "01M4Z70RZZSY6DCZN0GBWN96MF",
+        "alias": "N16",
+        "type": "إجازة مرضية",
+        "from": "2026-05-01",
+        "to": "2026-05-01",
+        "days": "1.00",
+        "status": "approved",
+        "tierApplied": [
+          {
+            "pct": "100.00",
+            "date": "2026-05-01",
+            "sequence": 1,
+            "day_index": 1,
+            "reason_ar": "الشريحة 1 (1–14) بنسبة 100.00٪ — الشرط «بدون شرط»",
+            "day_counter": 1,
+            "evidence_key": null,
+            "tier_sequence": 1,
+            "condition_kind": "none",
+            "pay_percentage": "100.00",
+            "condition_evidence_key": null
+          }
+        ],
+        "countsTowardRest": true
+      },
+      {
+        "id": "01M4Z70VMTKFTZY98YR955MN70",
+        "alias": "N16",
+        "type": "إجازة مرضية",
+        "from": "2026-05-08",
+        "to": "2026-05-08",
+        "days": "1.00",
+        "status": "requested",
+        "tierApplied": [],
+        "countsTowardRest": null
+      },
+      {
+        "id": "01M4Z70YA6BF24R7769ACN13YQ",
+        "alias": "N16",
+        "type": "إجازة مرضية",
+        "from": "2026-05-09",
+        "to": "2026-05-09",
+        "days": "1.00",
+        "status": "requested",
+        "tierApplied": [],
+        "countsTowardRest": null
+      },
+      {
+        "id": "01M4Z710ZNSS89XXK56BA222FM",
+        "alias": "N16",
+        "type": "إجازة مرضية",
+        "from": "2026-05-10",
+        "to": "2026-05-10",
+        "days": "1.00",
+        "status": "requested",
+        "tierApplied": [],
+        "countsTowardRest": null
+      },
+      {
+        "id": "01M4Z713MKFB90DZ7PSDM14253",
+        "alias": "N16",
+        "type": "إجازة مرضية",
+        "from": "2026-05-19",
+        "to": "2026-05-19",
+        "days": "1.00",
+        "status": "requested",
+        "tierApplied": [],
+        "countsTowardRest": null
+      },
+      {
+        "id": "01M4Z716BGV07D942MNDYMJ481",
+        "alias": "N16",
+        "type": "إجازة مرضية",
+        "from": "2026-05-31",
+        "to": "2026-05-31",
+        "days": "1.00",
+        "status": "requested",
+        "tierApplied": [],
+        "countsTowardRest": null
+      },
+      {
+        "id": "01M4Z7191HQRXG3WBNTD70QJWQ",
+        "alias": "N23",
+        "type": "إجازة مرضية",
+        "from": "2026-05-03",
+        "to": "2026-05-03",
+        "days": "1.00",
+        "status": "approved",
+        "tierApplied": [
+          {
+            "pct": "100.00",
+            "date": "2026-05-03",
+            "sequence": 1,
+            "day_index": 1,
+            "reason_ar": "الشريحة 1 (1–14) بنسبة 100.00٪ — الشرط «بدون شرط»",
+            "day_counter": 1,
+            "evidence_key": null,
+            "tier_sequence": 1,
+            "condition_kind": "none",
+            "pay_percentage": "100.00",
+            "condition_evidence_key": null
+          }
+        ],
+        "countsTowardRest": true
+      },
+      {
+        "id": "01M4Z71BQYFWXW69ASM1RN82YW",
+        "alias": "N23",
+        "type": "إجازة مرضية",
+        "from": "2026-05-10",
+        "to": "2026-05-10",
+        "days": "1.00",
+        "status": "requested",
+        "tierApplied": [],
+        "countsTowardRest": null
+      },
+      {
+        "id": "01M4Z71ECV5NPB8ETCMF2BCRPX",
+        "alias": "N23",
+        "type": "إجازة مرضية",
+        "from": "2026-05-11",
+        "to": "2026-05-11",
+        "days": "1.00",
+        "status": "requested",
+        "tierApplied": [],
+        "countsTowardRest": null
+      }
+    ],
+    "actionReadback": [
+      {
+        "id": "01M4Z5YE3SMQKGNMSRYE28S143",
+        "jobNumber": "90000",
+        "status": "approved",
+        "from": "2026-05-09",
+        "to": "2026-05-09",
+        "days": "1.00",
+        "countsTowardRest": true,
+        "tierApplied": [
+          {
+            "pct": "100.00",
+            "date": "2026-05-09",
+            "sequence": 1,
+            "day_index": 1,
+            "reason_ar": "الشريحة 1 (1–14) بنسبة 100.00٪ — الشرط «بدون شرط»",
+            "day_counter": 1,
+            "evidence_key": null,
+            "tier_sequence": 1,
+            "condition_kind": "none",
+            "pay_percentage": "100.00",
+            "condition_evidence_key": null
+          }
+        ],
+        "alias": "N01",
+        "inputHours": "8",
+        "source": [
+          "Sick!C4"
+        ],
+        "requestMode": "source whole-day sick date",
+        "approvalAttempt": {
+          "status": "already-approved"
+        }
+      },
+      {
+        "id": "01M4Z5ZHYCG7HC9C8QNJ6P0EN9",
+        "jobNumber": "90000",
+        "status": "requested",
+        "from": "2026-05-10",
+        "to": "2026-05-10",
+        "days": "1.00",
+        "countsTowardRest": null,
+        "tierApplied": [],
+        "alias": "N01",
+        "inputHours": "8",
+        "source": [
+          "Sick!C4"
+        ],
+        "requestMode": "source whole-day sick date",
+        "approvalAttempt": {
+          "status": "refused",
+          "httpStatus": 409,
+          "refusal": "The POST request returned HTTP 409."
+        }
+      },
+      {
+        "id": "01M4Z70F1TQDMPVG7CH9G0X6NH",
+        "jobNumber": "90000",
+        "status": "requested",
+        "from": "2026-05-16",
+        "to": "2026-05-16",
+        "days": "1.00",
+        "countsTowardRest": null,
+        "tierApplied": [],
+        "alias": "N01",
+        "inputHours": "8",
+        "source": [
+          "Sick!C4"
+        ],
+        "requestMode": "source whole-day sick date",
+        "approvalAttempt": {
+          "status": "refused",
+          "httpStatus": 409,
+          "refusal": "The POST request returned HTTP 409."
+        }
+      },
+      {
+        "id": "01M4Z70HEAJ2CK98W3JJXR6SMN",
+        "jobNumber": "90000",
+        "status": "requested",
+        "from": "2026-05-17",
+        "to": "2026-05-17",
+        "days": "1.00",
+        "countsTowardRest": null,
+        "tierApplied": [],
+        "alias": "N01",
+        "inputHours": "8",
+        "source": [
+          "Sick!C4"
+        ],
+        "requestMode": "source whole-day sick date",
+        "approvalAttempt": {
+          "status": "refused",
+          "httpStatus": 409,
+          "refusal": "The POST request returned HTTP 409."
+        }
+      },
+      {
+        "id": "01M4Z70M01A85EES0NZXR3WJRB",
+        "jobNumber": "90000",
+        "status": "requested",
+        "from": "2026-05-21",
+        "to": "2026-05-21",
+        "days": "1.00",
+        "countsTowardRest": null,
+        "tierApplied": [],
+        "alias": "N01",
+        "inputHours": "8",
+        "source": [
+          "Sick!C4"
+        ],
+        "requestMode": "source whole-day sick date",
+        "approvalAttempt": {
+          "status": "refused",
+          "httpStatus": 409,
+          "refusal": "The POST request returned HTTP 409."
+        }
+      },
+      {
+        "id": "01M4Z70PE5P5X0AERZ6DF285AX",
+        "jobNumber": "90000",
+        "status": "requested",
+        "from": "2026-05-23",
+        "to": "2026-05-23",
+        "days": "1.00",
+        "countsTowardRest": null,
+        "tierApplied": [],
+        "alias": "N01",
+        "inputHours": "8",
+        "source": [
+          "Sick!C4"
+        ],
+        "requestMode": "source whole-day sick date",
+        "approvalAttempt": {
+          "status": "refused",
+          "httpStatus": 409,
+          "refusal": "The POST request returned HTTP 409."
+        }
+      },
+      {
+        "id": "01M4Z70RZZSY6DCZN0GBWN96MF",
+        "jobNumber": "90015",
+        "status": "approved",
+        "from": "2026-05-01",
+        "to": "2026-05-01",
+        "days": "1.00",
+        "countsTowardRest": true,
+        "tierApplied": [
+          {
+            "pct": "100.00",
+            "date": "2026-05-01",
+            "sequence": 1,
+            "day_index": 1,
+            "reason_ar": "الشريحة 1 (1–14) بنسبة 100.00٪ — الشرط «بدون شرط»",
+            "day_counter": 1,
+            "evidence_key": null,
+            "tier_sequence": 1,
+            "condition_kind": "none",
+            "pay_percentage": "100.00",
+            "condition_evidence_key": null
+          }
+        ],
+        "alias": "N16",
+        "inputHours": "8",
+        "source": [
+          "Sick!C13"
+        ],
+        "requestMode": "source whole-day sick date",
+        "approvalAttempt": {
+          "status": "already-approved"
+        }
+      },
+      {
+        "id": "01M4Z70VMTKFTZY98YR955MN70",
+        "jobNumber": "90015",
+        "status": "requested",
+        "from": "2026-05-08",
+        "to": "2026-05-08",
+        "days": "1.00",
+        "countsTowardRest": null,
+        "tierApplied": [],
+        "alias": "N16",
+        "inputHours": "8",
+        "source": [
+          "Sick!C13"
+        ],
+        "requestMode": "source whole-day sick date",
+        "approvalAttempt": {
+          "status": "refused",
+          "httpStatus": 409,
+          "refusal": "The POST request returned HTTP 409."
+        }
+      },
+      {
+        "id": "01M4Z70YA6BF24R7769ACN13YQ",
+        "jobNumber": "90015",
+        "status": "requested",
+        "from": "2026-05-09",
+        "to": "2026-05-09",
+        "days": "1.00",
+        "countsTowardRest": null,
+        "tierApplied": [],
+        "alias": "N16",
+        "inputHours": "8",
+        "source": [
+          "Sick!C13"
+        ],
+        "requestMode": "source whole-day sick date",
+        "approvalAttempt": {
+          "status": "refused",
+          "httpStatus": 409,
+          "refusal": "The POST request returned HTTP 409."
+        }
+      },
+      {
+        "id": "01M4Z710ZNSS89XXK56BA222FM",
+        "jobNumber": "90015",
+        "status": "requested",
+        "from": "2026-05-10",
+        "to": "2026-05-10",
+        "days": "1.00",
+        "countsTowardRest": null,
+        "tierApplied": [],
+        "alias": "N16",
+        "inputHours": "8",
+        "source": [
+          "Sick!C13"
+        ],
+        "requestMode": "source whole-day sick date",
+        "approvalAttempt": {
+          "status": "refused",
+          "httpStatus": 409,
+          "refusal": "The POST request returned HTTP 409."
+        }
+      },
+      {
+        "id": "01M4Z713MKFB90DZ7PSDM14253",
+        "jobNumber": "90015",
+        "status": "requested",
+        "from": "2026-05-19",
+        "to": "2026-05-19",
+        "days": "1.00",
+        "countsTowardRest": null,
+        "tierApplied": [],
+        "alias": "N16",
+        "inputHours": "8",
+        "source": [
+          "Sick!C13"
+        ],
+        "requestMode": "source whole-day sick date",
+        "approvalAttempt": {
+          "status": "refused",
+          "httpStatus": 409,
+          "refusal": "The POST request returned HTTP 409."
+        }
+      },
+      {
+        "id": "01M4Z716BGV07D942MNDYMJ481",
+        "jobNumber": "90015",
+        "status": "requested",
+        "from": "2026-05-31",
+        "to": "2026-05-31",
+        "days": "1.00",
+        "countsTowardRest": null,
+        "tierApplied": [],
+        "alias": "N16",
+        "inputHours": "8",
+        "source": [
+          "Sick!C13"
+        ],
+        "requestMode": "source whole-day sick date",
+        "approvalAttempt": {
+          "status": "refused",
+          "httpStatus": 409,
+          "refusal": "The POST request returned HTTP 409."
+        }
+      },
+      {
+        "id": "01M4Z7191HQRXG3WBNTD70QJWQ",
+        "jobNumber": "90022",
+        "status": "approved",
+        "from": "2026-05-03",
+        "to": "2026-05-03",
+        "days": "1.00",
+        "countsTowardRest": true,
+        "tierApplied": [
+          {
+            "pct": "100.00",
+            "date": "2026-05-03",
+            "sequence": 1,
+            "day_index": 1,
+            "reason_ar": "الشريحة 1 (1–14) بنسبة 100.00٪ — الشرط «بدون شرط»",
+            "day_counter": 1,
+            "evidence_key": null,
+            "tier_sequence": 1,
+            "condition_kind": "none",
+            "pay_percentage": "100.00",
+            "condition_evidence_key": null
+          }
+        ],
+        "alias": "N23",
+        "inputHours": "8",
+        "source": [
+          "Sick!C18"
+        ],
+        "requestMode": "source whole-day sick date",
+        "approvalAttempt": {
+          "status": "already-approved"
+        }
+      },
+      {
+        "id": "01M4Z71BQYFWXW69ASM1RN82YW",
+        "jobNumber": "90022",
+        "status": "requested",
+        "from": "2026-05-10",
+        "to": "2026-05-10",
+        "days": "1.00",
+        "countsTowardRest": null,
+        "tierApplied": [],
+        "alias": "N23",
+        "inputHours": "8",
+        "source": [
+          "Sick!C18"
+        ],
+        "requestMode": "source whole-day sick date",
+        "approvalAttempt": {
+          "status": "refused",
+          "httpStatus": 409,
+          "refusal": "The POST request returned HTTP 409."
+        }
+      },
+      {
+        "id": "01M4Z71ECV5NPB8ETCMF2BCRPX",
+        "jobNumber": "90022",
+        "status": "requested",
+        "from": "2026-05-11",
+        "to": "2026-05-11",
+        "days": "1.00",
+        "countsTowardRest": null,
+        "tierApplied": [],
+        "alias": "N23",
+        "inputHours": "8",
+        "source": [
+          "Sick!C18"
+        ],
+        "requestMode": "source whole-day sick date",
+        "approvalAttempt": {
+          "status": "refused",
+          "httpStatus": 409,
+          "refusal": "The POST request returned HTTP 409."
+        }
+      },
+      {
+        "id": "01M4Z71H2V61V4C2NYBM9GMD6Y",
+        "jobNumber": "90006",
+        "status": "approved",
+        "from": "2026-05-01",
+        "to": "2026-05-01",
+        "days": "1.00",
+        "countsTowardRest": true,
+        "tierApplied": [
+          {
+            "pct": "100.00",
+            "date": "2026-05-01",
+            "sequence": 1,
+            "day_index": 1,
+            "reason_ar": "الشريحة 1 (1–14) بنسبة 100.00٪ — الشرط «بدون شرط»",
+            "day_counter": 1,
+            "evidence_key": null,
+            "tier_sequence": 1,
+            "condition_kind": "none",
+            "pay_percentage": "100.00",
+            "condition_evidence_key": null
+          }
+        ],
+        "alias": "N07",
+        "inputHours": "8",
+        "source": [
+          "SALARY!F35"
+        ],
+        "requestMode": "REF whole-day replacement after P-5 duration limitation",
+        "approvalAttempt": {
+          "status": "already-approved"
+        }
+      },
+      {
+        "id": "01M4Z71KRKE867G4HJ8RZF7QYK",
+        "jobNumber": "90006",
+        "status": "requested",
+        "from": "2026-05-10",
+        "to": "2026-05-10",
+        "days": "1.00",
+        "countsTowardRest": null,
+        "tierApplied": [],
+        "alias": "N07",
+        "inputHours": "8",
+        "source": [
+          "SALARY!O35"
+        ],
+        "requestMode": "REF whole-day replacement after P-5 duration limitation",
+        "approvalAttempt": {
+          "status": "refused",
+          "httpStatus": 409,
+          "refusal": "The POST request returned HTTP 409."
+        }
+      },
+      {
+        "id": "01M4Z71PCHM6EE6D884BNHMDCC",
+        "jobNumber": "90006",
+        "status": "requested",
+        "from": "2026-05-28",
+        "to": "2026-05-28",
+        "days": "1.00",
+        "countsTowardRest": null,
+        "tierApplied": [],
+        "alias": "N07",
+        "inputHours": "8",
+        "source": [
+          "SALARY!AG35"
+        ],
+        "requestMode": "REF whole-day replacement after P-5 duration limitation",
+        "approvalAttempt": {
+          "status": "refused",
+          "httpStatus": 409,
+          "refusal": "The POST request returned HTTP 409."
+        }
+      }
+    ],
+    "uiReadback": [
+      {
+        "alias": "N01",
+        "expectedRequests": 6,
+        "visibleRows": [
+          {
+            "requestId": "01M4Z70PE5P5X0AERZ6DF285AX",
+            "leaveType": "إجازة مرضية",
+            "dateRange": "23/05/202623/05/2026",
+            "status": "requested"
+          },
+          {
+            "requestId": "01M4Z70M01A85EES0NZXR3WJRB",
+            "leaveType": "إجازة مرضية",
+            "dateRange": "21/05/202621/05/2026",
+            "status": "requested"
+          },
+          {
+            "requestId": "01M4Z70HEAJ2CK98W3JJXR6SMN",
+            "leaveType": "إجازة مرضية",
+            "dateRange": "17/05/202617/05/2026",
+            "status": "requested"
+          },
+          {
+            "requestId": "01M4Z70F1TQDMPVG7CH9G0X6NH",
+            "leaveType": "إجازة مرضية",
+            "dateRange": "16/05/202616/05/2026",
+            "status": "requested"
+          },
+          {
+            "requestId": "01M4Z5ZHYCG7HC9C8QNJ6P0EN9",
+            "leaveType": "إجازة مرضية",
+            "dateRange": "10/05/202610/05/2026",
+            "status": "requested"
+          },
+          {
+            "requestId": "01M4Z5YE3SMQKGNMSRYE28S143",
+            "leaveType": "إجازة مرضية",
+            "dateRange": "09/05/202609/05/2026",
+            "status": "approved"
+          }
+        ]
+      },
+      {
+        "alias": "N07",
+        "expectedRequests": 3,
+        "visibleRows": [
+          {
+            "requestId": "01M4Z71PCHM6EE6D884BNHMDCC",
+            "leaveType": "إجازة مرضية",
+            "dateRange": "28/05/202628/05/2026",
+            "status": "requested"
+          },
+          {
+            "requestId": "01M4Z71KRKE867G4HJ8RZF7QYK",
+            "leaveType": "إجازة مرضية",
+            "dateRange": "10/05/202610/05/2026",
+            "status": "requested"
+          },
+          {
+            "requestId": "01M4Z71H2V61V4C2NYBM9GMD6Y",
+            "leaveType": "إجازة مرضية",
+            "dateRange": "01/05/202601/05/2026",
+            "status": "approved"
+          }
+        ]
+      },
+      {
+        "alias": "N16",
+        "expectedRequests": 6,
+        "visibleRows": [
+          {
+            "requestId": "01M4Z716BGV07D942MNDYMJ481",
+            "leaveType": "إجازة مرضية",
+            "dateRange": "31/05/202631/05/2026",
+            "status": "requested"
+          },
+          {
+            "requestId": "01M4Z713MKFB90DZ7PSDM14253",
+            "leaveType": "إجازة مرضية",
+            "dateRange": "19/05/202619/05/2026",
+            "status": "requested"
+          },
+          {
+            "requestId": "01M4Z710ZNSS89XXK56BA222FM",
+            "leaveType": "إجازة مرضية",
+            "dateRange": "10/05/202610/05/2026",
+            "status": "requested"
+          },
+          {
+            "requestId": "01M4Z70YA6BF24R7769ACN13YQ",
+            "leaveType": "إجازة مرضية",
+            "dateRange": "09/05/202609/05/2026",
+            "status": "requested"
+          },
+          {
+            "requestId": "01M4Z70VMTKFTZY98YR955MN70",
+            "leaveType": "إجازة مرضية",
+            "dateRange": "08/05/202608/05/2026",
+            "status": "requested"
+          },
+          {
+            "requestId": "01M4Z70RZZSY6DCZN0GBWN96MF",
+            "leaveType": "إجازة مرضية",
+            "dateRange": "01/05/202601/05/2026",
+            "status": "approved"
+          }
+        ]
+      },
+      {
+        "alias": "N23",
+        "expectedRequests": 3,
+        "visibleRows": [
+          {
+            "requestId": "01M4Z71ECV5NPB8ETCMF2BCRPX",
+            "leaveType": "إجازة مرضية",
+            "dateRange": "11/05/202611/05/2026",
+            "status": "requested"
+          },
+          {
+            "requestId": "01M4Z71BQYFWXW69ASM1RN82YW",
+            "leaveType": "إجازة مرضية",
+            "dateRange": "10/05/202610/05/2026",
+            "status": "requested"
+          },
+          {
+            "requestId": "01M4Z7191HQRXG3WBNTD70QJWQ",
+            "leaveType": "إجازة مرضية",
+            "dateRange": "03/05/202603/05/2026",
+            "status": "approved"
+          }
+        ]
+      }
+    ],
+    "approvalAttempts": [
+      {
+        "alias": "N01",
+        "date": "2026-05-10",
+        "status": "refused",
+        "httpStatus": 409,
+        "refusal": "The POST request returned HTTP 409."
+      },
+      {
+        "alias": "N01",
+        "date": "2026-05-16",
+        "status": "refused",
+        "httpStatus": 409,
+        "refusal": "The POST request returned HTTP 409."
+      },
+      {
+        "alias": "N01",
+        "date": "2026-05-17",
+        "status": "refused",
+        "httpStatus": 409,
+        "refusal": "The POST request returned HTTP 409."
+      },
+      {
+        "alias": "N01",
+        "date": "2026-05-21",
+        "status": "refused",
+        "httpStatus": 409,
+        "refusal": "The POST request returned HTTP 409."
+      },
+      {
+        "alias": "N01",
+        "date": "2026-05-23",
+        "status": "refused",
+        "httpStatus": 409,
+        "refusal": "The POST request returned HTTP 409."
+      },
+      {
+        "alias": "N16",
+        "date": "2026-05-08",
+        "status": "refused",
+        "httpStatus": 409,
+        "refusal": "The POST request returned HTTP 409."
+      },
+      {
+        "alias": "N16",
+        "date": "2026-05-09",
+        "status": "refused",
+        "httpStatus": 409,
+        "refusal": "The POST request returned HTTP 409."
+      },
+      {
+        "alias": "N16",
+        "date": "2026-05-10",
+        "status": "refused",
+        "httpStatus": 409,
+        "refusal": "The POST request returned HTTP 409."
+      },
+      {
+        "alias": "N16",
+        "date": "2026-05-19",
+        "status": "refused",
+        "httpStatus": 409,
+        "refusal": "The POST request returned HTTP 409."
+      },
+      {
+        "alias": "N16",
+        "date": "2026-05-31",
+        "status": "refused",
+        "httpStatus": 409,
+        "refusal": "The POST request returned HTTP 409."
+      },
+      {
+        "alias": "N23",
+        "date": "2026-05-10",
+        "status": "refused",
+        "httpStatus": 409,
+        "refusal": "The POST request returned HTTP 409."
+      },
+      {
+        "alias": "N23",
+        "date": "2026-05-11",
+        "status": "refused",
+        "httpStatus": 409,
+        "refusal": "The POST request returned HTTP 409."
+      },
+      {
+        "alias": "N07",
+        "date": "2026-05-10",
+        "status": "refused",
+        "httpStatus": 409,
+        "refusal": "The POST request returned HTTP 409."
+      },
+      {
+        "alias": "N07",
+        "date": "2026-05-28",
+        "status": "refused",
+        "httpStatus": 409,
+        "refusal": "The POST request returned HTTP 409."
+      }
+    ],
+    "approvedCount": 4,
+    "refusalCount": 14,
+    "totalCount": 18,
+    "n07PartialHourInputs": [
+      {
+        "date": "2026-05-02",
+        "hours": "0.5",
+        "source": [
+          "Sick!C9"
+        ]
+      },
+      {
+        "date": "2026-05-07",
+        "hours": "1.5",
+        "source": [
+          "Sick!C9"
+        ]
+      },
+      {
+        "date": "2026-05-14",
+        "hours": "0.5",
+        "source": [
+          "Sick!C9"
+        ]
+      },
+      {
+        "date": "2026-05-21",
+        "hours": "1",
+        "source": [
+          "Sick!C9"
+        ]
+      },
+      {
+        "date": "2026-05-24",
+        "hours": "0.5",
+        "source": [
+          "Sick!C9"
+        ]
+      },
+      {
+        "date": "2026-05-31",
+        "hours": "1.5",
+        "source": [
+          "Sick!C9"
+        ]
+      },
+      {
+        "date": "2026-05-28",
+        "hours": "2.5",
+        "source": [
+          "Sick!C9"
+        ]
+      }
+    ],
+    "n07OriginalWholeDayInputsReplaced": [
+      {
+        "date": "2026-05-01",
+        "hours": "8"
+      },
+      {
+        "date": "2026-05-10",
+        "hours": "8"
+      }
+    ],
+    "n07Fallback": {
+      "alias": "N07",
+      "type": "sick",
+      "total_hours": "24",
+      "use_only_if": "P-5 refuses partial-hour sick requests; replace the dated partial entries, do not add these hours on top.",
+      "dates": [
+        {
+          "date": "2026-05-01",
+          "hours": "8",
+          "client_calendar_ph": false,
+          "national_labour_day_confirmation_pending": true,
+          "source_attendance_hours": "0",
+          "source": "SALARY!F35"
+        },
+        {
+          "date": "2026-05-10",
+          "hours": "8",
+          "client_calendar_ph": false,
+          "national_labour_day_confirmation_pending": false,
+          "source_attendance_hours": "0",
+          "source": "SALARY!O35"
+        },
+        {
+          "date": "2026-05-28",
+          "hours": "8",
+          "client_calendar_ph": true,
+          "national_labour_day_confirmation_pending": false,
+          "source_attendance_hours": "0",
+          "source": "SALARY!AG35"
+        }
+      ],
+      "preferred_non_ph_dates": [
+        "2026-05-01",
+        "2026-05-10"
+      ],
+      "ph_fallback_dates": [
+        "2026-05-28"
+      ],
+      "source": [
+        "Sick!C9"
+      ],
+      "note": "The three dates are zero-attendance scheduled days; the chosen dates minimize PH use while preserving 24 hours as three full days."
+    },
+    "fallbackApplied": true,
+    "limitation": "P-5 request action exposes person, leave type, start/end dates and optional document; it has no hours input. Partial-hour N07 source values cannot be represented as requests, so the REF three-day, 24-hour replacement was used without adding it to the original dates."
+  },
+  "p0LeavePolicy": "Existing p0 default leave rule remains the source for 14/21-day annual tenure tiers, 1–14 sick at 100%, days 15–28 hospitalisation at 100% or medical committee at 50%, annual/sick count toward rest, and sick_carries_over=false."
+}

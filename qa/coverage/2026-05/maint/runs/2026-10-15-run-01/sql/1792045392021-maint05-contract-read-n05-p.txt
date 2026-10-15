@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3N82D58PV453XYSB996C7", "personId" : "01M4Z3FDPKHEP11NVN96MV2Y1Z", "alias" : "ايوب محمد احمد ابو شيخه", "jobTitle" : "Technician", "attendanceType" : "شهري", "payRate" : "700.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

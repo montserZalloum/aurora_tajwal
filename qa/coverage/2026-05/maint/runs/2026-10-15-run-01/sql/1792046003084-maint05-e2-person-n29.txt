@@ -1,0 +1,1 @@
+{"id" : "01M4Z3JVTAZ2BH2PB5BYE6T6TS", "hireDate" : "2026-01-01", "enrolled" : true, "registeredWage" : "300.0000", "enrolledFrom" : "2026-05-01"}

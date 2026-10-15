@@ -1,0 +1,36 @@
+{
+  "database": "tajwal_qa_maint05_202605",
+  "queryEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-maint05/qa/coverage/2026-05/maint/runs/2026-10-15-run-01/sql/1792051630983-maint05-stage2-allow-void-contract-readback-fina.txt",
+  "contracts": [
+    {
+      "alias": "N15",
+      "personId": "01M4Z3GVKJJGBH5CE7N995QNTH",
+      "contractId": "01M4Z3NKP8JP6H3MNF34VTSB03",
+      "contractVersionCount": 1,
+      "allowances": [
+        {
+          "id": "01M4Z8EP1G3B5XT29N76VKM1TE",
+          "scope": "personal",
+          "amount": "100.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null
+        }
+      ]
+    },
+    {
+      "alias": "N16",
+      "personId": "01M4Z3H07JE7FDHCSGDTZ3TB9M",
+      "contractId": "01M4Z3NMW9W6HKT4WS4XAYH8B0",
+      "contractVersionCount": 1,
+      "allowances": [
+        {
+          "id": "01M4Z552C27SC2P7S5RWXN4ZK7",
+          "scope": "general",
+          "amount": "50.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null
+        }
+      ]
+    }
+  ]
+}

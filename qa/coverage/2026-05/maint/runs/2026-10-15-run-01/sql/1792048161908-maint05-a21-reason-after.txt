@@ -1,0 +1,1 @@
+{"id" : "01M4Z69RCFZ2DC3SPX0DVTEC8N", "domain" : "overtime_authorization", "nameAr" : "تشغيل/صيانة طارئة", "nameEn" : "Emergency operation or maintenance", "requiresNote" : true, "requiresApproval" : false, "createdByLogin" : null}

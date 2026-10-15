@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3NX262REYRRGMZA9DCE9Y", "personId" : "01M4Z3J01ZWFNNCHKANA528H99", "alias" : "عبدالله محمود حسن ابو عليا", "jobTitle" : "Technician", "attendanceType" : "شهري", "payRate" : "600.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

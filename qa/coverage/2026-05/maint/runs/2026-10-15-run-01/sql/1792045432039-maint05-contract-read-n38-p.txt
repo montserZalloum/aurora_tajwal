@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3PF5C43ESDRAEHK28R8A9", "personId" : "01M4Z3M4X5ESW1ZKC71JDVSZC3", "alias" : "معتز عبدالله محمد جعفر", "jobTitle" : "Helper", "attendanceType" : "شهري", "payRate" : "400.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

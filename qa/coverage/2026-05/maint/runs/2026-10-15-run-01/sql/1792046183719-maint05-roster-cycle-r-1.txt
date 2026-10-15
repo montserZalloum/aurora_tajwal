@@ -1,0 +1,1 @@
+[{"id" : "01M4Z4DD67HVA26CFVDF8SZCZZ", "length" : 7, "anchor" : "2026-05-01", "sequence" : [{"days": 2, "shift_type_id": null}, {"days": 5, "shift_type_id": "01M4Z4DC7SQ34B46QZC952NQNZ"}]}]

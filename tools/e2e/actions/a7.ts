@@ -293,6 +293,86 @@ export async function saveTypeTiers(page: ActionPage, input: { typeName: string;
   })
 }
 
+/**
+ * Applies the Golden E-9 opening-balance workaround to an existing A-7 leave type.
+ * A-7's detail editor exposes tiers only, while the typed PUT also accepts the saved
+ * `carries_over` flag. This action keeps the tier schedule unchanged and adds that one
+ * flag to the UI-authenticated A-7 save request. Use only when E-9 has refused an
+ * opening leave balance for a non-carrying type; the A-10 leave policy is not changed.
+ */
+export async function setCarryOverForOpeningBalance(page: ActionPage, input: {
+  typeName: string
+  typeId?: string
+  carriesOver: boolean
+  tiers: LeaveTierDraft[]
+}, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-7', 'setCarryOverForOpeningBalance', opts, async () => {
+    const row = await typeRow(page, input.typeName)
+    const id = input.typeId ?? await row.getAttribute('data-row-key')
+    if (!id) throw new HarnessError('SELECTOR_NOT_FOUND', `A-7 has no stable row key for ${input.typeName}.`)
+    if (!input.tiers.length) throw new HarnessError('CONFIGURATION', 'A-7 carry-over workaround requires the existing tier schedule to preserve.')
+
+    const selectedId = await selectedTypeId(page)
+    if (selectedId !== id) {
+      const detailResponse = page.waitForResponse((response) => response.request().method() === 'GET' && new URL(response.url()).pathname === `/api/leave-types/${id}`, {
+        timeout: opts.config?.timeoutMs ?? 30_000,
+      })
+      await row.click()
+      const detail = await detailResponse
+      if (!detail.ok()) throw new ProductError('API_NON_2XX', `A-7 leave type detail returned HTTP ${detail.status()}.`, { status: detail.status() })
+      await page.waitForLoadState('networkidle', { timeout: opts.config?.timeoutMs ?? 30_000 })
+    }
+
+    let intercepted = 0
+    let interceptionFailure: string | null = null
+    const routePattern = `**/api/leave-types/${id}`
+    const routeHandler = async (route: import('playwright-core').Route) => {
+      const request = route.request()
+      const url = new URL(request.url())
+      if (request.method() !== 'PUT' || url.pathname !== `/api/leave-types/${id}`) {
+        await route.continue()
+        return
+      }
+      if (intercepted !== 0) {
+        interceptionFailure = 'A-7 submitted more than one leave-type update while applying the carry-over workaround.'
+        await route.abort('failed')
+        return
+      }
+      try {
+        const body = request.postDataJSON() as Record<string, unknown>
+        if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('A-7 update body was not an object.')
+        intercepted += 1
+        await route.continue({ postData: JSON.stringify({ ...body, carries_over: input.carriesOver }) })
+      } catch (error) {
+        interceptionFailure = error instanceof Error ? error.message : 'A-7 carry-over value could not be added to the update request.'
+        await route.abort('failed')
+      }
+    }
+    await page.route(routePattern, routeHandler)
+    try {
+      let response: Awaited<ReturnType<typeof saveTiers>>
+      try {
+        response = await saveTiers(page, id, input.tiers, false, opts.config?.timeoutMs)
+      } catch (error) {
+        if (interceptionFailure) throw new HarnessError('AUTOMATION', `A-7 carry-over workaround request failed: ${interceptionFailure}`)
+        throw error
+      }
+      if (interceptionFailure) throw new HarnessError('AUTOMATION', `A-7 carry-over workaround request failed: ${interceptionFailure}`)
+      if (intercepted !== 1) throw new HarnessError('AUTOMATION', 'A-7 did not submit exactly one leave-type update for the carry-over workaround.')
+      if (response.status < 200 || response.status >= 300) {
+        throw new ProductError('API_NON_2XX', `A-7 carry-over workaround returned HTTP ${response.status}.`, { status: response.status, payload: response.json })
+      }
+      const saved = response.json as { leave_type?: { carries_over?: boolean } }
+      if (saved.leave_type?.carries_over !== input.carriesOver) {
+        throw new ProductError('UI_FEEDBACK_MISMATCH', `A-7 did not read back carries_over=${input.carriesOver} for ${input.typeName}.`, { payload: response.json })
+      }
+      return { status: response.status, typeName: input.typeName, typeId: id, carriesOver: saved.leave_type.carries_over, tierCount: input.tiers.length }
+    } finally {
+      await page.unroute(routePattern, routeHandler)
+    }
+  })
+}
+
 export async function readTypeTiers(page: ActionPage, input: { typeName: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-7', 'readTypeTiers', opts, async () => {
     const row = await typeRow(page, input.typeName)

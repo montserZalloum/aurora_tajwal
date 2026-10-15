@@ -1,0 +1,1267 @@
+{
+  "database": "tajwal_qa_maint05_202605",
+  "period": "2026-05",
+  "scope": {
+    "legalEntity": {
+      "id": "00000000000000000000000000",
+      "code": "TAJWAL",
+      "nameAr": "تجوال",
+      "isDefault": true,
+      "status": "active"
+    },
+    "client": {
+      "id": "01M4Z3E3RC6YV02J7CM3V4QA5C",
+      "nameAr": "شركة العطارات للتشغيل والصيانة (OMCO)",
+      "createdBy": "e51d1bddc5f511ad5b96fae0c3"
+    },
+    "site": {
+      "id": "01M4Z3E4KYK27DHY98X1R2CY2H",
+      "nameAr": "MHD صيانة — العطارات",
+      "profileId": "01M4Z610DQMA7JN6EAY7E2KGFX",
+      "createdBy": "e51d1bddc5f511ad5b96fae0c3"
+    },
+    "department": {
+      "id": "01M4Z3E5KEMSQCFGQ36JEB1ESX",
+      "nameAr": "Maintenance",
+      "openedOn": "2026-05-01",
+      "createdBy": "e51d1bddc5f511ad5b96fae0c3"
+    },
+    "billing": {
+      "workPackages": 0,
+      "commercialContracts": 0,
+      "workPackageContracts": 0,
+      "billedContracts": 0
+    },
+    "rawDepartmentFromSetup": "Maintenence ",
+    "siteConvention": "CONVENTION SITE-INPUT",
+    "departmentConvention": "CONVENTION DEPARTMENT-normalised-from-raw",
+    "payrollOnly": true,
+    "workPackages": 0,
+    "A4PriceLists": 0,
+    "B1BillingEvidence": 0
+  },
+  "prerequisitesValid": true,
+  "sqlState": {
+    "database": "tajwal_qa_maint05_202605",
+    "client": "شركة العطارات للتشغيل والصيانة (OMCO)",
+    "site": "MHD صيانة — العطارات",
+    "department": "Maintenance",
+    "periodId": null,
+    "periodStatus": null,
+    "persons": 42,
+    "contracts": 42,
+    "attendanceRecords": 952,
+    "dailySheets": 31,
+    "completedApprovalInstances": 29,
+    "openSheets": [
+      {
+        "date": "2026-05-01",
+        "status": "open",
+        "instanceState": null
+      },
+      {
+        "date": "2026-05-02",
+        "status": "open",
+        "instanceState": null
+      }
+    ],
+    "payrollRuns": 0,
+    "payslips": 0,
+    "taxBrackets": [
+      {
+        "id": "992adad44ee8ab840cc1c21d76",
+        "validFrom": "2026-01-01",
+        "validTo": null,
+        "sequence": 1,
+        "lower": "0.0000",
+        "upper": "5000.0000",
+        "rate": "0.050000",
+        "annualExemption": "9000.0000",
+        "source": "public tax-guide summary, Jordan 2026 (DD-5)",
+        "confirmed": false
+      },
+      {
+        "id": "f6b5d609ee38e86c6de2658392",
+        "validFrom": "2026-01-01",
+        "validTo": null,
+        "sequence": 2,
+        "lower": "5000.0000",
+        "upper": "10000.0000",
+        "rate": "0.100000",
+        "annualExemption": "9000.0000",
+        "source": "public tax-guide summary, Jordan 2026 (DD-5)",
+        "confirmed": false
+      },
+      {
+        "id": "df49883ab89718a157df5c106b",
+        "validFrom": "2026-01-01",
+        "validTo": null,
+        "sequence": 3,
+        "lower": "10000.0000",
+        "upper": "15000.0000",
+        "rate": "0.150000",
+        "annualExemption": "9000.0000",
+        "source": "public tax-guide summary, Jordan 2026 (DD-5)",
+        "confirmed": false
+      },
+      {
+        "id": "fb741347e444cb56d6a0c99d3c",
+        "validFrom": "2026-01-01",
+        "validTo": null,
+        "sequence": 4,
+        "lower": "15000.0000",
+        "upper": "20000.0000",
+        "rate": "0.200000",
+        "annualExemption": "9000.0000",
+        "source": "public tax-guide summary, Jordan 2026 (DD-5)",
+        "confirmed": false
+      },
+      {
+        "id": "7bd342a0d7c827ffdb30350f9b",
+        "validFrom": "2026-01-01",
+        "validTo": null,
+        "sequence": 5,
+        "lower": "20000.0000",
+        "upper": "1000000.0000",
+        "rate": "0.250000",
+        "annualExemption": "9000.0000",
+        "source": "public tax-guide summary, Jordan 2026 (DD-5)",
+        "confirmed": false
+      },
+      {
+        "id": "66e59982e0f3af0f75290a954a",
+        "validFrom": "2026-01-01",
+        "validTo": null,
+        "sequence": 6,
+        "lower": "1000000.0000",
+        "upper": null,
+        "rate": "0.300000",
+        "annualExemption": "9000.0000",
+        "source": "public tax-guide summary, Jordan 2026 (DD-5)",
+        "confirmed": false
+      }
+    ],
+    "ssWageBounds": [
+      {
+        "validFrom": "2026-01-01",
+        "validTo": null,
+        "ceiling": "3733.0000",
+        "floor": null,
+        "employeeRate": "0.075000",
+        "employerRate": "0.142500",
+        "source": "P-8 manual",
+        "confirmed": false
+      }
+    ],
+    "people": [
+      {
+        "alias": "90000",
+        "jobNumber": "90000",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "600.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90001",
+        "jobNumber": "90001",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "400.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90002",
+        "jobNumber": "90002",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "450.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90003",
+        "jobNumber": "90003",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "400.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90004",
+        "jobNumber": "90004",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "700.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90005",
+        "jobNumber": "90005",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "400.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90006",
+        "jobNumber": "90006",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "400.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90007",
+        "jobNumber": "90007",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "400.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90008",
+        "jobNumber": "90008",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "400.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90009",
+        "jobNumber": "90009",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "600.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90010",
+        "jobNumber": "90010",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "600.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90011",
+        "jobNumber": "90011",
+        "hireDate": "2026-05-01",
+        "ssEnrolled": false,
+        "registeredWage": null,
+        "ssEnrolledFrom": null
+      },
+      {
+        "alias": "90012",
+        "jobNumber": "90012",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "600.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90013",
+        "jobNumber": "90013",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "800.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90014",
+        "jobNumber": "90014",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "710.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90015",
+        "jobNumber": "90015",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "600.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90016",
+        "jobNumber": "90016",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "400.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90017",
+        "jobNumber": "90017",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "600.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90018",
+        "jobNumber": "90018",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "600.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90019",
+        "jobNumber": "90019",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "400.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90020",
+        "jobNumber": "90020",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "400.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90021",
+        "jobNumber": "90021",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "710.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90022",
+        "jobNumber": "90022",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "600.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90023",
+        "jobNumber": "90023",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "400.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90024",
+        "jobNumber": "90024",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "400.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90025",
+        "jobNumber": "90025",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "700.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90026",
+        "jobNumber": "90026",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "600.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90027",
+        "jobNumber": "90027",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "600.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90028",
+        "jobNumber": "90028",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "300.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90029",
+        "jobNumber": "90029",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "600.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90030",
+        "jobNumber": "90030",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "4000.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90031",
+        "jobNumber": "90031",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "400.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90032",
+        "jobNumber": "90032",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "400.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90033",
+        "jobNumber": "90033",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "600.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90034",
+        "jobNumber": "90034",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "600.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90035",
+        "jobNumber": "90035",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "640.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90036",
+        "jobNumber": "90036",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "650.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90037",
+        "jobNumber": "90037",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "400.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90038",
+        "jobNumber": "90038",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": false,
+        "registeredWage": null,
+        "ssEnrolledFrom": null
+      },
+      {
+        "alias": "90039",
+        "jobNumber": "90039",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "400.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      },
+      {
+        "alias": "90040",
+        "jobNumber": "90040",
+        "hireDate": "2026-05-01",
+        "ssEnrolled": false,
+        "registeredWage": null,
+        "ssEnrolledFrom": null
+      },
+      {
+        "alias": "90041",
+        "jobNumber": "90041",
+        "hireDate": "2026-01-01",
+        "ssEnrolled": true,
+        "registeredWage": "600.0000",
+        "ssEnrolledFrom": "2026-05-01"
+      }
+    ],
+    "advanceCount": 41,
+    "postedAdvancePlans": 41,
+    "mayAdvanceInstallments": 41,
+    "mayAdvanceRecovery": "4950.0000",
+    "mayAdvanceByPerson": [
+      {
+        "alias": "90000",
+        "amount": "50.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5RJ48BEQYPD5RDW4ZAWDK"
+      },
+      {
+        "alias": "90001",
+        "amount": "50.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5RNDFM4SNWBN6ZCNXCQ9T"
+      },
+      {
+        "alias": "90002",
+        "amount": "100.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5RRP1X6Y4C17M8P8XX44D"
+      },
+      {
+        "alias": "90003",
+        "amount": "50.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5RVX33T0HSVX4AY776R9E"
+      },
+      {
+        "alias": "90004",
+        "amount": "300.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5RZ2QEPXXZ1G6DH82CBVG"
+      },
+      {
+        "alias": "90005",
+        "amount": "70.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5S27Q1AXGGXTXDHDFWV14"
+      },
+      {
+        "alias": "90006",
+        "amount": "100.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5S5H6SFZ4GHM9FCQMHRJN"
+      },
+      {
+        "alias": "90008",
+        "amount": "100.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5S8Q1G0NCY68BN6KG6PAK"
+      },
+      {
+        "alias": "90009",
+        "amount": "50.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5SBWJ69A1X3VXNHHQX5MD"
+      },
+      {
+        "alias": "90009",
+        "amount": "100.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5W3M830R7CMHHP6PAAFJN"
+      },
+      {
+        "alias": "90010",
+        "amount": "150.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5SF13746YRCBSMBJZE788"
+      },
+      {
+        "alias": "90012",
+        "amount": "150.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5SJ52G4ZD92HCX4HYXER5"
+      },
+      {
+        "alias": "90013",
+        "amount": "100.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5SN9MTC32NHQWSTR5FK9K"
+      },
+      {
+        "alias": "90014",
+        "amount": "150.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5W6XY9A938WAH83FHZ41S"
+      },
+      {
+        "alias": "90015",
+        "amount": "200.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5SRE4MFA7BFGFQGVNTY4W"
+      },
+      {
+        "alias": "90016",
+        "amount": "100.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5SVN9X7H3BRPCH2WQ8DXH"
+      },
+      {
+        "alias": "90018",
+        "amount": "50.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5SYTA90A9052J0ZRZ8561"
+      },
+      {
+        "alias": "90019",
+        "amount": "100.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5T21DDA9NNGWBA4WXAXH0"
+      },
+      {
+        "alias": "90020",
+        "amount": "50.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5T59MDRGZP01T7R7REE96"
+      },
+      {
+        "alias": "90020",
+        "amount": "100.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5WAAASKHTXSAHX4PE1KJ6"
+      },
+      {
+        "alias": "90021",
+        "amount": "150.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5T8JQ63TGMHQ6HASMQ06H"
+      },
+      {
+        "alias": "90022",
+        "amount": "150.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5TBSV2AFQN8GASPVTGGFF"
+      },
+      {
+        "alias": "90023",
+        "amount": "50.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5TF34WAPK62BR7CK4DVD2"
+      },
+      {
+        "alias": "90024",
+        "amount": "100.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5TJBPX130RPBMT5EJD5Z8"
+      },
+      {
+        "alias": "90025",
+        "amount": "100.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5WDMJ0KFRMPFF5BDB25R2"
+      },
+      {
+        "alias": "90025",
+        "amount": "150.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5TNM9HZH2FYBBMQ3RDFN7"
+      },
+      {
+        "alias": "90026",
+        "amount": "100.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5TRXN4WQJN7CHB0CKTZPC"
+      },
+      {
+        "alias": "90027",
+        "amount": "150.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5TW4R8CWRMPBX3ADY164Z"
+      },
+      {
+        "alias": "90028",
+        "amount": "80.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5TZH00GAY3KCKAHQEE1ND"
+      },
+      {
+        "alias": "90028",
+        "amount": "250.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5WGZT5XMW7NBHJBFYXV8V"
+      },
+      {
+        "alias": "90029",
+        "amount": "100.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5V2T95R3G4FQW9NEDQG1F"
+      },
+      {
+        "alias": "90031",
+        "amount": "300.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5V62FRENTK06Z95R0FJ54"
+      },
+      {
+        "alias": "90032",
+        "amount": "80.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5V9AZVFWESZTQER3GQQPQ"
+      },
+      {
+        "alias": "90033",
+        "amount": "50.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5VCKV9TPGB6D1FBR7S1YF"
+      },
+      {
+        "alias": "90034",
+        "amount": "300.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5VFXH21QE7QBAXFVQ0MP0"
+      },
+      {
+        "alias": "90035",
+        "amount": "150.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5VK8A4RS9WFW1RSN3KDQT"
+      },
+      {
+        "alias": "90035",
+        "amount": "200.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5WMA1TD8XBK6P9CCDB9BP"
+      },
+      {
+        "alias": "90037",
+        "amount": "70.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5VPGZFFJ31B5A4835DTC1"
+      },
+      {
+        "alias": "90038",
+        "amount": "100.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5VST6VHBJSE8WP2CDN42T"
+      },
+      {
+        "alias": "90039",
+        "amount": "50.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5VX3CGTWNGC2CZGJR942M"
+      },
+      {
+        "alias": "90041",
+        "amount": "150.0000",
+        "state": "scheduled",
+        "planId": "01M4Z5W0BJYTAG4KSFWQATSH43"
+      }
+    ]
+  },
+  "readinessInputs": {
+    "taxLabel": "G-28 WORKAROUND — repository Jordan-2026 income-tax values applied to the p0 default employing entity for Maint May; values remain unconfirmed customer statutory data.",
+    "effectiveMayBracketCount": 6,
+    "p8Bound": {
+      "validFrom": "2026-01-01",
+      "validTo": null,
+      "ceiling": "3733.0000",
+      "floor": null,
+      "employeeRate": "0.075000",
+      "employerRate": "0.142500",
+      "source": "P-8 manual",
+      "confirmed": false
+    },
+    "hires": [
+      {
+        "alias": "N01",
+        "jobNumber": "90000",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N02",
+        "jobNumber": "90001",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N03",
+        "jobNumber": "90002",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N04",
+        "jobNumber": "90003",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N05",
+        "jobNumber": "90004",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N06",
+        "jobNumber": "90005",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N07",
+        "jobNumber": "90006",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N08",
+        "jobNumber": "90007",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N09",
+        "jobNumber": "90008",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N10",
+        "jobNumber": "90009",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N11",
+        "jobNumber": "90010",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N12",
+        "jobNumber": "90011",
+        "hireDate": "2026-05-01"
+      },
+      {
+        "alias": "N13",
+        "jobNumber": "90012",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N14",
+        "jobNumber": "90013",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N15",
+        "jobNumber": "90014",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N16",
+        "jobNumber": "90015",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N17",
+        "jobNumber": "90016",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N18",
+        "jobNumber": "90017",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N19",
+        "jobNumber": "90018",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N20",
+        "jobNumber": "90019",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N21",
+        "jobNumber": "90020",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N22",
+        "jobNumber": "90021",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N23",
+        "jobNumber": "90022",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N24",
+        "jobNumber": "90023",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N25",
+        "jobNumber": "90024",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N26",
+        "jobNumber": "90025",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N27",
+        "jobNumber": "90026",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N28",
+        "jobNumber": "90027",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N29",
+        "jobNumber": "90028",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N30",
+        "jobNumber": "90029",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N31",
+        "jobNumber": "90030",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N32",
+        "jobNumber": "90031",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N33",
+        "jobNumber": "90032",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N34",
+        "jobNumber": "90033",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N35",
+        "jobNumber": "90034",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N36",
+        "jobNumber": "90035",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N37",
+        "jobNumber": "90036",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N38",
+        "jobNumber": "90037",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N39",
+        "jobNumber": "90038",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N40",
+        "jobNumber": "90039",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "alias": "N41",
+        "jobNumber": "90040",
+        "hireDate": "2026-05-01"
+      },
+      {
+        "alias": "N42",
+        "jobNumber": "90041",
+        "hireDate": "2026-01-01"
+      }
+    ],
+    "hireMismatches": [],
+    "ssEnrolledCount": 39,
+    "ssMismatches": [],
+    "advances": {
+      "openingBatch": {
+        "id": "01M4Z5N1JER17DH3H2B215GCZB",
+        "label": "MAINT05-MAY26-OPENING-ADV",
+        "as_of": "2026-05-01",
+        "source": "customer",
+        "status": "posted"
+      },
+      "expectedMayInstallments": 41,
+      "readbackMayInstallments": 41,
+      "expectedMayRecovery": "4950.00",
+      "readbackMayRecovery": "4950.0000",
+      "byPerson": [
+        {
+          "alias": "90000",
+          "amount": "50.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5RJ48BEQYPD5RDW4ZAWDK"
+        },
+        {
+          "alias": "90001",
+          "amount": "50.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5RNDFM4SNWBN6ZCNXCQ9T"
+        },
+        {
+          "alias": "90002",
+          "amount": "100.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5RRP1X6Y4C17M8P8XX44D"
+        },
+        {
+          "alias": "90003",
+          "amount": "50.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5RVX33T0HSVX4AY776R9E"
+        },
+        {
+          "alias": "90004",
+          "amount": "300.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5RZ2QEPXXZ1G6DH82CBVG"
+        },
+        {
+          "alias": "90005",
+          "amount": "70.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5S27Q1AXGGXTXDHDFWV14"
+        },
+        {
+          "alias": "90006",
+          "amount": "100.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5S5H6SFZ4GHM9FCQMHRJN"
+        },
+        {
+          "alias": "90008",
+          "amount": "100.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5S8Q1G0NCY68BN6KG6PAK"
+        },
+        {
+          "alias": "90009",
+          "amount": "50.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5SBWJ69A1X3VXNHHQX5MD"
+        },
+        {
+          "alias": "90009",
+          "amount": "100.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5W3M830R7CMHHP6PAAFJN"
+        },
+        {
+          "alias": "90010",
+          "amount": "150.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5SF13746YRCBSMBJZE788"
+        },
+        {
+          "alias": "90012",
+          "amount": "150.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5SJ52G4ZD92HCX4HYXER5"
+        },
+        {
+          "alias": "90013",
+          "amount": "100.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5SN9MTC32NHQWSTR5FK9K"
+        },
+        {
+          "alias": "90014",
+          "amount": "150.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5W6XY9A938WAH83FHZ41S"
+        },
+        {
+          "alias": "90015",
+          "amount": "200.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5SRE4MFA7BFGFQGVNTY4W"
+        },
+        {
+          "alias": "90016",
+          "amount": "100.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5SVN9X7H3BRPCH2WQ8DXH"
+        },
+        {
+          "alias": "90018",
+          "amount": "50.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5SYTA90A9052J0ZRZ8561"
+        },
+        {
+          "alias": "90019",
+          "amount": "100.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5T21DDA9NNGWBA4WXAXH0"
+        },
+        {
+          "alias": "90020",
+          "amount": "50.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5T59MDRGZP01T7R7REE96"
+        },
+        {
+          "alias": "90020",
+          "amount": "100.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5WAAASKHTXSAHX4PE1KJ6"
+        },
+        {
+          "alias": "90021",
+          "amount": "150.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5T8JQ63TGMHQ6HASMQ06H"
+        },
+        {
+          "alias": "90022",
+          "amount": "150.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5TBSV2AFQN8GASPVTGGFF"
+        },
+        {
+          "alias": "90023",
+          "amount": "50.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5TF34WAPK62BR7CK4DVD2"
+        },
+        {
+          "alias": "90024",
+          "amount": "100.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5TJBPX130RPBMT5EJD5Z8"
+        },
+        {
+          "alias": "90025",
+          "amount": "100.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5WDMJ0KFRMPFF5BDB25R2"
+        },
+        {
+          "alias": "90025",
+          "amount": "150.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5TNM9HZH2FYBBMQ3RDFN7"
+        },
+        {
+          "alias": "90026",
+          "amount": "100.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5TRXN4WQJN7CHB0CKTZPC"
+        },
+        {
+          "alias": "90027",
+          "amount": "150.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5TW4R8CWRMPBX3ADY164Z"
+        },
+        {
+          "alias": "90028",
+          "amount": "80.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5TZH00GAY3KCKAHQEE1ND"
+        },
+        {
+          "alias": "90028",
+          "amount": "250.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5WGZT5XMW7NBHJBFYXV8V"
+        },
+        {
+          "alias": "90029",
+          "amount": "100.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5V2T95R3G4FQW9NEDQG1F"
+        },
+        {
+          "alias": "90031",
+          "amount": "300.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5V62FRENTK06Z95R0FJ54"
+        },
+        {
+          "alias": "90032",
+          "amount": "80.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5V9AZVFWESZTQER3GQQPQ"
+        },
+        {
+          "alias": "90033",
+          "amount": "50.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5VCKV9TPGB6D1FBR7S1YF"
+        },
+        {
+          "alias": "90034",
+          "amount": "300.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5VFXH21QE7QBAXFVQ0MP0"
+        },
+        {
+          "alias": "90035",
+          "amount": "150.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5VK8A4RS9WFW1RSN3KDQT"
+        },
+        {
+          "alias": "90035",
+          "amount": "200.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5WMA1TD8XBK6P9CCDB9BP"
+        },
+        {
+          "alias": "90037",
+          "amount": "70.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5VPGZFFJ31B5A4835DTC1"
+        },
+        {
+          "alias": "90038",
+          "amount": "100.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5VST6VHBJSE8WP2CDN42T"
+        },
+        {
+          "alias": "90039",
+          "amount": "50.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5VX3CGTWNGC2CZGJR942M"
+        },
+        {
+          "alias": "90041",
+          "amount": "150.0000",
+          "state": "scheduled",
+          "planId": "01M4Z5W0BJYTAG4KSFWQATSH43"
+        }
+      ]
+    }
+  },
+  "sheets": {
+    "total": 31,
+    "completed": 29,
+    "open": [
+      {
+        "date": "2026-05-01",
+        "status": "open",
+        "instanceState": null
+      },
+      {
+        "date": "2026-05-02",
+        "status": "open",
+        "instanceState": null
+      }
+    ],
+    "convention": "29 sheets have completed the client chain; May 1 and 2 remain open because of the two source 24-hour spans."
+  },
+  "ui": {
+    "actor": "QA-MAINT05-PAYROLL / scoped payroll accountant",
+    "selected": {
+      "month": "2026-05",
+      "scope": "01M4Z3E5KEMSQCFGQ36JEB1ESX",
+      "value": "01M4Z3E5KEMSQCFGQ36JEB1ESX|2026-05"
+    },
+    "startEnabled": true,
+    "blockers": [],
+    "mainText": "بانتظار التشغيل اختر نوع الإصدار («تدقيق» عادةً) ثم اضغط «احتساب الرواتب» — التشغيل ينتج نسخة قابلة للتدقيق (§5.5.9) ويُقرأ تقدّمه بالاستقصاء حتى ينتهي. تشغيلات الرواتب §5.5.9 التسلسل النسخة الحالة بدأ في لا توجد تشغيلات محسوب عن 0 تشغيل دليل فئات الحجب — لماذا يُحجب لا يُقدَّر الفئة القاعدة لماذا يُحجب لا يُقدَّر صافي سالب BR-9e · INV-12 استقطاع مستحَق قانوناً يتجاوز مستحقات الشهر — تُحجب الكشوف وتُفتح دورة قرار (ترحيل / تحمّل صاحب العمل / إيقاف موثَّق)، ولا يُحتسَب بالسالب أبداً. خرق استمرارية BR-21 ساعات اليوم لا تُجمَع إلى إجمالي اليوم — رابط تصنيف مفقود بين البصمة والتوزيع؛ صار حاجباً صلباً بعد أن أخفى 1,185 د.أ عند JPMC. قاعدة مفقودة §4.6 مسمى أو موقع أو نوع دوام بلا قالب احتساب نشِط — التشغيل لا يخترع قيمة صفرية بديلاً. قاعدة ملتبسة §4.6 أكثر من قاعدة تنطبق على الفئة نفسها بأولوية متساوية — يُحجب حتى يُحسم الاختيار، ويُعاد التشغيل بنسخة قواعد جديدة. شرائح الضريبة مفقودة §2.10 · FR-PAY-4 لا مجموعة شرائح ضريبة فعّالة لهذه الفترة — لا يُدفع أي مبلغ بلا ضريبة افتراضاً، ويُحجب بند الضريبة حتى تُضاف الشرائح. الروستر يتجاوز اليوم الاسمي §2.5 · BR-6a ساعات الروستر أكبر من اليوم الاسمي × أيام التوظيف — نموذج «شهري» خاطئ لهذا العقد، ويُحجب بدل أن يُقدَّر. حجز ضمان معلّق §2.9 · INV-20 الفترة المحاسبية للعقد الهدف لم تُشغَّل بعد، فخرج الاشتراك بحالة حجز لا كبند مُرحَّل — يُحجب حتى تُشغَّل الفترة الهدف. انعكاس المقام INV-16 مقام العلاوة أعلى من المقام الأساسي — انعكاس في المعاملات يُحجب عند التشغيل بدل أن يُنتج مبلغاً مضلِّلاً. وعاء ضمان مفقود BR-9d شخص مشمول بالضمان بلا وعاء مسجَّل أو بلا حدّ أجور فعّال للشهر — لا اشتراك بلا وعاء، ويُحجب حتى يكتمل الإعداد. تجاوز لم يعد ينطبق §2.18 · INV-10 التجاوز المعتمد لا يجد سطر راتب مطابقاً في التشغيل الجديد — تُحجب كشوف الشخص حتى يُراجع القرار. تعليق موثّق قرار الصافي السالب أُوقف صرف هذا الشهر بقرار موثّق؛ المبلغ باقٍ للمراجعة حتى تحويله إلى ترحيل أو تحمّله من الشركة. تعارض بين الحضور المعتمد وبصمة الجهاز PD-673 R7 · L-1 وصلت بصمة جهاز تغطّي وقت حضور اعتمده المشرف. الكشف موقوف لهذا الموظف وحده حتى يُحسم التعارض في T-6؛ حضور اليوم المعتمد لم يتغيّر ولم تُزد الساعات. مقام المطلوب صفر لعقد الشفتات BR-3 لا يعرّف BR-3 مبلغاً لعقد شهري لا يحتوي جزءه من الفترة على ثوانٍ مطلوبة. راجع أيام العقد والروستر، ثم اطلب قرار قاعدة الدفع قبل إعادة التشغيل. تعذّر احتساب نموذج أجر العقد نموذج الأجر · مراجعة مطلوبة تعذّر تقييم أجر هذا العقد؛ راجع بيانات العقد وقاعدة الأجر للشخص المذكور ومعرّف العقد أدناه، ثم صحّح السبب وأعد التشغيل. يُقرأ تقدّم التشغيل بالاستقصاء من GET /payroll/runs/{id} حتى حالة نهائية (PD-292) — لا يوجد SSE في التطبيق."
+  },
+  "source": "One P-2 readiness UI read plus one aggregate prerequisite SQL read; no payroll action issued.",
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-maint05/qa/coverage/2026-05/maint/runs/2026-10-15-run-01/sql/1792054897318-stage2-maint05-p2-prerequisites-sql-readback.txt"
+}

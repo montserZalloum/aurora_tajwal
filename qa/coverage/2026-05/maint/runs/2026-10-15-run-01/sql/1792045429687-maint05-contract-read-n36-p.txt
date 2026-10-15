@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3PCVEQ8SA030YE1VFA24K", "personId" : "01M4Z3KVR0PB36WBYRBCX4VZDK", "alias" : "محمد مصطفى منصور عبدالمتجلي", "jobTitle" : "Technician", "attendanceType" : "شهري", "payRate" : "640.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

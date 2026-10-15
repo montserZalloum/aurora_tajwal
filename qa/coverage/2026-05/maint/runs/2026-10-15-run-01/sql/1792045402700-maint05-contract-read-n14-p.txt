@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3NJG7RTSD1JN54635QJ8S", "personId" : "01M4Z3GQ1ZTXGQ5ZP4B16W92FE", "alias" : "خضر خليل خضر خيرالله", "jobTitle" : "Supervisor", "attendanceType" : "شهري", "payRate" : "800.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_maint05_202605", "periodStatus" : null, "attendance" : 952, "dailySheets" : 31, "completedApprovalInstances" : 29, "openSheetDates" : ["2026-05-01", "2026-05-02"], "payrollRuns" : 0, "payslips" : 0, "advanceInstallments" : 41, "advanceAmount" : "4950.0000"}

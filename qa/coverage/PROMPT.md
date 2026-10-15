@@ -222,3 +222,19 @@ From [the Golden May run](2026-05/golden/runs/2026-10-14-run-01/REPORT.md).
 36. **p0 has no annual/sick leave types and E-9 refuses an opening sick balance on a non-carrying sick type.** Create the types on A-7 in the world
     stage and record the carry-over workaround (G-81) if opening sick balances are entered.
 
+
+## Mistakes from Maint May 2026 run-01 (do not repeat)
+
+From [the Maint May run](2026-05/maint/runs/2026-10-15-run-01/REPORT.md).
+
+37. **Put every opening balance — advances AND leave — in ONE E-9 batch before posting it.** After the entity's batch posts, E-9 takes
+    nothing more (G-83) and no statutory entitlement is ever credited (G-84); the run lost a lane round and needed a labelled SQL insert.
+38. **Read the workbook cell yourself before you hand a lane a ruling.** The orchestrator put BB 100 on the wrong person from a lane summary;
+    E-3 cannot void an allowance from its start (G-82), so the fix was a labelled SQL delete.
+39. **Check the resolved rule's parameters before calling a money difference a product gap.** Site profiles (A-11) carry their own
+    `ss_policy`: the MAINT profile pays SS on `full_salary`, so a typed registered wage is ignored and the per-person exception is an SS
+    override. The lane filed this as G-48; the trace's `ruleId` showed it was input. A registered wage above the P-8 ceiling is capped (3,733).
+40. **When a day/night roster cannot be expressed as patterns, use one day clock (CONVENTION CLOCKS-DAY)** — 08:00 + source hours, one pair per
+    day, a 24 h day stays one pair (BR-5 entry date = first IN) — and keep the D/N roster as source-only data.
+41. **Read the leave-pay formula in the workbook, not the column title.** Maint pays sick/annual at C ÷ 248 ÷ 3 (BG/BI) while the written
+    first tier pays 100 %: the difference is an owner ruling (OR-MAINT-04), not a product gap.

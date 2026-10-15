@@ -1,0 +1,1 @@
+{"currentDatabase" : "tajwal_qa_maint05_202605", "entity" : {"id" : "00000000000000000000000000", "code" : "TAJWAL"}, "sickType" : {"id" : "01M4Z5YC8D9X5A1HVXGR1ZTWM6", "kind" : "sick", "carriesOver" : false}, "personExists" : true}

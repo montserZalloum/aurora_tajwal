@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3N2SA6RCR6259X117REPY", "personId" : "01M4Z3EV5ZYABF8VCGCCBAN6DT", "alias" : "احمد علي حسن الداوديه", "jobTitle" : "Technician", "attendanceType" : "شهري", "payRate" : "600.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

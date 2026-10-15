@@ -1,0 +1,923 @@
+{
+  "database": "tajwal_qa_maint05_202605",
+  "hireDate": "2026-01-01",
+  "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+  "people": [
+    {
+      "alias": "N01",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N02",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N03",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N04",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N05",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N06",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N07",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N08",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N09",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N10",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N11",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N12",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-05-01",
+      "reason": "CONVENTION HIRE-PLACEHOLDER: N12 and N41 remain 2026-05-01.",
+      "saved": "2026-05-01",
+      "status": "kept-at-contract-start"
+    },
+    {
+      "alias": "N13",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N14",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N15",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N16",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N17",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N18",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N19",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N20",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N21",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N22",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N23",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N24",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N25",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N26",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N27",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N28",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N29",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N30",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N31",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N32",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N33",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N34",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N35",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N36",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N37",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N38",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N39",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N40",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    },
+    {
+      "alias": "N41",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-05-01",
+      "reason": "CONVENTION HIRE-PLACEHOLDER: N12 and N41 remain 2026-05-01.",
+      "saved": "2026-05-01",
+      "status": "kept-at-contract-start"
+    },
+    {
+      "alias": "N42",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "path": "E-2 / setHireDate",
+      "requested": "2026-01-01",
+      "reason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "saved": "2026-01-01",
+      "status": "saved"
+    }
+  ],
+  "socialSecurity": [
+    {
+      "alias": "N01",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 45,
+      "requestedRegisteredWage": 600,
+      "registeredWage": 600,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N02",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 30,
+      "requestedRegisteredWage": 400,
+      "registeredWage": 400,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N03",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 33.75,
+      "requestedRegisteredWage": 450,
+      "registeredWage": 450,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N04",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 30,
+      "requestedRegisteredWage": 400,
+      "registeredWage": 400,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N05",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 52.5,
+      "requestedRegisteredWage": 700,
+      "registeredWage": 700,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N06",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 30,
+      "requestedRegisteredWage": 400,
+      "registeredWage": 400,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N07",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 30,
+      "requestedRegisteredWage": 400,
+      "registeredWage": 400,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N08",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 30,
+      "requestedRegisteredWage": 400,
+      "registeredWage": 400,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N09",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 30,
+      "requestedRegisteredWage": 400,
+      "registeredWage": 400,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N10",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 45,
+      "requestedRegisteredWage": 600,
+      "registeredWage": 600,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N11",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 45,
+      "requestedRegisteredWage": 600,
+      "registeredWage": 600,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N12",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": false,
+      "registeredWage": 0,
+      "saved": false,
+      "note": "N12/N39/N41 excluded by SS-BK ruling."
+    },
+    {
+      "alias": "N13",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 45,
+      "requestedRegisteredWage": 600,
+      "registeredWage": 600,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N14",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 60,
+      "requestedRegisteredWage": 800,
+      "registeredWage": 800,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N15",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 53.25,
+      "requestedRegisteredWage": 710,
+      "registeredWage": 710,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N16",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 45,
+      "requestedRegisteredWage": 600,
+      "registeredWage": 600,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N17",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 30,
+      "requestedRegisteredWage": 400,
+      "registeredWage": 400,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N18",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 45,
+      "requestedRegisteredWage": 600,
+      "registeredWage": 600,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N19",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 45,
+      "requestedRegisteredWage": 600,
+      "registeredWage": 600,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N20",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 30,
+      "requestedRegisteredWage": 400,
+      "registeredWage": 400,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N21",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 30,
+      "requestedRegisteredWage": 400,
+      "registeredWage": 400,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N22",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 53.25,
+      "requestedRegisteredWage": 710,
+      "registeredWage": 710,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N23",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 45,
+      "requestedRegisteredWage": 600,
+      "registeredWage": 600,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N24",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 30,
+      "requestedRegisteredWage": 400,
+      "registeredWage": 400,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N25",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 30,
+      "requestedRegisteredWage": 400,
+      "registeredWage": 400,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N26",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 52.5,
+      "requestedRegisteredWage": 700,
+      "registeredWage": 700,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N27",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 45,
+      "requestedRegisteredWage": 600,
+      "registeredWage": 600,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N28",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 45,
+      "requestedRegisteredWage": 600,
+      "registeredWage": 600,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N29",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 22.5,
+      "requestedRegisteredWage": 300,
+      "registeredWage": 300,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N30",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 45,
+      "requestedRegisteredWage": 600,
+      "registeredWage": 600,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N31",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 300,
+      "requestedRegisteredWage": 4000,
+      "registeredWage": 4000,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N32",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 30,
+      "requestedRegisteredWage": 400,
+      "registeredWage": 400,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N33",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 30,
+      "requestedRegisteredWage": 400,
+      "registeredWage": 400,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N34",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 45,
+      "requestedRegisteredWage": 600,
+      "registeredWage": 600,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N35",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 45,
+      "requestedRegisteredWage": 600,
+      "registeredWage": 600,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N36",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 48,
+      "requestedRegisteredWage": 640,
+      "registeredWage": 640,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N37",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 48.75,
+      "requestedRegisteredWage": 650,
+      "registeredWage": 650,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N38",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 30,
+      "requestedRegisteredWage": 400,
+      "registeredWage": 400,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N39",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": false,
+      "registeredWage": 0,
+      "saved": false,
+      "note": "N12/N39/N41 excluded by SS-BK ruling."
+    },
+    {
+      "alias": "N40",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 30,
+      "requestedRegisteredWage": 400,
+      "registeredWage": 400,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    },
+    {
+      "alias": "N41",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": false,
+      "registeredWage": 0,
+      "saved": false,
+      "note": "N12/N39/N41 excluded by SS-BK ruling."
+    },
+    {
+      "alias": "N42",
+      "actor": "QA-MAINT05-HR / scoped HR",
+      "enrolled": true,
+      "enrolledFrom": "2026-05-01",
+      "sourceBK": 45,
+      "requestedRegisteredWage": 600,
+      "registeredWage": 600,
+      "sourceRule": "BK ÷ 7.5%",
+      "saved": true,
+      "fallbackFrom4000": false
+    }
+  ],
+  "n31Refusal": null,
+  "p8WageBound": {
+    "actor": "U-152 / super-admin; P-8 admin-only",
+    "write": {
+      "status": 200,
+      "valid_from": "2026-01-01",
+      "valid_to": null,
+      "ceiling": "3733.0000",
+      "floor": null,
+      "employee_rate": "0.075000",
+      "employer_rate": "0.142500",
+      "source": "P-8 manual",
+      "confirmed": false,
+      "response": {
+        "rows": [
+          {
+            "id": "01M4Z4868MTKQW1T4H0QZC2SCH",
+            "legal_entity_id": "00000000000000000000000000",
+            "valid_from": "2026-01-01",
+            "valid_to": null,
+            "ceiling": "3733.0000",
+            "floor": null,
+            "employee_rate": "0.075000",
+            "employer_rate": "0.142500",
+            "source": "P-8 manual",
+            "confirmed": false
+          }
+        ],
+        "total_row_count": 1,
+        "totals": {}
+      }
+    },
+    "convention": "CONVENTION SS-BK; adapted Golden May P-8 manual bound, unconfirmed pending customer confirmation.",
+    "readback": {
+      "valid_from": "2026-01-01",
+      "valid_to": null,
+      "ceiling": "3733.0000",
+      "floor": null,
+      "employee_rate": "0.075000",
+      "employer_rate": "0.142500",
+      "source": "P-8 manual",
+      "confirmed": false
+    }
+  }
+}

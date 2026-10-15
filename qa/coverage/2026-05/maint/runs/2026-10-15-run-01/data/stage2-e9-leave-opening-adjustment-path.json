@@ -1,0 +1,64 @@
+{
+  "database": "tajwal_qa_maint05_202605",
+  "actor": "QA-MAINT05-HR / scoped HR owning role",
+  "endpoint": "POST /api/leave-balances/opening (legacy leave-balance opening route named by OpeningBatchPosted)",
+  "ruling": "CONVENTION SICK-OPENING: 14 paid sick days for 2026, used 0",
+  "payload": {
+    "alias": "N01",
+    "personId": "01M4Z3EV5ZYABF8VCGCCBAN6DT",
+    "leaveTypeId": "01M4Z5YC8D9X5A1HVXGR1ZTWM6",
+    "as_of": "2026-05-01",
+    "opening_days": "14.00",
+    "contract_year_anchor": "2026-01-01",
+    "reason_code_id": null
+  },
+  "idempotencyKey": "maint05-leave-opening-adjustment-9a944116-df76-476b-b5ba-077d604b1f4f",
+  "postedBatchesBefore": [
+    {
+      "id": "01M4Z5N1JER17DH3H2B215GCZB",
+      "label": "MAINT05-MAY26-OPENING-ADV",
+      "status": "posted",
+      "asOf": "2026-05-01"
+    }
+  ],
+  "balancesBefore": [
+    {
+      "id": "01M4Z5YFB8WKDMKK4K9MXAD567",
+      "asOf": "2026-10-15",
+      "openingDays": "0.00",
+      "accrued": "0.00",
+      "taken": "1.00",
+      "adjusted": "0.00",
+      "available": "-1.00",
+      "anchor": "2026-05-01",
+      "source": "request"
+    }
+  ],
+  "response": {
+    "status": 409,
+    "body": {
+      "code": "OpeningBatchPosted",
+      "message_ar": "رُحّلت دفعة الأرصدة الافتتاحية — استخدم مسار الفروقات للقيود اللاحقة",
+      "message_en": "an opening balance batch has posted; use the adjustment path for later entries",
+      "details": {
+        "batch_id": "01M4Z5N1JER17DH3H2B215GCZB"
+      },
+      "trace_id": "01M4Z9RC4F5HB5XK34PG3FZ12M"
+    }
+  },
+  "balancesAfter": [
+    {
+      "id": "01M4Z5YFB8WKDMKK4K9MXAD567",
+      "asOf": "2026-10-15",
+      "openingDays": "0.00",
+      "accrued": "0.00",
+      "taken": "1.00",
+      "adjusted": "0.00",
+      "available": "-1.00",
+      "anchor": "2026-05-01",
+      "source": "request"
+    }
+  ],
+  "unchanged": true,
+  "codeEvidence": "api/src/money/payroll/payroll-leave.controller.ts LeaveBalanceController.opening checks for a posted entity batch and throws OpeningBatchPosted before createLeaveBalanceService().opening; api/test/gates/p8/leave-opening-route-locked.spec.ts expects 409 after posting."
+}

@@ -1,0 +1,1 @@
+[{"sequence" : 1, "fromDay" : 1, "toDay" : null, "percentage" : "100.00", "condition" : "none", "evidenceRequired" : false}]

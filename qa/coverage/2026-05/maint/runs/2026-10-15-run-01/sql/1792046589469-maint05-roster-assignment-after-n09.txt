@@ -1,0 +1,1 @@
+[{"id" : "01M4Z4SRVKFY0EM0R2ZND0P37N", "pattern" : "MNT05-CYCLE-R-16", "patternId" : "07357955284AED3B8CEC05F238", "periodKind" : "cycle", "generatedFromCycleId" : "01M4Z4E8RWYPMT1CZH31TD7JNK", "validFrom" : "2026-05-01", "validTo" : null}]

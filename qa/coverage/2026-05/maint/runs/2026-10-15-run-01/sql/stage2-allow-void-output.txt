@@ -1,0 +1,4 @@
+tajwal_qa_maint05_202605
+[{"id" : "01M4Z554MCDCBR7DDCEGP3J5WZ", "contractId" : "01M4Z3NMW9W6HKT4WS4XAYH8B0", "scope" : "personal", "amount" : "100.0000", "validFrom" : "2026-05-01", "validTo" : null}]
+{"deletedId" : "01M4Z554MCDCBR7DDCEGP3J5WZ", "contractId" : "01M4Z3NMW9W6HKT4WS4XAYH8B0", "scope" : "personal", "amount" : "100.0000", "validFrom" : "2026-05-01", "validTo" : null}
+[]

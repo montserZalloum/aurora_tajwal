@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3P437MSY6F9K9NNEXZDAH", "personId" : "01M4Z3JVTAZ2BH2PB5BYE6T6TS", "alias" : "عمر محمد محمد علي السكري", "jobTitle" : "Supervisor", "attendanceType" : "شهري", "payRate" : "1280.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

@@ -1,0 +1,25 @@
+{
+  "stage": "stage0-main",
+  "database": "tajwal_qa_maint05_202605",
+  "apiSessions": [
+    {
+      "database": "tajwal_qa_maint05_202605",
+      "application": "qa-maint05-api",
+      "state": "idle"
+    },
+    {
+      "database": "tajwal_qa_maint05_202605",
+      "application": "qa-maint05-api",
+      "state": "idle"
+    },
+    {
+      "database": "tajwal_qa_maint05_202605",
+      "application": "qa-maint05-api",
+      "state": "idle"
+    }
+  ],
+  "actor": "U-152",
+  "apiPort": 3640,
+  "appPort": 4813,
+  "check": "API login and /auth/me, then pg_stat_activity readback of the live API pool session"
+}

@@ -1,0 +1,113 @@
+{
+  "database": "tajwal_qa_maint05_202605",
+  "seedCommand": "pnpm -C api db:seed:qa <absolute-path>/qa-org.json",
+  "prefix": "QA-MAINT05",
+  "roles": {
+    "QA-MAINT05-HR": "hr; legal entity scope",
+    "QA-MAINT05-PAYROLL": "payroll_accountant; legal entity scope",
+    "QA-MAINT05-SUPERVISOR": "site_supervisor; legal entity and selected department scope",
+    "QA-MAINT05-CLIENT": "external_client_rep; selected client link and scope",
+    "QA-MAINT05-DEPARTMENT-HEAD": "department_head; selected department scope, for the department-head approval station"
+  },
+  "accounts": [
+    {
+      "login": "QA-MAINT05-CLIENT",
+      "status": "active",
+      "realm": "external",
+      "clientId": "01M4Z3E3RC6YV02J7CM3V4QA5C",
+      "roles": [
+        "external_client_rep"
+      ],
+      "scopes": [
+        {
+          "kind": "client",
+          "ref": "01M4Z3E3RC6YV02J7CM3V4QA5C",
+          "validFrom": "2020-01-01",
+          "validTo": null
+        }
+      ],
+      "externalLink": {
+        "clientId": "01M4Z3E3RC6YV02J7CM3V4QA5C",
+        "verifiedAt": "2026-10-15 06:19:29.515314+00"
+      }
+    },
+    {
+      "login": "QA-MAINT05-DEPARTMENT-HEAD",
+      "status": "active",
+      "realm": "staff",
+      "clientId": null,
+      "roles": [
+        "department_head"
+      ],
+      "scopes": [
+        {
+          "kind": "department",
+          "ref": "01M4Z3E5KEMSQCFGQ36JEB1ESX",
+          "validFrom": "2020-01-01",
+          "validTo": null
+        }
+      ],
+      "externalLink": null
+    },
+    {
+      "login": "QA-MAINT05-HR",
+      "status": "active",
+      "realm": "staff",
+      "clientId": null,
+      "roles": [
+        "hr"
+      ],
+      "scopes": [
+        {
+          "kind": "legal_entity",
+          "ref": "00000000000000000000000000",
+          "validFrom": "2020-01-01",
+          "validTo": null
+        }
+      ],
+      "externalLink": null
+    },
+    {
+      "login": "QA-MAINT05-PAYROLL",
+      "status": "active",
+      "realm": "staff",
+      "clientId": null,
+      "roles": [
+        "payroll_accountant"
+      ],
+      "scopes": [
+        {
+          "kind": "legal_entity",
+          "ref": "00000000000000000000000000",
+          "validFrom": "2020-01-01",
+          "validTo": null
+        }
+      ],
+      "externalLink": null
+    },
+    {
+      "login": "QA-MAINT05-SUPERVISOR",
+      "status": "active",
+      "realm": "staff",
+      "clientId": null,
+      "roles": [
+        "site_supervisor"
+      ],
+      "scopes": [
+        {
+          "kind": "department",
+          "ref": "01M4Z3E5KEMSQCFGQ36JEB1ESX",
+          "validFrom": "2020-01-01",
+          "validTo": null
+        },
+        {
+          "kind": "legal_entity",
+          "ref": "00000000000000000000000000",
+          "validFrom": "2020-01-01",
+          "validTo": null
+        }
+      ],
+      "externalLink": null
+    }
+  ]
+}

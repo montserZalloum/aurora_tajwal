@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3NEY7EF9TFY2VSBXXBPZ8", "personId" : "01M4Z3G98ZX14G3GKFMD7D2E3G", "alias" : "حسام ابراهيم حمد الزغبي", "jobTitle" : "Supervisor", "attendanceType" : "شهري", "payRate" : "1000.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

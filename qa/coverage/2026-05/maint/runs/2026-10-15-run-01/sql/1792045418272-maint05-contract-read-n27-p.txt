@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3P1PPDA32QC8ZVZT517CC", "personId" : "01M4Z3JJH61GFX15JJMCETACCK", "alias" : "علاء حسن الخلف", "jobTitle" : "Technician", "attendanceType" : "شهري", "payRate" : "600.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

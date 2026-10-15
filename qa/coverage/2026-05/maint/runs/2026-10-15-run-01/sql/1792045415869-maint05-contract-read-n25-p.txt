@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3NZBN0KE1Z6NJN85NJY4H", "personId" : "01M4Z3J96WZ88C939YH7GR9WE6", "alias" : "عدي موسى زعل هويمل", "jobTitle" : "Helper", "attendanceType" : "شهري", "payRate" : "400.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

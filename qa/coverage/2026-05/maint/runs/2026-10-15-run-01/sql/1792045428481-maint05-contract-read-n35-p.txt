@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3PBNYWVV70YNCRMZX0JNX", "personId" : "01M4Z3KQAYC4CP00F8Y3CTGA7D", "alias" : "محمد صالح شتيوي العايد", "jobTitle" : "Welder", "attendanceType" : "شهري", "payRate" : "600.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

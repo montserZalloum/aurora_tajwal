@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3NMW9W6HKT4WS4XAYH8B0", "personId" : "01M4Z3H07JE7FDHCSGDTZ3TB9M", "alias" : "سليم محمد يوسف ذياب", "jobTitle" : "Technician", "attendanceType" : "شهري", "payRate" : "600.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

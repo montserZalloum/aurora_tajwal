@@ -1,0 +1,112 @@
+{
+  "database": "tajwal_qa_maint05_202605",
+  "actor": "QA-MAINT05-HR / scoped HR owning role",
+  "source": "SALARY!BB43=100 belongs to N15; SALARY!BB44 is blank for N16.",
+  "n15": {
+    "before": {
+      "alias": "N15",
+      "personId": "01M4Z3GVKJJGBH5CE7N995QNTH",
+      "contractId": "01M4Z3NKP8JP6H3MNF34VTSB03",
+      "contractVersionCount": 1,
+      "allowances": []
+    },
+    "after": {
+      "alias": "N15",
+      "personId": "01M4Z3GVKJJGBH5CE7N995QNTH",
+      "contractId": "01M4Z3NKP8JP6H3MNF34VTSB03",
+      "contractVersionCount": 1,
+      "allowances": [
+        {
+          "id": "01M4Z8EP1G3B5XT29N76VKM1TE",
+          "scope": "personal",
+          "amount": "100.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null
+        }
+      ]
+    },
+    "personalAllowance": {
+      "id": "01M4Z8EP1G3B5XT29N76VKM1TE",
+      "scope": "personal",
+      "amount": "100.0000",
+      "validFrom": "2026-05-01",
+      "validTo": null
+    },
+    "addedByE3": true
+  },
+  "n16": {
+    "before": {
+      "alias": "N16",
+      "personId": "01M4Z3H07JE7FDHCSGDTZ3TB9M",
+      "contractId": "01M4Z3NMW9W6HKT4WS4XAYH8B0",
+      "contractVersionCount": 1,
+      "allowances": [
+        {
+          "id": "01M4Z552C27SC2P7S5RWXN4ZK7",
+          "scope": "general",
+          "amount": "50.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null
+        },
+        {
+          "id": "01M4Z554MCDCBR7DDCEGP3J5WZ",
+          "scope": "personal",
+          "amount": "100.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null
+        }
+      ]
+    },
+    "after": {
+      "alias": "N16",
+      "personId": "01M4Z3H07JE7FDHCSGDTZ3TB9M",
+      "contractId": "01M4Z3NMW9W6HKT4WS4XAYH8B0",
+      "contractVersionCount": 1,
+      "allowances": [
+        {
+          "id": "01M4Z552C27SC2P7S5RWXN4ZK7",
+          "scope": "general",
+          "amount": "50.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null
+        },
+        {
+          "id": "01M4Z554MCDCBR7DDCEGP3J5WZ",
+          "scope": "personal",
+          "amount": "100.0000",
+          "validFrom": "2026-05-01",
+          "validTo": null
+        }
+      ]
+    },
+    "personalAllowanceStillPresent": {
+      "id": "01M4Z554MCDCBR7DDCEGP3J5WZ",
+      "scope": "personal",
+      "amount": "100.0000",
+      "validFrom": "2026-05-01",
+      "validTo": null
+    },
+    "versionCountUnchanged": true
+  },
+  "e3StartDayRemovalRefusal": {
+    "status": 422,
+    "message": "The POST request returned HTTP 422.",
+    "payload": {
+      "code": "ValidationFailed",
+      "message_ar": "فشل التحقق من صحة الطلب",
+      "message_en": "an allowance may not end before it started",
+      "details": {
+        "fields": [
+          {
+            "path": "effective_to",
+            "code": "before_allowance_start",
+            "message_ar": "تاريخ الإنهاء يسبق بداية البدل",
+            "message_en": "effective_to must be after the allowance's valid_from (2026-05-01)"
+          }
+        ]
+      },
+      "trace_id": "01M4Z8EN1B3XD8KK82195CG1NV"
+    }
+  },
+  "limitation": "E-3 endAllowance requires effective_to strictly after valid_from; allowance amendment also requires a date after its valid_from. No E-3 allowance correction-from-start control exists. N16 requires the explicitly requested QA-only row correction decision before import."
+}

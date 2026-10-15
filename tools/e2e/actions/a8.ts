@@ -99,7 +99,19 @@ export async function confirmHoliday(page: ActionPage, input: { holiday?: string
       ? await holidayRowById(page, input.holidayId)
       : page.locator('main table').first().getByTestId('a8-row').filter({ hasText: key }).first()
     await row.waitFor({ state: 'visible' })
-    const response = clickAndWaitForApi(row.getByTestId('a8-confirm-holiday'), { page, method: 'POST', urlPattern: '/api/holidays/confirm' })
+    // Prefer the row's block-confirm action. Some screen versions expose only the
+    // selected-holidays toolbar, so retain an exact-row selection fallback.
+    const rowConfirm = row.getByTestId('a8-confirm-holiday')
+    const rowConfirmCount = await rowConfirm.count()
+    if (rowConfirmCount > 1) throw new HarnessError('SELECTOR_AMBIGUOUS', 'A-8 holiday row exposes more than one block-confirm action.')
+    if (rowConfirmCount === 1) return clickAndWaitForApi(rowConfirm, { page, method: 'POST', urlPattern: '/api/holidays/confirm' })
+    const selection = row.getByTestId('a8-select-holiday')
+    const selectionCount = await selection.count()
+    if (selectionCount !== 1) throw new HarnessError(selectionCount ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', 'A-8 holiday row does not expose one block-selection checkbox.')
+    if (!(await selection.isChecked())) await selection.check()
+    const confirm = page.getByTestId('a8-confirm-selected')
+    await confirm.waitFor({ state: 'visible' })
+    const response = clickAndWaitForApi(confirm, { page, method: 'POST', urlPattern: '/api/holidays/confirm' })
     return response
   })
 }

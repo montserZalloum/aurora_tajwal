@@ -1,0 +1,1 @@
+{"alias" : "N15", "personId" : "01M4Z3GVKJJGBH5CE7N995QNTH", "contractId" : "01M4Z3NKP8JP6H3MNF34VTSB03", "contractVersionCount" : 1, "allowances" : [{"id" : "01M4Z8EP1G3B5XT29N76VKM1TE", "scope" : "personal", "amount" : "100.0000", "validFrom" : "2026-05-01", "validTo" : null}]}

@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3NP2A31MENVAY1TEVJJ7P", "personId" : "01M4Z3H4RXS3ED18JNRBHYBHE4", "alias" : "سيف عبدالله ماجد الضلاعين", "jobTitle" : "Helper", "attendanceType" : "شهري", "payRate" : "400.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

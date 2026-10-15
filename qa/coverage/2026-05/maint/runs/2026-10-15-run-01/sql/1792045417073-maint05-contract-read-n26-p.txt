@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3P0HP4NWH88TSPHSYSQ03", "personId" : "01M4Z3JDVQPPEV738E69CF77HJ", "alias" : "عزالدين نائل صبحي المريدي", "jobTitle" : "Technician", "attendanceType" : "شهري", "payRate" : "700.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

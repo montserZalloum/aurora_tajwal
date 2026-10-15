@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3PM018T8YWSN82AFEEPM7", "personId" : "01M4Z3MQ34SPPFP2BHQ1T9AG9T", "alias" : "هشام محمود محمد اسماعيل", "jobTitle" : "Welder", "attendanceType" : "شهري", "payRate" : "600.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

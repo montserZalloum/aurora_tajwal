@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3NHAQ938MJ3FJ8R1BCTJV", "personId" : "01M4Z3GJDS2EWJYY5727EHWSBT", "alias" : "خالد علي عوض الله عيد", "jobTitle" : "Scaff.", "attendanceType" : "شهري", "payRate" : "600.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

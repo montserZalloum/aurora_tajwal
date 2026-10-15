@@ -1,0 +1,3 @@
+Stop command: rtk proxy bash qa/coverage/2026-05/maint/runs/2026-10-15-run-01/scripts/stop-stack.sh tajwal_qa_maint05_202605
+Stop result: Stopped MAINT05 May 2026 stack; ports 3640 and 4813 are clear.
+Final lsof check: rtk proxy lsof -nP -iTCP:3640 -iTCP:4813 -sTCP:LISTEN returned exit code 1 and no stdout, so no process was listening on either API/app port.

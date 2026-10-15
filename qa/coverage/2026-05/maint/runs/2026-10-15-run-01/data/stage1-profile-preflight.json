@@ -1,0 +1,55 @@
+{
+  "database": "tajwal_qa_maint05_202605",
+  "defaultEntity": {
+    "id": "00000000000000000000000000",
+    "code": "TAJWAL",
+    "name": "تجوال"
+  },
+  "siteProfiles": [
+    {
+      "id": "a4d4009368bca08af5d6ad0054",
+      "name": "الفوسفات — شفتات",
+      "entityId": "00000000000000000000000000",
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "ruleSetName": "Site profile — PHOSPHATE",
+      "ruleSetStatus": "draft",
+      "ruleSetKind": "site_profile"
+    },
+    {
+      "id": "08edb1b33a84d3a654c1ae749b",
+      "name": "الصيانة — يوميات",
+      "entityId": "00000000000000000000000000",
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "ruleSetName": "Site profile — MAINT",
+      "ruleSetStatus": "draft",
+      "ruleSetKind": "site_profile"
+    },
+    {
+      "id": "491cf339709f3b37b0561e979a",
+      "name": "المثلث الذهبي — يوميات",
+      "entityId": "00000000000000000000000000",
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "ruleSetName": "Site profile — GOLDEN",
+      "ruleSetStatus": "draft",
+      "ruleSetKind": "site_profile"
+    },
+    {
+      "id": "1359444acb798cda44770253fd",
+      "name": "الشت داون — دورة مقطوعة",
+      "entityId": "00000000000000000000000000",
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "ruleSetName": "Site profile — SHUTDOWN",
+      "ruleSetStatus": "draft",
+      "ruleSetKind": "site_profile"
+    }
+  ],
+  "activeRuleSets": [
+    {
+      "id": "bb972d7eb886d0b68320bf2da8",
+      "name": "Tajwal — system rule set v1",
+      "kind": "system",
+      "status": "active",
+      "effectiveFrom": "2026-01-01"
+    }
+  ]
+}

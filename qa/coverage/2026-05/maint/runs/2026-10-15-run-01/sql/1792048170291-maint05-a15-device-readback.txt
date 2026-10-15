@@ -1,0 +1,1 @@
+{"id" : "01M4Z6A0KF2Y2JN1PX2AW0VB9N", "serial" : "MAINT05-UI-SYNTH-01", "name" : "Maint May Synthetic Punch Device", "model" : "BioTime", "siteId" : "01M4Z3E4KYK27DHY98X1R2CY2H", "siteName" : "MHD صيانة — العطارات", "clientName" : "شركة العطارات للتشغيل والصيانة (OMCO)", "badgeSource" : "device", "connection" : "pull", "retired" : false}

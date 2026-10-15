@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3N6VW6YN6RNCWH0P1BS4J", "personId" : "01M4Z3F9287T5D0H7TTSG8JPHC", "alias" : "انس زيدان عبدالله المرابحه", "jobTitle" : "Helper", "attendanceType" : "شهري", "payRate" : "400.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

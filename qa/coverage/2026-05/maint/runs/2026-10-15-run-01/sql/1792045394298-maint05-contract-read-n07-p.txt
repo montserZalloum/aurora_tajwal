@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3NAAG525HAK4Z6MC8FKGH", "personId" : "01M4Z3FPVP657JJTF977KG25H7", "alias" : "بهاءالدين محمود عبدربه الزغبي", "jobTitle" : "Helper", "attendanceType" : "شهري", "payRate" : "400.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

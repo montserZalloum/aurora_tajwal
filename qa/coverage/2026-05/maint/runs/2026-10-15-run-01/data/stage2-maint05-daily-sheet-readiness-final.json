@@ -1,0 +1,509 @@
+{
+  "database": "tajwal_qa_maint05_202605",
+  "actor": "QA-MAINT05-SUPERVISOR / scoped site supervisor",
+  "source": "One authoritative T-2 readiness read per May date after the first 31-sheet preparation readback.",
+  "sheetCount": 31,
+  "readyCount": 29,
+  "blockedCount": 2,
+  "readFailures": 0,
+  "allReady": false,
+  "outcomes": [
+    {
+      "date": "2026-05-01",
+      "preparation": "BLOCKED",
+      "preparationMessage": "T-2 sheet readiness blocks sign/send for Maintenance on 2026-05-01; blockers=over_20h_span.",
+      "readiness": {
+        "ready": false,
+        "date": "2026-05-01",
+        "blockers": [
+          {
+            "kind": "over_20h_span",
+            "employee": {
+              "id": "01M4Z3M0A663339GJ6EXRPH1KV",
+              "employment_contract_id": "01M4Z3PDZ9SQ2781G6M6XCZR56",
+              "display_name": "محمود اسحاق فرهود عيد",
+              "employee_number": "90036"
+            },
+            "day": "2026-05-01",
+            "description": "امتداد بصمة يتجاوز 20 ساعة وينتظر إصلاح الزوج أو حسمه.",
+            "resolution": {
+              "label": "فحص البصمة والزوج",
+              "href": "/attendance/punch-inspector?date=2026-05-01&person=01M4Z3M0A663339GJ6EXRPH1KV"
+            }
+          }
+        ],
+        "signControlPresent": true,
+        "signDisabled": true,
+        "signReason": "التوقيع متوقف: ١ قرارات حضور معلّقة",
+        "panelBlockerCount": 1
+      },
+      "result": "BLOCKED"
+    },
+    {
+      "date": "2026-05-02",
+      "preparation": "BLOCKED",
+      "preparationMessage": "T-2 sheet readiness blocks sign/send for Maintenance on 2026-05-02; blockers=over_20h_span.",
+      "readiness": {
+        "ready": false,
+        "date": "2026-05-02",
+        "blockers": [
+          {
+            "kind": "over_20h_span",
+            "employee": {
+              "id": "01M4Z3GJDS2EWJYY5727EHWSBT",
+              "employment_contract_id": "01M4Z3NHAQ938MJ3FJ8R1BCTJV",
+              "display_name": "خالد علي عوض الله عيد",
+              "employee_number": "90012"
+            },
+            "day": "2026-05-02",
+            "description": "امتداد بصمة يتجاوز 20 ساعة وينتظر إصلاح الزوج أو حسمه.",
+            "resolution": {
+              "label": "فحص البصمة والزوج",
+              "href": "/attendance/punch-inspector?date=2026-05-02&person=01M4Z3GJDS2EWJYY5727EHWSBT"
+            }
+          }
+        ],
+        "signControlPresent": true,
+        "signDisabled": true,
+        "signReason": "التوقيع متوقف: ١ قرارات حضور معلّقة",
+        "panelBlockerCount": 1
+      },
+      "result": "BLOCKED"
+    },
+    {
+      "date": "2026-05-03",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-03",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-04",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-04",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-05",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-05",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-06",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-06",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-07",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-07",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-08",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-08",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-09",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-09",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-10",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-10",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-11",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-11",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-12",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-12",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-13",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-13",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-14",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-14",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-15",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-15",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-16",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-16",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-17",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-17",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-18",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-18",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-19",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-19",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-20",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-20",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-21",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-21",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-22",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-22",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-23",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-23",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-24",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-24",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-25",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-25",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-26",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-26",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-27",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-27",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-28",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-28",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-29",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-29",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-30",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-30",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "date": "2026-05-31",
+      "preparation": "PASS",
+      "preparationMessage": null,
+      "readiness": {
+        "ready": true,
+        "date": "2026-05-31",
+        "blockers": [],
+        "signControlPresent": true,
+        "signDisabled": false,
+        "signReason": "",
+        "panelBlockerCount": 0
+      },
+      "result": "PASS"
+    }
+  ]
+}

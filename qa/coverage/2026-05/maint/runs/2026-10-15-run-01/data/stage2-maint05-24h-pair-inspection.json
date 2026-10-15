@@ -1,0 +1,240 @@
+{
+  "database": "tajwal_qa_maint05_202605",
+  "actor": "U-140 / entity-scoped project manager",
+  "routeSource": "T-2 readiness resolution links",
+  "classification": "our_input; the REF synthetic fixture intentionally includes 24-hour spans. T-6 inspection only; no pair was changed.",
+  "reads": [
+    {
+      "alias": "N37",
+      "searchKey": "90036",
+      "jobNumber": "90036",
+      "date": "2026-05-01",
+      "suggestedRoute": "/attendance/punch-inspector?date=2026-05-01&person=01M4Z3M0A663339GJ6EXRPH1KV",
+      "rows": [
+        {
+          "id": "01M4ZASR75JQ1ZMJ2Q1C2B5HK7",
+          "punched_at": "2026-05-01T05:00:00.000Z",
+          "legal_entity_id": "00000000000000000000000000",
+          "import_batch_id": "01M4ZASR6JJSHX5S4KPZNGFBQ6",
+          "source_row_no": 1743,
+          "device_serial": "MAINT05-UI-SYNTH-01",
+          "device_name": "Maint MHD May 2026 Synthetic",
+          "raw_badge": "MNT-N37",
+          "punch_state": "check_in",
+          "work_code": null,
+          "work_code_alias": null,
+          "temperature": "N/A",
+          "mask": "N/A",
+          "data_source": "Synthetic",
+          "person_id": "01M4Z3M0A663339GJ6EXRPH1KV",
+          "resolution_status": "resolved",
+          "resolution_reason": "matched_identifier",
+          "foreign_evidence": {
+            "name": "N37",
+            "position": "",
+            "department": "Maintenance",
+            "department_id": "1"
+          },
+          "entry_date_provisional": "2026-05-01",
+          "cleaning_state": "kept",
+          "created_at": "2026-10-15T08:27:59.568Z",
+          "paired": true
+        },
+        {
+          "id": "01M4ZASR75ZHV4R3XG1CGSWR6A",
+          "punched_at": "2026-05-02T05:00:00.000Z",
+          "legal_entity_id": "00000000000000000000000000",
+          "import_batch_id": "01M4ZASR6JJSHX5S4KPZNGFBQ6",
+          "source_row_no": 1744,
+          "device_serial": "MAINT05-UI-SYNTH-01",
+          "device_name": "Maint MHD May 2026 Synthetic",
+          "raw_badge": "MNT-N37",
+          "punch_state": "check_out",
+          "work_code": null,
+          "work_code_alias": null,
+          "temperature": "N/A",
+          "mask": "N/A",
+          "data_source": "Synthetic",
+          "person_id": "01M4Z3M0A663339GJ6EXRPH1KV",
+          "resolution_status": "resolved",
+          "resolution_reason": "matched_identifier",
+          "foreign_evidence": {
+            "name": "N37",
+            "position": "",
+            "department": "Maintenance",
+            "department_id": "1"
+          },
+          "entry_date_provisional": "2026-05-01",
+          "cleaning_state": "kept",
+          "created_at": "2026-10-15T08:27:59.568Z",
+          "paired": true
+        }
+      ],
+      "pairs": [
+        {
+          "id": "01M4ZASSMMPNGC4RWQ843QS9SQ",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M4ZASR75JQ1ZMJ2Q1C2B5HK7",
+          "in_event_punched_at": "2026-05-01T05:00:00.000Z",
+          "out_event_id": "01M4ZASR75ZHV4R3XG1CGSWR6A",
+          "out_event_punched_at": "2026-05-02T05:00:00.000Z",
+          "in_at": "2026-05-01T05:00:00.000Z",
+          "out_at": "2026-05-02T05:00:00.000Z",
+          "entry_date": "2026-05-01",
+          "duration_seconds": 86400,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M4Z3M0A663339GJ6EXRPH1KV",
+          "version": 2,
+          "employment_contract_id": "01M4Z3PDZ9SQ2781G6M6XCZR56",
+          "import_batch_id": "01M4ZASR6JJSHX5S4KPZNGFBQ6",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-10-15T08:28:00.802Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 86400
+        }
+      },
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "pairRowButtons": [
+        "لماذا هذا الاقتران؟",
+        "استبدال الزوج"
+      ],
+      "availableInCount": 0,
+      "availableOutCount": 0
+    },
+    {
+      "alias": "N13",
+      "searchKey": "90012",
+      "jobNumber": "90012",
+      "date": "2026-05-02",
+      "suggestedRoute": "/attendance/punch-inspector?date=2026-05-02&person=01M4Z3GJDS2EWJYY5727EHWSBT",
+      "rows": [
+        {
+          "id": "01M4ZASR6TPNZXJM9EP3ZD13R0",
+          "punched_at": "2026-05-02T05:00:00.000Z",
+          "legal_entity_id": "00000000000000000000000000",
+          "import_batch_id": "01M4ZASR6JJSHX5S4KPZNGFBQ6",
+          "source_row_no": 553,
+          "device_serial": "MAINT05-UI-SYNTH-01",
+          "device_name": "Maint MHD May 2026 Synthetic",
+          "raw_badge": "MNT-N13",
+          "punch_state": "check_in",
+          "work_code": null,
+          "work_code_alias": null,
+          "temperature": "N/A",
+          "mask": "N/A",
+          "data_source": "Synthetic",
+          "person_id": "01M4Z3GJDS2EWJYY5727EHWSBT",
+          "resolution_status": "resolved",
+          "resolution_reason": "matched_identifier",
+          "foreign_evidence": {
+            "name": "N13",
+            "position": "",
+            "department": "Maintenance",
+            "department_id": "1"
+          },
+          "entry_date_provisional": "2026-05-02",
+          "cleaning_state": "kept",
+          "created_at": "2026-10-15T08:27:59.568Z",
+          "paired": true
+        },
+        {
+          "id": "01M4ZASR6T22GA4GE772KYS03R",
+          "punched_at": "2026-05-03T05:00:00.000Z",
+          "legal_entity_id": "00000000000000000000000000",
+          "import_batch_id": "01M4ZASR6JJSHX5S4KPZNGFBQ6",
+          "source_row_no": 554,
+          "device_serial": "MAINT05-UI-SYNTH-01",
+          "device_name": "Maint MHD May 2026 Synthetic",
+          "raw_badge": "MNT-N13",
+          "punch_state": "check_out",
+          "work_code": null,
+          "work_code_alias": null,
+          "temperature": "N/A",
+          "mask": "N/A",
+          "data_source": "Synthetic",
+          "person_id": "01M4Z3GJDS2EWJYY5727EHWSBT",
+          "resolution_status": "resolved",
+          "resolution_reason": "matched_identifier",
+          "foreign_evidence": {
+            "name": "N13",
+            "position": "",
+            "department": "Maintenance",
+            "department_id": "1"
+          },
+          "entry_date_provisional": "2026-05-02",
+          "cleaning_state": "kept",
+          "created_at": "2026-10-15T08:27:59.568Z",
+          "paired": true
+        }
+      ],
+      "pairs": [
+        {
+          "id": "01M4ZASSQAEY9SSD48BKRV5T9A",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M4ZASR6TPNZXJM9EP3ZD13R0",
+          "in_event_punched_at": "2026-05-02T05:00:00.000Z",
+          "out_event_id": "01M4ZASR6T22GA4GE772KYS03R",
+          "out_event_punched_at": "2026-05-03T05:00:00.000Z",
+          "in_at": "2026-05-02T05:00:00.000Z",
+          "out_at": "2026-05-03T05:00:00.000Z",
+          "entry_date": "2026-05-02",
+          "duration_seconds": 86400,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M4Z3GJDS2EWJYY5727EHWSBT",
+          "version": 2,
+          "employment_contract_id": "01M4Z3NHAQ938MJ3FJ8R1BCTJV",
+          "import_batch_id": "01M4ZASR6JJSHX5S4KPZNGFBQ6",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-10-15T08:28:00.802Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 86400
+        }
+      },
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "pairRowButtons": [
+        "لماذا هذا الاقتران؟",
+        "استبدال الزوج"
+      ],
+      "availableInCount": 0,
+      "availableOutCount": 0
+    }
+  ]
+}

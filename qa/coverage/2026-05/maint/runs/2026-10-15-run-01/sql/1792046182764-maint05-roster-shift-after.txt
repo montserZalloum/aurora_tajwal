@@ -1,0 +1,1 @@
+[{"id" : "01M4Z4DC7SQ34B46QZC952NQNZ", "name" : "maint-day-8h", "start" : "08:00:00", "end" : "16:00:00", "crosses" : false, "seconds" : 28800, "handover" : null, "site" : "01M4Z3E4KYK27DHY98X1R2CY2H"}]

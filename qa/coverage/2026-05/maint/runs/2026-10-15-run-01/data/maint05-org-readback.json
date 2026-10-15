@@ -1,0 +1,85 @@
+{
+  "database": "tajwal_qa_maint05_202605",
+  "organizationActor": "U-152 / admin owner via A-1/A-2/A-5; legal-entity provisioning route recorded separately",
+  "organization": {
+    "legalEntityId": "00000000000000000000000000",
+    "clientId": "01M4Z3E3RC6YV02J7CM3V4QA5C",
+    "client": "شركة العطارات للتشغيل والصيانة (OMCO)",
+    "siteId": "01M4Z3E4KYK27DHY98X1R2CY2H",
+    "site": "MHD صيانة — العطارات",
+    "departmentId": "01M4Z3E5KEMSQCFGQ36JEB1ESX",
+    "department": "Maintenance"
+  },
+  "clientCreatedOrReused": "created through A-1",
+  "billing": {
+    "workPackages": 0,
+    "A4PriceLists": 0,
+    "billedContracts": 0,
+    "invoices": 0,
+    "billingRuns": 0
+  },
+  "jobTitles": [
+    {
+      "title": "Helper",
+      "convention": "MP (2) client job title from setup-inputs.md, trimmed."
+    },
+    {
+      "title": "Scaff.",
+      "convention": "MP (2) client job title from setup-inputs.md, trimmed."
+    },
+    {
+      "title": "Store In charge",
+      "convention": "MP (2) client job title from setup-inputs.md, trimmed."
+    },
+    {
+      "title": "Supervisor",
+      "convention": "MP (2) client job title from setup-inputs.md, trimmed."
+    },
+    {
+      "title": "Technician",
+      "convention": "MP (2) client job title from setup-inputs.md, trimmed."
+    },
+    {
+      "title": "Welder",
+      "convention": "MP (2) client job title from setup-inputs.md, trimmed."
+    },
+    {
+      "title": "فني صيانة",
+      "convention": "CONVENTION MP-MISSING-TITLE applies to N12/N31/N41."
+    }
+  ],
+  "qaOrgFile": "qa-org.json",
+  "qaAccountSeed": {
+    "prefix": "QA-MAINT05",
+    "compositePersonas": [
+      "department_head"
+    ],
+    "command": "pnpm -C api db:seed:qa <absolute-path>/qa-org.json"
+  },
+  "projectManager": {
+    "login": "U-140",
+    "seededBy": "p0",
+    "roles": [
+      "project_manager"
+    ],
+    "scopes": [
+      {
+        "kind": "department",
+        "ref": "01M4Z3E5KEMSQCFGQ36JEB1ESX",
+        "validFrom": "2026-05-01"
+      },
+      {
+        "kind": "legal_entity",
+        "ref": "00000000000000000000000000",
+        "validFrom": "2026-05-01"
+      },
+      {
+        "kind": "site",
+        "ref": "01M4Z3E4KYK27DHY98X1R2CY2H",
+        "validFrom": "2026-05-01"
+      }
+    ],
+    "scopeActor": "U-152 via A-13",
+    "nextStageOtAuthorizer": true
+  }
+}

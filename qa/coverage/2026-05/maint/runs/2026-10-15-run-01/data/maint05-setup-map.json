@@ -1,0 +1,4054 @@
+{
+  "database": "tajwal_qa_maint05_202605",
+  "source": {
+    "reference": "qa/coverage/2026-05/maint/reference/employees.json",
+    "punches": "qa/coverage/2026-05/maint/punches/README.md"
+  },
+  "conventions": [
+    "SITE-INPUT",
+    "EMPLOYMENT-DATES",
+    "MP missing titles N12/N31/N41",
+    "CLOCKS-DAY",
+    "SS-BK",
+    "HIRE-PLACEHOLDER",
+    "ADV-BL",
+    "ADV-OLD",
+    "ORCHESTRATOR-CORRECTION: personal allowance BB N16 100 overrides reference row N15"
+  ],
+  "organization": {
+    "legalEntityCode": "TAJWAL",
+    "clientName": "شركة العطارات للتشغيل والصيانة (OMCO)",
+    "siteName": "MHD صيانة — العطارات",
+    "departmentName": "Maintenance",
+    "payrollOnly": true
+  },
+  "patterns": [
+    {
+      "code": "R-1",
+      "sourcePatterns": [
+        "MHD19"
+      ],
+      "aliases": [
+        "N31"
+      ],
+      "cycleDays": 7,
+      "anchorDate": "2026-05-01",
+      "workDays": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        10,
+        11,
+        12,
+        13,
+        14,
+        17,
+        18,
+        19,
+        20,
+        21,
+        24,
+        25,
+        26,
+        27,
+        28,
+        31
+      ],
+      "restDays": [
+        1,
+        2,
+        8,
+        9,
+        15,
+        16,
+        22,
+        23,
+        29,
+        30
+      ],
+      "holidayWorkDays": [
+        25,
+        26,
+        27,
+        28
+      ],
+      "requiredHours": 136,
+      "cycleSegments": [
+        {
+          "shift": "",
+          "days": 2
+        },
+        {
+          "shift": "maint-day-8h",
+          "days": 5
+        }
+      ],
+      "holidayOverrides": []
+    },
+    {
+      "code": "R-2",
+      "sourcePatterns": [
+        "MHD14"
+      ],
+      "aliases": [
+        "N25"
+      ],
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01",
+      "workDays": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        31
+      ],
+      "restDays": [
+        1,
+        2,
+        15,
+        16,
+        29,
+        30
+      ],
+      "holidayWorkDays": [
+        25,
+        26,
+        27,
+        28
+      ],
+      "requiredHours": 168,
+      "cycleSegments": [
+        {
+          "shift": "",
+          "days": 2
+        },
+        {
+          "shift": "maint-day-8h",
+          "days": 12
+        }
+      ],
+      "holidayOverrides": []
+    },
+    {
+      "code": "R-3",
+      "sourcePatterns": [
+        "M",
+        "MHD4"
+      ],
+      "aliases": [
+        "N01",
+        "N02",
+        "N10",
+        "N13",
+        "N15",
+        "N18",
+        "N21",
+        "N36",
+        "N39",
+        "N41"
+      ],
+      "cycleDays": 7,
+      "anchorDate": "2026-05-01",
+      "workDays": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        30,
+        31
+      ],
+      "restDays": [
+        1,
+        8,
+        15,
+        22,
+        29
+      ],
+      "holidayWorkDays": [
+        25,
+        26,
+        27,
+        28,
+        30
+      ],
+      "requiredHours": 168,
+      "cycleSegments": [
+        {
+          "shift": "",
+          "days": 1
+        },
+        {
+          "shift": "maint-day-8h",
+          "days": 6
+        }
+      ],
+      "holidayOverrides": []
+    },
+    {
+      "code": "R-4",
+      "sourcePatterns": [
+        "MHD7"
+      ],
+      "aliases": [
+        "N08",
+        "N26"
+      ],
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01",
+      "workDays": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        30,
+        31
+      ],
+      "restDays": [
+        1,
+        14,
+        15,
+        28,
+        29
+      ],
+      "holidayWorkDays": [
+        25,
+        26,
+        27,
+        30
+      ],
+      "requiredHours": 176,
+      "cycleSegments": [
+        {
+          "shift": "",
+          "days": 1
+        },
+        {
+          "shift": "maint-day-8h",
+          "days": 12
+        },
+        {
+          "shift": "",
+          "days": 1
+        }
+      ],
+      "holidayOverrides": []
+    },
+    {
+      "code": "R-5",
+      "sourcePatterns": [
+        "MHD6"
+      ],
+      "aliases": [
+        "N32"
+      ],
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01",
+      "workDays": [
+        1,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29
+      ],
+      "restDays": [
+        2,
+        3,
+        16,
+        17,
+        30,
+        31
+      ],
+      "holidayWorkDays": [
+        25,
+        26,
+        27,
+        28,
+        29
+      ],
+      "requiredHours": 160,
+      "cycleSegments": [
+        {
+          "shift": "maint-day-8h",
+          "days": 1
+        },
+        {
+          "shift": "",
+          "days": 2
+        },
+        {
+          "shift": "maint-day-8h",
+          "days": 11
+        }
+      ],
+      "holidayOverrides": []
+    },
+    {
+      "code": "R-6",
+      "sourcePatterns": [
+        "MHD1"
+      ],
+      "aliases": [
+        "N06",
+        "N22",
+        "N23",
+        "N29",
+        "N37"
+      ],
+      "cycleDays": 7,
+      "anchorDate": "2026-05-01",
+      "workDays": [
+        1,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        31
+      ],
+      "restDays": [
+        2,
+        9,
+        16,
+        23,
+        30
+      ],
+      "holidayWorkDays": [
+        25,
+        26,
+        27,
+        28,
+        29
+      ],
+      "requiredHours": 168,
+      "cycleSegments": [
+        {
+          "shift": "maint-day-8h",
+          "days": 1
+        },
+        {
+          "shift": "",
+          "days": 1
+        },
+        {
+          "shift": "maint-day-8h",
+          "days": 5
+        }
+      ],
+      "holidayOverrides": []
+    },
+    {
+      "code": "R-7",
+      "sourcePatterns": [
+        "MHD18"
+      ],
+      "aliases": [
+        "N30",
+        "N33"
+      ],
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01",
+      "workDays": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30
+      ],
+      "restDays": [
+        3,
+        4,
+        17,
+        18,
+        31
+      ],
+      "holidayWorkDays": [
+        25,
+        26,
+        27,
+        28,
+        29,
+        30
+      ],
+      "requiredHours": 160,
+      "cycleSegments": [
+        {
+          "shift": "maint-day-8h",
+          "days": 2
+        },
+        {
+          "shift": "",
+          "days": 2
+        },
+        {
+          "shift": "maint-day-8h",
+          "days": 10
+        }
+      ],
+      "holidayOverrides": []
+    },
+    {
+      "code": "R-8",
+      "sourcePatterns": [
+        "MHD2"
+      ],
+      "aliases": [
+        "N11"
+      ],
+      "cycleDays": 7,
+      "anchorDate": "2026-05-01",
+      "workDays": [
+        1,
+        2,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30
+      ],
+      "restDays": [
+        3,
+        10,
+        17,
+        24,
+        31
+      ],
+      "holidayWorkDays": [
+        25,
+        26,
+        27,
+        28,
+        29,
+        30
+      ],
+      "requiredHours": 160,
+      "cycleSegments": [
+        {
+          "shift": "maint-day-8h",
+          "days": 2
+        },
+        {
+          "shift": "",
+          "days": 1
+        },
+        {
+          "shift": "maint-day-8h",
+          "days": 4
+        }
+      ],
+      "holidayOverrides": []
+    },
+    {
+      "code": "R-9",
+      "sourcePatterns": [
+        "MHD11"
+      ],
+      "aliases": [
+        "N05",
+        "N17",
+        "N38"
+      ],
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01",
+      "workDays": [
+        1,
+        2,
+        3,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "restDays": [
+        4,
+        5,
+        18,
+        19
+      ],
+      "holidayWorkDays": [
+        25,
+        26,
+        27,
+        28,
+        29,
+        30
+      ],
+      "requiredHours": 168,
+      "cycleSegments": [
+        {
+          "shift": "maint-day-8h",
+          "days": 3
+        },
+        {
+          "shift": "",
+          "days": 2
+        },
+        {
+          "shift": "maint-day-8h",
+          "days": 9
+        }
+      ],
+      "holidayOverrides": []
+    },
+    {
+      "code": "R-10",
+      "sourcePatterns": [
+        "MHD5"
+      ],
+      "aliases": [
+        "N19",
+        "N34"
+      ],
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01",
+      "workDays": [
+        1,
+        2,
+        3,
+        4,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "restDays": [
+        5,
+        6,
+        19,
+        20
+      ],
+      "holidayWorkDays": [
+        25,
+        26,
+        27,
+        28,
+        29,
+        30
+      ],
+      "requiredHours": 168,
+      "cycleSegments": [
+        {
+          "shift": "maint-day-8h",
+          "days": 4
+        },
+        {
+          "shift": "",
+          "days": 2
+        },
+        {
+          "shift": "maint-day-8h",
+          "days": 8
+        }
+      ],
+      "holidayOverrides": []
+    },
+    {
+      "code": "R-11",
+      "sourcePatterns": [
+        "MHD13"
+      ],
+      "aliases": [
+        "N04",
+        "N12"
+      ],
+      "cycleDays": 7,
+      "anchorDate": "2026-05-01",
+      "workDays": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "restDays": [
+        5,
+        12,
+        19,
+        26
+      ],
+      "holidayWorkDays": [
+        25,
+        27,
+        28,
+        29,
+        30
+      ],
+      "requiredHours": 176,
+      "cycleSegments": [
+        {
+          "shift": "maint-day-8h",
+          "days": 4
+        },
+        {
+          "shift": "",
+          "days": 1
+        },
+        {
+          "shift": "maint-day-8h",
+          "days": 2
+        }
+      ],
+      "holidayOverrides": []
+    },
+    {
+      "code": "R-12",
+      "sourcePatterns": [
+        "MHD3"
+      ],
+      "aliases": [
+        "N14",
+        "N20"
+      ],
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01",
+      "workDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "restDays": [
+        7,
+        8,
+        21,
+        22
+      ],
+      "holidayWorkDays": [
+        25,
+        26,
+        27,
+        28,
+        29,
+        30
+      ],
+      "requiredHours": 168,
+      "cycleSegments": [
+        {
+          "shift": "maint-day-8h",
+          "days": 6
+        },
+        {
+          "shift": "",
+          "days": 2
+        },
+        {
+          "shift": "maint-day-8h",
+          "days": 6
+        }
+      ],
+      "holidayOverrides": []
+    },
+    {
+      "code": "R-13",
+      "sourcePatterns": [
+        "MHD17"
+      ],
+      "aliases": [
+        "N07"
+      ],
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01",
+      "workDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "restDays": [
+        8,
+        9,
+        22,
+        23
+      ],
+      "holidayWorkDays": [
+        25,
+        26,
+        27,
+        28,
+        29,
+        30
+      ],
+      "requiredHours": 168,
+      "cycleSegments": [
+        {
+          "shift": "maint-day-8h",
+          "days": 7
+        },
+        {
+          "shift": "",
+          "days": 2
+        },
+        {
+          "shift": "maint-day-8h",
+          "days": 5
+        }
+      ],
+      "holidayOverrides": []
+    },
+    {
+      "code": "R-14",
+      "sourcePatterns": [
+        "MHD9"
+      ],
+      "aliases": [
+        "N28",
+        "N40"
+      ],
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01",
+      "workDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "restDays": [
+        9,
+        10,
+        23,
+        24
+      ],
+      "holidayWorkDays": [
+        25,
+        26,
+        27,
+        28,
+        29,
+        30
+      ],
+      "requiredHours": 168,
+      "cycleSegments": [
+        {
+          "shift": "maint-day-8h",
+          "days": 8
+        },
+        {
+          "shift": "",
+          "days": 2
+        },
+        {
+          "shift": "maint-day-8h",
+          "days": 4
+        }
+      ],
+      "holidayOverrides": []
+    },
+    {
+      "code": "R-15",
+      "sourcePatterns": [
+        "MHD15"
+      ],
+      "aliases": [
+        "N27"
+      ],
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01",
+      "workDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "restDays": [
+        10,
+        11,
+        24,
+        25
+      ],
+      "holidayWorkDays": [
+        26,
+        27,
+        28,
+        29,
+        30
+      ],
+      "requiredHours": 176,
+      "cycleSegments": [
+        {
+          "shift": "maint-day-8h",
+          "days": 9
+        },
+        {
+          "shift": "",
+          "days": 2
+        },
+        {
+          "shift": "maint-day-8h",
+          "days": 3
+        }
+      ],
+      "holidayOverrides": []
+    },
+    {
+      "code": "R-16",
+      "sourcePatterns": [
+        "MHD10"
+      ],
+      "aliases": [
+        "N09",
+        "N16",
+        "N24",
+        "N35"
+      ],
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01",
+      "workDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "restDays": [
+        11,
+        12,
+        25,
+        26
+      ],
+      "holidayWorkDays": [
+        27,
+        28,
+        29,
+        30
+      ],
+      "requiredHours": 184,
+      "cycleSegments": [
+        {
+          "shift": "maint-day-8h",
+          "days": 10
+        },
+        {
+          "shift": "",
+          "days": 2
+        },
+        {
+          "shift": "maint-day-8h",
+          "days": 2
+        }
+      ],
+      "holidayOverrides": []
+    },
+    {
+      "code": "R-17",
+      "sourcePatterns": [
+        "MHD8"
+      ],
+      "aliases": [
+        "N03"
+      ],
+      "cycleDays": 13,
+      "anchorDate": "2026-05-01",
+      "workDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        28,
+        29,
+        30,
+        31
+      ],
+      "restDays": [
+        12,
+        13,
+        26,
+        27
+      ],
+      "holidayWorkDays": [
+        25,
+        28,
+        29,
+        30
+      ],
+      "requiredHours": 184,
+      "cycleSegments": [
+        {
+          "shift": "maint-day-8h",
+          "days": 11
+        },
+        {
+          "shift": "",
+          "days": 2
+        }
+      ],
+      "holidayOverrides": [
+        {
+          "day": 25,
+          "expected": "work",
+          "cycle": "rest"
+        },
+        {
+          "day": 27,
+          "expected": "rest",
+          "cycle": "work"
+        }
+      ]
+    },
+    {
+      "code": "R-18",
+      "sourcePatterns": [
+        "MHD16"
+      ],
+      "aliases": [
+        "N42"
+      ],
+      "cycleDays": 14,
+      "anchorDate": "2026-05-01",
+      "workDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        29,
+        30,
+        31
+      ],
+      "restDays": [
+        13,
+        14,
+        27,
+        28
+      ],
+      "holidayWorkDays": [
+        25,
+        26,
+        29,
+        30
+      ],
+      "requiredHours": 184,
+      "cycleSegments": [
+        {
+          "shift": "maint-day-8h",
+          "days": 12
+        },
+        {
+          "shift": "",
+          "days": 2
+        }
+      ],
+      "holidayOverrides": []
+    }
+  ],
+  "people": [
+    {
+      "alias": "N01",
+      "contractKey": "N01-P",
+      "personName": "احمد علي حسن الداوديه",
+      "employeeNumber": "274571",
+      "jobTitle": "Technician",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-3",
+      "sourcePatternCode": "MHD4",
+      "payRate": "600",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 600,
+        "D": 100,
+        "BB": 0,
+        "BC": 0,
+        "BK": 45,
+        "BL": 50,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C28",
+        "D": "D28",
+        "BB": "BB28",
+        "BC": "BC28",
+        "BK": "BK28",
+        "BL": "BL28",
+        "BM": "BM28"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 45,
+        "registeredWage": 600,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N02",
+      "contractKey": "N02-P",
+      "personName": "احمد محمد حامد القوابعه",
+      "employeeNumber": "92813",
+      "jobTitle": "Helper",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-3",
+      "sourcePatternCode": "MHD4",
+      "payRate": "400",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 400,
+        "D": 50,
+        "BB": 0,
+        "BC": 50,
+        "BK": 30,
+        "BL": 50,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C29",
+        "D": "D29",
+        "BB": "BB29",
+        "BC": "BC29",
+        "BK": "BK29",
+        "BL": "BL29",
+        "BM": "BM29"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 30,
+        "registeredWage": 400,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N03",
+      "contractKey": "N03-P",
+      "personName": "اكرم عبدالله سعيد الروله",
+      "employeeNumber": "143466",
+      "jobTitle": "Helper",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-17",
+      "sourcePatternCode": "MHD8",
+      "payRate": "450",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 450,
+        "D": 50,
+        "BB": 0,
+        "BC": 0,
+        "BK": 33.75,
+        "BL": 100,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C30",
+        "D": "D30",
+        "BB": "BB30",
+        "BC": "BC30",
+        "BK": "BK30",
+        "BL": "BL30",
+        "BM": "BM30"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 33.75,
+        "registeredWage": 450,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N04",
+      "contractKey": "N04-P",
+      "personName": "انس زيدان عبدالله المرابحه",
+      "employeeNumber": "213715",
+      "jobTitle": "Helper",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-11",
+      "sourcePatternCode": "MHD13",
+      "payRate": "400",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 400,
+        "D": 50,
+        "BB": 0,
+        "BC": 50,
+        "BK": 30,
+        "BL": 50,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C31",
+        "D": "D31",
+        "BB": "BB31",
+        "BC": "BC31",
+        "BK": "BK31",
+        "BL": "BL31",
+        "BM": "BM31"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 30,
+        "registeredWage": 400,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N05",
+      "contractKey": "N05-P",
+      "personName": "ايوب محمد احمد ابو شيخه",
+      "employeeNumber": "52094",
+      "jobTitle": "Technician",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-9",
+      "sourcePatternCode": "MHD11",
+      "payRate": "700",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 700,
+        "D": 200,
+        "BB": 0,
+        "BC": 0,
+        "BK": 52.5,
+        "BL": 300,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C33",
+        "D": "D33",
+        "BB": "BB33",
+        "BC": "BC33",
+        "BK": "BK33",
+        "BL": "BL33",
+        "BM": "BM33"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 52.5,
+        "registeredWage": 700,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N06",
+      "contractKey": "N06-P",
+      "personName": "بلال حاتم عبدالله المرابحه",
+      "employeeNumber": "52051",
+      "jobTitle": "Helper",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-6",
+      "sourcePatternCode": "MHD1",
+      "payRate": "400",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 400,
+        "D": 50,
+        "BB": 0,
+        "BC": 50,
+        "BK": 30,
+        "BL": 70,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C34",
+        "D": "D34",
+        "BB": "BB34",
+        "BC": "BC34",
+        "BK": "BK34",
+        "BL": "BL34",
+        "BM": "BM34"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 30,
+        "registeredWage": 400,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N07",
+      "contractKey": "N07-P",
+      "personName": "بهاءالدين محمود عبدربه الزغبي",
+      "employeeNumber": "92768",
+      "jobTitle": "Helper",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-13",
+      "sourcePatternCode": "MHD17",
+      "payRate": "400",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 400,
+        "D": 50,
+        "BB": 0,
+        "BC": 50,
+        "BK": 30,
+        "BL": 100,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C35",
+        "D": "D35",
+        "BB": "BB35",
+        "BC": "BC35",
+        "BK": "BK35",
+        "BL": "BL35",
+        "BM": "BM35"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 30,
+        "registeredWage": 400,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N08",
+      "contractKey": "N08-P",
+      "personName": "تامر وليد سليمان الشقارين",
+      "employeeNumber": "274575",
+      "jobTitle": "Helper",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-4",
+      "sourcePatternCode": "MHD7",
+      "payRate": "400",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 400,
+        "D": 50,
+        "BB": 0,
+        "BC": 0,
+        "BK": 30,
+        "BL": 0,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C36",
+        "D": "D36",
+        "BB": "BB36",
+        "BC": "BC36",
+        "BK": "BK36",
+        "BL": "BL36",
+        "BM": "BM36"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 30,
+        "registeredWage": 400,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N09",
+      "contractKey": "N09-P",
+      "personName": "ثائر امين احمد الدغيمات",
+      "employeeNumber": "213712",
+      "jobTitle": "Helper",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-16",
+      "sourcePatternCode": "MHD10",
+      "payRate": "400",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 400,
+        "D": 50,
+        "BB": 0,
+        "BC": 0,
+        "BK": 30,
+        "BL": 100,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C37",
+        "D": "D37",
+        "BB": "BB37",
+        "BC": "BC37",
+        "BK": "BK37",
+        "BL": "BL37",
+        "BM": "BM37"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 30,
+        "registeredWage": 400,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N10",
+      "contractKey": "N10-P",
+      "personName": "حابس ملهى حسين الجويعد",
+      "employeeNumber": "92831",
+      "jobTitle": "Technician",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-3",
+      "sourcePatternCode": "MHD4",
+      "payRate": "600",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 600,
+        "D": 50,
+        "BB": 0,
+        "BC": 50,
+        "BK": 45,
+        "BL": 50,
+        "BM": 100
+      },
+      "moneyCells": {
+        "C": "C38",
+        "D": "D38",
+        "BB": "BB38",
+        "BC": "BC38",
+        "BK": "BK38",
+        "BL": "BL38",
+        "BM": "BM38"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 45,
+        "registeredWage": 600,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N11",
+      "contractKey": "N11-P",
+      "personName": "حسام ابراهيم حمد الزغبي",
+      "employeeNumber": "82308",
+      "jobTitle": "Supervisor",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-8",
+      "sourcePatternCode": "MHD2",
+      "payRate": "1000",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 1000,
+        "D": 200,
+        "BB": 0,
+        "BC": 100,
+        "BK": 45,
+        "BL": 150,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C39",
+        "D": "D39",
+        "BB": "BB39",
+        "BC": "BC39",
+        "BK": "BK39",
+        "BL": "BL39",
+        "BM": "BM39"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 45,
+        "registeredWage": 600,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N12",
+      "contractKey": "N12-P",
+      "personName": "حسام عصمت محمد الحمراني",
+      "employeeNumber": "234043",
+      "jobTitle": "فني صيانة",
+      "jobTitleSource": "CONVENTION MAINT-MISSING-MP-TITLE: فني صيانة",
+      "attendanceType": "شهري",
+      "patternCode": "R-11",
+      "sourcePatternCode": "MHD13",
+      "payRate": "400",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-05-01",
+      "hireDateReason": null,
+      "money": {
+        "C": 400,
+        "D": 50,
+        "BB": 0,
+        "BC": 0,
+        "BK": 0,
+        "BL": 0,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C40",
+        "D": "D40",
+        "BB": "BB40",
+        "BC": "BC40",
+        "BK": "BK40",
+        "BL": "BL40",
+        "BM": "BM40"
+      },
+      "ss": {
+        "enrolled": false,
+        "contributionAmount": 0,
+        "registeredWage": 0,
+        "enrolledFrom": null
+      }
+    },
+    {
+      "alias": "N13",
+      "contractKey": "N13-P",
+      "personName": "خالد علي عوض الله عيد",
+      "employeeNumber": "82374",
+      "jobTitle": "Scaff.",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-3",
+      "sourcePatternCode": "MHD4",
+      "payRate": "600",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 600,
+        "D": 100,
+        "BB": 0,
+        "BC": 0,
+        "BK": 45,
+        "BL": 150,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C41",
+        "D": "D41",
+        "BB": "BB41",
+        "BC": "BC41",
+        "BK": "BK41",
+        "BL": "BL41",
+        "BM": "BM41"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 45,
+        "registeredWage": 600,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N14",
+      "contractKey": "N14-P",
+      "personName": "خضر خليل خضر خيرالله",
+      "employeeNumber": "82229",
+      "jobTitle": "Supervisor",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-12",
+      "sourcePatternCode": "MHD3",
+      "payRate": "800",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 800,
+        "D": 400,
+        "BB": 0,
+        "BC": 100,
+        "BK": 60,
+        "BL": 100,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C42",
+        "D": "D42",
+        "BB": "BB42",
+        "BC": "BC42",
+        "BK": "BK42",
+        "BL": "BL42",
+        "BM": "BM42"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 60,
+        "registeredWage": 800,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N15",
+      "contractKey": "N15-P",
+      "personName": "سردام راغافان سيندو راغافان",
+      "employeeNumber": "223900",
+      "jobTitle": "Technician",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-3",
+      "sourcePatternCode": "MHD4",
+      "payRate": "710",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 710,
+        "D": 0,
+        "BB": 0,
+        "BC": 0,
+        "BK": 53.25,
+        "BL": 0,
+        "BM": 150
+      },
+      "moneyCells": {
+        "C": "C43",
+        "D": "D43",
+        "BB": "BB43",
+        "BC": "BC43",
+        "BK": "BK43",
+        "BL": "BL43",
+        "BM": "BM43"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 53.25,
+        "registeredWage": 710,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N16",
+      "contractKey": "N16-P",
+      "personName": "سليم محمد يوسف ذياب",
+      "employeeNumber": "92795",
+      "jobTitle": "Technician",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-16",
+      "sourcePatternCode": "MHD10",
+      "payRate": "600",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 600,
+        "D": 50,
+        "BB": 100,
+        "BC": 0,
+        "BK": 45,
+        "BL": 200,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C44",
+        "D": "D44",
+        "BB": "CONVENTION ORCHESTRATOR RULING: N16 personal 100; reference currently places 100 on N15",
+        "BC": "BC44",
+        "BK": "BK44",
+        "BL": "BL44",
+        "BM": "BM44"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 45,
+        "registeredWage": 600,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N17",
+      "contractKey": "N17-P",
+      "personName": "سيف عبدالله ماجد الضلاعين",
+      "employeeNumber": "223782",
+      "jobTitle": "Helper",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-9",
+      "sourcePatternCode": "MHD11",
+      "payRate": "400",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 400,
+        "D": 50,
+        "BB": 0,
+        "BC": 0,
+        "BK": 30,
+        "BL": 100,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C45",
+        "D": "D45",
+        "BB": "BB45",
+        "BC": "BC45",
+        "BK": "BK45",
+        "BL": "BL45",
+        "BM": "BM45"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 30,
+        "registeredWage": 400,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N18",
+      "contractKey": "N18-P",
+      "personName": "شادي عواد عايد النبع",
+      "employeeNumber": "92833",
+      "jobTitle": "Welder",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-3",
+      "sourcePatternCode": "MHD4",
+      "payRate": "600",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 600,
+        "D": 50,
+        "BB": 0,
+        "BC": 50,
+        "BK": 45,
+        "BL": 0,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C46",
+        "D": "D46",
+        "BB": "BB46",
+        "BC": "BC46",
+        "BK": "BK46",
+        "BL": "BL46",
+        "BM": "BM46"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 45,
+        "registeredWage": 600,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N19",
+      "contractKey": "N19-P",
+      "personName": "صبري باز حسيب السيد",
+      "employeeNumber": "264567",
+      "jobTitle": "Technician",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-10",
+      "sourcePatternCode": "MHD5",
+      "payRate": "600",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 600,
+        "D": 50,
+        "BB": 0,
+        "BC": 0,
+        "BK": 45,
+        "BL": 50,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C47",
+        "D": "D47",
+        "BB": "BB47",
+        "BC": "BC47",
+        "BK": "BK47",
+        "BL": "BL47",
+        "BM": "BM47"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 45,
+        "registeredWage": 600,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N20",
+      "contractKey": "N20-P",
+      "personName": "طارق عيسى رزق ابوعليا",
+      "employeeNumber": "123053",
+      "jobTitle": "Helper",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-12",
+      "sourcePatternCode": "MHD3",
+      "payRate": "400",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 400,
+        "D": 50,
+        "BB": 0,
+        "BC": 50,
+        "BK": 30,
+        "BL": 100,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C48",
+        "D": "D48",
+        "BB": "BB48",
+        "BC": "BC48",
+        "BK": "BK48",
+        "BL": "BL48",
+        "BM": "BM48"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 30,
+        "registeredWage": 400,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N21",
+      "contractKey": "N21-P",
+      "personName": "طايل عواد سالم الدليمان الهقيش",
+      "employeeNumber": "82306",
+      "jobTitle": "Helper",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-3",
+      "sourcePatternCode": "MHD4",
+      "payRate": "400",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 400,
+        "D": 100,
+        "BB": 0,
+        "BC": 50,
+        "BK": 30,
+        "BL": 50,
+        "BM": 100
+      },
+      "moneyCells": {
+        "C": "C49",
+        "D": "D49",
+        "BB": "BB49",
+        "BC": "BC49",
+        "BK": "BK49",
+        "BL": "BL49",
+        "BM": "BM49"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 30,
+        "registeredWage": 400,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N22",
+      "contractKey": "N22-P",
+      "personName": "عاطف حسن محمد طه",
+      "employeeNumber": "284948",
+      "jobTitle": "Technician",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-6",
+      "sourcePatternCode": "MHD1",
+      "payRate": "710",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 710,
+        "D": 0,
+        "BB": 0,
+        "BC": 0,
+        "BK": 53.25,
+        "BL": 150,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C50",
+        "D": "D50",
+        "BB": "BB50",
+        "BC": "BC50",
+        "BK": "BK50",
+        "BL": "BL50",
+        "BM": "BM50"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 53.25,
+        "registeredWage": 710,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N23",
+      "contractKey": "N23-P",
+      "personName": "عبدالله محمود حسن ابو عليا",
+      "employeeNumber": "82337",
+      "jobTitle": "Technician",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-6",
+      "sourcePatternCode": "MHD1",
+      "payRate": "600",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 600,
+        "D": 100,
+        "BB": 0,
+        "BC": 0,
+        "BK": 45,
+        "BL": 150,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C51",
+        "D": "D51",
+        "BB": "BB51",
+        "BC": "BC51",
+        "BK": "BK51",
+        "BL": "BL51",
+        "BM": "BM51"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 45,
+        "registeredWage": 600,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N24",
+      "contractKey": "N24-P",
+      "personName": "عبدالهادي حسين فايز زايد",
+      "employeeNumber": "112895",
+      "jobTitle": "Helper",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-16",
+      "sourcePatternCode": "MHD10",
+      "payRate": "400",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 400,
+        "D": 50,
+        "BB": 0,
+        "BC": 0,
+        "BK": 30,
+        "BL": 50,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C52",
+        "D": "D52",
+        "BB": "BB52",
+        "BC": "BC52",
+        "BK": "BK52",
+        "BL": "BL52",
+        "BM": "BM52"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 30,
+        "registeredWage": 400,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N25",
+      "contractKey": "N25-P",
+      "personName": "عدي موسى زعل هويمل",
+      "employeeNumber": "143412",
+      "jobTitle": "Helper",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-2",
+      "sourcePatternCode": "MHD14",
+      "payRate": "400",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 400,
+        "D": 50,
+        "BB": 0,
+        "BC": 50,
+        "BK": 30,
+        "BL": 100,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C53",
+        "D": "D53",
+        "BB": "BB53",
+        "BC": "BC53",
+        "BK": "BK53",
+        "BL": "BL53",
+        "BM": "BM53"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 30,
+        "registeredWage": 400,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N26",
+      "contractKey": "N26-P",
+      "personName": "عزالدين نائل صبحي المريدي",
+      "employeeNumber": "123237",
+      "jobTitle": "Technician",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-4",
+      "sourcePatternCode": "MHD7",
+      "payRate": "700",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 700,
+        "D": 100,
+        "BB": 0,
+        "BC": 0,
+        "BK": 52.5,
+        "BL": 150,
+        "BM": 100
+      },
+      "moneyCells": {
+        "C": "C54",
+        "D": "D54",
+        "BB": "BB54",
+        "BC": "BC54",
+        "BK": "BK54",
+        "BL": "BL54",
+        "BM": "BM54"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 52.5,
+        "registeredWage": 700,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N27",
+      "contractKey": "N27-P",
+      "personName": "علاء حسن الخلف",
+      "employeeNumber": "223776",
+      "jobTitle": "Technician",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-15",
+      "sourcePatternCode": "MHD15",
+      "payRate": "600",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 600,
+        "D": 50,
+        "BB": 0,
+        "BC": 0,
+        "BK": 45,
+        "BL": 100,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C55",
+        "D": "D55",
+        "BB": "BB55",
+        "BC": "BC55",
+        "BK": "BK55",
+        "BL": "BL55",
+        "BM": "BM55"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 45,
+        "registeredWage": 600,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N28",
+      "contractKey": "N28-P",
+      "personName": "عمر عطاالله عبدالصمد جعارات",
+      "employeeNumber": "274579",
+      "jobTitle": "Welder",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-14",
+      "sourcePatternCode": "MHD9",
+      "payRate": "600",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 600,
+        "D": 50,
+        "BB": 0,
+        "BC": 0,
+        "BK": 45,
+        "BL": 150,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C56",
+        "D": "D56",
+        "BB": "BB56",
+        "BC": "BC56",
+        "BK": "BK56",
+        "BL": "BL56",
+        "BM": "BM56"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 45,
+        "registeredWage": 600,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N29",
+      "contractKey": "N29-P",
+      "personName": "عمر محمد محمد علي السكري",
+      "employeeNumber": "41968",
+      "jobTitle": "Supervisor",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-6",
+      "sourcePatternCode": "MHD1",
+      "payRate": "1280",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 1280,
+        "D": 0,
+        "BB": 0,
+        "BC": 100,
+        "BK": 22.5,
+        "BL": 80,
+        "BM": 250
+      },
+      "moneyCells": {
+        "C": "C57",
+        "D": "D57",
+        "BB": "BB57",
+        "BC": "BC57",
+        "BK": "BK57",
+        "BL": "BL57",
+        "BM": "BM57"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 22.5,
+        "registeredWage": 300,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N30",
+      "contractKey": "N30-P",
+      "personName": "عمر مسلم حربي الهويمل",
+      "employeeNumber": "149",
+      "jobTitle": "Welder",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-7",
+      "sourcePatternCode": "MHD18",
+      "payRate": "600",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 600,
+        "D": 100,
+        "BB": 0,
+        "BC": 0,
+        "BK": 45,
+        "BL": 100,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C58",
+        "D": "D58",
+        "BB": "BB58",
+        "BC": "BC58",
+        "BK": "BK58",
+        "BL": "BL58",
+        "BM": "BM58"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 45,
+        "registeredWage": 600,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N31",
+      "contractKey": "N31-P",
+      "personName": "عوني ماجد عبدالرحمن نعوم",
+      "employeeNumber": "223961",
+      "jobTitle": "فني صيانة",
+      "jobTitleSource": "CONVENTION MAINT-MISSING-MP-TITLE: فني صيانة",
+      "attendanceType": "شهري",
+      "patternCode": "R-1",
+      "sourcePatternCode": "MHD19",
+      "payRate": "2000",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 2000,
+        "D": 300,
+        "BB": 0,
+        "BC": 0,
+        "BK": 300,
+        "BL": 0,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C59",
+        "D": "D59",
+        "BB": "BB59",
+        "BC": "BC59",
+        "BK": "BK59",
+        "BL": "BL59",
+        "BM": "BM59"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 300,
+        "registeredWage": 4000,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N32",
+      "contractKey": "N32-P",
+      "personName": "كايد محمد عبدالله ابو ارقيبه",
+      "employeeNumber": "123249",
+      "jobTitle": "Helper",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-5",
+      "sourcePatternCode": "MHD6",
+      "payRate": "400",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 400,
+        "D": 50,
+        "BB": 0,
+        "BC": 50,
+        "BK": 30,
+        "BL": 300,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C60",
+        "D": "D60",
+        "BB": "BB60",
+        "BC": "BC60",
+        "BK": "BK60",
+        "BL": "BL60",
+        "BM": "BM60"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 30,
+        "registeredWage": 400,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N33",
+      "contractKey": "N33-P",
+      "personName": "ماجد محمد احمد ابوزيد",
+      "employeeNumber": "234163",
+      "jobTitle": "Helper",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-7",
+      "sourcePatternCode": "MHD18",
+      "payRate": "400",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 400,
+        "D": 50,
+        "BB": 0,
+        "BC": 0,
+        "BK": 30,
+        "BL": 80,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C61",
+        "D": "D61",
+        "BB": "BB61",
+        "BC": "BC61",
+        "BK": "BK61",
+        "BL": "BL61",
+        "BM": "BM61"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 30,
+        "registeredWage": 400,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N34",
+      "contractKey": "N34-P",
+      "personName": "محمد حمدي الشبرواي موسى",
+      "employeeNumber": "264566",
+      "jobTitle": "Technician",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-10",
+      "sourcePatternCode": "MHD5",
+      "payRate": "600",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 600,
+        "D": 50,
+        "BB": 0,
+        "BC": 0,
+        "BK": 45,
+        "BL": 50,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C62",
+        "D": "D62",
+        "BB": "BB62",
+        "BC": "BC62",
+        "BK": "BK62",
+        "BL": "BL62",
+        "BM": "BM62"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 45,
+        "registeredWage": 600,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N35",
+      "contractKey": "N35-P",
+      "personName": "محمد صالح شتيوي العايد",
+      "employeeNumber": "234055",
+      "jobTitle": "Welder",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-16",
+      "sourcePatternCode": "MHD10",
+      "payRate": "600",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 600,
+        "D": 50,
+        "BB": 0,
+        "BC": 0,
+        "BK": 45,
+        "BL": 300,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C63",
+        "D": "D63",
+        "BB": "BB63",
+        "BC": "BC63",
+        "BK": "BK63",
+        "BL": "BL63",
+        "BM": "BM63"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 45,
+        "registeredWage": 600,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N36",
+      "contractKey": "N36-P",
+      "personName": "محمد مصطفى منصور عبدالمتجلي",
+      "employeeNumber": "193634",
+      "jobTitle": "Technician",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-3",
+      "sourcePatternCode": "MHD4",
+      "payRate": "640",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 640,
+        "D": 0,
+        "BB": 0,
+        "BC": 0,
+        "BK": 48,
+        "BL": 150,
+        "BM": 200
+      },
+      "moneyCells": {
+        "C": "C64",
+        "D": "D64",
+        "BB": "BB64",
+        "BC": "BC64",
+        "BK": "BK64",
+        "BL": "BL64",
+        "BM": "BM64"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 48,
+        "registeredWage": 640,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N37",
+      "contractKey": "N37-P",
+      "personName": "محمود اسحاق فرهود عيد",
+      "employeeNumber": "41980",
+      "jobTitle": "Scaff.",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-6",
+      "sourcePatternCode": "MHD1",
+      "payRate": "650",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 650,
+        "D": 200,
+        "BB": 0,
+        "BC": 0,
+        "BK": 48.75,
+        "BL": 0,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C65",
+        "D": "D65",
+        "BB": "BB65",
+        "BC": "BC65",
+        "BK": "BK65",
+        "BL": "BL65",
+        "BM": "BM65"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 48.75,
+        "registeredWage": 650,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N38",
+      "contractKey": "N38-P",
+      "personName": "معتز عبدالله محمد جعفر",
+      "employeeNumber": "274576",
+      "jobTitle": "Helper",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-9",
+      "sourcePatternCode": "MHD11",
+      "payRate": "400",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 400,
+        "D": 50,
+        "BB": 0,
+        "BC": 0,
+        "BK": 30,
+        "BL": 70,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C66",
+        "D": "D66",
+        "BB": "BB66",
+        "BC": "BC66",
+        "BK": "BK66",
+        "BL": "BL66",
+        "BM": "BM66"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 30,
+        "registeredWage": 400,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N39",
+      "contractKey": "N39-P",
+      "personName": "منيب سليمان عيد القاضي",
+      "employeeNumber": "112932",
+      "jobTitle": "Store In charge",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-3",
+      "sourcePatternCode": "MHD4",
+      "payRate": "400",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 400,
+        "D": 100,
+        "BB": 0,
+        "BC": 0,
+        "BK": 0,
+        "BL": 100,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C67",
+        "D": "D67",
+        "BB": "BB67",
+        "BC": "BC67",
+        "BK": "BK67",
+        "BL": "BL67",
+        "BM": "BM67"
+      },
+      "ss": {
+        "enrolled": false,
+        "contributionAmount": 0,
+        "registeredWage": 0,
+        "enrolledFrom": null
+      }
+    },
+    {
+      "alias": "N40",
+      "contractKey": "N40-P",
+      "personName": "مؤيد لافي احمد ابوعبيد",
+      "employeeNumber": "123073",
+      "jobTitle": "Helper",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-14",
+      "sourcePatternCode": "MHD9",
+      "payRate": "400",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 400,
+        "D": 50,
+        "BB": 0,
+        "BC": 0,
+        "BK": 30,
+        "BL": 50,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C68",
+        "D": "D68",
+        "BB": "BB68",
+        "BC": "BC68",
+        "BK": "BK68",
+        "BL": "BL68",
+        "BM": "BM68"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 30,
+        "registeredWage": 400,
+        "enrolledFrom": "2026-05-01"
+      }
+    },
+    {
+      "alias": "N41",
+      "contractKey": "N41-P",
+      "personName": "نضال اسماعيل سليمان المرافي",
+      "employeeNumber": "285163",
+      "jobTitle": "فني صيانة",
+      "jobTitleSource": "CONVENTION MAINT-MISSING-MP-TITLE: فني صيانة",
+      "attendanceType": "شهري",
+      "patternCode": "R-3",
+      "sourcePatternCode": "M",
+      "payRate": "400",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-05-01",
+      "hireDateReason": null,
+      "money": {
+        "C": 400,
+        "D": 50,
+        "BB": 0,
+        "BC": 0,
+        "BK": 0,
+        "BL": 0,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C69",
+        "D": "D69",
+        "BB": "BB69",
+        "BC": "BC69",
+        "BK": "BK69",
+        "BL": "BL69",
+        "BM": "BM69"
+      },
+      "ss": {
+        "enrolled": false,
+        "contributionAmount": 0,
+        "registeredWage": 0,
+        "enrolledFrom": null
+      }
+    },
+    {
+      "alias": "N42",
+      "contractKey": "N42-P",
+      "personName": "هشام محمود محمد اسماعيل",
+      "employeeNumber": "92662",
+      "jobTitle": "Welder",
+      "jobTitleSource": "MP (2) raw title, trimmed",
+      "attendanceType": "شهري",
+      "patternCode": "R-18",
+      "sourcePatternCode": "MHD16",
+      "payRate": "600",
+      "payRateKind": "monthly",
+      "contractStart": "2026-05-01",
+      "contractEnd": null,
+      "hireDate": "2026-01-01",
+      "hireDateReason": "QA placeholder — hire date is a client input (Maint May 2026 coverage)",
+      "money": {
+        "C": 600,
+        "D": 50,
+        "BB": 0,
+        "BC": 0,
+        "BK": 45,
+        "BL": 150,
+        "BM": 0
+      },
+      "moneyCells": {
+        "C": "C70",
+        "D": "D70",
+        "BB": "BB70",
+        "BC": "BC70",
+        "BK": "BK70",
+        "BL": "BL70",
+        "BM": "BM70"
+      },
+      "ss": {
+        "enrolled": true,
+        "contributionAmount": 45,
+        "registeredWage": 600,
+        "enrolledFrom": "2026-05-01"
+      }
+    }
+  ],
+  "allowances": [
+    {
+      "alias": "N01",
+      "scope": "general",
+      "amount": 100,
+      "sourceCell": "D28",
+      "prorated": true
+    },
+    {
+      "alias": "N02",
+      "scope": "general",
+      "amount": 50,
+      "sourceCell": "D29",
+      "prorated": true
+    },
+    {
+      "alias": "N02",
+      "scope": "purpose",
+      "amount": 50,
+      "sourceCell": "BC29",
+      "prorated": true,
+      "requestedKind": "bonus"
+    },
+    {
+      "alias": "N03",
+      "scope": "general",
+      "amount": 50,
+      "sourceCell": "D30",
+      "prorated": true
+    },
+    {
+      "alias": "N04",
+      "scope": "general",
+      "amount": 50,
+      "sourceCell": "D31",
+      "prorated": true
+    },
+    {
+      "alias": "N04",
+      "scope": "purpose",
+      "amount": 50,
+      "sourceCell": "BC31",
+      "prorated": true,
+      "requestedKind": "bonus"
+    },
+    {
+      "alias": "N05",
+      "scope": "general",
+      "amount": 200,
+      "sourceCell": "D33",
+      "prorated": true
+    },
+    {
+      "alias": "N06",
+      "scope": "general",
+      "amount": 50,
+      "sourceCell": "D34",
+      "prorated": true
+    },
+    {
+      "alias": "N06",
+      "scope": "purpose",
+      "amount": 50,
+      "sourceCell": "BC34",
+      "prorated": true,
+      "requestedKind": "bonus"
+    },
+    {
+      "alias": "N07",
+      "scope": "general",
+      "amount": 50,
+      "sourceCell": "D35",
+      "prorated": true
+    },
+    {
+      "alias": "N07",
+      "scope": "purpose",
+      "amount": 50,
+      "sourceCell": "BC35",
+      "prorated": true,
+      "requestedKind": "bonus"
+    },
+    {
+      "alias": "N08",
+      "scope": "general",
+      "amount": 50,
+      "sourceCell": "D36",
+      "prorated": true
+    },
+    {
+      "alias": "N09",
+      "scope": "general",
+      "amount": 50,
+      "sourceCell": "D37",
+      "prorated": true
+    },
+    {
+      "alias": "N10",
+      "scope": "general",
+      "amount": 50,
+      "sourceCell": "D38",
+      "prorated": true
+    },
+    {
+      "alias": "N10",
+      "scope": "purpose",
+      "amount": 50,
+      "sourceCell": "BC38",
+      "prorated": true,
+      "requestedKind": "bonus"
+    },
+    {
+      "alias": "N11",
+      "scope": "general",
+      "amount": 200,
+      "sourceCell": "D39",
+      "prorated": true
+    },
+    {
+      "alias": "N11",
+      "scope": "purpose",
+      "amount": 100,
+      "sourceCell": "BC39",
+      "prorated": true,
+      "requestedKind": "bonus"
+    },
+    {
+      "alias": "N12",
+      "scope": "general",
+      "amount": 50,
+      "sourceCell": "D40",
+      "prorated": true
+    },
+    {
+      "alias": "N13",
+      "scope": "general",
+      "amount": 100,
+      "sourceCell": "D41",
+      "prorated": true
+    },
+    {
+      "alias": "N14",
+      "scope": "general",
+      "amount": 400,
+      "sourceCell": "D42",
+      "prorated": true
+    },
+    {
+      "alias": "N14",
+      "scope": "purpose",
+      "amount": 100,
+      "sourceCell": "BC42",
+      "prorated": true,
+      "requestedKind": "bonus"
+    },
+    {
+      "alias": "N15",
+      "scope": "general",
+      "amount": 0,
+      "sourceCell": "D43",
+      "prorated": true
+    },
+    {
+      "alias": "N16",
+      "scope": "general",
+      "amount": 50,
+      "sourceCell": "D44",
+      "prorated": true
+    },
+    {
+      "alias": "N16",
+      "scope": "personal",
+      "amount": 100,
+      "sourceCell": "CONVENTION ORCHESTRATOR RULING: N16 personal 100; reference currently places 100 on N15",
+      "prorated": false
+    },
+    {
+      "alias": "N17",
+      "scope": "general",
+      "amount": 50,
+      "sourceCell": "D45",
+      "prorated": true
+    },
+    {
+      "alias": "N18",
+      "scope": "general",
+      "amount": 50,
+      "sourceCell": "D46",
+      "prorated": true
+    },
+    {
+      "alias": "N18",
+      "scope": "purpose",
+      "amount": 50,
+      "sourceCell": "BC46",
+      "prorated": true,
+      "requestedKind": "bonus"
+    },
+    {
+      "alias": "N19",
+      "scope": "general",
+      "amount": 50,
+      "sourceCell": "D47",
+      "prorated": true
+    },
+    {
+      "alias": "N20",
+      "scope": "general",
+      "amount": 50,
+      "sourceCell": "D48",
+      "prorated": true
+    },
+    {
+      "alias": "N20",
+      "scope": "purpose",
+      "amount": 50,
+      "sourceCell": "BC48",
+      "prorated": true,
+      "requestedKind": "bonus"
+    },
+    {
+      "alias": "N21",
+      "scope": "general",
+      "amount": 100,
+      "sourceCell": "D49",
+      "prorated": true
+    },
+    {
+      "alias": "N21",
+      "scope": "purpose",
+      "amount": 50,
+      "sourceCell": "BC49",
+      "prorated": true,
+      "requestedKind": "bonus"
+    },
+    {
+      "alias": "N22",
+      "scope": "general",
+      "amount": 0,
+      "sourceCell": "D50",
+      "prorated": true
+    },
+    {
+      "alias": "N23",
+      "scope": "general",
+      "amount": 100,
+      "sourceCell": "D51",
+      "prorated": true
+    },
+    {
+      "alias": "N24",
+      "scope": "general",
+      "amount": 50,
+      "sourceCell": "D52",
+      "prorated": true
+    },
+    {
+      "alias": "N25",
+      "scope": "general",
+      "amount": 50,
+      "sourceCell": "D53",
+      "prorated": true
+    },
+    {
+      "alias": "N25",
+      "scope": "purpose",
+      "amount": 50,
+      "sourceCell": "BC53",
+      "prorated": true,
+      "requestedKind": "bonus"
+    },
+    {
+      "alias": "N26",
+      "scope": "general",
+      "amount": 100,
+      "sourceCell": "D54",
+      "prorated": true
+    },
+    {
+      "alias": "N27",
+      "scope": "general",
+      "amount": 50,
+      "sourceCell": "D55",
+      "prorated": true
+    },
+    {
+      "alias": "N28",
+      "scope": "general",
+      "amount": 50,
+      "sourceCell": "D56",
+      "prorated": true
+    },
+    {
+      "alias": "N29",
+      "scope": "general",
+      "amount": 0,
+      "sourceCell": "D57",
+      "prorated": true
+    },
+    {
+      "alias": "N29",
+      "scope": "purpose",
+      "amount": 100,
+      "sourceCell": "BC57",
+      "prorated": true,
+      "requestedKind": "bonus"
+    },
+    {
+      "alias": "N30",
+      "scope": "general",
+      "amount": 100,
+      "sourceCell": "D58",
+      "prorated": true
+    },
+    {
+      "alias": "N31",
+      "scope": "general",
+      "amount": 300,
+      "sourceCell": "D59",
+      "prorated": true
+    },
+    {
+      "alias": "N32",
+      "scope": "general",
+      "amount": 50,
+      "sourceCell": "D60",
+      "prorated": true
+    },
+    {
+      "alias": "N32",
+      "scope": "purpose",
+      "amount": 50,
+      "sourceCell": "BC60",
+      "prorated": true,
+      "requestedKind": "bonus"
+    },
+    {
+      "alias": "N33",
+      "scope": "general",
+      "amount": 50,
+      "sourceCell": "D61",
+      "prorated": true
+    },
+    {
+      "alias": "N34",
+      "scope": "general",
+      "amount": 50,
+      "sourceCell": "D62",
+      "prorated": true
+    },
+    {
+      "alias": "N35",
+      "scope": "general",
+      "amount": 50,
+      "sourceCell": "D63",
+      "prorated": true
+    },
+    {
+      "alias": "N36",
+      "scope": "general",
+      "amount": 0,
+      "sourceCell": "D64",
+      "prorated": true
+    },
+    {
+      "alias": "N37",
+      "scope": "general",
+      "amount": 200,
+      "sourceCell": "D65",
+      "prorated": true
+    },
+    {
+      "alias": "N38",
+      "scope": "general",
+      "amount": 50,
+      "sourceCell": "D66",
+      "prorated": true
+    },
+    {
+      "alias": "N39",
+      "scope": "general",
+      "amount": 100,
+      "sourceCell": "D67",
+      "prorated": true
+    },
+    {
+      "alias": "N40",
+      "scope": "general",
+      "amount": 50,
+      "sourceCell": "D68",
+      "prorated": true
+    },
+    {
+      "alias": "N41",
+      "scope": "general",
+      "amount": 50,
+      "sourceCell": "D69",
+      "prorated": true
+    },
+    {
+      "alias": "N42",
+      "scope": "general",
+      "amount": 50,
+      "sourceCell": "D70",
+      "prorated": true
+    }
+  ],
+  "leave": {
+    "requestRows": [
+      {
+        "alias": "N01",
+        "type": "sick",
+        "date": "2026-05-09",
+        "hours": "8",
+        "source": [
+          "Sick!C4"
+        ],
+        "status": "synthetic_date_convention",
+        "basis": "Sick sheet supplies aggregate hours only; selected scheduled date uses no more than the day's uncovered 8-hour capacity; whole-shift missing capacity is preferred.",
+        "whole_day_p5_expressible": true,
+        "p5_note": "whole 8-hour day"
+      },
+      {
+        "alias": "N01",
+        "type": "sick",
+        "date": "2026-05-10",
+        "hours": "8",
+        "source": [
+          "Sick!C4"
+        ],
+        "status": "synthetic_date_convention",
+        "basis": "Sick sheet supplies aggregate hours only; selected scheduled date uses no more than the day's uncovered 8-hour capacity; whole-shift missing capacity is preferred.",
+        "whole_day_p5_expressible": true,
+        "p5_note": "whole 8-hour day"
+      },
+      {
+        "alias": "N01",
+        "type": "sick",
+        "date": "2026-05-16",
+        "hours": "8",
+        "source": [
+          "Sick!C4"
+        ],
+        "status": "synthetic_date_convention",
+        "basis": "Sick sheet supplies aggregate hours only; selected scheduled date uses no more than the day's uncovered 8-hour capacity; whole-shift missing capacity is preferred.",
+        "whole_day_p5_expressible": true,
+        "p5_note": "whole 8-hour day"
+      },
+      {
+        "alias": "N01",
+        "type": "sick",
+        "date": "2026-05-17",
+        "hours": "8",
+        "source": [
+          "Sick!C4"
+        ],
+        "status": "synthetic_date_convention",
+        "basis": "Sick sheet supplies aggregate hours only; selected scheduled date uses no more than the day's uncovered 8-hour capacity; whole-shift missing capacity is preferred.",
+        "whole_day_p5_expressible": true,
+        "p5_note": "whole 8-hour day"
+      },
+      {
+        "alias": "N01",
+        "type": "sick",
+        "date": "2026-05-21",
+        "hours": "8",
+        "source": [
+          "Sick!C4"
+        ],
+        "status": "synthetic_date_convention",
+        "basis": "Sick sheet supplies aggregate hours only; selected scheduled date uses no more than the day's uncovered 8-hour capacity; whole-shift missing capacity is preferred.",
+        "whole_day_p5_expressible": true,
+        "p5_note": "whole 8-hour day"
+      },
+      {
+        "alias": "N01",
+        "type": "sick",
+        "date": "2026-05-23",
+        "hours": "8",
+        "source": [
+          "Sick!C4"
+        ],
+        "status": "synthetic_date_convention",
+        "basis": "Sick sheet supplies aggregate hours only; selected scheduled date uses no more than the day's uncovered 8-hour capacity; whole-shift missing capacity is preferred.",
+        "whole_day_p5_expressible": true,
+        "p5_note": "whole 8-hour day"
+      },
+      {
+        "alias": "N07",
+        "type": "sick",
+        "date": "2026-05-01",
+        "hours": "8",
+        "source": [
+          "Sick!C9"
+        ],
+        "status": "synthetic_date_convention",
+        "basis": "Sick sheet supplies aggregate hours only; selected scheduled date uses no more than the day's uncovered 8-hour capacity; whole-shift missing capacity is preferred.",
+        "whole_day_p5_expressible": true,
+        "p5_note": "whole 8-hour day"
+      },
+      {
+        "alias": "N07",
+        "type": "sick",
+        "date": "2026-05-02",
+        "hours": "0.5",
+        "source": [
+          "Sick!C9"
+        ],
+        "status": "synthetic_date_convention",
+        "basis": "Sick sheet supplies aggregate hours only; selected scheduled date uses no more than the day's uncovered 8-hour capacity; whole-shift missing capacity is preferred.",
+        "whole_day_p5_expressible": false,
+        "p5_note": "partial-hour entry; a whole-day P-5 request cannot express this amount"
+      },
+      {
+        "alias": "N07",
+        "type": "sick",
+        "date": "2026-05-07",
+        "hours": "1.5",
+        "source": [
+          "Sick!C9"
+        ],
+        "status": "synthetic_date_convention",
+        "basis": "Sick sheet supplies aggregate hours only; selected scheduled date uses no more than the day's uncovered 8-hour capacity; whole-shift missing capacity is preferred.",
+        "whole_day_p5_expressible": false,
+        "p5_note": "partial-hour entry; a whole-day P-5 request cannot express this amount"
+      },
+      {
+        "alias": "N07",
+        "type": "sick",
+        "date": "2026-05-10",
+        "hours": "8",
+        "source": [
+          "Sick!C9"
+        ],
+        "status": "synthetic_date_convention",
+        "basis": "Sick sheet supplies aggregate hours only; selected scheduled date uses no more than the day's uncovered 8-hour capacity; whole-shift missing capacity is preferred.",
+        "whole_day_p5_expressible": true,
+        "p5_note": "whole 8-hour day"
+      },
+      {
+        "alias": "N07",
+        "type": "sick",
+        "date": "2026-05-14",
+        "hours": "0.5",
+        "source": [
+          "Sick!C9"
+        ],
+        "status": "synthetic_date_convention",
+        "basis": "Sick sheet supplies aggregate hours only; selected scheduled date uses no more than the day's uncovered 8-hour capacity; whole-shift missing capacity is preferred.",
+        "whole_day_p5_expressible": false,
+        "p5_note": "partial-hour entry; a whole-day P-5 request cannot express this amount"
+      },
+      {
+        "alias": "N07",
+        "type": "sick",
+        "date": "2026-05-21",
+        "hours": "1",
+        "source": [
+          "Sick!C9"
+        ],
+        "status": "synthetic_date_convention",
+        "basis": "Sick sheet supplies aggregate hours only; selected scheduled date uses no more than the day's uncovered 8-hour capacity; whole-shift missing capacity is preferred.",
+        "whole_day_p5_expressible": false,
+        "p5_note": "partial-hour entry; a whole-day P-5 request cannot express this amount"
+      },
+      {
+        "alias": "N07",
+        "type": "sick",
+        "date": "2026-05-24",
+        "hours": "0.5",
+        "source": [
+          "Sick!C9"
+        ],
+        "status": "synthetic_date_convention",
+        "basis": "Sick sheet supplies aggregate hours only; selected scheduled date uses no more than the day's uncovered 8-hour capacity; whole-shift missing capacity is preferred.",
+        "whole_day_p5_expressible": false,
+        "p5_note": "partial-hour entry; a whole-day P-5 request cannot express this amount"
+      },
+      {
+        "alias": "N07",
+        "type": "sick",
+        "date": "2026-05-31",
+        "hours": "1.5",
+        "source": [
+          "Sick!C9"
+        ],
+        "status": "synthetic_date_convention",
+        "basis": "Sick sheet supplies aggregate hours only; selected scheduled date uses no more than the day's uncovered 8-hour capacity; whole-shift missing capacity is preferred.",
+        "whole_day_p5_expressible": false,
+        "p5_note": "partial-hour entry; a whole-day P-5 request cannot express this amount"
+      },
+      {
+        "alias": "N07",
+        "type": "sick",
+        "date": "2026-05-28",
+        "hours": "2.5",
+        "source": [
+          "Sick!C9"
+        ],
+        "status": "synthetic_date_convention_with_source_inconsistency",
+        "basis": "CONVENTION: ordinary non-PH shortfall capacity is exhausted; remaining undated Sick hours use a scheduled PH date without exceeding its uncovered hours. This date placement is not source evidence.",
+        "source_inconsistency": "aggregate Sick hours exceed ordinary scheduled shortfall capacity",
+        "whole_day_p5_expressible": false,
+        "p5_note": "partial-hour entry; a whole-day P-5 request cannot express this amount"
+      },
+      {
+        "alias": "N16",
+        "type": "sick",
+        "date": "2026-05-01",
+        "hours": "8",
+        "source": [
+          "Sick!C13"
+        ],
+        "status": "synthetic_date_convention",
+        "basis": "Sick sheet supplies aggregate hours only; selected scheduled date uses no more than the day's uncovered 8-hour capacity; whole-shift missing capacity is preferred.",
+        "whole_day_p5_expressible": true,
+        "p5_note": "whole 8-hour day"
+      },
+      {
+        "alias": "N16",
+        "type": "sick",
+        "date": "2026-05-08",
+        "hours": "8",
+        "source": [
+          "Sick!C13"
+        ],
+        "status": "synthetic_date_convention",
+        "basis": "Sick sheet supplies aggregate hours only; selected scheduled date uses no more than the day's uncovered 8-hour capacity; whole-shift missing capacity is preferred.",
+        "whole_day_p5_expressible": true,
+        "p5_note": "whole 8-hour day"
+      },
+      {
+        "alias": "N16",
+        "type": "sick",
+        "date": "2026-05-09",
+        "hours": "8",
+        "source": [
+          "Sick!C13"
+        ],
+        "status": "synthetic_date_convention",
+        "basis": "Sick sheet supplies aggregate hours only; selected scheduled date uses no more than the day's uncovered 8-hour capacity; whole-shift missing capacity is preferred.",
+        "whole_day_p5_expressible": true,
+        "p5_note": "whole 8-hour day"
+      },
+      {
+        "alias": "N16",
+        "type": "sick",
+        "date": "2026-05-10",
+        "hours": "8",
+        "source": [
+          "Sick!C13"
+        ],
+        "status": "synthetic_date_convention",
+        "basis": "Sick sheet supplies aggregate hours only; selected scheduled date uses no more than the day's uncovered 8-hour capacity; whole-shift missing capacity is preferred.",
+        "whole_day_p5_expressible": true,
+        "p5_note": "whole 8-hour day"
+      },
+      {
+        "alias": "N16",
+        "type": "sick",
+        "date": "2026-05-19",
+        "hours": "8",
+        "source": [
+          "Sick!C13"
+        ],
+        "status": "synthetic_date_convention",
+        "basis": "Sick sheet supplies aggregate hours only; selected scheduled date uses no more than the day's uncovered 8-hour capacity; whole-shift missing capacity is preferred.",
+        "whole_day_p5_expressible": true,
+        "p5_note": "whole 8-hour day"
+      },
+      {
+        "alias": "N16",
+        "type": "sick",
+        "date": "2026-05-31",
+        "hours": "8",
+        "source": [
+          "Sick!C13"
+        ],
+        "status": "synthetic_date_convention",
+        "basis": "Sick sheet supplies aggregate hours only; selected scheduled date uses no more than the day's uncovered 8-hour capacity; whole-shift missing capacity is preferred.",
+        "whole_day_p5_expressible": true,
+        "p5_note": "whole 8-hour day"
+      },
+      {
+        "alias": "N23",
+        "type": "sick",
+        "date": "2026-05-03",
+        "hours": "8",
+        "source": [
+          "Sick!C18"
+        ],
+        "status": "synthetic_date_convention",
+        "basis": "Sick sheet supplies aggregate hours only; selected scheduled date uses no more than the day's uncovered 8-hour capacity; whole-shift missing capacity is preferred.",
+        "whole_day_p5_expressible": true,
+        "p5_note": "whole 8-hour day"
+      },
+      {
+        "alias": "N23",
+        "type": "sick",
+        "date": "2026-05-10",
+        "hours": "8",
+        "source": [
+          "Sick!C18"
+        ],
+        "status": "synthetic_date_convention",
+        "basis": "Sick sheet supplies aggregate hours only; selected scheduled date uses no more than the day's uncovered 8-hour capacity; whole-shift missing capacity is preferred.",
+        "whole_day_p5_expressible": true,
+        "p5_note": "whole 8-hour day"
+      },
+      {
+        "alias": "N23",
+        "type": "sick",
+        "date": "2026-05-11",
+        "hours": "8",
+        "source": [
+          "Sick!C18"
+        ],
+        "status": "synthetic_date_convention",
+        "basis": "Sick sheet supplies aggregate hours only; selected scheduled date uses no more than the day's uncovered 8-hour capacity; whole-shift missing capacity is preferred.",
+        "whole_day_p5_expressible": true,
+        "p5_note": "whole 8-hour day"
+      }
+    ],
+    "n07WholeDayFallback": {
+      "alias": "N07",
+      "type": "sick",
+      "total_hours": "24",
+      "use_only_if": "P-5 refuses partial-hour sick requests; replace the dated partial entries, do not add these hours on top.",
+      "dates": [
+        {
+          "date": "2026-05-01",
+          "hours": "8",
+          "client_calendar_ph": false,
+          "national_labour_day_confirmation_pending": true,
+          "source_attendance_hours": "0",
+          "source": "SALARY!F35"
+        },
+        {
+          "date": "2026-05-10",
+          "hours": "8",
+          "client_calendar_ph": false,
+          "national_labour_day_confirmation_pending": false,
+          "source_attendance_hours": "0",
+          "source": "SALARY!O35"
+        },
+        {
+          "date": "2026-05-28",
+          "hours": "8",
+          "client_calendar_ph": true,
+          "national_labour_day_confirmation_pending": false,
+          "source_attendance_hours": "0",
+          "source": "SALARY!AG35"
+        }
+      ],
+      "preferred_non_ph_dates": [
+        "2026-05-01",
+        "2026-05-10"
+      ],
+      "ph_fallback_dates": [
+        "2026-05-28"
+      ],
+      "source": [
+        "Sick!C9"
+      ],
+      "note": "The three dates are zero-attendance scheduled days; the chosen dates minimize PH use while preserving 24 hours as three full days."
+    },
+    "source": "qa/coverage/2026-05/maint/punches/ot-and-acceptances.json"
+  },
+  "advanceTotals": {
+    "currentBL": 4050,
+    "oldBM": 900
+  },
+  "advancesCurrent": [
+    {
+      "alias": "N01",
+      "amount": 50,
+      "sourceCell": "BL28",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N02",
+      "amount": 50,
+      "sourceCell": "BL29",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N03",
+      "amount": 100,
+      "sourceCell": "BL30",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N04",
+      "amount": 50,
+      "sourceCell": "BL31",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N05",
+      "amount": 300,
+      "sourceCell": "BL33",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N06",
+      "amount": 70,
+      "sourceCell": "BL34",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N07",
+      "amount": 100,
+      "sourceCell": "BL35",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N09",
+      "amount": 100,
+      "sourceCell": "BL37",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N10",
+      "amount": 50,
+      "sourceCell": "BL38",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N11",
+      "amount": 150,
+      "sourceCell": "BL39",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N13",
+      "amount": 150,
+      "sourceCell": "BL41",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N14",
+      "amount": 100,
+      "sourceCell": "BL42",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N16",
+      "amount": 200,
+      "sourceCell": "BL44",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N17",
+      "amount": 100,
+      "sourceCell": "BL45",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N19",
+      "amount": 50,
+      "sourceCell": "BL47",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N20",
+      "amount": 100,
+      "sourceCell": "BL48",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N21",
+      "amount": 50,
+      "sourceCell": "BL49",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N22",
+      "amount": 150,
+      "sourceCell": "BL50",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N23",
+      "amount": 150,
+      "sourceCell": "BL51",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N24",
+      "amount": 50,
+      "sourceCell": "BL52",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N25",
+      "amount": 100,
+      "sourceCell": "BL53",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N26",
+      "amount": 150,
+      "sourceCell": "BL54",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N27",
+      "amount": 100,
+      "sourceCell": "BL55",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N28",
+      "amount": 150,
+      "sourceCell": "BL56",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N29",
+      "amount": 80,
+      "sourceCell": "BL57",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N30",
+      "amount": 100,
+      "sourceCell": "BL58",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N32",
+      "amount": 300,
+      "sourceCell": "BL60",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N33",
+      "amount": 80,
+      "sourceCell": "BL61",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N34",
+      "amount": 50,
+      "sourceCell": "BL62",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N35",
+      "amount": 300,
+      "sourceCell": "BL63",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N36",
+      "amount": 150,
+      "sourceCell": "BL64",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N38",
+      "amount": 70,
+      "sourceCell": "BL66",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N39",
+      "amount": 100,
+      "sourceCell": "BL67",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N40",
+      "amount": 50,
+      "sourceCell": "BL68",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N42",
+      "amount": 150,
+      "sourceCell": "BL70",
+      "period": "2026-05"
+    }
+  ],
+  "advancesCurrentZero": [
+    {
+      "alias": "N15",
+      "amount": 0,
+      "sourceCell": "BL43",
+      "reason": "SALARY BL is zero; attempt UI plan only if E-9 accepts zero."
+    }
+  ],
+  "advancesOld": [
+    {
+      "alias": "N10",
+      "amount": 100,
+      "sourceCell": "BM38",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N15",
+      "amount": 150,
+      "sourceCell": "BM43",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N21",
+      "amount": 100,
+      "sourceCell": "BM49",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N26",
+      "amount": 100,
+      "sourceCell": "BM54",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N29",
+      "amount": 250,
+      "sourceCell": "BM57",
+      "period": "2026-05"
+    },
+    {
+      "alias": "N36",
+      "amount": 200,
+      "sourceCell": "BM64",
+      "period": "2026-05"
+    }
+  ],
+  "controls": {
+    "people": 42,
+    "contracts": 42,
+    "monthlyContracts": 42,
+    "ssEnrolled": 39,
+    "allowanceRows": 56,
+    "positiveGeneralRows": 38,
+    "personalRows": 1,
+    "bonusRows": 13,
+    "bonusTotal": 800,
+    "currentAdvancesNonzero": 35,
+    "currentAdvancesZero": 1,
+    "oldAdvances": 6
+  }
+}

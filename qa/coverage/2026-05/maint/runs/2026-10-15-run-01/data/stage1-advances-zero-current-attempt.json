@@ -1,0 +1,10 @@
+{
+  "alias": "N15",
+  "sourceCell": "BL43",
+  "requestedAmount": "0.0000",
+  "outcome": "refused",
+  "planCountAfterAttempt": 0,
+  "refusalText": "تعذّر حفظ الخطة\nفشل التحقق من صحة الطلب",
+  "error": "The POST request returned HTTP 422.",
+  "expectedScope": "zero-current BL not represented unless E-9 accepts it"
+}

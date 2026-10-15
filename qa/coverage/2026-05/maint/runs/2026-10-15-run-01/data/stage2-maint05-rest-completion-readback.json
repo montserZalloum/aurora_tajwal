@@ -1,0 +1,67 @@
+{
+  "database": "tajwal_qa_maint05_202605_snap_computed_r2",
+  "payroll_run_id": "01M4ZD8TC1A5PYBNQEJZRPZ2VY",
+  "existing_gap": "G-55",
+  "people": [
+    {
+      "alias": "N12",
+      "database": "tajwal_qa_maint05_202605_snap_computed_r2",
+      "payroll_run_id": "01M4ZD8TC1A5PYBNQEJZRPZ2VY",
+      "accepted_rest_day_work": [
+        {
+          "date": "2026-05-12",
+          "actual_seconds": 32400,
+          "rest_day_seconds": 32400,
+          "classification_trace_id": "01M4ZBX05BVGTZDBZWNTKHGXYA"
+        }
+      ],
+      "expected_worked_days": 11,
+      "observed_worked_days_if_rest_work_counts": 12,
+      "pattern_days": 22,
+      "gap_hours": "32",
+      "expected_completion_ratio": "11/22",
+      "observed_completion_ratio_from_day_input": "12/22",
+      "expected_rest_hours": "16",
+      "persisted_rest_seconds": 62836,
+      "persisted_rest_hours": "17.45444444444444444444444444",
+      "expected_basic_jod": "165.3225806451612903225806451",
+      "actual_basic_jod": "167.66862170087976539589",
+      "basic_delta_jod": "2.3460410557184750733093549",
+      "basic_rule_id": "01M4Z67NYNEW5P62K8FDG8DM7A",
+      "basic_trace_id": "01M4ZD8V9K2HDSY2TH1M9GKT7G",
+      "rest_rule_id": "01M4Z67NYNEW5P62K8FDG8DM7A",
+      "rest_trace_id": "01M4ZD8V9K2HDSY2TH1M9GKT7G",
+      "evidence": "system/payslips.json + system/attendance.json + calc/expected.json"
+    },
+    {
+      "alias": "N18",
+      "database": "tajwal_qa_maint05_202605_snap_computed_r2",
+      "payroll_run_id": "01M4ZD8TC1A5PYBNQEJZRPZ2VY",
+      "accepted_rest_day_work": [
+        {
+          "date": "2026-05-08",
+          "actual_seconds": 39600,
+          "rest_day_seconds": 39600,
+          "classification_trace_id": "01M4ZBX1DHSEZM7VCRDRHAHR5M"
+        }
+      ],
+      "expected_worked_days": 19,
+      "observed_worked_days_if_rest_work_counts": 20,
+      "pattern_days": 21,
+      "gap_hours": "40",
+      "expected_completion_ratio": "19/21",
+      "observed_completion_ratio_from_day_input": "20/21",
+      "expected_rest_hours": "36.19047619047619047619047619",
+      "persisted_rest_seconds": 137142,
+      "persisted_rest_hours": "38.095",
+      "expected_basic_jod": "510.3398617511520737327188941",
+      "actual_basic_jod": "514.94815668202764976958",
+      "basic_delta_jod": "4.6082949308755760368611059",
+      "basic_rule_id": "01M4Z67NYNEW5P62K8FDG8DM7A",
+      "basic_trace_id": "01M4ZD8VCTY6YKC7JMVQ3AAV3W",
+      "rest_rule_id": "01M4Z67NYNEW5P62K8FDG8DM7A",
+      "rest_trace_id": "01M4ZD8VCTY6YKC7JMVQ3AAV3W",
+      "evidence": "system/payslips.json + system/attendance.json + calc/expected.json"
+    }
+  ]
+}

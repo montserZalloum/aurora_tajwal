@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3P870AGEN8D4TFEZ1FJF7", "personId" : "01M4Z3K9G5AB0QNH6R6MNA2GMK", "alias" : "كايد محمد عبدالله ابو ارقيبه", "jobTitle" : "Helper", "attendanceType" : "شهري", "payRate" : "400.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

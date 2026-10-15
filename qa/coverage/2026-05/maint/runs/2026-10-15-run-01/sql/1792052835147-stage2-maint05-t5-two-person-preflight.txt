@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_maint05_202605", "site" : "MHD صيانة — العطارات", "activeDeviceCount" : 1, "priorBatches" : 1, "deviceEvents" : 94, "activePairs" : 47}

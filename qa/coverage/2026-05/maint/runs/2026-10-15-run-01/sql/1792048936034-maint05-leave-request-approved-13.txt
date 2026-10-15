@@ -1,0 +1,1 @@
+{"id" : "01M4Z71BQYFWXW69ASM1RN82YW", "jobNumber" : "90022", "status" : "requested", "from" : "2026-05-10", "to" : "2026-05-10", "days" : "1.00", "countsTowardRest" : null, "tierApplied" : []}

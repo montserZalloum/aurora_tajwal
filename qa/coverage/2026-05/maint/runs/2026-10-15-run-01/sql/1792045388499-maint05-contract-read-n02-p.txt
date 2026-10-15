@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3N4KJP85RWN8CH6DXPQ7X", "personId" : "01M4Z3EZTRD0KBG12AASJKQFBY", "alias" : "احمد محمد حامد القوابعه", "jobTitle" : "Helper", "attendanceType" : "شهري", "payRate" : "400.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

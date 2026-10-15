@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3P2XQN37CYZ0V4C9QBW66", "personId" : "01M4Z3JQ6YGCER5NRP9W4CMTEY", "alias" : "عمر عطاالله عبدالصمد جعارات", "jobTitle" : "Welder", "attendanceType" : "شهري", "payRate" : "600.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

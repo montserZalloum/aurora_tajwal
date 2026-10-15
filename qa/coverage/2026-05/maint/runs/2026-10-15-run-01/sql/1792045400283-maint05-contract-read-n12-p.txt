@@ -1,0 +1,1 @@
+[{"id" : "01M4Z3NG4P842VDTS7955B1GEF", "personId" : "01M4Z3GDX5N87VB488N92HQT9C", "alias" : "حسام عصمت محمد الحمراني", "jobTitle" : "فني صيانة", "attendanceType" : "شهري", "payRate" : "400.0000", "payRateKind" : "monthly", "isPrimary" : true, "effectiveFrom" : "2026-05-01", "effectiveTo" : null, "workPackageId" : null, "deviceWorkCode" : null}]

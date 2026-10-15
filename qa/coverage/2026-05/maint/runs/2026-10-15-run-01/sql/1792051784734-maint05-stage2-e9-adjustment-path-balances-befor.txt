@@ -1,0 +1,1 @@
+[{"id" : "01M4Z5YFB8WKDMKK4K9MXAD567", "asOf" : "2026-10-15", "openingDays" : "0.00", "accrued" : "0.00", "taken" : "1.00", "adjusted" : "0.00", "available" : "-1.00", "anchor" : "2026-05-01", "source" : "request"}]

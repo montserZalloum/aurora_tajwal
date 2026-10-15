@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "action": "a11",
+  "result": "1/1",
+  "durationMs": 7429,
+  "command": "pnpm -C tools/e2e actions:smoke -- --only a11",
+  "database": "tajwal_qa_maint05_202605_snap_smoke_actions",
+  "sourceDatabase": "tajwal_qa_maint05_202605_snap_p0",
+  "apiPort": 3640,
+  "appPort": 4813,
+  "apiIdentityVerified": true,
+  "cleanup": "disposable clone dropped by exact name after smoke"
+}
