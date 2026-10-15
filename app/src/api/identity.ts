@@ -965,7 +965,7 @@ export function useEndContractAllowance(): UseMutationResult<
   )
 }
 
-/** Audited, reason-required correction for a contract allowance. */
+/** `POST /contracts/{id}/allowances/{allowanceId}/void` — audited, reason-required correction (PD-753). */
 export function useVoidContractAllowance(): UseMutationResult<
   ContractAllowanceReadRow,
   ApiError,
@@ -976,7 +976,7 @@ export function useVoidContractAllowance(): UseMutationResult<
     {
       mutationFn: ({ contractId, allowanceId, ...body }: ContractAllowanceVoidVars) =>
         api.post<ContractAllowanceReadRow>(
-          '/contracts/' + contractId + '/allowances/' + allowanceId + '/void',
+          `/contracts/${contractId}/allowances/${allowanceId}/void`,
           body,
         ),
       onSuccess: (_row, vars) => {
