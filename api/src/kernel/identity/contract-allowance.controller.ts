@@ -11,10 +11,12 @@ import {
   amendContractAllowanceSchema,
   createContractAllowanceSchema,
   endContractAllowanceSchema,
+  voidContractAllowanceSchema,
   type AmendContractAllowanceInput,
   type ContractAllowanceReadRow,
   type CreateContractAllowanceInput,
   type EndContractAllowanceInput,
+  type VoidContractAllowanceInput,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
@@ -23,20 +25,21 @@ import { zodBody } from '../../platform/http/validation.pipe.js'
 import { createContractService, type ContractAllowanceAmendResult } from './index.js'
 
 /**
- * E2E-R02-003 — the recurring allowance routes of E-3, beside the three contract verbs in
+ * E-3's recurring allowance routes, beside the three contract verbs in
  * `contract.controller.ts` and under the same `/contracts/{id}` resource.
  *
  * The AMOUNT of a contract's allowance lives on `contract_allowance` (0513, PD-371) and is
  * priced by T09's calculator; nothing could WRITE one, so the customer's recurring
- * allowance had to be folded into the basic rate (or lost). These four verbs are that
+ * allowance had to be folded into the basic rate (or lost). These five verbs are that
  * missing input path:
  *
  *   GET  /contracts/{id}/allowances                         — the window list (history).
  *   POST /contracts/{id}/allowances                         — add a window.
  *   POST /contracts/{id}/allowances/{allowanceId}/amend     — close + successor (A8/DD-9).
  *   POST /contracts/{id}/allowances/{allowanceId}/end       — end a window (PD-39).
+ *   POST /contracts/{id}/allowances/{allowanceId}/void      — reasoned cancellation.
  *
- * `identity.allowance.manage` covers all three writes and `identity.allowance.read` the
+ * `identity.allowance.manage` covers all four writes and `identity.allowance.read` the
  * read; both are decided in `api/test/authz/matrix.ts` and hold the roles E-3's contract
  * write codes hold, because it is the same HR/project-manager act on the same screen.
  *
@@ -113,6 +116,26 @@ export class ContractAllowanceController {
   ): Promise<ContractAllowanceReadRow> {
     try {
       return await createContractService().endAllowance(
+        contractId,
+        allowanceId,
+        body,
+        requestScope(request),
+      )
+    } catch (error) {
+      notFound(error)
+    }
+  }
+
+  @RequirePermission('identity.allowance.manage')
+  @Post(':id/allowances/:allowanceId/void')
+  async void(
+    @Param('id') contractId: string,
+    @Param('allowanceId') allowanceId: string,
+    @Body(zodBody(voidContractAllowanceSchema)) body: VoidContractAllowanceInput,
+    @Req() request: HttpRequest,
+  ): Promise<ContractAllowanceReadRow> {
+    try {
+      return await createContractService().voidAllowance(
         contractId,
         allowanceId,
         body,

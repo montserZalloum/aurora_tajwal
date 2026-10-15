@@ -224,6 +224,49 @@ export async function updateContractPayRate(
   return rows.length > 0
 }
 
+/** N-6/G-43: a guarded in-place correction of the original contract row's first-day fields. */
+export async function updateContractFromStart(
+  tx: Tx,
+  id: string,
+  changes: {
+    pay_rate?: string
+    work_package_id?: string | null
+    grade_id?: string | null
+  },
+): Promise<boolean> {
+  const set: string[] = []
+  const differs: string[] = []
+  const values: unknown[] = []
+  const bind = (value: unknown) => {
+    values.push(value)
+    return `$${values.length}`
+  }
+  if (changes.pay_rate !== undefined) {
+    const value = bind(changes.pay_rate)
+    set.push(`pay_rate = ${value}::numeric`)
+    differs.push(`pay_rate IS DISTINCT FROM ${value}::numeric`)
+  }
+  if (changes.work_package_id !== undefined) {
+    const value = bind(changes.work_package_id)
+    set.push(`work_package_id = ${value}::text`)
+    differs.push(`work_package_id IS DISTINCT FROM ${value}::text`)
+  }
+  if (changes.grade_id !== undefined) {
+    const value = bind(changes.grade_id)
+    set.push(`grade_id = ${value}::text`)
+    differs.push(`grade_id IS DISTINCT FROM ${value}::text`)
+  }
+  if (set.length === 0) return false
+  const idBind = bind(id)
+  const { rows } = await tx.query<{ id: string }>(
+    `UPDATE employment_contract SET ${set.join(', ')}
+      WHERE id = ${idBind} AND (${differs.join(' OR ')})
+      RETURNING id`,
+    values,
+  )
+  return rows.length > 0
+}
+
 /** By id, THROUGH `scoped()`: a row outside the caller's legal entity is no row at all. */
 export async function readScopedContractRowOrThrow(
   queryable: Queryable,
@@ -771,7 +814,8 @@ export async function moveAllowancesAndLeaveToSuccessor(
   const { predecessorId, successorId, from } = input
   const moved = await tx.query(
     `UPDATE contract_allowance SET employment_contract_id = $2
-      WHERE employment_contract_id = $1 AND valid_from >= $3::date`,
+      WHERE employment_contract_id = $1 AND valid_from >= $3::date
+        AND voided_at IS NULL`,
     [predecessorId, successorId, from],
   )
   const copied = await tx.query<{ id: string }>(
@@ -782,6 +826,7 @@ export async function moveAllowancesAndLeaveToSuccessor(
             a.scope, a.amount, $3::date, a.valid_to, a.reason_code_id, a.note, a.created_by
        FROM contract_allowance a
       WHERE a.employment_contract_id = $1 AND a.valid_from < $3::date
+        AND a.voided_at IS NULL
         AND (a.valid_to IS NULL OR a.valid_to > $3::date)
     RETURNING id`,
     [predecessorId, successorId, from],
@@ -789,6 +834,7 @@ export async function moveAllowancesAndLeaveToSuccessor(
   await tx.query(
     `UPDATE contract_allowance SET valid_to = $2::date
       WHERE employment_contract_id = $1 AND valid_from < $2::date
+        AND voided_at IS NULL
         AND (valid_to IS NULL OR valid_to > $2::date)`,
     [predecessorId, from],
   )
@@ -853,12 +899,16 @@ export type ContractAllowanceDbRow = {
   note: string | null
   created_by: string | null
   created_at: Date | string
+  voided_at: Date | string | null
+  voided_by: string | null
+  void_reason: string | null
 }
 
 const ALLOWANCE_COLUMNS = `
   a.id, a.employment_contract_id, a.allowance_type_id, a.scope, a.amount,
   a.valid_from::text AS valid_from, a.valid_to::text AS valid_to,
-  a.note, a.created_by, a.created_at
+  a.note, a.created_by, a.created_at,
+  a.voided_at, a.voided_by, a.void_reason
 `
 
 export function mapContractAllowanceRow(row: ContractAllowanceDbRow): ContractAllowanceReadRow {
@@ -873,6 +923,9 @@ export function mapContractAllowanceRow(row: ContractAllowanceDbRow): ContractAl
     note: row.note,
     created_by: row.created_by,
     created_at: toIso(row.created_at),
+    voided_at: row.voided_at === null ? null : toIso(row.voided_at),
+    voided_by: row.voided_by,
+    void_reason: row.void_reason,
   }
 }
 
@@ -961,6 +1014,20 @@ export async function closeContractAllowance(
   await tx.query('UPDATE contract_allowance SET valid_to = $2::date WHERE id = $1', [id, validTo])
 }
 
+/** G-82: retain the dated window and record an irreversible, audited void marker. */
+export async function voidContractAllowance(
+  tx: Tx,
+  id: string,
+  input: { actorId: string; reason: string },
+): Promise<void> {
+  await tx.query(
+    `UPDATE contract_allowance
+        SET voided_at = now(), voided_by = $2, void_reason = $3
+      WHERE id = $1 AND voided_at IS NULL`,
+    [id, input.actorId, input.reason],
+  )
+}
+
 /**
  * An existing window of the SAME contract and scope whose `[valid_from, valid_to)`
  * intersects `[from, to)`, excluding the row an amendment is about to close. The database
@@ -981,6 +1048,7 @@ export async function findOverlappingAllowance(
        FROM contract_allowance a
       WHERE a.employment_contract_id = $1
         AND a.scope = $2
+        AND a.voided_at IS NULL
         AND ($5::text IS NULL OR a.id <> $5)
         AND daterange(a.valid_from, a.valid_to, '[)')
             && daterange($3::date, $4::date, '[)')

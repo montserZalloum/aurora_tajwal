@@ -57,11 +57,13 @@ function actor(org: {
   }
 }
 
-function correctionInput(): AmendContractInput & { correction_from_start: true } {
+function correctionInput(
+  changes: AmendContractInput['changes'] = { pay_rate: CORRECT_DAILY_RATE },
+): AmendContractInput & { correction_from_start: true } {
   // This case calls the service directly; the separate schema assertion covers the HTTP body.
   return {
     effective_from: FIRST_DAY,
-    changes: { pay_rate: CORRECT_DAILY_RATE },
+    changes,
     reason: CORRECTION_REASON,
     correction_from_start: true,
   } as unknown as AmendContractInput & { correction_from_start: true }
@@ -103,7 +105,7 @@ describe('N-6 · correct an erroneous rate from the contract first day', () => {
     return { month, period }
   }
 
-  it('accepts only an explicit rate-only first-day correction body', () => {
+  it('accepts only an explicit first-day correction of rate, work package, and grade', () => {
     const valid = amendContractSchema.safeParse({
       effective_from: FIRST_DAY,
       changes: { pay_rate: CORRECT_DAILY_RATE },
@@ -112,13 +114,76 @@ describe('N-6 · correct an erroneous rate from the contract first day', () => {
     })
     expect(valid.success).toBe(true)
 
+    const packageAndGrade = amendContractSchema.safeParse({
+      effective_from: FIRST_DAY,
+      changes: { work_package_id: 'WP-CORRECTED', grade_id: null },
+      reason: CORRECTION_REASON,
+      correction_from_start: true,
+    })
+    expect(packageAndGrade.success).toBe(true)
+
     const invalid = amendContractSchema.safeParse({
       effective_from: FIRST_DAY,
-      changes: { pay_rate: CORRECT_DAILY_RATE, grade_id: null },
+      changes: { job_title_id: 'JT-OTHER' },
       reason: CORRECTION_REASON,
       correction_from_start: true,
     })
     expect(invalid.success).toBe(false)
+  })
+
+  it('corrects the package and grade on the original row so first-day records enter billing scope', async () => {
+    const { month } = await seedJuly()
+    const correctedGrade = month.lookups.gradeIds[0]
+    const result = await createContractService().correctRateFromStart(
+      month.contract.id,
+      correctionInput({ work_package_id: month.org.workPackageId, grade_id: correctedGrade }),
+      actor(month.org),
+    )
+
+    expect(result).toHaveProperty('corrected')
+    const { rows: contract } = await ownerPool().query<{
+      work_package_id: string | null
+      grade_id: string | null
+    }>(
+      'SELECT work_package_id, grade_id FROM employment_contract WHERE id = $1',
+      [month.contract.id],
+    )
+    expect(contract[0]).toEqual({ work_package_id: month.org.workPackageId, grade_id: correctedGrade })
+
+    // Billing's production precedence: a row-level work package wins; otherwise the
+    // contract's corrected day-one package makes the attendance record billable.
+    const { rows: scope } = await ownerPool().query<{ count: string }>(
+      `SELECT count(*)::text AS count
+         FROM attendance_record ar
+         JOIN employment_contract ec ON ec.id = ar.employment_contract_id
+        WHERE ar.employment_contract_id = $1 AND ar.entry_date = $2::date
+          AND COALESCE(ar.work_package_id, ec.work_package_id) = $3`,
+      [month.contract.id, FIRST_DAY, month.org.workPackageId],
+    )
+    expect(scope[0]?.count).toBe('1')
+
+    const { rows: audit } = await ownerPool().query<{
+      reason: string
+      before_package: string | null
+      after_package: string | null
+      before_grade: string | null
+      after_grade: string | null
+    }>(
+      `SELECT reason, before->>'work_package_id' AS before_package,
+              after->>'work_package_id' AS after_package,
+              before->>'grade_id' AS before_grade, after->>'grade_id' AS after_grade
+         FROM audit_event
+        WHERE entity_type = 'employment_contract' AND entity_id = $1
+        ORDER BY at DESC LIMIT 1`,
+      [month.contract.id],
+    )
+    expect(audit[0]).toMatchObject({
+      before_package: null,
+      after_package: month.org.workPackageId,
+      before_grade: month.lookups.gradeIds[2],
+      after_grade: correctedGrade,
+    })
+    expect(audit[0]?.reason).toContain(CORRECTION_REASON)
   })
 
   it('requires the explicit option when the effective date is the contract start', async () => {
@@ -287,17 +352,22 @@ describe('N-6 · correct an erroneous rate from the contract first day', () => {
     })
 
     await expect(
-      createContractService().correctRateFromStart(month.contract.id, correctionInput(), actor(month.org)),
+      createContractService().correctRateFromStart(
+        month.contract.id,
+        correctionInput({ work_package_id: month.org.workPackageId }),
+        actor(month.org),
+      ),
     ).rejects.toMatchObject({
       code: DOMAIN_ERROR_CODES.PeriodClosed,
       messageAr: expect.stringContaining('الفروقات'),
     })
 
-    const contract = await ownerPool().query<{ pay_rate: string }>(
-      'SELECT pay_rate::text AS pay_rate FROM employment_contract WHERE id = $1',
+    const contract = await ownerPool().query<{ pay_rate: string; work_package_id: string | null }>(
+      'SELECT pay_rate::text AS pay_rate, work_package_id FROM employment_contract WHERE id = $1',
       [month.contract.id],
     )
     expect(contract.rows[0]?.pay_rate).toBe(WRONG_DAILY_RATE)
+    expect(contract.rows[0]?.work_package_id).toBeNull()
     const audit = await ownerPool().query(
       `SELECT 1 FROM audit_event
         WHERE entity_type = 'employment_contract' AND entity_id = $1

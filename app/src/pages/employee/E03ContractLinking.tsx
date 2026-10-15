@@ -24,6 +24,7 @@ import {
   PAY_RATE_KIND_AR,
   useAmendContract, useAmendContractAllowance, useCloseContract, useContractAllowances,
   useContracts, useContractWorkPackageOptions, useCreateContract, useCreateContractAllowance, useEndContractAllowance,
+  useVoidContractAllowance,
   useExemptConflicts, usePerson, useReasonCodes, useSetPrimaryContract,
   type ContractAllowanceReadRow, type ContractAmendResult, type ContractWarning,
   type EmploymentContractRow,
@@ -77,8 +78,9 @@ const R5_PATH = SCREENS.find((entry) => entry.id === 'R-5')?.path ?? '/roster/as
  *   **An ordinary amendment is a CLOSE PLUS A SUCCESSOR** out of one transaction, and
  *   the two rows share ZERO days. `effective_from` is the FIRST DAY AT THE NEW VALUE, so
  *   the form derives it from the memo date as memo + 1 and SAYS SO (A8). N-6 adds a
- *   separately selected, reason-required correction of only the rate from the row's
- *   original first day while that period remains open.
+ *   separately selected, reason-required correction from the row's original first day while
+ *   that period remains open. It covers only the pay rate, work package and grade; the reason
+ *   and old/new values are audited on the same contract.
  *
  * There is deliberately no `PUT /contracts/{id}`. A rate change is `amend`; a deviation
  * from a contract's rate is an `override` with a reason and an approver. The absence of
@@ -97,10 +99,10 @@ const ADD_DATE_ERROR_ID = 'e3-add-effective-from-error'
 const ADD_DATE_TO_ERROR_ID = 'e3-add-effective-to-error'
 const AMEND_DATE_ERROR_ID = 'e3-amend-effective-from-error'
 const AMEND_REASON_ERROR_ID = 'e3-amend-reason-error'
-const AMEND_RATE_ERROR_ID = 'e3-amend-pay-rate-error'
+const AMEND_CORRECTION_ERROR_ID = 'e3-amend-correction-error'
 
 const emptyAddForm = (): AddForm => ({
-  site_id: '', work_package_id: '', department_id: '', job_title_id: '', grade_id: '', attendance_type: 'يوميات',
+  site_id: '', work_package_id: '', device_work_code: '', department_id: '', job_title_id: '', grade_id: '', attendance_type: 'يوميات',
   pay_rate: '', pay_rate_kind: LUMP_SUM_DEFAULT_RATE_KIND, effective_from: '', effective_to: '',
   overtime_eligible: true, is_primary: false,
   allowance: emptyAddAllowanceForm(),
@@ -124,6 +126,11 @@ type CloseForm = {
   effective_to: string
   reason_code_id: string
   note: string
+}
+
+type AllowanceVoidForm = {
+  allowance: ContractAllowanceReadRow
+  reason: string
 }
 
 /**
@@ -192,8 +199,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const departments = useAllDepartments({ asOf })
   const jobTitles = useJobTitles()
   const amendPackages = useContractWorkPackageOptions(
-    amendForm?.correction_from_start ? undefined : amendForm?.contract.site_id,
-    amendForm?.correction_from_start ? undefined : amendForm?.effective_from,
+    amendForm?.contract.site_id,
+    amendForm?.correction_from_start ? amendForm?.contract.effective_from : amendForm?.effective_from,
   )
   const tags = useTags()
 
@@ -206,10 +213,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const createAllowance = useCreateContractAllowance()
   const amendAllowance = useAmendContractAllowance()
   const endAllowance = useEndContractAllowance()
+  const voidAllowance = useVoidContractAllowance()
 
   const [closeForm, setCloseForm] = useState<CloseForm | null>(null)
   const [reasonMissing, setReasonMissing] = useState(false)
-  const [amendRateMissing, setAmendRateMissing] = useState(false)
+  const [amendCorrectionMissing, setAmendCorrectionMissing] = useState(false)
   const [addAllowanceReasonMissing, setAddAllowanceReasonMissing] = useState(false)
 
   /** The contract whose allowance manager is open, and its add/amend/end sub-forms. */
@@ -218,6 +226,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [allowanceAmend, setAllowanceAmend] = useState<AllowanceAmendForm | null>(null)
   const [allowanceEnd, setAllowanceEnd] = useState<AllowanceEndForm | null>(null)
   const [allowanceReasonMissing, setAllowanceReasonMissing] = useState(false)
+  const [allowanceVoid, setAllowanceVoid] = useState<AllowanceVoidForm | null>(null)
+  const [allowanceVoidReasonMissing, setAllowanceVoidReasonMissing] = useState(false)
   const allowances = useContractAllowances(allowanceContract?.id, !!allowanceContract)
 
   /** The server's own advisory, kept on screen after the modal closes — it names the
@@ -344,7 +354,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   function openAmend(contract: EmploymentContractRow) {
     amendContract.reset()
     setReasonMissing(false)
-    setAmendRateMissing(false)
+    setAmendCorrectionMissing(false)
     setAmendResult(null)
     setAmendForm({
       contract,
@@ -416,10 +426,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     createAllowance.reset()
     amendAllowance.reset()
     endAllowance.reset()
+    voidAllowance.reset()
     setAllowanceReasonMissing(false)
     setAllowanceForm(null)
     setAllowanceAmend(null)
     setAllowanceEnd(null)
+    setAllowanceVoid(null)
+    setAllowanceVoidReasonMissing(false)
     setAllowanceContract(contract)
   }
 
@@ -491,13 +504,37 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     )
   }
 
-  function submitAmend() {
-    if (!amendForm) return
-    if (amendForm.correction_from_start && !amendForm.pay_rate.trim()) {
-      setAmendRateMissing(true)
+  function openAllowanceVoid(allowance: ContractAllowanceReadRow) {
+    voidAllowance.reset()
+    setAllowanceVoidReasonMissing(false)
+    setAllowanceVoid({ allowance, reason: '' })
+  }
+
+  function submitAllowanceVoid() {
+    if (!allowanceContract || !allowanceVoid) return
+    if (!allowanceVoid.reason.trim()) {
+      setAllowanceVoidReasonMissing(true)
       return
     }
-    setAmendRateMissing(false)
+    setAllowanceVoidReasonMissing(false)
+    voidAllowance.mutate(
+      {
+        contractId: allowanceContract.id,
+        allowanceId: allowanceVoid.allowance.id,
+        reason: allowanceVoid.reason.trim(),
+      },
+      { onSuccess: () => setAllowanceVoid(null) },
+    )
+  }
+
+  function submitAmend() {
+    if (!amendForm) return
+    if (amendForm.correction_from_start &&
+      !amendForm.pay_rate.trim() && !amendForm.work_package_changed && !amendForm.grade_changed) {
+      setAmendCorrectionMissing(true)
+      return
+    }
+    setAmendCorrectionMissing(false)
     // PD-44: the server answers `ReasonRequired` either way, but a form that ships the
     // request has walked the operator through a decision the system was never going to
     // accept — and this form is the only place the reason can still be typed without
@@ -648,6 +685,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       render: (c) => c.work_package_id
         ? <span data-testid={TESTIDS.e3.contractWorkPackage}>{[c.work_package_name_ar, c.work_package_client_name_ar, c.work_package_commercial_contract_name].filter(Boolean).join(' · ') || c.work_package_name_ar || 'حزمة عمل'}</span>
         : <span data-testid={TESTIDS.e3.contractWorkPackage} className="text-slate-400">بدون حزمة عمل — لن يُفوتر هذا العقد</span>,
+    },
+    {
+      key: 'device-work-code', header: 'رمز العمل على الجهاز', width: '150px',
+      render: (c) => <span data-testid={TESTIDS.e3.contractDeviceWorkCode} data-row-key={c.id}>{c.device_work_code || '—'}</span>,
     },
     {
       key: 'rate', header: 'ريت أجر الموظف', sub: 'Pay Rate', align: 'end', width: '120px',
@@ -807,7 +848,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           tone="emerald"
           icon={<CheckCircle2 className="w-4 h-4" />}
           title={'corrected' in amendResult
-            ? 'اعتُمد تصحيح الأجر من بداية العقد'
+            ? 'اعتُمد التصحيح من بداية العقد'
             : 'اعتُمد التعديل — صفّان بتاريخين، بلا يوم مشترك'}
           right={<RefTag>{'corrected' in amendResult ? 'N-6 / FR-EMP-6' : 'FR-EMP-6 / DD-9'}</RefTag>}
         >
@@ -815,7 +856,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <div className="space-y-1">
               <div className="font-bold">{contractLabel(amendResult.corrected)}</div>
               <div className="text-[11px]">
-                أُصلح الأجر في العقد نفسه من <Code>{fmtDate(amendResult.corrected.effective_from)}</Code>.
+                تم تصحيح العقد نفسه من <Code>{fmtDate(amendResult.corrected.effective_from)}</Code>.
                 القيمة المسجلة قبل التصحيح: {' '}
                 {amendResult.before.pay_rate === undefined
                   ? <span className="text-slate-300">—</span>
@@ -1075,6 +1116,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 : !addForm.work_package_id && <span data-testid={TESTIDS.e3.workPackageHint} className="block text-[10px] text-amber-700">بدون حزمة عمل لن يُفوتر هذا العقد</span>}
             </Field>
 
+            <Field label="رمز العمل على الجهاز" hint="اختياري — يربط بصمة العامل بالعقد الصحيح">
+              <Input
+                data-testid={TESTIDS.e3.deviceWorkCode}
+                value={addForm.device_work_code}
+                onChange={(e) => setAddForm({ ...addForm, device_work_code: e.target.value })}
+                maxLength={60}
+              />
+            </Field>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="bg-blue-50/50 border border-blue-200 rounded p-2 space-y-2">
                 <span className="text-[10px] font-bold text-blue-900 block">طرف الموظف والراتب</span>
@@ -1288,7 +1338,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               checked={amendForm.correction_from_start}
               onChange={(event) => {
                 const correction_from_start = event.target.checked
-                setAmendRateMissing(false)
+                setAmendCorrectionMissing(false)
                 setAmendForm({
                   ...amendForm,
                   correction_from_start,
@@ -1298,13 +1348,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   grade_changed: false,
                 })
               }}
-              label="تصحيح الأجر من اليوم الأول للعقد"
+              label="تصحيح من بداية العقد"
             />
 
             {amendForm.correction_from_start ? (
               <Callout tone="amber" icon={<Info className="w-4 h-4" />} title="تصحيح موثّق من بداية العقد">
-                يُعدّل هذا الخيار الأجر في العقد نفسه من يوم بدايته الأصلي، ويُسجّل القيمة السابقة والجديدة
-                وسبب التصحيح واسم منفّذه. لا يُقبل إذا كانت الفترة مطروحة للإقفال أو مقفلة؛ بعد الإقفال يُستخدم
+                يصحّح الأجر أو حزمة العمل أو الدرجة في العقد نفسه من يوم بدايته الأصلي، مع تسجيل القيم
+                والسبب واسم منفّذه. لا يُقبل إذا كانت الفترة مطروحة للإقفال أو مقفلة؛ بعد الإقفال يُستخدم
                 مسار الفروقات.
               </Callout>
             ) : (
@@ -1398,12 +1448,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </div>
             )}
 
-            {!amendForm.correction_from_start && (
-              <>
-                <Field label="حزمة العمل" hint="اتركها كما هي ليرثها العقد الخلف؛ اختر «بدون حزمة عمل» لمسحها">
+            <>
+                <Field
+                  label="حزمة العمل"
+                  hint={amendForm.correction_from_start
+                    ? 'الحزمة المختارة تصبح سارية من بداية العقد'
+                    : 'اتركها كما هي ليرثها العقد الخلف؛ اختر «بدون حزمة عمل» لمسحها'}
+                >
               <Select data-testid={TESTIDS.e3.amendWorkPackage} value={amendForm.work_package_id ?? ''}
                 onChange={(e) => {
                   const work_package_id = e.target.value || null
+                  setAmendCorrectionMissing(false)
                   setAmendForm({
                     ...amendForm,
                     work_package_id,
@@ -1425,10 +1480,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 : !amendForm.work_package_id && <span data-testid={TESTIDS.e3.amendWorkPackageHint} className="block text-[10px] text-amber-700">بدون حزمة عمل لن يُفوتر هذا العقد</span>}
                 </Field>
 
-                <Field label="الدرجة" hint="اترك الدرجة كما هي ليرثها العقد الخلف؛ اختر «بدون درجة» لمسحها">
+                <Field
+                  label="الدرجة"
+                  hint={amendForm.correction_from_start
+                    ? 'الدرجة المختارة تصبح سارية من بداية العقد'
+                    : 'اترك الدرجة كما هي ليرثها العقد الخلف؛ اختر «بدون درجة» لمسحها'}
+                >
               <Select data-testid={TESTIDS.e3.amendGrade} value={amendForm.grade_id}
                 onChange={(e) => {
                   const grade_id = e.target.value || null
+                  setAmendCorrectionMissing(false)
                   setAmendForm({
                     ...amendForm,
                     grade_id: grade_id ?? '',
@@ -1444,14 +1505,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 ))}
               </Select>
                 </Field>
-              </>
-            )}
+            </>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               <Field
                 label={amendForm.correction_from_start ? 'الأجر الصحيح من بداية العقد' : 'ريت أجر الموظف الجديد'}
-                hint={amendForm.correction_from_start ? 'أدخل القيمة الصحيحة؛ السبب إلزامي وسيُسجّل في التدقيق' : 'اتركه فارغاً إذا لم يتغيّر'}
-                required={amendForm.correction_from_start}
+                hint={amendForm.correction_from_start
+                  ? 'غيّر الأجر أو حزمة العمل أو الدرجة؛ السبب إلزامي وسيُسجّل في التدقيق'
+                  : 'اتركه فارغاً إذا لم يتغيّر'}
+                required={false}
               >
                 <Input
                   data-testid={TESTIDS.e3.amendPayRate}
@@ -1459,23 +1521,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   value={amendForm.pay_rate}
                   onChange={(e) => {
                     setAmendForm({ ...amendForm, pay_rate: e.target.value })
-                    if (e.target.value.trim()) setAmendRateMissing(false)
+                    if (e.target.value.trim()) setAmendCorrectionMissing(false)
                   }}
-                  aria-invalid={amendRateMissing ? 'true' : undefined}
-                  aria-describedby={amendRateMissing ? AMEND_RATE_ERROR_ID : undefined}
-                  className={cn(amendRateMissing && 'border-red-400 bg-red-50/60')}
                 />
-                {amendRateMissing && (
-                  <span id={AMEND_RATE_ERROR_ID} data-testid={TESTIDS.e3.amendPayRateError} className="block text-[10px] text-red-600 mt-0.5">
-                    أدخل الأجر الصحيح قبل اعتماد التصحيح.
-                  </span>
-                )}
               </Field>
               <Callout tone="slate" icon={<Info className="w-4 h-4" />} title="سعر البيع ليس من هنا">
                 ريت الفوترة للعميل يُدار من العقد التجاري وقائمة الأسعار (A-1، A-4)، ولا يُعدَّل من ملف
                 الموظف. التعديل هنا لا يمسّه.
               </Callout>
             </div>
+            {amendCorrectionMissing && (
+              <span id={AMEND_CORRECTION_ERROR_ID} data-testid={TESTIDS.e3.amendCorrectionError} className="block text-[10px] text-red-600 mt-1">
+                غيّر الأجر أو حزمة العمل أو الدرجة قبل اعتماد التصحيح.
+              </span>
+            )}
 
             <Field label="السبب" required hint="التعديل إجراء حسّاس يُسجَّل في محضر التدقيق (spec §7)">
               <Textarea
@@ -1583,9 +1642,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </Callout>
             )}
 
-            {(createAllowance.isError || amendAllowance.isError || endAllowance.isError) && (
+            {(createAllowance.isError || amendAllowance.isError || endAllowance.isError || voidAllowance.isError) && (
               <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم العملية">
-                {messageOf(createAllowance.error ?? amendAllowance.error ?? endAllowance.error)}
+                {messageOf(createAllowance.error ?? amendAllowance.error ?? endAllowance.error ?? voidAllowance.error)}
               </Callout>
             )}
 
@@ -1612,7 +1671,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       <tr key={row.id} data-testid={TESTIDS.e3.allowanceRow} data-row-key={row.id} className={cn('border-t border-slate-100', !live && 'text-slate-400')}>
                         <td className="p-2">
                           <Badge tone={live ? 'amber' : 'slate'}>{allowanceScopeLabelAr(row.scope)}</Badge>
-                          {!live && <span className="text-[10px] mr-1">منتهٍ</span>}
+                          {row.voided_at !== null
+                            ? <span className="text-[10px] mr-1">ملغى</span>
+                            : !live && <span className="text-[10px] mr-1">منتهٍ</span>}
                         </td>
                         <td className="p-2"><Num value={row.amount} bold /></td>
                         <td className="p-2">
@@ -1620,11 +1681,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                           {' — '}
                           {row.valid_to ? <Code>{fmtDate(row.valid_to)}</Code> : 'مستمر'}
                         </td>
-                        <td className="p-2 text-[11px]">{row.note ?? '—'}</td>
+                        <td className="p-2 text-[11px]">
+                          {row.void_reason
+                            ? <span>سبب الإلغاء: {row.void_reason}</span>
+                            : row.note ?? '—'}
+                        </td>
                         <td className="p-2">
                           <div className="flex items-center justify-center gap-1">
                             <IconButton data-testid={TESTIDS.e3.allowanceAmend} data-row-key={row.id} icon={<Edit3 className="w-3.5 h-3.5" />} onClick={() => openAllowanceAmend(row)} aria-label="تعديل البدل بتاريخ سريان" title="تعديل البدل بتاريخ سريان" disabled={!live} />
                             <IconButton data-testid={TESTIDS.e3.allowanceEnd} data-row-key={row.id} icon={<Ban className="w-3.5 h-3.5" />} onClick={() => openAllowanceEnd(row)} aria-label="إنهاء البدل بتاريخ" title="إنهاء البدل بتاريخ" disabled={!live} />
+                            {row.voided_at === null && (
+                              <IconButton data-testid={TESTIDS.e3.allowanceVoid} data-row-key={row.id} icon={<Ban className="w-3.5 h-3.5" />} onClick={() => openAllowanceVoid(row)} aria-label="إلغاء البدل" title="إلغاء البدل" disabled={voidAllowance.isPending} />
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -1777,6 +1845,64 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <Textarea data-testid={TESTIDS.e3.allowanceEndReason} value={allowanceEnd.reason} onChange={(e) => setAllowanceEnd({ ...allowanceEnd, reason: e.target.value })} />
               </Field>
             </div>
+          </>
+        )}
+      </Modal>
+
+      <Modal
+        data-testid={TESTIDS.e3.allowanceVoidDialog}
+        open={!!allowanceVoid}
+        onClose={() => setAllowanceVoid(null)}
+        title={allowanceVoid ? 'إلغاء بدل ' + allowanceScopeLabelAr(allowanceVoid.allowance.scope) : 'إلغاء بدل'}
+        icon={<Ban className="w-4 h-4 text-red-400" />}
+        refId="تصحيح موثّق"
+        footer={
+          <>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={() => setAllowanceVoid(null)}>إلغاء</Button>
+            <Button
+              data-testid={TESTIDS.e3.confirmAllowanceVoid}
+              variant="danger"
+              icon={<CheckCircle2 className="w-3.5 h-3.5" />}
+              onClick={submitAllowanceVoid}
+              disabled={voidAllowance.isPending || !allowanceVoid?.reason.trim()}
+            >
+              تأكيد إلغاء البدل
+            </Button>
+          </>
+        }
+      >
+        {allowanceVoid && (
+          <>
+            <Callout tone="amber" icon={<Info className="w-4 h-4" />} title="إلغاء البدل من بدايته">
+              لن يدخل هذا البدل في احتساب الرواتب. إذا سبق احتسابه في شهر تمت تسويته أو إقفاله،
+              لا يمكن إلغاؤه؛ أنهِه بتاريخ لاحق.
+            </Callout>
+            {voidAllowance.isError && (
+              <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر إلغاء البدل">
+                {messageOf(voidAllowance.error)}
+              </Callout>
+            )}
+            <div className="rounded border border-slate-200 bg-slate-50 p-2 text-xs">
+              <span>{allowanceScopeLabelAr(allowanceVoid.allowance.scope)}</span>
+              {' — '}
+              <Num value={allowanceVoid.allowance.amount} />
+              {' — من '}
+              <Code>{fmtDate(allowanceVoid.allowance.valid_from)}</Code>
+            </div>
+            <Field label="سبب الإلغاء" required hint="يُحفظ السبب مع الإلغاء في محضر التدقيق">
+              <Textarea
+                data-testid={TESTIDS.e3.allowanceVoidReason}
+                value={allowanceVoid.reason}
+                onChange={(e) => {
+                  setAllowanceVoid({ ...allowanceVoid, reason: e.target.value })
+                  if (e.target.value.trim()) setAllowanceVoidReasonMissing(false)
+                }}
+                aria-invalid={allowanceVoidReasonMissing ? 'true' : undefined}
+              />
+              {allowanceVoidReasonMissing && (
+                <span className="block text-[10px] text-red-600 mt-0.5">سبب الإلغاء إلزامي.</span>
+              )}
+            </Field>
           </>
         )}
       </Modal>

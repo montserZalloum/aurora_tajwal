@@ -599,6 +599,7 @@ export {
   setPrimaryContractSchema,
   updateIdentifierValiditySchema,
   updatePersonSchema,
+  voidContractAllowanceSchema,
 } from './identity.js'
 export type {
   AmendContractAllowanceInput,
@@ -617,6 +618,7 @@ export type {
   CreatePersonInput,
   EmploymentContractRow,
   EndContractAllowanceInput,
+  VoidContractAllowanceInput,
   ExemptConflictListQuery,
   ExemptConflictListResponse,
   ExemptConflictRowShape,

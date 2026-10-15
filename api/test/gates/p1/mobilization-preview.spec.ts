@@ -140,6 +140,7 @@ function sheetRow(
   nationalId: string | null,
   jobTitleId: string | null,
   gradeId: string | null,
+  deviceWorkCode: string | null = null,
 ): MobilizationRow {
   return {
     row_no: rowNo,
@@ -148,6 +149,7 @@ function sheetRow(
     id_or_passport: null,
     job_title_id: jobTitleId,
     grade_id: gradeId,
+    device_work_code: deviceWorkCode,
     daily_rate: DAILY_RATE,
     start_date: AS_OF,
     readiness: { medical: true, safety: true, equipment: false },
@@ -354,6 +356,27 @@ describe('commit with a stale hash is 409 PreviewStale', () => {
 
   beforeEach(async () => {
     fixture = await seedPopulation()
+  })
+
+  it('carries a row device work code onto the contract at commit', async () => {
+    const mobilization = createMobilizationService()
+    const input = sheet(fixture)
+    input.rows[0]!.device_work_code = 'CEMO05-07'
+    const preview = await mobilization.create(input, ACTOR, AS_OF)
+    await mobilization.commit(preview.batch_id, { preview_hash: preview.preview_hash }, ACTOR)
+
+    const { rows } = await ownerPool().query<{
+      row_device_work_code: string | null
+      contract_device_work_code: string | null
+    }>(
+      "SELECT mr.device_work_code AS row_device_work_code, " +
+        "ec.device_work_code AS contract_device_work_code " +
+        "FROM mobilization_row mr JOIN employment_contract ec ON ec.id = mr.contract_id " +
+        "WHERE mr.batch_id = $1 AND mr.row_no = 1",
+      [preview.batch_id],
+    )
+    expect(rows[0]?.row_device_work_code).toBe('CEMO05-07')
+    expect(rows[0]?.contract_device_work_code).toBe('CEMO05-07')
   })
 
   it('refuses a hash the server never issued', async () => {

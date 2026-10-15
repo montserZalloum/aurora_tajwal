@@ -355,6 +355,7 @@ async function liveWindows(
        FROM contract_allowance a
        JOIN employment_contract c ON c.id = a.employment_contract_id
       WHERE c.person_id = $1
+        AND a.voided_at IS NULL
         AND a.valid_from <= $3::date
         AND (a.valid_to IS NULL OR a.valid_to > $2::date)
       ORDER BY a.valid_from, a.id`,

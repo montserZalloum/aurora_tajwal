@@ -754,6 +754,20 @@ describe('the sheet goes out as a preview and creates nobody', () => {
     }
   })
 
+  it('sends the optional device work code on the mobilization row', async () => {
+    serveMobilization(PREVIEW_4)
+    mount()
+    enterSheet(SHORT)
+    const code = dataRows()[0]?.querySelector('[data-testid="e8-device-work-code"]')
+    if (!(code instanceof HTMLInputElement)) throw new Error('E-8 row has no device work code input')
+    fireEvent.change(code, { target: { value: 'CEMO05-07' } })
+    await previewSheet()
+
+    const rows = (bodyOf(callsTo('POST', /^\/api\/mobilization\/batches$/)[0]).rows ??
+      []) as Array<Record<string, unknown>>
+    expect(rows[0]?.device_work_code).toBe('CEMO05-07')
+  })
+
   it('names how the crew\'s attendance is counted, because the batch default has none', async () => {
     serveMobilization(PREVIEW_4)
     mount()

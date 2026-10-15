@@ -117,10 +117,11 @@ async function sheetOf(batch: MobilizationBatchFixture): Promise<CreateMobilizat
     national_id: string | null
     job_title_id: string | null
     grade_id: string | null
+    device_work_code: string | null
     daily_rate: string | null
     start_date: string
   }>(
-    `SELECT row_no, name_ar, national_id, job_title_id, grade_id, daily_rate,
+    `SELECT row_no, name_ar, national_id, job_title_id, grade_id, device_work_code, daily_rate,
             to_char(start_date, 'YYYY-MM-DD') AS start_date
        FROM mobilization_row
       WHERE batch_id = $1
@@ -135,6 +136,7 @@ async function sheetOf(batch: MobilizationBatchFixture): Promise<CreateMobilizat
     id_or_passport: null,
     job_title_id: row.job_title_id,
     grade_id: row.grade_id,
+    device_work_code: row.device_work_code,
     daily_rate: row.daily_rate,
     start_date: row.start_date,
     readiness: { medical: false, safety: false, equipment: false },

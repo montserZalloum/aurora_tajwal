@@ -524,6 +524,8 @@ export const mobilizationRowSchema = z.object({
   id_or_passport: idDocumentValue.nullable().default(null),
   job_title_id: id.nullable().default(null),
   grade_id: id.nullable().default(null),
+  /** FR-EMP-15 step 1: optional BioTime work code saved on the contract at commit. */
+  device_work_code: z.string().trim().max(60).nullable().default(null),
   /** A decimal string, never a JS number (INV-5); `NUMERIC(18,4)` on the row. */
   daily_rate: positiveMoneyString.nullable().default(null),
   start_date: dateString.nullable().default(null),
