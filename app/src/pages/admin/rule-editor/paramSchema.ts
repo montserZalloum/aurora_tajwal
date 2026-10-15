@@ -29,7 +29,7 @@ export type JsonSchemaProperty = {
   title?: string
   pattern?: string
   default?: unknown
-  enum?: string[]
+  enum?: Array<string | number | boolean>
   items?: JsonSchemaObject
   minimum?: number
   maximum?: number
@@ -46,8 +46,7 @@ export type JsonSchemaProperty = {
   anyOf?: JsonSchemaProperty[]
 }
 
-export type JsonSchemaObject = {
-  type?: string
+export type JsonSchemaObject = JsonSchemaProperty & {
   properties?: Record<string, JsonSchemaProperty>
   required?: string[]
   additionalProperties?: boolean

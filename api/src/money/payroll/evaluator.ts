@@ -276,7 +276,7 @@ function foldUnpricedWork(input: PayModelEvaluationInput): {
     })
     holidaySeconds = 0
   }
-  if (input.restDayMultiplier === null && restDaySeconds > 0) {
+  if (input.restDayMultiplier === null && input.restDayFlatHourly == null && restDaySeconds > 0) {
     basicSeconds += restDaySeconds
     steps.push({
       kind: 'input',
@@ -320,7 +320,7 @@ function priceMultiWindowPremiums(input: PayModelEvaluationInput): {
       additionalBasicSeconds += holidaySeconds
       holidaySeconds = 0
     }
-    if (w.restDayMultiplier === null && restDaySeconds > 0) {
+    if (w.restDayMultiplier === null && w.restDayFlatHourly == null && restDaySeconds > 0) {
       additionalBasicSeconds += restDaySeconds
       restDaySeconds = 0
     }
@@ -334,6 +334,7 @@ function priceMultiWindowPremiums(input: PayModelEvaluationInput): {
       otRuleParameters: w.otRuleParameters,
       restDayMultiplier: w.restDayMultiplier,
       restDayRuleId: w.restDayRuleId,
+      restDayFlatHourly: w.restDayFlatHourly,
       phMultiplier: w.phMultiplier,
     }
     for (const line of buildPremiumLines(windowedInput)) {

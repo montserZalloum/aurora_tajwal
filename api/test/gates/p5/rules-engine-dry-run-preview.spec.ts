@@ -699,6 +699,69 @@ describe('RE-008 / PD-568 · the dry run really previews every kind, for real', 
     expect(String(report.summary?.period_before_effective_message ?? '')).toContain('لا أثر')
   })
 
+  it('daily-wage cohort rows reuse the same contract totals returned by the P-2 preview', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-10-15T12:00:00.000Z'))
+    const period = '2026-05'
+    const effectiveDate = '2026-05-01'
+    await seedPayrollRuleLayer({ effectiveFrom: '2020-01-01' })
+    const month = await seedPayrollMonthFixture({
+      period,
+      attendanceType: 'يوميات',
+      payRateKind: 'daily',
+      payRate: '14.0000',
+      hoursPerDay: 8,
+      restDates: [effectiveDate],
+      secondsByDay: { 1: 3 * HOUR, 15: 8 * HOUR },
+      classify: true,
+    })
+    await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: period })
+    const draft = await seedOverrideDraft('RF568DAILY', 2, {
+      rest_day_multiplier: {
+        enabled: true,
+        variant: 'flat_per_hour',
+        multiplier: '1.5000',
+        flat_hourly: '1.0000',
+      },
+    })
+    const { rows: restDayTemplates } = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM rule_template
+        WHERE kind = 'rest_day_multiplier' AND code = 'default' AND template_version = 2`,
+    )
+    const restDayTemplate = restDayTemplates[0]
+    if (!restDayTemplate) throw new Error('daily-wage dry-run witness: migration 1283 did not install rest-day v2')
+    await ownerPool().query(
+      `UPDATE rule SET template_id = $2
+        WHERE rule_set_id = $1 AND kind = 'rest_day_multiplier'`,
+      [draft.id, restDayTemplate.id],
+    )
+    const versionHash = await createRuleSetService().versionHash(draft.id)
+    await ownerPool().query('UPDATE rule_set SET version_hash = $2 WHERE id = $1', [draft.id, versionHash])
+    const dryRunner = await seedUser({ id: fixtureId('RF568DRYBY', 8), login: 'rf568-daily-runner' })
+    const report = await createDryRunner({
+      evaluator: createMonthlyEvaluator(),
+      cohorts: createContractCohortSource(),
+    }).run(draft.id, period, dryRunner.id, { effectiveFrom: effectiveDate })
+
+    expect(report.summary?.period_before_effective).toBe(false)
+    expect(report.summary?.effective_from).toBe(effectiveDate)
+    const p2Deltas = report.summary?.employee_deltas as Array<{
+      employmentContractId: string; before: string; after: string; delta: string
+    }>
+    const p2 = p2Deltas.find((entry) => entry.employmentContractId === month.contract.id)
+    expect(p2, 'the P-2 payroll preview must have priced this daily-wage contract').toBeDefined()
+    const row = report.rows.find((entry) =>
+      (entry as unknown as { employment_contract_id?: string }).employment_contract_id === month.contract.id,
+    )
+    expect(row, 'daily_wage must be a priced cohort row, not a skipped subject').toBeDefined()
+    expect(row).toMatchObject({ employment_contract_id: month.contract.id, before: p2?.before, after: p2?.after, delta: p2?.delta })
+    expect(
+      (report.summary?.skipped_subjects as Array<{ subject: { person_id?: string }; reason: string }>).some(
+        (entry) => entry.subject.person_id === month.person.id && entry.reason.startsWith('pay_model.daily_wage'),
+      ),
+    ).toBe(false)
+  })
+
   it('no-leak: the always-rolled-back simulation writes nothing outside its own report row', async () => {
     const period = today().slice(0, 7)
     await seedPayrollRuleLayer({ effectiveFrom: '2026-01-01' })

@@ -431,7 +431,7 @@ function monthlyPremiumBasis(slip: PersistedSlip, lineType: 'overtime' | 'rest_d
   ) return null
   const windowRules = input.premiumWindows?.map((window) => lineType === 'overtime'
     ? [window.ruleSetId, window.ruleSetVersion, window.otRuleParameters]
-    : [window.ruleSetId, window.ruleSetVersion, window.otRuleParameters, window.restDayMultiplier, window.restDayRuleId])
+    : [window.ruleSetId, window.ruleSetVersion, window.otRuleParameters, window.restDayMultiplier, window.restDayFlatHourly, window.restDayRuleId])
   return stableJson({
     payRate: input.payRate,
     templateCode: input.templateCode,
@@ -445,7 +445,7 @@ function monthlyPremiumBasis(slip: PersistedSlip, lineType: 'overtime' | 'rest_d
     ...(lineType === 'overtime'
       ? { otRuleParameters: input.otRuleParameters, windowRules }
       : { otRuleParameters: input.otRuleParameters, restDayMultiplier: input.restDayMultiplier,
-          restDayRuleId: input.restDayRuleId, windowRules }),
+          restDayFlatHourly: input.restDayFlatHourly, restDayRuleId: input.restDayRuleId, windowRules }),
   })
 }
 
@@ -529,6 +529,7 @@ function monthlyPremiumWholeExact(
     holidaySeconds: 0,
     otRuleParameters: window?.otRuleParameters ?? representative.otRuleParameters,
     restDayMultiplier: window?.restDayMultiplier ?? representative.restDayMultiplier,
+    restDayFlatHourly: window?.restDayFlatHourly ?? representative.restDayFlatHourly,
     restDayRuleId: window?.restDayRuleId ?? representative.restDayRuleId,
     phMultiplier: null,
   }).find((line) => line.lineType === lineType && line.hourClass === firstLine.hourClass)
@@ -1014,7 +1015,14 @@ function buildEvaluatorInput(
   // P5-FIX-08 (a): a rule with `enabled: false` is NO rule — the resolver merges the
   // template's defaults, so a disabled multiplier still carries `1.5000`; the evaluator
   // must see null so PD-407's fold prices the worked hours as basic.
-  const restMultiplier = enabledParameter(input.resolved.rest_day_multiplier?.parameters, 'multiplier')
+  const restDayParameters = input.resolved.rest_day_multiplier?.parameters
+  const restDayVariant = restDayParameters?.['variant']
+  const restMultiplier = restDayVariant === 'flat_per_hour'
+    ? undefined
+    : enabledParameter(restDayParameters, 'multiplier')
+  const restFlatHourly = restDayVariant === 'flat_per_hour'
+    ? enabledParameter(restDayParameters, 'flat_hourly')
+    : undefined
   const phMultiplier = enabledParameter(input.resolved.ph_multiplier?.parameters, 'multiplier')
   return {
     employmentContractId: input.contract.id,
@@ -1046,6 +1054,7 @@ function buildEvaluatorInput(
     otRuleParameters: input.resolved.ot_rule?.parameters ?? null,
     restDayMultiplier: typeof restMultiplier === 'string' ? restMultiplier : null,
     restDayRuleId: input.resolved.rest_day_multiplier?.ruleId ?? null,
+    restDayFlatHourly: typeof restFlatHourly === 'string' ? restFlatHourly : null,
     phMultiplier: typeof phMultiplier === 'string' ? phMultiplier : null,
     // PD-562 (RE-010) — passthrough only; absent for the common single-window case.
     premiumWindows: input.premiumWindows,

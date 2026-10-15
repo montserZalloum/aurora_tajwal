@@ -61,14 +61,19 @@ const SKIPPED_REASON =
 export function createPgDryRunner(deps: ReportDeps) {
   const traces = createPgTraceStore()
   return {
-    async run(ruleSetId: string, period: string, by: string, reportId?: string, expectedHash?: string): Promise<DryRunReport> {
+    async run(
+      ruleSetId: string,
+      period: string,
+      by: string,
+      options: { effectiveFrom?: string; reportId?: string; expectedHash?: string } = {},
+    ): Promise<DryRunReport> {
       // RE-008 / PD-568 — the REAL preview: a hypothetical activation, reprocessed with
       // the SAME hooks a real one runs, inside its OWN transaction that is ALWAYS rolled
       // back (kind-preview.ts). This runs BEFORE and OUTSIDE the legacy cohort loop
       // below (which is left byte-identical, on its own transaction, for every P0-P5
       // gate spec that already pins its `rows`/`summary.changed_subjects` shape) — the
       // two payloads are merged into ONE report row at the single INSERT below.
-      const kindPreview = await buildKindPreview({ cohorts: deps.cohorts }, ruleSetId, period, by)
+      const kindPreview = await buildKindPreview({ cohorts: deps.cohorts }, ruleSetId, period, by, options.effectiveFrom)
 
       return inTransaction(async (tx) => {
         const { rows: setRows } = await tx.query<SetRow>(
@@ -81,7 +86,7 @@ export function createPgDryRunner(deps: ReportDeps) {
           set.version_hash ?? (await createRuleSetService().versionHash(ruleSetId))
         // An edit while a queued preview was running must never turn its old result
         // into the set's latest report. Activation's hash guard remains authoritative.
-        if (expectedHash && versionHash !== expectedHash) {
+        if (options.expectedHash && versionHash !== options.expectedHash) {
           throw new Error('rule set changed after its dry run was queued')
         }
 
@@ -181,6 +186,46 @@ export function createPgDryRunner(deps: ReportDeps) {
           })
         }
 
+        // G-63 / PD-385: reuse the real P-2 contract totals for daily-wage subjects.
+        // The cohort adapter has no contract rate, so this joins its named refusal to the
+        // same person's P-2 preview delta instead of duplicating the daily-wage formula.
+        const dailyContractsByPerson = new Map<string, typeof kindPreview.employeeDeltas>()
+        for (const delta of kindPreview.employeeDeltas) {
+          if (delta.payRateKind !== 'daily') continue
+          const matches = dailyContractsByPerson.get(delta.personId) ?? []
+          matches.push(delta)
+          dailyContractsByPerson.set(delta.personId, matches)
+        }
+        const remainingSkipped: typeof skippedSubjects = []
+        const includedDailyContracts = new Set<string>()
+        let changedDaily = 0
+        for (const skipped of skippedSubjects) {
+          if (!skipped.reason.startsWith('pay_model.daily_wage')) {
+            remainingSkipped.push(skipped)
+            continue
+          }
+          const personId = skipped.subject.person_id
+          const deltas = typeof personId === 'string' ? dailyContractsByPerson.get(personId) ?? [] : []
+          if (deltas.length === 0) {
+            remainingSkipped.push(skipped)
+            continue
+          }
+          for (const delta of deltas) {
+            if (includedDailyContracts.has(delta.employmentContractId)) continue
+            includedDailyContracts.add(delta.employmentContractId)
+            if (!Money.of(delta.delta).isZero()) changedDaily += 1
+            rows.push({
+              subject: skipped.subject,
+              employment_contract_id: delta.employmentContractId,
+              person_name_ar: delta.personNameAr,
+              before: delta.before,
+              after: delta.after,
+              delta: delta.delta,
+            })
+          }
+        }
+        skippedSubjects.splice(0, skippedSubjects.length, ...remainingSkipped)
+
         const { rows: skippedRows } = await tx.query<{ kind: RuleKind }>(
           `SELECT DISTINCT r.kind
              FROM rule r
@@ -199,7 +244,7 @@ export function createPgDryRunner(deps: ReportDeps) {
         // the UI (A-9) reads the headline from THESE fields, never the legacy count alone.
         const summary: Record<string, unknown> = {
           evaluated_subjects: rows.length,
-          changed_subjects: changed,
+          changed_subjects: changed + changedDaily,
           skipped_kinds: skipped.length,
           // PD-385: subjects the cohort form could not price, with the reason, by name.
           skipped_subjects: skippedSubjects,
@@ -216,10 +261,12 @@ export function createPgDryRunner(deps: ReportDeps) {
           not_previewable: kindPreview.kindOutcomes
             .filter((outcome) => outcome.status === 'not_previewable')
             .map((outcome) => ({ kind: outcome.kind, reason: outcome.reason })),
-          employee_deltas: kindPreview.employeeDeltas,
+          employee_deltas: kindPreview.employeeDeltas.map(({ employmentContractId, personNameAr, before, after, delta }) => ({
+            employmentContractId, personNameAr, before, after, delta,
+          })),
         }
 
-        const id = reportId ?? ulid()
+        const id = options.reportId ?? ulid()
         await tx.query(
           `INSERT INTO dry_run_report
              (id, rule_set_id, version_hash, period, ran_by, status, row_count, rows, summary,

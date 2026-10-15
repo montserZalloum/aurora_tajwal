@@ -1,7 +1,10 @@
 import { z } from 'zod'
 
 /** Phase-0 §316/326: POST accepts intent; job progress and the report are separate reads. */
-export const dryRunStartInputSchema = z.strictObject({ period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) })
+export const dryRunStartInputSchema = z.strictObject({
+  period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+  effective_from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+})
 export const dryRunStartResponseSchema = z.strictObject({
   job_id: z.string().min(1),
   status: z.literal('queued'),

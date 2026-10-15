@@ -5,6 +5,7 @@ import {
   queueSlaParameters,
   resolveQueueSla,
   RULE_KINDS,
+  type PayRateKind,
   type RuleKind,
   type TargetingSubject,
 } from '@tajwal/contracts'
@@ -158,6 +159,8 @@ function kindForLineKey(key: string): RuleKind {
 
 export type KindPreviewLineDelta = {
   employmentContractId: string
+  personId: string
+  payRateKind: PayRateKind
   personNameAr: string | null
   before: string
   after: string
@@ -311,12 +314,13 @@ export async function buildKindPreview(
   ruleSetId: string,
   period: string,
   by: string,
+  effectiveFrom?: string,
 ): Promise<KindPreviewPayload> {
   try {
     // NEVER `inTransaction()` here: this must open its OWN connection every time, so a
     // caller that happens to already be inside a transaction can never have ITS
     // transaction rolled back by this function's intentional throw.
-    await withTransaction((tx) => simulate(tx, deps, ruleSetId, period, by))
+    await withTransaction((tx) => simulate(tx, deps, ruleSetId, period, by, effectiveFrom ?? today()))
   } catch (error) {
     if (error instanceof PreviewRollback) return error.payload
     throw error
@@ -331,6 +335,7 @@ async function simulate(
   ruleSetId: string,
   period: string,
   by: string,
+  effectiveFrom: string,
 ): Promise<never> {
   const { rows: setRows } = await tx.query<{
     id: string
@@ -348,7 +353,6 @@ async function simulate(
   )
   const active = activeRows[0] ?? null
 
-  const effectiveFrom = today()
   const periodStart = `${period}-01`
   const periodEnd = lastDayOfMonth(period)
   const periodBeforeEffective = periodEnd < effectiveFrom
@@ -689,6 +693,16 @@ async function simulate(
 
   // -------------------------------------------------------------- (d) diff — payroll
   const contractIds = new Set([...beforeSlips.keys(), ...afterSlips.keys()])
+  const contractMeta = new Map<string, { personId: string; payRateKind: PayRateKind }>()
+  if (contractIds.size > 0) {
+    const { rows: contracts } = await tx.query<{ id: string; person_id: string; pay_rate_kind: PayRateKind }>(
+      `SELECT id, person_id, pay_rate_kind FROM employment_contract WHERE id = ANY($1::text[])`,
+      [[...contractIds]],
+    )
+    for (const contract of contracts) {
+      contractMeta.set(contract.id, { personId: contract.person_id, payRateKind: contract.pay_rate_kind })
+    }
+  }
   const employeeDeltas: KindPreviewLineDelta[] = []
   /**
    * R2-001 — `total` is the SUM of every contract's own (already window-summed,
@@ -710,12 +724,16 @@ async function simulate(
   for (const contractId of contractIds) {
     const b = beforeSlips.get(contractId)
     const a = afterSlips.get(contractId)
+    const meta = contractMeta.get(contractId)
+    if (!meta) throw new Error(`dry-run payroll preview contract ${contractId} no longer exists`)
     const bNet = b ? Money.of(b.net) : Money.zero()
     const aNet = a ? Money.of(a.net) : Money.zero()
     const netDelta = aNet.sub(bNet)
     if (!netDelta.isZero()) affectedContracts += 1
     employeeDeltas.push({
       employmentContractId: contractId,
+      personId: meta.personId,
+      payRateKind: meta.payRateKind,
       personNameAr: a?.personNameAr ?? b?.personNameAr ?? null,
       before: bNet.toString(),
       after: aNet.toString(),

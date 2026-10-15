@@ -15,9 +15,9 @@ type ArrayParamProps = {
   name: string
   property: JsonSchemaProperty
   disabled: boolean
-  control: Control<FieldValues>
+  control?: Control<FieldValues>
   register: UseFormRegister<FieldValues>
-  setValue: UseFormSetValue<FieldValues>
+  setValue?: UseFormSetValue<FieldValues>
   ruleKind: RuleKind
   /**
    * R2-007 (rules-engine QA run 02): `errors.parameters[name]` as React Hook Form
@@ -30,8 +30,133 @@ type ArrayParamProps = {
   fieldErrors: Record<string, unknown> | undefined
 }
 
-/** R-36: only object-item arrays become row editors; scalar arrays keep their text field. */
-function ArrayObjectParam({ name, property, disabled, control, register, setValue, ruleKind, fieldErrors }: ArrayParamProps) {
+type ArrayObjectParamProps = Omit<ArrayParamProps, 'control' | 'setValue'> & {
+  control: Control<FieldValues>
+  setValue: UseFormSetValue<FieldValues>
+}
+
+type ScalarArrayRowsProps = Pick<ArrayParamProps, 'name' | 'property' | 'disabled'> & {
+  control: Control<FieldValues>
+  setValue: UseFormSetValue<FieldValues>
+}
+
+const WEEKDAY_LABELS_AR = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد']
+const ENUM_VALUE_LABELS_AR: Record<string, string> = {
+  multiplier: 'المضاعف',
+  flat_per_hour: 'مبلغ ثابت لكل ساعة',
+  paid_leave: 'إجازة مدفوعة الأجر',
+  public_holiday: 'عطلة رسمية',
+}
+
+function enumValueLabel(name: string, value: string | number | boolean): string {
+  if (name === 'weekday_as_holiday' && typeof value === 'number' && value >= 1 && value <= 7) {
+    return WEEKDAY_LABELS_AR[value - 1]!
+  }
+  if (typeof value === 'string') {
+    return ENUM_VALUE_LABELS_AR[value] ?? HOUR_CLASS_LABEL_AR[value as keyof typeof HOUR_CLASS_LABEL_AR] ?? value
+  }
+  return String(value)
+}
+
+function scalarArrayOptions(name: string, property: JsonSchemaProperty): Array<{ value: string; label: string }> {
+  const item = property.items
+  if (!item) return []
+  let values: Array<string | number | boolean> = item.enum ?? []
+  if (values.length === 0 && name === 'weekday_as_holiday') values = [1, 2, 3, 4, 5, 6, 7]
+  if (values.length === 0 && item.type === 'integer' && Number.isInteger(item.minimum) && Number.isInteger(item.maximum)) {
+    values = Array.from({ length: Math.max(0, item.maximum! - item.minimum! + 1) }, (_, index) => item.minimum! + index)
+  }
+  return values.map((value) => ({ value: String(value), label: enumValueLabel(name, value) }))
+}
+
+function ScalarArrayParam({ name, property, disabled, control, register, setValue, ruleKind }: ArrayParamProps) {
+  const path = `parameters.${name}`
+  const item = property.items
+  const choices = scalarArrayOptions(name, property)
+  const defaultValues = Array.isArray(property.default) ? property.default.map(String) : []
+  const common = {
+    'data-testid': TESTIDS.a10.parameterField,
+    'aria-label': fieldLabel(name, property),
+    disabled,
+  }
+  const rules = registerRulesFor(name, property, false, ruleKind)
+
+  if (choices.length > 0) {
+    if (control) {
+      return (
+        <Field label={fieldLabel(name, property)}>
+          <Controller
+            control={control}
+            name={path as any}
+            rules={rules}
+            render={({ field }) => (
+              <Select
+                {...common}
+                multiple
+                name={field.name}
+                onBlur={field.onBlur}
+                value={Array.isArray(field.value) ? field.value.map(String) : []}
+                onChange={(event) => field.onChange(Array.from(event.currentTarget.selectedOptions, (option) =>
+                  item?.type === 'integer' || item?.type === 'number' ? Number(option.value) : option.value,
+                ))}
+              >
+                {choices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
+              </Select>
+            )}
+          />
+        </Field>
+      )
+    }
+    return (
+      <Field label={fieldLabel(name, property)}>
+        <Select {...common} multiple defaultValue={defaultValues} {...register(path, rules)}>
+          {choices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
+        </Select>
+      </Field>
+    )
+  }
+
+  // Future scalar arrays without a finite enum remain typed arrays too: each row edits
+  // one JSON item, never a JSON-looking string. Current schemas use the multi-select path.
+  if (control && setValue) {
+    return <ScalarArrayRows
+      name={name} property={property} disabled={disabled} control={control} setValue={setValue}
+    />
+  }
+  return (
+    <Field label={fieldLabel(name, property)}>
+      <Input {...common} {...register(path, rules)} />
+    </Field>
+  )
+}
+
+function ScalarArrayRows({ name, property, disabled, control, setValue }: ScalarArrayRowsProps) {
+  const path = `parameters.${name}`
+  const watched = useWatch({ control, name: path as any })
+  const rows = Array.isArray(watched) ? watched as unknown[] : Array.isArray(property.default) ? property.default : []
+  const update = (index: number, value: string) => {
+    const next = [...rows]
+    next[index] = property.items?.type === 'integer' || property.items?.type === 'number' ? Number(value) : value
+    setValue?.(path as any, next, { shouldDirty: true, shouldValidate: true })
+  }
+  return (
+    <div className="min-w-0">
+      <div className="lbl mb-1">{fieldLabel(name, property)}</div>
+      <div className="space-y-1">
+        {rows.map((value, index) => (
+          <div className="flex gap-1" key={`${name}-${index}`}>
+            <Input aria-label={`${fieldLabel(name, property)} — القيمة ${index + 1}`} value={String(value ?? '')} disabled={disabled} onChange={(event) => update(index, event.target.value)} />
+            <Button type="button" variant="ghost" aria-label={`حذف القيمة ${index + 1}`} disabled={disabled} onClick={() => setValue?.(path as any, rows.filter((_, rowIndex) => rowIndex !== index), { shouldDirty: true, shouldValidate: true })}>حذف</Button>
+          </div>
+        ))}
+        <Button type="button" variant="secondary" aria-label="إضافة قيمة" disabled={disabled} onClick={() => setValue?.(path as any, [...rows, ''], { shouldDirty: true, shouldValidate: true })}>إضافة قيمة</Button>
+      </div>
+    </div>
+  )
+}
+
+/** R-36: object-item arrays become row editors; primitive arrays stay typed arrays. */
+function ArrayObjectParam({ name, property, disabled, control, register, setValue, ruleKind, fieldErrors }: ArrayObjectParamProps) {
   const path = `parameters.${name}`
   const itemSchema = property.items as JsonSchemaObject
   const columns = Object.entries(itemSchema.properties ?? {})
@@ -102,9 +227,9 @@ function ArrayObjectParam({ name, property, disabled, control, register, setValu
                   const cellValue = cellSource === null || cellSource === undefined ? '' : String(cellSource)
                   const enumOptions = column.enum?.map((value) => ({
                     value,
-                    label: HOUR_CLASS_LABEL_AR[value as keyof typeof HOUR_CLASS_LABEL_AR],
+                    label: enumValueLabel(columnName, value),
                   }))
-                  const hasMappedEnum = !!enumOptions?.length && enumOptions.every((option) => !!option.label)
+                  const hasMappedEnum = !!enumOptions?.length
                   // R2-007: the SAME per-field error React Hook Form already records
                   // for this cell — `registerRulesFor`'s own `validate` (R2-005's bound
                   // check included) blocks the save correctly today; only the VISUAL
@@ -142,7 +267,7 @@ function ArrayObjectParam({ name, property, disabled, control, register, setValu
                           onChange={(event) => updateRow(rowIndex, columnName, event.target.value)}
                         >
                           {enumOptions?.map((option) => (
-                            <option key={option.value} value={option.value}>{option.label}</option>
+                            <option key={String(option.value)} value={String(option.value)}>{option.label}</option>
                           ))}
                         </Select>
                       ) : (
@@ -308,6 +433,16 @@ export function ParamsForm({
               />
             )
           }
+          if (prop.type === 'array' && prop.items && prop.items.type !== 'object') {
+            return (
+              <div key={name} className="min-w-0">
+                <ScalarArrayParam
+                  name={name} property={prop} disabled={disabled} control={control}
+                  register={register} setValue={setValue} ruleKind={template.kind} fieldErrors={errors[name] as Record<string, unknown> | undefined}
+                />
+              </div>
+            )
+          }
           const common = {
             'data-testid': TESTIDS.a10.parameterField,
             'aria-label': label,
@@ -342,6 +477,15 @@ export function ParamsForm({
                       </Select>
                     )}
                   />
+                </Field>
+              ) : prop.enum?.length ? (
+                <Field label={label}>
+                  <Select
+                    {...common}
+                    {...register(path, registerRulesFor(name, prop, isRequiredParam(template.parameterSchema, name), template.kind))}
+                  >
+                    {prop.enum.map((value) => <option key={String(value)} value={String(value)}>{enumValueLabel(name, value)}</option>)}
+                  </Select>
                 </Field>
               ) : (
                 <Field label={label}>

@@ -250,10 +250,22 @@ async function fillAndSave(page: ActionPage, input: RuleDraft, existingId?: stri
     const field = parameterField(key)
     await field.waitFor({ state: 'visible' })
     const tag = await field.evaluate(node => node.tagName.toLowerCase())
-    if (tag === 'select') await field.selectOption(value === null ? '' : String(value))
+    if (tag === 'select') {
+      const isMultiple = await field.evaluate(node => (node as HTMLSelectElement).multiple)
+      if (Array.isArray(value)) {
+        if (!isMultiple) throw new HarnessError('CONFIGURATION', `A-10 array parameter ${key} has no multi-select control.`)
+        await field.selectOption(value.map(String))
+      } else {
+        if (isMultiple) throw new HarnessError('CONFIGURATION', `A-10 multi-select parameter ${key} needs an array value.`)
+        await field.selectOption(value === null ? '' : String(value))
+      }
+    }
     else if (await field.getAttribute('type') === 'checkbox') {
       await field.setChecked(value === true || value === 'true')
-    } else await field.fill(value === null ? '' : Array.isArray(value) ? JSON.stringify(value) : String(value))
+    } else {
+      if (Array.isArray(value)) throw new HarnessError('CONFIGURATION', `A-10 array parameter ${key} needs a multi-select or row editor.`)
+      await field.fill(value === null ? '' : String(value))
+    }
   }
   let pickerEvidence: RulePickerEvidence | undefined
   if (expectedGradeLabel) {

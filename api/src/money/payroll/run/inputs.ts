@@ -608,6 +608,18 @@ function enabledMultiplier(parameters: Record<string, unknown> | undefined): str
   return typeof multiplier === 'string' ? multiplier : null
 }
 
+function enabledRestDayPricing(parameters: Record<string, unknown> | undefined): {
+  multiplier: string | null
+  flatHourly: string | null
+} {
+  if (!parameters || parameters['enabled'] === false) return { multiplier: null, flatHourly: null }
+  if (parameters['variant'] === 'flat_per_hour') {
+    const flatHourly = parameters['flat_hourly']
+    return { multiplier: null, flatHourly: typeof flatHourly === 'string' ? flatHourly : null }
+  }
+  return { multiplier: enabledMultiplier(parameters), flatHourly: null }
+}
+
 /**
  * PD-673 §12.4b — the rule set IN FORCE on `date` for the contract's scope, for a contract-day
  * that has NO classification row.
@@ -699,6 +711,7 @@ async function resolvePremiumWindowKinds(
   otRuleParameters: Record<string, unknown> | null
   restDayMultiplier: string | null
   restDayRuleId: string | null
+  restDayFlatHourly: string | null
   phMultiplier: string | null
   holidayAllowanceParameters: Record<string, unknown> | null
   ruleSetVersion: number
@@ -708,6 +721,7 @@ async function resolvePremiumWindowKinds(
   let otRuleParameters: Record<string, unknown> | null = null
   let restDayMultiplier: string | null = null
   let restDayRuleId: string | null = null
+  let restDayFlatHourly: string | null = null
   let phMultiplier: string | null = null
   let holidayAllowanceParameters: Record<string, unknown> | null = null
   let ruleSetVersion = 0
@@ -717,7 +731,9 @@ async function resolvePremiumWindowKinds(
       ruleSetVersion = resolution.step.ruleSetVersion ?? ruleSetVersion
       if (kind === 'ot_rule') otRuleParameters = resolution.parameters
       if (kind === 'rest_day_multiplier') {
-        restDayMultiplier = enabledMultiplier(resolution.parameters)
+        const pricing = enabledRestDayPricing(resolution.parameters)
+        restDayMultiplier = pricing.multiplier
+        restDayFlatHourly = pricing.flatHourly
         restDayRuleId = resolution.rule.id
       }
       if (kind === 'ph_multiplier') phMultiplier = enabledMultiplier(resolution.parameters)
@@ -728,6 +744,7 @@ async function resolvePremiumWindowKinds(
           otRuleParameters,
           restDayMultiplier,
           restDayRuleId,
+          restDayFlatHourly,
           phMultiplier,
           holidayAllowanceParameters,
           ruleSetVersion,
@@ -740,6 +757,7 @@ async function resolvePremiumWindowKinds(
           otRuleParameters,
           restDayMultiplier,
           restDayRuleId,
+          restDayFlatHourly,
           phMultiplier,
           holidayAllowanceParameters,
           ruleSetVersion,
@@ -753,6 +771,7 @@ async function resolvePremiumWindowKinds(
     otRuleParameters,
     restDayMultiplier,
     restDayRuleId,
+    restDayFlatHourly,
     phMultiplier,
     holidayAllowanceParameters,
     ruleSetVersion,
@@ -1412,6 +1431,7 @@ async function readContractInputs(
         otRuleParameters: resolvedWindow.otRuleParameters,
         restDayMultiplier: resolvedWindow.restDayMultiplier,
         restDayRuleId: resolvedWindow.restDayRuleId,
+        restDayFlatHourly: resolvedWindow.restDayFlatHourly,
         phMultiplier: resolvedWindow.phMultiplier,
       })
       holidayAllowanceWindowParams.push({

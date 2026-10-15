@@ -105,6 +105,68 @@ const GENERIC_ARRAY_TEMPLATE: TemplateRow = {
   },
 }
 
+const REST_DAY_FLAT_TEMPLATE: TemplateRow = {
+  id: 'TPL-REST-DAY-FLAT-2',
+  kind: 'rest_day_multiplier',
+  code: 'default',
+  templateVersion: 2,
+  implementationKey: 'RestDayMultiplierV2',
+  parameterSchema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['enabled', 'variant', 'multiplier', 'flat_hourly'],
+    properties: {
+      enabled: { type: 'boolean', title: 'مفعّلة', default: true },
+      variant: {
+        type: 'string', title: 'طريقة التسعير', enum: ['multiplier', 'flat_per_hour'], default: 'multiplier',
+      },
+      multiplier: { type: 'string', title: 'المضاعف', pattern: '^\\d+(\\.\\d{1,4})?$', default: '1.5000' },
+      flat_hourly: { type: 'string', title: 'الأجر الثابت بالساعة', pattern: '^\\d+(\\.\\d{1,4})?$', default: '1.0000' },
+    },
+  },
+}
+
+const ARRAY_KINDS = ['classification_source', 'ss_policy', 'leave_policy', 'income_tax'] as const
+type ArrayKind = typeof ARRAY_KINDS[number]
+const ARRAY_TEMPLATES: TemplateRow[] = [
+  {
+    id: 'TPL-ARRAY-classification_source', kind: 'classification_source', code: 'array-roundtrip', templateVersion: 3,
+    implementationKey: 'ArrayRoundTripFixture',
+    parameterSchema: { type: 'object', properties: {
+      enabled: { type: 'boolean', title: 'التفعيل', default: true },
+      checkout_bands: { type: 'array', title: 'شرائح وقت الانصراف', items: { type: 'object', required: ['at', 'ot_hours'], properties: { at: { type: 'string', title: 'وقت الانصراف' }, ot_hours: { type: 'string', title: 'ساعات الإضافي' } } } },
+      night_bands: { type: 'array', title: 'شرائح الليل', items: { type: 'object', required: ['from', 'to', 'ot_hours'], properties: { from: { type: 'string', title: 'من' }, to: { type: 'string', title: 'إلى' }, ot_hours: { type: 'string', title: 'ساعات الإضافي' } } } },
+      date_overrides: { type: 'array', title: 'استثناءات بالتاريخ', items: { type: 'object', required: ['date', 'hour_class'], properties: { date: { type: 'string', title: 'التاريخ' }, hour_class: { type: 'string', title: 'فئة الساعات', enum: ['overtime_holiday', 'overtime', 'regular'] } } } },
+      weekday_as_holiday: { type: 'array', title: 'أيام الأسبوع المحسوبة عطلات', items: { type: 'integer', enum: [1, 2, 3, 4, 5, 6, 7] } },
+    } },
+  },
+  {
+    id: 'TPL-ARRAY-ss_policy', kind: 'ss_policy', code: 'array-roundtrip', templateVersion: 2,
+    implementationKey: 'ArrayRoundTripFixture',
+    parameterSchema: { type: 'object', properties: {
+      enabled: { type: 'boolean', title: 'التفعيل', default: true },
+      counted_entitled_states: { type: 'array', title: 'الأيام المستحقة التي تُحسب في الضمان', items: { type: 'string', enum: ['paid_leave', 'public_holiday'] } },
+    } },
+  },
+  {
+    id: 'TPL-ARRAY-leave_policy', kind: 'leave_policy', code: 'array-roundtrip', templateVersion: 2,
+    implementationKey: 'ArrayRoundTripFixture',
+    parameterSchema: { type: 'object', properties: {
+      enabled: { type: 'boolean', title: 'التفعيل', default: true },
+      annual_tiers: { type: 'array', title: 'شرائح السنة', items: { type: 'object', required: ['from_year', 'to_year', 'days'], properties: { from_year: { type: 'integer', title: 'من سنة' }, to_year: { type: ['integer', 'null'], title: 'إلى سنة' }, days: { type: 'integer', title: 'عدد الأيام' } } } },
+      sick_tiers: { type: 'array', title: 'شرائح المرض', items: { type: 'object', required: ['sequence', 'from_day', 'to_day', 'pay_percentage', 'condition_kind', 'evidence_required'], properties: { sequence: { type: 'integer', title: 'الترتيب' }, from_day: { type: 'integer', title: 'من يوم' }, to_day: { type: ['integer', 'null'], title: 'إلى يوم' }, pay_percentage: { type: 'string', title: 'نسبة الدفع' }, condition_kind: { type: 'string', title: 'نوع الشرط' }, evidence_required: { type: 'boolean', title: 'يتطلب إثباتاً' } } } },
+    } },
+  },
+  {
+    id: 'TPL-ARRAY-income_tax', kind: 'income_tax', code: 'array-roundtrip', templateVersion: 2,
+    implementationKey: 'ArrayRoundTripFixture',
+    parameterSchema: { type: 'object', properties: {
+      enabled: { type: 'boolean', title: 'التفعيل', default: true },
+      brackets: { type: 'array', title: 'الشرائح', items: { type: 'object', required: ['up_to', 'rate'], properties: { up_to: { type: ['string', 'null'], title: 'حتى' }, rate: { type: 'string', title: 'المعدل' } } } },
+    } },
+  },
+]
+
 const DRAFT: RuleSetDetail = {
   id: 'RS-T16B',
   legalEntityId: 'LE-TAJWAL',
@@ -177,6 +239,7 @@ const DRAFT_OT: RuleSetDetail = {
 
 let sent: Array<{ url: string; method: string; body: Record<string, unknown> }> = []
 let fetchMock: ReturnType<typeof vi.fn>
+let detailReply: RuleSetDetail = DRAFT
 /** R2-007: a test that needs the server to REFUSE the save (a 422 the client-side
  *  validation would not itself have caught) overrides this before rendering. */
 let saveReply: (() => Response) | null = null
@@ -187,6 +250,7 @@ const json = (body: unknown, status = 200) =>
 beforeEach(() => {
   sent = []
   saveReply = null
+  detailReply = DRAFT
   fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = String(input)
     const method = (init.method ?? 'GET').toUpperCase()
@@ -195,15 +259,24 @@ beforeEach(() => {
       sent.push({ url, method, body })
       if (saveReply) return saveReply()
       const saved: RuleRow = {
-        id: 'RUL-T16B-SAVED',
+        // Edit requests may omit `id` from the body; preserve the row selected by the
+        // route so the next detail read exercises the saved parameters, not a new rule.
+        id: typeof body.id === 'string' && body.id ? body.id : detailReply.rules[0]?.id ?? 'RUL-T16B-SAVED',
         ruleSetId: DRAFT.id,
         kind: body.kind as RuleRow['kind'],
         targeting: body.targeting as RuleRow['targeting'],
         priority: body.priority as number,
-        scopeLevel: body.scopeLevel as RuleRow['scopeLevel'],
-        templateId: body.templateId as string,
+        scopeLevel: (body.scopeLevel ?? body.scope_level) as RuleRow['scopeLevel'],
+        templateId: (body.templateId ?? body.template_id) as string,
         parameters: body.parameters as Record<string, unknown>,
         notes: body.notes as string | undefined,
+      }
+      if (detailReply.id === DRAFT.id) {
+        const existingIndex = detailReply.rules.findIndex((rule) => rule.id === saved.id)
+        const rules = [...detailReply.rules]
+        if (existingIndex >= 0) rules[existingIndex] = saved
+        else rules.push(saved)
+        detailReply = { ...detailReply, rules }
       }
       return json(saved)
     }
@@ -211,12 +284,12 @@ beforeEach(() => {
     if (url.startsWith('/api/rule-templates')) {
       const query = new URL(url, 'http://tajwal.test').searchParams
       const kind = query.get('kind')
-      const rows = [CLASSIFICATION_TEMPLATE, GENERIC_ARRAY_TEMPLATE, OT_TEMPLATE_NULLABLE]
+      const rows = [CLASSIFICATION_TEMPLATE, GENERIC_ARRAY_TEMPLATE, OT_TEMPLATE_NULLABLE, REST_DAY_FLAT_TEMPLATE, ...ARRAY_TEMPLATES]
         .filter((row) => !kind || row.kind === kind)
       return json({ rows, total_row_count: rows.length })
     }
     if (url === `/api/rule-sets/${DRAFT.id}` || url.startsWith(`/api/rule-sets/${DRAFT.id}?`)) {
-      return json(DRAFT)
+      return json(detailReply)
     }
     if (url === `/api/rule-sets/${DRAFT_OT.id}` || url.startsWith(`/api/rule-sets/${DRAFT_OT.id}?`)) {
       return json(DRAFT_OT)
@@ -306,8 +379,14 @@ describe('A-10 edits schema-declared object arrays as tables', () => {
     change(within(overrides).getByLabelText('التاريخ — الصف 1'), '2026-02-01')
     change(within(overrides).getByLabelText('تصنيف الساعات — الصف 1'), 'overtime')
 
-    const weekdays = screen.getByLabelText('أيام العطلة الأسبوعية')
-    expect(weekdays.tagName).toBe('INPUT')
+    const weekdays = screen.getByLabelText('أيام العطلة الأسبوعية') as HTMLSelectElement
+    expect(weekdays.tagName).toBe('SELECT')
+    expect(weekdays.multiple).toBe(true)
+    expect(Array.from(weekdays.options).map((option) => option.textContent)).toEqual([
+      'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد',
+    ])
+    for (const option of Array.from(weekdays.options)) option.selected = ['5', '6'].includes(option.value)
+    fireEvent.change(weekdays)
     expect(screen.queryByRole('table', { name: 'أيام العطلة الأسبوعية' })).toBeNull()
 
     addSiteTarget()
@@ -326,6 +405,30 @@ describe('A-10 edits schema-declared object arrays as tables', () => {
     expect(typeof checkoutBands[0]?.ot_hours).toBe('string')
     expect(parameters.night_bands).toEqual([{ from: '21:30', to: '06:00', ot_hours: '3.5000' }])
     expect(parameters.date_overrides).toEqual([{ date: '2026-02-01', hour_class: 'overtime' }])
+    expect(parameters.weekday_as_holiday).toEqual([5, 6])
+  })
+
+  it('shows the rest-day flat hourly mode and saves exactly one selected pricing mode', async () => {
+    renderEditor()
+    await selectTemplate('rest_day_multiplier', REST_DAY_FLAT_TEMPLATE.id)
+
+    const variant = await screen.findByLabelText('طريقة التسعير') as HTMLSelectElement
+    expect(variant.tagName).toBe('SELECT')
+    expect(Array.from(variant.options).map((option) => option.textContent)).toEqual([
+      'المضاعف', 'مبلغ ثابت لكل ساعة',
+    ])
+    change(variant, 'flat_per_hour')
+    change(screen.getByLabelText('الأجر الثابت بالساعة'), '1.0000')
+    addSiteTarget()
+    clickButton(/^حفظ$/)
+
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]?.body.parameters).toMatchObject({
+      enabled: true,
+      variant: 'flat_per_hour',
+      multiplier: '1.5000',
+      flat_hourly: '1.0000',
+    })
   })
 
   it('chooses the table from the schema shape under a different rule kind too', async () => {
@@ -355,6 +458,114 @@ describe('A-10 edits schema-declared object arrays as tables', () => {
       expect(fieldLabel(key, { type: 'string' })).toBe(label)
     }
   })
+})
+
+describe('A-10 array parameters round-trip through load, edit, save and reload', () => {
+  const cases: Array<{ kind: ArrayKind; parameters: Record<string, unknown> }> = [
+    {
+      kind: 'classification_source',
+      parameters: {
+        enabled: true, source: 'calendar', standard_day_hours: null,
+        checkout_bands: [{ at: '16:00', ot_hours: '1.0000' }],
+        night_bands: [{ from: '22:00', to: '06:00', ot_hours: '2.0000' }],
+        regular_hours: null, calendar_base: 'flat',
+        date_overrides: [{ date: '2026-01-01', hour_class: 'overtime' }],
+        partial_hour_unit: '0.1', time_parsing: 'hh:mm', weekday_as_holiday: [5],
+      },
+    },
+    { kind: 'ss_policy', parameters: { enabled: true, counted_entitled_states: ['paid_leave'] } },
+    {
+      kind: 'leave_policy',
+      parameters: {
+        enabled: true,
+        annual_tiers: [{ from_year: 1, to_year: 5, days: 14 }],
+        sick_tiers: [{ sequence: 1, from_day: 1, to_day: 14, pay_percentage: '100.00', condition_kind: 'none', evidence_required: false }],
+      },
+    },
+    { kind: 'income_tax', parameters: { enabled: true, brackets: [{ up_to: '1000.0000', rate: '0.0500' }] } },
+  ]
+
+  for (const { kind, parameters: initial } of cases) {
+    it(`${kind}: preserves each array's JSON value after an edit and a fresh load`, async () => {
+      const template = ARRAY_TEMPLATES.find((row) => row.kind === kind)!
+      const ruleId = `RUL-ARRAY-${kind}`
+      const initialRule: RuleRow = {
+        id: ruleId, ruleSetId: DRAFT.id, kind,
+        targeting: { all: [{ attr: 'site', op: 'eq', value: 'JPMC' }] },
+        priority: 10, scopeLevel: SCOPE_LEVELS.site, templateId: template.id, parameters: initial,
+      }
+      detailReply = { ...DRAFT, rules: [initialRule] }
+      renderEditorOn(`/admin/rule-editor?set=${DRAFT.id}&rule=${ruleId}`)
+
+      let expected: Record<string, unknown>
+      if (kind === 'classification_source') {
+        const weekdays = await screen.findByLabelText('أيام الأسبوع المحسوبة عطلات') as HTMLSelectElement
+        expect(weekdays.tagName).toBe('SELECT')
+        expect(weekdays.multiple).toBe(true)
+        expect(Array.from(weekdays.options).map((option) => option.textContent)).toEqual([
+          'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد',
+        ])
+        for (const option of Array.from(weekdays.options)) option.selected = ['1', '6'].includes(option.value)
+        fireEvent.change(weekdays)
+        const checkout = await screen.findByRole('table', { name: 'شرائح وقت الانصراف' })
+        change(within(checkout).getByLabelText('وقت الانصراف — الصف 1'), '15:30')
+        const night = await screen.findByRole('table', { name: 'شرائح الليل' })
+        change(within(night).getByLabelText('من — الصف 1'), '21:30')
+        const overrides = await screen.findByRole('table', { name: 'استثناءات بالتاريخ' })
+        change(within(overrides).getByLabelText('التاريخ — الصف 1'), '2026-02-01')
+        expected = {
+          checkout_bands: [{ at: '15:30', ot_hours: '1.0000' }],
+          night_bands: [{ from: '21:30', to: '06:00', ot_hours: '2.0000' }],
+          date_overrides: [{ date: '2026-02-01', hour_class: 'overtime' }],
+          weekday_as_holiday: [1, 6],
+        }
+      } else if (kind === 'ss_policy') {
+        const states = await screen.findByLabelText('الأيام المستحقة التي تُحسب في الضمان') as HTMLSelectElement
+        expect(states.tagName).toBe('SELECT')
+        expect(states.multiple).toBe(true)
+        for (const option of Array.from(states.options)) option.selected = option.value === 'public_holiday'
+        fireEvent.change(states)
+        expected = { counted_entitled_states: ['public_holiday'] }
+      } else if (kind === 'leave_policy') {
+        const annual = await screen.findByRole('table', { name: 'شرائح السنة' })
+        change(within(annual).getByLabelText('عدد الأيام — الصف 1'), '15')
+        const sick = await screen.findByRole('table', { name: 'شرائح المرض' })
+        change(within(sick).getByLabelText('نسبة الدفع — الصف 1'), '90.00')
+        expected = {
+          annual_tiers: [{ from_year: 1, to_year: 5, days: 15 }],
+          sick_tiers: [{ sequence: 1, from_day: 1, to_day: 14, pay_percentage: '90.00', condition_kind: 'none', evidence_required: false }],
+        }
+      } else {
+        const brackets = await screen.findByRole('table', { name: 'الشرائح' })
+        change(within(brackets).getByLabelText('المعدل — الصف 1'), '0.0750')
+        expected = { brackets: [{ up_to: '1000.0000', rate: '0.0750' }] }
+      }
+
+      clickButton(/^حفظ$/)
+      await waitFor(() => expect(sent).toHaveLength(1))
+      const saved = sent[0]?.body.parameters as Record<string, unknown>
+      for (const [key, value] of Object.entries(expected)) expect(saved[key], key).toEqual(value)
+      expect(detailReply.rules.find((rule) => rule.id === ruleId)?.parameters).toMatchObject(expected)
+
+      cleanup()
+      renderEditorOn(`/admin/rule-editor?set=${DRAFT.id}&rule=${ruleId}`)
+      if (kind === 'classification_source') {
+        const weekdays = await screen.findByLabelText('أيام الأسبوع المحسوبة عطلات') as HTMLSelectElement
+        expect(Array.from(weekdays.selectedOptions).map((option) => option.value)).toEqual(['1', '6'])
+        expect(within(await screen.findByRole('table', { name: 'شرائح وقت الانصراف' })).getByLabelText('وقت الانصراف — الصف 1')).toHaveProperty('value', '15:30')
+        expect(within(await screen.findByRole('table', { name: 'شرائح الليل' })).getByLabelText('من — الصف 1')).toHaveProperty('value', '21:30')
+        expect(within(await screen.findByRole('table', { name: 'استثناءات بالتاريخ' })).getByLabelText('التاريخ — الصف 1')).toHaveProperty('value', '2026-02-01')
+      } else if (kind === 'ss_policy') {
+        const states = await screen.findByLabelText('الأيام المستحقة التي تُحسب في الضمان') as HTMLSelectElement
+        expect(Array.from(states.selectedOptions).map((option) => option.value)).toEqual(['public_holiday'])
+      } else if (kind === 'leave_policy') {
+        expect(within(await screen.findByRole('table', { name: 'شرائح السنة' })).getByLabelText('عدد الأيام — الصف 1')).toHaveProperty('value', '15')
+        expect(within(await screen.findByRole('table', { name: 'شرائح المرض' })).getByLabelText('نسبة الدفع — الصف 1')).toHaveProperty('value', '90.00')
+      } else {
+        expect(within(await screen.findByRole('table', { name: 'الشرائح' })).getByLabelText('المعدل — الصف 1')).toHaveProperty('value', '0.0750')
+      }
+    })
+  }
 })
 
 /* ── RE-002: a nullable-but-required parameter's own default must be savable ── */

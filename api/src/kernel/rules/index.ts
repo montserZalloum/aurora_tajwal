@@ -367,6 +367,7 @@ export type DryRunLineDelta = {
 
 export type DryRunRow = {
   subject: Partial<TargetingSubject>
+  employment_contract_id?: string
   person_name_ar?: string | null
   before: string
   after: string
@@ -443,7 +444,12 @@ export interface DryRunEvaluator {
 }
 
 export interface DryRunner {
-  run(ruleSetId: string, period: string, by: string): Promise<DryRunReport>
+  run(
+    ruleSetId: string,
+    period: string,
+    by: string,
+    options?: { effectiveFrom?: string; reportId?: string; expectedHash?: string },
+  ): Promise<DryRunReport>
 }
 
 /**
