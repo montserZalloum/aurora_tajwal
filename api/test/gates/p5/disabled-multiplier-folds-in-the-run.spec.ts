@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { createPayrollRunService } from '../../../src/money/payroll/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import {
-  EID_2026,
   HOUR,
   P5_PERIOD_MAY,
   payslipLines,
@@ -22,21 +21,28 @@ import { ownerPool } from '../../setup.js'
  *     is the switch every template carries; the kernel resolver merges the template's
  *     defaults, so a disabled rule still carries `multiplier: '1.5000'`.
  *   · `run/compute.ts` `buildEvaluatorInput` read `parameters['multiplier']` without
- *     looking at `enabled`, so 05/gas's يوميات cohort (no rest, no holiday premium — spec
- *     §6.5 «none») priced 60 Eid hours as `holiday_work` × 1.5 instead of basic
- *     (الحسين AV 84 file vs 14 system).
+ *     looking at `enabled`. The historical 05/gas يوميات repro priced 60 Eid hours as
+ *     `holiday_work` × 1.5 instead of basic (الحسين AV 84 file vs 14 system); G-64 later
+ *     aligned daily wages with BR-2, which excludes them from PH marking entirely.
  *   · PD-407 — worked hours no rule prices as a premium are basic hours.
  *
  * ## §2.5 A — the checks this file answers
- * - **Red for the right reason.** Before the fix the slip carries a `holiday_work` line of
- *   8 h and the basic line 160 h; the assertion on the basic quantity fails on the value.
+ * - **Red for the right reason.** Before the fix an enabled multiplier incorrectly caused
+ *   `holiday_work` to price while `enabled: false`; the regression asserts the worked PH
+ *   folds into basic under the monthly pay model.
  * - **Reaches the writer.** The run + job are the writers; the fixture seeds the grid, the
  *   PH calendar and the rule layer only.
- * - **Golden not from the SUT.** 21 worked days × 8 h = 168 h basic on a 14 JOD / 8 h day
- *   ⇒ 168 × 1.75 = 294.0000 (spec.md:423's `(basic ÷ 8) × 14`).
- * - **Negative control is reachable.** The same month with the multiplier ENABLED prices
- *   the 8 h as `holiday_work` and leaves the basic at 160 h.
+ * - **Golden not from the SUT.** Monthly salary 434.0000 ÷ (8 × 31 calendar days) =
+ *   1.7500 JOD/h. The 26 Sat–Thu pattern days are 208 h; 5 Fridays leave a 40 h rest gap,
+ *   and this PH adds an 8 h allowance. Disabled: 208 basic + 40 rest + 8 PH allowance =
+ *   256 h, so 434 × 256 ÷ 248 = 448.0000. Enabled: 200 basic + 40 rest + 8 PH allowance
+ *   = 248 h, so 434 × 248 ÷ 248 = 434.0000; the PH line is 8 × (434 ÷ 248) × 1.5 =
+ *   21.0000. The daily control is 26 × 14 = 364.0000.
+ * - **Negative control is reachable.** The monthly multiplier ENABLED prices the 8 h as
+ *   `holiday_work`; the daily-wage control has no PH premium in either multiplier state.
  * - **Pins sourced.** PD-407; spec.md:423, :798.
+ * - **G-64 fixture change.** requirements §4.4:186 and BR-2:296 («daily-wage outside PH
+ *   marking entirely») require a monthly multiplier fixture; daily wages remain a no-PH control.
  * - **Tenancy probe: N/A.** In-process service, no route.
  */
 
@@ -47,19 +53,21 @@ const CTX: WriteContext = {
   requestId: 'p5-disabled-multiplier',
 }
 
-// 20 pattern work days plus the worked Eid day 26 May (a PH): Sat–Thu weeks, Fridays rest.
-const WORKED = [2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 23, 24, 26]
+// All 26 Sat–Thu pattern days are worked; 26 May is the sole PH, and Fridays are rest days.
+const WORKED = [2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 23, 24, 25, 26, 27, 28, 30, 31]
+const MAY_PH = ['2026-05-26']
 
-async function runMay(phMultiplier: Record<string, unknown>) {
+async function runMay(phMultiplier: Record<string, unknown>, payModel: 'monthly' | 'daily' = 'monthly') {
   await seedPayrollRuleLayer({ parameters: { ph_multiplier: phMultiplier } })
+  const dailyWage = payModel === 'daily'
   const month = await seedPayrollMonthFixture({
     period: P5_PERIOD_MAY,
-    attendanceType: 'يوميات',
-    payRateKind: 'daily',
-    payRate: '14.0000',
+    attendanceType: dailyWage ? 'يوميات' : 'شهري',
+    payRateKind: dailyWage ? 'daily' : 'monthly',
+    payRate: dailyWage ? '14.0000' : '434.0000',
     hoursPerDay: 8,
     workedDays: WORKED,
-    publicHolidays: EID_2026,
+    publicHolidays: MAY_PH,
   })
   const period = await seedAccountingPeriodFixture({
     departmentId: month.department.id,
@@ -79,19 +87,32 @@ async function runMay(phMultiplier: Record<string, unknown>) {
 }
 
 describe('P5-FIX-08 (a) · a disabled multiplier rule is no rule — the worked holiday folds into basic in the RUN', () => {
-  it('ph_multiplier enabled:false — no holiday_work line; basic = 168 h = 294.0000', async () => {
+  it('monthly: ph_multiplier enabled:false — no holiday_work; basic = 208 h and 448.0000', async () => {
     const lines = await runMay({ enabled: false })
     expect(lines.find((line) => line['line_type'] === 'holiday_work'), 'no rule prices the premium').toBeUndefined()
     const basic = lines.find((line) => line['line_type'] === 'basic')
-    expect(basic?.['quantity_seconds'], 'the 8 worked Eid hours are basic hours').toBe(168 * HOUR)
-    expect(basic?.['amount']).toBe('294.0000')
+    expect(basic?.['quantity_seconds'], 'all 26 pattern days, including the PH, are basic hours').toBe(208 * HOUR)
+    expect(basic?.['amount']).toBe('448.0000')
   })
 
-  it('negative control — enabled (×1.5): holiday_work 8 h = 8 × 1.75 × 1.5 = 21.0000 and basic stays 160 h', async () => {
+  it('monthly negative control — enabled (×1.5): holiday_work = 8 × (434 ÷ 248) × 1.5 = 21.0000', async () => {
     const lines = await runMay({ enabled: true, multiplier: '1.5000' })
     const holiday = lines.find((line) => line['line_type'] === 'holiday_work')
     expect(holiday?.['quantity_seconds']).toBe(8 * HOUR)
     expect(holiday?.['amount']).toBe('21.0000')
-    expect(lines.find((line) => line['line_type'] === 'basic')?.['quantity_seconds']).toBe(160 * HOUR)
+    const basic = lines.find((line) => line['line_type'] === 'basic')
+    expect(basic?.['quantity_seconds']).toBe(200 * HOUR)
+    expect(basic?.['amount']).toBe('434.0000')
+  })
+
+  it.each([
+    { label: 'disabled', parameters: { enabled: false } },
+    { label: 'enabled', parameters: { enabled: true, multiplier: '1.5000' } },
+  ])('daily-wage control ($label): PH work stays ordinary with no holiday_work line', async ({ parameters }) => {
+    const lines = await runMay(parameters, 'daily')
+    expect(lines.find((line) => line['line_type'] === 'holiday_work')).toBeUndefined()
+    const basic = lines.find((line) => line['line_type'] === 'basic')
+    expect(basic?.['quantity_seconds']).toBe(208 * HOUR)
+    expect(basic?.['amount']).toBe('364.0000')
   })
 })
