@@ -73,6 +73,31 @@ export type LeaveTypeDbRow = {
   created_at: unknown
 }
 
+/** The statutory accrual already projected by the balance list for this type/date. */
+export function projectedAccrualDays(
+  type: Pick<LeaveTypeDbRow, 'annual_entitlement_days' | 'accrual_rule' | 'direct_grant'>,
+  anchor: string,
+  asOf: string,
+): DecimalValue | null {
+  if (type.direct_grant || type.accrual_rule === 'none') return null
+  if (type.accrual_rule === 'annual_grant') return days(type.annual_entitlement_days)
+  return days(type.annual_entitlement_days).mul(wholeMonthsBetween(anchor, asOf)).div(12)
+}
+
+/** The active contract's start date used by the balance list's fresh projection. */
+export async function currentContractAnchor(tx: Tx, personId: string, asOf: string): Promise<string> {
+  const { rows } = await tx.query<{ effective_from: string }>(
+    `SELECT effective_from::text AS effective_from
+       FROM employment_contract
+      WHERE person_id = $1 AND effective_from <= $2::date
+        AND (effective_to IS NULL OR effective_to > $2::date)
+      ORDER BY effective_from DESC
+      LIMIT 1`,
+    [personId, asOf],
+  )
+  return rows[0]?.effective_from ?? asOf
+}
+
 export function mapLeaveTypeRow(row: LeaveTypeDbRow): LeaveTypeRow {
   return {
     id: row.id,
