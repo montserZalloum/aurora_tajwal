@@ -1,0 +1,37 @@
+{
+  "label": "/Users/montaser/projects/corex-customers/tajwal-qa-work/lanes-shut/ui/out-d3",
+  "models": "unavailable",
+  "wallMinutes": "unavailable",
+  "shellCommands": 355,
+  "failedCommands": 47,
+  "scriptReruns": 15,
+  "runScriptsCreated": 16,
+  "runScriptFilesInFolder": 17,
+  "runSqlFilesInFolder": 0,
+  "runScriptsEditedAfterCreate": 3,
+  "sharedActionFilesTouched": 2,
+  "sharedActionsUsed": 13,
+  "sharedActionNames": [
+    "a17.createDepartmentPeriodAuthorization",
+    "c1.approveSheet",
+    "p12.readCycleReadiness",
+    "p12.settlePersonCycle",
+    "p2.freezeRun",
+    "p2.runPayCycle",
+    "p9.addParticipant",
+    "t16.approve",
+    "t2.readDailySheetReadiness",
+    "t2.signAndSend",
+    "t7.openDeepLinkedItem",
+    "t7.readResolutionControls",
+    "t7.resolveItem"
+  ],
+  "evidence": {
+    "screenshots": 27,
+    "traces": 0,
+    "dataFiles": 24,
+    "total": 51
+  },
+  "businessCases": 20,
+  "commandsPerCase": 18
+}

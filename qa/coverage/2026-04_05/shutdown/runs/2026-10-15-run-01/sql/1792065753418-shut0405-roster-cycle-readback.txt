@@ -1,0 +1,1 @@
+[{"id" : "01M4ZQ2M7319B63ZZGKJWXDHGW", "code" : "SHUT-12D-CYCLE", "name" : "Shutdown 12 h every day", "cycleLengthDays" : 1, "anchorDate" : "2026-04-13", "shiftSequence" : [{"days": 1, "shift_type_id": "01M4ZQ2K9QF9Y06TVDC2FNAS5A"}], "siteId" : "01M4ZNEXMTWPNAVC5Q1CX89F3X", "departmentId" : "01M4ZNEYGQS6WY0ZJW5T7KT0K3", "createdBy" : "01M4ZNMZCXBJXY5GN0R812GPWC"}]

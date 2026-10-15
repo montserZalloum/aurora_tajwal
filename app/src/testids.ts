@@ -668,7 +668,7 @@ export const TESTIDS = {
     workflowGate: 'p11-workflow-gate',
   },
   p12: {
-    person: 'p12-person', month: 'p12-month', assemble: 'p12-assemble',
+    person: 'p12-person', month: 'p12-month', cycle: 'p12-cycle', assemble: 'p12-assemble',
     settle: 'p12-settle', slipRow: 'p12-slip-row', error: 'p12-error', runReadiness: 'p12-run-readiness',
   },
   s1: {

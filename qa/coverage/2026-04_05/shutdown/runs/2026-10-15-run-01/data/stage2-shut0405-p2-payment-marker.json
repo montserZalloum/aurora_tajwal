@@ -1,0 +1,15 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "cycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+  "priorRunId": "01M500CXC3AYJQH6HN4SY0MCH5",
+  "actor": "QA-SHUT0405-PAYROLL",
+  "stage": "payment",
+  "callsAllowed": 1,
+  "state": "stopped",
+  "startedAt": "2026-10-15T14:54:39.865Z",
+  "paymentRunId": null,
+  "paymentRunSequence": null,
+  "observedRunCount": 2,
+  "stopReason": "P-2 refused or failed the named payment-version path; no retry.",
+  "finishedAt": "2026-10-15T14:54:41.882Z"
+}

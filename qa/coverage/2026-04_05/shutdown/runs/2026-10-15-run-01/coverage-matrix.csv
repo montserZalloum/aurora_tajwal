@@ -1,0 +1,21 @@
+case,K-id,verdict,class,evidence
+K-070 proposed — free-date cycle across months,K-070,GAP,product,data/stage3-p2-seq3-run.json;data/stage3-p9-successor-participation.json;system/settlements.json;findings.md
+K-071 proposed — flat_cycle 12 h day,K-071,COV,input,system/org.json;system/attendance.json;compare/comparison.md
+K-072 proposed — hand-written day-rate override,K-072,COV,input,system/world.json;compare/payslips/comparison.md
+K-073 proposed — advances and recovery,K-073,COV,input,system/payslips.json;system/settlements.json
+N-E K-047 twin-rate variant,K-047,N-E,source_inconsistency,data/stage1b-twin-readback.json;calc/expected.json
+N-E BR-18 bridge rows,N-E BR-18,N-E,owner_ruling_needed,data/stage3-final-readback.json;system/world.json;system/settlements.json;findings.md
+K-006 overtime classification,K-006,COV,input,data/stage3-a17-disjoint-period-authorizations.json;system/attendance.json
+K-009/K-033 short stints and zero-day shortfalls,K-009;K-033,COV,input,data/stage3-t7-resolution-results.json;data/stage3-sheet-approvals.json;compare/hours/comparison.md
+K-014 cycle advance and one-time recovery,K-014,COV,input,system/payslips.json;system/settlements.json
+K-016 P-7 manual AS deductions,K-016,COV,owner_ruling_needed,data/stage2-shut0405-p7-lines.json;system/payslips.json;system/settlements.json
+K-017/K-039 SS position and no enrollment,K-017;K-039,COV,owner_ruling_needed,system/world.json;system/org.json
+K-018 cash payout channel (5 cash COV; 33 علاونة E-2 channels N-E),K-018,COV,input,../../reference/setup-inputs.md;data/stage3-routing-comparison.json;system/settlements.json
+K-032/K-033 contract start/boundary cases,K-032;K-033,COV,input,system/world.json;system/attendance.json;compare/hours/comparison.md
+K-035 normalized job title,K-035,COV,input,system/world.json
+K-047 personal daily rate at ×1,K-047,GAP,product,system/payslips-seq3.json;data/stage3-p9-successor-participation.json;findings.md
+K-101–K-106 synthetic punch behavior,K-101;K-102;K-103;K-104;K-105;K-106,N-E,uncertain,../../punches/README.md;data/stage2-shut0405-import-full.json
+K-105 >24 h synthetic span,K-105,N-E,uncertain,data/stage3-t7-resolution-results.json;data/stage3-duration-alert-resolutions.json
+K-201 public-holiday work,K-201,N-E,owner_ruling_needed,system/org.json;../../reference/setup-inputs.md
+K-202 site allowance,K-202,N-E,input,calc/expected.json;system/org.json
+N-E workbook-only quirks,N-E workbook-only,N-E,source_inconsistency,../../reference/cases.md;calc/expected.json

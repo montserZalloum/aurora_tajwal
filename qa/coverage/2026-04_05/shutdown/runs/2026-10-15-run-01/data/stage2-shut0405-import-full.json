@@ -1,0 +1,114 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "actor": "QA-SHUT0405-PM / entity-scoped project manager / T-5 import owner",
+  "fileName": "SHUT-2026-04_05-SYNTHETIC.xlsx",
+  "twoPersonFile": "SHUT-2026-04_05-SYNTHETIC-2p.xlsx",
+  "expectedEvents": 1280,
+  "fixtureSelfCheckPassed": true,
+  "twoPersonGate": "PASS",
+  "preflight": {
+    "database": "tajwal_qa_shut0405_202605",
+    "site": "العطارات — شت داون 2026",
+    "twoPersonBatch": {
+      "id": "01M4ZY9NA2RVPWW3G5A9B98058",
+      "status": "completed",
+      "rowCount": 46
+    },
+    "fullBatchCount": 0,
+    "deviceEvents": 46,
+    "activePairs": 23
+  },
+  "preview": {
+    "fileName": "SHUT-2026-04_05-SYNTHETIC.xlsx",
+    "templateName": "BioTime export — نظامي · XLSX",
+    "deviceSerial": "SHUT0405-BIO-01",
+    "httpStatus": 200,
+    "previewId": "01M4ZYHG24XYWQMBX792KZZZDE",
+    "summary": {
+      "rows": 1280,
+      "valid": 1280,
+      "invalid": 0,
+      "canConfirm": true,
+      "errors": []
+    },
+    "visiblePreviewRows": 10,
+    "duplicateWarning": false,
+    "duplicateOfBatchId": null
+  },
+  "confirmation": {
+    "httpStatus": 200,
+    "result": "accepted",
+    "batchId": "01M4ZYHG9HKT2VWDCV3WFZN8E0",
+    "batchStatus": "completed",
+    "sourceFileName": "SHUT-2026-04_05-SYNTHETIC.xlsx",
+    "rowCount": 1280,
+    "insertedCount": 1234,
+    "quarantinedCount": 0,
+    "visibleAfterConfirm": true
+  },
+  "cleaning": {
+    "sourceFileName": "SHUT-2026-04_05-SYNTHETIC.xlsx",
+    "batchId": "01M4ZYHG9HKT2VWDCV3WFZN8E0",
+    "status": "completed",
+    "totals": {
+      "parsed_rows": 1280,
+      "physical_rows": 1364,
+      "rows_rejected": 0,
+      "punch_events_inserted": 1234,
+      "punch_events_already_present": 46,
+      "kept": 1234,
+      "duplicates_collapsed": 0,
+      "noise_punches_discarded": 0,
+      "noise_pairs_discarded": 0,
+      "pairs_created": 617,
+      "unpaired_punches_queued": 0,
+      "orphan_outs_queued": 0,
+      "over_20h_spans_flagged": 2,
+      "punch_state_breaches_monitored": 0,
+      "filo_night_repairs": 0,
+      "punches_quarantined": 0,
+      "foreign_candidates": 0,
+      "department_string_mismatches": 0,
+      "parse_warnings": 0
+    },
+    "ruleGroups": [
+      {
+        "rule": "over_20h_span",
+        "action": "flagged",
+        "actionCount": 1,
+        "punchCount": 4
+      }
+    ],
+    "visibleTiles": {
+      "تكرارات مطوية": "تكرارات مطوية\n0",
+      "أزواج ضوضاء مستبعدة": "أزواج ضوضاء مستبعدة\n0",
+      "بصمات موجودة مسبقاً": "بصمات موجودة مسبقاً\n46",
+      "أزواج مكوَّنة": "أزواج مكوَّنة\n617",
+      "بصمات غير مقترنة (طابور)": "بصمات غير مقترنة (طابور)\n0",
+      "خروج يتيم (طابور)": "خروج يتيم (طابور)\n0",
+      "بصمات محجوزة": "بصمات محجوزة\n0",
+      "شفتات ليلية أُعيد اقترانها (FILO)": "شفتات ليلية أُعيد اقترانها (FILO)\n0"
+    },
+    "quarantineRowsVisible": 0,
+    "downloadControlVisible": true,
+    "classificationStatusText": "التصنيف: جارٍ"
+  },
+  "batchReadback": {
+    "database": "tajwal_qa_shut0405_202605",
+    "id": "01M4ZYHG9HKT2VWDCV3WFZN8E0",
+    "status": "completed",
+    "rowCount": 1280,
+    "insertedCount": 1234,
+    "quarantinedCount": 0,
+    "sourceFileName": "SHUT-2026-04_05-SYNTHETIC.xlsx",
+    "deviceSerial": "SHUT0405-BIO-01",
+    "siteName": "العطارات — شت داون 2026",
+    "eventRowsInBatch": 1234,
+    "uniqueDeviceEvents": 1280,
+    "resolvedEvents": 1234,
+    "quarantinedEvents": 0,
+    "activePairs": 640
+  },
+  "valid": true,
+  "note": "The 46-event S027/S002 file was imported first. The full file contains 1,280 REF source rows; event and pair read-backs report the actual de-duplicated counts."
+}

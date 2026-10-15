@@ -1,0 +1,1 @@
+{"payCycleId" : "01M4ZPK1FYCNXTTF8GR5YWX4G0", "personId" : "01M4ZTTFMH4PWYET6PCHE7BNWC", "contractId" : "01M4ZTTMTETXM127S6V90Y37AJ", "routing" : "على_راتبه", "personalDailyRate" : "20.0000", "rateSourceDocumentKey" : null, "workPackageId" : null, "leftAt" : null, "legalEntityId" : "00000000000000000000000000"}

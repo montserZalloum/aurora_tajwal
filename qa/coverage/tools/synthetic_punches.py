@@ -241,6 +241,8 @@ def section_header(alias: str, badge: str, config: dict[str, Any]) -> str:
 def write_biotime_workbook(path: Path, employees: list[dict[str, Any]], events: list[dict[str, str]], config: dict[str, Any], month: str) -> dict[str, Any]:
     year, month_number = (int(part) for part in month.split("-"))
     next_month_first = date(year + (month_number == 12), (month_number % 12) + 1, 1)
+    window_start = config.get("period_start", f"{month}-01")
+    window_end = config.get("period_end", next_month_first.isoformat())
     in_scope = {employee["alias"] for employee in employees}
     scoped_events = [event for event in events if event["alias"] in in_scope]
     events_by_alias: dict[str, list[dict[str, str]]] = {alias: [] for alias in in_scope}
@@ -256,7 +258,7 @@ def write_biotime_workbook(path: Path, employees: list[dict[str, Any]], events: 
     worksheet = workbook.active
     worksheet.title = config.get("worksheet_title", "AMCO Synthetic")
     worksheet.append(["Transaction"])
-    worksheet.append([f"From {year:04d}-{month_number:02d}-01 00:00:00 To {next_month_first.isoformat()} 23:59:59"])
+    worksheet.append([f"From {window_start} 00:00:00 To {window_end} 23:59:59"])
     worksheet.freeze_panes = "A4"
     for employee in employees:
         alias = employee["alias"]
@@ -567,6 +569,7 @@ def main() -> None:
     parser.add_argument("--reference-json", type=Path, help="Shared salary-family reference JSON with daily hours")
     parser.add_argument("--sheet", help="AMCO source worksheet name")
     parser.add_argument("--month", help="Period in YYYY-MM format; inferred from reference JSON when omitted")
+    parser.add_argument("--period-label", help="Optional output label for a multi-month free-date period")
     parser.add_argument("--config", type=Path, default=ROOT / "qa/coverage/tools/punch-configs/amco.json")
     parser.add_argument("--output-dir", type=Path, help="Output folder; defaults to qa/coverage/<month>/<client>/punches")
     args = parser.parse_args()
@@ -577,7 +580,11 @@ def main() -> None:
     source_reference = None
     if args.reference_json:
         employees, source_reference = reference_employees(args.reference_json, config)
-        month = args.month or source_reference["period"]
+        reference_period = source_reference["period"]
+        inferred_month = reference_period.get("start", "")[:7] if isinstance(reference_period, dict) else reference_period
+        month = args.month or inferred_month
+        period_label = (args.period_label or config.get("period_label")
+                        or (reference_period.get("label") if isinstance(reference_period, dict) else month))
         source_workbook = source_reference.get("source_workbook", root_relative(args.reference_json))
         source_sheet = config.get("source_sheet", "SALARY + الدوام")
         layout = {"days_in_month": len(employees[0]["days"]) if employees else 0}
@@ -587,6 +594,7 @@ def main() -> None:
         from amco_reader import build_employees, find_layout
 
         month = args.month
+        period_label = args.period_label or config.get("period_label") or month
         formula_wb = load_workbook(args.workbook, data_only=False)
         values_wb = load_workbook(args.workbook, data_only=True)
         try:
@@ -606,7 +614,7 @@ def main() -> None:
     filename_prefix = config.get("filename_prefix", "AMCO")
     output_dir = args.output_dir or ROOT / "qa" / "coverage" / month / client / "punches"
     all_events = build_events(employees, config)
-    full_path = output_dir / f"{filename_prefix}-{month}-SYNTHETIC.xlsx"
+    full_path = output_dir / f"{filename_prefix}-{period_label}-SYNTHETIC.xlsx"
     full_info = write_biotime_workbook(full_path, employees, all_events, config, month)
     full_check = self_test_file(full_path, employees, config)
 
@@ -615,7 +623,7 @@ def main() -> None:
     if len(two_people) != 2:
         raise ValueError(f"two_person_aliases must select exactly two workbook aliases; got {two_aliases!r}")
     two_events = [event for event in all_events if event["alias"] in two_aliases]
-    two_path = output_dir / f"{filename_prefix}-{month}-SYNTHETIC-2p.xlsx"
+    two_path = output_dir / f"{filename_prefix}-{period_label}-SYNTHETIC-2p.xlsx"
     two_info = write_biotime_workbook(two_path, two_people, two_events, config, month)
     two_check = self_test_file(two_path, two_people, config)
 
@@ -652,7 +660,7 @@ def main() -> None:
     employee_header = (f"Employee: <alias> [<synthetic badge>] Position: [] Department: {config.get('department', 'AMCO Housekeeping')}[{config.get('department_id', '1')}]")
     manifest = {
         "client": client,
-        "period": month,
+        "period": period_label,
         "business_timezone": config.get("business_timezone", "Asia/Amman"),
         "source_workbook": source_workbook,
         "source_reference_json": root_relative(args.reference_json) if args.reference_json else None,
@@ -667,7 +675,9 @@ def main() -> None:
         "bio_time_layout": {
             "title_row": "Transaction",
             "worksheet_title": config.get("worksheet_title", "AMCO Synthetic"),
-            "date_window": f"{month}-01 through the first day of the next month 23:59:59, matching the declared window convention",
+            "date_window": (f"{config['period_start']} through {config['period_end']} 23:59:59"
+                            if config.get("period_start") and config.get("period_end")
+                            else f"{month}-01 through the first day of the next month 23:59:59, matching the declared window convention"),
             "employee_header": employee_header,
             "columns": BIOTIME_COLUMNS,
             "punch_states": ["Check In", "Check Out"],

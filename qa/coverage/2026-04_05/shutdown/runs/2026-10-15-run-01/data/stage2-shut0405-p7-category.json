@@ -1,0 +1,41 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "actor": "U-152 / A-6 lookup administrator",
+  "route": "A-6 → فئات التسويات; shared a6.readLookup/createLookup actions",
+  "before": [],
+  "created": [
+    {
+      "id": "01M5003DSNZM97R39HEMR4KZ2K",
+      "nameAr": "خصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17",
+      "sign": -1,
+      "status": 201,
+      "actor": "U-152 / A-6 lookup administrator"
+    }
+  ],
+  "category": {
+    "id": "01M5003DSNZM97R39HEMR4KZ2K",
+    "nameAr": "خصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17",
+    "sign": -1
+  },
+  "readback": [
+    {
+      "id": "01M5003DSNZM97R39HEMR4KZ2K",
+      "nameAr": "خصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17",
+      "sign": -1
+    }
+  ],
+  "screenOffer": {
+    "name": "فئات التسويات",
+    "fields": [
+      "الفئة",
+      "اتجاه السطر"
+    ],
+    "sign": -1,
+    "scope": "global lookup"
+  },
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-shut/qa/coverage/2026-04_05/shutdown/runs/2026-10-15-run-01/sql/1792075213939-stage2-shut0405-p7-category-before.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-shut/qa/coverage/2026-04_05/shutdown/runs/2026-10-15-run-01/sql/1792075216843-stage2-shut0405-p7-category-readback.txt"
+  ],
+  "valid": true
+}

@@ -1,0 +1,1 @@
+[{"id" : "01M4ZVS4HHTF9PSSVQBKM357FK", "personId" : "01M4ZTTFMH4PWYET6PCHE7BNWC", "contractId" : "01M4ZTTMTETXM127S6V90Y37AJ", "validFrom" : "2026-04-30", "validTo" : null, "patternId" : "07355B687C0199FF8270BE73A2", "patternCode" : "SHUT-12D-CYCLE"}]

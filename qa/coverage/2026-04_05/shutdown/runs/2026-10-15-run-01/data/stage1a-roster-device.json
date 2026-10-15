@@ -1,0 +1,157 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "scope": {
+    "clientName": "شركة العطارات للتشغيل والصيانة (OMCO)",
+    "legalEntityId": "00000000000000000000000000",
+    "clientId": "01M4ZNEWTVX4VN4239X9E5H4E3",
+    "siteId": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+    "departmentId": "01M4ZNEYGQS6WY0ZJW5T7KT0K3",
+    "departmentName": "Shutdown"
+  },
+  "shift": {
+    "actor": "QA-SHUT0405-PM / entity-scoped project manager",
+    "created": true,
+    "id": "01M4ZQ2K9QF9Y06TVDC2FNAS5A",
+    "name": "shut-day-12h",
+    "start": "07:00:00",
+    "end": "19:00:00",
+    "crossesMidnight": false,
+    "nominalSeconds": 43200,
+    "handover": null,
+    "siteId": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+    "createdBy": "01M4ZNMZCXBJXY5GN0R812GPWC"
+  },
+  "cycle": {
+    "actor": "QA-SHUT0405-PM / entity-scoped project manager",
+    "created": true,
+    "row": {
+      "id": "01M4ZQ2M7319B63ZZGKJWXDHGW",
+      "code": "SHUT-12D-CYCLE",
+      "name": "Shutdown 12 h every day",
+      "cycleLengthDays": 1,
+      "anchorDate": "2026-04-13",
+      "shiftSequence": [
+        {
+          "days": 1,
+          "shift_type_id": "01M4ZQ2K9QF9Y06TVDC2FNAS5A"
+        }
+      ],
+      "siteId": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+      "departmentId": "01M4ZNEYGQS6WY0ZJW5T7KT0K3",
+      "createdBy": "01M4ZNMZCXBJXY5GN0R812GPWC"
+    }
+  },
+  "cycleAction": {
+    "status": 201,
+    "json": {
+      "id": "01M4ZQ2M7319B63ZZGKJWXDHGW",
+      "legal_entity_id": "00000000000000000000000000",
+      "scope_site_id": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+      "scope_department_id": "01M4ZNEYGQS6WY0ZJW5T7KT0K3",
+      "code": "SHUT-12D-CYCLE",
+      "name_ar": "Shutdown 12 h every day",
+      "name_en": null,
+      "cycle_length_days": 1,
+      "boundary_day": null,
+      "anchor_date": "2026-04-13",
+      "shift_sequence": [
+        {
+          "days": 1,
+          "shift_type_id": "01M4ZQ2K9QF9Y06TVDC2FNAS5A"
+        }
+      ],
+      "transition_day_rule": "split_at_handover",
+      "retired_at": null,
+      "created_by": "01M4ZNMZCXBJXY5GN0R812GPWC",
+      "created_at": "2026-10-15 12:02:33.314412+00",
+      "generated_pattern_count": 0,
+      "last_generated_at": null
+    },
+    "url": "http://localhost:4823/api/cycles",
+    "method": "POST"
+  },
+  "pattern": {
+    "actor": "QA-SHUT0405-PM / entity-scoped project manager",
+    "generated": true,
+    "row": {
+      "id": "01M4ZQ2N1SW4BK93BS8ZVQR3MC",
+      "code": "SHUT-12D",
+      "name": "Shutdown 12 h every day — SHUT-12D",
+      "periodKind": "date_range",
+      "periodStart": "2026-04-13",
+      "periodEnd": "2026-05-17",
+      "generatedFromCycleId": "01M4ZQ2M7319B63ZZGKJWXDHGW",
+      "siteId": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+      "departmentId": "01M4ZNEYGQS6WY0ZJW5T7KT0K3",
+      "days": 35,
+      "workDays": 35,
+      "restDays": 0,
+      "holidayDays": 0,
+      "secondsPerDay": 43200,
+      "shiftIds": [
+        "01M4ZQ2K9QF9Y06TVDC2FNAS5A"
+      ]
+    }
+  },
+  "patternAction": {
+    "status": 201,
+    "json": {
+      "cycle_id": "01M4ZQ2M7319B63ZZGKJWXDHGW",
+      "generator_version": 1,
+      "patterns": [
+        {
+          "roster_pattern_id": "01M4ZQ2N1SW4BK93BS8ZVQR3MC",
+          "code": "SHUT-12D",
+          "crew_offset": 0,
+          "months": [
+            {
+              "period": "2026-04",
+              "required_seconds": 777600,
+              "roster_seconds": 777600
+            },
+            {
+              "period": "2026-05",
+              "required_seconds": 734400,
+              "roster_seconds": 734400
+            }
+          ],
+          "work_days": 35,
+          "rest_days": 0,
+          "boundary_split_days": 0,
+          "total_seconds": 1512000,
+          "mode": "create"
+        }
+      ],
+      "unchanged": false
+    },
+    "url": "http://localhost:4823/api/cycles/01M4ZQ2M7319B63ZZGKJWXDHGW/generate",
+    "method": "POST"
+  },
+  "patternDays": {
+    "expected": 35,
+    "work": 35,
+    "rest": 0,
+    "publicHoliday": 0,
+    "hoursEach": 12,
+    "assignments": 0
+  },
+  "device": {
+    "actor": "QA-SHUT0405-PM / entity-scoped project manager",
+    "created": true,
+    "row": {
+      "id": "01M4ZQ2NWBCECT1FE9D22SF3J9",
+      "serial": "SHUT0405-BIO-01",
+      "name": "Shutdown 2026 Synthetic Punch Device",
+      "model": "BioTime",
+      "siteId": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+      "siteName": "العطارات — شت داون 2026",
+      "clientName": "شركة العطارات للتشغيل والصيانة (OMCO)",
+      "badgeSource": "device",
+      "connection": "pull",
+      "retired": false,
+      "createdByLogin": "QA-SHUT0405-PM"
+    },
+    "uiRows": 1,
+    "badgesCreated": 0
+  }
+}

@@ -1,0 +1,1 @@
+{"id" : "01M4ZTQYKMA002M0SWNTD4T79Z", "jobTitle" : "mechanical electric", "attendanceType" : "يوميات", "payRate" : "40.0000", "payRateKind" : "daily", "effectiveFrom" : "2026-04-24", "effectiveTo" : "2026-05-18", "primary" : true, "workPackageId" : null, "siteId" : "01M4ZNEXMTWPNAVC5Q1CX89F3X", "departmentId" : "01M4ZNEYGQS6WY0ZJW5T7KT0K3"}

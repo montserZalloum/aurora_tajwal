@@ -1,0 +1,1 @@
+[{"id" : "01M4ZPQ6NW5HXEMZRZKDWFR27A", "validFrom" : "2026-01-01", "validTo" : null, "ceiling" : "3733.0000", "floor" : null, "employeeRate" : "0.075000", "employerRate" : "0.142500", "source" : "P-8 manual", "confirmed" : false}]

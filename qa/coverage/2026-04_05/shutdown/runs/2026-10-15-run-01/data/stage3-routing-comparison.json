@@ -1,0 +1,311 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "source": "reference/setup-inputs.md BA / routing; final P-9 and P-12 readbacks",
+  "people": 41,
+  "refRouteCounts": {
+    "cash": 5,
+    "exchange_house": 33,
+    "on_salary": 3
+  },
+  "outcomeCounts": {
+    "matches_cash": 5,
+    "exchange_house_unavailable_settled_cash": 33,
+    "bridge_on_salary_settled_cash": 3
+  },
+  "p9RouteOptionsObserved": [
+    "direct",
+    "على_راتبه"
+  ],
+  "settlementRouteOptionsObserved": [
+    "cash"
+  ],
+  "rows": [
+    {
+      "alias": "S001",
+      "refRoute": "cash",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "matches_cash"
+    },
+    {
+      "alias": "S002",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S003",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S004",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S005",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S007",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S009",
+      "refRoute": "cash",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "matches_cash"
+    },
+    {
+      "alias": "S011",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S012",
+      "refRoute": "cash",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "matches_cash"
+    },
+    {
+      "alias": "S013",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S014",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S015",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S017",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S022",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S027",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S041",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S044",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S046",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S047",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S056",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S060",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S061",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S064",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S078",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S081",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S085",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S090",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S113",
+      "refRoute": "on_salary",
+      "p9Routing": "على_راتبه",
+      "settlementRouting": "cash",
+      "classification": "bridge_on_salary_settled_cash"
+    },
+    {
+      "alias": "S164",
+      "refRoute": "cash",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "matches_cash"
+    },
+    {
+      "alias": "S179",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S222",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S237",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S260",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S263",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S273",
+      "refRoute": "on_salary",
+      "p9Routing": "على_راتبه",
+      "settlementRouting": "cash",
+      "classification": "bridge_on_salary_settled_cash"
+    },
+    {
+      "alias": "S292",
+      "refRoute": "on_salary",
+      "p9Routing": "على_راتبه",
+      "settlementRouting": "cash",
+      "classification": "bridge_on_salary_settled_cash"
+    },
+    {
+      "alias": "S318",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S325",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S371",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S408",
+      "refRoute": "exchange_house",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "exchange_house_unavailable_settled_cash"
+    },
+    {
+      "alias": "S446",
+      "refRoute": "cash",
+      "p9Routing": "direct",
+      "settlementRouting": "cash",
+      "classification": "matches_cash"
+    }
+  ]
+}

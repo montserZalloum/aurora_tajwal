@@ -1,0 +1,1 @@
+{"people" : 0, "employmentContracts" : 0, "clientBadgeIdentifiers" : 0, "shutdownPatternAssignments" : 0, "clientWorkPackages" : 0, "clientCommercialContracts" : 0, "dailySheets" : 0, "cycleParticipants" : 0, "cycleAdvanceBatchCount" : 0}

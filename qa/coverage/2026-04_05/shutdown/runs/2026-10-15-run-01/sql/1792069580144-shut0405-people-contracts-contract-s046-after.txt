@@ -1,0 +1,1 @@
+{"id" : "01M4ZTQD9N8QNQKMWSVW761R8F", "jobTitle" : "welder hp", "attendanceType" : "يوميات", "payRate" : "80.0000", "payRateKind" : "daily", "effectiveFrom" : "2026-04-19", "effectiveTo" : "2026-05-18", "primary" : true, "workPackageId" : null, "siteId" : "01M4ZNEXMTWPNAVC5Q1CX89F3X", "departmentId" : "01M4ZNEYGQS6WY0ZJW5T7KT0K3"}

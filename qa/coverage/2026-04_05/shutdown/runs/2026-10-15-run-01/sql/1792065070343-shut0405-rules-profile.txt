@@ -1,0 +1,1 @@
+[{"id" : "1359444acb798cda44770253fd", "name_ar" : "الشت داون — دورة مقطوعة", "rule_set_id" : "d54cfaabee5e8023f8f74009dc"}]

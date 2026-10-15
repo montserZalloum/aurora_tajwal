@@ -1,0 +1,1 @@
+[{"id" : "01M4ZPS2QNXD3MY76CQMRMFH2E", "domain" : "overtime_authorization", "nameAr" : "ساعات شت داون فوق 12", "nameEn" : "Shutdown hours above 12", "requiresNote" : true, "requiresApproval" : false, "createdByLogin" : null, "retired" : false}]

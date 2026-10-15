@@ -1,0 +1,571 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "actor": "QA-SHUT0405-SUPERVISOR",
+  "decisions": [
+    {
+      "id": "01M4ZY9P6CBSXHPGZ6T5GX29HK",
+      "kind": "roster_mismatch",
+      "alias": "S446",
+      "date": "2026-04",
+      "classification": "input: actual hours match REF; acknowledge the evidenced roster/actual difference without editing punches or assignments",
+      "resolution": "acknowledged",
+      "httpStatus": 201,
+      "response": {
+        "item": {
+          "id": "01M4ZY9P6CBSXHPGZ6T5GX29HK",
+          "legal_entity_id": "00000000000000000000000000",
+          "kind": "roster_mismatch",
+          "severity": "normal",
+          "subject_ref": {
+            "period": "2026-04",
+            "employment_contract_id": "01M4ZTVHM9HRX5XGPCQAP9DZ9Z"
+          },
+          "subject": "موظف اختبار S446 · 90040 · 2026-04 · Shutdown",
+          "subject_key": "9341a123c081472e45cb2368e1c41d5e",
+          "evidence": {
+            "actual_seconds": 61200,
+            "roster_seconds": 259200,
+            "declared_seconds": null,
+            "tolerance_seconds": 86400,
+            "deviation_vs_roster": -198000,
+            "deviation_vs_declared": null
+          },
+          "candidates": null,
+          "site_id": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+          "site_name_ar": "العطارات — شت داون 2026",
+          "department_id": "01M4ZNEYGQS6WY0ZJW5T7KT0K3",
+          "department_name_ar": "Shutdown",
+          "person_id": "01M4ZTVCCXYP2TDPJSYZ4XQQYY",
+          "person_name_ar": "موظف اختبار S446",
+          "job_no": "90040",
+          "entry_date_label": null,
+          "import_batch_id": null,
+          "detected_at": "2026-10-15T14:08:44.746Z",
+          "aged_since": "2026-10-15T14:08:44.746Z",
+          "due_at": "2026-10-17T14:08:44.746Z",
+          "age": {
+            "seconds": 4822
+          },
+          "overdue": false,
+          "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+          "escalates_to_role_name_ar": "رئيس القسم",
+          "escalated_at": null,
+          "blocks_close": false,
+          "queue_sla_rule_id": "01M4ZPFW37KQ7DYM53JPT5NSF6",
+          "status": "resolved",
+          "assigned_to": null,
+          "assigned_to_name_ar": null,
+          "assigned_at": null,
+          "deferred_until": null,
+          "defer_reason_code_id": null,
+          "resolution_kind": "acknowledged",
+          "resolution_ref": null,
+          "resolution_note": null,
+          "resolved_by": "05a25370045e2dd99db54fc12c",
+          "resolved_by_name_ar": null,
+          "resolved_at": "2026-10-15T15:29:07.321Z",
+          "reason_code_id": null,
+          "created_at": "2026-10-15T14:08:44.746Z",
+          "updated_at": "2026-10-15T15:29:07.321Z",
+          "period_closed": false
+        },
+        "audit_event_id": "01M502WVR8Z7FPVV6K1ZG8FP18"
+      }
+    },
+    {
+      "id": "01M4ZY9P6CJF6Q9F3K5F9PCG7M",
+      "kind": "roster_mismatch",
+      "alias": "S041",
+      "date": "2026-04",
+      "classification": "input: actual hours match REF; acknowledge the evidenced roster/actual difference without editing punches or assignments",
+      "resolution": "acknowledged",
+      "httpStatus": 201,
+      "response": {
+        "item": {
+          "id": "01M4ZY9P6CJF6Q9F3K5F9PCG7M",
+          "legal_entity_id": "00000000000000000000000000",
+          "kind": "roster_mismatch",
+          "severity": "normal",
+          "subject_ref": {
+            "period": "2026-04",
+            "employment_contract_id": "01M4ZTQ1SW9J3V68PV36E6RNNF"
+          },
+          "subject": "موظف اختبار S041 · 90015 · 2026-04 · Shutdown",
+          "subject_key": "63d23e04a3d0d0e5209d3b36425eff70",
+          "evidence": {
+            "actual_seconds": 676800,
+            "roster_seconds": 777600,
+            "declared_seconds": null,
+            "tolerance_seconds": 86400,
+            "deviation_vs_roster": -100800,
+            "deviation_vs_declared": null
+          },
+          "candidates": null,
+          "site_id": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+          "site_name_ar": "العطارات — شت داون 2026",
+          "department_id": "01M4ZNEYGQS6WY0ZJW5T7KT0K3",
+          "department_name_ar": "Shutdown",
+          "person_id": "01M4ZTPWMS6V88A0HQAW19V48J",
+          "person_name_ar": "موظف اختبار S041",
+          "job_no": "90015",
+          "entry_date_label": null,
+          "import_batch_id": null,
+          "detected_at": "2026-10-15T14:08:44.746Z",
+          "aged_since": "2026-10-15T14:08:44.746Z",
+          "due_at": "2026-10-17T14:08:44.746Z",
+          "age": {
+            "seconds": 4823
+          },
+          "overdue": false,
+          "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+          "escalates_to_role_name_ar": "رئيس القسم",
+          "escalated_at": null,
+          "blocks_close": false,
+          "queue_sla_rule_id": "01M4ZPFW37KQ7DYM53JPT5NSF6",
+          "status": "resolved",
+          "assigned_to": null,
+          "assigned_to_name_ar": null,
+          "assigned_at": null,
+          "deferred_until": null,
+          "defer_reason_code_id": null,
+          "resolution_kind": "acknowledged",
+          "resolution_ref": null,
+          "resolution_note": null,
+          "resolved_by": "05a25370045e2dd99db54fc12c",
+          "resolved_by_name_ar": null,
+          "resolved_at": "2026-10-15T15:29:08.040Z",
+          "reason_code_id": null,
+          "created_at": "2026-10-15T14:08:44.746Z",
+          "updated_at": "2026-10-15T15:29:08.040Z",
+          "period_closed": false
+        },
+        "audit_event_id": "01M502WWEFT8H7ERECYNJSGND9"
+      }
+    },
+    {
+      "id": "01M4ZYHHFQBV342BT9KVEDMPB5",
+      "kind": "over_20h_span",
+      "alias": "S237",
+      "date": "2026-05-02",
+      "classification": "uncertain-synthetic: S237 24-hour punch duration matches REF; acknowledge the synthetic alert without altering punches",
+      "resolution": "acknowledged",
+      "httpStatus": 201,
+      "response": {
+        "item": {
+          "id": "01M4ZYHHFQBV342BT9KVEDMPB5",
+          "legal_entity_id": "00000000000000000000000000",
+          "kind": "over_20h_span",
+          "severity": "normal",
+          "subject_ref": {
+            "punch_pair_id": "01M4ZYHHF5B7Y66VSGXTXT08GX"
+          },
+          "subject": "موظف اختبار S237 · 90031 · 02/05/2026",
+          "subject_key": "827d055211fcb0a69dc3fb3d59257496",
+          "evidence": {
+            "entry_date": "2026-05-02",
+            "duration_seconds": 86400
+          },
+          "candidates": null,
+          "site_id": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+          "site_name_ar": "العطارات — شت داون 2026",
+          "department_id": null,
+          "department_name_ar": null,
+          "person_id": "01M4ZTSREFNZZ1TQAQYVC3SRMY",
+          "person_name_ar": "موظف اختبار S237",
+          "job_no": "90031",
+          "entry_date_label": "02/05/2026",
+          "import_batch_id": "01M4ZYHG9HKT2VWDCV3WFZN8E0",
+          "detected_at": "2026-10-15T14:13:01.760Z",
+          "aged_since": "2026-10-15T14:13:01.760Z",
+          "due_at": "2026-10-17T14:13:01.760Z",
+          "age": {
+            "seconds": 4566
+          },
+          "overdue": false,
+          "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+          "escalates_to_role_name_ar": "رئيس القسم",
+          "escalated_at": null,
+          "blocks_close": false,
+          "queue_sla_rule_id": "01M4ZPFW4YNR8MS91Y7EH07ERF",
+          "status": "resolved",
+          "assigned_to": null,
+          "assigned_to_name_ar": null,
+          "assigned_at": null,
+          "deferred_until": null,
+          "defer_reason_code_id": null,
+          "resolution_kind": "acknowledged",
+          "resolution_ref": null,
+          "resolution_note": null,
+          "resolved_by": "05a25370045e2dd99db54fc12c",
+          "resolved_by_name_ar": null,
+          "resolved_at": "2026-10-15T15:29:08.675Z",
+          "reason_code_id": null,
+          "created_at": "2026-10-15T14:13:01.760Z",
+          "updated_at": "2026-10-15T15:29:08.675Z",
+          "period_closed": false
+        },
+        "audit_event_id": "01M502WX2CQ2YM2FK1D1FA7AN3"
+      }
+    },
+    {
+      "id": "01M4ZYHHFQJJZK1911S7R5P4Y9",
+      "kind": "over_20h_span",
+      "alias": "S325",
+      "date": "2026-05-10",
+      "classification": "uncertain-synthetic: K-105 FR-ATT-9 hours match REF; acknowledge the synthetic source item without altering punches",
+      "resolution": "acknowledged",
+      "httpStatus": 201,
+      "response": {
+        "item": {
+          "id": "01M4ZYHHFQJJZK1911S7R5P4Y9",
+          "legal_entity_id": "00000000000000000000000000",
+          "kind": "over_20h_span",
+          "severity": "normal",
+          "subject_ref": {
+            "punch_pair_id": "01M4ZYHHEV6PJYWKP26F1A6D9Y"
+          },
+          "subject": "موظف اختبار S325 · 90037 · 10/05/2026",
+          "subject_key": "4a125b42afa670e45a867cb08e2c3f28",
+          "evidence": {
+            "entry_date": "2026-05-10",
+            "duration_seconds": 106200
+          },
+          "candidates": null,
+          "site_id": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+          "site_name_ar": "العطارات — شت داون 2026",
+          "department_id": null,
+          "department_name_ar": null,
+          "person_id": "01M4ZTTV6FK4X3ANEMFH68WECG",
+          "person_name_ar": "موظف اختبار S325",
+          "job_no": "90037",
+          "entry_date_label": "10/05/2026",
+          "import_batch_id": "01M4ZYHG9HKT2VWDCV3WFZN8E0",
+          "detected_at": "2026-10-15T14:13:01.760Z",
+          "aged_since": "2026-10-15T14:13:01.760Z",
+          "due_at": "2026-10-17T14:13:01.760Z",
+          "age": {
+            "seconds": 4567
+          },
+          "overdue": false,
+          "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+          "escalates_to_role_name_ar": "رئيس القسم",
+          "escalated_at": null,
+          "blocks_close": false,
+          "queue_sla_rule_id": "01M4ZPFW4YNR8MS91Y7EH07ERF",
+          "status": "resolved",
+          "assigned_to": null,
+          "assigned_to_name_ar": null,
+          "assigned_at": null,
+          "deferred_until": null,
+          "defer_reason_code_id": null,
+          "resolution_kind": "acknowledged",
+          "resolution_ref": null,
+          "resolution_note": null,
+          "resolved_by": "05a25370045e2dd99db54fc12c",
+          "resolved_by_name_ar": null,
+          "resolved_at": "2026-10-15T15:29:09.339Z",
+          "reason_code_id": null,
+          "created_at": "2026-10-15T14:13:01.760Z",
+          "updated_at": "2026-10-15T15:29:09.339Z",
+          "period_closed": false
+        },
+        "audit_event_id": "01M502WXQ1E5C18W43ZS3N3C9Z"
+      }
+    },
+    {
+      "id": "01M4ZY9P80AMYE95WXD7TXBZDQ",
+      "kind": "roster_mismatch",
+      "alias": "S009",
+      "date": "2026-05",
+      "classification": "input: actual hours match REF; acknowledge the evidenced roster/actual difference without editing punches or assignments",
+      "resolution": "acknowledged",
+      "httpStatus": 201,
+      "response": {
+        "item": {
+          "id": "01M4ZY9P80AMYE95WXD7TXBZDQ",
+          "legal_entity_id": "00000000000000000000000000",
+          "kind": "roster_mismatch",
+          "severity": "normal",
+          "subject_ref": {
+            "period": "2026-05",
+            "employment_contract_id": "01M4ZTNEC5YK6TFJR0TWEWEZWF"
+          },
+          "subject": "موظف اختبار S009 · 90006 · 2026-05 · Shutdown",
+          "subject_key": "ecfdefedd961c59aff65afa62495ff06",
+          "evidence": {
+            "actual_seconds": 576000,
+            "roster_seconds": 475200,
+            "declared_seconds": null,
+            "tolerance_seconds": 86400,
+            "deviation_vs_roster": 100800,
+            "deviation_vs_declared": null
+          },
+          "candidates": null,
+          "site_id": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+          "site_name_ar": "العطارات — شت داون 2026",
+          "department_id": "01M4ZNEYGQS6WY0ZJW5T7KT0K3",
+          "department_name_ar": "Shutdown",
+          "person_id": "01M4ZTN95FKGCR2QSEYRSJD9AS",
+          "person_name_ar": "موظف اختبار S009",
+          "job_no": "90006",
+          "entry_date_label": null,
+          "import_batch_id": null,
+          "detected_at": "2026-10-15T14:08:44.798Z",
+          "aged_since": "2026-10-15T14:08:44.798Z",
+          "due_at": "2026-10-17T14:08:44.798Z",
+          "age": {
+            "seconds": 4825
+          },
+          "overdue": false,
+          "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+          "escalates_to_role_name_ar": "رئيس القسم",
+          "escalated_at": null,
+          "blocks_close": false,
+          "queue_sla_rule_id": "01M4ZPFW37KQ7DYM53JPT5NSF6",
+          "status": "resolved",
+          "assigned_to": null,
+          "assigned_to_name_ar": null,
+          "assigned_at": null,
+          "deferred_until": null,
+          "defer_reason_code_id": null,
+          "resolution_kind": "acknowledged",
+          "resolution_ref": null,
+          "resolution_note": null,
+          "resolved_by": "05a25370045e2dd99db54fc12c",
+          "resolved_by_name_ar": null,
+          "resolved_at": "2026-10-15T15:29:09.990Z",
+          "reason_code_id": null,
+          "created_at": "2026-10-15T14:08:44.798Z",
+          "updated_at": "2026-10-15T15:29:09.990Z",
+          "period_closed": false
+        },
+        "audit_event_id": "01M502WYBC6PPGGPM00X1J3Y6W"
+      }
+    },
+    {
+      "id": "01M4ZY9P80FX62FGN3NBDPR0RQ",
+      "kind": "roster_mismatch",
+      "alias": "S001",
+      "date": "2026-05",
+      "classification": "input: actual hours match REF; acknowledge the evidenced roster/actual difference without editing punches or assignments",
+      "resolution": "acknowledged",
+      "httpStatus": 201,
+      "response": {
+        "item": {
+          "id": "01M4ZY9P80FX62FGN3NBDPR0RQ",
+          "legal_entity_id": "00000000000000000000000000",
+          "kind": "roster_mismatch",
+          "severity": "normal",
+          "subject_ref": {
+            "period": "2026-05",
+            "employment_contract_id": "01M4ZTMBCHDR4F0M8T113FQZCW"
+          },
+          "subject": "موظف اختبار S001 · 90000 · 2026-05 · Shutdown",
+          "subject_key": "2ed7282565406c04a588c6c5581a0011",
+          "evidence": {
+            "actual_seconds": 104400,
+            "roster_seconds": 259200,
+            "declared_seconds": null,
+            "tolerance_seconds": 86400,
+            "deviation_vs_roster": -154800,
+            "deviation_vs_declared": null
+          },
+          "candidates": null,
+          "site_id": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+          "site_name_ar": "العطارات — شت داون 2026",
+          "department_id": "01M4ZNEYGQS6WY0ZJW5T7KT0K3",
+          "department_name_ar": "Shutdown",
+          "person_id": "01M4ZTM64S9YFD8HY2WGP2KFN8",
+          "person_name_ar": "موظف اختبار S001",
+          "job_no": "90000",
+          "entry_date_label": null,
+          "import_batch_id": null,
+          "detected_at": "2026-10-15T14:08:44.798Z",
+          "aged_since": "2026-10-15T14:08:44.798Z",
+          "due_at": "2026-10-17T14:08:44.798Z",
+          "age": {
+            "seconds": 4825
+          },
+          "overdue": false,
+          "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+          "escalates_to_role_name_ar": "رئيس القسم",
+          "escalated_at": null,
+          "blocks_close": false,
+          "queue_sla_rule_id": "01M4ZPFW37KQ7DYM53JPT5NSF6",
+          "status": "resolved",
+          "assigned_to": null,
+          "assigned_to_name_ar": null,
+          "assigned_at": null,
+          "deferred_until": null,
+          "defer_reason_code_id": null,
+          "resolution_kind": "acknowledged",
+          "resolution_ref": null,
+          "resolution_note": null,
+          "resolved_by": "05a25370045e2dd99db54fc12c",
+          "resolved_by_name_ar": null,
+          "resolved_at": "2026-10-15T15:29:10.607Z",
+          "reason_code_id": null,
+          "created_at": "2026-10-15T14:08:44.798Z",
+          "updated_at": "2026-10-15T15:29:10.607Z",
+          "period_closed": false
+        },
+        "audit_event_id": "01M502WYYS90SB3T7PNYX5MRJW"
+      }
+    },
+    {
+      "id": "01M4ZYHQ13EQ8KJRDX1AJA1KE3",
+      "kind": "over_24h_person_day",
+      "alias": "S325",
+      "date": "2026-05-10",
+      "classification": "uncertain-synthetic: K-105 FR-ATT-9 hours match REF; acknowledge the synthetic source item without altering punches",
+      "resolution": "acknowledged",
+      "httpStatus": 201,
+      "response": {
+        "item": {
+          "id": "01M4ZYHQ13EQ8KJRDX1AJA1KE3",
+          "legal_entity_id": "00000000000000000000000000",
+          "kind": "over_24h_person_day",
+          "severity": "critical",
+          "subject_ref": {
+            "person_id": "01M4ZTTV6FK4X3ANEMFH68WECG",
+            "entry_date": "2026-05-10"
+          },
+          "subject": "موظف اختبار S325 · 90037 · 10/05/2026",
+          "subject_key": "d1d454055ff1bfc573d9fbb5ff61454b",
+          "evidence": {
+            "contributions": [
+              {
+                "in_at": "2026-05-10T04:00:00+00:00",
+                "out_at": "2026-05-11T09:30:00+00:00",
+                "site_id": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+                "intervals": [
+                  {
+                    "in_at": "2026-05-10T04:00:00+00:00",
+                    "out_at": "2026-05-11T09:30:00+00:00"
+                  }
+                ],
+                "actual_seconds": 106200,
+                "payable_seconds": 106200,
+                "attendance_record_id": "01M4ZYHNZMBPF3FBTCVQD2306A",
+                "employment_contract_id": "01M4ZTV0CP5EY1GBPW483PDA4N"
+              }
+            ],
+            "threshold_seconds": 86400,
+            "total_actual_seconds": 106200,
+            "total_payable_seconds": 106200
+          },
+          "candidates": null,
+          "site_id": null,
+          "site_name_ar": null,
+          "department_id": null,
+          "department_name_ar": null,
+          "person_id": "01M4ZTTV6FK4X3ANEMFH68WECG",
+          "person_name_ar": "موظف اختبار S325",
+          "job_no": "90037",
+          "entry_date_label": "10/05/2026",
+          "import_batch_id": null,
+          "detected_at": "2026-10-15T14:13:07.740Z",
+          "aged_since": "2026-10-15T14:13:07.740Z",
+          "due_at": "2026-10-17T14:13:07.740Z",
+          "age": {
+            "seconds": 4563
+          },
+          "overdue": false,
+          "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+          "escalates_to_role_name_ar": "رئيس القسم",
+          "escalated_at": null,
+          "blocks_close": false,
+          "queue_sla_rule_id": "01M4ZPFW37KQ7DYM53JPT5NSF6",
+          "status": "resolved",
+          "assigned_to": null,
+          "assigned_to_name_ar": null,
+          "assigned_at": null,
+          "deferred_until": null,
+          "defer_reason_code_id": null,
+          "resolution_kind": "acknowledged",
+          "resolution_ref": null,
+          "resolution_note": null,
+          "resolved_by": "05a25370045e2dd99db54fc12c",
+          "resolved_by_name_ar": null,
+          "resolved_at": "2026-10-15T15:29:11.224Z",
+          "reason_code_id": null,
+          "created_at": "2026-10-15T14:13:07.740Z",
+          "updated_at": "2026-10-15T15:29:11.224Z",
+          "period_closed": false
+        },
+        "audit_event_id": "01M502WZHYQGWCYJZ5FFMXF951"
+      }
+    }
+  ],
+  "attempted": 7,
+  "readback": [
+    {
+      "id": "01M4ZY9P6CBSXHPGZ6T5GX29HK",
+      "kind": "roster_mismatch",
+      "status": "resolved",
+      "resolutionKind": "acknowledged",
+      "resolutionRef": null,
+      "resolver": "QA-SHUT0405-SUPERVISOR",
+      "resolvedAt": "2026-10-15 15:29:07.321525+00"
+    },
+    {
+      "id": "01M4ZY9P6CJF6Q9F3K5F9PCG7M",
+      "kind": "roster_mismatch",
+      "status": "resolved",
+      "resolutionKind": "acknowledged",
+      "resolutionRef": null,
+      "resolver": "QA-SHUT0405-SUPERVISOR",
+      "resolvedAt": "2026-10-15 15:29:08.040039+00"
+    },
+    {
+      "id": "01M4ZY9P80AMYE95WXD7TXBZDQ",
+      "kind": "roster_mismatch",
+      "status": "resolved",
+      "resolutionKind": "acknowledged",
+      "resolutionRef": null,
+      "resolver": "QA-SHUT0405-SUPERVISOR",
+      "resolvedAt": "2026-10-15 15:29:09.990113+00"
+    },
+    {
+      "id": "01M4ZY9P80FX62FGN3NBDPR0RQ",
+      "kind": "roster_mismatch",
+      "status": "resolved",
+      "resolutionKind": "acknowledged",
+      "resolutionRef": null,
+      "resolver": "QA-SHUT0405-SUPERVISOR",
+      "resolvedAt": "2026-10-15 15:29:10.607716+00"
+    },
+    {
+      "id": "01M4ZYHHFQBV342BT9KVEDMPB5",
+      "kind": "over_20h_span",
+      "status": "resolved",
+      "resolutionKind": "acknowledged",
+      "resolutionRef": null,
+      "resolver": "QA-SHUT0405-SUPERVISOR",
+      "resolvedAt": "2026-10-15 15:29:08.67529+00"
+    },
+    {
+      "id": "01M4ZYHHFQJJZK1911S7R5P4Y9",
+      "kind": "over_20h_span",
+      "status": "resolved",
+      "resolutionKind": "acknowledged",
+      "resolutionRef": null,
+      "resolver": "QA-SHUT0405-SUPERVISOR",
+      "resolvedAt": "2026-10-15 15:29:09.339778+00"
+    },
+    {
+      "id": "01M4ZYHQ13EQ8KJRDX1AJA1KE3",
+      "kind": "over_24h_person_day",
+      "status": "resolved",
+      "resolutionKind": "acknowledged",
+      "resolutionRef": null,
+      "resolver": "QA-SHUT0405-SUPERVISOR",
+      "resolvedAt": "2026-10-15 15:29:11.224081+00"
+    }
+  ],
+  "readbackCount": 7,
+  "openIdsAbsent": false,
+  "mismatches": [],
+  "valid": true,
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-shut/qa/coverage/2026-04_05/shutdown/runs/2026-10-15-run-01/sql/1792078151374-stage3-shut0405-t7-resolutions-readback.txt"
+}

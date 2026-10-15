@@ -1,0 +1,1 @@
+[{"assignmentId" : "01M4ZVQFPE5HAYPEM4DXY193Y0", "contractId" : "01M4ZTP5ARMX7SBMFBCRVYRNWV", "validFrom" : "2026-04-20", "validTo" : "2026-04-29", "patternCode" : "SHUT-12D-CYCLE"}, {"assignmentId" : "PA180a699997383ab83b41465f", "contractId" : "01M4ZW1TTVB8W1VWVMJA1RV1BR", "validFrom" : "2026-04-29", "validTo" : "2026-05-12", "patternCode" : "SHUT-12D-CYCLE"}]

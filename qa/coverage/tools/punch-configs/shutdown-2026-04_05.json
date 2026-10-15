@@ -1,0 +1,36 @@
+{
+  "client": "shutdown",
+  "workbook_timestamp": "2026-10-15T00:00:00Z",
+  "filename_prefix": "SHUT",
+  "period_label": "2026-04_05",
+  "period_start": "2026-04-13",
+  "period_end": "2026-05-17",
+  "business_timezone": "Asia/Amman",
+  "badge_prefix": "SHT-",
+  "alias_regex": "S\\d{3}",
+  "reference_hours_field": "hours",
+  "hours_key": "hours",
+  "seconds_precision": true,
+  "source_sheet": "All (Salary)!E:AM; 13 Apr–17 May 2026",
+  "default_shift_code": "SHUT-12D",
+  "shift_definitions": {
+    "SHUT-12D": {
+      "start": "07:00",
+      "end": "19:00",
+      "break": "00:00",
+      "paid_hours": "12",
+      "basis": "CONVENTION CLOCKS-DAY: one continuous IN at 07:00 and OUT at IN + exact workbook hours; one pair per positive person-day; zero break."
+    }
+  },
+  "two_person_aliases": [
+    "S027",
+    "S002"
+  ],
+  "department": "OMCO Shutdown Synthetic",
+  "department_id": "1",
+  "department_id_note": "Synthetic BioTime header fixture only; actual payroll department mapping from 16 DATA!AR labels is unresolved.",
+  "worksheet_title": "Shutdown Apr-May Synthetic",
+  "device_name": "OMCO Shutdown Apr-May 2026 Synthetic",
+  "device_serial": "SHUT-2026-04_05-SYNTH-01",
+  "data_source": "Synthetic"
+}

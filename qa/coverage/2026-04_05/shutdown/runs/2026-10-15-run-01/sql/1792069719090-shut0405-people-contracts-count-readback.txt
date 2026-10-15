@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_shut0405_202605", "people" : 41, "baseContracts" : 41, "dailyContracts" : 41, "ssEnrolled" : 0, "ssNotEnrolled" : 41, "workPackageContracts" : 0}

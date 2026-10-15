@@ -1,0 +1,155 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "currentDate": "2026-10-15",
+  "siteContractsInWindow": 47,
+  "peopleInWindow": 41,
+  "siteContractsEffectiveToday": 0,
+  "peopleEffectiveToday": 0,
+  "activePairDates": [
+    {
+      "date": "2026-04-13",
+      "pairs": 2
+    },
+    {
+      "date": "2026-04-14",
+      "pairs": 2
+    },
+    {
+      "date": "2026-04-15",
+      "pairs": 2
+    },
+    {
+      "date": "2026-04-16",
+      "pairs": 2
+    },
+    {
+      "date": "2026-04-17",
+      "pairs": 2
+    },
+    {
+      "date": "2026-04-18",
+      "pairs": 2
+    },
+    {
+      "date": "2026-04-19",
+      "pairs": 6
+    },
+    {
+      "date": "2026-04-20",
+      "pairs": 9
+    },
+    {
+      "date": "2026-04-21",
+      "pairs": 9
+    },
+    {
+      "date": "2026-04-22",
+      "pairs": 10
+    },
+    {
+      "date": "2026-04-23",
+      "pairs": 10
+    },
+    {
+      "date": "2026-04-24",
+      "pairs": 17
+    },
+    {
+      "date": "2026-04-25",
+      "pairs": 21
+    },
+    {
+      "date": "2026-04-26",
+      "pairs": 31
+    },
+    {
+      "date": "2026-04-27",
+      "pairs": 34
+    },
+    {
+      "date": "2026-04-28",
+      "pairs": 34
+    },
+    {
+      "date": "2026-04-29",
+      "pairs": 34
+    },
+    {
+      "date": "2026-04-30",
+      "pairs": 33
+    },
+    {
+      "date": "2026-05-01",
+      "pairs": 32
+    },
+    {
+      "date": "2026-05-02",
+      "pairs": 34
+    },
+    {
+      "date": "2026-05-03",
+      "pairs": 32
+    },
+    {
+      "date": "2026-05-04",
+      "pairs": 34
+    },
+    {
+      "date": "2026-05-05",
+      "pairs": 34
+    },
+    {
+      "date": "2026-05-06",
+      "pairs": 35
+    },
+    {
+      "date": "2026-05-07",
+      "pairs": 34
+    },
+    {
+      "date": "2026-05-08",
+      "pairs": 32
+    },
+    {
+      "date": "2026-05-09",
+      "pairs": 30
+    },
+    {
+      "date": "2026-05-10",
+      "pairs": 24
+    },
+    {
+      "date": "2026-05-11",
+      "pairs": 20
+    },
+    {
+      "date": "2026-05-12",
+      "pairs": 11
+    },
+    {
+      "date": "2026-05-13",
+      "pairs": 10
+    },
+    {
+      "date": "2026-05-14",
+      "pairs": 8
+    },
+    {
+      "date": "2026-05-15",
+      "pairs": 5
+    },
+    {
+      "date": "2026-05-16",
+      "pairs": 3
+    },
+    {
+      "date": "2026-05-17",
+      "pairs": 2
+    }
+  ],
+  "activePairs": 640,
+  "queueOpen": 37,
+  "sheets": 0,
+  "interpretation": "The site has a historical contract population for the shutdown window and no currently effective contracts on the run date; A-17 person-day picker uses current site membership.",
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-shut/qa/coverage/2026-04_05/shutdown/runs/2026-10-15-run-01/sql/1792074463851-stage2-shut0405-historical-scope-and-attendance-.txt"
+}

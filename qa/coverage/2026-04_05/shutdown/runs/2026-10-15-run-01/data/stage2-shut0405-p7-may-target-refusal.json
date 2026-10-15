@@ -1,0 +1,226 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "actor": "QA-SHUT0405-PAYROLL",
+  "checker": null,
+  "requested": [
+    {
+      "alias": "S002",
+      "sourceRows": "3",
+      "amount": "5",
+      "personId": "01M4ZTMC1WGDS74S4S7QHS6X4G",
+      "jobNumber": "90001",
+      "signedAmount": "-5.0000",
+      "reason": "SHUT0405 AS input rows 3; deduction reason and voucher remain pending OR-SHUT-AS."
+    },
+    {
+      "alias": "S056",
+      "sourceRows": "59",
+      "amount": "5",
+      "personId": "01M4ZTQKN6D8JXYZZ512MG4DJ2",
+      "jobNumber": "90019",
+      "signedAmount": "-5.0000",
+      "reason": "SHUT0405 AS input rows 59; deduction reason and voucher remain pending OR-SHUT-AS."
+    },
+    {
+      "alias": "S064",
+      "sourceRows": "67",
+      "amount": "5",
+      "personId": "01M4ZTR4VZE3MK2EP4X03XHN20",
+      "jobNumber": "90022",
+      "signedAmount": "-5.0000",
+      "reason": "SHUT0405 AS input rows 67; deduction reason and voucher remain pending OR-SHUT-AS."
+    },
+    {
+      "alias": "S085",
+      "sourceRows": "88,89",
+      "amount": "10",
+      "personId": "01M4ZTRP0NG2XYPHKKY2CQ9R01",
+      "jobNumber": "90025",
+      "signedAmount": "-10.0000",
+      "reason": "SHUT0405 AS input rows 88,89; deduction reason and voucher remain pending OR-SHUT-AS."
+    },
+    {
+      "alias": "S260",
+      "sourceRows": "268,269",
+      "amount": "5",
+      "personId": "01M4ZTSY89ZXSG9T3NFVGGND48",
+      "jobNumber": "90032",
+      "signedAmount": "-5.0000",
+      "reason": "SHUT0405 AS input rows 268,269; deduction reason and voucher remain pending OR-SHUT-AS."
+    },
+    {
+      "alias": "S318",
+      "sourceRows": "328",
+      "amount": "5",
+      "personId": "01M4ZTTNBJ7TDRQ89Q14VQ485N",
+      "jobNumber": "90036",
+      "signedAmount": "-5.0000",
+      "reason": "SHUT0405 AS input rows 328; deduction reason and voucher remain pending OR-SHUT-AS."
+    }
+  ],
+  "entered": [
+    {
+      "alias": "S002",
+      "sourceRows": "3",
+      "amount": "5",
+      "personId": "01M4ZTMC1WGDS74S4S7QHS6X4G",
+      "jobNumber": "90001",
+      "signedAmount": "-5.0000",
+      "reason": "SHUT0405 AS input rows 3; deduction reason and voucher remain pending OR-SHUT-AS.",
+      "lineId": "01M500659PQDXWN1JP9R71KE6C",
+      "httpStatus": 201,
+      "targetPeriod": "2026-05",
+      "approvalStatus": "pending",
+      "maker": "QA-SHUT0405-PAYROLL / legal-entity scoped payroll accountant"
+    },
+    {
+      "alias": "S056",
+      "sourceRows": "59",
+      "amount": "5",
+      "personId": "01M4ZTQKN6D8JXYZZ512MG4DJ2",
+      "jobNumber": "90019",
+      "signedAmount": "-5.0000",
+      "reason": "SHUT0405 AS input rows 59; deduction reason and voucher remain pending OR-SHUT-AS.",
+      "lineId": "01M50066MXMDAN9Z3ARDF3RJGN",
+      "httpStatus": 201,
+      "targetPeriod": "2026-05",
+      "approvalStatus": "pending",
+      "maker": "QA-SHUT0405-PAYROLL / legal-entity scoped payroll accountant"
+    },
+    {
+      "alias": "S064",
+      "sourceRows": "67",
+      "amount": "5",
+      "personId": "01M4ZTR4VZE3MK2EP4X03XHN20",
+      "jobNumber": "90022",
+      "signedAmount": "-5.0000",
+      "reason": "SHUT0405 AS input rows 67; deduction reason and voucher remain pending OR-SHUT-AS.",
+      "lineId": "01M50067Z045A1RJ8DG1VS3VHA",
+      "httpStatus": 201,
+      "targetPeriod": "2026-05",
+      "approvalStatus": "pending",
+      "maker": "QA-SHUT0405-PAYROLL / legal-entity scoped payroll accountant"
+    }
+  ],
+  "pendingReadback": [
+    {
+      "lineId": "01M500659PQDXWN1JP9R71KE6C",
+      "payslipId": "01M4ZZZ5QWFGAA4HXMEWMFA60J",
+      "personId": "01M4ZTMC1WGDS74S4S7QHS6X4G",
+      "jobNumber": "90001",
+      "period": "2026-05",
+      "lineType": "settlement_component",
+      "amount": "0.0000",
+      "exactAmount": "0.00000000000000000000",
+      "category": "خصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17",
+      "categorySign": -1,
+      "status": "pending",
+      "requestedAmount": "-5.0000",
+      "targetPeriod": "2026-05",
+      "payable": false,
+      "proposedBy": "QA-SHUT0405-PAYROLL",
+      "approvedBy": null,
+      "alias": "S002"
+    },
+    {
+      "lineId": "01M50066MXMDAN9Z3ARDF3RJGN",
+      "payslipId": "01M4ZZZ5T0F1T4TF7KDWJ7A4XK",
+      "personId": "01M4ZTQKN6D8JXYZZ512MG4DJ2",
+      "jobNumber": "90019",
+      "period": "2026-05",
+      "lineType": "settlement_component",
+      "amount": "0.0000",
+      "exactAmount": "0.00000000000000000000",
+      "category": "خصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17",
+      "categorySign": -1,
+      "status": "pending",
+      "requestedAmount": "-5.0000",
+      "targetPeriod": "2026-05",
+      "payable": false,
+      "proposedBy": "QA-SHUT0405-PAYROLL",
+      "approvedBy": null,
+      "alias": "S056"
+    },
+    {
+      "lineId": "01M50067Z045A1RJ8DG1VS3VHA",
+      "payslipId": "01M4ZZZ5TDQBG697S6VHVFRRCJ",
+      "personId": "01M4ZTR4VZE3MK2EP4X03XHN20",
+      "jobNumber": "90022",
+      "period": "2026-05",
+      "lineType": "settlement_component",
+      "amount": "0.0000",
+      "exactAmount": "0.00000000000000000000",
+      "category": "خصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17",
+      "categorySign": -1,
+      "status": "pending",
+      "requestedAmount": "-5.0000",
+      "targetPeriod": "2026-05",
+      "payable": false,
+      "proposedBy": "QA-SHUT0405-PAYROLL",
+      "approvedBy": null,
+      "alias": "S064"
+    }
+  ],
+  "makerFailure": {
+    "alias": "S085",
+    "name": "ProductError",
+    "message": "The POST request returned HTTP 422.",
+    "status": 422,
+    "kind": "API_NON_2XX",
+    "payload": {
+      "code": "ValidationFailed",
+      "message_ar": "فشل التحقق من صحة الطلب",
+      "message_en": "request body failed validation: payslip_id: Too small: expected string to have >=1 characters",
+      "details": {
+        "fields": [
+          {
+            "path": "payslip_id",
+            "code": "too_small",
+            "message_en": "Too small: expected string to have >=1 characters",
+            "message_ar": "فشل التحقق من صحة الحقل"
+          }
+        ]
+      },
+      "trace_id": "01M500698YED0RKDP4V3NYGXN5"
+    },
+    "bodyText": "نظام تجوال لإدارة الدوام والرواتب\nv1.1\nمتصل بالقاعدة المركزية\nإجمالي الموظفين:\n650\nحشد الشت داون:\n+456\n7\nملف\nعمليات\nتقارير\nمساعدة\nF2\nإدخال دوام\nF3\nبحث بالرقم الوظيفي\nCtrl+S\nحفظ\nشجرة الشاشات — 58 شاشة\nالإدارة والإعدادات\n14\nالعملاء والمواقع\nالعملاء والعقود التجارية\nالمواقع والأقسام\nحزم العمل وأوامر الشراء\nقوائم الأسعار\nالمرجعيات\nالمسميات الوظيفية والدرجات\nالقوائم المرجعية\nتقويم العطل الرسمية\nالأسباب\nمحرّك القواعد\nإصدارات مجموعات القواعد\nمحرّر القواعد\nبروفايلات المواقع\nاكتمال الإعدادات\n6\nالتاغات (الوسوم)\nالوصول والحوكمة\nمدد الطوابير والتصعيد\nالموظفون والعقود\n5\nملفات الموظفين\nسجل الموظفين\nربط وإدارة العقود المتعددة\nالحساب المالي للموظف\nنهاية الخدمة\nالهوية والربط\nالأرصدة الافتتاحية\nالروستر والمطلوب\n11\nتعريف الروستر\nأنواع الشفتات\nتعريفات الدورات\nسجل الأنماط\nالتخطيط والإسناد\nالخطة السنوية\nخط زمن الإسنادات\nاستثناء تغطية مؤقت\nأيام الانتقال\nالمطلوب والفروقات\nعرض المطلوب\nالأشهر الخاصة\nإعلان روستر العميل\nفروقات الروستر\nالدوام والحضور\n5\nالكشوف\nصندوق الاعتماد\nشهر الموظف الواحد\nالتعديلات والتوقيع\nالكشف اليومي الموقَّع\nالميدان والمزامنة\nتعارض الروستر مع الدوام\n8\nالروستر مقابل الفعلي\nالرواتب والصرف\n13\nالدورة والاحتساب\nلوحة الدورة الشهرية\nتشغيل الرواتب\nمقارنة الإصدارات\nقسيمة الراتب (السلب)\nالاستحقاقات\nطلبات الإجازات والأرصدة\nالسلف\n19\nالتسويات والفروقات\nتقدير الضمان الاجتماعي\nالصرف والإقفال\nدورة التواريخ الحرة\nالصرف وتعليمات الدفع\nإقفال الفترة\n3\nتجميع التسوية\nالتحويلات الداخلية\nالفوترة والربحية\n5\nالفوترة\nبنود الفوترة\nبنّاء الفواتير\nكشف الفوترة حسب مصدر التصنيف\nعروض الأسعار\nالتحليل\nالربحية\nالبوابات والتقارير\n5\nالإشعارات\nمركز الإشعارات\n7\nالتقارير\nمصمّم التقارير\nمشغّل التقارير والتصدير\nسجل الاستثناءات والتجاوزات\nمستكشف سجل التدقيق\nQA-SHUT0405-PAYROLL\nمحاسب رواتب\n— طاقم تجوال\nنطاق البيانات: 1 نطاق\nالتسويات والفروقات\n\nفئات مصنّفة، مبالغ ± ، الفترة المستهدفة\n\nتسوية جديدة\nالموظف\nالفترة\nالكل\n2026-04\n2026-05\n2026-06\n2026-07\n2026-08\n2026-09\n2026-10\n2026-11\nصفوف التسويات\n3\nالإجمالي المحسوب للخادم\nبنود موجبة\n0\nفروقات لصالح العامل (±)\nبنود سالبة\n3\nفروقات خصم (±)\nفئات التعديلات المالية\n1\nالفئات المعتمدة في المرجعيات\nالتسويات والفروقات المصنَّفة\nDS-58\n\nتعديلات مالية لمرة واحدة على راتب الموظف: إضافة أو خصم بفئة ومبلغ وفترة وسبب. لا يؤثر الطلب في الراتب حتى يعتمده مستخدم آخر. تصحيح شهر مغلق يُسجَّل في فترة لاحقة مفتوحة.\n\nالموظف\tالفئة\tالمبلغ ±\tالفترة المستهدفة\tالنوع\tالحالة\tالسبب\tإجراء\n\nموظف اختبار S064\n\tخصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17\t-5.0000\t2026-05\tبند تسوية\tبانتظار الاعتماد\tSHUT0405 AS input rows 67; deduction reason and voucher remain pending OR-SHUT-AS.\t\nتعديل\nاعتماد\nإلغاء البند\n\n\nموظف اختبار S056\n\tخصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17\t-5.0000\t2026-05\tبند تسوية\tبانتظار الاعتماد\tSHUT0405 AS input rows 59; deduction reason and voucher remain pending OR-SHUT-AS.\t\nتعديل\nاعتماد\nإلغاء البند\n\n\nموظف اختبار S002\n\tخصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17\t-5.0000\t2026-05\tبند تسوية\tبانتظار الاعتماد\tSHUT0405 AS input rows 3; deduction reason and voucher remain pending OR-SHUT-AS.\t\nتعديل\nاعتماد\nإلغاء البند\nمحسوب عن 3 تسوية\nتسوية جديدة\nFR-PAY-8\nالموظف\nموظف اختبار S085 — 90025\nالفئة\nخصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17\nالإشارة\nإضافة (+)\nخصم (−)\nالمبلغ\nالمبلغ بالدينار حتى أربع خانات عشرية\nالفترة المستهدفة\n2026-04\n2026-05\n2026-06\n2026-07\n2026-08\n2026-09\n2026-10\n2026-11\nقسيمة الراتب\nFR-PAY-7\nلا قسيمة مُجمَّعة لهذه الفترة — تُحلّ عند الإنشاء\nالسبب *\nتعذّر إنشاء التسوية\nفشل التحقق من صحة الطلب\nإلغاء\nحفظ كمسوّدة\nالجلسة: نشطة — QA-SHUT0405-PAYROLL — طاقم تجوال\n•\nAsia/Amman (UTC+03)\n•\nالشاشة: التسويات والفروقات — المرحلة P5\nبيانات تجريبية — واجهة عرض فقط\n•\nقواعد الرواتب النشطة: إصدار 7\n•\n0\n•\n15/10/2026 17:41"
+  },
+  "pendingMismatches": [
+    {
+      "alias": "S085",
+      "sourceRows": "88,89",
+      "amount": "10",
+      "personId": "01M4ZTRP0NG2XYPHKKY2CQ9R01",
+      "jobNumber": "90025",
+      "signedAmount": "-10.0000",
+      "reason": "SHUT0405 AS input rows 88,89; deduction reason and voucher remain pending OR-SHUT-AS."
+    },
+    {
+      "alias": "S260",
+      "sourceRows": "268,269",
+      "amount": "5",
+      "personId": "01M4ZTSY89ZXSG9T3NFVGGND48",
+      "jobNumber": "90032",
+      "signedAmount": "-5.0000",
+      "reason": "SHUT0405 AS input rows 268,269; deduction reason and voucher remain pending OR-SHUT-AS."
+    },
+    {
+      "alias": "S318",
+      "sourceRows": "328",
+      "amount": "5",
+      "personId": "01M4ZTTNBJ7TDRQ89Q14VQ485N",
+      "jobNumber": "90036",
+      "signedAmount": "-5.0000",
+      "reason": "SHUT0405 AS input rows 328; deduction reason and voucher remain pending OR-SHUT-AS."
+    }
+  ],
+  "approved": [],
+  "approvalFailure": null,
+  "finalReadback": [],
+  "valid": false,
+  "source": "setup-inputs.md / Contract input table (subset), AS column; OR-SHUT-AS reason/voucher remains pending.",
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-shut/qa/coverage/2026-04_05/shutdown/runs/2026-10-15-run-01/sql/1792075303458-stage2-shut0405-p7-seq1-preflight.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-shut/qa/coverage/2026-04_05/shutdown/runs/2026-10-15-run-01/sql/1792075310457-stage2-shut0405-p7-pending-readback.txt"
+  ]
+}

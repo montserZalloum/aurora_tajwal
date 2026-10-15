@@ -238,3 +238,12 @@ From [the Maint May run](2026-05/maint/runs/2026-10-15-run-01/REPORT.md).
     day, a 24 h day stays one pair (BR-5 entry date = first IN) — and keep the D/N roster as source-only data.
 41. **Read the leave-pay formula in the workbook, not the column title.** Maint pays sick/annual at C ÷ 248 ÷ 3 (BG/BI) while the written
     first tier pays 100 %: the difference is an owner ruling (OR-MAINT-04), not a product gap.
+
+## Mistakes from Shutdown Apr–May 2026 run-01 (do not repeat)
+
+42. **A free-date cycle spans both months in one cycle computation.** Rule: configure it on P-9 → run one cycle P-2 → settle on P-12; never split it into monthly P-2 runs (PD-399).
+43. **A dated rate change creates a successor contract that the cycle may not include.** Rule: add that successor as a participant to the existing cycle (P-9 cannot list it — use the labelled API workaround until G-86 is fixed) and read back its priced halves (G-86).
+44. **A-17's person picker uses contracts live today for site membership.** Rule: use `department_period` for past-window OT and split grants so none crosses a client-final sheet; record any refusal text (G-87).
+45. **P-9 `direct` cycle routing does not set a person's payment channel.** Rule: enter the per-person channel on E-2 before settlement; an unentered channel remains N-E input.
+46. **`على راتبه` rows are BR-18 bridge rows even when the workbook rate is blank.** Rule: do not treat them as missing rates; transfer with P-13 into a target slip, or mark the destination N-E when no target exists.
+47. **A daily sheet cannot be signed while unauthorized OT or holds remain.** Rule: read and resolve each queue item through its offered action, recheck readiness, then complete the approval chain.

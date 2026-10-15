@@ -1,0 +1,38 @@
+{
+  "result": "PASS",
+  "action": "p9.createFreeDateCycle",
+  "database": "tajwal_qa_shut0405_202605_snap_smoke_p9",
+  "actor": "U-104/payroll_accountant (disposable p0 clone; not the G-29 SHUT0405 account)",
+  "cycle": {
+    "id": "01M4ZNDMYW75XNVV477JGH1XZP",
+    "kind": "free_date",
+    "legalEntityId": "00000000000000000000000000",
+    "periodStart": "2026-04-13",
+    "periodEnd": "2026-05-17",
+    "endMode": "planned_editable",
+    "status": "open",
+    "payModelRuleId": null,
+    "advanceBatchId": null,
+    "declaredStandardDayHours": 12,
+    "workPackageIds": []
+  },
+  "p9Options": [],
+  "getPayCycles": {
+    "status": 200,
+    "body": {
+      "rows": [],
+      "total_row_count": 0,
+      "totals": {}
+    }
+  },
+  "productFindings": [],
+  "scopeObservations": [
+    {
+      "classification": "environment",
+      "finding": "The disposable p0 clone smoke uses U-104 without the SHUT0405 G-29 payroll account scope, so cycle-list visibility is not classified as a product result. The cycle is persisted and appears in the selected-cycle summary; the scoped live payroll account later saw it in P-9 and GET /api/pay-cycles.",
+      "p9OptionVisible": false,
+      "getPayCyclesVisible": false,
+      "scopedLiveReadback": "data/stage1a-p9-cycle.json"
+    }
+  ]
+}

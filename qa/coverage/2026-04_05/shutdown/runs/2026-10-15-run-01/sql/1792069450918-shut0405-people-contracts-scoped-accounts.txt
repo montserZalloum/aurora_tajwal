@@ -1,0 +1,1 @@
+[{"login" : "QA-SHUT0405-HR", "status" : "active", "realm" : "staff", "roles" : ["hr"], "scopes" : ["legal_entity|00000000000000000000000000"]}, {"login" : "QA-SHUT0405-SUPERVISOR", "status" : "active", "realm" : "staff", "roles" : ["site_supervisor"], "scopes" : ["department|01M4ZNEYGQS6WY0ZJW5T7KT0K3", "legal_entity|00000000000000000000000000"]}]

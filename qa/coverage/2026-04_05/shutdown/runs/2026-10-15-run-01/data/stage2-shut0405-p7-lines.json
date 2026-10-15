@@ -1,0 +1,528 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "route": "P-7 → تسوية جديدة → payroll maker proposal → scoped HR checker approval",
+  "cycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+  "targetHalfRule": "latest cycle half with a persisted payslip for the alias (May if present; otherwise April)",
+  "maker": "QA-SHUT0405-PAYROLL / legal-entity scoped payroll accountant",
+  "checker": "QA-SHUT0405-HR / legal-entity scoped HR checker",
+  "category": {
+    "id": "01M5003DSNZM97R39HEMR4KZ2K",
+    "nameAr": "خصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17",
+    "sign": -1
+  },
+  "before": {
+    "database": "tajwal_qa_shut0405_202605",
+    "runs": [
+      {
+        "id": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+        "sequence": 1,
+        "status": "completed"
+      }
+    ],
+    "slipCount": 73,
+    "existingSettlementComponents": [
+      {
+        "lineId": "01M500659PQDXWN1JP9R71KE6C",
+        "personId": "01M4ZTMC1WGDS74S4S7QHS6X4G",
+        "period": "2026-05",
+        "category": "خصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17",
+        "sign": -1,
+        "status": "pending",
+        "amount": "0.0000",
+        "requestedAmount": "-5.0000",
+        "targetPeriod": "2026-05"
+      },
+      {
+        "lineId": "01M50066MXMDAN9Z3ARDF3RJGN",
+        "personId": "01M4ZTQKN6D8JXYZZ512MG4DJ2",
+        "period": "2026-05",
+        "category": "خصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17",
+        "sign": -1,
+        "status": "pending",
+        "amount": "0.0000",
+        "requestedAmount": "-5.0000",
+        "targetPeriod": "2026-05"
+      },
+      {
+        "lineId": "01M50067Z045A1RJ8DG1VS3VHA",
+        "personId": "01M4ZTR4VZE3MK2EP4X03XHN20",
+        "period": "2026-05",
+        "category": "خصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17",
+        "sign": -1,
+        "status": "pending",
+        "amount": "0.0000",
+        "requestedAmount": "-5.0000",
+        "targetPeriod": "2026-05"
+      }
+    ],
+    "advanceInstallments": 30
+  },
+  "requested": [
+    {
+      "alias": "S002",
+      "sourceRows": "3",
+      "amount": "5",
+      "personId": "01M4ZTMC1WGDS74S4S7QHS6X4G",
+      "jobNumber": "90001",
+      "targetPeriod": "2026-05",
+      "availablePeriods": [
+        "2026-04",
+        "2026-05"
+      ],
+      "signedAmount": "-5.0000",
+      "reason": "SHUT0405 AS input rows 3; target half 2026-05; deduction reason and voucher pending OR-SHUT-AS."
+    },
+    {
+      "alias": "S056",
+      "sourceRows": "59",
+      "amount": "5",
+      "personId": "01M4ZTQKN6D8JXYZZ512MG4DJ2",
+      "jobNumber": "90019",
+      "targetPeriod": "2026-05",
+      "availablePeriods": [
+        "2026-04",
+        "2026-05"
+      ],
+      "signedAmount": "-5.0000",
+      "reason": "SHUT0405 AS input rows 59; target half 2026-05; deduction reason and voucher pending OR-SHUT-AS."
+    },
+    {
+      "alias": "S064",
+      "sourceRows": "67",
+      "amount": "5",
+      "personId": "01M4ZTR4VZE3MK2EP4X03XHN20",
+      "jobNumber": "90022",
+      "targetPeriod": "2026-05",
+      "availablePeriods": [
+        "2026-04",
+        "2026-05"
+      ],
+      "signedAmount": "-5.0000",
+      "reason": "SHUT0405 AS input rows 67; target half 2026-05; deduction reason and voucher pending OR-SHUT-AS."
+    },
+    {
+      "alias": "S085",
+      "sourceRows": "88,89",
+      "amount": "10",
+      "personId": "01M4ZTRP0NG2XYPHKKY2CQ9R01",
+      "jobNumber": "90025",
+      "targetPeriod": "2026-04",
+      "availablePeriods": [
+        "2026-04"
+      ],
+      "signedAmount": "-10.0000",
+      "reason": "SHUT0405 AS input rows 88,89; target half 2026-04; deduction reason and voucher pending OR-SHUT-AS."
+    },
+    {
+      "alias": "S260",
+      "sourceRows": "268,269",
+      "amount": "5",
+      "personId": "01M4ZTSY89ZXSG9T3NFVGGND48",
+      "jobNumber": "90032",
+      "targetPeriod": "2026-04",
+      "availablePeriods": [
+        "2026-04"
+      ],
+      "signedAmount": "-5.0000",
+      "reason": "SHUT0405 AS input rows 268,269; target half 2026-04; deduction reason and voucher pending OR-SHUT-AS."
+    },
+    {
+      "alias": "S318",
+      "sourceRows": "328",
+      "amount": "5",
+      "personId": "01M4ZTTNBJ7TDRQ89Q14VQ485N",
+      "jobNumber": "90036",
+      "targetPeriod": "2026-05",
+      "availablePeriods": [
+        "2026-04",
+        "2026-05"
+      ],
+      "signedAmount": "-5.0000",
+      "reason": "SHUT0405 AS input rows 328; target half 2026-05; deduction reason and voucher pending OR-SHUT-AS."
+    }
+  ],
+  "entered": [
+    {
+      "alias": "S002",
+      "sourceRows": "3",
+      "amount": "5",
+      "personId": "01M4ZTMC1WGDS74S4S7QHS6X4G",
+      "jobNumber": "90001",
+      "signedAmount": "-5.0000",
+      "reason": "SHUT0405 AS input rows 3; deduction reason and voucher remain pending OR-SHUT-AS.",
+      "lineId": "01M500659PQDXWN1JP9R71KE6C",
+      "httpStatus": 201,
+      "targetPeriod": "2026-05",
+      "approvalStatus": "pending",
+      "maker": "QA-SHUT0405-PAYROLL / legal-entity scoped payroll accountant"
+    },
+    {
+      "alias": "S056",
+      "sourceRows": "59",
+      "amount": "5",
+      "personId": "01M4ZTQKN6D8JXYZZ512MG4DJ2",
+      "jobNumber": "90019",
+      "signedAmount": "-5.0000",
+      "reason": "SHUT0405 AS input rows 59; deduction reason and voucher remain pending OR-SHUT-AS.",
+      "lineId": "01M50066MXMDAN9Z3ARDF3RJGN",
+      "httpStatus": 201,
+      "targetPeriod": "2026-05",
+      "approvalStatus": "pending",
+      "maker": "QA-SHUT0405-PAYROLL / legal-entity scoped payroll accountant"
+    },
+    {
+      "alias": "S064",
+      "sourceRows": "67",
+      "amount": "5",
+      "personId": "01M4ZTR4VZE3MK2EP4X03XHN20",
+      "jobNumber": "90022",
+      "signedAmount": "-5.0000",
+      "reason": "SHUT0405 AS input rows 67; deduction reason and voucher remain pending OR-SHUT-AS.",
+      "lineId": "01M50067Z045A1RJ8DG1VS3VHA",
+      "httpStatus": 201,
+      "targetPeriod": "2026-05",
+      "approvalStatus": "pending",
+      "maker": "QA-SHUT0405-PAYROLL / legal-entity scoped payroll accountant"
+    },
+    {
+      "alias": "S085",
+      "sourceRows": "88,89",
+      "amount": "10",
+      "personId": "01M4ZTRP0NG2XYPHKKY2CQ9R01",
+      "jobNumber": "90025",
+      "targetPeriod": "2026-04",
+      "availablePeriods": [
+        "2026-04"
+      ],
+      "signedAmount": "-10.0000",
+      "reason": "SHUT0405 AS input rows 88,89; target half 2026-04; deduction reason and voucher pending OR-SHUT-AS.",
+      "lineId": "01M5008E0VDE1H99VQRZMC1EP5",
+      "httpStatus": 201,
+      "approvalStatus": "pending",
+      "maker": "QA-SHUT0405-PAYROLL / legal-entity scoped payroll accountant"
+    },
+    {
+      "alias": "S260",
+      "sourceRows": "268,269",
+      "amount": "5",
+      "personId": "01M4ZTSY89ZXSG9T3NFVGGND48",
+      "jobNumber": "90032",
+      "targetPeriod": "2026-04",
+      "availablePeriods": [
+        "2026-04"
+      ],
+      "signedAmount": "-5.0000",
+      "reason": "SHUT0405 AS input rows 268,269; target half 2026-04; deduction reason and voucher pending OR-SHUT-AS.",
+      "lineId": "01M5008FD1T2APAVCZ07X70JCR",
+      "httpStatus": 201,
+      "approvalStatus": "pending",
+      "maker": "QA-SHUT0405-PAYROLL / legal-entity scoped payroll accountant"
+    },
+    {
+      "alias": "S318",
+      "sourceRows": "328",
+      "amount": "5",
+      "personId": "01M4ZTTNBJ7TDRQ89Q14VQ485N",
+      "jobNumber": "90036",
+      "targetPeriod": "2026-05",
+      "availablePeriods": [
+        "2026-04",
+        "2026-05"
+      ],
+      "signedAmount": "-5.0000",
+      "reason": "SHUT0405 AS input rows 328; target half 2026-05; deduction reason and voucher pending OR-SHUT-AS.",
+      "lineId": "01M5008GPSCK38T31RXC77DG9G",
+      "httpStatus": 201,
+      "approvalStatus": "pending",
+      "maker": "QA-SHUT0405-PAYROLL / legal-entity scoped payroll accountant"
+    }
+  ],
+  "pendingReadback": [
+    {
+      "lineId": "01M500659PQDXWN1JP9R71KE6C",
+      "payslipId": "01M4ZZZ5QWFGAA4HXMEWMFA60J",
+      "personId": "01M4ZTMC1WGDS74S4S7QHS6X4G",
+      "jobNumber": "90001",
+      "period": "2026-05",
+      "lineType": "settlement_component",
+      "amount": "0.0000",
+      "exactAmount": "0.00000000000000000000",
+      "category": "خصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17",
+      "categorySign": -1,
+      "status": "pending",
+      "requestedAmount": "-5.0000",
+      "targetPeriod": "2026-05",
+      "payable": false,
+      "proposedBy": "QA-SHUT0405-PAYROLL",
+      "approvedBy": null,
+      "alias": "S002"
+    },
+    {
+      "lineId": "01M50066MXMDAN9Z3ARDF3RJGN",
+      "payslipId": "01M4ZZZ5T0F1T4TF7KDWJ7A4XK",
+      "personId": "01M4ZTQKN6D8JXYZZ512MG4DJ2",
+      "jobNumber": "90019",
+      "period": "2026-05",
+      "lineType": "settlement_component",
+      "amount": "0.0000",
+      "exactAmount": "0.00000000000000000000",
+      "category": "خصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17",
+      "categorySign": -1,
+      "status": "pending",
+      "requestedAmount": "-5.0000",
+      "targetPeriod": "2026-05",
+      "payable": false,
+      "proposedBy": "QA-SHUT0405-PAYROLL",
+      "approvedBy": null,
+      "alias": "S056"
+    },
+    {
+      "lineId": "01M50067Z045A1RJ8DG1VS3VHA",
+      "payslipId": "01M4ZZZ5TDQBG697S6VHVFRRCJ",
+      "personId": "01M4ZTR4VZE3MK2EP4X03XHN20",
+      "jobNumber": "90022",
+      "period": "2026-05",
+      "lineType": "settlement_component",
+      "amount": "0.0000",
+      "exactAmount": "0.00000000000000000000",
+      "category": "خصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17",
+      "categorySign": -1,
+      "status": "pending",
+      "requestedAmount": "-5.0000",
+      "targetPeriod": "2026-05",
+      "payable": false,
+      "proposedBy": "QA-SHUT0405-PAYROLL",
+      "approvedBy": null,
+      "alias": "S064"
+    },
+    {
+      "lineId": "01M5008E0VDE1H99VQRZMC1EP5",
+      "payslipId": "01M4ZZZ5NRQ9YAEVKYPDXP2G86",
+      "personId": "01M4ZTRP0NG2XYPHKKY2CQ9R01",
+      "jobNumber": "90025",
+      "period": "2026-04",
+      "lineType": "settlement_component",
+      "amount": "0.0000",
+      "exactAmount": "0.00000000000000000000",
+      "category": "خصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17",
+      "categorySign": -1,
+      "status": "pending",
+      "requestedAmount": "-10.0000",
+      "targetPeriod": "2026-04",
+      "payable": false,
+      "proposedBy": "QA-SHUT0405-PAYROLL",
+      "approvedBy": null,
+      "alias": "S085"
+    },
+    {
+      "lineId": "01M5008FD1T2APAVCZ07X70JCR",
+      "payslipId": "01M4ZZZ5PESEK8258M88QYX8FP",
+      "personId": "01M4ZTSY89ZXSG9T3NFVGGND48",
+      "jobNumber": "90032",
+      "period": "2026-04",
+      "lineType": "settlement_component",
+      "amount": "0.0000",
+      "exactAmount": "0.00000000000000000000",
+      "category": "خصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17",
+      "categorySign": -1,
+      "status": "pending",
+      "requestedAmount": "-5.0000",
+      "targetPeriod": "2026-04",
+      "payable": false,
+      "proposedBy": "QA-SHUT0405-PAYROLL",
+      "approvedBy": null,
+      "alias": "S260"
+    },
+    {
+      "lineId": "01M5008GPSCK38T31RXC77DG9G",
+      "payslipId": "01M4ZZZ5VNDAS4NQRWDSM5VGTF",
+      "personId": "01M4ZTTNBJ7TDRQ89Q14VQ485N",
+      "jobNumber": "90036",
+      "period": "2026-05",
+      "lineType": "settlement_component",
+      "amount": "0.0000",
+      "exactAmount": "0.00000000000000000000",
+      "category": "خصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17",
+      "categorySign": -1,
+      "status": "pending",
+      "requestedAmount": "-5.0000",
+      "targetPeriod": "2026-05",
+      "payable": false,
+      "proposedBy": "QA-SHUT0405-PAYROLL",
+      "approvedBy": null,
+      "alias": "S318"
+    }
+  ],
+  "makerFailure": null,
+  "approved": [
+    {
+      "alias": "S002",
+      "lineId": "01M500659PQDXWN1JP9R71KE6C",
+      "httpStatus": 201,
+      "approvalStatus": "approved",
+      "checker": "QA-SHUT0405-HR / legal-entity scoped HR checker"
+    },
+    {
+      "alias": "S056",
+      "lineId": "01M50066MXMDAN9Z3ARDF3RJGN",
+      "httpStatus": 201,
+      "approvalStatus": "approved",
+      "checker": "QA-SHUT0405-HR / legal-entity scoped HR checker"
+    },
+    {
+      "alias": "S064",
+      "lineId": "01M50067Z045A1RJ8DG1VS3VHA",
+      "httpStatus": 201,
+      "approvalStatus": "approved",
+      "checker": "QA-SHUT0405-HR / legal-entity scoped HR checker"
+    },
+    {
+      "alias": "S085",
+      "lineId": "01M5008E0VDE1H99VQRZMC1EP5",
+      "httpStatus": 201,
+      "approvalStatus": "approved",
+      "checker": "QA-SHUT0405-HR / legal-entity scoped HR checker"
+    },
+    {
+      "alias": "S260",
+      "lineId": "01M5008FD1T2APAVCZ07X70JCR",
+      "httpStatus": 201,
+      "approvalStatus": "approved",
+      "checker": "QA-SHUT0405-HR / legal-entity scoped HR checker"
+    },
+    {
+      "alias": "S318",
+      "lineId": "01M5008GPSCK38T31RXC77DG9G",
+      "httpStatus": 201,
+      "approvalStatus": "approved",
+      "checker": "QA-SHUT0405-HR / legal-entity scoped HR checker"
+    }
+  ],
+  "approvalFailure": null,
+  "finalReadback": [
+    {
+      "lineId": "01M500659PQDXWN1JP9R71KE6C",
+      "payslipId": "01M4ZZZ5QWFGAA4HXMEWMFA60J",
+      "personId": "01M4ZTMC1WGDS74S4S7QHS6X4G",
+      "jobNumber": "90001",
+      "period": "2026-05",
+      "lineType": "settlement_component",
+      "amount": "-5.0000",
+      "exactAmount": "-5.00000000000000000000",
+      "category": "خصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17",
+      "categorySign": -1,
+      "status": "approved",
+      "requestedAmount": "-5.0000",
+      "targetPeriod": "2026-05",
+      "payable": true,
+      "proposedBy": "QA-SHUT0405-PAYROLL",
+      "approvedBy": "QA-SHUT0405-HR",
+      "alias": "S002"
+    },
+    {
+      "lineId": "01M50066MXMDAN9Z3ARDF3RJGN",
+      "payslipId": "01M4ZZZ5T0F1T4TF7KDWJ7A4XK",
+      "personId": "01M4ZTQKN6D8JXYZZ512MG4DJ2",
+      "jobNumber": "90019",
+      "period": "2026-05",
+      "lineType": "settlement_component",
+      "amount": "-5.0000",
+      "exactAmount": "-5.00000000000000000000",
+      "category": "خصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17",
+      "categorySign": -1,
+      "status": "approved",
+      "requestedAmount": "-5.0000",
+      "targetPeriod": "2026-05",
+      "payable": true,
+      "proposedBy": "QA-SHUT0405-PAYROLL",
+      "approvedBy": "QA-SHUT0405-HR",
+      "alias": "S056"
+    },
+    {
+      "lineId": "01M50067Z045A1RJ8DG1VS3VHA",
+      "payslipId": "01M4ZZZ5TDQBG697S6VHVFRRCJ",
+      "personId": "01M4ZTR4VZE3MK2EP4X03XHN20",
+      "jobNumber": "90022",
+      "period": "2026-05",
+      "lineType": "settlement_component",
+      "amount": "-5.0000",
+      "exactAmount": "-5.00000000000000000000",
+      "category": "خصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17",
+      "categorySign": -1,
+      "status": "approved",
+      "requestedAmount": "-5.0000",
+      "targetPeriod": "2026-05",
+      "payable": true,
+      "proposedBy": "QA-SHUT0405-PAYROLL",
+      "approvedBy": "QA-SHUT0405-HR",
+      "alias": "S064"
+    },
+    {
+      "lineId": "01M5008E0VDE1H99VQRZMC1EP5",
+      "payslipId": "01M4ZZZ5NRQ9YAEVKYPDXP2G86",
+      "personId": "01M4ZTRP0NG2XYPHKKY2CQ9R01",
+      "jobNumber": "90025",
+      "period": "2026-04",
+      "lineType": "settlement_component",
+      "amount": "-10.0000",
+      "exactAmount": "-10.00000000000000000000",
+      "category": "خصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17",
+      "categorySign": -1,
+      "status": "approved",
+      "requestedAmount": "-10.0000",
+      "targetPeriod": "2026-04",
+      "payable": true,
+      "proposedBy": "QA-SHUT0405-PAYROLL",
+      "approvedBy": "QA-SHUT0405-HR",
+      "alias": "S085"
+    },
+    {
+      "lineId": "01M5008FD1T2APAVCZ07X70JCR",
+      "payslipId": "01M4ZZZ5PESEK8258M88QYX8FP",
+      "personId": "01M4ZTSY89ZXSG9T3NFVGGND48",
+      "jobNumber": "90032",
+      "period": "2026-04",
+      "lineType": "settlement_component",
+      "amount": "-5.0000",
+      "exactAmount": "-5.00000000000000000000",
+      "category": "خصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17",
+      "categorySign": -1,
+      "status": "approved",
+      "requestedAmount": "-5.0000",
+      "targetPeriod": "2026-04",
+      "payable": true,
+      "proposedBy": "QA-SHUT0405-PAYROLL",
+      "approvedBy": "QA-SHUT0405-HR",
+      "alias": "S260"
+    },
+    {
+      "lineId": "01M5008GPSCK38T31RXC77DG9G",
+      "payslipId": "01M4ZZZ5VNDAS4NQRWDSM5VGTF",
+      "personId": "01M4ZTTNBJ7TDRQ89Q14VQ485N",
+      "jobNumber": "90036",
+      "period": "2026-05",
+      "lineType": "settlement_component",
+      "amount": "-5.0000",
+      "exactAmount": "-5.00000000000000000000",
+      "category": "خصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17",
+      "categorySign": -1,
+      "status": "approved",
+      "requestedAmount": "-5.0000",
+      "targetPeriod": "2026-05",
+      "payable": true,
+      "proposedBy": "QA-SHUT0405-PAYROLL",
+      "approvedBy": "QA-SHUT0405-HR",
+      "alias": "S318"
+    }
+  ],
+  "mismatches": [],
+  "amountTotal": "35.00",
+  "source": "setup-inputs.md / Contract input table (subset), AS column; deduction reason and voucher remain pending OR-SHUT-AS.",
+  "initialMayTargetAttempt": "data/stage2-shut0405-p7-may-target-refusal.json records the May target refusal for S085 (no May payslip; 422 payslip_id required). Remaining AS lines target each person’s latest available half.",
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-shut/qa/coverage/2026-04_05/shutdown/runs/2026-10-15-run-01/sql/1792075378533-stage2-shut0405-p7-seq1-preflight.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-shut/qa/coverage/2026-04_05/shutdown/runs/2026-10-15-run-01/sql/1792075383561-stage2-shut0405-p7-pending-readback.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-shut/qa/coverage/2026-04_05/shutdown/runs/2026-10-15-run-01/sql/1792075391502-stage2-shut0405-p7-approved-readback.txt"
+  ],
+  "valid": true
+}

@@ -1,0 +1,1284 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "actor": "QA-SHUT0405-PAYROLL / entity-scoped payroll owner",
+  "cycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+  "participantCount": 41,
+  "directCount": 38,
+  "onSalaryCount": 3,
+  "participants": [
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTM64S9YFD8HY2WGP2KFN8",
+      "alias": "S001",
+      "contractId": "01M4ZTMBCHDR4F0M8T113FQZCW",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:27:19.474176+00",
+      "leftAt": null,
+      "personalDailyRate": "17.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTMC1WGDS74S4S7QHS6X4G",
+      "alias": "S002",
+      "contractId": "01M4ZTMH5CVJWE6PAJFKHCEM6J",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:27:21.356738+00",
+      "leftAt": null,
+      "personalDailyRate": "20.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTMHRTG1R61YWBZ8WRKHRT",
+      "alias": "S003",
+      "contractId": "01M4ZTMPYR5K137BD9TAVT27RB",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:27:23.27302+00",
+      "leftAt": null,
+      "personalDailyRate": "40.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTMQJNYZ2F2GW18GJDHZ21",
+      "alias": "S004",
+      "contractId": "01M4ZTMWS546HSE2BT3GMDY17W",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:27:25.142345+00",
+      "leftAt": null,
+      "personalDailyRate": "40.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTMXD1BABCNDW49TSB6Q9F",
+      "alias": "S005",
+      "contractId": "01M4ZTN2QXTHPVZJYCE3BSSETS",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:27:26.989549+00",
+      "leftAt": null,
+      "personalDailyRate": "20.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTN3C2CZ8FMZJYCEP7ZS5W",
+      "alias": "S007",
+      "contractId": "01M4ZTN8JAR09F744WD3D66T3E",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:27:28.822957+00",
+      "leftAt": null,
+      "personalDailyRate": "40.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTN95FKGCR2QSEYRSJD9AS",
+      "alias": "S009",
+      "contractId": "01M4ZTNEC5YK6TFJR0TWEWEZWF",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:27:30.722627+00",
+      "leftAt": null,
+      "personalDailyRate": "45.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTNEZVRNCTTFQACTJ49MNP",
+      "alias": "S011",
+      "contractId": "01M4ZTNM5HTZM562EPMJ8AW199",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:27:32.555288+00",
+      "leftAt": null,
+      "personalDailyRate": "40.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTNMS46GY30PB5Z233DHW3",
+      "alias": "S012",
+      "contractId": "01M4ZTNT00ANW3R99AT0ME43CH",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:27:34.438305+00",
+      "leftAt": null,
+      "personalDailyRate": "45.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTNTKQV2DVV7F8XMTMABSD",
+      "alias": "S013",
+      "contractId": "01M4ZTNZT0EQCTDGM02N3EN0WA",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:27:36.305695+00",
+      "leftAt": null,
+      "personalDailyRate": "40.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTP0B84QHZZ1CWTD202T40",
+      "alias": "S014",
+      "contractId": "01M4ZTP5ARMX7SBMFBCRVYRNWV",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:27:38.155975+00",
+      "leftAt": null,
+      "personalDailyRate": "20.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTP5YCRKK9VXDN3AT8CVQK",
+      "alias": "S015",
+      "contractId": "01M4ZTPAWCJJ6KAB1G3W44MS53",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:27:40.019833+00",
+      "leftAt": null,
+      "personalDailyRate": "40.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTPBCY0M7HK2X0MH89J23T",
+      "alias": "S017",
+      "contractId": "01M4ZTPGJXDN2S71KN9D7Q8P6B",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:27:41.892663+00",
+      "leftAt": null,
+      "personalDailyRate": "80.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTPH3WPMXQCZG0BQQ98DWJ",
+      "alias": "S022",
+      "contractId": "01M4ZTPP95Y0F2R0D80MBNZRT0",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:27:43.77122+00",
+      "leftAt": null,
+      "personalDailyRate": "40.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTPPWEM9J5PEQH4EQDME7S",
+      "alias": "S027",
+      "contractId": "01M4ZTPW3NBB4DVFD02MXFRM64",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:27:45.638514+00",
+      "leftAt": null,
+      "personalDailyRate": "40.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTPWMS6V88A0HQAW19V48J",
+      "alias": "S041",
+      "contractId": "01M4ZTQ1SW9J3V68PV36E6RNNF",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:27:47.48794+00",
+      "leftAt": null,
+      "personalDailyRate": "45.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTQ2DES00N7R3X9DYFPYFX",
+      "alias": "S044",
+      "contractId": "01M4ZTQ7KVVQ4HTR0N1KH55759",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:27:49.339321+00",
+      "leftAt": null,
+      "personalDailyRate": "40.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTQ84YEDPQ7KH84SYTS3DH",
+      "alias": "S046",
+      "contractId": "01M4ZTQD9N8QNQKMWSVW761R8F",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:27:51.22137+00",
+      "leftAt": null,
+      "personalDailyRate": "80.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTQDTK8C4TGJNG3PP24DF8",
+      "alias": "S047",
+      "contractId": "01M4ZTQK1FT337WGMGQQ5BCG43",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:27:53.10539+00",
+      "leftAt": null,
+      "personalDailyRate": "40.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTQKN6D8JXYZZ512MG4DJ2",
+      "alias": "S056",
+      "contractId": "01M4ZTQRTDJM95MTK7M1PCJDG9",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:27:54.97137+00",
+      "leftAt": null,
+      "personalDailyRate": "40.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTQSE838832Y9V8740977W",
+      "alias": "S060",
+      "contractId": "01M4ZTQYKMA002M0SWNTD4T79Z",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:27:56.854705+00",
+      "leftAt": null,
+      "personalDailyRate": "40.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTQZ4MYXNXN7NYXCN48SHT",
+      "alias": "S061",
+      "contractId": "01M4ZTR4AS1RVZ4BATHMX67PH4",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:27:58.736344+00",
+      "leftAt": null,
+      "personalDailyRate": "30.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTR4VZE3MK2EP4X03XHN20",
+      "alias": "S064",
+      "contractId": "01M4ZTR9YVMF1XKM23VJR5G2PY",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:28:00.536282+00",
+      "leftAt": null,
+      "personalDailyRate": "30.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTRAJ774VMF9EDPNNCTVR2",
+      "alias": "S078",
+      "contractId": "01M4ZTRFR771RE9RKWTZYR6MDH",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:28:02.337674+00",
+      "leftAt": null,
+      "personalDailyRate": "45.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTRGBW5KHATTW494B6E98D",
+      "alias": "S081",
+      "contractId": "01M4ZTRNDPXJ4K39KFAA25K1W1",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:28:04.204381+00",
+      "leftAt": null,
+      "personalDailyRate": "25.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTRP0NG2XYPHKKY2CQ9R01",
+      "alias": "S085",
+      "contractId": "01M4ZTRV1VJCVYPN62914HAWXK",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:28:06.121395+00",
+      "leftAt": null,
+      "personalDailyRate": "20.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTRVMF1JT6HFADK5WWAMST",
+      "alias": "S090",
+      "contractId": "01M4ZTS0QCN5A49MMFRDF4V0VD",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:28:08.00285+00",
+      "leftAt": null,
+      "personalDailyRate": "40.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTS189YBBGWWX4BNVBP26W",
+      "alias": "S113",
+      "contractId": "01M4ZTS6E5RRKB853PYRHEM13D",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "على_راتبه",
+      "joinedAt": "2026-10-15 13:28:09.870583+00",
+      "leftAt": null,
+      "personalDailyRate": "17.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTS6Z9NZBNE4BXH4Y0H4RD",
+      "alias": "S164",
+      "contractId": "01M4ZTSC6109CX9AYD9PAJAWXK",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:28:11.737354+00",
+      "leftAt": null,
+      "personalDailyRate": "17.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTSCSWXKSEK3CBA9Z13TSP",
+      "alias": "S179",
+      "contractId": "01M4ZTSHZVZJ4FAGSKWEVC1YHD",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:28:13.654186+00",
+      "leftAt": null,
+      "personalDailyRate": "80.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTSJKENF3VMSJZTKPRPDWG",
+      "alias": "S222",
+      "contractId": "01M4ZTSQTVJWDDN3VYGGK1JSPD",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:28:15.551108+00",
+      "leftAt": null,
+      "personalDailyRate": "40.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTSREFNZZ1TQAQYVC3SRMY",
+      "alias": "S237",
+      "contractId": "01M4ZTSXMSED3MHRKZ0DQZ52Q4",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:28:17.436465+00",
+      "leftAt": null,
+      "personalDailyRate": "17.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTSY89ZXSG9T3NFVGGND48",
+      "alias": "S260",
+      "contractId": "01M4ZTT3ENGQ5G6FFNDEWD1F4K",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:28:19.302495+00",
+      "leftAt": null,
+      "personalDailyRate": "20.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTT42CKMYZS3NXSY2ENNRY",
+      "alias": "S263",
+      "contractId": "01M4ZTT9967M2KCX0WTXXMC02T",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:28:21.253082+00",
+      "leftAt": null,
+      "personalDailyRate": "17.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTT9WF8MYGCHAPSN7SDVG4",
+      "alias": "S273",
+      "contractId": "01M4ZTTF32QN8H03FZ353TF2VP",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "على_راتبه",
+      "joinedAt": "2026-10-15 13:28:23.137089+00",
+      "leftAt": null,
+      "personalDailyRate": "17.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTTFMH4PWYET6PCHE7BNWC",
+      "alias": "S292",
+      "contractId": "01M4ZTTMTETXM127S6V90Y37AJ",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "على_راتبه",
+      "joinedAt": "2026-10-15 13:28:25.036748+00",
+      "leftAt": null,
+      "personalDailyRate": "20.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTTNBJ7TDRQ89Q14VQ485N",
+      "alias": "S318",
+      "contractId": "01M4ZTTTJTJ0Q52A1HYW4TN90J",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:28:27.020522+00",
+      "leftAt": null,
+      "personalDailyRate": "45.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTTV6FK4X3ANEMFH68WECG",
+      "alias": "S325",
+      "contractId": "01M4ZTV0CP5EY1GBPW483PDA4N",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:28:28.919627+00",
+      "leftAt": null,
+      "personalDailyRate": "20.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTV1086KHQFYMGRQ6S60KK",
+      "alias": "S371",
+      "contractId": "01M4ZTV66KFK9MEV88NADDZQ7K",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:28:30.821209+00",
+      "leftAt": null,
+      "personalDailyRate": "80.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTV6QJKKAQC0RZ5GQAKFPE",
+      "alias": "S408",
+      "contractId": "01M4ZTVBVT3Q5SAVN25HDBZHH6",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:28:32.653779+00",
+      "leftAt": null,
+      "personalDailyRate": "20.0000",
+      "rateSourceDocumentKey": null
+    },
+    {
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "personId": "01M4ZTVCCXYP2TDPJSYZ4XQQYY",
+      "alias": "S446",
+      "contractId": "01M4ZTVHM9HRX5XGPCQAP9DZ9Z",
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageId": null,
+      "routing": "direct",
+      "joinedAt": "2026-10-15 13:28:34.503311+00",
+      "leftAt": null,
+      "personalDailyRate": "25.0000",
+      "rateSourceDocumentKey": null
+    }
+  ],
+  "sourceDocumentRefusals": [
+    {
+      "alias": "S001",
+      "sourceDocumentKey": "المباشرات row 2",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 2 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 2 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 2"
+        },
+        "trace_id": "01M4ZVXT1YVDD8MP5K2DGDX69S"
+      }
+    },
+    {
+      "alias": "S002",
+      "sourceDocumentKey": "المباشرات row 3",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 3 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 3 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 3"
+        },
+        "trace_id": "01M4ZVXW3HWDRWR2WWB0SREFTZ"
+      }
+    },
+    {
+      "alias": "S003",
+      "sourceDocumentKey": "المباشرات row 4",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 4 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 4 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 4"
+        },
+        "trace_id": "01M4ZVXXXVB9AZ66M2HKPZX3AZ"
+      }
+    },
+    {
+      "alias": "S004",
+      "sourceDocumentKey": "المباشرات row 5",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 5 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 5 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 5"
+        },
+        "trace_id": "01M4ZVXZRQVHD8DWGJ8W0HFMDE"
+      }
+    },
+    {
+      "alias": "S005",
+      "sourceDocumentKey": "المباشرات row 6",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 6 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 6 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 6"
+        },
+        "trace_id": "01M4ZVY1K127624VWDJE1MPKCY"
+      }
+    },
+    {
+      "alias": "S007",
+      "sourceDocumentKey": "المباشرات row 8",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 8 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 8 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 8"
+        },
+        "trace_id": "01M4ZVY3CDN5EDXHP6KJ8RAB92"
+      }
+    },
+    {
+      "alias": "S009",
+      "sourceDocumentKey": "المباشرات row 10",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 10 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 10 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 10"
+        },
+        "trace_id": "01M4ZVY5773KAH7VM6H1X831N7"
+      }
+    },
+    {
+      "alias": "S011",
+      "sourceDocumentKey": "المباشرات row 12",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 12 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 12 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 12"
+        },
+        "trace_id": "01M4ZVY71HSC0561J9DTAV5PE2"
+      }
+    },
+    {
+      "alias": "S012",
+      "sourceDocumentKey": "المباشرات row 13",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 13 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 13 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 13"
+        },
+        "trace_id": "01M4ZVY8TTP2P4MRRV1BH272YA"
+      }
+    },
+    {
+      "alias": "S013",
+      "sourceDocumentKey": "المباشرات row 14",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 14 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 14 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 14"
+        },
+        "trace_id": "01M4ZVYAP6WR25T025HVR3CEZV"
+      }
+    },
+    {
+      "alias": "S014",
+      "sourceDocumentKey": "المباشرات row 15",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 15 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 15 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 15"
+        },
+        "trace_id": "01M4ZVYCG0EER26RREH966ZXY3"
+      }
+    },
+    {
+      "alias": "S015",
+      "sourceDocumentKey": "المباشرات row 17",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 17 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 17 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 17"
+        },
+        "trace_id": "01M4ZVYE9TA22D9V6V5BV1QXA1"
+      }
+    },
+    {
+      "alias": "S017",
+      "sourceDocumentKey": "المباشرات row 19",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 19 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 19 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 19"
+        },
+        "trace_id": "01M4ZVYG44PEE35T130TZ0WBMC"
+      }
+    },
+    {
+      "alias": "S022",
+      "sourceDocumentKey": "المباشرات row 24",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 24 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 24 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 24"
+        },
+        "trace_id": "01M4ZVYHYZK8RA59SVJ7NAYHRG"
+      }
+    },
+    {
+      "alias": "S027",
+      "sourceDocumentKey": "المباشرات row 29",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 29 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 29 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 29"
+        },
+        "trace_id": "01M4ZVYKSA60GJPJ18RJXCT4NF"
+      }
+    },
+    {
+      "alias": "S041",
+      "sourceDocumentKey": "المباشرات row 44",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 44 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 44 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 44"
+        },
+        "trace_id": "01M4ZVYNMP9G6WX0701A8BJWHV"
+      }
+    },
+    {
+      "alias": "S044",
+      "sourceDocumentKey": "المباشرات row 47",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 47 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 47 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 47"
+        },
+        "trace_id": "01M4ZVYQCYBF5VDKMM7WBY01X0"
+      }
+    },
+    {
+      "alias": "S046",
+      "sourceDocumentKey": "المباشرات row 49",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 49 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 49 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 49"
+        },
+        "trace_id": "01M4ZVYS7T8S230KP7ZM468W30"
+      }
+    },
+    {
+      "alias": "S047",
+      "sourceDocumentKey": "المباشرات row 50",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 50 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 50 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 50"
+        },
+        "trace_id": "01M4ZVYV2MTMMYWTTKHHFG9J17"
+      }
+    },
+    {
+      "alias": "S056",
+      "sourceDocumentKey": "المباشرات row 59",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 59 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 59 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 59"
+        },
+        "trace_id": "01M4ZVYWXG52X7FAQC9Y2MVS6A"
+      }
+    },
+    {
+      "alias": "S060",
+      "sourceDocumentKey": "المباشرات row 63",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 63 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 63 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 63"
+        },
+        "trace_id": "01M4ZVYYQTKS43FSP2PW8CB2Y0"
+      }
+    },
+    {
+      "alias": "S061",
+      "sourceDocumentKey": "المباشرات row 64",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 64 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 64 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 64"
+        },
+        "trace_id": "01M4ZVZ0JNZ0Y174XM519RR6A5"
+      }
+    },
+    {
+      "alias": "S064",
+      "sourceDocumentKey": "المباشرات row 67",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 67 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 67 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 67"
+        },
+        "trace_id": "01M4ZVZ2BZ6WBH6GXD5WKK2JMD"
+      }
+    },
+    {
+      "alias": "S078",
+      "sourceDocumentKey": "المباشرات row 81",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 81 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 81 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 81"
+        },
+        "trace_id": "01M4ZVZ44QEGQ81PXMFSV9WY2R"
+      }
+    },
+    {
+      "alias": "S081",
+      "sourceDocumentKey": "المباشرات row 84",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 84 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 84 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 84"
+        },
+        "trace_id": "01M4ZVZ5XGJK5YWXCBYANNGRQ9"
+      }
+    },
+    {
+      "alias": "S085",
+      "sourceDocumentKey": "المباشرات row 88",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 88 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 88 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 88"
+        },
+        "trace_id": "01M4ZVZ7RW3B640V72Z70P0PAA"
+      }
+    },
+    {
+      "alias": "S090",
+      "sourceDocumentKey": "المباشرات row 94",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 94 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 94 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 94"
+        },
+        "trace_id": "01M4ZVZ9M85K6ZP696CC8DS62Y"
+      }
+    },
+    {
+      "alias": "S113",
+      "sourceDocumentKey": "المباشرات row 117",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 117 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 117 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 117"
+        },
+        "trace_id": "01M4ZVZBG5PYN0V2A5ZYVYYYM8"
+      }
+    },
+    {
+      "alias": "S164",
+      "sourceDocumentKey": "المباشرات row 168",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 168 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 168 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 168"
+        },
+        "trace_id": "01M4ZVZD8XB898RH7086PDXPJK"
+      }
+    },
+    {
+      "alias": "S179",
+      "sourceDocumentKey": "المباشرات row 184",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 184 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 184 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 184"
+        },
+        "trace_id": "01M4ZVZF4T2KKJZ6AQMPA8R8B7"
+      }
+    },
+    {
+      "alias": "S222",
+      "sourceDocumentKey": "المباشرات row 227",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 227 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 227 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 227"
+        },
+        "trace_id": "01M4ZVZH06MAA7KAJCMQX05QPE"
+      }
+    },
+    {
+      "alias": "S237",
+      "sourceDocumentKey": "المباشرات row 245",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 245 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 245 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 245"
+        },
+        "trace_id": "01M4ZVZJV1ZPXGGJW659JE8FRG"
+      }
+    },
+    {
+      "alias": "S260",
+      "sourceDocumentKey": "المباشرات row 268",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 268 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 268 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 268"
+        },
+        "trace_id": "01M4ZVZMNA8N7EXJQXM6Q6XWJ3"
+      }
+    },
+    {
+      "alias": "S263",
+      "sourceDocumentKey": "المباشرات row 272",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 272 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 272 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 272"
+        },
+        "trace_id": "01M4ZVZPH7B9Y9XQNAMJ4RBS8X"
+      }
+    },
+    {
+      "alias": "S273",
+      "sourceDocumentKey": "المباشرات row 282",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 282 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 282 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 282"
+        },
+        "trace_id": "01M4ZVZRDNE13PWQ5KZ8RA8HAZ"
+      }
+    },
+    {
+      "alias": "S292",
+      "sourceDocumentKey": "المباشرات row 301",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 301 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 301 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 301"
+        },
+        "trace_id": "01M4ZVZT7H6ZQNBSE7HZVMVBPK"
+      }
+    },
+    {
+      "alias": "S318",
+      "sourceDocumentKey": "المباشرات row 328",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 328 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 328 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 328"
+        },
+        "trace_id": "01M4ZVZW2AT7ZFQ745QFZS3VV7"
+      }
+    },
+    {
+      "alias": "S325",
+      "sourceDocumentKey": "المباشرات row 335",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 335 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 335 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 335"
+        },
+        "trace_id": "01M4ZVZY3EXKFZWH1XBYE18Q61"
+      }
+    },
+    {
+      "alias": "S371",
+      "sourceDocumentKey": "المباشرات row 381",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 381 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 381 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 381"
+        },
+        "trace_id": "01M4ZVZZWN9KAQB0F8XTW6M5N1"
+      }
+    },
+    {
+      "alias": "S408",
+      "sourceDocumentKey": "المباشرات row 418",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 418 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 418 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 418"
+        },
+        "trace_id": "01M4ZW01QJJ9RJ0S0A5K0XKXGG"
+      }
+    },
+    {
+      "alias": "S446",
+      "sourceDocumentKey": "المباشرات row 457",
+      "classification": "product",
+      "status": 422,
+      "code": "ValidationFailed",
+      "messageAr": "مستند المصدر المحدد غير موجود",
+      "messageEn": "rate_source_document_key المباشرات row 457 names no stored_object",
+      "payload": {
+        "code": "ValidationFailed",
+        "message_ar": "مستند المصدر المحدد غير موجود",
+        "message_en": "rate_source_document_key المباشرات row 457 names no stored_object",
+        "details": {
+          "rate_source_document_key": "المباشرات row 457"
+        },
+        "trace_id": "01M4ZW03HW2PQRZ8FG7HD2YM5E"
+      }
+    }
+  ],
+  "limitation": "P-9 validates rate_source_document_key against stored_object; the source workbook row labels are not uploaded stored objects, so each «المباشرات row N» key is refused with HTTP 422 and remains null."
+}

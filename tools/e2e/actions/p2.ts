@@ -6,6 +6,49 @@ import type { ActionOptions, ActionPage } from './types.js'
 import type { Locator } from 'playwright-core'
 
 export interface PayrollScope { month: string; scope: string }
+export interface PayCycleScope { cycleId: string }
+
+/** Run the selected free-date payroll cycle through P-2's visible cycle picker. */
+export async function runPayCycle(page: ActionPage, input: PayCycleScope & { stage: 'audit' | 'post_audit' | 'payment' }, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-2', 'runPayCycle', opts, async () => {
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(input.cycleId)) {
+      throw new HarnessError('CONFIGURATION', 'P-2 cycle run needs a valid visible cycle id.')
+    }
+    const period = page.getByTestId('p2-period')
+    await period.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    const value = `cycle:${input.cycleId}`
+    try {
+      await page.waitForFunction((wanted) => [...(document.querySelector('[data-testid="p2-period"]') as HTMLSelectElement | null)?.options ?? []]
+        .some((option) => (option as HTMLOptionElement).value === wanted), value, { timeout: opts.config?.timeoutMs ?? 30_000 })
+    } catch (cause) {
+      const availableCycles = await period.locator('option').evaluateAll((options) => options
+        .map((option) => (option as HTMLOptionElement).value)
+        .filter((option) => option.startsWith('cycle:')))
+      throw new ProductError('VISIBLE_ERROR', `P-2 does not offer the requested pay cycle; available cycle options: ${availableCycles.join(', ')}.`, {
+        payload: { code: 'pay_cycle_unavailable', requestedCycleId: input.cycleId, availableCycles },
+        cause,
+      })
+    }
+    await period.selectOption(value)
+    await page.getByTestId('p2-version-kind').selectOption(input.stage)
+    const response = await clickAndWaitForApi<Record<string, unknown>>(
+      page.getByTestId('p2-start-run'),
+      { page, method: 'POST', urlPattern: '/api/payroll/runs', timeoutMs: 120_000 },
+    )
+    const id = String(response.json.run_id ?? response.json.id ?? '')
+    if (!id) throw new HarnessError('AUTOMATION', 'P-2 cycle run response omitted its run id.')
+    await page.waitForFunction(() => /مكتمل|محجوب|فشل|مجمَّد/.test(document.querySelector('[data-testid="p2-run-status"]')?.textContent ?? ''), undefined, { timeout: 300_000 })
+    return {
+      id,
+      cycleId: input.cycleId,
+      sequence: response.json.sequence,
+      status: await page.getByTestId('p2-run-status').innerText(),
+      halts: await readBlockers(page, {}, { ...opts, evidence: 'none' }),
+      response: response.json,
+    }
+  })
+}
+
 export async function selectPeriod(page: ActionPage, input: PayrollScope, opts: ActionOptions = {}) {
   return onScreen(page, 'P-2', 'selectPeriod', opts, async () => {
     const monthPicker = page.getByTestId('p2-month')

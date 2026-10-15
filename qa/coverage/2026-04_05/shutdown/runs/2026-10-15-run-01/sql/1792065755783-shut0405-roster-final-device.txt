@@ -1,0 +1,1 @@
+{"id" : "01M4ZQ2NWBCECT1FE9D22SF3J9", "serial" : "SHUT0405-BIO-01", "name" : "Shutdown 2026 Synthetic Punch Device", "model" : "BioTime", "siteId" : "01M4ZNEXMTWPNAVC5Q1CX89F3X", "siteName" : "العطارات — شت داون 2026", "clientName" : "شركة العطارات للتشغيل والصيانة (OMCO)", "badgeSource" : "device", "connection" : "pull", "retired" : false, "createdByLogin" : "QA-SHUT0405-PM"}

@@ -380,10 +380,206 @@ def dec_delta(actual: Decimal | None, expected: Decimal | None) -> Decimal | Non
     return None if actual is None or expected is None else actual - expected
 
 
+def period_month(record: dict[str, Any]) -> str | None:
+    """Return YYYY-MM from a slip period field used by free-date cycle readbacks."""
+    for key in ("period_ref", "period", "month", "accounting_period", "period_start", "start_date"):
+        value = record.get(key)
+        if isinstance(value, dict):
+            value = (value.get("period_ref") or value.get("start_date") or value.get("start")
+                     or value.get("period_start"))
+        if value in (None, ""):
+            continue
+        text = str(value)
+        if len(text) >= 7 and text[:4].isdigit() and text[4] == "-" and text[5:7].isdigit():
+            return text[:7]
+    return None
+
+
+def cycle_slip_lines(alias: str, record: dict[str, Any], person: dict[str, Any] | None,
+                     month: str, document: dict[str, Any],
+                     lines_by_alias: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
+    nested = record.get("lines")
+    if isinstance(nested, list):
+        return [line for line in nested if isinstance(line, dict)]
+    alias_lines = lines_by_alias.get(alias, [])
+    payslip_id = record.get("payslip_id")
+    if payslip_id is not None:
+        matched = [line for line in alias_lines if str(line.get("payslip_id")) == str(payslip_id)]
+        if matched or any(line.get("payslip_id") is not None for line in alias_lines):
+            return matched
+    month_lines = [line for line in alias_lines if period_month(line) == month]
+    if month_lines:
+        return month_lines
+    if person is not None and len(person_rows(person)) == 1:
+        return alias_lines
+    return []
+
+
+def system_settlements(document: dict[str, Any], people: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Read optional P-12 rows by alias (or correlate person_id from the slip readback)."""
+    alias_by_person_id: dict[str, str] = {}
+    for alias, person in people.items():
+        for row in person_rows(person):
+            if row.get("person_id") is not None:
+                alias_by_person_id[str(row["person_id"])] = alias
+
+    result: dict[str, dict[str, Any]] = {}
+    candidates: list[Any] = []
+    for key in ("settlements", "p12_settlements", "settlement_rows"):
+        value = document.get(key)
+        if isinstance(value, dict):
+            value = value.get("rows") or value.get("settlements") or [value]
+        if isinstance(value, list):
+            candidates.extend(value)
+    single = document.get("settlement")
+    if isinstance(single, dict):
+        candidates.append(single)
+
+    for alias, person in people.items():
+        for row in person_rows(person):
+            nested = row.get("settlement")
+            if isinstance(nested, dict):
+                candidates.append({**nested, "alias": nested.get("alias") or alias})
+
+    for item in candidates:
+        if not isinstance(item, dict):
+            continue
+        record = item.get("settlement") if isinstance(item.get("settlement"), dict) else item
+        alias = record.get("alias") or item.get("alias")
+        if not alias and record.get("person_id") is not None:
+            alias = alias_by_person_id.get(str(record["person_id"]))
+        if alias:
+            result[str(alias)] = record
+    return result
+
+
+def settlement_actual(category: str, record: dict[str, Any] | None,
+                      line_map: dict[str, list[str]]) -> tuple[Decimal | None, list[dict[str, Any]], str | None]:
+    if record is None:
+        return None, [], "system P-12 settlement is missing"
+    fields = {
+        "gross": ("gross", "gross_total", "total_gross"),
+        "advance_recovery": ("advance_recovery", "advance_repayment", "advances_recovered"),
+        "other_deductions": ("other_deductions", "manual_deductions"),
+        "social_security": ("social_security", "ss_employee_amount", "ss_employee"),
+        "income_tax": ("income_tax", "tax"),
+        "net": ("net_payable", "net", "settled_net"),
+    }
+    for field in fields.get(category, ()):
+        if record.get(field) not in (None, ""):
+            return amount(record[field], f"P-12 {category} for {record.get('alias', 'person')}"), [], None
+    nested = record.get("lines") or record.get("settlement_lines") or record.get("components")
+    if isinstance(nested, list):
+        codes = line_map.get(category, [])
+        if category == "other_deductions" and not codes:
+            codes = ["manual_deduction", "other_deduction", "settlement_component"]
+        selected = [line for line in nested if isinstance(line, dict) and line_code(line) in codes]
+        if selected:
+            return sum((line_amount(line) for line in selected), Decimal(0)), selected, None
+    return None, [], f"P-12 settlement has no {category} amount or mapped line"
+
+
+def compare_cycle_halves(expected: dict[str, Any], payslips: dict[str, Any],
+                         people: dict[str, dict[str, Any]],
+                         lines_by_alias: dict[str, list[dict[str, Any]]],
+                         line_map: dict[str, list[str]]) -> dict[str, Any]:
+    rows: list[dict[str, Any]] = []
+    cycle_line_map = dict(line_map)
+    cycle_line_map.setdefault("public_holiday_work", cycle_line_map.get("holiday", ["holiday_work", "public_holiday", "holiday"]))
+    cycle_line_map.setdefault("other_deductions", ["manual_deduction", "other_deduction", "settlement_component"])
+    for employee in expected_employees(expected):
+        alias = str(employee["alias"])
+        person = people.get(alias)
+        monthly = employee.get("monthly_payslip_lines")
+        if not isinstance(monthly, dict):
+            continue
+        records = [] if person is None else person_rows(person)
+        for month, categories in monthly.items():
+            month_records = [row for row in records if period_month(row) == month]
+            if len(monthly) == 1 and not month_records and len(records) == 1:
+                month_records = records
+            for category, sides in categories.items():
+                workbook_detail = sides.get("workbook", {})
+                rule_detail = sides.get("system_by_written_rule", {})
+                workbook = amount(workbook_detail.get("amount"), f"{alias}/{month}/{category}/workbook")
+                rule = amount(rule_detail.get("amount"), f"{alias}/{month}/{category}/system_by_written_rule")
+                actual_parts: list[Decimal | None] = []
+                selected: list[dict[str, Any]] = []
+                for record in month_records:
+                    slip_lines = cycle_slip_lines(alias, record, person, month, payslips, lines_by_alias)
+                    actual, used, _ = actual_for(category, record, slip_lines, cycle_line_map)
+                    actual_parts.append(actual)
+                    selected.extend(used)
+                actual = (sum((part for part in actual_parts if part is not None), Decimal(0))
+                          if actual_parts and all(part is not None for part in actual_parts) else None)
+                wb_delta, rule_delta = dec_delta(actual, workbook), dec_delta(actual, rule)
+                rows.append({
+                    "alias": alias, "month": month, "category": category,
+                    "workbook_expected": money(workbook), "written_rule_expected": money(rule),
+                    "system_actual": money(actual), "delta_vs_workbook": money(wb_delta),
+                    "delta_vs_written_rule": money(rule_delta),
+                    "status_vs_workbook": ("missing_system_half" if not month_records else
+                        "not_comparable" if actual is None else "match" if wb_delta == 0 else "differs"),
+                    "status_vs_written_rule": ("missing_system_half" if not month_records else
+                        "not_comparable" if actual is None else "match" if rule_delta == 0 else "differs"),
+                    "not_comparable_reason": "system person is missing" if person is None else
+                        "no payslip row matched this calendar-month half" if not month_records else None,
+                    "system_line_types": sorted({line_code(line) for line in selected}),
+                    **({"workbook_quantity_hours": workbook_detail.get("quantity_hours"),
+                       "written_rule_quantity_hours": rule_detail.get("quantity_hours"),
+                       "system_quantity_hours": money(actual_quantity_hours(selected))}
+                       if "quantity_hours" in workbook_detail or "quantity_hours" in rule_detail else {}),
+                })
+    return {"rows": len(rows),
+            "status_vs_workbook": dict(sorted(Counter(row["status_vs_workbook"] for row in rows).items())),
+            "status_vs_written_rule": dict(sorted(Counter(row["status_vs_written_rule"] for row in rows).items())),
+            "half_rows": rows}
+
+
+def compare_cycle_settlements(expected: dict[str, Any], settlements: dict[str, dict[str, Any]],
+                              line_map: dict[str, list[str]]) -> dict[str, Any]:
+    rows: list[dict[str, Any]] = []
+    for employee in expected_employees(expected):
+        alias = str(employee["alias"])
+        settlement = employee.get("settlement")
+        if not isinstance(settlement, dict):
+            continue
+        record = settlements.get(alias)
+        for category, sides in settlement.get("lines", {}).items():
+            workbook_detail = sides.get("workbook", {})
+            rule_detail = sides.get("system_by_written_rule", {})
+            workbook = amount(workbook_detail.get("amount"), f"{alias}/P12/{category}/workbook")
+            rule = amount(rule_detail.get("amount"), f"{alias}/P12/{category}/system_by_written_rule")
+            actual, selected, not_comparable = settlement_actual(category, record, line_map)
+            wb_delta, rule_delta = dec_delta(actual, workbook), dec_delta(actual, rule)
+            rows.append({
+                "alias": alias, "category": category,
+                "workbook_expected": money(workbook), "written_rule_expected": money(rule),
+                "system_actual": money(actual), "delta_vs_workbook": money(wb_delta),
+                "delta_vs_written_rule": money(rule_delta),
+                "status_vs_workbook": ("missing_system_settlement" if record is None else
+                    "not_comparable" if actual is None else "match" if wb_delta == 0 else "differs"),
+                "status_vs_written_rule": ("missing_system_settlement" if record is None else
+                    "not_comparable" if actual is None else "match" if rule_delta == 0 else "differs"),
+                "not_comparable_reason": not_comparable,
+                "system_line_types": sorted({line_code(line) for line in selected}),
+            })
+    return {"rows": len(rows),
+            "status_vs_workbook": dict(sorted(Counter(row["status_vs_workbook"] for row in rows).items())),
+            "status_vs_written_rule": dict(sorted(Counter(row["status_vs_written_rule"] for row in rows).items())),
+            "settlement_rows": rows}
+
+
 def compare(expected: dict[str, Any], payslips: dict[str, Any], line_map: dict[str, list[str]]) -> dict[str, Any]:
     employees = expected_employees(expected)
     people = system_people(payslips)
     lines_by_alias = system_lines(payslips, people)
+    is_free_date_cycle = expected.get("monthly_close", {}).get("cycle_mode") == "free_date"
+    settlements = system_settlements(payslips, people) if is_free_date_cycle else {}
+    cycle_line_map = dict(line_map)
+    if is_free_date_cycle:
+        cycle_line_map.setdefault("public_holiday_work", cycle_line_map.get("holiday", ["holiday_work", "public_holiday", "holiday"]))
+        cycle_line_map.setdefault("other_deductions", ["manual_deduction", "other_deduction", "settlement_component"])
     rows: list[dict[str, Any]] = []
     category_counts: Counter[str] = Counter()
     for employee in employees:
@@ -395,7 +591,9 @@ def compare(expected: dict[str, Any], payslips: dict[str, Any], line_map: dict[s
             rule_row = sources.get("system_by_written_rule", {})
             workbook = amount(workbook_row.get("amount"), f"{alias}/{category}/workbook")
             written_rule = amount(rule_row.get("amount"), f"{alias}/{category}/system_by_written_rule")
-            actual, selected, not_comparable = actual_for(category, person, lines_by_alias.get(alias, []), line_map)
+            actual, selected, not_comparable = actual_for(category, person, lines_by_alias.get(alias, []), cycle_line_map)
+            if is_free_date_cycle and category in {"net", "advance_recovery", "other_deductions"}:
+                actual, selected, not_comparable = settlement_actual(category, settlements.get(alias), cycle_line_map)
             workbook_delta = dec_delta(actual, workbook)
             rule_delta = dec_delta(actual, written_rule)
             quantity_fields: dict[str, Any] = {}
@@ -498,6 +696,9 @@ def compare(expected: dict[str, Any], payslips: dict[str, Any], line_map: dict[s
                       "workbook_expected": row["workbook_expected"], "written_rule_expected": row["written_rule_expected"],
                       "delta_workbook_vs_written_rule": row["delta_workbook_vs_written_rule"]} for row in decided_rows],
         }
+    if is_free_date_cycle:
+        report["monthly_half_comparisons"] = compare_cycle_halves(expected, payslips, people, lines_by_alias, line_map)
+        report["settlement_comparisons"] = compare_cycle_settlements(expected, settlements, cycle_line_map)
     if any(isinstance(employee.get("contracts"), list) for employee in employees):
         contract_records, contract_lines_by_key = system_contract_data(payslips, people, lines_by_alias)
         contract_rows: list[dict[str, Any]] = []

@@ -1,0 +1,545 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "client": "شركة العطارات للتشغيل والصيانة (OMCO)",
+  "legalEntity": {
+    "id": "00000000000000000000000000",
+    "code": "TAJWAL",
+    "name": "تجوال",
+    "isDefault": true,
+    "status": "active"
+  },
+  "site": {
+    "id": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+    "name": "العطارات — شت داون 2026"
+  },
+  "department": {
+    "name": "Shutdown"
+  },
+  "profile": {
+    "name": "Shutdown 13 Apr–17 May 2026 QA-SHUT0405",
+    "id": "01M4ZPBGQ97FQ2F5VE2DKW04RQ",
+    "ruleSetId": "01M4ZPBGQ9A8AQP20DHQ6XDYPP",
+    "clonedFrom": "الشت داون — دورة مقطوعة",
+    "attachedToSite": true
+  },
+  "actors": {
+    "cloneAndEdit": "QA-SHUT0405-PAYROLL / scoped payroll via A-11 and A-10",
+    "applyProfile": "QA-SHUT0405-PAYROLL / scoped payroll via A-11",
+    "completenessDryRunActivation": "QA-SHUT0405-PM / entity-scoped project manager via A-12 and A-9"
+  },
+  "rules": {
+    "pay_model": {
+      "id": "01M4ZPFW5D17KA0267S7Z5M3AX",
+      "kind": "pay_model",
+      "template": "daily_wage",
+      "scopeLevel": 3,
+      "priority": 1,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4ZNEXMTWPNAVC5Q1CX89F3X"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "days_param": 27,
+        "day_divisor": 12,
+        "ot_rule_ref": "01M4ZPBGQKC68WFQ55C59BH4JE",
+        "rate_source": "personal_flat_day",
+        "fixed_site_rate": "0.0000",
+        "ratio_numerator": "1.0000",
+        "ratio_denominator": "1.0000"
+      }
+    },
+    "ot_rule": {
+      "id": "01M4ZPFW665TN3J0CEM01V3X74",
+      "kind": "ot_rule",
+      "template": "default",
+      "scopeLevel": 3,
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4ZNEXMTWPNAVC5Q1CX89F3X"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "variant": "multiplier",
+        "multiplier": "1.0000",
+        "basic_hourly": "1.0000",
+        "base_override": null,
+        "basic_denominator": "1.0000",
+        "premium_denominator": "1.0000",
+        "premium_flat_hourly": "1.7500",
+        "ot_base_includes_allowances": false
+      }
+    },
+    "rest_day_multiplier": {
+      "id": "01M4ZPFW6NZ6VY77E2V7C1PNJY",
+      "kind": "rest_day_multiplier",
+      "template": "default",
+      "scopeLevel": 3,
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4ZNEXMTWPNAVC5Q1CX89F3X"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "multiplier": "1.0000"
+      }
+    },
+    "rest_proration": {
+      "id": "01M4ZPFW4TSRHG7XVBMCA3Q3V8",
+      "kind": "rest_proration",
+      "template": "default",
+      "scopeLevel": 3,
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4ZNEXMTWPNAVC5Q1CX89F3X"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": false,
+        "weighting": "weekly",
+        "nominal_day_hours": 12,
+        "min_qualifying_days": 0,
+        "partial_week_handling": "weighted"
+      }
+    },
+    "ph_multiplier": {
+      "id": "01M4ZPFW586EHTR7VSCR89PNZD",
+      "kind": "ph_multiplier",
+      "template": "default",
+      "scopeLevel": 3,
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4ZNEXMTWPNAVC5Q1CX89F3X"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "multiplier": "1.0000"
+      }
+    },
+    "holiday_allowance": {
+      "id": "01M4ZPFW4N3PN2NS4PDJTYWY4W",
+      "kind": "holiday_allowance",
+      "template": "default",
+      "scopeLevel": 3,
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4ZNEXMTWPNAVC5Q1CX89F3X"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "parameters": {
+        "source": "roster_hours_of_day",
+        "enabled": false,
+        "denial_cutoff": 0,
+        "bonus_multiplier": "1.0000",
+        "fixed_hours_per_day": 8,
+        "requires_continuity": true
+      }
+    },
+    "allowance_proration": {
+      "id": "01M4ZPFW4AK5309VWBPYS8V2XK",
+      "kind": "allowance_proration",
+      "template": "default",
+      "scopeLevel": 3,
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4ZNEXMTWPNAVC5Q1CX89F3X"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": false,
+        "numerator": "worked_days",
+        "cap_percent": "100.0000",
+        "denominator": "pattern_days",
+        "rounding_dp": 2
+      }
+    },
+    "classification_source": {
+      "id": "01M4ZPFW5VJFAWK5C8Y22PNJ8V",
+      "kind": "classification_source",
+      "template": "default",
+      "scopeLevel": 3,
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4ZNEXMTWPNAVC5Q1CX89F3X"
+          }
+        ]
+      },
+      "parameters": {
+        "source": "roster_comparison",
+        "enabled": true,
+        "night_bands": [],
+        "time_parsing": "hh:mm",
+        "calendar_base": "roster_comparison",
+        "regular_hours": null,
+        "checkout_bands": [],
+        "date_overrides": [],
+        "partial_hour_unit": "0.1",
+        "standard_day_hours": "12.0000",
+        "weekday_as_holiday": []
+      }
+    },
+    "income_tax": {
+      "id": "01M4ZPFW6AGSQ504ZG6AR0JZZG",
+      "kind": "income_tax",
+      "template": "default",
+      "scopeLevel": 3,
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4ZNEXMTWPNAVC5Q1CX89F3X"
+          }
+        ]
+      },
+      "parameters": {
+        "method": "annualised_monthly",
+        "applies": true,
+        "enabled": true,
+        "brackets": [],
+        "bracket_source": "table"
+      }
+    }
+  },
+  "resolvedParams": {
+    "attendanceType": "يوميات",
+    "dailyWage": {
+      "enabled": true,
+      "days_param": 27,
+      "day_divisor": 12,
+      "ot_rule_ref": "01M4ZPBGQKC68WFQ55C59BH4JE",
+      "rate_source": "personal_flat_day",
+      "fixed_site_rate": "0.0000",
+      "ratio_numerator": "1.0000",
+      "ratio_denominator": "1.0000"
+    },
+    "overtime": {
+      "multiplier": "1.0000",
+      "classification": "multiplier",
+      "baseOverride": null,
+      "includesAllowances": false
+    },
+    "restDayMultiplier": "1.0000",
+    "restProration": {
+      "enabled": false,
+      "nominalDayHours": 12,
+      "weighting": "weekly"
+    },
+    "publicHolidayMultiplier": "1.0000",
+    "holidayAllowance": false,
+    "allowanceProration": "n/a (disabled)",
+    "standardDayHours": "12.0000",
+    "incomeTax": {
+      "enabled": true,
+      "applies": true,
+      "source": "table"
+    }
+  },
+  "siteProfileOwnParams": {
+    "ssPolicy": {
+      "id": "01M4ZPBGQHM2XHGG91G9PRFNC8",
+      "kind": "ss_policy",
+      "template": "default",
+      "scopeLevel": 3,
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "mode": "by_employment_type",
+        "enabled": true,
+        "pot_source": "registered_wage",
+        "day_threshold": 16,
+        "employee_rate": "0.0750",
+        "employer_rate": "0.1425",
+        "min_distinct_days": 16,
+        "threshold_operator": "gte",
+        "first_month_threshold": 16,
+        "counted_entitled_states": []
+      }
+    },
+    "payModel": {
+      "id": "01M4ZPBGQGXNMFGN90SJZBCSQ8",
+      "kind": "pay_model",
+      "template": "daily_wage",
+      "scopeLevel": 3,
+      "priority": 1,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "days_param": 27,
+        "day_divisor": 12,
+        "ot_rule_ref": "01M4ZPBGQKC68WFQ55C59BH4JE",
+        "rate_source": "personal_flat_day",
+        "fixed_site_rate": "0.0000",
+        "ratio_numerator": "1.0000",
+        "ratio_denominator": "1.0000"
+      }
+    },
+    "standardDayHours": "12.0000",
+    "standardDayRuleEdited": false,
+    "note": "The cloned shutdown profile already had standard_day_hours=12.0000; the parameter was preserved unchanged because A-10 serialized its unchanged weekday_as_holiday array as a string and the API rejected the save.",
+    "profileDigestBefore": "a7e2b117445b32eefb7d7e4ee63e70b8",
+    "profileDigestAfter": "a7e2b117445b32eefb7d7e4ee63e70b8"
+  },
+  "appliedSiteSsPolicy": {
+    "id": "01M4ZPFW5MJ1Z2R6MSJP4ZPZJ1",
+    "kind": "ss_policy",
+    "template": "default",
+    "scopeLevel": 3,
+    "priority": 0,
+    "targeting": {
+      "all": [
+        {
+          "op": "eq",
+          "attr": "site",
+          "value": "01M4ZNEXMTWPNAVC5Q1CX89F3X"
+        }
+      ]
+    },
+    "parameters": {
+      "mode": "by_employment_type",
+      "enabled": true,
+      "pot_source": "registered_wage",
+      "day_threshold": 16,
+      "employee_rate": "0.0750",
+      "employer_rate": "0.1425",
+      "min_distinct_days": 16,
+      "threshold_operator": "gte",
+      "first_month_threshold": 16,
+      "counted_entitled_states": []
+    }
+  },
+  "cyclePayModelRule": {
+    "id": "01M4ZPFXKG2X08V5FVK2FBNQQZ",
+    "kind": "pay_model",
+    "template": "flat_cycle",
+    "scopeLevel": 3,
+    "priority": 0,
+    "targeting": {
+      "all": [
+        {
+          "op": "eq",
+          "attr": "site",
+          "value": "01M4ZNEXMTWPNAVC5Q1CX89F3X"
+        }
+      ]
+    },
+    "parameters": {
+      "enabled": true,
+      "daily_rate_source": "participation_personal_rate",
+      "standard_day_hours": 12
+    }
+  },
+  "activeRuleSet": {
+    "id": "01M4ZPFW361WRKTFGDDVXP7HHX",
+    "name": "Tajwal — system rule set v1",
+    "status": "active",
+    "effectiveFrom": "2026-04-13",
+    "version": 2
+  },
+  "completenessDryRunPreviewActivation": {
+    "ruleSetId": "01M4ZPFW361WRKTFGDDVXP7HHX",
+    "completeness": {
+      "response": {
+        "id": "01M4ZPFZCVEXSV9P7TV0484GNJ",
+        "ruleSetId": "01M4ZPFW361WRKTFGDDVXP7HHX",
+        "versionHash": "d8f5e95519caed24e1b4ae40034d34d47ecdac9e402cca7030138166ab3670ea",
+        "cohortCount": 0,
+        "errorCount": 0,
+        "warningCount": 0,
+        "rows": [],
+        "acknowledgedWarnings": [],
+        "acknowledgedBy": null,
+        "acknowledgedAt": null
+      },
+      "id": "01M4ZPFZCVEXSV9P7TV0484GNJ",
+      "ruleSetId": "01M4ZPFW361WRKTFGDDVXP7HHX",
+      "versionHash": "d8f5e95519caed24e1b4ae40034d34d47ecdac9e402cca7030138166ab3670ea",
+      "cohortCount": 0,
+      "errorCount": 0,
+      "warningCount": 0,
+      "rows": [],
+      "acknowledgedWarnings": [],
+      "acknowledgedBy": null,
+      "acknowledgedAt": null
+    },
+    "dryRun": {
+      "response": {
+        "job_id": "01M4ZPG038HMGXT6ERM35QX47T",
+        "status": "queued"
+      },
+      "readback": {
+        "status": "complete",
+        "error": null,
+        "report_id": "01M4ZPG038HMGXT6ERM35QX47T",
+        "report_status": "complete",
+        "row_count": 0,
+        "summary": {
+          "reprocessing": {
+            "recordsRepaid": 0,
+            "openPeriodsAffected": 0,
+            "recordsReclassified": 0,
+            "closedPeriodsSkipped": 0,
+            "clientFinalDaysSkipped": 0,
+            "proposedPeriodsSkipped": 0
+          },
+          "skipped_kinds": 25,
+          "effective_from": "2026-10-15",
+          "employee_deltas": [],
+          "not_previewable": [],
+          "changed_subjects": 0,
+          "skipped_subjects": [],
+          "net_payroll_delta": "0.0000",
+          "affected_contracts": 0,
+          "evaluated_subjects": 0,
+          "evaluated_contracts": 0,
+          "unaffected_contracts": 0,
+          "period_before_effective": true,
+          "period_before_effective_message": "لا أثر لهذا التغيير على هذه الفترة لأنه يسري اعتباراً من 2026-10-15"
+        }
+      }
+    },
+    "activationPreview": {
+      "ruleSet": "01M4ZPFW361WRKTFGDDVXP7HHX",
+      "effectiveFrom": "2026-04-13",
+      "allowed": true,
+      "confirmDisabled": false,
+      "message": "لا توجد أشهر مفتوحة عليها سجلات حضور لإعادة احتسابها من هذا التاريخ"
+    },
+    "activation": {
+      "id": "01M4ZPFW361WRKTFGDDVXP7HHX",
+      "legalEntityId": "00000000000000000000000000",
+      "name": "Tajwal — system rule set v1",
+      "kind": "system",
+      "status": "active",
+      "version": 2,
+      "versionHash": "d8f5e95519caed24e1b4ae40034d34d47ecdac9e402cca7030138166ab3670ea",
+      "effectiveFrom": "2026-04-13",
+      "forkedFromId": "bb972d7eb886d0b68320bf2da8",
+      "supersededBy": null,
+      "createdBy": "bc3696c0bcd2038ab6ace1625f",
+      "createdByDisplayName": "QA-SHUT0405-PAYROLL",
+      "activatedBy": "01M4ZNMZCXBJXY5GN0R812GPWC",
+      "activatedByDisplayName": "QA Shutdown Project Manager",
+      "dryRunReportId": "01M4ZPG038HMGXT6ERM35QX47T",
+      "completenessReportId": "01M4ZPFZCVEXSV9P7TV0484GNJ",
+      "reprocessing": {
+        "departmentMonthsQueued": 0,
+        "contractMonthsQueued": 0,
+        "proposedPeriodsSkipped": 0,
+        "closedPeriodsSkipped": 0
+      }
+    },
+    "notActivatedBecause": null
+  },
+  "p0SystemRuleSet": {
+    "id": "bb972d7eb886d0b68320bf2da8",
+    "digestBefore": "38f2169cd36e3cf6527e922535c9fbc7",
+    "digestAfter": "38f2169cd36e3cf6527e922535c9fbc7",
+    "unchanged": true
+  },
+  "sourceProfileDigest": "unchanged",
+  "payrollOnly": true
+}

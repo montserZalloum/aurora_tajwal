@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_shut0405_202605", "runs" : [{"id" : "01M4ZZZ4DNDK6VVYGE8CWSKQTR", "sequence" : 1, "status" : "completed"}], "slipCount" : 73, "existingSettlementComponents" : [], "advanceInstallments" : 30}

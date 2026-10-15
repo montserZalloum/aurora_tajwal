@@ -1,0 +1,7 @@
+{
+  "snapshot": "tajwal_qa_shut0405_202605_snap_org",
+  "stage": "org",
+  "source_database": "tajwal_qa_shut0405_202605",
+  "git_rev": "3a686c6c3029cb1d7868b987d72d92bcf2965715",
+  "created_at_utc": "2026-10-15T12:15:08.175305+00:00"
+}

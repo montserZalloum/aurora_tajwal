@@ -67,6 +67,12 @@ if (only === 'p2-read-runs') {
   process.exit(0)
 }
 
+if (only === 'pay-cycle-actions') {
+  const { runPayCycleActionsSmoke } = await import('./smoke-pay-cycle-actions.js')
+  await runPayCycleActionsSmoke()
+  process.exit(0)
+}
+
 if (only === 't2-read-empty') {
   const { runT2ReadEmptySmoke } = await import('./smoke-t2-read-empty.js')
   await runT2ReadEmptySmoke()
@@ -77,6 +83,18 @@ if (only === 't2-read-empty') {
 if (only === 't16-device-guidance') {
   const { runT16DeviceGuidanceSmoke } = await import('./smoke-t16-device-guidance.js')
   await runT16DeviceGuidanceSmoke()
+  process.exit(0)
+}
+
+if (only === 'p9-free-date-cycle') {
+  const { runP9FreeDateCycleSmoke } = await import('./smoke-p9-free-date-cycle.js')
+  await runP9FreeDateCycleSmoke()
+  process.exit(0)
+}
+
+if (only === 'shut0405-world-entry') {
+  const { runShut0405WorldEntrySmoke } = await import('./smoke-shut0405-world-entry.js')
+  await runShut0405WorldEntrySmoke()
   process.exit(0)
 }
 

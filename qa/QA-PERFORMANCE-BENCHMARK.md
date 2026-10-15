@@ -396,3 +396,11 @@ Metrics: `data/stage{1,2,3}-lane-metrics.json` in [the run folder](coverage/2026
 | GAS05-UI delta 2: import → sheets → P-2 → compare | shared actions | gpt-6-luna/max | 65 min | 239 | 42 | 10 | 19 | 21 | 23 | 10 | 0 / G-64, G-77 (ruling) |
 
 Metrics: `data/stage{1,2}-lane-metrics.json` in [the run folder](coverage/2026-05/gas/runs/2026-10-14-run-01/). One P-2 was enough this time (setup order + lessons 25/29 held), versus two attempts in each earlier May run. Stage 1 still took 64 screenshots and 66 script reruns: brief «one screenshot per setup screen» and reuse the previous run's setup scripts verbatim where the shape matches.
+
+### SHUT-UI — Shutdown Apr–May 2026, delta 3 (15 Oct 2026)
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in stage-3 scripts | Shared actions used | Evidence (screenshots / traces / data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---:|---:|---:|---|---:|---|---|---:|---:|---|
+| SHUT0405-UI delta 3: OT authorization, sheets, cycle recompute, payment freeze, P-12 settlement | interactive; shared actions + read-only API/DB evidence | unavailable (primary Codex session; no model telemetry) | unavailable | 355 | 47 | 16 created; 17 in run folder (+0 SQL); 3 edited after creation | 0 | 13 named actions | 27 / 0 / 24 | 20 | 18 | 31 OT dates/136.5 h authorized and 35 sheets completed; seq 3 priced 85 slips and 41 settlements frozen/settled; G-86 successor UI gap, G-87 historic A-17 person picker, G-88 missing P-9 advance batch, proposed G-89 BR-18 route and G-90 exchange-house route; Q-59 counters remain 0 |
+
+Metrics: [`stage3-lane-metrics.json`](coverage/2026-04_05/shutdown/runs/2026-10-15-run-01/data/stage3-lane-metrics.json); final report: [`REPORT.md`](coverage/2026-04_05/shutdown/runs/2026-10-15-run-01/REPORT.md). Model and wall time are unavailable because this was an interactive primary Codex session. The 47 non-zero command events include diagnostic probes and business refusals; the delta-3 run scripts contain no direct Playwright selector calls.

@@ -1,0 +1,43 @@
+{
+  "label": "/Users/montaser/projects/corex-customers/tajwal-qa-work/lanes-shut/ui/out-d1b",
+  "models": "unavailable",
+  "wallMinutes": "unavailable",
+  "shellCommands": 344,
+  "failedCommands": 65,
+  "scriptReruns": 39,
+  "runScriptsCreated": 8,
+  "runScriptFilesInFolder": 8,
+  "runSqlFilesInFolder": 0,
+  "runScriptsEditedAfterCreate": 8,
+  "sharedActionFilesTouched": 6,
+  "sharedActionsUsed": 19,
+  "sharedActionNames": [
+    "a5.createJobTitle",
+    "e3.amendContract",
+    "e3.createContract",
+    "e3.readContracts",
+    "e4.createManualBadgeIdentifier",
+    "e7.approve",
+    "e7.createDraft",
+    "e7.submit",
+    "p6.approveAdvance",
+    "p6.disburseAdvance",
+    "p6.openRequestWindow",
+    "p6.readInstallments",
+    "p6.requestAdvance",
+    "p6.reviewAdvance",
+    "p6.voucherAdvance",
+    "p9.addParticipant",
+    "r5.assign",
+    "r5.closeAssignment",
+    "r5.readAssignments"
+  ],
+  "evidence": {
+    "screenshots": 19,
+    "traces": 0,
+    "dataFiles": 17,
+    "total": 36
+  },
+  "businessCases": "unavailable",
+  "commandsPerCase": "unavailable"
+}

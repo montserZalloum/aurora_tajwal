@@ -1,0 +1,28 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "actor": "QA-SHUT0405-PAYROLL",
+  "cycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+  "person": "S001",
+  "paymentRun": {
+    "id": "01M5044ACEQZQ240TN8E8JTT1B",
+    "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+    "sequence": 1,
+    "versionKind": "payment",
+    "status": "frozen",
+    "frozen": true,
+    "startedAt": "2026-10-15T15:50:40.269243+00:00",
+    "computedAt": "2026-10-15T15:50:41.11936+00:00"
+  },
+  "paymentSlipCount": 85,
+  "settlementsBefore": 0,
+  "readiness": {
+    "readinessVisible": true,
+    "readinessText": "جاهز للتسوية لا توجد قسائم للشخص المختار في هذه الفترة.",
+    "assembleControlPresent": true,
+    "settleControlPresent": false,
+    "assembleEnabled": true,
+    "settleEnabled": false
+  },
+  "readbackSqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-shut/qa/coverage/2026-04_05/shutdown/runs/2026-10-15-run-01/sql/1792079500803-stage3-shut0405-payment-payslip-readback.txt",
+  "readAt": "2026-10-15T15:51:46.306Z"
+}

@@ -1,0 +1,21 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "cycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+  "paymentRunId": "01M5044ACEQZQ240TN8E8JTT1B",
+  "actor": "QA-SHUT0405-PAYROLL",
+  "intendedPeople": 41,
+  "callsAllowedPerPerson": 1,
+  "bridgeAliases": [
+    "S113",
+    "S273",
+    "S292"
+  ],
+  "startedAt": "2026-10-15T15:53:31.371Z",
+  "state": "completed",
+  "completedCount": 41,
+  "attemptedCount": 41,
+  "stopReason": null,
+  "settlementCount": 41,
+  "settledCount": 41,
+  "finishedAt": "2026-10-15T15:54:02.140Z"
+}

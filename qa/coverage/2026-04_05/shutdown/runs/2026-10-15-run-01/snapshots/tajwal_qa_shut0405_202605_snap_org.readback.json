@@ -1,0 +1,38 @@
+{
+  "database": "tajwal_qa_shut0405_202605_snap_org",
+  "migrationHead": 1282,
+  "state": {
+    "client": 1,
+    "site": 1,
+    "department": 1,
+    "qaAccounts": 6,
+    "activeSiteRuleSet": 1,
+    "profile": 1,
+    "payCycle": 1,
+    "payCycleParticipants": 0,
+    "shift": 1,
+    "rosterCycle": 1,
+    "pattern": 1,
+    "patternWorkDays": 35,
+    "patternAssignments": 0,
+    "taxBrackets": 6,
+    "ssBounds": 1,
+    "holidays": 0,
+    "otReason": 1,
+    "approvalChain": 1,
+    "dailySheets": 0,
+    "device": 1,
+    "people": 0,
+    "contracts": 0,
+    "badges": 0,
+    "workPackages": 0,
+    "commercialContracts": 0,
+    "advanceBatches": 0
+  },
+  "dbInventory": [
+    "tajwal_qa_shut0405_202605",
+    "tajwal_qa_shut0405_202605_snap_org",
+    "tajwal_qa_shut0405_202605_snap_p0"
+  ],
+  "verifiedBy": "read-only exact-row/count checks"
+}

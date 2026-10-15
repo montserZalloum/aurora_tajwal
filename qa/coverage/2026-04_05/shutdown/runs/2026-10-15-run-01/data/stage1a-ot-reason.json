@@ -1,0 +1,32 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "convention": "CONVENTION OT-REASON",
+  "actor": "U-152 / admin reason-catalog role",
+  "created": true,
+  "before": [],
+  "reason": {
+    "id": "01M4ZPS2QNXD3MY76CQMRMFH2E",
+    "domain": "overtime_authorization",
+    "nameAr": "ساعات شت داون فوق 12",
+    "nameEn": "Shutdown hours above 12",
+    "requiresNote": true,
+    "requiresApproval": false,
+    "createdByLogin": null,
+    "retired": false
+  },
+  "beforeUi": [
+    {
+      "النطاق": "لا توجد رموز أسباب في هذا النطاق بعد"
+    }
+  ],
+  "afterUi": [
+    {
+      "domain": "اعتماد العمل الإضافي",
+      "name_ar": "ساعات شت داون فوق 12",
+      "name_en": "Shutdown hours above 12",
+      "requires_note": "نعم",
+      "requires_approval": "لا"
+    }
+  ],
+  "use": "Available for the entity-scoped SHUT0405 project manager to select on A-17 in delta 1b."
+}

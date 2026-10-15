@@ -1,0 +1,405 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "actors": {
+    "titles": "U-152 / A-5 catalogue owner",
+    "people": "QA-SHUT0405-SUPERVISOR submit → QA-SHUT0405-HR approve / scoped E-7 owners",
+    "contracts": "QA-SHUT0405-HR / entity-scoped E-3 owner"
+  },
+  "scope": {
+    "entityId": "00000000000000000000000000",
+    "clientId": "01M4ZNEWTVX4VN4239X9E5H4E3",
+    "siteId": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+    "departmentId": "01M4ZNEYGQS6WY0ZJW5T7KT0K3"
+  },
+  "createdNonbillingTitles": 23,
+  "titles": [
+    "fabricater",
+    "gass cuter",
+    "helper",
+    "hk",
+    "hk, builder",
+    "hk, helper",
+    "hse",
+    "insulation",
+    "lp welder",
+    "mechanical electric",
+    "mechanical technician",
+    "mechanical technician, helper",
+    "pipe fitter",
+    "rigger",
+    "scaffolder",
+    "scaffolder, helper",
+    "super bmd",
+    "super welder hp",
+    "welder",
+    "welder hp",
+    "welder lp",
+    "اداري",
+    "غير محدد"
+  ],
+  "peopleAndBaseContracts": [
+    {
+      "alias": "S001",
+      "personId": "01M4ZTM64S9YFD8HY2WGP2KFN8",
+      "jobNumber": "90000",
+      "nameAr": "موظف اختبار S001",
+      "contractId": "01M4ZTMBCHDR4F0M8T113FQZCW"
+    },
+    {
+      "alias": "S002",
+      "personId": "01M4ZTMC1WGDS74S4S7QHS6X4G",
+      "jobNumber": "90001",
+      "nameAr": "موظف اختبار S002",
+      "contractId": "01M4ZTMH5CVJWE6PAJFKHCEM6J"
+    },
+    {
+      "alias": "S003",
+      "personId": "01M4ZTMHRTG1R61YWBZ8WRKHRT",
+      "jobNumber": "90002",
+      "nameAr": "موظف اختبار S003",
+      "contractId": "01M4ZTMPYR5K137BD9TAVT27RB"
+    },
+    {
+      "alias": "S004",
+      "personId": "01M4ZTMQJNYZ2F2GW18GJDHZ21",
+      "jobNumber": "90003",
+      "nameAr": "موظف اختبار S004",
+      "contractId": "01M4ZTMWS546HSE2BT3GMDY17W"
+    },
+    {
+      "alias": "S005",
+      "personId": "01M4ZTMXD1BABCNDW49TSB6Q9F",
+      "jobNumber": "90004",
+      "nameAr": "موظف اختبار S005",
+      "contractId": "01M4ZTN2QXTHPVZJYCE3BSSETS"
+    },
+    {
+      "alias": "S007",
+      "personId": "01M4ZTN3C2CZ8FMZJYCEP7ZS5W",
+      "jobNumber": "90005",
+      "nameAr": "موظف اختبار S007",
+      "contractId": "01M4ZTN8JAR09F744WD3D66T3E"
+    },
+    {
+      "alias": "S009",
+      "personId": "01M4ZTN95FKGCR2QSEYRSJD9AS",
+      "jobNumber": "90006",
+      "nameAr": "موظف اختبار S009",
+      "contractId": "01M4ZTNEC5YK6TFJR0TWEWEZWF"
+    },
+    {
+      "alias": "S011",
+      "personId": "01M4ZTNEZVRNCTTFQACTJ49MNP",
+      "jobNumber": "90007",
+      "nameAr": "موظف اختبار S011",
+      "contractId": "01M4ZTNM5HTZM562EPMJ8AW199"
+    },
+    {
+      "alias": "S012",
+      "personId": "01M4ZTNMS46GY30PB5Z233DHW3",
+      "jobNumber": "90008",
+      "nameAr": "موظف اختبار S012",
+      "contractId": "01M4ZTNT00ANW3R99AT0ME43CH"
+    },
+    {
+      "alias": "S013",
+      "personId": "01M4ZTNTKQV2DVV7F8XMTMABSD",
+      "jobNumber": "90009",
+      "nameAr": "موظف اختبار S013",
+      "contractId": "01M4ZTNZT0EQCTDGM02N3EN0WA"
+    },
+    {
+      "alias": "S014",
+      "personId": "01M4ZTP0B84QHZZ1CWTD202T40",
+      "jobNumber": "90010",
+      "nameAr": "موظف اختبار S014",
+      "contractId": "01M4ZTP5ARMX7SBMFBCRVYRNWV"
+    },
+    {
+      "alias": "S015",
+      "personId": "01M4ZTP5YCRKK9VXDN3AT8CVQK",
+      "jobNumber": "90011",
+      "nameAr": "موظف اختبار S015",
+      "contractId": "01M4ZTPAWCJJ6KAB1G3W44MS53"
+    },
+    {
+      "alias": "S017",
+      "personId": "01M4ZTPBCY0M7HK2X0MH89J23T",
+      "jobNumber": "90012",
+      "nameAr": "موظف اختبار S017",
+      "contractId": "01M4ZTPGJXDN2S71KN9D7Q8P6B"
+    },
+    {
+      "alias": "S022",
+      "personId": "01M4ZTPH3WPMXQCZG0BQQ98DWJ",
+      "jobNumber": "90013",
+      "nameAr": "موظف اختبار S022",
+      "contractId": "01M4ZTPP95Y0F2R0D80MBNZRT0"
+    },
+    {
+      "alias": "S027",
+      "personId": "01M4ZTPPWEM9J5PEQH4EQDME7S",
+      "jobNumber": "90014",
+      "nameAr": "موظف اختبار S027",
+      "contractId": "01M4ZTPW3NBB4DVFD02MXFRM64"
+    },
+    {
+      "alias": "S041",
+      "personId": "01M4ZTPWMS6V88A0HQAW19V48J",
+      "jobNumber": "90015",
+      "nameAr": "موظف اختبار S041",
+      "contractId": "01M4ZTQ1SW9J3V68PV36E6RNNF"
+    },
+    {
+      "alias": "S044",
+      "personId": "01M4ZTQ2DES00N7R3X9DYFPYFX",
+      "jobNumber": "90016",
+      "nameAr": "موظف اختبار S044",
+      "contractId": "01M4ZTQ7KVVQ4HTR0N1KH55759"
+    },
+    {
+      "alias": "S046",
+      "personId": "01M4ZTQ84YEDPQ7KH84SYTS3DH",
+      "jobNumber": "90017",
+      "nameAr": "موظف اختبار S046",
+      "contractId": "01M4ZTQD9N8QNQKMWSVW761R8F"
+    },
+    {
+      "alias": "S047",
+      "personId": "01M4ZTQDTK8C4TGJNG3PP24DF8",
+      "jobNumber": "90018",
+      "nameAr": "موظف اختبار S047",
+      "contractId": "01M4ZTQK1FT337WGMGQQ5BCG43"
+    },
+    {
+      "alias": "S056",
+      "personId": "01M4ZTQKN6D8JXYZZ512MG4DJ2",
+      "jobNumber": "90019",
+      "nameAr": "موظف اختبار S056",
+      "contractId": "01M4ZTQRTDJM95MTK7M1PCJDG9"
+    },
+    {
+      "alias": "S060",
+      "personId": "01M4ZTQSE838832Y9V8740977W",
+      "jobNumber": "90020",
+      "nameAr": "موظف اختبار S060",
+      "contractId": "01M4ZTQYKMA002M0SWNTD4T79Z"
+    },
+    {
+      "alias": "S061",
+      "personId": "01M4ZTQZ4MYXNXN7NYXCN48SHT",
+      "jobNumber": "90021",
+      "nameAr": "موظف اختبار S061",
+      "contractId": "01M4ZTR4AS1RVZ4BATHMX67PH4"
+    },
+    {
+      "alias": "S064",
+      "personId": "01M4ZTR4VZE3MK2EP4X03XHN20",
+      "jobNumber": "90022",
+      "nameAr": "موظف اختبار S064",
+      "contractId": "01M4ZTR9YVMF1XKM23VJR5G2PY"
+    },
+    {
+      "alias": "S078",
+      "personId": "01M4ZTRAJ774VMF9EDPNNCTVR2",
+      "jobNumber": "90023",
+      "nameAr": "موظف اختبار S078",
+      "contractId": "01M4ZTRFR771RE9RKWTZYR6MDH"
+    },
+    {
+      "alias": "S081",
+      "personId": "01M4ZTRGBW5KHATTW494B6E98D",
+      "jobNumber": "90024",
+      "nameAr": "موظف اختبار S081",
+      "contractId": "01M4ZTRNDPXJ4K39KFAA25K1W1"
+    },
+    {
+      "alias": "S085",
+      "personId": "01M4ZTRP0NG2XYPHKKY2CQ9R01",
+      "jobNumber": "90025",
+      "nameAr": "موظف اختبار S085",
+      "contractId": "01M4ZTRV1VJCVYPN62914HAWXK"
+    },
+    {
+      "alias": "S090",
+      "personId": "01M4ZTRVMF1JT6HFADK5WWAMST",
+      "jobNumber": "90026",
+      "nameAr": "موظف اختبار S090",
+      "contractId": "01M4ZTS0QCN5A49MMFRDF4V0VD"
+    },
+    {
+      "alias": "S113",
+      "personId": "01M4ZTS189YBBGWWX4BNVBP26W",
+      "jobNumber": "90027",
+      "nameAr": "موظف اختبار S113",
+      "contractId": "01M4ZTS6E5RRKB853PYRHEM13D"
+    },
+    {
+      "alias": "S164",
+      "personId": "01M4ZTS6Z9NZBNE4BXH4Y0H4RD",
+      "jobNumber": "90028",
+      "nameAr": "موظف اختبار S164",
+      "contractId": "01M4ZTSC6109CX9AYD9PAJAWXK"
+    },
+    {
+      "alias": "S179",
+      "personId": "01M4ZTSCSWXKSEK3CBA9Z13TSP",
+      "jobNumber": "90029",
+      "nameAr": "موظف اختبار S179",
+      "contractId": "01M4ZTSHZVZJ4FAGSKWEVC1YHD"
+    },
+    {
+      "alias": "S222",
+      "personId": "01M4ZTSJKENF3VMSJZTKPRPDWG",
+      "jobNumber": "90030",
+      "nameAr": "موظف اختبار S222",
+      "contractId": "01M4ZTSQTVJWDDN3VYGGK1JSPD"
+    },
+    {
+      "alias": "S237",
+      "personId": "01M4ZTSREFNZZ1TQAQYVC3SRMY",
+      "jobNumber": "90031",
+      "nameAr": "موظف اختبار S237",
+      "contractId": "01M4ZTSXMSED3MHRKZ0DQZ52Q4"
+    },
+    {
+      "alias": "S260",
+      "personId": "01M4ZTSY89ZXSG9T3NFVGGND48",
+      "jobNumber": "90032",
+      "nameAr": "موظف اختبار S260",
+      "contractId": "01M4ZTT3ENGQ5G6FFNDEWD1F4K"
+    },
+    {
+      "alias": "S263",
+      "personId": "01M4ZTT42CKMYZS3NXSY2ENNRY",
+      "jobNumber": "90033",
+      "nameAr": "موظف اختبار S263",
+      "contractId": "01M4ZTT9967M2KCX0WTXXMC02T"
+    },
+    {
+      "alias": "S273",
+      "personId": "01M4ZTT9WF8MYGCHAPSN7SDVG4",
+      "jobNumber": "90034",
+      "nameAr": "موظف اختبار S273",
+      "contractId": "01M4ZTTF32QN8H03FZ353TF2VP"
+    },
+    {
+      "alias": "S292",
+      "personId": "01M4ZTTFMH4PWYET6PCHE7BNWC",
+      "jobNumber": "90035",
+      "nameAr": "موظف اختبار S292",
+      "contractId": "01M4ZTTMTETXM127S6V90Y37AJ"
+    },
+    {
+      "alias": "S318",
+      "personId": "01M4ZTTNBJ7TDRQ89Q14VQ485N",
+      "jobNumber": "90036",
+      "nameAr": "موظف اختبار S318",
+      "contractId": "01M4ZTTTJTJ0Q52A1HYW4TN90J"
+    },
+    {
+      "alias": "S325",
+      "personId": "01M4ZTTV6FK4X3ANEMFH68WECG",
+      "jobNumber": "90037",
+      "nameAr": "موظف اختبار S325",
+      "contractId": "01M4ZTV0CP5EY1GBPW483PDA4N"
+    },
+    {
+      "alias": "S371",
+      "personId": "01M4ZTV1086KHQFYMGRQ6S60KK",
+      "jobNumber": "90038",
+      "nameAr": "موظف اختبار S371",
+      "contractId": "01M4ZTV66KFK9MEV88NADDZQ7K"
+    },
+    {
+      "alias": "S408",
+      "personId": "01M4ZTV6QJKKAQC0RZ5GQAKFPE",
+      "jobNumber": "90039",
+      "nameAr": "موظف اختبار S408",
+      "contractId": "01M4ZTVBVT3Q5SAVN25HDBZHH6"
+    },
+    {
+      "alias": "S446",
+      "personId": "01M4ZTVCCXYP2TDPJSYZ4XQQYY",
+      "jobNumber": "90040",
+      "nameAr": "موظف اختبار S446",
+      "contractId": "01M4ZTVHM9HRX5XGPCQAP9DZ9Z"
+    }
+  ],
+  "uiContractReadbacks": {
+    "S001": {
+      "person": "90000",
+      "asOf": "2026-05-17",
+      "contracts": [
+        {
+          "exempt": "—",
+          "primary": "",
+          "id": "01M4ZTMBCHDR4F0M8T113FQZCW",
+          "att": "يوميات",
+          "grade": "بدون درجة",
+          "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+          "rate": "17.0000أجر لكل يوم",
+          "bill": "•••",
+          "range": "27/04/2026إلى 18/05/2026",
+          "ot": "مفعّل",
+          "tags": "—",
+          "allowances": "—",
+          "actions": ""
+        }
+      ]
+    },
+    "S014": {
+      "person": "90010",
+      "asOf": "2026-05-17",
+      "contracts": [
+        {
+          "exempt": "—",
+          "primary": "",
+          "id": "01M4ZTP5ARMX7SBMFBCRVYRNWV",
+          "att": "يوميات",
+          "grade": "بدون درجة",
+          "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+          "rate": "20.0000أجر لكل يوم",
+          "bill": "•••",
+          "range": "20/04/2026إلى 18/05/2026",
+          "ot": "مفعّل",
+          "tags": "—",
+          "allowances": "—",
+          "actions": ""
+        }
+      ]
+    },
+    "S237": {
+      "person": "90031",
+      "asOf": "2026-05-17",
+      "contracts": [
+        {
+          "exempt": "—",
+          "primary": "",
+          "id": "01M4ZTSXMSED3MHRKZ0DQZ52Q4",
+          "att": "يوميات",
+          "grade": "بدون درجة",
+          "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+          "rate": "17.0000أجر لكل يوم",
+          "bill": "•••",
+          "range": "01/05/2026إلى 18/05/2026",
+          "ot": "مفعّل",
+          "tags": "—",
+          "allowances": "—",
+          "actions": ""
+        }
+      ]
+    }
+  },
+  "contractEndConvention": "The table end is the inclusive last workday 2026-05-17; E-3 effective_to is exclusive, so the UI receives 2026-05-18.",
+  "counts": {
+    "database": "tajwal_qa_shut0405_202605",
+    "people": 41,
+    "baseContracts": 41,
+    "dailyContracts": 41,
+    "ssEnrolled": 0,
+    "ssNotEnrolled": 41,
+    "workPackageContracts": 0
+  },
+  "note": "Aliases only; no source names or identity fields beyond the QA alias were copied into the run."
+}

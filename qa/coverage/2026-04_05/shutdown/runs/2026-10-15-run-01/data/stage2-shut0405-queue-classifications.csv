@@ -1,0 +1,162 @@
+id,alias,date,kind,status,classification,classification_reason,route,rule_text
+"01M4ZY9P6CBSXHPGZ6T5GX29HK","S446","2026-04","roster_mismatch","open","our_input","Monthly roster/attendance aggregate matches REF daily zero-day shortfall inputs; T-7 does not expose a person-date shortfall item, so the aggregate stays open.","",""
+"01M4ZY9P6CJF6Q9F3K5F9PCG7M","S041","2026-04","roster_mismatch","open","our_input","Monthly roster/attendance aggregate matches REF daily zero-day shortfall inputs; T-7 does not expose a person-date shortfall item, so the aggregate stays open.","",""
+"01M4ZYHQA7PNFTQE2ZM1XERJYG","S009","2026-04-27","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQA72V23DC7Z7CKZY6XV","S009","2026-04-29","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHHFQBV342BT9KVEDMPB5","S237","2026-05-02","over_20h_span","open","our_input","Exact REF synthetic person-day limit alert (24 hours); preserve the displayed alert. UI detail: امتداد يتجاوز 20 ساعة
+موظف اختبار S237 · 90031 · 02/05/2026
+
+يستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)
+
+الرقم الوظيفي
+90031
+الاسم
+موظف اختبار S237
+الموقع
+العطارات — شت داون 2026
+القسم
+—
+التاريخ
+02/05/2026
+العمر
+0
+موعد الاستحقاق
+17/10/2026 17:13
+الأدلة
+مفتاح تقني: entry_date
+2026-05-02
+مفتاح تقني: duration_seconds
+86400
+صحّح حضور اليوم من فاحص البصمات
+تصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».
+الإجراءات
+المكلَّف بالمراجعة
+— غير مكلَّف —
+جارٍ تحميل دليل المستخدمين…
+إقرار
+تحقق من التصحيح
+تأجيل مع سبب
+تصعيد","",""
+"01M4ZYHHFQJJZK1911S7R5P4Y9","S325","2026-05-10","over_20h_span","open","uncertain-synthetic","REF synthetic 29.5-hour person-day remains an FR-ATT-9 hold (K-105); preserve the hold and do not force it. UI detail: امتداد يتجاوز 20 ساعة
+موظف اختبار S325 · 90037 · 10/05/2026
+
+يستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)
+
+الرقم الوظيفي
+90037
+الاسم
+موظف اختبار S325
+الموقع
+العطارات — شت داون 2026
+القسم
+—
+التاريخ
+10/05/2026
+العمر
+0
+موعد الاستحقاق
+17/10/2026 17:13
+الأدلة
+مفتاح تقني: entry_date
+2026-05-10
+مفتاح تقني: duration_seconds
+106200
+صحّح حضور اليوم من فاحص البصمات
+تصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».
+الإجراءات
+المكلَّف بالمراجعة
+— غير مكلَّف —
+جارٍ تحميل دليل المستخدمين…
+إقرار
+تحقق من التصحيح
+تأجيل مع سبب
+تصعيد","",""
+"01M4ZY9P80AMYE95WXD7TXBZDQ","S009","2026-05","roster_mismatch","open","our_input","Monthly roster/attendance aggregate matches REF above-roster attendance inputs; T-7 has only a period-level row, so it stays open.","",""
+"01M4ZY9P80FX62FGN3NBDPR0RQ","S001","2026-05","roster_mismatch","open","our_input","Monthly roster/attendance aggregate matches REF daily zero-day shortfall inputs; T-7 does not expose a person-date shortfall item, so the aggregate stays open.","",""
+"01M4ZYHQNAAT0ZXMCG8KZJVHH9","S009","2026-05-01","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNA3M2G0V38RHDSZ2RQ","S237","2026-05-02","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNADN4H0JNSQE1EJWTF","S009","2026-05-02","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNAW9CVVS1K3AY8P0M2","S113","2026-05-02","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNAYF77KCZH9MVEHWXZ","S041","2026-05-02","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNA5B28VWXWX5R7GCFR","S408","2026-05-06","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNAA97G212P6V39GPY7","S046","2026-05-06","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNABA2FNC7HJHB0HTRN","S009","2026-05-06","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNAK63GBJ0BWX4KSYC2","S017","2026-05-06","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNAWC9TVTBBCSSDJYPP","S371","2026-05-06","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNA0NDAQVBXJGPJJYNP","S046","2026-05-07","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNA98F2CGMP8DE67BHQ","S009","2026-05-07","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNA2E2JBJKN51HWMRZ6","S013","2026-05-08","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNAENTKA3X6PBTRYFB6","S371","2026-05-08","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNAMV00VDHJEGN9CA06","S408","2026-05-08","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNAX3XPVR8T71Q2PH6X","S046","2026-05-08","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNAXW1PC6SC28VHM22C","S017","2026-05-08","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNA2P68302A8341NHHW","S009","2026-05-09","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNAMHD2EK3P67YKS4TM","S446","2026-05-09","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNA2865DGAJWA4SD0W5","S044","2026-05-10","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNA9AG8THHZSDP6DC79","S446","2026-05-10","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNA9TTTF1ZJ6P99D4KT","S009","2026-05-10","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNAHMFF5H96QBVQ1S8G","S056","2026-05-10","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNAT97Q686E6Y7XZQQK","S325","2026-05-10","unauthorised_overtime","open","uncertain-synthetic","Exact REF >12-hour date is an instructed A-17 input; the separate 29.5-hour FR-ATT-9 hold (K-105) remains and must not be forced. UI detail: عمل إضافي غير مفوَّض
+FR-ATT-6 · INV-21
+ساعات غير مفوَّضة
+17.5
+إجمالي الإضافي
+—
+مفوَّض
+0
+نطاق البحث عن التفويض:
+—
+
+سياسة التفويض المطبَّقة: مطلوب
+
+لا يوجد تفويض سارٍ يغطي هذه الساعات — يلزم تفويض بأثر رجعي.
+منح تفويض بأثر رجعي — A-17
+
+بعد التفويض تُعاد التصنيفات ويُغلق البند في التشغيل التالي.
+
+عمل إضافي غير مفوَّض
+موظف اختبار S325 · 90037 · 10/05/2026 · Shutdown
+
+يستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)
+
+الرقم الوظيفي
+90037
+الاسم
+موظف اختبار S325
+الموقع
+العطارات — شت داون 2026
+القسم
+Shutdown
+التاريخ
+10/05/2026
+العمر
+0
+موعد الاستحقاق
+17/10/2026 17:13
+الأدلة
+مفتاح تقني: policy
+required
+مفتاح تقني: policy_note
+no_authorisation
+مفتاح تقني: authorization_id
+—
+مفتاح تقني: authorised_seconds
+0
+مفتاح تقني: attendance_record_id
+01M4ZYHNZMBPF3FBTCVQD2306A
+مفتاح تقني: unauthorised_seconds
+63000
+أرفق التفويض من شاشة العمل الإضافي
+سجّل تفويضاً يغطي العقد واليوم من تفويضات العمل الإضافي؛ يعيد الاحتساب فحص البند بعد الحفظ.
+الإجراءات
+المكلَّف بالمراجعة
+— غير مكلَّف —
+جارٍ تحميل دليل المستخدمين…
+قبول غير مفوَّض
+تأجيل مع سبب
+تصعيد","A-17",""
+"01M4ZYHQNAVG93J2M9H4Z00JY2","S046","2026-05-10","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNAVQPG51FMNYZT22ZJ","S164","2026-05-10","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNAKJA2ABTS1ZTG4FGA","S446","2026-05-11","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNA40AVKJ421SJ5XDW5","S446","2026-05-12","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""
+"01M4ZYHQNA1PAHA5YPSZNGVGP0","S446","2026-05-13","unauthorised_overtime","open","our_input","Exact REF person-date above 12 hours; authorize through A-17 under CONVENTION OT-AUTH.","A-17",""

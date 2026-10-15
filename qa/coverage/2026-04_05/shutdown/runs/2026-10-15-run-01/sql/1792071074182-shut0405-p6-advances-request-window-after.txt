@@ -1,0 +1,1 @@
+[{"id" : "01M4ZW3Y2CGMXTNT9XASPFNBY2", "scopeRef" : "all", "opensAt" : "2026-10-14 21:00:00+00", "closesAt" : "2026-10-16 21:00:00+00", "openedBy" : "31ac14aad28f0af618651b4039"}]

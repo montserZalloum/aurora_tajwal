@@ -1,0 +1,26 @@
+{
+  "snapshot": "tajwal_qa_shut0405_202605_snap_sheets_approved",
+  "stage": "sheets_approved",
+  "source_database": "tajwal_qa_shut0405_202605",
+  "git_rev": "3a686c6c3029cb1d7868b987d72d92bcf2965715",
+  "created_at_utc": "2026-10-15T14:33:52.277175+00:00",
+  "schema_sha256": "09d5a951c36865cd890ef8a981307ed36b6b2625ea9384e2d48aaf6c5f1db7e3",
+  "readback": "snapshots/tajwal_qa_shut0405_202605_snap_sheets_approved.readback.json",
+  "counts": {
+    "database": "tajwal_qa_shut0405_202605_snap_sheets_approved",
+    "people": 41,
+    "contractRows": 47,
+    "participants": 41,
+    "deviceEvents": 1280,
+    "activePairs": 640,
+    "importBatches": 2,
+    "queueOpen": 37,
+    "sheets": 35,
+    "completedSheets": 23,
+    "openSheets": 12,
+    "cycleRuns": 0,
+    "cyclePayslips": 0,
+    "cycleSettlements": 0
+  },
+  "method": "createdb --template from the stopped guarded working database after checking zero source connections"
+}

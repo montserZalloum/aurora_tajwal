@@ -1,0 +1,1 @@
+{"id" : "01M4ZTRAJ774VMF9EDPNNCTVR2", "jobNumber" : "90023", "hireDate" : "2026-04-13", "status" : "probation"}

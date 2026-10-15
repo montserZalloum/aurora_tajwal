@@ -79,10 +79,12 @@ export async function readAssignments(page: ActionPage, opts: ActionOptions = {}
   })
 }
 
-async function openSegment(page: ActionPage, input: { person: string; pattern: string; validFrom: string }) {
+async function openSegment(page: ActionPage, input: { person: string; contractId?: string; pattern: string; validFrom: string }) {
   const search = page.getByTestId('r5-search')
   if (await search.inputValue() !== input.person) await search.fill(input.person)
-  const row = page.getByTestId('r5-row').filter({ hasText: input.person }).first()
+  const row = input.contractId
+    ? page.locator(`[data-testid="r5-row"][data-row-key="${input.contractId}"]`)
+    : page.getByTestId('r5-row').filter({ hasText: input.person }).first()
   await row.waitFor({ state: 'visible' })
   const segment = row.getByTestId('r5-segment').and(row.locator(`[data-row-key$=":${input.validFrom}:${input.pattern}"]`))
   await segment.click()
@@ -90,7 +92,7 @@ async function openSegment(page: ActionPage, input: { person: string; pattern: s
   await drawer.waitFor({ state: 'visible' })
   return drawer
 }
-export async function splitAssignment(page: ActionPage, input: { person: string; pattern: string; validFrom: string; date: string; newPattern?: string; newPatternId?: string }, opts: ActionOptions = {}) {
+export async function splitAssignment(page: ActionPage, input: { person: string; contractId?: string; pattern: string; validFrom: string; date: string; newPattern?: string; newPatternId?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'R-5', 'splitAssignment', opts, async () => {
     const drawer = await openSegment(page, input)
     await drawer.getByTestId('r5-split-date').fill(input.date)
@@ -98,7 +100,7 @@ export async function splitAssignment(page: ActionPage, input: { person: string;
     return clickAndWaitForApi(drawer.getByTestId('r5-split'), { page, method: 'PUT', urlPattern: '/api/assignments' })
   })
 }
-export async function closeAssignment(page: ActionPage, input: { person: string; pattern: string; validFrom: string; date: string }, opts: ActionOptions = {}) {
+export async function closeAssignment(page: ActionPage, input: { person: string; contractId?: string; pattern: string; validFrom: string; date: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'R-5', 'closeAssignment', opts, async () => {
     const drawer = await openSegment(page, input)
     await drawer.getByTestId('r5-close-date').fill(input.date)

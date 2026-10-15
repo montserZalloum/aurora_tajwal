@@ -1,0 +1,403 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "convention": "CONVENTION OT-AUTH: exactly one A-17 person-day authorization per REF date above 12 hours; free-date flat_cycle prices plain rate without premiums.",
+  "authorizationPath": "31 individual person-day submissions. A-17 exposes person-day and department-period forms, but no batch form that can target this exact set of person-dates.",
+  "actors": {
+    "requester": "QA-SHUT0405-SUPERVISOR",
+    "authorizer": "QA-SHUT0405-PM"
+  },
+  "reason": {
+    "id": "01M4ZPS2QNXD3MY76CQMRMFH2E",
+    "domain": "overtime_authorization",
+    "nameAr": "ساعات شت داون فوق 12",
+    "nameEn": "Shutdown hours above 12",
+    "requiresNote": true,
+    "requiresApproval": false
+  },
+  "attachment": "data/stage2-shut0405-overtime-authorization-qa.pdf",
+  "expectedCount": 31,
+  "expectedHours": "136.5",
+  "visibleUnauthorizedOvertimeQueueRows": 31,
+  "visibleUnauthorizedOvertimeQueueHours": "136.50",
+  "sidecarRowsNotEmittedAsUnauthorizedOvertime": 0,
+  "sidecarHoursNotEmittedAsUnauthorizedOvertime": "0.00",
+  "reasonReadback": {
+    "id": "01M4ZPS2QNXD3MY76CQMRMFH2E",
+    "domain": "overtime_authorization",
+    "nameAr": "ساعات شت داون فوق 12",
+    "nameEn": "Shutdown hours above 12",
+    "requiresNote": true,
+    "requiresApproval": false
+  },
+  "requesterReadback": {
+    "id": "05a25370045e2dd99db54fc12c",
+    "login": "QA-SHUT0405-SUPERVISOR",
+    "status": "active"
+  },
+  "authorizerReadback": {
+    "id": "01M4ZNMZCXBJXY5GN0R812GPWC",
+    "login": "QA-SHUT0405-PM",
+    "status": "active"
+  },
+  "createdDuringExecution": 0,
+  "matchingExistingAtStart": 0,
+  "authorizationCount": 0,
+  "totalAuthorized": "0.00",
+  "authorizations": [],
+  "mismatches": [
+    {
+      "alias": "S009",
+      "date": "2026-04-27",
+      "expectedHours": "4.00",
+      "actual": null
+    },
+    {
+      "alias": "S009",
+      "date": "2026-04-29",
+      "expectedHours": "6.00",
+      "actual": null
+    },
+    {
+      "alias": "S009",
+      "date": "2026-05-01",
+      "expectedHours": "4.00",
+      "actual": null
+    },
+    {
+      "alias": "S009",
+      "date": "2026-05-02",
+      "expectedHours": "4.00",
+      "actual": null
+    },
+    {
+      "alias": "S009",
+      "date": "2026-05-06",
+      "expectedHours": "4.00",
+      "actual": null
+    },
+    {
+      "alias": "S009",
+      "date": "2026-05-07",
+      "expectedHours": "4.00",
+      "actual": null
+    },
+    {
+      "alias": "S009",
+      "date": "2026-05-09",
+      "expectedHours": "4.00",
+      "actual": null
+    },
+    {
+      "alias": "S009",
+      "date": "2026-05-10",
+      "expectedHours": "8.00",
+      "actual": null
+    },
+    {
+      "alias": "S013",
+      "date": "2026-05-08",
+      "expectedHours": "4.00",
+      "actual": null
+    },
+    {
+      "alias": "S017",
+      "date": "2026-05-06",
+      "expectedHours": "4.00",
+      "actual": null
+    },
+    {
+      "alias": "S017",
+      "date": "2026-05-08",
+      "expectedHours": "4.00",
+      "actual": null
+    },
+    {
+      "alias": "S041",
+      "date": "2026-05-02",
+      "expectedHours": "1.00",
+      "actual": null
+    },
+    {
+      "alias": "S044",
+      "date": "2026-05-10",
+      "expectedHours": "4.00",
+      "actual": null
+    },
+    {
+      "alias": "S046",
+      "date": "2026-05-06",
+      "expectedHours": "4.00",
+      "actual": null
+    },
+    {
+      "alias": "S046",
+      "date": "2026-05-07",
+      "expectedHours": "4.00",
+      "actual": null
+    },
+    {
+      "alias": "S046",
+      "date": "2026-05-08",
+      "expectedHours": "4.00",
+      "actual": null
+    },
+    {
+      "alias": "S046",
+      "date": "2026-05-10",
+      "expectedHours": "4.00",
+      "actual": null
+    },
+    {
+      "alias": "S056",
+      "date": "2026-05-10",
+      "expectedHours": "4.00",
+      "actual": null
+    },
+    {
+      "alias": "S113",
+      "date": "2026-05-02",
+      "expectedHours": "4.00",
+      "actual": null
+    },
+    {
+      "alias": "S164",
+      "date": "2026-05-10",
+      "expectedHours": "4.00",
+      "actual": null
+    },
+    {
+      "alias": "S237",
+      "date": "2026-05-02",
+      "expectedHours": "12.00",
+      "actual": null
+    },
+    {
+      "alias": "S325",
+      "date": "2026-05-10",
+      "expectedHours": "17.50",
+      "actual": null
+    },
+    {
+      "alias": "S371",
+      "date": "2026-05-06",
+      "expectedHours": "4.00",
+      "actual": null
+    },
+    {
+      "alias": "S371",
+      "date": "2026-05-08",
+      "expectedHours": "4.00",
+      "actual": null
+    },
+    {
+      "alias": "S408",
+      "date": "2026-05-06",
+      "expectedHours": "4.00",
+      "actual": null
+    },
+    {
+      "alias": "S408",
+      "date": "2026-05-08",
+      "expectedHours": "4.00",
+      "actual": null
+    },
+    {
+      "alias": "S446",
+      "date": "2026-05-09",
+      "expectedHours": "2.00",
+      "actual": null
+    },
+    {
+      "alias": "S446",
+      "date": "2026-05-10",
+      "expectedHours": "1.00",
+      "actual": null
+    },
+    {
+      "alias": "S446",
+      "date": "2026-05-11",
+      "expectedHours": "1.00",
+      "actual": null
+    },
+    {
+      "alias": "S446",
+      "date": "2026-05-12",
+      "expectedHours": "2.00",
+      "actual": null
+    },
+    {
+      "alias": "S446",
+      "date": "2026-05-13",
+      "expectedHours": "2.00",
+      "actual": null
+    }
+  ],
+  "failure": {
+    "errorName": "TimeoutError",
+    "errorKind": null,
+    "message": "page.waitForFunction: Timeout 15000ms exceeded.",
+    "uiState": {
+      "url": "http://localhost:4823/admin/ot-authorisations",
+      "title": "نظام تجوال — الدوام والرواتب والفوترة",
+      "mainText": "لا سعر مضاعف بلا تفويض، ولا تفويض بلا مستند\nFR-ATT-6 · PRD-INV-21 · §5.3.8\nالساعات الإضافية لا تُختفي أبدًا — تُصنَّف دائمًا مفوَّضة/غير مفوَّضة وتبقى ظاهرة للفوترة وتقارير الامتثال. ما يتحكم به التفويض هو علاوة السعر فقط، لا وجود الساعة نفسها. حقل المستند المساند (document_key) قيد إلزامي على مستوى قاعدة البيانات — تفويض بلا مستند لا يمكن حفظه. والإضافي غير المفوَّض يمنع إقفال الشهر افتراضيًا — القائمة أدناه هي ما يقرأه بوّاب الإقفال.\nسجل التفويضات\nFR-ATT-6\nالمرجع\tالنطاق\tالهدف\tالفترة\tالمستهلك / السقف\tالمستند المساند\tالسبب\tمقدِّم الطلب\tالمفوِّض\tالحالة\t\nلا تفويضات مطابقة\nالإجمالي عن 0 تفويض\t\t\t\t\t\t\t\t\t\t\nمحسوب عن 0 تفويض\nسجلات غير مفوَّضة\n0\nالفترة 2026-08 — من الخادم مباشرة\nيمسك إقفال الشهر\n0\nسجلات تمنع الإقفال\nإجمالي الساعات غير المفوَّضة\n0\nبلا علاوة سعر إلى حين التغطية\nتفويضات نشطة\n0\nملغى 0 · منتهٍ 0\nقائمة الإضافي غير المفوَّض — بانتظار تغطية\n§5.3.8\nالموظف\tالقسم\tالموقع\tالتاريخ\tساعات غير مفوَّضة\tالسبب\tيمسك الإقفال\tالمهلة\nلا إضافي غير مفوَّض عن 2026-08 — القائمة تأتي من الخادم، ومصنِّفها يصل في المرحلة الرابعة\nالإجمالي عن 0 سجل\t\t\t\t\t\t\t\nمحسوب عن 0 سجل\nتفويض عمل إضافي جديد\nFR-ATT-6\nالنطاق *\nشخص-يوم\nشخص-فترة\nعقد\nقسم\nحزمة عمل\nالموقع *\nالعطارات — شت داون 2026\nالقسم — يُقيَّد به الاعتراف *\nShutdown\nالموظف المفوَّض عليه *\nالتاريخ *\nسقف الساعات\nاتركه فارغًا لتفويض مفتوح السقف — الصفر حظر وليس سقفًا\nالسبب *\nساعات شت داون فوق 12\nمقدِّم الطلب *\nQA-SHUT0405-DEPARTMENT-HEAD\nQA-SHUT0405-HR\nQA-SHUT0405-HR-SUPERVISOR\nQA-SHUT0405-PAYROLL\nQA-SHUT0405-SUPERVISOR\nأحمد الرياحي\nريم الشوابكة\nسامي العبادي\nعبدالله الطراونة\nفادي النسور\nم. خلدون المجالي\nمن طاقم العمل طلب هذه الساعات — يجب أن يختلف عن المفوِّض (أنت)؛ لا يظهر حسابك في القائمة لهذا السبب\nملاحظة\nتُحفظ مع القيد ولا يمكن تحريرها لاحقًا\nالمستند المساند (إلزامي — لا يُحفظ التفويض بدونه، PRD-INV-21) *\nلا يمكن حفظ التفويض قبل إرفاق مستند مساند.\nإلغاء\nحفظ التفويض",
+      "selects": [
+        {
+          "testId": "a17-site-filter",
+          "value": "الكل",
+          "options": [
+            {
+              "value": "الكل",
+              "text": "الكل"
+            },
+            {
+              "value": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+              "text": "العطارات — شت داون 2026"
+            }
+          ]
+        },
+        {
+          "testId": "a17-scope-filter",
+          "value": "الكل",
+          "options": [
+            {
+              "value": "الكل",
+              "text": "الكل"
+            },
+            {
+              "value": "person_day",
+              "text": "شخص-يوم"
+            },
+            {
+              "value": "person_period",
+              "text": "شخص-فترة"
+            },
+            {
+              "value": "contract_period",
+              "text": "عقد"
+            },
+            {
+              "value": "department_period",
+              "text": "قسم"
+            },
+            {
+              "value": "work_package",
+              "text": "حزمة عمل"
+            }
+          ]
+        },
+        {
+          "testId": "a17-status-filter",
+          "value": "الكل",
+          "options": [
+            {
+              "value": "الكل",
+              "text": "الكل"
+            },
+            {
+              "value": "authorised",
+              "text": "نشط"
+            },
+            {
+              "value": "revoked",
+              "text": "ملغى"
+            },
+            {
+              "value": "expired",
+              "text": "منتهٍ"
+            }
+          ]
+        },
+        {
+          "testId": "a17-target-site",
+          "value": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+          "options": [
+            {
+              "value": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+              "text": "العطارات — شت داون 2026"
+            }
+          ]
+        },
+        {
+          "testId": "a17-target-department",
+          "value": "01M4ZNEYGQS6WY0ZJW5T7KT0K3",
+          "options": [
+            {
+              "value": "01M4ZNEYGQS6WY0ZJW5T7KT0K3",
+              "text": "Shutdown"
+            }
+          ]
+        },
+        {
+          "testId": "a17-target-person",
+          "value": "",
+          "options": []
+        },
+        {
+          "testId": "a17-reason",
+          "value": "01M4ZPS2QNXD3MY76CQMRMFH2E",
+          "options": [
+            {
+              "value": "01M4ZPS2QNXD3MY76CQMRMFH2E",
+              "text": "ساعات شت داون فوق 12"
+            }
+          ]
+        },
+        {
+          "testId": "a17-requester",
+          "value": "293a29c11e4989931a681f1c70",
+          "options": [
+            {
+              "value": "293a29c11e4989931a681f1c70",
+              "text": "QA-SHUT0405-DEPARTMENT-HEAD"
+            },
+            {
+              "value": "31ac14aad28f0af618651b4039",
+              "text": "QA-SHUT0405-HR"
+            },
+            {
+              "value": "068163e76a22815a8465b2cbf4",
+              "text": "QA-SHUT0405-HR-SUPERVISOR"
+            },
+            {
+              "value": "bc3696c0bcd2038ab6ace1625f",
+              "text": "QA-SHUT0405-PAYROLL"
+            },
+            {
+              "value": "05a25370045e2dd99db54fc12c",
+              "text": "QA-SHUT0405-SUPERVISOR"
+            },
+            {
+              "value": "1c180ed42d873195aa3da1b65a",
+              "text": "أحمد الرياحي"
+            },
+            {
+              "value": "6ed67fe3897c497ba5bdb8ccfd",
+              "text": "ريم الشوابكة"
+            },
+            {
+              "value": "d74b554ce95026237a302945da",
+              "text": "سامي العبادي"
+            },
+            {
+              "value": "e51d1bddc5f511ad5b96fae0c3",
+              "text": "عبدالله الطراونة"
+            },
+            {
+              "value": "8818d448799e42f594562a6219",
+              "text": "فادي النسور"
+            },
+            {
+              "value": "bd8c445f67c908a3a050612b93",
+              "text": "م. خلدون المجالي"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "valid": false,
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-shut/qa/coverage/2026-04_05/shutdown/runs/2026-10-15-run-01/sql/1792074252354-stage2-shut0405-a17-ot-auth-preflight.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-shut/qa/coverage/2026-04_05/shutdown/runs/2026-10-15-run-01/sql/1792074269262-stage2-shut0405-a17-ot-auth-final-readback.txt"
+  ]
+}

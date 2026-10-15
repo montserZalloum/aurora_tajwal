@@ -1,0 +1,1451 @@
+{
+  "source": "reference/setup-inputs.md §§ One-cycle UI workflow + Contract input table (subset); punches/manifest.json",
+  "conventions": {
+    "start": "Earlier of memo start and first worked day, or first worked day when no memo; source table dates used.",
+    "rateMissing": {
+      "S113": 17,
+      "S273": 17,
+      "S292": 20
+    },
+    "end": "2026-05-17",
+    "noWorkPackage": true,
+    "routing": "cash and exchange-house route to direct because P-9 offers only direct and on-salary.",
+    "placeholderJob": "غير محدد for S292 because the source normalized job is blank."
+  },
+  "checks": {
+    "people": 41,
+    "aliasesUnique": 41,
+    "rosterSegments": 52,
+    "twinAliases": [
+      "S014",
+      "S027",
+      "S085",
+      "S164",
+      "S260",
+      "S263"
+    ],
+    "positiveArCount": 30,
+    "positiveArTotal": 3540,
+    "positiveAsCount": 6,
+    "onSalaryCount": 3,
+    "exchangeHouseCount": 33
+  },
+  "people": [
+    {
+      "alias": "S001",
+      "sourceRows": [
+        2
+      ],
+      "contractStart": "2026-04-27",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "hk",
+      "jobTitle": "hk",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 2,
+          "workbookRate": 17,
+          "rateSystemReceives": 17
+        }
+      ],
+      "openingDailyRate": 17,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-27",
+          "end": "2026-05-03"
+        },
+        {
+          "start": "2026-05-04",
+          "end": "2026-05-06"
+        }
+      ],
+      "AR": 0,
+      "AS": 0,
+      "sourceRouting": "cash",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 2",
+      "badge": "SHT-S001"
+    },
+    {
+      "alias": "S002",
+      "sourceRows": [
+        3
+      ],
+      "contractStart": "2026-04-20",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "helper",
+      "jobTitle": "helper",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 3,
+          "workbookRate": 20,
+          "rateSystemReceives": 20
+        }
+      ],
+      "openingDailyRate": 20,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-20",
+          "end": "2026-05-09"
+        }
+      ],
+      "AR": 60,
+      "AS": 5,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 3",
+      "badge": "SHT-S002"
+    },
+    {
+      "alias": "S003",
+      "sourceRows": [
+        4
+      ],
+      "contractStart": "2026-04-26",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "fabricater",
+      "jobTitle": "fabricater",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 4,
+          "workbookRate": 40,
+          "rateSystemReceives": 40
+        }
+      ],
+      "openingDailyRate": 40,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-26",
+          "end": "2026-05-08"
+        }
+      ],
+      "AR": 0,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 4",
+      "badge": "SHT-S003"
+    },
+    {
+      "alias": "S004",
+      "sourceRows": [
+        5
+      ],
+      "contractStart": "2026-04-26",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "welder lp",
+      "jobTitle": "welder lp",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 5,
+          "workbookRate": 40,
+          "rateSystemReceives": 40
+        }
+      ],
+      "openingDailyRate": 40,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-26",
+          "end": "2026-05-11"
+        }
+      ],
+      "AR": 100,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 5",
+      "badge": "SHT-S004"
+    },
+    {
+      "alias": "S005",
+      "sourceRows": [
+        6
+      ],
+      "contractStart": "2026-04-28",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "hk",
+      "jobTitle": "hk",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 6,
+          "workbookRate": 20,
+          "rateSystemReceives": 20
+        }
+      ],
+      "openingDailyRate": 20,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-28",
+          "end": "2026-05-09"
+        }
+      ],
+      "AR": 40,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 6",
+      "badge": "SHT-S005"
+    },
+    {
+      "alias": "S007",
+      "sourceRows": [
+        8
+      ],
+      "contractStart": "2026-05-06",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "welder",
+      "jobTitle": "welder",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 8,
+          "workbookRate": 40,
+          "rateSystemReceives": 40
+        }
+      ],
+      "openingDailyRate": 40,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-05-06",
+          "end": "2026-05-11"
+        }
+      ],
+      "AR": 0,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 8",
+      "badge": "SHT-S007"
+    },
+    {
+      "alias": "S009",
+      "sourceRows": [
+        10
+      ],
+      "contractStart": "2026-04-26",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "scaffolder",
+      "jobTitle": "scaffolder",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 10,
+          "workbookRate": 45,
+          "rateSystemReceives": 45
+        }
+      ],
+      "openingDailyRate": 45,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-26",
+          "end": "2026-05-11"
+        }
+      ],
+      "AR": 50,
+      "AS": 0,
+      "sourceRouting": "cash",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 10",
+      "badge": "SHT-S009"
+    },
+    {
+      "alias": "S011",
+      "sourceRows": [
+        12
+      ],
+      "contractStart": "2026-04-27",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "scaffolder",
+      "jobTitle": "scaffolder",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 12,
+          "workbookRate": 40,
+          "rateSystemReceives": 40
+        }
+      ],
+      "openingDailyRate": 40,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-27",
+          "end": "2026-05-17"
+        }
+      ],
+      "AR": 150,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 12",
+      "badge": "SHT-S011"
+    },
+    {
+      "alias": "S012",
+      "sourceRows": [
+        13
+      ],
+      "contractStart": "2026-04-19",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "rigger",
+      "jobTitle": "rigger",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 13,
+          "workbookRate": 45,
+          "rateSystemReceives": 45
+        }
+      ],
+      "openingDailyRate": 45,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-19",
+          "end": "2026-05-15"
+        }
+      ],
+      "AR": 400,
+      "AS": 0,
+      "sourceRouting": "cash",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 13",
+      "badge": "SHT-S012"
+    },
+    {
+      "alias": "S013",
+      "sourceRows": [
+        14
+      ],
+      "contractStart": "2026-04-26",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "welder",
+      "jobTitle": "welder",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 14,
+          "workbookRate": 40,
+          "rateSystemReceives": 40
+        }
+      ],
+      "openingDailyRate": 40,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-26",
+          "end": "2026-05-10"
+        }
+      ],
+      "AR": 100,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 14",
+      "badge": "SHT-S013"
+    },
+    {
+      "alias": "S014",
+      "sourceRows": [
+        15,
+        16
+      ],
+      "contractStart": "2026-04-20",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "scaffolder, helper",
+      "jobTitle": "scaffolder, helper",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 15,
+          "workbookRate": 40,
+          "rateSystemReceives": 40
+        },
+        {
+          "sourceRow": 16,
+          "workbookRate": 20,
+          "rateSystemReceives": 20
+        }
+      ],
+      "openingDailyRate": 20,
+      "twin": {
+        "effectiveFrom": "2026-04-29",
+        "oldRate": 20,
+        "newRate": 40
+      },
+      "segments": [
+        {
+          "start": "2026-04-20",
+          "end": "2026-05-11"
+        }
+      ],
+      "AR": 70,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 15",
+      "badge": "SHT-S014"
+    },
+    {
+      "alias": "S015",
+      "sourceRows": [
+        17
+      ],
+      "contractStart": "2026-04-26",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "mechanical technician",
+      "jobTitle": "mechanical technician",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 17,
+          "workbookRate": 40,
+          "rateSystemReceives": 40
+        }
+      ],
+      "openingDailyRate": 40,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-26",
+          "end": "2026-05-11"
+        }
+      ],
+      "AR": 100,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 17",
+      "badge": "SHT-S015"
+    },
+    {
+      "alias": "S017",
+      "sourceRows": [
+        19
+      ],
+      "contractStart": "2026-04-23",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "welder hp",
+      "jobTitle": "welder hp",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 19,
+          "workbookRate": 80,
+          "rateSystemReceives": 80
+        }
+      ],
+      "openingDailyRate": 80,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-23",
+          "end": "2026-05-09"
+        }
+      ],
+      "AR": 100,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 19",
+      "badge": "SHT-S017"
+    },
+    {
+      "alias": "S022",
+      "sourceRows": [
+        24
+      ],
+      "contractStart": "2026-04-24",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "welder lp",
+      "jobTitle": "welder lp",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 24,
+          "workbookRate": 40,
+          "rateSystemReceives": 40
+        }
+      ],
+      "openingDailyRate": 40,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-24",
+          "end": "2026-05-13"
+        }
+      ],
+      "AR": 100,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 24",
+      "badge": "SHT-S022"
+    },
+    {
+      "alias": "S027",
+      "sourceRows": [
+        29,
+        30
+      ],
+      "contractStart": "2026-04-26",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "mechanical technician, helper",
+      "jobTitle": "mechanical technician, helper",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 29,
+          "workbookRate": 20,
+          "rateSystemReceives": 20
+        },
+        {
+          "sourceRow": 30,
+          "workbookRate": 40,
+          "rateSystemReceives": 40
+        }
+      ],
+      "openingDailyRate": 40,
+      "twin": {
+        "effectiveFrom": "2026-04-28",
+        "oldRate": 40,
+        "newRate": 20
+      },
+      "segments": [
+        {
+          "start": "2026-04-26",
+          "end": "2026-04-28"
+        }
+      ],
+      "AR": 0,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 29",
+      "badge": "SHT-S027"
+    },
+    {
+      "alias": "S041",
+      "sourceRows": [
+        44
+      ],
+      "contractStart": "2026-04-13",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "fabricater",
+      "jobTitle": "fabricater",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 44,
+          "workbookRate": 45,
+          "rateSystemReceives": 45
+        }
+      ],
+      "openingDailyRate": 45,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-13",
+          "end": "2026-04-23"
+        },
+        {
+          "start": "2026-04-24",
+          "end": "2026-05-12"
+        }
+      ],
+      "AR": 200,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 44",
+      "badge": "SHT-S041"
+    },
+    {
+      "alias": "S044",
+      "sourceRows": [
+        47
+      ],
+      "contractStart": "2026-04-19",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "insulation",
+      "jobTitle": "insulation",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 47,
+          "workbookRate": 40,
+          "rateSystemReceives": 40
+        }
+      ],
+      "openingDailyRate": 40,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-19",
+          "end": "2026-05-09"
+        },
+        {
+          "start": "2026-05-10",
+          "end": "2026-05-14"
+        }
+      ],
+      "AR": 210,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 47",
+      "badge": "SHT-S044"
+    },
+    {
+      "alias": "S046",
+      "sourceRows": [
+        49
+      ],
+      "contractStart": "2026-04-19",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "welder hp",
+      "jobTitle": "welder hp",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 49,
+          "workbookRate": 80,
+          "rateSystemReceives": 80
+        }
+      ],
+      "openingDailyRate": 80,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-19",
+          "end": "2026-05-10"
+        }
+      ],
+      "AR": 200,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 49",
+      "badge": "SHT-S046"
+    },
+    {
+      "alias": "S047",
+      "sourceRows": [
+        50
+      ],
+      "contractStart": "2026-04-25",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "mechanical technician",
+      "jobTitle": "mechanical technician",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 50,
+          "workbookRate": 40,
+          "rateSystemReceives": 40
+        }
+      ],
+      "openingDailyRate": 40,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-25",
+          "end": "2026-05-09"
+        }
+      ],
+      "AR": 100,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 50",
+      "badge": "SHT-S047"
+    },
+    {
+      "alias": "S056",
+      "sourceRows": [
+        59
+      ],
+      "contractStart": "2026-04-23",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "insulation",
+      "jobTitle": "insulation",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 59,
+          "workbookRate": 40,
+          "rateSystemReceives": 40
+        }
+      ],
+      "openingDailyRate": 40,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-24",
+          "end": "2026-05-12"
+        }
+      ],
+      "AR": 150,
+      "AS": 5,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 59",
+      "badge": "SHT-S056"
+    },
+    {
+      "alias": "S060",
+      "sourceRows": [
+        63
+      ],
+      "contractStart": "2026-04-24",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "mechanical electric",
+      "jobTitle": "mechanical electric",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 63,
+          "workbookRate": 40,
+          "rateSystemReceives": 40
+        }
+      ],
+      "openingDailyRate": 40,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-24",
+          "end": "2026-05-10"
+        }
+      ],
+      "AR": 200,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 63",
+      "badge": "SHT-S060"
+    },
+    {
+      "alias": "S061",
+      "sourceRows": [
+        64
+      ],
+      "contractStart": "2026-04-26",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "pipe fitter",
+      "jobTitle": "pipe fitter",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 64,
+          "workbookRate": 30,
+          "rateSystemReceives": 30
+        }
+      ],
+      "openingDailyRate": 30,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-26",
+          "end": "2026-05-07"
+        }
+      ],
+      "AR": 50,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 64",
+      "badge": "SHT-S061"
+    },
+    {
+      "alias": "S064",
+      "sourceRows": [
+        67
+      ],
+      "contractStart": "2026-04-22",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "gass cuter",
+      "jobTitle": "gass cuter",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 67,
+          "workbookRate": 30,
+          "rateSystemReceives": 30
+        }
+      ],
+      "openingDailyRate": 30,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-22",
+          "end": "2026-05-11"
+        }
+      ],
+      "AR": 0,
+      "AS": 5,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 67",
+      "badge": "SHT-S064"
+    },
+    {
+      "alias": "S078",
+      "sourceRows": [
+        81
+      ],
+      "contractStart": "2026-04-13",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "welder",
+      "jobTitle": "welder",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 81,
+          "workbookRate": 45,
+          "rateSystemReceives": 45
+        }
+      ],
+      "openingDailyRate": 45,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-13",
+          "end": "2026-05-08"
+        },
+        {
+          "start": "2026-05-09",
+          "end": "2026-05-13"
+        }
+      ],
+      "AR": 300,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 81",
+      "badge": "SHT-S078"
+    },
+    {
+      "alias": "S081",
+      "sourceRows": [
+        84
+      ],
+      "contractStart": "2026-04-24",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "hse",
+      "jobTitle": "hse",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 84,
+          "workbookRate": 25,
+          "rateSystemReceives": 25
+        }
+      ],
+      "openingDailyRate": 25,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-24",
+          "end": "2026-05-11"
+        }
+      ],
+      "AR": 70,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 84",
+      "badge": "SHT-S081"
+    },
+    {
+      "alias": "S085",
+      "sourceRows": [
+        88,
+        89
+      ],
+      "contractStart": "2026-04-20",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "scaffolder, helper",
+      "jobTitle": "scaffolder, helper",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 88,
+          "workbookRate": 40,
+          "rateSystemReceives": 40
+        },
+        {
+          "sourceRow": 89,
+          "workbookRate": 20,
+          "rateSystemReceives": 20
+        }
+      ],
+      "openingDailyRate": 20,
+      "twin": {
+        "effectiveFrom": "2026-04-24",
+        "oldRate": 20,
+        "newRate": 40
+      },
+      "segments": [
+        {
+          "start": "2026-04-20",
+          "end": "2026-05-10"
+        },
+        {
+          "start": "2026-05-11",
+          "end": "2026-05-11"
+        }
+      ],
+      "AR": 90,
+      "AS": 10,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 88",
+      "badge": "SHT-S085"
+    },
+    {
+      "alias": "S090",
+      "sourceRows": [
+        94
+      ],
+      "contractStart": "2026-05-13",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "lp welder",
+      "jobTitle": "lp welder",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 94,
+          "workbookRate": 40,
+          "rateSystemReceives": 40
+        }
+      ],
+      "openingDailyRate": 40,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-05-13",
+          "end": "2026-05-14"
+        }
+      ],
+      "AR": 60,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 94",
+      "badge": "SHT-S090"
+    },
+    {
+      "alias": "S113",
+      "sourceRows": [
+        117
+      ],
+      "contractStart": "2026-04-29",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "scaffolder",
+      "jobTitle": "scaffolder",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 117,
+          "workbookRate": null,
+          "rateSystemReceives": 17
+        }
+      ],
+      "openingDailyRate": 17,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-29",
+          "end": "2026-05-01"
+        },
+        {
+          "start": "2026-05-02",
+          "end": "2026-05-02"
+        }
+      ],
+      "AR": 0,
+      "AS": 0,
+      "sourceRouting": "on_salary",
+      "p9Routing": "على_راتبه",
+      "sourceDocumentKey": "المباشرات row 117",
+      "badge": "SHT-S113"
+    },
+    {
+      "alias": "S164",
+      "sourceRows": [
+        168,
+        169
+      ],
+      "contractStart": "2026-04-24",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "hk, builder",
+      "jobTitle": "hk, builder",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 168,
+          "workbookRate": 17,
+          "rateSystemReceives": 17
+        },
+        {
+          "sourceRow": 169,
+          "workbookRate": 35,
+          "rateSystemReceives": 35
+        }
+      ],
+      "openingDailyRate": 17,
+      "twin": {
+        "effectiveFrom": "2026-04-28",
+        "oldRate": 17,
+        "newRate": 35
+      },
+      "segments": [
+        {
+          "start": "2026-04-24",
+          "end": "2026-05-12"
+        },
+        {
+          "start": "2026-05-13",
+          "end": "2026-05-17"
+        }
+      ],
+      "AR": 120,
+      "AS": 0,
+      "sourceRouting": "cash",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 168",
+      "badge": "SHT-S164"
+    },
+    {
+      "alias": "S179",
+      "sourceRows": [
+        184
+      ],
+      "contractStart": "2026-04-25",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "welder",
+      "jobTitle": "welder",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 184,
+          "workbookRate": 80,
+          "rateSystemReceives": 80
+        }
+      ],
+      "openingDailyRate": 80,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-25",
+          "end": "2026-04-28"
+        }
+      ],
+      "AR": 0,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 184",
+      "badge": "SHT-S179"
+    },
+    {
+      "alias": "S222",
+      "sourceRows": [
+        227
+      ],
+      "contractStart": "2026-04-19",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "fabricater",
+      "jobTitle": "fabricater",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 227,
+          "workbookRate": 40,
+          "rateSystemReceives": 40
+        }
+      ],
+      "openingDailyRate": 40,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-19",
+          "end": "2026-05-14"
+        }
+      ],
+      "AR": 210,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 227",
+      "badge": "SHT-S222"
+    },
+    {
+      "alias": "S237",
+      "sourceRows": [
+        245
+      ],
+      "contractStart": "2026-05-01",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "hk",
+      "jobTitle": "hk",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 245,
+          "workbookRate": 17,
+          "rateSystemReceives": 17
+        }
+      ],
+      "openingDailyRate": 17,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-05-02",
+          "end": "2026-05-03"
+        },
+        {
+          "start": "2026-05-04",
+          "end": "2026-05-11"
+        }
+      ],
+      "AR": 40,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 245",
+      "badge": "SHT-S237"
+    },
+    {
+      "alias": "S260",
+      "sourceRows": [
+        268,
+        269
+      ],
+      "contractStart": "2026-04-26",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "hk, helper",
+      "jobTitle": "hk, helper",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 268,
+          "workbookRate": 17,
+          "rateSystemReceives": 17
+        },
+        {
+          "sourceRow": 269,
+          "workbookRate": 20,
+          "rateSystemReceives": 20
+        }
+      ],
+      "openingDailyRate": 20,
+      "twin": {
+        "effectiveFrom": "2026-04-30",
+        "oldRate": 20,
+        "newRate": 17
+      },
+      "segments": [
+        {
+          "start": "2026-04-26",
+          "end": "2026-05-08"
+        }
+      ],
+      "AR": 60,
+      "AS": 5,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 268",
+      "badge": "SHT-S260"
+    },
+    {
+      "alias": "S263",
+      "sourceRows": [
+        272,
+        456
+      ],
+      "contractStart": "2026-04-25",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "hk",
+      "jobTitle": "hk",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 272,
+          "workbookRate": 17,
+          "rateSystemReceives": 17
+        },
+        {
+          "sourceRow": 456,
+          "workbookRate": 17,
+          "rateSystemReceives": 17
+        }
+      ],
+      "openingDailyRate": 17,
+      "twin": {
+        "effectiveFrom": "2026-04-29",
+        "oldRate": 17,
+        "newRate": 17
+      },
+      "segments": [
+        {
+          "start": "2026-04-26",
+          "end": "2026-04-28"
+        },
+        {
+          "start": "2026-04-29",
+          "end": "2026-05-10"
+        }
+      ],
+      "AR": 20,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 272",
+      "badge": "SHT-S263"
+    },
+    {
+      "alias": "S273",
+      "sourceRows": [
+        282
+      ],
+      "contractStart": "2026-04-29",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "hk",
+      "jobTitle": "hk",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 282,
+          "workbookRate": null,
+          "rateSystemReceives": 17
+        }
+      ],
+      "openingDailyRate": 17,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-29",
+          "end": "2026-04-29"
+        }
+      ],
+      "AR": 0,
+      "AS": 0,
+      "sourceRouting": "on_salary",
+      "p9Routing": "على_راتبه",
+      "sourceDocumentKey": "المباشرات row 282",
+      "badge": "SHT-S273"
+    },
+    {
+      "alias": "S292",
+      "sourceRows": [
+        301
+      ],
+      "contractStart": "2026-04-27",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": null,
+      "jobTitle": "غير محدد",
+      "jobTitleConvention": "Source job title is blank; use explicit placeholder «غير محدد» in E-3.",
+      "rateRows": [
+        {
+          "sourceRow": 301,
+          "workbookRate": null,
+          "rateSystemReceives": 20
+        }
+      ],
+      "openingDailyRate": 20,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-30",
+          "end": "2026-04-30"
+        }
+      ],
+      "AR": 0,
+      "AS": 0,
+      "sourceRouting": "on_salary",
+      "p9Routing": "على_راتبه",
+      "sourceDocumentKey": "المباشرات row 301",
+      "badge": "SHT-S292"
+    },
+    {
+      "alias": "S318",
+      "sourceRows": [
+        328
+      ],
+      "contractStart": "2026-04-26",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "super bmd",
+      "jobTitle": "super bmd",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 328,
+          "workbookRate": 45,
+          "rateSystemReceives": 45
+        }
+      ],
+      "openingDailyRate": 45,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-26",
+          "end": "2026-05-12"
+        }
+      ],
+      "AR": 100,
+      "AS": 5,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 328",
+      "badge": "SHT-S318"
+    },
+    {
+      "alias": "S325",
+      "sourceRows": [
+        335
+      ],
+      "contractStart": "2026-04-25",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "helper",
+      "jobTitle": "helper",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 335,
+          "workbookRate": 20,
+          "rateSystemReceives": 20
+        }
+      ],
+      "openingDailyRate": 20,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-27",
+          "end": "2026-05-11"
+        },
+        {
+          "start": "2026-05-12",
+          "end": "2026-05-16"
+        }
+      ],
+      "AR": 60,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 335",
+      "badge": "SHT-S325"
+    },
+    {
+      "alias": "S371",
+      "sourceRows": [
+        381
+      ],
+      "contractStart": "2026-04-24",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "super welder hp",
+      "jobTitle": "super welder hp",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 381,
+          "workbookRate": 80,
+          "rateSystemReceives": 80
+        }
+      ],
+      "openingDailyRate": 80,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-24",
+          "end": "2026-05-09"
+        }
+      ],
+      "AR": 0,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 381",
+      "badge": "SHT-S371"
+    },
+    {
+      "alias": "S408",
+      "sourceRows": [
+        418
+      ],
+      "contractStart": "2026-04-25",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "welder lp",
+      "jobTitle": "welder lp",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 418,
+          "workbookRate": 20,
+          "rateSystemReceives": 20
+        }
+      ],
+      "openingDailyRate": 20,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-25",
+          "end": "2026-05-09"
+        }
+      ],
+      "AR": 0,
+      "AS": 0,
+      "sourceRouting": "exchange_house",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 418",
+      "badge": "SHT-S408"
+    },
+    {
+      "alias": "S446",
+      "sourceRows": [
+        457
+      ],
+      "contractStart": "2026-04-24",
+      "contractEnd": "2026-05-17",
+      "normalizedJob": "اداري",
+      "jobTitle": "اداري",
+      "jobTitleConvention": null,
+      "rateRows": [
+        {
+          "sourceRow": 457,
+          "workbookRate": 25,
+          "rateSystemReceives": 25
+        }
+      ],
+      "openingDailyRate": 25,
+      "twin": null,
+      "segments": [
+        {
+          "start": "2026-04-25",
+          "end": "2026-04-29"
+        },
+        {
+          "start": "2026-04-30",
+          "end": "2026-05-15"
+        }
+      ],
+      "AR": 30,
+      "AS": 0,
+      "sourceRouting": "cash",
+      "p9Routing": "direct",
+      "sourceDocumentKey": "المباشرات row 457",
+      "badge": "SHT-S446"
+    }
+  ]
+}

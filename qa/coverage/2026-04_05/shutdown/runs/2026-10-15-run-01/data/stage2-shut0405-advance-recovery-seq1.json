@@ -1,0 +1,290 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "cycleRunId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+  "source": "P-6 May 2026 single-installment recovery status after cycle audit sequence 1.",
+  "totalInstallments": 30,
+  "totalAmount": 3540,
+  "postedCount": 25,
+  "postedAmount": "3180.00",
+  "unpostedCount": 5,
+  "unpostedAmount": "360.00",
+  "destinations": [
+    {
+      "destination": "2026-05 / seq1",
+      "count": 25,
+      "amountCents": 318000,
+      "amount": "3180.00"
+    },
+    {
+      "destination": "unposted",
+      "count": 5,
+      "amountCents": 36000,
+      "amount": "360.00"
+    }
+  ],
+  "posted": [
+    {
+      "alias": "S002",
+      "amount": "60.0000",
+      "lineType": "advance_repayment",
+      "period": "2026-05",
+      "sequence": 1,
+      "runId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "payslipStatus": "computed"
+    },
+    {
+      "alias": "S004",
+      "amount": "100.0000",
+      "lineType": "advance_repayment",
+      "period": "2026-05",
+      "sequence": 1,
+      "runId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "payslipStatus": "computed"
+    },
+    {
+      "alias": "S005",
+      "amount": "40.0000",
+      "lineType": "advance_repayment",
+      "period": "2026-05",
+      "sequence": 1,
+      "runId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "payslipStatus": "computed"
+    },
+    {
+      "alias": "S009",
+      "amount": "50.0000",
+      "lineType": "advance_repayment",
+      "period": "2026-05",
+      "sequence": 1,
+      "runId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "payslipStatus": "computed"
+    },
+    {
+      "alias": "S011",
+      "amount": "150.0000",
+      "lineType": "advance_repayment",
+      "period": "2026-05",
+      "sequence": 1,
+      "runId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "payslipStatus": "computed"
+    },
+    {
+      "alias": "S012",
+      "amount": "400.0000",
+      "lineType": "advance_repayment",
+      "period": "2026-05",
+      "sequence": 1,
+      "runId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "payslipStatus": "computed"
+    },
+    {
+      "alias": "S013",
+      "amount": "100.0000",
+      "lineType": "advance_repayment",
+      "period": "2026-05",
+      "sequence": 1,
+      "runId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "payslipStatus": "computed"
+    },
+    {
+      "alias": "S015",
+      "amount": "100.0000",
+      "lineType": "advance_repayment",
+      "period": "2026-05",
+      "sequence": 1,
+      "runId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "payslipStatus": "computed"
+    },
+    {
+      "alias": "S017",
+      "amount": "100.0000",
+      "lineType": "advance_repayment",
+      "period": "2026-05",
+      "sequence": 1,
+      "runId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "payslipStatus": "computed"
+    },
+    {
+      "alias": "S022",
+      "amount": "100.0000",
+      "lineType": "advance_repayment",
+      "period": "2026-05",
+      "sequence": 1,
+      "runId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "payslipStatus": "computed"
+    },
+    {
+      "alias": "S041",
+      "amount": "200.0000",
+      "lineType": "advance_repayment",
+      "period": "2026-05",
+      "sequence": 1,
+      "runId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "payslipStatus": "computed"
+    },
+    {
+      "alias": "S044",
+      "amount": "210.0000",
+      "lineType": "advance_repayment",
+      "period": "2026-05",
+      "sequence": 1,
+      "runId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "payslipStatus": "computed"
+    },
+    {
+      "alias": "S046",
+      "amount": "200.0000",
+      "lineType": "advance_repayment",
+      "period": "2026-05",
+      "sequence": 1,
+      "runId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "payslipStatus": "computed"
+    },
+    {
+      "alias": "S047",
+      "amount": "100.0000",
+      "lineType": "advance_repayment",
+      "period": "2026-05",
+      "sequence": 1,
+      "runId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "payslipStatus": "computed"
+    },
+    {
+      "alias": "S056",
+      "amount": "150.0000",
+      "lineType": "advance_repayment",
+      "period": "2026-05",
+      "sequence": 1,
+      "runId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "payslipStatus": "computed"
+    },
+    {
+      "alias": "S060",
+      "amount": "200.0000",
+      "lineType": "advance_repayment",
+      "period": "2026-05",
+      "sequence": 1,
+      "runId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "payslipStatus": "computed"
+    },
+    {
+      "alias": "S061",
+      "amount": "50.0000",
+      "lineType": "advance_repayment",
+      "period": "2026-05",
+      "sequence": 1,
+      "runId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "payslipStatus": "computed"
+    },
+    {
+      "alias": "S078",
+      "amount": "300.0000",
+      "lineType": "advance_repayment",
+      "period": "2026-05",
+      "sequence": 1,
+      "runId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "payslipStatus": "computed"
+    },
+    {
+      "alias": "S081",
+      "amount": "70.0000",
+      "lineType": "advance_repayment",
+      "period": "2026-05",
+      "sequence": 1,
+      "runId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "payslipStatus": "computed"
+    },
+    {
+      "alias": "S090",
+      "amount": "60.0000",
+      "lineType": "advance_repayment",
+      "period": "2026-05",
+      "sequence": 1,
+      "runId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "payslipStatus": "computed"
+    },
+    {
+      "alias": "S222",
+      "amount": "210.0000",
+      "lineType": "advance_repayment",
+      "period": "2026-05",
+      "sequence": 1,
+      "runId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "payslipStatus": "computed"
+    },
+    {
+      "alias": "S237",
+      "amount": "40.0000",
+      "lineType": "advance_repayment",
+      "period": "2026-05",
+      "sequence": 1,
+      "runId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "payslipStatus": "computed"
+    },
+    {
+      "alias": "S318",
+      "amount": "100.0000",
+      "lineType": "advance_repayment",
+      "period": "2026-05",
+      "sequence": 1,
+      "runId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "payslipStatus": "computed"
+    },
+    {
+      "alias": "S325",
+      "amount": "60.0000",
+      "lineType": "advance_repayment",
+      "period": "2026-05",
+      "sequence": 1,
+      "runId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "payslipStatus": "computed"
+    },
+    {
+      "alias": "S446",
+      "amount": "30.0000",
+      "lineType": "advance_repayment",
+      "period": "2026-05",
+      "sequence": 1,
+      "runId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "payslipStatus": "computed"
+    }
+  ],
+  "unposted": [
+    {
+      "alias": "S014",
+      "amount": "70.0000",
+      "advanceStatus": "disbursed",
+      "recoveryStatus": "none",
+      "postedPayslipLineId": null
+    },
+    {
+      "alias": "S085",
+      "amount": "90.0000",
+      "advanceStatus": "disbursed",
+      "recoveryStatus": "none",
+      "postedPayslipLineId": null
+    },
+    {
+      "alias": "S164",
+      "amount": "120.0000",
+      "advanceStatus": "disbursed",
+      "recoveryStatus": "none",
+      "postedPayslipLineId": null
+    },
+    {
+      "alias": "S260",
+      "amount": "60.0000",
+      "advanceStatus": "disbursed",
+      "recoveryStatus": "none",
+      "postedPayslipLineId": null
+    },
+    {
+      "alias": "S263",
+      "amount": "20.0000",
+      "advanceStatus": "disbursed",
+      "recoveryStatus": "none",
+      "postedPayslipLineId": null
+    }
+  ],
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-shut/qa/coverage/2026-04_05/shutdown/runs/2026-10-15-run-01/sql/1792075185372-stage2-shut0405-seq1-advance-recovery-readback.txt"
+}

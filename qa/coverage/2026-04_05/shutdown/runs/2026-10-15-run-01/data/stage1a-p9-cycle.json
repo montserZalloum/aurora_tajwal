@@ -1,0 +1,144 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "actor": "QA-SHUT0405-PAYROLL / legal-entity-scoped payroll accountant",
+  "cycle": {
+    "id": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+    "kind": "free_date",
+    "status": "open",
+    "legalEntityId": "00000000000000000000000000",
+    "periodStart": "2026-04-13",
+    "periodEnd": "2026-05-17",
+    "endMode": "planned_editable",
+    "payModelRuleId": "01M4ZPFXKG2X08V5FVK2FBNQQZ",
+    "payModelRuleTemplate": "flat_cycle",
+    "advanceBatchId": null,
+    "declaredStandardDayHours": 12,
+    "workPackageIds": [],
+    "openedBy": "QA-SHUT0405-PAYROLL",
+    "openedAt": "2026-10-15 11:54:02.618856+00",
+    "clientScopeColumnPresent": false,
+    "siteScopeColumnPresent": false,
+    "departmentScopeColumnPresent": false
+  },
+  "p9Fields": {
+    "accepted": [
+      "kind=free_date",
+      "period_start",
+      "end_mode=planned_editable",
+      "period_end",
+      "pay_model_rule_id=flat_cycle",
+      "declared_standard_day_hours=12",
+      "advance_batch_id=null",
+      "work_package_ids=[]"
+    ],
+    "advanceBatchCount": 0,
+    "advanceBatch": "left blank; no advance batch was created or available in the p0 setup"
+  },
+  "scopeFinding": {
+    "requested": {
+      "client": "شركة العطارات للتشغيل والصيانة (OMCO)",
+      "site": "العطارات — شت داون 2026",
+      "department": "Shutdown"
+    },
+    "representedByP9": {
+      "legalEntityId": "00000000000000000000000000",
+      "workPackageIds": []
+    },
+    "payCycleColumnsObserved": [
+      "legal_entity_id",
+      "work_package_ids"
+    ],
+    "refusedOrAbsent": {
+      "clientScopeColumnPresent": false,
+      "siteScopeColumnPresent": false,
+      "departmentScopeColumnPresent": false
+    },
+    "result": "P-9 has entity scope and optional work-package IDs only; it cannot express the requested client/site/department scope. No package or other scope workaround was created."
+  },
+  "p9ListReadback": {
+    "beforeOptions": [],
+    "afterOptions": [
+      {
+        "value": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+        "label": "دورة 13/04/2026–17/05/2026 · مفتوحة"
+      }
+    ],
+    "getPayCycles": {
+      "status": 200,
+      "body": {
+        "rows": [
+          {
+            "id": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+            "legal_entity_id": "00000000000000000000000000",
+            "kind": "free_date",
+            "period_start": "2026-04-13",
+            "period_end": "2026-05-17",
+            "end_mode": "planned_editable",
+            "status": "open",
+            "opened_by": "bc3696c0bcd2038ab6ace1625f",
+            "closed_by": null,
+            "work_package_ids": [],
+            "pay_model_rule_id": "01M4ZPFXKG2X08V5FVK2FBNQQZ",
+            "advance_batch_id": null,
+            "declared_standard_day_hours": 12,
+            "closed_at": null,
+            "close_decided_by": null,
+            "created_at": "2026-10-15T11:54:02.618Z",
+            "participant_count": 0,
+            "payslip_count": 0,
+            "opened_by_display_name": "QA-SHUT0405-PAYROLL",
+            "closed_by_display_name": null,
+            "close_decided_by_display_name": null
+          }
+        ],
+        "total_row_count": 1,
+        "totals": {}
+      }
+    },
+    "persistedCycleVisibleInOptions": true,
+    "persistedCycleVisibleInApi": true
+  },
+  "p9PeoplePrerequisites": {
+    "populationAndParticipationPending": true,
+    "path": "After selecting the cycle, click “المشاركون”; the “إضافة مشارك إلى الدورة” dialog is one participant at a time.",
+    "requiredForEachParticipant": [
+      "existing person",
+      "active employment contract available for the cycle start",
+      "personal daily rate"
+    ],
+    "optionalFields": [
+      "work package (none under the payroll-only ruling)",
+      "routing (direct or على راتبه)",
+      "source-document key/memo"
+    ],
+    "currentSituation": "No people, contracts, participants, or work packages exist yet; these P-9 steps are deferred to delta 1b.",
+      "impact": "The required scoped payroll account listed the saved cycle in the UI and GET /api/pay-cycles. Delta 1b should use the QA-SHUT0405 payroll account with the same legal-entity scope; the earlier p0 U-104 smoke had no scoped QA account and its list was empty."
+  },
+  "screenReadback": "دورات هذه الجهة\nPD-421\nاختيار دورة\n— دورة جديدة —\nدورة 13/04/2026–17/05/2026 · مفتوحة\nالدورة\tمن\tإلى\tنمط الانتهاء\tالحالة\nدورة 13/04/2026–17/05/2026 · مفتوحة\t13/04/2026\t17/05/2026\tبتاريخ محدد\tمفتوحة\nمحسوب عن 1 دورة\nإعلان الدورة\nFR-PAY-16\nتاريخ البدء *\nنمط الانتهاء\nبتاريخ محدد\nبانتهاء العمل\nتاريخ الانتهاء *\nساعات اليوم المعيارية\nقاعدة نموذج الأجر\nPD-384\nدفعة السلف عند المباشرة\nFR-PAY-10\nدورة 13/04/2026–17/05/2026\nمفتوحة\nبتاريخ محدد\n·\n13/04/2026\n17/05/2026\nالشريحة السكانية (المشاركون)\n0\n13/04/2026–17/05/2026\nحزم العمل\n0\nمحسوب عن 0 حزمة\nأنصاف الأشهر\n2\nمحسوب عن 2 نصف\nتجاوزات نافذة الدورة\n0\nمن طابور المراجعة\nحزم العمل وأوامر الشراء\nFR-BIL-9\nحزم هذه الدورة\nلا توجد حزم معلنة لهذه الجهة.\nمحسوب عن 0 حزمة\nالمشاركون في الدورة\nالمشاركون\n§5.4.4\nالشخص\tعقد العمل\tحزمة العمل\tالتوجيه\tالأجر اليومي الشخصي\tمذكرة المصدر\nلا توجد بيانات\nمحسوب عن 0 مشارك\nأنصاف الشهر — امتداد الدورة عبر شهرين تقويميين\nBR-19 · §5.5.8\n\nالإقفال المحاسبي دائماً شهري؛ الصرف وحده ينتظر نهاية الدورة. الأنصاف التالية من الخادم.\n\nالشهر\tالفترة المحاسبية\tالقسائم\n2026-04\t2026-04\t\n0 قسيمة\n\n2026-05\t2026-05\t\n0 قسيمة\nمحسوب عن 2 نصف\nتسوية واحدة ممتدة\n§5.5.8\nبداية الدورة\n13/04/2026\nنهاية الدورة\n17/05/2026\nعدد التسويات\n1\n\nالقسيمتان الشهريتان — وأي عقود متزامنة لنفس الشخص — تُجمَّعان في كيان تسوية واحدة يحمل صافي الدفع الوحيد؛ يُطبَّق القطع TRUNC(net, 2) مرة واحدة على مستوى التسوية. تفصيل تجميع القسائم على مستوى الشخص في شاشة P-12 — تجميع التسوية.\n\nتنبيهات تجاوز نافذة الدورة\nتجاوز نافذة الدورة\nالبند\tالشخص\tالموقع\tالتجاوز\nلا توجد بيانات\nمحسوب عن 0 تنبيه\nدفعة السلف عند المباشرة\nFR-PAY-10\nدفعة السلف المعلَّقة على الدورة\n— لا دفعة سلف مرتبطة —",
+  "createResponse": {
+    "cycle": {
+      "id": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "legal_entity_id": "00000000000000000000000000",
+      "kind": "free_date",
+      "period_start": "2026-04-13",
+      "period_end": "2026-05-17",
+      "end_mode": "planned_editable",
+      "status": "open",
+      "opened_by": "bc3696c0bcd2038ab6ace1625f",
+      "closed_by": null,
+      "work_package_ids": [],
+      "pay_model_rule_id": "01M4ZPFXKG2X08V5FVK2FBNQQZ",
+      "advance_batch_id": null,
+      "declared_standard_day_hours": 12,
+      "closed_at": null,
+      "close_decided_by": null,
+      "created_at": "2026-10-15T11:54:02.618Z",
+      "participant_count": 0,
+      "payslip_count": 0,
+      "opened_by_display_name": "QA-SHUT0405-PAYROLL",
+      "closed_by_display_name": null,
+      "close_decided_by_display_name": null
+    }
+  },
+  "productFindings": []
+}

@@ -178,6 +178,33 @@ export async function settlePerson(page: ActionPage, input: { person: string; mo
   })
 }
 
+/** Assemble and settle one person's slips for an exact P-9 free-date cycle. */
+export async function settlePersonCycle(page: ActionPage, input: { person: string; cycleId: string }, opts: ActionOptions = {}) {
+  return p12Evidence(page, opts, {
+    name: 'settlePersonCycle', screen: 'P-12', expected: 'the selected cycle slips are assembled into one settled payment instruction',
+  }, async () => {
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(input.cycleId)) {
+      throw new HarnessError('CONFIGURATION', 'P-12 cycle settlement needs a valid cycle id.')
+    }
+    await gotoScreen(page, 'P-12', {}, { config: opts.config })
+    await choosePerson(page, input.person, 'p12-person-input', 'p12-person-option')
+    const cycle = page.getByTestId('p12-cycle').or(page.getByLabel('الدورة')).first()
+    await cycle.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    try {
+      await page.waitForFunction((wanted) => [...(document.querySelector('[data-testid="p12-cycle"]') as HTMLSelectElement | null)?.options ?? []]
+        .some((option) => (option as HTMLOptionElement).value === wanted), input.cycleId, { timeout: opts.config?.timeoutMs ?? 30_000 })
+    } catch (cause) {
+      throw new HarnessError('SELECTOR_NOT_FOUND', 'P-12 did not render the requested cycle option for settlement.', { cause })
+    }
+    await cycle.selectOption(input.cycleId)
+    const assembly = await assembleSelected(page, opts)
+    await page.getByTestId('p12-settle').or(page.getByRole('button', { name: 'اعتماد تعليمة الصرف' })).first()
+      .waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    const settlement = await settleById(page, assembly.settlementId, opts)
+    return { assembly, settlement }
+  })
+}
+
 /** Read P-12's current freeze gate for one person/month without mutating settlement state. */
 export async function readRunReadiness(page: ActionPage, input: { person: string; month: string }, opts: ActionOptions = {}) {
   return p12Evidence(page, opts, { name: 'readRunReadiness', screen: 'P-12', expected: 'visible freeze gate and settlement control state' }, async () => {
@@ -186,6 +213,48 @@ export async function readRunReadiness(page: ActionPage, input: { person: string
     await chooseMonth(await monthPicker(page, 'p12-month'), input.month)
     const readiness = page.getByTestId('p12-run-readiness')
     await readiness.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    const assemble = page.getByTestId('p12-assemble')
+    const settle = page.getByTestId('p12-settle')
+    const assembleControlPresent = (await assemble.count()) > 0
+    const settleControlPresent = (await settle.count()) > 0
+    return {
+      readinessVisible: true,
+      readinessText: (await readiness.innerText()).replace(/\s+/g, ' ').trim(),
+      assembleControlPresent,
+      settleControlPresent,
+      assembleEnabled: assembleControlPresent && await assemble.isEnabled(),
+      settleEnabled: settleControlPresent && await settle.isEnabled(),
+    }
+  })
+}
+
+/** Read P-12's freeze gate for one free-date cycle without assembling or settling. */
+export async function readCycleReadiness(page: ActionPage, input: { person: string; cycleId: string }, opts: ActionOptions = {}) {
+  return p12Evidence(page, opts, { name: 'readCycleReadiness', screen: 'P-12', expected: 'the selected free-date cycle freeze gate and settlement control state' }, async () => {
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(input.cycleId)) {
+      throw new HarnessError('CONFIGURATION', 'P-12 cycle readiness needs a valid cycle id.')
+    }
+    await gotoScreen(page, 'P-12', {}, { config: opts.config })
+    await choosePerson(page, input.person, 'p12-person-input', 'p12-person-option')
+    const cycle = page.getByTestId('p12-cycle').or(page.getByLabel('الدورة')).first()
+    await cycle.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    try {
+      await page.waitForFunction((wanted) => [...(document.querySelector('[data-testid="p12-cycle"]') as HTMLSelectElement | null)?.options ?? []]
+        .some((option) => (option as HTMLOptionElement).value === wanted), input.cycleId, { timeout: opts.config?.timeoutMs ?? 30_000 })
+    } catch (cause) {
+      throw new HarnessError('SELECTOR_NOT_FOUND', 'P-12 did not render the requested cycle option for readiness.', { cause })
+    }
+    await cycle.selectOption(input.cycleId)
+    const readiness = page.getByTestId('p12-run-readiness')
+    await readiness.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    try {
+      await page.waitForFunction(() => {
+        const text = document.querySelector('[data-testid="p12-run-readiness"]')?.textContent ?? ''
+        return !text.includes('جارٍ التحقق')
+      }, undefined, { timeout: opts.config?.timeoutMs ?? 30_000 })
+    } catch (cause) {
+      throw new HarnessError('TIMEOUT', 'P-12 cycle freeze readiness did not finish loading.', { cause })
+    }
     const assemble = page.getByTestId('p12-assemble')
     const settle = page.getByTestId('p12-settle')
     const assembleControlPresent = (await assemble.count()) > 0

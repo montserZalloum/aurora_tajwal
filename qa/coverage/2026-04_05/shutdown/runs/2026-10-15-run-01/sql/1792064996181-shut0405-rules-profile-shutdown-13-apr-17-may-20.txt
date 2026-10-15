@@ -1,0 +1,1 @@
+[{"id" : "01M4ZPBGQ97FQ2F5VE2DKW04RQ", "name_ar" : "Shutdown 13 Apr–17 May 2026 QA-SHUT0405", "rule_set_id" : "01M4ZPBGQ9A8AQP20DHQ6XDYPP"}]

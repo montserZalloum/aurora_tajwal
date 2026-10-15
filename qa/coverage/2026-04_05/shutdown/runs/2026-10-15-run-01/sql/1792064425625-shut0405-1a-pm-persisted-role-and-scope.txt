@@ -1,0 +1,1 @@
+{"id" : "01M4ZNMZCXBJXY5GN0R812GPWC", "login" : "QA-SHUT0405-PM", "displayName" : "QA Shutdown Project Manager", "status" : "active", "legalEntityId" : "00000000000000000000000000", "roles" : ["project_manager"], "scopes" : [{"kind" : "legal_entity", "ref" : "00000000000000000000000000", "validFrom" : "2026-04-13"}]}

@@ -1,0 +1,9 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "cycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+  "paymentRunId": "01M5044ACEQZQ240TN8E8JTT1B",
+  "paymentSequence": 1,
+  "state": "frozen",
+  "stopReason": null,
+  "finishedAt": "2026-10-15T15:51:46.307Z"
+}

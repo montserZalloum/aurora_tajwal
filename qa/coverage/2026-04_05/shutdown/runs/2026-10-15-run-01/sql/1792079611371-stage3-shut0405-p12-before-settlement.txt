@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_shut0405_202605", "paymentRun" : {"id" : "01M5044ACEQZQ240TN8E8JTT1B", "sequence" : 1, "versionKind" : "payment", "status" : "frozen", "frozen" : true}, "paymentSlips" : 85, "settlements" : 0}

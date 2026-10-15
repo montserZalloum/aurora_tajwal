@@ -1,0 +1,14 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "cycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+  "intendedSequence": 3,
+  "state": "attempted_readback_complete",
+  "actionError": null,
+  "observedRun": {
+    "id": "01M503SDMNTE23Y6J2G16P0CAF",
+    "sequence": 3,
+    "versionKind": "audit",
+    "status": "completed"
+  },
+  "readbackAt": "2026-10-15T15:48:37.548Z"
+}

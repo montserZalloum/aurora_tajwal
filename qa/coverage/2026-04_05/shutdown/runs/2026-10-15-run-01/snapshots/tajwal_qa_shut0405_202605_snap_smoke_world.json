@@ -1,0 +1,8 @@
+{
+  "snapshot": "tajwal_qa_shut0405_202605_snap_smoke_world",
+  "source_database": "tajwal_qa_shut0405_202605_snap_org",
+  "stage": "disposable-world-action-smoke",
+  "created_by": "clone-world-smoke-db.sh",
+  "status": "dropped",
+  "dropped_at_utc": "2026-10-15T12:53:29.723059+00:00"
+}

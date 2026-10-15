@@ -1,0 +1,1 @@
+{"id" : "01M4ZNDMYW75XNVV477JGH1XZP", "kind" : "free_date", "legalEntityId" : "00000000000000000000000000", "periodStart" : "2026-04-13", "periodEnd" : "2026-05-17", "endMode" : "planned_editable", "status" : "open", "payModelRuleId" : null, "advanceBatchId" : null, "declaredStandardDayHours" : 12, "workPackageIds" : []}

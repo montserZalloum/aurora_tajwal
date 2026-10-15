@@ -282,7 +282,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               إغلاق بقرار
             </Button>
           )}
-          <Button variant="primary" icon={<Save className="w-3.5 h-3.5" />} onClick={submitCycle}>
+          <Button data-testid="p9-save-cycle" variant="primary" icon={<Save className="w-3.5 h-3.5" />} onClick={submitCycle}>
             {cycle ? 'تحديث الدورة' : 'إنشاء الدورة'}
           </Button>
         </>
@@ -310,7 +310,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       >
         <div className="p-3 border-b border-slate-100">
           <Field label="اختيار دورة">
-            <Select value={cycle?.id ?? ''} onChange={(e) => selectCycle(e.target.value)} aria-label="اختيار دورة">
+            <Select data-testid="p9-cycle-select" value={cycle?.id ?? ''} onChange={(e) => selectCycle(e.target.value)} aria-label="اختيار دورة">
               <option value="">— دورة جديدة —</option>
               {cycles.map((candidate) => (
                 <option key={candidate.id} value={candidate.id}>
@@ -326,36 +326,37 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Card className="shrink-0" title="إعلان الدورة" icon={<Flag className="w-3.5 h-3.5" />} refId="FR-PAY-16" dense bodyClass="p-3">
         <div className="grid grid-cols-4 gap-3">
           <Field label="تاريخ البدء" required>
-            <Input type="date" numeric value={start} onChange={(e) => setStart(e.target.value)} />
+            <Input data-testid="p9-start" type="date" numeric value={start} onChange={(e) => setStart(e.target.value)} />
           </Field>
           <div>
             <label className="lbl">نمط الانتهاء</label>
             <Segmented
+              data-testid="p9-end-mode"
               value={endMode}
               onChange={setEndMode}
               options={[
-                { value: 'planned_editable', label: PAY_CYCLE_END_MODE_LABEL_AR.planned_editable },
-                { value: 'open_closed_by_decision', label: PAY_CYCLE_END_MODE_LABEL_AR.open_closed_by_decision },
+                { value: 'planned_editable', label: PAY_CYCLE_END_MODE_LABEL_AR.planned_editable, testId: 'p9-end-mode-planned' },
+                { value: 'open_closed_by_decision', label: PAY_CYCLE_END_MODE_LABEL_AR.open_closed_by_decision, testId: 'p9-end-mode-open' },
               ]}
             />
           </div>
           {endMode === 'planned_editable' ? (
             <Field label="تاريخ الانتهاء" required>
-              <Input type="date" numeric value={end} onChange={(e) => setEnd(e.target.value)} />
+              <Input data-testid="p9-end" type="date" numeric value={end} onChange={(e) => setEnd(e.target.value)} />
             </Field>
           ) : (
             <ReadOnly label="تاريخ الانتهاء" value={<Badge tone="amber">مفتوحة — بانتظار قرار الإغلاق</Badge>} />
           )}
           <Field label="ساعات اليوم المعيارية">
-            <Input type="number" numeric min={1} value={dayHours} onChange={(e) => setDayHours(e.target.value)} />
+            <Input data-testid="p9-day-hours" type="number" numeric min={1} value={dayHours} onChange={(e) => setDayHours(e.target.value)} />
           </Field>
         </div>
         <div className="grid grid-cols-2 gap-3 mt-3">
           <Field label="قاعدة نموذج الأجر" refId="PD-384">
-            <Input value={ruleId} onChange={(e) => setRuleId(e.target.value)} placeholder="معرّف قاعدة نموذج الأجر" />
+            <Input data-testid="p9-pay-model-rule" value={ruleId} onChange={(e) => setRuleId(e.target.value)} placeholder="معرّف قاعدة نموذج الأجر" />
           </Field>
           <Field label="دفعة السلف عند المباشرة" refId="FR-PAY-10">
-            <Input value={batchId} onChange={(e) => setBatchId(e.target.value)} placeholder="معرّف دفعة السلف" />
+            <Input data-testid="p9-advance-batch" value={batchId} onChange={(e) => setBatchId(e.target.value)} placeholder="معرّف دفعة السلف" />
           </Field>
         </div>
         {endMode === 'open_closed_by_decision' && (
@@ -480,14 +481,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       >
         <div className="grid grid-cols-2 gap-3">
           <Field label="الشخص" required>
-            <Select value={effectivePerson} onChange={(e) => { setPPerson(e.target.value); setPContract('') }}>
+            <Select data-testid="p9-participant-person" value={effectivePerson} onChange={(e) => { setPPerson(e.target.value); setPContract('') }}>
               {persons.map((p) => (
               <option key={p.id} value={p.id}>{p.name_ar} — {p.master_job_number}</option>
             ))}
           </Select>
         </Field>
           <Field label="عقد العمل" required hint="تُقرأ العقود السارية للشخص في تاريخ المباشرة.">
-            <Select value={selectedContractId} onChange={(e) => setPContract(e.target.value)}>
+            <Select data-testid="p9-participant-contract" value={selectedContractId} onChange={(e) => setPContract(e.target.value)}>
               <option value="">اختر عقد العمل</option>
               {contracts.map((contract) => (
                 <option key={contract.id} value={contract.id}>
@@ -517,11 +518,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             />
           </Field>
           <Field label="الأجر اليومي الشخصي" required>
-            <Input type="number" numeric min={0} step={0.0001} value={pRate} onChange={(e) => setPRate(e.target.value)} placeholder="20.0000" />
+            <Input data-testid="p9-participant-daily-rate" type="number" numeric min={0} step={0.0001} value={pRate} onChange={(e) => setPRate(e.target.value)} placeholder="20.0000" />
           </Field>
         </div>
         <Field label="مفتاح مستند المصدر (المباشرات)" refId="BR-18">
-          <Input value={pMemo} onChange={(e) => setPMemo(e.target.value)} placeholder="DOC-MOB-1" />
+          <Input data-testid="p9-participant-source-document" value={pMemo} onChange={(e) => setPMemo(e.target.value)} placeholder="DOC-MOB-1" />
         </Field>
         <p className="text-[11px] text-slate-500">التوجيه والأجر اليومي الشخصي ومذكرة المصدر تُرسَل مع المشارك؛ المبلغ يبقى نصاً عشرياً (INV-5).</p>
       </Modal>

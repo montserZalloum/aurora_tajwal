@@ -1,0 +1,209 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "actor": "QA-SHUT0405-PM / entity-scoped project manager",
+  "created": true,
+  "writeReadback": {
+    "id": "01M4ZPXSPHM4H1GQC1EPN4PBG3",
+    "legal_entity_id": "00000000000000000000000000",
+    "scope_kind": "client",
+    "scope_ref": "01M4ZNEWTVX4VN4239X9E5H4E3",
+    "name_ar": "SHUT0405 shutdown daily-sheet approval chain — 2026-04-13",
+    "valid_from": "2026-04-13",
+    "valid_to": null,
+    "created_by": "01M4ZNMZCXBJXY5GN0R812GPWC",
+    "created_at": "2026-10-15T11:59:55.088Z",
+    "scope_name_ar": "شركة العطارات للتشغيل والصيانة (OMCO)",
+    "client_id": "01M4ZNEWTVX4VN4239X9E5H4E3",
+    "client_name_ar": "شركة العطارات للتشغيل والصيانة (OMCO)",
+    "site_id": null,
+    "site_name_ar": null,
+    "governed_department_count": 1,
+    "stations": [
+      {
+        "id": "01M4ZPXSPKVFXXVN5CT640X5VS",
+        "legal_entity_id": "00000000000000000000000000",
+        "chain_id": "01M4ZPXSPHM4H1GQC1EPN4PBG3",
+        "sequence": 1,
+        "role_id": "96b0a9bd2cc44e923cb82f087e",
+        "is_external": false,
+        "allows_dual": false,
+        "rotating": false,
+        "turnaround_sla_hours": null,
+        "escalates_to_role_id": null,
+        "station_kind": "preparer",
+        "holds_subject": true,
+        "required": true,
+        "gates": [
+          "payroll",
+          "invoice"
+        ]
+      },
+      {
+        "id": "01M4ZPXSPMYFZ6SARFPJQ7B0W2",
+        "legal_entity_id": "00000000000000000000000000",
+        "chain_id": "01M4ZPXSPHM4H1GQC1EPN4PBG3",
+        "sequence": 2,
+        "role_id": "630bccfb943f7adf6e071de318",
+        "is_external": false,
+        "allows_dual": false,
+        "rotating": false,
+        "turnaround_sla_hours": 24,
+        "escalates_to_role_id": null,
+        "station_kind": "supervisor",
+        "holds_subject": true,
+        "required": true,
+        "gates": [
+          "payroll",
+          "invoice"
+        ]
+      },
+      {
+        "id": "01M4ZPXSPNC36HBKWSX3ZN966K",
+        "legal_entity_id": "00000000000000000000000000",
+        "chain_id": "01M4ZPXSPHM4H1GQC1EPN4PBG3",
+        "sequence": 3,
+        "role_id": "233c6eb6a6c4ed4e60c980ba30",
+        "is_external": false,
+        "allows_dual": false,
+        "rotating": false,
+        "turnaround_sla_hours": 24,
+        "escalates_to_role_id": null,
+        "station_kind": "hr",
+        "holds_subject": true,
+        "required": true,
+        "gates": [
+          "payroll",
+          "invoice"
+        ]
+      },
+      {
+        "id": "01M4ZPXSPPW992BB07KTJBR1AY",
+        "legal_entity_id": "00000000000000000000000000",
+        "chain_id": "01M4ZPXSPHM4H1GQC1EPN4PBG3",
+        "sequence": 4,
+        "role_id": "80af3617fe8dc98f10a5348526",
+        "is_external": true,
+        "allows_dual": false,
+        "rotating": false,
+        "turnaround_sla_hours": 24,
+        "escalates_to_role_id": null,
+        "station_kind": "client_rep",
+        "holds_subject": true,
+        "required": true,
+        "gates": [
+          "payroll",
+          "invoice"
+        ]
+      }
+    ],
+    "warnings": [],
+    "unstaffed_client_station_ids": []
+  },
+  "chain": {
+    "id": "01M4ZPXSPHM4H1GQC1EPN4PBG3",
+    "name": "SHUT0405 shutdown daily-sheet approval chain — 2026-04-13",
+    "scopeKind": "client",
+    "scopeRef": "01M4ZNEWTVX4VN4239X9E5H4E3",
+    "clientId": "01M4ZNEWTVX4VN4239X9E5H4E3",
+    "clientName": "شركة العطارات للتشغيل والصيانة (OMCO)",
+    "legalEntityId": "00000000000000000000000000",
+    "validFrom": "2026-04-13",
+    "validTo": null,
+    "createdByLogin": "QA-SHUT0405-PM",
+    "stations": [
+      {
+        "sequence": 1,
+        "roleName": "مشرف الموقع",
+        "roleCode": "site_supervisor",
+        "kind": "preparer",
+        "required": true,
+        "allowsDual": false,
+        "rotating": false,
+        "slaHours": null,
+        "holdsSubject": true,
+        "gates": [
+          "payroll",
+          "invoice"
+        ]
+      },
+      {
+        "sequence": 2,
+        "roleName": "رئيس القسم",
+        "roleCode": "department_head",
+        "kind": "supervisor",
+        "required": true,
+        "allowsDual": false,
+        "rotating": false,
+        "slaHours": 24,
+        "holdsSubject": true,
+        "gates": [
+          "payroll",
+          "invoice"
+        ]
+      },
+      {
+        "sequence": 3,
+        "roleName": "الموارد البشرية",
+        "roleCode": "hr",
+        "kind": "hr",
+        "required": true,
+        "allowsDual": false,
+        "rotating": false,
+        "slaHours": 24,
+        "holdsSubject": true,
+        "gates": [
+          "payroll",
+          "invoice"
+        ]
+      },
+      {
+        "sequence": 4,
+        "roleName": "ممثل العميل",
+        "roleCode": "external_client_rep",
+        "kind": "client_rep",
+        "required": true,
+        "allowsDual": false,
+        "rotating": false,
+        "slaHours": 24,
+        "holdsSubject": true,
+        "gates": [
+          "payroll",
+          "invoice"
+        ]
+      }
+    ]
+  },
+  "stationsExpected": [
+    {
+      "role": "مشرف الموقع",
+      "kind": "preparer",
+      "required": true,
+      "mode": "single",
+      "sla": null
+    },
+    {
+      "role": "رئيس القسم",
+      "kind": "supervisor",
+      "required": true,
+      "mode": "single",
+      "sla": 24
+    },
+    {
+      "role": "الموارد البشرية",
+      "kind": "hr",
+      "required": true,
+      "mode": "single",
+      "sla": 24
+    },
+    {
+      "role": "ممثل العميل",
+      "kind": "client_rep",
+      "required": true,
+      "mode": "single",
+      "sla": 24
+    }
+  ],
+  "dailySheetsBefore": 0,
+  "dailySheetsAfter": 0,
+  "readyFor": "Client daily sheets in delta 1b; configured before any sheet exists."
+}

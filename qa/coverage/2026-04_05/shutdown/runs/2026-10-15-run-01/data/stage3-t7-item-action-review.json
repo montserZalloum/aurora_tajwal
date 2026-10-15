@@ -1,0 +1,314 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "actor": "QA-SHUT0405-SUPERVISOR",
+  "readOnly": true,
+  "reviewedCount": 7,
+  "items": [
+    {
+      "id": "01M4ZY9P6CBSXHPGZ6T5GX29HK",
+      "expectedKind": "roster_mismatch",
+      "alias": "S446",
+      "date": "2026-04",
+      "returnedKind": "roster_mismatch",
+      "status": "open",
+      "admissibleResolutions": [
+        "acknowledged"
+      ],
+      "resolutionRefFields": {
+        "paired": "punch_pair_id",
+        "discarded": null,
+        "accepted_foreign": null,
+        "returned": null,
+        "assigned_contract": "employment_contract_id",
+        "mapped_identifier": "person_identifier_id",
+        "acknowledged": null,
+        "corrected": "attendance_adjustment_id",
+        "candidate_chosen": "candidate_key",
+        "authorisation_attached": "overtime_authorization_id",
+        "accepted_unauthorised": null,
+        "server_version_kept": null,
+        "offline_version_applied": null,
+        "override_applied": "payroll_override_id",
+        "adopt_device": "punch_pair_id",
+        "keep_approved": "punch_pair_id",
+        "edited": "punch_pair_id",
+        "condition_cleared": null
+      },
+      "resolutionControls": [
+        "حل"
+      ],
+      "evidence": {
+        "actual_seconds": 61200,
+        "roster_seconds": 259200,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -198000,
+        "deviation_vs_declared": null
+      }
+    },
+    {
+      "id": "01M4ZY9P6CJF6Q9F3K5F9PCG7M",
+      "expectedKind": "roster_mismatch",
+      "alias": "S041",
+      "date": "2026-04",
+      "returnedKind": "roster_mismatch",
+      "status": "open",
+      "admissibleResolutions": [
+        "acknowledged"
+      ],
+      "resolutionRefFields": {
+        "paired": "punch_pair_id",
+        "discarded": null,
+        "accepted_foreign": null,
+        "returned": null,
+        "assigned_contract": "employment_contract_id",
+        "mapped_identifier": "person_identifier_id",
+        "acknowledged": null,
+        "corrected": "attendance_adjustment_id",
+        "candidate_chosen": "candidate_key",
+        "authorisation_attached": "overtime_authorization_id",
+        "accepted_unauthorised": null,
+        "server_version_kept": null,
+        "offline_version_applied": null,
+        "override_applied": "payroll_override_id",
+        "adopt_device": "punch_pair_id",
+        "keep_approved": "punch_pair_id",
+        "edited": "punch_pair_id",
+        "condition_cleared": null
+      },
+      "resolutionControls": [
+        "حل"
+      ],
+      "evidence": {
+        "actual_seconds": 676800,
+        "roster_seconds": 777600,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -100800,
+        "deviation_vs_declared": null
+      }
+    },
+    {
+      "id": "01M4ZYHHFQBV342BT9KVEDMPB5",
+      "expectedKind": "over_20h_span",
+      "alias": "S237",
+      "date": "2026-05-02",
+      "returnedKind": "over_20h_span",
+      "status": "open",
+      "admissibleResolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "resolutionRefFields": {
+        "paired": "punch_pair_id",
+        "discarded": null,
+        "accepted_foreign": null,
+        "returned": null,
+        "assigned_contract": "employment_contract_id",
+        "mapped_identifier": "person_identifier_id",
+        "acknowledged": null,
+        "corrected": "attendance_adjustment_id",
+        "candidate_chosen": "candidate_key",
+        "authorisation_attached": "overtime_authorization_id",
+        "accepted_unauthorised": null,
+        "server_version_kept": null,
+        "offline_version_applied": null,
+        "override_applied": "payroll_override_id",
+        "adopt_device": "punch_pair_id",
+        "keep_approved": "punch_pair_id",
+        "edited": "punch_pair_id",
+        "condition_cleared": null
+      },
+      "resolutionControls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "evidence": {
+        "entry_date": "2026-05-02",
+        "duration_seconds": 86400
+      }
+    },
+    {
+      "id": "01M4ZYHHFQJJZK1911S7R5P4Y9",
+      "expectedKind": "over_20h_span",
+      "alias": "S325",
+      "date": "2026-05-10",
+      "returnedKind": "over_20h_span",
+      "status": "open",
+      "admissibleResolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "resolutionRefFields": {
+        "paired": "punch_pair_id",
+        "discarded": null,
+        "accepted_foreign": null,
+        "returned": null,
+        "assigned_contract": "employment_contract_id",
+        "mapped_identifier": "person_identifier_id",
+        "acknowledged": null,
+        "corrected": "attendance_adjustment_id",
+        "candidate_chosen": "candidate_key",
+        "authorisation_attached": "overtime_authorization_id",
+        "accepted_unauthorised": null,
+        "server_version_kept": null,
+        "offline_version_applied": null,
+        "override_applied": "payroll_override_id",
+        "adopt_device": "punch_pair_id",
+        "keep_approved": "punch_pair_id",
+        "edited": "punch_pair_id",
+        "condition_cleared": null
+      },
+      "resolutionControls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "evidence": {
+        "entry_date": "2026-05-10",
+        "duration_seconds": 106200
+      }
+    },
+    {
+      "id": "01M4ZY9P80AMYE95WXD7TXBZDQ",
+      "expectedKind": "roster_mismatch",
+      "alias": "S009",
+      "date": "2026-05",
+      "returnedKind": "roster_mismatch",
+      "status": "open",
+      "admissibleResolutions": [
+        "acknowledged"
+      ],
+      "resolutionRefFields": {
+        "paired": "punch_pair_id",
+        "discarded": null,
+        "accepted_foreign": null,
+        "returned": null,
+        "assigned_contract": "employment_contract_id",
+        "mapped_identifier": "person_identifier_id",
+        "acknowledged": null,
+        "corrected": "attendance_adjustment_id",
+        "candidate_chosen": "candidate_key",
+        "authorisation_attached": "overtime_authorization_id",
+        "accepted_unauthorised": null,
+        "server_version_kept": null,
+        "offline_version_applied": null,
+        "override_applied": "payroll_override_id",
+        "adopt_device": "punch_pair_id",
+        "keep_approved": "punch_pair_id",
+        "edited": "punch_pair_id",
+        "condition_cleared": null
+      },
+      "resolutionControls": [
+        "حل"
+      ],
+      "evidence": {
+        "actual_seconds": 576000,
+        "roster_seconds": 475200,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 100800,
+        "deviation_vs_declared": null
+      }
+    },
+    {
+      "id": "01M4ZY9P80FX62FGN3NBDPR0RQ",
+      "expectedKind": "roster_mismatch",
+      "alias": "S001",
+      "date": "2026-05",
+      "returnedKind": "roster_mismatch",
+      "status": "open",
+      "admissibleResolutions": [
+        "acknowledged"
+      ],
+      "resolutionRefFields": {
+        "paired": "punch_pair_id",
+        "discarded": null,
+        "accepted_foreign": null,
+        "returned": null,
+        "assigned_contract": "employment_contract_id",
+        "mapped_identifier": "person_identifier_id",
+        "acknowledged": null,
+        "corrected": "attendance_adjustment_id",
+        "candidate_chosen": "candidate_key",
+        "authorisation_attached": "overtime_authorization_id",
+        "accepted_unauthorised": null,
+        "server_version_kept": null,
+        "offline_version_applied": null,
+        "override_applied": "payroll_override_id",
+        "adopt_device": "punch_pair_id",
+        "keep_approved": "punch_pair_id",
+        "edited": "punch_pair_id",
+        "condition_cleared": null
+      },
+      "resolutionControls": [
+        "حل"
+      ],
+      "evidence": {
+        "actual_seconds": 104400,
+        "roster_seconds": 259200,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -154800,
+        "deviation_vs_declared": null
+      }
+    },
+    {
+      "id": "01M4ZYHQ13EQ8KJRDX1AJA1KE3",
+      "expectedKind": "over_24h_person_day",
+      "alias": "S325",
+      "date": "2026-05-10",
+      "returnedKind": "over_24h_person_day",
+      "status": "open",
+      "admissibleResolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "resolutionRefFields": {
+        "paired": "punch_pair_id",
+        "discarded": null,
+        "accepted_foreign": null,
+        "returned": null,
+        "assigned_contract": "employment_contract_id",
+        "mapped_identifier": "person_identifier_id",
+        "acknowledged": null,
+        "corrected": "attendance_adjustment_id",
+        "candidate_chosen": "candidate_key",
+        "authorisation_attached": "overtime_authorization_id",
+        "accepted_unauthorised": null,
+        "server_version_kept": null,
+        "offline_version_applied": null,
+        "override_applied": "payroll_override_id",
+        "adopt_device": "punch_pair_id",
+        "keep_approved": "punch_pair_id",
+        "edited": "punch_pair_id",
+        "condition_cleared": null
+      },
+      "resolutionControls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "evidence": {
+        "contributions": [
+          {
+            "in_at": "2026-05-10T04:00:00+00:00",
+            "out_at": "2026-05-11T09:30:00+00:00",
+            "site_id": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+            "intervals": [
+              {
+                "in_at": "2026-05-10T04:00:00+00:00",
+                "out_at": "2026-05-11T09:30:00+00:00"
+              }
+            ],
+            "actual_seconds": 106200,
+            "payable_seconds": 106200,
+            "attendance_record_id": "01M4ZYHNZMBPF3FBTCVQD2306A",
+            "employment_contract_id": "01M4ZTV0CP5EY1GBPW483PDA4N"
+          }
+        ],
+        "threshold_seconds": 86400,
+        "total_actual_seconds": 106200,
+        "total_payable_seconds": 106200
+      }
+    }
+  ]
+}

@@ -1,0 +1,556 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "actor": "QA-SHUT0405-HR / entity-scoped E-3 owner",
+  "correctionFromStart": false,
+  "dateSemantics": "E-3 successor is effective on the listed date; predecessor effective_to is the first date not covered, so it equals the listed date.",
+  "twins": [
+    {
+      "alias": "S014",
+      "baseContractId": "01M4ZTP5ARMX7SBMFBCRVYRNWV",
+      "effectiveChange": "2026-04-29",
+      "versions": [
+        {
+          "id": "01M4ZTP5ARMX7SBMFBCRVYRNWV",
+          "personId": "01M4ZTP0B84QHZZ1CWTD202T40",
+          "payRate": "20.0000",
+          "payRateKind": "daily",
+          "effectiveFrom": "2026-04-20",
+          "effectiveTo": "2026-04-29",
+          "status": "ended",
+          "supersedesContractId": null,
+          "isPrimary": true,
+          "workPackageId": null
+        },
+        {
+          "id": "01M4ZW1TTVB8W1VWVMJA1RV1BR",
+          "personId": "01M4ZTP0B84QHZZ1CWTD202T40",
+          "payRate": "40.0000",
+          "payRateKind": "daily",
+          "effectiveFrom": "2026-04-29",
+          "effectiveTo": "2026-05-18",
+          "status": "active",
+          "supersedesContractId": "01M4ZTP5ARMX7SBMFBCRVYRNWV",
+          "isPrimary": true,
+          "workPackageId": null
+        }
+      ],
+      "rosterAssignmentsAfterTransfer": [
+        {
+          "assignmentId": "01M4ZVQFPE5HAYPEM4DXY193Y0",
+          "contractId": "01M4ZTP5ARMX7SBMFBCRVYRNWV",
+          "validFrom": "2026-04-20",
+          "validTo": "2026-04-29",
+          "patternCode": "SHUT-12D-CYCLE"
+        },
+        {
+          "assignmentId": "PA180a699997383ab83b41465f",
+          "contractId": "01M4ZW1TTVB8W1VWVMJA1RV1BR",
+          "validFrom": "2026-04-29",
+          "validTo": "2026-05-12",
+          "patternCode": "SHUT-12D-CYCLE"
+        }
+      ],
+      "uiReadbackBeforeChange": {
+        "person": "90010",
+        "asOf": "2026-04-28",
+        "contracts": [
+          {
+            "exempt": "—",
+            "primary": "",
+            "id": "01M4ZTP5ARMX7SBMFBCRVYRNWV",
+            "att": "يوميات",
+            "grade": "بدون درجة",
+            "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+            "rate": "20.0000أجر لكل يوم",
+            "bill": "•••",
+            "range": "20/04/2026إلى 29/04/2026",
+            "ot": "مفعّل",
+            "tags": "—",
+            "allowances": "—",
+            "actions": ""
+          }
+        ]
+      },
+      "uiReadbackOnChangeDate": {
+        "person": "90010",
+        "asOf": "2026-04-29",
+        "contracts": [
+          {
+            "exempt": "—",
+            "primary": "",
+            "id": "01M4ZW1TTVB8W1VWVMJA1RV1BR",
+            "att": "يوميات",
+            "grade": "بدون درجة",
+            "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+            "rate": "40.0000أجر لكل يوم",
+            "bill": "•••",
+            "range": "29/04/2026إلى 18/05/2026",
+            "ot": "مفعّل",
+            "tags": "—",
+            "allowances": "—",
+            "actions": ""
+          }
+        ]
+      }
+    },
+    {
+      "alias": "S027",
+      "baseContractId": "01M4ZTPW3NBB4DVFD02MXFRM64",
+      "effectiveChange": "2026-04-28",
+      "versions": [
+        {
+          "id": "01M4ZTPW3NBB4DVFD02MXFRM64",
+          "personId": "01M4ZTPPWEM9J5PEQH4EQDME7S",
+          "payRate": "40.0000",
+          "payRateKind": "daily",
+          "effectiveFrom": "2026-04-26",
+          "effectiveTo": "2026-04-28",
+          "status": "ended",
+          "supersedesContractId": null,
+          "isPrimary": true,
+          "workPackageId": null
+        },
+        {
+          "id": "01M4ZW381PFNEBRYVTE6X3PWJ8",
+          "personId": "01M4ZTPPWEM9J5PEQH4EQDME7S",
+          "payRate": "20.0000",
+          "payRateKind": "daily",
+          "effectiveFrom": "2026-04-28",
+          "effectiveTo": "2026-05-18",
+          "status": "active",
+          "supersedesContractId": "01M4ZTPW3NBB4DVFD02MXFRM64",
+          "isPrimary": true,
+          "workPackageId": null
+        }
+      ],
+      "rosterAssignmentsAfterTransfer": [
+        {
+          "assignmentId": "01M4ZVQP0F8HFHZQ97GK5SJZRW",
+          "contractId": "01M4ZTPW3NBB4DVFD02MXFRM64",
+          "validFrom": "2026-04-26",
+          "validTo": "2026-04-28",
+          "patternCode": "SHUT-12D-CYCLE"
+        },
+        {
+          "assignmentId": "PAd76b2997b0988e64de2b15e1",
+          "contractId": "01M4ZW381PFNEBRYVTE6X3PWJ8",
+          "validFrom": "2026-04-28",
+          "validTo": "2026-04-29",
+          "patternCode": "SHUT-12D-CYCLE"
+        }
+      ],
+      "uiReadbackBeforeChange": {
+        "person": "90014",
+        "asOf": "2026-04-27",
+        "contracts": [
+          {
+            "exempt": "—",
+            "primary": "",
+            "id": "01M4ZTPW3NBB4DVFD02MXFRM64",
+            "att": "يوميات",
+            "grade": "بدون درجة",
+            "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+            "rate": "40.0000أجر لكل يوم",
+            "bill": "•••",
+            "range": "26/04/2026إلى 28/04/2026",
+            "ot": "مفعّل",
+            "tags": "—",
+            "allowances": "—",
+            "actions": ""
+          }
+        ]
+      },
+      "uiReadbackOnChangeDate": {
+        "person": "90014",
+        "asOf": "2026-04-28",
+        "contracts": [
+          {
+            "exempt": "—",
+            "primary": "",
+            "id": "01M4ZW381PFNEBRYVTE6X3PWJ8",
+            "att": "يوميات",
+            "grade": "بدون درجة",
+            "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+            "rate": "20.0000أجر لكل يوم",
+            "bill": "•••",
+            "range": "28/04/2026إلى 18/05/2026",
+            "ot": "مفعّل",
+            "tags": "—",
+            "allowances": "—",
+            "actions": ""
+          }
+        ]
+      }
+    },
+    {
+      "alias": "S085",
+      "baseContractId": "01M4ZTRV1VJCVYPN62914HAWXK",
+      "effectiveChange": "2026-04-24",
+      "versions": [
+        {
+          "id": "01M4ZTRV1VJCVYPN62914HAWXK",
+          "personId": "01M4ZTRP0NG2XYPHKKY2CQ9R01",
+          "payRate": "20.0000",
+          "payRateKind": "daily",
+          "effectiveFrom": "2026-04-20",
+          "effectiveTo": "2026-04-24",
+          "status": "ended",
+          "supersedesContractId": null,
+          "isPrimary": true,
+          "workPackageId": null
+        },
+        {
+          "id": "01M4ZW3A2C553GBP6S07PSNFAK",
+          "personId": "01M4ZTRP0NG2XYPHKKY2CQ9R01",
+          "payRate": "40.0000",
+          "payRateKind": "daily",
+          "effectiveFrom": "2026-04-24",
+          "effectiveTo": "2026-05-18",
+          "status": "active",
+          "supersedesContractId": "01M4ZTRV1VJCVYPN62914HAWXK",
+          "isPrimary": true,
+          "workPackageId": null
+        }
+      ],
+      "rosterAssignmentsAfterTransfer": [
+        {
+          "assignmentId": "01M4ZVRCFS1ARWTX7FTT84YD9V",
+          "contractId": "01M4ZTRV1VJCVYPN62914HAWXK",
+          "validFrom": "2026-04-20",
+          "validTo": "2026-04-24",
+          "patternCode": "SHUT-12D-CYCLE"
+        },
+        {
+          "assignmentId": "PA9e83d77e871ad77d303d7886",
+          "contractId": "01M4ZW3A2C553GBP6S07PSNFAK",
+          "validFrom": "2026-04-24",
+          "validTo": "2026-05-11",
+          "patternCode": "SHUT-12D-CYCLE"
+        },
+        {
+          "assignmentId": "01M4ZVRE38WC50QCJ7PG5PH7AB",
+          "contractId": "01M4ZW3A2C553GBP6S07PSNFAK",
+          "validFrom": "2026-05-11",
+          "validTo": "2026-05-12",
+          "patternCode": "SHUT-12D-CYCLE"
+        }
+      ],
+      "uiReadbackBeforeChange": {
+        "person": "90025",
+        "asOf": "2026-04-23",
+        "contracts": [
+          {
+            "exempt": "—",
+            "primary": "",
+            "id": "01M4ZTRV1VJCVYPN62914HAWXK",
+            "att": "يوميات",
+            "grade": "بدون درجة",
+            "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+            "rate": "20.0000أجر لكل يوم",
+            "bill": "•••",
+            "range": "20/04/2026إلى 24/04/2026",
+            "ot": "مفعّل",
+            "tags": "—",
+            "allowances": "—",
+            "actions": ""
+          }
+        ]
+      },
+      "uiReadbackOnChangeDate": {
+        "person": "90025",
+        "asOf": "2026-04-24",
+        "contracts": [
+          {
+            "exempt": "—",
+            "primary": "",
+            "id": "01M4ZW3A2C553GBP6S07PSNFAK",
+            "att": "يوميات",
+            "grade": "بدون درجة",
+            "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+            "rate": "40.0000أجر لكل يوم",
+            "bill": "•••",
+            "range": "24/04/2026إلى 18/05/2026",
+            "ot": "مفعّل",
+            "tags": "—",
+            "allowances": "—",
+            "actions": ""
+          }
+        ]
+      }
+    },
+    {
+      "alias": "S164",
+      "baseContractId": "01M4ZTSC6109CX9AYD9PAJAWXK",
+      "effectiveChange": "2026-04-28",
+      "versions": [
+        {
+          "id": "01M4ZTSC6109CX9AYD9PAJAWXK",
+          "personId": "01M4ZTS6Z9NZBNE4BXH4Y0H4RD",
+          "payRate": "17.0000",
+          "payRateKind": "daily",
+          "effectiveFrom": "2026-04-24",
+          "effectiveTo": "2026-04-28",
+          "status": "ended",
+          "supersedesContractId": null,
+          "isPrimary": true,
+          "workPackageId": null
+        },
+        {
+          "id": "01M4ZW3C0B8PF6VRXS1VJBGGKC",
+          "personId": "01M4ZTS6Z9NZBNE4BXH4Y0H4RD",
+          "payRate": "35.0000",
+          "payRateKind": "daily",
+          "effectiveFrom": "2026-04-28",
+          "effectiveTo": "2026-05-18",
+          "status": "active",
+          "supersedesContractId": "01M4ZTSC6109CX9AYD9PAJAWXK",
+          "isPrimary": true,
+          "workPackageId": null
+        }
+      ],
+      "rosterAssignmentsAfterTransfer": [
+        {
+          "assignmentId": "01M4ZVRMH0RB8WSEF4JAKG8NAY",
+          "contractId": "01M4ZTSC6109CX9AYD9PAJAWXK",
+          "validFrom": "2026-04-24",
+          "validTo": "2026-04-28",
+          "patternCode": "SHUT-12D-CYCLE"
+        },
+        {
+          "assignmentId": "PA73386ca7e9f22c71fa7f9899",
+          "contractId": "01M4ZW3C0B8PF6VRXS1VJBGGKC",
+          "validFrom": "2026-04-28",
+          "validTo": "2026-05-13",
+          "patternCode": "SHUT-12D-CYCLE"
+        },
+        {
+          "assignmentId": "01M4ZVRP44ZD1K7JVBDV7NMKGJ",
+          "contractId": "01M4ZW3C0B8PF6VRXS1VJBGGKC",
+          "validFrom": "2026-05-13",
+          "validTo": "2026-05-18",
+          "patternCode": "SHUT-12D-CYCLE"
+        }
+      ],
+      "uiReadbackBeforeChange": {
+        "person": "90028",
+        "asOf": "2026-04-27",
+        "contracts": [
+          {
+            "exempt": "—",
+            "primary": "",
+            "id": "01M4ZTSC6109CX9AYD9PAJAWXK",
+            "att": "يوميات",
+            "grade": "بدون درجة",
+            "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+            "rate": "17.0000أجر لكل يوم",
+            "bill": "•••",
+            "range": "24/04/2026إلى 28/04/2026",
+            "ot": "مفعّل",
+            "tags": "—",
+            "allowances": "—",
+            "actions": ""
+          }
+        ]
+      },
+      "uiReadbackOnChangeDate": {
+        "person": "90028",
+        "asOf": "2026-04-28",
+        "contracts": [
+          {
+            "exempt": "—",
+            "primary": "",
+            "id": "01M4ZW3C0B8PF6VRXS1VJBGGKC",
+            "att": "يوميات",
+            "grade": "بدون درجة",
+            "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+            "rate": "35.0000أجر لكل يوم",
+            "bill": "•••",
+            "range": "28/04/2026إلى 18/05/2026",
+            "ot": "مفعّل",
+            "tags": "—",
+            "allowances": "—",
+            "actions": ""
+          }
+        ]
+      }
+    },
+    {
+      "alias": "S260",
+      "baseContractId": "01M4ZTT3ENGQ5G6FFNDEWD1F4K",
+      "effectiveChange": "2026-04-30",
+      "versions": [
+        {
+          "id": "01M4ZTT3ENGQ5G6FFNDEWD1F4K",
+          "personId": "01M4ZTSY89ZXSG9T3NFVGGND48",
+          "payRate": "20.0000",
+          "payRateKind": "daily",
+          "effectiveFrom": "2026-04-26",
+          "effectiveTo": "2026-04-30",
+          "status": "ended",
+          "supersedesContractId": null,
+          "isPrimary": true,
+          "workPackageId": null
+        },
+        {
+          "id": "01M4ZW3E0FD7GAX7EKRWH1E4TX",
+          "personId": "01M4ZTSY89ZXSG9T3NFVGGND48",
+          "payRate": "17.0000",
+          "payRateKind": "daily",
+          "effectiveFrom": "2026-04-30",
+          "effectiveTo": "2026-05-18",
+          "status": "active",
+          "supersedesContractId": "01M4ZTT3ENGQ5G6FFNDEWD1F4K",
+          "isPrimary": true,
+          "workPackageId": null
+        }
+      ],
+      "rosterAssignmentsAfterTransfer": [
+        {
+          "assignmentId": "01M4ZVRY4V5Z9GRVQ356WKZA0D",
+          "contractId": "01M4ZTT3ENGQ5G6FFNDEWD1F4K",
+          "validFrom": "2026-04-26",
+          "validTo": "2026-04-30",
+          "patternCode": "SHUT-12D-CYCLE"
+        },
+        {
+          "assignmentId": "PAe5c429e7406eade5b90aa167",
+          "contractId": "01M4ZW3E0FD7GAX7EKRWH1E4TX",
+          "validFrom": "2026-04-30",
+          "validTo": "2026-05-09",
+          "patternCode": "SHUT-12D-CYCLE"
+        }
+      ],
+      "uiReadbackBeforeChange": {
+        "person": "90032",
+        "asOf": "2026-04-29",
+        "contracts": [
+          {
+            "exempt": "—",
+            "primary": "",
+            "id": "01M4ZTT3ENGQ5G6FFNDEWD1F4K",
+            "att": "يوميات",
+            "grade": "بدون درجة",
+            "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+            "rate": "20.0000أجر لكل يوم",
+            "bill": "•••",
+            "range": "26/04/2026إلى 30/04/2026",
+            "ot": "مفعّل",
+            "tags": "—",
+            "allowances": "—",
+            "actions": ""
+          }
+        ]
+      },
+      "uiReadbackOnChangeDate": {
+        "person": "90032",
+        "asOf": "2026-04-30",
+        "contracts": [
+          {
+            "exempt": "—",
+            "primary": "",
+            "id": "01M4ZW3E0FD7GAX7EKRWH1E4TX",
+            "att": "يوميات",
+            "grade": "بدون درجة",
+            "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+            "rate": "17.0000أجر لكل يوم",
+            "bill": "•••",
+            "range": "30/04/2026إلى 18/05/2026",
+            "ot": "مفعّل",
+            "tags": "—",
+            "allowances": "—",
+            "actions": ""
+          }
+        ]
+      }
+    },
+    {
+      "alias": "S263",
+      "baseContractId": "01M4ZTT9967M2KCX0WTXXMC02T",
+      "effectiveChange": "2026-04-29",
+      "versions": [
+        {
+          "id": "01M4ZTT9967M2KCX0WTXXMC02T",
+          "personId": "01M4ZTT42CKMYZS3NXSY2ENNRY",
+          "payRate": "17.0000",
+          "payRateKind": "daily",
+          "effectiveFrom": "2026-04-25",
+          "effectiveTo": "2026-04-29",
+          "status": "ended",
+          "supersedesContractId": null,
+          "isPrimary": true,
+          "workPackageId": null
+        },
+        {
+          "id": "01M4ZW3G12CY9X8CE076EZDVH0",
+          "personId": "01M4ZTT42CKMYZS3NXSY2ENNRY",
+          "payRate": "17.0000",
+          "payRateKind": "daily",
+          "effectiveFrom": "2026-04-29",
+          "effectiveTo": "2026-05-18",
+          "status": "active",
+          "supersedesContractId": "01M4ZTT9967M2KCX0WTXXMC02T",
+          "isPrimary": true,
+          "workPackageId": null
+        }
+      ],
+      "rosterAssignmentsAfterTransfer": [
+        {
+          "assignmentId": "01M4ZVRZRCNGEVHPVX042YPGJ5",
+          "contractId": "01M4ZTT9967M2KCX0WTXXMC02T",
+          "validFrom": "2026-04-26",
+          "validTo": "2026-04-29",
+          "patternCode": "SHUT-12D-CYCLE"
+        },
+        {
+          "assignmentId": "01M4ZVS1AXP1KWYVCGS9FJQE3Z",
+          "contractId": "01M4ZW3G12CY9X8CE076EZDVH0",
+          "validFrom": "2026-04-29",
+          "validTo": "2026-05-11",
+          "patternCode": "SHUT-12D-CYCLE"
+        }
+      ],
+      "uiReadbackBeforeChange": {
+        "person": "90033",
+        "asOf": "2026-04-28",
+        "contracts": [
+          {
+            "exempt": "—",
+            "primary": "",
+            "id": "01M4ZTT9967M2KCX0WTXXMC02T",
+            "att": "يوميات",
+            "grade": "بدون درجة",
+            "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+            "rate": "17.0000أجر لكل يوم",
+            "bill": "•••",
+            "range": "25/04/2026إلى 29/04/2026",
+            "ot": "مفعّل",
+            "tags": "—",
+            "allowances": "—",
+            "actions": ""
+          }
+        ]
+      },
+      "uiReadbackOnChangeDate": {
+        "person": "90033",
+        "asOf": "2026-04-29",
+        "contracts": [
+          {
+            "exempt": "—",
+            "primary": "",
+            "id": "01M4ZW3G12CY9X8CE076EZDVH0",
+            "att": "يوميات",
+            "grade": "بدون درجة",
+            "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+            "rate": "17.0000أجر لكل يوم",
+            "bill": "•••",
+            "range": "29/04/2026إلى 18/05/2026",
+            "ot": "مفعّل",
+            "tags": "—",
+            "allowances": "—",
+            "actions": ""
+          }
+        ]
+      }
+    }
+  ]
+}

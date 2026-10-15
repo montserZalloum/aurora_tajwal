@@ -1,0 +1,22 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "cycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+  "priorRunId": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+  "intendedSequence": 2,
+  "callsAllowed": 1,
+  "state": "attempted_readback_complete",
+  "writtenAt": "2026-10-15T14:45:25.636Z",
+  "observedRuns": [
+    {
+      "id": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "sequence": 1,
+      "status": "completed"
+    },
+    {
+      "id": "01M500CXC3AYJQH6HN4SY0MCH5",
+      "sequence": 2,
+      "status": "completed"
+    }
+  ],
+  "readbackAt": "2026-10-15T14:57:31.375Z"
+}

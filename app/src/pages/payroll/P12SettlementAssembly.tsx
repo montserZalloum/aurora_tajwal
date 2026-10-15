@@ -253,7 +253,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <MonthPicker data-testid={TESTIDS.p12.month} value={period} onChange={setPeriod} />
           </Control>
           <Control label="الدورة">
-            <ControlSelect value={cycleId} onChange={(e) => setCycleId(e.target.value)} aria-label="الدورة">
+            <ControlSelect data-testid={TESTIDS.p12.cycle} value={cycleId} onChange={(e) => setCycleId(e.target.value)} aria-label="الدورة">
               <option value="">— حسب الفترة —</option>
               {cycles.map((cycle) => (
                 <option key={cycle.id} value={cycle.id}>

@@ -1,0 +1,99 @@
+{
+  "result": "PASS",
+  "database": "tajwal_qa_shut0405_202605_snap_smoke_world",
+  "actions": [
+    "p9.addParticipant",
+    "p6.openRequestWindow",
+    "p6.requestAdvance",
+    "p6.reviewAdvance",
+    "p6.approveAdvance",
+    "p6.voucherAdvance",
+    "p6.disburseAdvance",
+    "p6.readInstallments"
+  ],
+  "actorRoles": {
+    "onboarding": "QA-SHUT0405-SUPERVISOR → QA-SHUT0405-HR",
+    "jobTitleContractAndParticipant": "QA-SHUT0405-HR / entity-scoped owning role",
+    "advanceRequest": "QA-SHUT0405-HR",
+    "advanceReview": "QA-SHUT0405-PAYROLL",
+    "advanceApproval": "QA-SHUT0405-PM",
+    "voucherAndDisbursement": "QA-SHUT0405-PAYROLL"
+  },
+  "titleStatus": 201,
+  "personResult": {
+    "status": 201,
+    "personId": "01M4ZSXZXC55Z0525GYZZ92N3V",
+    "masterJobNumber": "90000"
+  },
+  "sourceKeyRefusal": {
+    "classification": "product",
+    "status": 422,
+    "message": "The POST request returned HTTP 422.",
+    "payload": {
+      "code": "ValidationFailed",
+      "message_ar": "مستند المصدر المحدد غير موجود",
+      "message_en": "rate_source_document_key المباشرات row 2 names no stored_object",
+      "details": {
+        "rate_source_document_key": "المباشرات row 2"
+      },
+      "trace_id": "01M4ZSY62PKJMG0Y5JT21NGVJX"
+    }
+  },
+  "participantResult": {
+    "status": 201,
+    "json": {
+      "rows": [
+        {
+          "pay_cycle_id": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+          "employment_contract_id": "01M4ZSY536KAMR5NNA0QB14NVY",
+          "legal_entity_id": "00000000000000000000000000",
+          "person_id": "01M4ZSXZXC55Z0525GYZZ92N3V",
+          "work_package_id": null,
+          "routing": "direct",
+          "joined_at": "2026-10-15T12:52:34.567Z",
+          "left_at": null,
+          "personal_daily_rate": "17.0000",
+          "rate_source_document_key": null,
+          "person_name_ar": "موظف اختبار SMOKE-S001",
+          "master_job_number": "90000",
+          "job_title_ar": "SHUT-UI action smoke",
+          "site_name_ar": "العطارات — شت داون 2026",
+          "department_name_ar": "Shutdown",
+          "start_date": "2026-04-27",
+          "rate_source_document_filename": null
+        }
+      ],
+      "total_row_count": 1
+    },
+    "url": "http://localhost:4823/api/pay-cycles/01M4ZPK1FYCNXTTF8GR5YWX4G0/participants",
+    "method": "POST"
+  },
+  "participantContractLookup": {
+    "contractAsOf": "2026-04-27",
+    "restoredCycleStart": "2026-04-13"
+  },
+  "advanceResult": {
+    "request": {
+      "id": "01M4ZSY8S10NSB0R53YFQ77A87",
+      "status": "requested",
+      "amount": "10.0000"
+    },
+    "reviewStatus": "under_review",
+    "approvalStatus": "approved",
+    "voucher": {
+      "voucherNo": "QA-SHUT0405-SMOKE-ADV",
+      "label": "synthetic QA marker; no external voucher asserted"
+    },
+    "voucherStatus": "approved",
+    "disbursementStatus": "disbursed",
+    "installments": {
+      "advanceId": "01M4ZSY8S10NSB0R53YFQ77A87",
+      "rows": [
+        {
+          "key": "1",
+          "text": "12026-0510.0000غير مُرحّل"
+        }
+      ]
+    }
+  }
+}

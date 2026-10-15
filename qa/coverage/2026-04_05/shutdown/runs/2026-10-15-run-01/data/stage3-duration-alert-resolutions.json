@@ -1,0 +1,479 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "actor": "QA-SHUT0405-SUPERVISOR",
+  "resolutions": [
+    {
+      "id": "01M4ZYHPXJMF71ZZ8WBED65AJH",
+      "kind": "over_16h_person_day",
+      "alias": "S009",
+      "date": "2026-04-29",
+      "hours": 18,
+      "classification": "input: long-span input matches REF; acknowledge the expected alert without changing punches",
+      "resolution": "acknowledged",
+      "httpStatus": 201,
+      "response": {
+        "item": {
+          "id": "01M4ZYHPXJMF71ZZ8WBED65AJH",
+          "legal_entity_id": "00000000000000000000000000",
+          "kind": "over_16h_person_day",
+          "severity": "normal",
+          "subject_ref": {
+            "person_id": "01M4ZTN95FKGCR2QSEYRSJD9AS",
+            "entry_date": "2026-04-29"
+          },
+          "subject": "موظف اختبار S009 · 90006 · 29/04/2026",
+          "subject_key": "d17663cb6935414db344f5bffce8e43d",
+          "evidence": {
+            "contributions": [
+              {
+                "in_at": "2026-04-29T04:00:00+00:00",
+                "out_at": "2026-04-29T22:00:00+00:00",
+                "site_id": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+                "intervals": [
+                  {
+                    "in_at": "2026-04-29T04:00:00+00:00",
+                    "out_at": "2026-04-29T22:00:00+00:00"
+                  }
+                ],
+                "actual_seconds": 64800,
+                "payable_seconds": 64800,
+                "attendance_record_id": "01M4ZYHN3E411SWCH063RDA2PC",
+                "employment_contract_id": "01M4ZTNEC5YK6TFJR0TWEWEZWF"
+              }
+            ],
+            "threshold_seconds": 57600,
+            "total_actual_seconds": 64800,
+            "total_payable_seconds": 64800
+          },
+          "candidates": null,
+          "site_id": null,
+          "site_name_ar": null,
+          "department_id": null,
+          "department_name_ar": null,
+          "person_id": "01M4ZTN95FKGCR2QSEYRSJD9AS",
+          "person_name_ar": "موظف اختبار S009",
+          "job_no": "90006",
+          "entry_date_label": "29/04/2026",
+          "import_batch_id": null,
+          "detected_at": "2026-10-15T14:13:07.629Z",
+          "aged_since": "2026-10-15T14:13:07.629Z",
+          "due_at": "2026-10-17T14:13:07.629Z",
+          "age": {
+            "seconds": 5111
+          },
+          "overdue": false,
+          "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+          "escalates_to_role_name_ar": "رئيس القسم",
+          "escalated_at": null,
+          "blocks_close": false,
+          "queue_sla_rule_id": "01M4ZPFW37KQ7DYM53JPT5NSF6",
+          "status": "resolved",
+          "assigned_to": null,
+          "assigned_to_name_ar": null,
+          "assigned_at": null,
+          "deferred_until": null,
+          "defer_reason_code_id": null,
+          "resolution_kind": "acknowledged",
+          "resolution_ref": null,
+          "resolution_note": null,
+          "resolved_by": "05a25370045e2dd99db54fc12c",
+          "resolved_by_name_ar": null,
+          "resolved_at": "2026-10-15T15:38:19.005Z",
+          "reason_code_id": null,
+          "created_at": "2026-10-15T14:13:07.629Z",
+          "updated_at": "2026-10-15T15:38:19.005Z",
+          "period_closed": false
+        },
+        "audit_event_id": "01M503DPG4R7A52P78G652CDA1"
+      }
+    },
+    {
+      "id": "01M4ZYHPYSB54775MR23JRX8VQ",
+      "kind": "over_16h_person_day",
+      "alias": "S009",
+      "date": "2026-05-10",
+      "hours": 20,
+      "classification": "input: long-span input matches REF; acknowledge the expected alert without changing punches",
+      "resolution": "acknowledged",
+      "httpStatus": 201,
+      "response": {
+        "item": {
+          "id": "01M4ZYHPYSB54775MR23JRX8VQ",
+          "legal_entity_id": "00000000000000000000000000",
+          "kind": "over_16h_person_day",
+          "severity": "normal",
+          "subject_ref": {
+            "person_id": "01M4ZTN95FKGCR2QSEYRSJD9AS",
+            "entry_date": "2026-05-10"
+          },
+          "subject": "موظف اختبار S009 · 90006 · 10/05/2026",
+          "subject_key": "5e719b9d62ceabdefe5cca8263d19034",
+          "evidence": {
+            "contributions": [
+              {
+                "in_at": "2026-05-10T04:00:00+00:00",
+                "out_at": "2026-05-11T00:00:00+00:00",
+                "site_id": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+                "intervals": [
+                  {
+                    "in_at": "2026-05-10T04:00:00+00:00",
+                    "out_at": "2026-05-11T00:00:00+00:00"
+                  }
+                ],
+                "actual_seconds": 72000,
+                "payable_seconds": 72000,
+                "attendance_record_id": "01M4ZYHNERSW2GMV0C45FKFZ5Q",
+                "employment_contract_id": "01M4ZTNEC5YK6TFJR0TWEWEZWF"
+              }
+            ],
+            "threshold_seconds": 57600,
+            "total_actual_seconds": 72000,
+            "total_payable_seconds": 72000
+          },
+          "candidates": null,
+          "site_id": null,
+          "site_name_ar": null,
+          "department_id": null,
+          "department_name_ar": null,
+          "person_id": "01M4ZTN95FKGCR2QSEYRSJD9AS",
+          "person_name_ar": "موظف اختبار S009",
+          "job_no": "90006",
+          "entry_date_label": "10/05/2026",
+          "import_batch_id": null,
+          "detected_at": "2026-10-15T14:13:07.669Z",
+          "aged_since": "2026-10-15T14:13:07.669Z",
+          "due_at": "2026-10-17T14:13:07.669Z",
+          "age": {
+            "seconds": 5111
+          },
+          "overdue": false,
+          "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+          "escalates_to_role_name_ar": "رئيس القسم",
+          "escalated_at": null,
+          "blocks_close": false,
+          "queue_sla_rule_id": "01M4ZPFW37KQ7DYM53JPT5NSF6",
+          "status": "resolved",
+          "assigned_to": null,
+          "assigned_to_name_ar": null,
+          "assigned_at": null,
+          "deferred_until": null,
+          "defer_reason_code_id": null,
+          "resolution_kind": "acknowledged",
+          "resolution_ref": null,
+          "resolution_note": null,
+          "resolved_by": "05a25370045e2dd99db54fc12c",
+          "resolved_by_name_ar": null,
+          "resolved_at": "2026-10-15T15:38:19.635Z",
+          "reason_code_id": null,
+          "created_at": "2026-10-15T14:13:07.669Z",
+          "updated_at": "2026-10-15T15:38:19.635Z",
+          "period_closed": false
+        },
+        "audit_event_id": "01M503DQ3S68VNJJH79PH8C3QF"
+      }
+    },
+    {
+      "id": "01M4ZYHQ0Z2H0NQY833DCDFQ0A",
+      "kind": "over_16h_person_day",
+      "alias": "S325",
+      "date": "2026-05-10",
+      "hours": 29.5,
+      "classification": "uncertain-synthetic: K-105 long-span input matches REF; acknowledge the synthetic threshold item without changing punches",
+      "resolution": "acknowledged",
+      "httpStatus": 201,
+      "response": {
+        "item": {
+          "id": "01M4ZYHQ0Z2H0NQY833DCDFQ0A",
+          "legal_entity_id": "00000000000000000000000000",
+          "kind": "over_16h_person_day",
+          "severity": "normal",
+          "subject_ref": {
+            "person_id": "01M4ZTTV6FK4X3ANEMFH68WECG",
+            "entry_date": "2026-05-10"
+          },
+          "subject": "موظف اختبار S325 · 90037 · 10/05/2026",
+          "subject_key": "d1d454055ff1bfc573d9fbb5ff61454b",
+          "evidence": {
+            "contributions": [
+              {
+                "in_at": "2026-05-10T04:00:00+00:00",
+                "out_at": "2026-05-11T09:30:00+00:00",
+                "site_id": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+                "intervals": [
+                  {
+                    "in_at": "2026-05-10T04:00:00+00:00",
+                    "out_at": "2026-05-11T09:30:00+00:00"
+                  }
+                ],
+                "actual_seconds": 106200,
+                "payable_seconds": 106200,
+                "attendance_record_id": "01M4ZYHNZMBPF3FBTCVQD2306A",
+                "employment_contract_id": "01M4ZTV0CP5EY1GBPW483PDA4N"
+              }
+            ],
+            "threshold_seconds": 57600,
+            "total_actual_seconds": 106200,
+            "total_payable_seconds": 106200
+          },
+          "candidates": null,
+          "site_id": null,
+          "site_name_ar": null,
+          "department_id": null,
+          "department_name_ar": null,
+          "person_id": "01M4ZTTV6FK4X3ANEMFH68WECG",
+          "person_name_ar": "موظف اختبار S325",
+          "job_no": "90037",
+          "entry_date_label": "10/05/2026",
+          "import_batch_id": null,
+          "detected_at": "2026-10-15T14:13:07.740Z",
+          "aged_since": "2026-10-15T14:13:07.740Z",
+          "due_at": "2026-10-17T14:13:07.740Z",
+          "age": {
+            "seconds": 5112
+          },
+          "overdue": false,
+          "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+          "escalates_to_role_name_ar": "رئيس القسم",
+          "escalated_at": null,
+          "blocks_close": false,
+          "queue_sla_rule_id": "01M4ZPFW37KQ7DYM53JPT5NSF6",
+          "status": "resolved",
+          "assigned_to": null,
+          "assigned_to_name_ar": null,
+          "assigned_at": null,
+          "deferred_until": null,
+          "defer_reason_code_id": null,
+          "resolution_kind": "acknowledged",
+          "resolution_ref": null,
+          "resolution_note": null,
+          "resolved_by": "05a25370045e2dd99db54fc12c",
+          "resolved_by_name_ar": null,
+          "resolved_at": "2026-10-15T15:38:20.251Z",
+          "reason_code_id": null,
+          "created_at": "2026-10-15T14:13:07.740Z",
+          "updated_at": "2026-10-15T15:38:20.251Z",
+          "period_closed": false
+        },
+        "audit_event_id": "01M503DQQ2NXS6XZDFAPPZW09R"
+      }
+    },
+    {
+      "id": "01M4ZYHQ1292BFBW1HPTCF1RRC",
+      "kind": "over_16h_person_day",
+      "alias": "S237",
+      "date": "2026-05-02",
+      "hours": 24,
+      "classification": "input: long-span input matches REF; acknowledge the expected alert without changing punches",
+      "resolution": "acknowledged",
+      "httpStatus": 201,
+      "response": {
+        "item": {
+          "id": "01M4ZYHQ1292BFBW1HPTCF1RRC",
+          "legal_entity_id": "00000000000000000000000000",
+          "kind": "over_16h_person_day",
+          "severity": "normal",
+          "subject_ref": {
+            "person_id": "01M4ZTSREFNZZ1TQAQYVC3SRMY",
+            "entry_date": "2026-05-02"
+          },
+          "subject": "موظف اختبار S237 · 90031 · 02/05/2026",
+          "subject_key": "e92562df46d1f19a9b34946c73f85e1d",
+          "evidence": {
+            "contributions": [
+              {
+                "in_at": "2026-05-02T04:00:00+00:00",
+                "out_at": "2026-05-03T04:00:00+00:00",
+                "site_id": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+                "intervals": [
+                  {
+                    "in_at": "2026-05-02T04:00:00+00:00",
+                    "out_at": "2026-05-03T04:00:00+00:00"
+                  }
+                ],
+                "actual_seconds": 86400,
+                "payable_seconds": 86400,
+                "attendance_record_id": "01M4ZYHP6MQEGKCT7FQ3ZGWK22",
+                "employment_contract_id": "01M4ZTSXMSED3MHRKZ0DQZ52Q4"
+              }
+            ],
+            "threshold_seconds": 57600,
+            "total_actual_seconds": 86400,
+            "total_payable_seconds": 86400
+          },
+          "candidates": null,
+          "site_id": null,
+          "site_name_ar": null,
+          "department_id": null,
+          "department_name_ar": null,
+          "person_id": "01M4ZTSREFNZZ1TQAQYVC3SRMY",
+          "person_name_ar": "موظف اختبار S237",
+          "job_no": "90031",
+          "entry_date_label": "02/05/2026",
+          "import_batch_id": null,
+          "detected_at": "2026-10-15T14:13:07.742Z",
+          "aged_since": "2026-10-15T14:13:07.742Z",
+          "due_at": "2026-10-17T14:13:07.742Z",
+          "age": {
+            "seconds": 5113
+          },
+          "overdue": false,
+          "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+          "escalates_to_role_name_ar": "رئيس القسم",
+          "escalated_at": null,
+          "blocks_close": false,
+          "queue_sla_rule_id": "01M4ZPFW37KQ7DYM53JPT5NSF6",
+          "status": "resolved",
+          "assigned_to": null,
+          "assigned_to_name_ar": null,
+          "assigned_at": null,
+          "deferred_until": null,
+          "defer_reason_code_id": null,
+          "resolution_kind": "acknowledged",
+          "resolution_ref": null,
+          "resolution_note": null,
+          "resolved_by": "05a25370045e2dd99db54fc12c",
+          "resolved_by_name_ar": null,
+          "resolved_at": "2026-10-15T15:38:20.850Z",
+          "reason_code_id": null,
+          "created_at": "2026-10-15T14:13:07.742Z",
+          "updated_at": "2026-10-15T15:38:20.850Z",
+          "period_closed": false
+        },
+        "audit_event_id": "01M503DR9S1MGR2SB863T6YEVQ"
+      }
+    },
+    {
+      "id": "01M5039EG62JJSXN9Y3EQ07719",
+      "kind": "over_24h_person_day",
+      "alias": "S325",
+      "date": "2026-05-10",
+      "hours": 29.5,
+      "classification": "uncertain-synthetic: K-105 long-span input matches REF; acknowledge the synthetic threshold item without changing punches",
+      "resolution": "acknowledged",
+      "httpStatus": 201,
+      "response": {
+        "item": {
+          "id": "01M5039EG62JJSXN9Y3EQ07719",
+          "legal_entity_id": "00000000000000000000000000",
+          "kind": "over_24h_person_day",
+          "severity": "critical",
+          "subject_ref": {
+            "person_id": "01M4ZTTV6FK4X3ANEMFH68WECG",
+            "entry_date": "2026-05-10"
+          },
+          "subject": "موظف اختبار S325 · 90037 · 10/05/2026",
+          "subject_key": "d1d454055ff1bfc573d9fbb5ff61454b",
+          "evidence": {
+            "contributions": [
+              {
+                "in_at": "2026-05-10T04:00:00+00:00",
+                "out_at": "2026-05-11T09:30:00+00:00",
+                "site_id": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+                "intervals": [
+                  {
+                    "in_at": "2026-05-10T04:00:00+00:00",
+                    "out_at": "2026-05-11T09:30:00+00:00"
+                  }
+                ],
+                "actual_seconds": 106200,
+                "payable_seconds": 106200,
+                "attendance_record_id": "01M4ZYHNZMBPF3FBTCVQD2306A",
+                "employment_contract_id": "01M4ZTV0CP5EY1GBPW483PDA4N"
+              }
+            ],
+            "threshold_seconds": 86400,
+            "total_actual_seconds": 106200,
+            "total_payable_seconds": 106200
+          },
+          "candidates": null,
+          "site_id": null,
+          "site_name_ar": null,
+          "department_id": null,
+          "department_name_ar": null,
+          "person_id": "01M4ZTTV6FK4X3ANEMFH68WECG",
+          "person_name_ar": "موظف اختبار S325",
+          "job_no": "90037",
+          "entry_date_label": "10/05/2026",
+          "import_batch_id": null,
+          "detected_at": "2026-10-15T15:35:59.511Z",
+          "aged_since": "2026-10-15T15:35:59.511Z",
+          "due_at": "2026-10-17T15:35:59.511Z",
+          "age": {
+            "seconds": 142
+          },
+          "overdue": false,
+          "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+          "escalates_to_role_name_ar": "رئيس القسم",
+          "escalated_at": null,
+          "blocks_close": false,
+          "queue_sla_rule_id": "01M4ZPFW37KQ7DYM53JPT5NSF6",
+          "status": "resolved",
+          "assigned_to": null,
+          "assigned_to_name_ar": null,
+          "assigned_at": null,
+          "deferred_until": null,
+          "defer_reason_code_id": null,
+          "resolution_kind": "acknowledged",
+          "resolution_ref": null,
+          "resolution_note": null,
+          "resolved_by": "05a25370045e2dd99db54fc12c",
+          "resolved_by_name_ar": null,
+          "resolved_at": "2026-10-15T15:38:21.522Z",
+          "reason_code_id": null,
+          "created_at": "2026-10-15T15:35:59.511Z",
+          "updated_at": "2026-10-15T15:38:21.522Z",
+          "period_closed": false
+        },
+        "audit_event_id": "01M503DRYSDKM925AM2PWBVVWJ"
+      }
+    }
+  ],
+  "readback": [
+    {
+      "id": "01M4ZYHPXJMF71ZZ8WBED65AJH",
+      "kind": "over_16h_person_day",
+      "status": "resolved",
+      "resolution": "acknowledged",
+      "resolvedBy": "QA-SHUT0405-SUPERVISOR"
+    },
+    {
+      "id": "01M4ZYHPYSB54775MR23JRX8VQ",
+      "kind": "over_16h_person_day",
+      "status": "resolved",
+      "resolution": "acknowledged",
+      "resolvedBy": "QA-SHUT0405-SUPERVISOR"
+    },
+    {
+      "id": "01M4ZYHQ0Z2H0NQY833DCDFQ0A",
+      "kind": "over_16h_person_day",
+      "status": "resolved",
+      "resolution": "acknowledged",
+      "resolvedBy": "QA-SHUT0405-SUPERVISOR"
+    },
+    {
+      "id": "01M4ZYHQ1292BFBW1HPTCF1RRC",
+      "kind": "over_16h_person_day",
+      "status": "resolved",
+      "resolution": "acknowledged",
+      "resolvedBy": "QA-SHUT0405-SUPERVISOR"
+    },
+    {
+      "id": "01M5039EG62JJSXN9Y3EQ07719",
+      "kind": "over_24h_person_day",
+      "status": "resolved",
+      "resolution": "acknowledged",
+      "resolvedBy": "QA-SHUT0405-SUPERVISOR"
+    }
+  ],
+  "valid": true,
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-shut/qa/coverage/2026-04_05/shutdown/runs/2026-10-15-run-01/sql/1792078701657-stage3-shut0405-duration-alert-resolutions-readb.txt",
+  "excluded": [
+    {
+      "id": "01M4ZW54FR45R2T5Z3SFCT2RY9",
+      "classification": "input/workflow: one May 60 JOD advance is not yet withheld at audit sequence 2; keep open until settlement recovery is finalized",
+      "resolutionOffered": [
+        "acknowledged"
+      ]
+    }
+  ]
+}

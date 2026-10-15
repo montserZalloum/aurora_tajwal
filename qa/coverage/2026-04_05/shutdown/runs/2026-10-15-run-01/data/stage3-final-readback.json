@@ -1,0 +1,526 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "cycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+  "runs": [
+    {
+      "id": "01M4ZZZ4DNDK6VVYGE8CWSKQTR",
+      "sequence": 1,
+      "versionKind": "audit",
+      "status": "completed",
+      "frozen": false,
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "startedAt": "2026-10-15T14:37:56.020763+00:00",
+      "computedAt": "2026-10-15T14:37:57.172652+00:00"
+    },
+    {
+      "id": "01M500CXC3AYJQH6HN4SY0MCH5",
+      "sequence": 2,
+      "versionKind": "audit",
+      "status": "completed",
+      "frozen": false,
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "startedAt": "2026-10-15T14:45:27.554943+00:00",
+      "computedAt": "2026-10-15T14:45:28.482609+00:00"
+    },
+    {
+      "id": "01M503SDMNTE23Y6J2G16P0CAF",
+      "sequence": 3,
+      "versionKind": "audit",
+      "status": "completed",
+      "frozen": false,
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "startedAt": "2026-10-15T15:44:43.156734+00:00",
+      "computedAt": "2026-10-15T15:44:43.989461+00:00"
+    },
+    {
+      "id": "01M5044ACEQZQ240TN8E8JTT1B",
+      "sequence": 1,
+      "versionKind": "payment",
+      "status": "frozen",
+      "frozen": true,
+      "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+      "startedAt": "2026-10-15T15:50:40.269243+00:00",
+      "computedAt": "2026-10-15T15:50:41.11936+00:00"
+    }
+  ],
+  "paymentRun": {
+    "id": "01M5044ACEQZQ240TN8E8JTT1B",
+    "payCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+    "sequence": 1,
+    "versionKind": "payment",
+    "status": "frozen",
+    "frozen": true,
+    "startedAt": "2026-10-15T15:50:40.269243+00:00",
+    "computedAt": "2026-10-15T15:50:41.11936+00:00"
+  },
+  "attendanceRows": 640,
+  "attendanceTotals": {
+    "attendanceRows": 640,
+    "actualSeconds": 27721800,
+    "basicSeconds": 27230400,
+    "overtimeSeconds": 491400,
+    "authorizedOvertimeSeconds": 491400,
+    "unauthorizedOvertimeSeconds": 0,
+    "restDaySeconds": 0,
+    "holidaySeconds": 0,
+    "actualHours": 7700.5,
+    "basicHours": 7564,
+    "overtimeHours": 136.5,
+    "authorizedOvertimeHours": 136.5,
+    "unauthorizedOvertimeHours": 0,
+    "restDayHours": 0,
+    "holidayHours": 0
+  },
+  "settlementCount": 41,
+  "settledCount": 41,
+  "bridgeReadbacks": [
+    {
+      "alias": "S113",
+      "jobNumber": "90027",
+      "cycleParticipantRouting": "على_راتبه",
+      "slips": [
+        {
+          "period": "2026-04",
+          "status": "computed",
+          "contractId": "01M4ZTS6E5RRKB853PYRHEM13D",
+          "gross": "8.5000",
+          "net": "8.5000",
+          "payableLines": [
+            {
+              "lineType": "basic",
+              "hourClass": "basic",
+              "quantitySeconds": 21600,
+              "amount": "8.5000",
+              "ruleId": "01M4ZPFXKG2X08V5FVK2FBNQQZ",
+              "ruleSetId": "01M4ZPFW361WRKTFGDDVXP7HHX",
+              "ruleSetVersion": 2
+            },
+            {
+              "lineType": "income_tax",
+              "hourClass": null,
+              "quantitySeconds": null,
+              "amount": "0.0000",
+              "ruleId": "01M4ZPFW6AGSQ504ZG6AR0JZZG",
+              "ruleSetId": "01M4ZPFW361WRKTFGDDVXP7HHX",
+              "ruleSetVersion": 2
+            }
+          ]
+        },
+        {
+          "period": "2026-05",
+          "status": "computed",
+          "contractId": "01M4ZTS6E5RRKB853PYRHEM13D",
+          "gross": "22.6666",
+          "net": "22.6666",
+          "payableLines": [
+            {
+              "lineType": "basic",
+              "hourClass": "basic",
+              "quantitySeconds": 57600,
+              "amount": "22.6666",
+              "ruleId": "01M4ZPFXKG2X08V5FVK2FBNQQZ",
+              "ruleSetId": "01M4ZPFW361WRKTFGDDVXP7HHX",
+              "ruleSetVersion": 2
+            },
+            {
+              "lineType": "income_tax",
+              "hourClass": null,
+              "quantitySeconds": null,
+              "amount": "0.0000",
+              "ruleId": "01M4ZPFW6AGSQ504ZG6AR0JZZG",
+              "ruleSetId": "01M4ZPFW361WRKTFGDDVXP7HHX",
+              "ruleSetVersion": 2
+            }
+          ]
+        }
+      ],
+      "p12Settlement": {
+        "settlementId": "01M5049JY8Q5SRDDQEHWZCMBZ7",
+        "alias": "S113",
+        "jobNumber": "90027",
+        "period": "2026-05",
+        "payslipIds": [
+          "01M5044BB8R96NSPVR0J2VHNG6",
+          "01M5044BH08VYTJY2X3WYCK7ZF"
+        ],
+        "gross": "31.1666",
+        "deductions": "0.0000",
+        "net": "31.1666",
+        "netPayable": "31.16",
+        "status": "settled",
+        "settledAt": "2026-10-15T15:53:32.934276+00:00",
+        "paymentInstructionId": "01M5049K0ED5X7EQAV9AP6RNQ8",
+        "routing": "cash",
+        "paymentStatus": "incomplete",
+        "paymentAmount": "31.16",
+        "channelData": {},
+        "advancesRecovered": "0",
+        "tax": "0.0000",
+        "settlementComponents": "0",
+        "lines": [
+          {
+            "lineType": "basic",
+            "hourClass": "basic",
+            "amount": "22.6666",
+            "payable": true,
+            "ruleId": "01M4ZPFXKG2X08V5FVK2FBNQQZ",
+            "category": null,
+            "quantitySeconds": 57600,
+            "line_type": "basic",
+            "hour_class": "basic",
+            "quantity_seconds": 57600,
+            "rule_id": "01M4ZPFXKG2X08V5FVK2FBNQQZ",
+            "settlement_category": null
+          },
+          {
+            "lineType": "basic",
+            "hourClass": "basic",
+            "amount": "8.5000",
+            "payable": true,
+            "ruleId": "01M4ZPFXKG2X08V5FVK2FBNQQZ",
+            "category": null,
+            "quantitySeconds": 21600,
+            "line_type": "basic",
+            "hour_class": "basic",
+            "quantity_seconds": 21600,
+            "rule_id": "01M4ZPFXKG2X08V5FVK2FBNQQZ",
+            "settlement_category": null
+          },
+          {
+            "lineType": "income_tax",
+            "hourClass": null,
+            "amount": "0.0000",
+            "payable": true,
+            "ruleId": "01M4ZPFW6AGSQ504ZG6AR0JZZG",
+            "category": null,
+            "quantitySeconds": null,
+            "line_type": "income_tax",
+            "hour_class": null,
+            "quantity_seconds": null,
+            "rule_id": "01M4ZPFW6AGSQ504ZG6AR0JZZG",
+            "settlement_category": null
+          },
+          {
+            "lineType": "income_tax",
+            "hourClass": null,
+            "amount": "0.0000",
+            "payable": true,
+            "ruleId": "01M4ZPFW6AGSQ504ZG6AR0JZZG",
+            "category": null,
+            "quantitySeconds": null,
+            "line_type": "income_tax",
+            "hour_class": null,
+            "quantity_seconds": null,
+            "rule_id": "01M4ZPFW6AGSQ504ZG6AR0JZZG",
+            "settlement_category": null
+          }
+        ],
+        "advances_recovered": "0",
+        "income_tax": "0.0000",
+        "other_deductions": "0",
+        "net_payable": "31.16"
+      },
+      "transferTarget": null,
+      "observed": "priced and settled as a positive cycle payment instruction; no transfer/target monthly payroll line was observed."
+    },
+    {
+      "alias": "S273",
+      "jobNumber": "90034",
+      "cycleParticipantRouting": "على_راتبه",
+      "slips": [
+        {
+          "period": "2026-04",
+          "status": "computed",
+          "contractId": "01M4ZTTF32QN8H03FZ353TF2VP",
+          "gross": "8.5000",
+          "net": "8.5000",
+          "payableLines": [
+            {
+              "lineType": "basic",
+              "hourClass": "basic",
+              "quantitySeconds": 21600,
+              "amount": "8.5000",
+              "ruleId": "01M4ZPFXKG2X08V5FVK2FBNQQZ",
+              "ruleSetId": "01M4ZPFW361WRKTFGDDVXP7HHX",
+              "ruleSetVersion": 2
+            },
+            {
+              "lineType": "income_tax",
+              "hourClass": null,
+              "quantitySeconds": null,
+              "amount": "0.0000",
+              "ruleId": "01M4ZPFW6AGSQ504ZG6AR0JZZG",
+              "ruleSetId": "01M4ZPFW361WRKTFGDDVXP7HHX",
+              "ruleSetVersion": 2
+            }
+          ]
+        },
+        {
+          "period": "2026-05",
+          "status": "computed",
+          "contractId": "01M4ZTTF32QN8H03FZ353TF2VP",
+          "gross": "0.0000",
+          "net": "0.0000",
+          "payableLines": [
+            {
+              "lineType": "basic",
+              "hourClass": "basic",
+              "quantitySeconds": 0,
+              "amount": "0.0000",
+              "ruleId": "01M4ZPFXKG2X08V5FVK2FBNQQZ",
+              "ruleSetId": "01M4ZPFW361WRKTFGDDVXP7HHX",
+              "ruleSetVersion": 2
+            },
+            {
+              "lineType": "income_tax",
+              "hourClass": null,
+              "quantitySeconds": null,
+              "amount": "0.0000",
+              "ruleId": "01M4ZPFW6AGSQ504ZG6AR0JZZG",
+              "ruleSetId": "01M4ZPFW361WRKTFGDDVXP7HHX",
+              "ruleSetVersion": 2
+            }
+          ]
+        }
+      ],
+      "p12Settlement": {
+        "settlementId": "01M5049KQ9SAYGKYTVP98JVR2M",
+        "alias": "S273",
+        "jobNumber": "90034",
+        "period": "2026-05",
+        "payslipIds": [
+          "01M5044BC5HDQHEZ1SSJ84B38N",
+          "01M5044BHG3VZE7BJC25FJFPBQ"
+        ],
+        "gross": "8.5000",
+        "deductions": "0.0000",
+        "net": "8.5000",
+        "netPayable": "8.50",
+        "status": "settled",
+        "settledAt": "2026-10-15T15:53:33.734874+00:00",
+        "paymentInstructionId": "01M5049KSD185ENDFDMQYKE4M1",
+        "routing": "cash",
+        "paymentStatus": "incomplete",
+        "paymentAmount": "8.50",
+        "channelData": {},
+        "advancesRecovered": "0",
+        "tax": "0.0000",
+        "settlementComponents": "0",
+        "lines": [
+          {
+            "lineType": "basic",
+            "hourClass": "basic",
+            "amount": "8.5000",
+            "payable": true,
+            "ruleId": "01M4ZPFXKG2X08V5FVK2FBNQQZ",
+            "category": null,
+            "quantitySeconds": 21600,
+            "line_type": "basic",
+            "hour_class": "basic",
+            "quantity_seconds": 21600,
+            "rule_id": "01M4ZPFXKG2X08V5FVK2FBNQQZ",
+            "settlement_category": null
+          },
+          {
+            "lineType": "basic",
+            "hourClass": "basic",
+            "amount": "0.0000",
+            "payable": true,
+            "ruleId": "01M4ZPFXKG2X08V5FVK2FBNQQZ",
+            "category": null,
+            "quantitySeconds": 0,
+            "line_type": "basic",
+            "hour_class": "basic",
+            "quantity_seconds": 0,
+            "rule_id": "01M4ZPFXKG2X08V5FVK2FBNQQZ",
+            "settlement_category": null
+          },
+          {
+            "lineType": "income_tax",
+            "hourClass": null,
+            "amount": "0.0000",
+            "payable": true,
+            "ruleId": "01M4ZPFW6AGSQ504ZG6AR0JZZG",
+            "category": null,
+            "quantitySeconds": null,
+            "line_type": "income_tax",
+            "hour_class": null,
+            "quantity_seconds": null,
+            "rule_id": "01M4ZPFW6AGSQ504ZG6AR0JZZG",
+            "settlement_category": null
+          },
+          {
+            "lineType": "income_tax",
+            "hourClass": null,
+            "amount": "0.0000",
+            "payable": true,
+            "ruleId": "01M4ZPFW6AGSQ504ZG6AR0JZZG",
+            "category": null,
+            "quantitySeconds": null,
+            "line_type": "income_tax",
+            "hour_class": null,
+            "quantity_seconds": null,
+            "rule_id": "01M4ZPFW6AGSQ504ZG6AR0JZZG",
+            "settlement_category": null
+          }
+        ],
+        "advances_recovered": "0",
+        "income_tax": "0.0000",
+        "other_deductions": "0",
+        "net_payable": "8.50"
+      },
+      "transferTarget": null,
+      "observed": "priced and settled as a positive cycle payment instruction; no transfer/target monthly payroll line was observed."
+    },
+    {
+      "alias": "S292",
+      "jobNumber": "90035",
+      "cycleParticipantRouting": "على_راتبه",
+      "slips": [
+        {
+          "period": "2026-04",
+          "status": "computed",
+          "contractId": "01M4ZTTMTETXM127S6V90Y37AJ",
+          "gross": "20.0000",
+          "net": "20.0000",
+          "payableLines": [
+            {
+              "lineType": "basic",
+              "hourClass": "basic",
+              "quantitySeconds": 43200,
+              "amount": "20.0000",
+              "ruleId": "01M4ZPFXKG2X08V5FVK2FBNQQZ",
+              "ruleSetId": "01M4ZPFW361WRKTFGDDVXP7HHX",
+              "ruleSetVersion": 2
+            },
+            {
+              "lineType": "income_tax",
+              "hourClass": null,
+              "quantitySeconds": null,
+              "amount": "0.0000",
+              "ruleId": "01M4ZPFW6AGSQ504ZG6AR0JZZG",
+              "ruleSetId": "01M4ZPFW361WRKTFGDDVXP7HHX",
+              "ruleSetVersion": 2
+            }
+          ]
+        },
+        {
+          "period": "2026-05",
+          "status": "computed",
+          "contractId": "01M4ZTTMTETXM127S6V90Y37AJ",
+          "gross": "0.0000",
+          "net": "0.0000",
+          "payableLines": [
+            {
+              "lineType": "basic",
+              "hourClass": "basic",
+              "quantitySeconds": 0,
+              "amount": "0.0000",
+              "ruleId": "01M4ZPFXKG2X08V5FVK2FBNQQZ",
+              "ruleSetId": "01M4ZPFW361WRKTFGDDVXP7HHX",
+              "ruleSetVersion": 2
+            },
+            {
+              "lineType": "income_tax",
+              "hourClass": null,
+              "quantitySeconds": null,
+              "amount": "0.0000",
+              "ruleId": "01M4ZPFW6AGSQ504ZG6AR0JZZG",
+              "ruleSetId": "01M4ZPFW361WRKTFGDDVXP7HHX",
+              "ruleSetVersion": 2
+            }
+          ]
+        }
+      ],
+      "p12Settlement": {
+        "settlementId": "01M5049MFN262D7G8M74M7BH5V",
+        "alias": "S292",
+        "jobNumber": "90035",
+        "period": "2026-05",
+        "payslipIds": [
+          "01M5044BC90ARPPE1Y8XTBEPJF",
+          "01M5044BHM03W1GA53S1370S8A"
+        ],
+        "gross": "20.0000",
+        "deductions": "0.0000",
+        "net": "20.0000",
+        "netPayable": "20.00",
+        "status": "settled",
+        "settledAt": "2026-10-15T15:53:34.517776+00:00",
+        "paymentInstructionId": "01M5049MHW30XNMJ5F65TCPFSV",
+        "routing": "cash",
+        "paymentStatus": "incomplete",
+        "paymentAmount": "20.00",
+        "channelData": {},
+        "advancesRecovered": "0",
+        "tax": "0.0000",
+        "settlementComponents": "0",
+        "lines": [
+          {
+            "lineType": "basic",
+            "hourClass": "basic",
+            "amount": "0.0000",
+            "payable": true,
+            "ruleId": "01M4ZPFXKG2X08V5FVK2FBNQQZ",
+            "category": null,
+            "quantitySeconds": 0,
+            "line_type": "basic",
+            "hour_class": "basic",
+            "quantity_seconds": 0,
+            "rule_id": "01M4ZPFXKG2X08V5FVK2FBNQQZ",
+            "settlement_category": null
+          },
+          {
+            "lineType": "basic",
+            "hourClass": "basic",
+            "amount": "20.0000",
+            "payable": true,
+            "ruleId": "01M4ZPFXKG2X08V5FVK2FBNQQZ",
+            "category": null,
+            "quantitySeconds": 43200,
+            "line_type": "basic",
+            "hour_class": "basic",
+            "quantity_seconds": 43200,
+            "rule_id": "01M4ZPFXKG2X08V5FVK2FBNQQZ",
+            "settlement_category": null
+          },
+          {
+            "lineType": "income_tax",
+            "hourClass": null,
+            "amount": "0.0000",
+            "payable": true,
+            "ruleId": "01M4ZPFW6AGSQ504ZG6AR0JZZG",
+            "category": null,
+            "quantitySeconds": null,
+            "line_type": "income_tax",
+            "hour_class": null,
+            "quantity_seconds": null,
+            "rule_id": "01M4ZPFW6AGSQ504ZG6AR0JZZG",
+            "settlement_category": null
+          },
+          {
+            "lineType": "income_tax",
+            "hourClass": null,
+            "amount": "0.0000",
+            "payable": true,
+            "ruleId": "01M4ZPFW6AGSQ504ZG6AR0JZZG",
+            "category": null,
+            "quantitySeconds": null,
+            "line_type": "income_tax",
+            "hour_class": null,
+            "quantity_seconds": null,
+            "rule_id": "01M4ZPFW6AGSQ504ZG6AR0JZZG",
+            "settlement_category": null
+          }
+        ],
+        "advances_recovered": "0",
+        "income_tax": "0.0000",
+        "other_deductions": "0",
+        "net_payable": "20.00"
+      },
+      "transferTarget": null,
+      "observed": "priced and settled as a positive cycle payment instruction; no transfer/target monthly payroll line was observed."
+    }
+  ],
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-shut/qa/coverage/2026-04_05/shutdown/runs/2026-10-15-run-01/sql/1792079847765-stage3-shut0405-final-attendance-readback.txt"
+}

@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_shut0405_202605", "categories" : [{"id" : "01M5003DSNZM97R39HEMR4KZ2K", "nameAr" : "خصم يدوي — SHUT0405 دورة 2026-04-13 إلى 2026-05-17", "sign" : -1}]}

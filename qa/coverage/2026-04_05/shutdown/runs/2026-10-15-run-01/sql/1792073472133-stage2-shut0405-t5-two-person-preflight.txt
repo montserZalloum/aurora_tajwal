@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_shut0405_202605", "site" : "العطارات — شت داون 2026", "activeDevices" : 1, "priorBatches" : 1, "priorBatchId" : "01M4ZY9NA2RVPWW3G5A9B98058", "priorBatchStatus" : "completed", "deviceEvents" : 46, "activePairs" : 23}

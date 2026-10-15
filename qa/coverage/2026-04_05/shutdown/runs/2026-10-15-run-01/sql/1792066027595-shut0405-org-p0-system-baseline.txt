@@ -1,0 +1,1 @@
+{"id" : "bb972d7eb886d0b68320bf2da8", "name" : "Tajwal — system rule set v1", "kind" : "system", "status" : "superseded", "version" : 1, "versionHash" : "6a3a4b57836584e08d3db9d775e46290b72b675cbd14388f4646113b46cb00b9", "effectiveFrom" : "2026-01-01", "currentDigest" : "38f2169cd36e3cf6527e922535c9fbc7"}

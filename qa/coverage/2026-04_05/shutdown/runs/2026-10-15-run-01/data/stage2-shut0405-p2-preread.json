@@ -1,0 +1,427 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "actor": "QA-SHUT0405-PAYROLL / legal-entity scoped payroll accountant",
+  "source": "One read-only prerequisite snapshot immediately before the single P-2 cycle attempt.",
+  "readinessValid": true,
+  "payRule": {
+    "ruleSetId": "01M4ZPFW361WRKTFGDDVXP7HHX",
+    "ruleSetVersion": 2,
+    "flatCycleEnabled": true,
+    "standardDayHours": 12
+  },
+  "taxBrackets": [
+    {
+      "id": "992adad44ee8ab840cc1c21d76",
+      "validFrom": "2026-01-01",
+      "validTo": null,
+      "sequence": 1,
+      "lower": "0.0000",
+      "upper": "5000.0000",
+      "rate": "0.050000",
+      "annualExemption": "9000.0000",
+      "source": "public tax-guide summary, Jordan 2026 (DD-5)",
+      "confirmed": false
+    },
+    {
+      "id": "f6b5d609ee38e86c6de2658392",
+      "validFrom": "2026-01-01",
+      "validTo": null,
+      "sequence": 2,
+      "lower": "5000.0000",
+      "upper": "10000.0000",
+      "rate": "0.100000",
+      "annualExemption": "9000.0000",
+      "source": "public tax-guide summary, Jordan 2026 (DD-5)",
+      "confirmed": false
+    },
+    {
+      "id": "df49883ab89718a157df5c106b",
+      "validFrom": "2026-01-01",
+      "validTo": null,
+      "sequence": 3,
+      "lower": "10000.0000",
+      "upper": "15000.0000",
+      "rate": "0.150000",
+      "annualExemption": "9000.0000",
+      "source": "public tax-guide summary, Jordan 2026 (DD-5)",
+      "confirmed": false
+    },
+    {
+      "id": "fb741347e444cb56d6a0c99d3c",
+      "validFrom": "2026-01-01",
+      "validTo": null,
+      "sequence": 4,
+      "lower": "15000.0000",
+      "upper": "20000.0000",
+      "rate": "0.200000",
+      "annualExemption": "9000.0000",
+      "source": "public tax-guide summary, Jordan 2026 (DD-5)",
+      "confirmed": false
+    },
+    {
+      "id": "7bd342a0d7c827ffdb30350f9b",
+      "validFrom": "2026-01-01",
+      "validTo": null,
+      "sequence": 5,
+      "lower": "20000.0000",
+      "upper": "1000000.0000",
+      "rate": "0.250000",
+      "annualExemption": "9000.0000",
+      "source": "public tax-guide summary, Jordan 2026 (DD-5)",
+      "confirmed": false
+    },
+    {
+      "id": "66e59982e0f3af0f75290a954a",
+      "validFrom": "2026-01-01",
+      "validTo": null,
+      "sequence": 6,
+      "lower": "1000000.0000",
+      "upper": null,
+      "rate": "0.300000",
+      "annualExemption": "9000.0000",
+      "source": "public tax-guide summary, Jordan 2026 (DD-5)",
+      "confirmed": false
+    }
+  ],
+  "ssWageBounds": [
+    {
+      "validFrom": "2026-01-01",
+      "validTo": null,
+      "ceiling": "3733.0000",
+      "floor": null,
+      "employeeRate": "0.075000",
+      "employerRate": "0.142500",
+      "source": "P-8 manual",
+      "confirmed": false
+    }
+  ],
+  "hireDates": [
+    {
+      "alias": "S001",
+      "hireDate": "2026-04-27",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S002",
+      "hireDate": "2026-04-20",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S003",
+      "hireDate": "2026-04-26",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S004",
+      "hireDate": "2026-04-26",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S005",
+      "hireDate": "2026-04-28",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S007",
+      "hireDate": "2026-05-06",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S009",
+      "hireDate": "2026-04-26",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S011",
+      "hireDate": "2026-04-27",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S012",
+      "hireDate": "2026-04-19",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S013",
+      "hireDate": "2026-04-26",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S014",
+      "hireDate": "2026-04-20",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S015",
+      "hireDate": "2026-04-26",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S017",
+      "hireDate": "2026-04-23",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S022",
+      "hireDate": "2026-04-24",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S027",
+      "hireDate": "2026-04-26",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S041",
+      "hireDate": "2026-04-13",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S044",
+      "hireDate": "2026-04-19",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S046",
+      "hireDate": "2026-04-19",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S047",
+      "hireDate": "2026-04-25",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S056",
+      "hireDate": "2026-04-23",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S060",
+      "hireDate": "2026-04-24",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S061",
+      "hireDate": "2026-04-26",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S064",
+      "hireDate": "2026-04-22",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S078",
+      "hireDate": "2026-04-13",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S081",
+      "hireDate": "2026-04-24",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S085",
+      "hireDate": "2026-04-20",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S090",
+      "hireDate": "2026-05-13",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S113",
+      "hireDate": "2026-04-29",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S164",
+      "hireDate": "2026-04-24",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S179",
+      "hireDate": "2026-04-25",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S222",
+      "hireDate": "2026-04-19",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S237",
+      "hireDate": "2026-05-01",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S260",
+      "hireDate": "2026-04-26",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S263",
+      "hireDate": "2026-04-25",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S273",
+      "hireDate": "2026-04-29",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S292",
+      "hireDate": "2026-04-27",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S318",
+      "hireDate": "2026-04-26",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S325",
+      "hireDate": "2026-04-25",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S371",
+      "hireDate": "2026-04-24",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S408",
+      "hireDate": "2026-04-25",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    },
+    {
+      "alias": "S446",
+      "hireDate": "2026-04-24",
+      "status": "probation",
+      "ssEnrolled": false,
+      "ssEnrolledFrom": null
+    }
+  ],
+  "hireMismatches": [],
+  "socialSecurity": {
+    "enrolledCount": 0,
+    "noneEnrolled": true
+  },
+  "cycle": {
+    "id": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+    "kind": "free_date",
+    "status": "open",
+    "periodStart": "2026-04-13",
+    "periodEnd": "2026-05-17",
+    "legalEntityId": "00000000000000000000000000",
+    "payModelRuleId": "01M4ZPFXKG2X08V5FVK2FBNQQZ",
+    "standardDayHours": 12,
+    "advanceBatchId": null
+  },
+  "participants": 41,
+  "sheetReadiness": {
+    "sheets": 35,
+    "completedApprovalInstances": 23,
+    "openSheetDates": [
+      "2026-04-27",
+      "2026-04-29",
+      "2026-05-01",
+      "2026-05-02",
+      "2026-05-06",
+      "2026-05-07",
+      "2026-05-08",
+      "2026-05-09",
+      "2026-05-10",
+      "2026-05-11",
+      "2026-05-12",
+      "2026-05-13"
+    ]
+  },
+  "preRun": {
+    "payrollRuns": 0,
+    "payslips": 0
+  },
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-shut/qa/coverage/2026-04_05/shutdown/runs/2026-10-15-run-01/sql/1792074955819-stage2-shut0405-p2-preread-tax-ss-hires.txt"
+}

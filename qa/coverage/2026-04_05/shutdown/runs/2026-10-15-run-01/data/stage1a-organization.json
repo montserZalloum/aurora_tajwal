@@ -1,0 +1,36 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "legalEntity": {
+    "id": "00000000000000000000000000",
+    "code": "TAJWAL",
+    "name": "تجوال",
+    "isDefault": true,
+    "status": "active"
+  },
+  "client": {
+    "id": "01M4ZNEWTVX4VN4239X9E5H4E3",
+    "nameAr": "شركة العطارات للتشغيل والصيانة (OMCO)",
+    "nameEn": "Al Attarat Operations & Maintenance Company (OMCO)",
+    "created": true,
+    "actor": "U-152 / Admin bootstrap via A-1"
+  },
+  "site": {
+    "id": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+    "nameAr": "العطارات — شت داون 2026",
+    "created": true,
+    "actor": "U-152 / Admin bootstrap via A-2"
+  },
+  "department": {
+    "id": "01M4ZNEYGQS6WY0ZJW5T7KT0K3",
+    "nameAr": "Shutdown",
+    "openedOn": "2026-04-13",
+    "created": true,
+    "actor": "U-152 / Admin bootstrap via A-2"
+  },
+  "rulings": {
+    "legalEntity": "p0 default TAJWAL",
+    "billing": "payroll only; no work package, A-4 or B-1",
+    "department": "one Shutdown department; job column is job title"
+  },
+  "qaOrgManifest": "data/qa-org.json"
+}

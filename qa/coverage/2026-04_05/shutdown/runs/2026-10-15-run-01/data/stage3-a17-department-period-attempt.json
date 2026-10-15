@@ -1,0 +1,10 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "scopeKind": "department_period",
+  "siteId": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+  "departmentId": "01M4ZNEYGQS6WY0ZJW5T7KT0K3",
+  "fromDate": "2026-04-13",
+  "toDate": "2026-05-17",
+  "hoursCeiling": "136.5",
+  "state": "attempting"
+}

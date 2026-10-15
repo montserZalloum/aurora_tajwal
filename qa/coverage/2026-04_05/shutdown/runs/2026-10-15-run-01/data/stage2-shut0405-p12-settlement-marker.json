@@ -1,0 +1,14 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "cycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+  "runId": "01M500CXC3AYJQH6HN4SY0MCH5",
+  "actor": "QA-SHUT0405-PAYROLL",
+  "intendedPeople": 41,
+  "callsAllowedPerPerson": 1,
+  "startedAt": "2026-10-15T14:51:11.295Z",
+  "state": "stopped",
+  "completedCount": 0,
+  "attemptedCount": 1,
+  "stopReason": "P-12 did not complete the one-shot cycle settlement for S001; stopped without retry.",
+  "finishedAt": "2026-10-15T14:51:27.984Z"
+}

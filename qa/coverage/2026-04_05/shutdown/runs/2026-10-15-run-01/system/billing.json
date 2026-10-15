@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "source": "not in scope for this payroll-only Shutdown run",
+    "status": "not exercised",
+    "reason": "Orchestrator ruling 1 excludes work package, A-4 and B-1; no billable input exists."
+  },
+  "days": []
+}

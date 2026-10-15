@@ -1,0 +1,18 @@
+{
+  "snapshot": "tajwal_qa_shut0405_202605_snap_world",
+  "source_database": "tajwal_qa_shut0405_202605",
+  "stage": "world",
+  "created_at_utc": "2026-10-15T13:44:53.472395+00:00",
+  "schema_sha256": "ab43d4567d475d2333c2af4fc62d16b647ceae47eb1c321f51449064be680c0a",
+  "readback": {
+    "database": "tajwal_qa_shut0405_202605_snap_world",
+    "people": 41,
+    "contract_versions": 47,
+    "contracts": 41,
+    "cycle_participants": 41,
+    "assignments": 57,
+    "client_badges": 41,
+    "advances": 30
+  },
+  "method": "createdb --template from the verified working DB after stopping the owned stack and confirming no source connections"
+}

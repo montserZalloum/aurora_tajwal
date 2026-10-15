@@ -1,0 +1,24 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "account": {
+    "id": "01M4ZNMZCXBJXY5GN0R812GPWC",
+    "login": "QA-SHUT0405-PM",
+    "displayName": "QA Shutdown Project Manager",
+    "status": "active",
+    "legalEntityId": "00000000000000000000000000",
+    "roles": [
+      "project_manager"
+    ],
+    "scopes": [
+      {
+        "kind": "legal_entity",
+        "ref": "00000000000000000000000000",
+        "validFrom": "2026-04-13"
+      }
+    ]
+  },
+  "actor": "U-152 via A-13 invitation, role grant, and entity-scope grant; invitation acceptance uses the public A-13 flow",
+  "authorizationPurpose": "A-17 overtime authorization only in the planned SHUT0405 coverage sequence",
+  "reason": "SHUT0405 April–May 2026 coverage: entity-scoped project manager for OT authorisation (G-75).",
+  "passwordHandling": "invitation password was held in memory; the accepted session was saved in the run-local auth state for future scoped actions"
+}

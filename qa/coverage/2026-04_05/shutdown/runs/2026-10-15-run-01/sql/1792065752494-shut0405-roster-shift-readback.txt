@@ -1,0 +1,1 @@
+[{"id" : "01M4ZQ2K9QF9Y06TVDC2FNAS5A", "name" : "shut-day-12h", "start" : "07:00:00", "end" : "19:00:00", "crossesMidnight" : false, "nominalSeconds" : 43200, "handover" : null, "siteId" : "01M4ZNEXMTWPNAVC5Q1CX89F3X", "createdBy" : "01M4ZNMZCXBJXY5GN0R812GPWC"}]

@@ -1,0 +1,12 @@
+{
+  "legalEntityId": "00000000000000000000000000",
+  "clientId": "01M4ZNEWTVX4VN4239X9E5H4E3",
+  "siteId": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+  "departmentId": "01M4ZNEYGQS6WY0ZJW5T7KT0K3",
+  "prefix": "QA-SHUT0405",
+  "compositePersonas": [
+    "department_head",
+    "hr_site_supervisor"
+  ],
+  "compositeEntityScope": true
+}

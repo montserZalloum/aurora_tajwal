@@ -1,0 +1,50 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "convention": "CONVENTION SS-NONE",
+  "actor": "U-152 / P-8 admin-only wage-bound authority",
+  "created": true,
+  "writeReadback": {
+    "status": 200,
+    "valid_from": "2026-01-01",
+    "valid_to": null,
+    "ceiling": "3733.0000",
+    "floor": null,
+    "employee_rate": "0.075000",
+    "employer_rate": "0.142500",
+    "source": "P-8 manual",
+    "confirmed": false,
+    "response": {
+      "rows": [
+        {
+          "id": "01M4ZPQ6NW5HXEMZRZKDWFR27A",
+          "legal_entity_id": "00000000000000000000000000",
+          "valid_from": "2026-01-01",
+          "valid_to": null,
+          "ceiling": "3733.0000",
+          "floor": null,
+          "employee_rate": "0.075000",
+          "employer_rate": "0.142500",
+          "source": "P-8 manual",
+          "confirmed": false
+        }
+      ],
+      "total_row_count": 1,
+      "totals": {}
+    }
+  },
+  "wageBounds": {
+    "valid_from": "2026-01-01",
+    "valid_to": null,
+    "ceiling": "3733.0000",
+    "floor": null,
+    "employee_rate": "0.075000",
+    "employer_rate": "0.142500",
+    "source": "P-8 manual",
+    "confirmed": false
+  },
+  "ssEnrollment": {
+    "enrolledCount": 0,
+    "peopleCount": 0,
+    "convention": "No one will be enrolled; workbook AQ is blank. This stage has no people yet."
+  }
+}

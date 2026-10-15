@@ -1,0 +1,418 @@
+{
+  "database": "tajwal_qa_shut0405_202605",
+  "actor": "QA-SHUT0405-SUPERVISOR",
+  "readOnly": true,
+  "openCount": 6,
+  "databaseReadback": [
+    {
+      "id": "01M4ZW54FR45R2T5Z3SFCT2RY9",
+      "kind": "advance_reconciliation_gap",
+      "status": "open",
+      "period": null,
+      "alias": null,
+      "entryDate": null,
+      "subjectRef": {},
+      "evidence": {
+        "gap": "-60.0000",
+        "withheld_total": "0.0000",
+        "total_row_count": 1,
+        "vouchered_total": "60.0000"
+      }
+    },
+    {
+      "id": "01M4ZYHPXJMF71ZZ8WBED65AJH",
+      "kind": "over_16h_person_day",
+      "status": "open",
+      "period": "2026-04",
+      "alias": "S009",
+      "entryDate": "2026-04-29",
+      "subjectRef": {
+        "person_id": "01M4ZTN95FKGCR2QSEYRSJD9AS",
+        "entry_date": "2026-04-29"
+      },
+      "evidence": {
+        "contributions": [
+          {
+            "in_at": "2026-04-29T04:00:00+00:00",
+            "out_at": "2026-04-29T22:00:00+00:00",
+            "site_id": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+            "intervals": [
+              {
+                "in_at": "2026-04-29T04:00:00+00:00",
+                "out_at": "2026-04-29T22:00:00+00:00"
+              }
+            ],
+            "actual_seconds": 64800,
+            "payable_seconds": 64800,
+            "attendance_record_id": "01M4ZYHN3E411SWCH063RDA2PC",
+            "employment_contract_id": "01M4ZTNEC5YK6TFJR0TWEWEZWF"
+          }
+        ],
+        "threshold_seconds": 57600,
+        "total_actual_seconds": 64800,
+        "total_payable_seconds": 64800
+      }
+    },
+    {
+      "id": "01M4ZYHPYSB54775MR23JRX8VQ",
+      "kind": "over_16h_person_day",
+      "status": "open",
+      "period": "2026-05",
+      "alias": "S009",
+      "entryDate": "2026-05-10",
+      "subjectRef": {
+        "person_id": "01M4ZTN95FKGCR2QSEYRSJD9AS",
+        "entry_date": "2026-05-10"
+      },
+      "evidence": {
+        "contributions": [
+          {
+            "in_at": "2026-05-10T04:00:00+00:00",
+            "out_at": "2026-05-11T00:00:00+00:00",
+            "site_id": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+            "intervals": [
+              {
+                "in_at": "2026-05-10T04:00:00+00:00",
+                "out_at": "2026-05-11T00:00:00+00:00"
+              }
+            ],
+            "actual_seconds": 72000,
+            "payable_seconds": 72000,
+            "attendance_record_id": "01M4ZYHNERSW2GMV0C45FKFZ5Q",
+            "employment_contract_id": "01M4ZTNEC5YK6TFJR0TWEWEZWF"
+          }
+        ],
+        "threshold_seconds": 57600,
+        "total_actual_seconds": 72000,
+        "total_payable_seconds": 72000
+      }
+    },
+    {
+      "id": "01M4ZYHQ0Z2H0NQY833DCDFQ0A",
+      "kind": "over_16h_person_day",
+      "status": "open",
+      "period": "2026-05",
+      "alias": "S325",
+      "entryDate": "2026-05-10",
+      "subjectRef": {
+        "person_id": "01M4ZTTV6FK4X3ANEMFH68WECG",
+        "entry_date": "2026-05-10"
+      },
+      "evidence": {
+        "contributions": [
+          {
+            "in_at": "2026-05-10T04:00:00+00:00",
+            "out_at": "2026-05-11T09:30:00+00:00",
+            "site_id": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+            "intervals": [
+              {
+                "in_at": "2026-05-10T04:00:00+00:00",
+                "out_at": "2026-05-11T09:30:00+00:00"
+              }
+            ],
+            "actual_seconds": 106200,
+            "payable_seconds": 106200,
+            "attendance_record_id": "01M4ZYHNZMBPF3FBTCVQD2306A",
+            "employment_contract_id": "01M4ZTV0CP5EY1GBPW483PDA4N"
+          }
+        ],
+        "threshold_seconds": 57600,
+        "total_actual_seconds": 106200,
+        "total_payable_seconds": 106200
+      }
+    },
+    {
+      "id": "01M4ZYHQ1292BFBW1HPTCF1RRC",
+      "kind": "over_16h_person_day",
+      "status": "open",
+      "period": "2026-05",
+      "alias": "S237",
+      "entryDate": "2026-05-02",
+      "subjectRef": {
+        "person_id": "01M4ZTSREFNZZ1TQAQYVC3SRMY",
+        "entry_date": "2026-05-02"
+      },
+      "evidence": {
+        "contributions": [
+          {
+            "in_at": "2026-05-02T04:00:00+00:00",
+            "out_at": "2026-05-03T04:00:00+00:00",
+            "site_id": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+            "intervals": [
+              {
+                "in_at": "2026-05-02T04:00:00+00:00",
+                "out_at": "2026-05-03T04:00:00+00:00"
+              }
+            ],
+            "actual_seconds": 86400,
+            "payable_seconds": 86400,
+            "attendance_record_id": "01M4ZYHP6MQEGKCT7FQ3ZGWK22",
+            "employment_contract_id": "01M4ZTSXMSED3MHRKZ0DQZ52Q4"
+          }
+        ],
+        "threshold_seconds": 57600,
+        "total_actual_seconds": 86400,
+        "total_payable_seconds": 86400
+      }
+    },
+    {
+      "id": "01M5039EG62JJSXN9Y3EQ07719",
+      "kind": "over_24h_person_day",
+      "status": "open",
+      "period": "2026-05",
+      "alias": "S325",
+      "entryDate": "2026-05-10",
+      "subjectRef": {
+        "person_id": "01M4ZTTV6FK4X3ANEMFH68WECG",
+        "entry_date": "2026-05-10"
+      },
+      "evidence": {
+        "contributions": [
+          {
+            "in_at": "2026-05-10T04:00:00+00:00",
+            "out_at": "2026-05-11T09:30:00+00:00",
+            "site_id": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+            "intervals": [
+              {
+                "in_at": "2026-05-10T04:00:00+00:00",
+                "out_at": "2026-05-11T09:30:00+00:00"
+              }
+            ],
+            "actual_seconds": 106200,
+            "payable_seconds": 106200,
+            "attendance_record_id": "01M4ZYHNZMBPF3FBTCVQD2306A",
+            "employment_contract_id": "01M4ZTV0CP5EY1GBPW483PDA4N"
+          }
+        ],
+        "threshold_seconds": 86400,
+        "total_actual_seconds": 106200,
+        "total_payable_seconds": 106200
+      }
+    }
+  ],
+  "reviewed": [
+    {
+      "id": "01M4ZW54FR45R2T5Z3SFCT2RY9",
+      "databaseKind": "advance_reconciliation_gap",
+      "databaseAlias": null,
+      "databaseDate": null,
+      "uiKind": "advance_reconciliation_gap",
+      "uiStatus": "open",
+      "uiSubject": "عنصر المراجعة",
+      "evidence": {
+        "gap": "-60.0000",
+        "withheld_total": "0.0000",
+        "total_row_count": 1,
+        "vouchered_total": "60.0000"
+      },
+      "admissibleResolutions": [
+        "acknowledged"
+      ],
+      "resolutionControls": [
+        "حل"
+      ],
+      "renderedText": "فجوة مطابقة السلف\nعنصر المراجعة\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n—\nالاسم\n—\nالموقع\n—\nالقسم\n—\nالتاريخ\n15/10/2026\nالعمر\n2.1\nموعد الاستحقاق\n17/10/2026 16:31\nالأدلة\nمفتاح تقني: gap\n-60.0000\nمفتاح تقني: withheld_total\n0.0000\nمفتاح تقني: total_row_count\n1\nمفتاح تقني: vouchered_total\n60.0000\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nحل\nتأجيل مع سبب\nتصعيد"
+    },
+    {
+      "id": "01M4ZYHPXJMF71ZZ8WBED65AJH",
+      "databaseKind": "over_16h_person_day",
+      "databaseAlias": "S009",
+      "databaseDate": "2026-04-29",
+      "uiKind": "over_16h_person_day",
+      "uiStatus": "open",
+      "uiSubject": "موظف اختبار S009 · 90006 · 29/04/2026",
+      "evidence": {
+        "contributions": [
+          {
+            "in_at": "2026-04-29T04:00:00+00:00",
+            "out_at": "2026-04-29T22:00:00+00:00",
+            "site_id": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+            "intervals": [
+              {
+                "in_at": "2026-04-29T04:00:00+00:00",
+                "out_at": "2026-04-29T22:00:00+00:00"
+              }
+            ],
+            "actual_seconds": 64800,
+            "payable_seconds": 64800,
+            "attendance_record_id": "01M4ZYHN3E411SWCH063RDA2PC",
+            "employment_contract_id": "01M4ZTNEC5YK6TFJR0TWEWEZWF"
+          }
+        ],
+        "threshold_seconds": 57600,
+        "total_actual_seconds": 64800,
+        "total_payable_seconds": 64800
+      },
+      "admissibleResolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "resolutionControls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "renderedText": "يوم شخص يتجاوز 16 ساعة\nموظف اختبار S009 · 90006 · 29/04/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90006\nالاسم\nموظف اختبار S009\nالموقع\n—\nالقسم\n—\nالتاريخ\n29/04/2026\nالعمر\n1.4\nموعد الاستحقاق\n17/10/2026 17:13\nالأدلة\nمفتاح تقني: contributions\n[{\"in_at\":\"2026-04-29T04:00:00+00:00\",\"out_at\":\"2026-04-29T22:00:00+00:00\",\"site_id\":\"01M4ZNEXMTWPNAVC5Q1CX89F3X\",\"intervals\":[{\"in_at\":\"2026-04-29T04:00:00+00:00\",\"out_at\":\"2026-04-29T22:00:00+00:00\"}],\"actual_seconds\":64800,\"payable_seconds\":64800,\"attendance_record_id\":\"01M4ZYHN3E411SWCH063RDA2PC\",\"employment_contract_id\":\"01M4ZTNEC5YK6TFJR0TWEWEZWF\"}]\nمفتاح تقني: threshold_seconds\n57600\nمفتاح تقني: total_actual_seconds\n64800\nمفتاح تقني: total_payable_seconds\n64800\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+    },
+    {
+      "id": "01M4ZYHPYSB54775MR23JRX8VQ",
+      "databaseKind": "over_16h_person_day",
+      "databaseAlias": "S009",
+      "databaseDate": "2026-05-10",
+      "uiKind": "over_16h_person_day",
+      "uiStatus": "open",
+      "uiSubject": "موظف اختبار S009 · 90006 · 10/05/2026",
+      "evidence": {
+        "contributions": [
+          {
+            "in_at": "2026-05-10T04:00:00+00:00",
+            "out_at": "2026-05-11T00:00:00+00:00",
+            "site_id": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+            "intervals": [
+              {
+                "in_at": "2026-05-10T04:00:00+00:00",
+                "out_at": "2026-05-11T00:00:00+00:00"
+              }
+            ],
+            "actual_seconds": 72000,
+            "payable_seconds": 72000,
+            "attendance_record_id": "01M4ZYHNERSW2GMV0C45FKFZ5Q",
+            "employment_contract_id": "01M4ZTNEC5YK6TFJR0TWEWEZWF"
+          }
+        ],
+        "threshold_seconds": 57600,
+        "total_actual_seconds": 72000,
+        "total_payable_seconds": 72000
+      },
+      "admissibleResolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "resolutionControls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "renderedText": "يوم شخص يتجاوز 16 ساعة\nموظف اختبار S009 · 90006 · 10/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90006\nالاسم\nموظف اختبار S009\nالموقع\n—\nالقسم\n—\nالتاريخ\n10/05/2026\nالعمر\n1.4\nموعد الاستحقاق\n17/10/2026 17:13\nالأدلة\nمفتاح تقني: contributions\n[{\"in_at\":\"2026-05-10T04:00:00+00:00\",\"out_at\":\"2026-05-11T00:00:00+00:00\",\"site_id\":\"01M4ZNEXMTWPNAVC5Q1CX89F3X\",\"intervals\":[{\"in_at\":\"2026-05-10T04:00:00+00:00\",\"out_at\":\"2026-05-11T00:00:00+00:00\"}],\"actual_seconds\":72000,\"payable_seconds\":72000,\"attendance_record_id\":\"01M4ZYHNERSW2GMV0C45FKFZ5Q\",\"employment_contract_id\":\"01M4ZTNEC5YK6TFJR0TWEWEZWF\"}]\nمفتاح تقني: threshold_seconds\n57600\nمفتاح تقني: total_actual_seconds\n72000\nمفتاح تقني: total_payable_seconds\n72000\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+    },
+    {
+      "id": "01M4ZYHQ0Z2H0NQY833DCDFQ0A",
+      "databaseKind": "over_16h_person_day",
+      "databaseAlias": "S325",
+      "databaseDate": "2026-05-10",
+      "uiKind": "over_16h_person_day",
+      "uiStatus": "open",
+      "uiSubject": "موظف اختبار S325 · 90037 · 10/05/2026",
+      "evidence": {
+        "contributions": [
+          {
+            "in_at": "2026-05-10T04:00:00+00:00",
+            "out_at": "2026-05-11T09:30:00+00:00",
+            "site_id": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+            "intervals": [
+              {
+                "in_at": "2026-05-10T04:00:00+00:00",
+                "out_at": "2026-05-11T09:30:00+00:00"
+              }
+            ],
+            "actual_seconds": 106200,
+            "payable_seconds": 106200,
+            "attendance_record_id": "01M4ZYHNZMBPF3FBTCVQD2306A",
+            "employment_contract_id": "01M4ZTV0CP5EY1GBPW483PDA4N"
+          }
+        ],
+        "threshold_seconds": 57600,
+        "total_actual_seconds": 106200,
+        "total_payable_seconds": 106200
+      },
+      "admissibleResolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "resolutionControls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "renderedText": "يوم شخص يتجاوز 16 ساعة\nموظف اختبار S325 · 90037 · 10/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90037\nالاسم\nموظف اختبار S325\nالموقع\n—\nالقسم\n—\nالتاريخ\n10/05/2026\nالعمر\n1.4\nموعد الاستحقاق\n17/10/2026 17:13\nالأدلة\nمفتاح تقني: contributions\n[{\"in_at\":\"2026-05-10T04:00:00+00:00\",\"out_at\":\"2026-05-11T09:30:00+00:00\",\"site_id\":\"01M4ZNEXMTWPNAVC5Q1CX89F3X\",\"intervals\":[{\"in_at\":\"2026-05-10T04:00:00+00:00\",\"out_at\":\"2026-05-11T09:30:00+00:00\"}],\"actual_seconds\":106200,\"payable_seconds\":106200,\"attendance_record_id\":\"01M4ZYHNZMBPF3FBTCVQD2306A\",\"employment_contract_id\":\"01M4ZTV0CP5EY1GBPW483PDA4N\"}]\nمفتاح تقني: threshold_seconds\n57600\nمفتاح تقني: total_actual_seconds\n106200\nمفتاح تقني: total_payable_seconds\n106200\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+    },
+    {
+      "id": "01M4ZYHQ1292BFBW1HPTCF1RRC",
+      "databaseKind": "over_16h_person_day",
+      "databaseAlias": "S237",
+      "databaseDate": "2026-05-02",
+      "uiKind": "over_16h_person_day",
+      "uiStatus": "open",
+      "uiSubject": "موظف اختبار S237 · 90031 · 02/05/2026",
+      "evidence": {
+        "contributions": [
+          {
+            "in_at": "2026-05-02T04:00:00+00:00",
+            "out_at": "2026-05-03T04:00:00+00:00",
+            "site_id": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+            "intervals": [
+              {
+                "in_at": "2026-05-02T04:00:00+00:00",
+                "out_at": "2026-05-03T04:00:00+00:00"
+              }
+            ],
+            "actual_seconds": 86400,
+            "payable_seconds": 86400,
+            "attendance_record_id": "01M4ZYHP6MQEGKCT7FQ3ZGWK22",
+            "employment_contract_id": "01M4ZTSXMSED3MHRKZ0DQZ52Q4"
+          }
+        ],
+        "threshold_seconds": 57600,
+        "total_actual_seconds": 86400,
+        "total_payable_seconds": 86400
+      },
+      "admissibleResolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "resolutionControls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "renderedText": "يوم شخص يتجاوز 16 ساعة\nموظف اختبار S237 · 90031 · 02/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90031\nالاسم\nموظف اختبار S237\nالموقع\n—\nالقسم\n—\nالتاريخ\n02/05/2026\nالعمر\n1.4\nموعد الاستحقاق\n17/10/2026 17:13\nالأدلة\nمفتاح تقني: contributions\n[{\"in_at\":\"2026-05-02T04:00:00+00:00\",\"out_at\":\"2026-05-03T04:00:00+00:00\",\"site_id\":\"01M4ZNEXMTWPNAVC5Q1CX89F3X\",\"intervals\":[{\"in_at\":\"2026-05-02T04:00:00+00:00\",\"out_at\":\"2026-05-03T04:00:00+00:00\"}],\"actual_seconds\":86400,\"payable_seconds\":86400,\"attendance_record_id\":\"01M4ZYHP6MQEGKCT7FQ3ZGWK22\",\"employment_contract_id\":\"01M4ZTSXMSED3MHRKZ0DQZ52Q4\"}]\nمفتاح تقني: threshold_seconds\n57600\nمفتاح تقني: total_actual_seconds\n86400\nمفتاح تقني: total_payable_seconds\n86400\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+    },
+    {
+      "id": "01M5039EG62JJSXN9Y3EQ07719",
+      "databaseKind": "over_24h_person_day",
+      "databaseAlias": "S325",
+      "databaseDate": "2026-05-10",
+      "uiKind": "over_24h_person_day",
+      "uiStatus": "open",
+      "uiSubject": "موظف اختبار S325 · 90037 · 10/05/2026",
+      "evidence": {
+        "contributions": [
+          {
+            "in_at": "2026-05-10T04:00:00+00:00",
+            "out_at": "2026-05-11T09:30:00+00:00",
+            "site_id": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+            "intervals": [
+              {
+                "in_at": "2026-05-10T04:00:00+00:00",
+                "out_at": "2026-05-11T09:30:00+00:00"
+              }
+            ],
+            "actual_seconds": 106200,
+            "payable_seconds": 106200,
+            "attendance_record_id": "01M4ZYHNZMBPF3FBTCVQD2306A",
+            "employment_contract_id": "01M4ZTV0CP5EY1GBPW483PDA4N"
+          }
+        ],
+        "threshold_seconds": 86400,
+        "total_actual_seconds": 106200,
+        "total_payable_seconds": 106200
+      },
+      "admissibleResolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "resolutionControls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "renderedText": "يوم شخص يتجاوز 24 ساعة\nموظف اختبار S325 · 90037 · 10/05/2026\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90037\nالاسم\nموظف اختبار S325\nالموقع\n—\nالقسم\n—\nالتاريخ\n10/05/2026\nالعمر\n0\nموعد الاستحقاق\n17/10/2026 18:35\nالأدلة\nمفتاح تقني: contributions\n[{\"in_at\":\"2026-05-10T04:00:00+00:00\",\"out_at\":\"2026-05-11T09:30:00+00:00\",\"site_id\":\"01M4ZNEXMTWPNAVC5Q1CX89F3X\",\"intervals\":[{\"in_at\":\"2026-05-10T04:00:00+00:00\",\"out_at\":\"2026-05-11T09:30:00+00:00\"}],\"actual_seconds\":106200,\"payable_seconds\":106200,\"attendance_record_id\":\"01M4ZYHNZMBPF3FBTCVQD2306A\",\"employment_contract_id\":\"01M4ZTV0CP5EY1GBPW483PDA4N\"}]\nمفتاح تقني: threshold_seconds\n86400\nمفتاح تقني: total_actual_seconds\n106200\nمفتاح تقني: total_payable_seconds\n106200\nصحّح حضور اليوم من فاحص البصمات\nتصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في فاحص البصمات ، صحّح المقطع، ثم اضغط «تحقق من التصحيح».\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nجارٍ تحميل دليل المستخدمين…\nإقرار\nتحقق من التصحيح\nتأجيل مع سبب\nتصعيد"
+    }
+  ],
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-shut/qa/coverage/2026-04_05/shutdown/runs/2026-10-15-run-01/sql/1792078661632-stage3-shut0405-current-open-queue-readback.txt"
+}

@@ -1,0 +1,25 @@
+{
+  "stage": "stage1b-smoke-final",
+  "database": "tajwal_qa_shut0405_202605_snap_smoke_world",
+  "apiSessions": [
+    {
+      "database": "tajwal_qa_shut0405_202605_snap_smoke_world",
+      "application": "qa-shut0405-api",
+      "state": "idle"
+    },
+    {
+      "database": "tajwal_qa_shut0405_202605_snap_smoke_world",
+      "application": "qa-shut0405-api",
+      "state": "idle"
+    },
+    {
+      "database": "tajwal_qa_shut0405_202605_snap_smoke_world",
+      "application": "qa-shut0405-api",
+      "state": "idle"
+    }
+  ],
+  "actor": "U-152",
+  "apiPort": 3650,
+  "appPort": 4823,
+  "check": "API login and /auth/me, then pg_stat_activity readback of the live API pool session"
+}

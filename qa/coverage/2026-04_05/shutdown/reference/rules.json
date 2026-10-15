@@ -1,0 +1,272 @@
+{
+  "schema_version": 1,
+  "client_label": "OMCO shutdown (كشوفات التشفيت اومكو)",
+  "period_start": "2026-04-13",
+  "period_end": "2026-05-17",
+  "timezone": "Asia/Amman",
+  "department_labels_raw": [
+    "amco-outage4-2026",
+    "amco-smc2 4-2026",
+    "BMD -DROPPING CHUTES INSULATION WORK G2",
+    "bmd -jey &abdel",
+    "bmd asfour &eng laith",
+    "bmd asfour &eng laith group 3",
+    "bmd eng mutaz",
+    "bmd habashna &zebn & eng laith group 2",
+    "bmd night shift om106240",
+    "EMD 4-2026",
+    "ENG MUTAZ -G1 WELDING",
+    "IMD 4-2026",
+    "iti scaffolding april 2026",
+    "lift operator april 2026",
+    "mhd p.o :om106252",
+    "MHD-HK"
+  ],
+  "job_titles_raw": [
+    "0",
+    "builder",
+    "Fabricater",
+    "fabricater",
+    "gass cuter",
+    "Helper",
+    "HK",
+    "HSE",
+    "insulation",
+    "lp welder",
+    "Mechanical ELECTRIC",
+    "Mechanical technician",
+    "PIPE FITTER",
+    "RIGGER",
+    "SCAFFOLDER",
+    "SUPER BMD",
+    "SUPER WELDER HP",
+    "WELDER",
+    "Welder",
+    "WELDER HP",
+    "WELDER LP",
+    "اداري"
+  ],
+  "formula_money_columns": {
+    "All (Salary)": [
+      "AN",
+      "AO",
+      "AP",
+      "AQ",
+      "AR",
+      "AS",
+      "AT",
+      "AU",
+      "BA"
+    ],
+    "meaning": {
+      "AN": "cycle hours",
+      "AO": "bonus (blank)",
+      "AP": "gross/basic = daily rate ÷ 12 × hours",
+      "AQ": "SS employee (blank)",
+      "AR": "manual cycle advance withholding",
+      "AS": "manual deductions",
+      "AT": "AR + AS + AQ",
+      "AU": "AP − AT",
+      "BA": "transfer type (not money; retained at user request)"
+    }
+  },
+  "rules": [
+    {
+      "id": "cycle",
+      "flag": "reference",
+      "rule": "Free-date cycle 2026-04-13 through 2026-05-17; E:AM holds 18 April and 17 May dates.",
+      "source": [
+        "المباشرات!A1",
+        "All (Salary)!E1:AM1",
+        "corpus unit 05-shutdown.py"
+      ]
+    },
+    {
+      "id": "cycle_run",
+      "flag": "reference",
+      "rule": "One P-9 free-date cycle is priced by one P-2 run; one slip per (run, contract, calendar-month half).",
+      "source": [
+        "DECISIONS.md PD-399/410",
+        "requirements.md BR-19, FR-PAY-16"
+      ]
+    },
+    {
+      "id": "settlement",
+      "flag": "reference",
+      "rule": "P-12 assembles one person settlement after both halves; deduct AR, AS and tax once; truncate final net once to 2 decimals.",
+      "source": [
+        "DECISIONS.md PD-399/410",
+        "PRD.md §§3.2.6, 5.5.8–5.5.9",
+        "requirements.md FR-PAY-6/16"
+      ]
+    },
+    {
+      "id": "pay_model",
+      "flag": "reference",
+      "rule": "flat_cycle prices every worked hour at daily_rate/12; standard day 12 h; classification still runs and OT/rest/PH receive no premium.",
+      "source": [
+        "All (Salary)!AP2:AP457",
+        "requirements.md BR-20/21",
+        "DECISIONS.md PD-399/437"
+      ]
+    },
+    {
+      "id": "roster",
+      "flag": "convention",
+      "rule": "No reusable roster is sourced. Use one SHUT-12D segment per positive-work run; if a zero-day gap lies between positive runs inside the person's first/last work window, extend the preceding segment over that gap so it is an explicit shortfall. 12 h 07:00–19:00 without break.",
+      "source": [
+        "الدوام!D2:GQ573",
+        "All (Salary)!E:AM",
+        "requirements.md BR-20, FR-ATT-6/9",
+        "lesson 40 CLOCKS-DAY"
+      ]
+    },
+    {
+      "id": "identity",
+      "flag": "derived",
+      "rule": "Six twin pairs are six people with non-overlapping same-date work; merge to one contract each. S263 rows 272/456 both have 17 JOD/day, so that pair has no numeric rate change.",
+      "source": [
+        "All (Salary)!B2:B457",
+        "All (Salary)!D15:D16,D29:D30,D88:D89,D168:D169,D268:D269,D272/D456",
+        "lesson 21"
+      ]
+    },
+    {
+      "id": "start_dates",
+      "flag": "convention",
+      "rule": "START: contract begins at the earlier of memo start and first worked day; without memo use first worked day. End all at 2026-05-17.",
+      "source": [
+        "المباشرات!G3:G366",
+        "All (Salary)!E:AM",
+        "lessons 7/24"
+      ]
+    },
+    {
+      "id": "rates",
+      "flag": "reference",
+      "rule": "A populated All (Salary)!D cell is the input day rate; preserve DATA lookup as SI evidence. Blank subset cells use memo rate, then DATA lookup, then normalized-job median.",
+      "source": [
+        "All (Salary)!D2:D457",
+        "DATA!D2:D940",
+        "المباشرات!H3:H366",
+        "CONVENTION RATE-MISSING",
+        "corpus RULE 1"
+      ]
+    },
+    {
+      "id": "rate_change",
+      "flag": "convention",
+      "rule": "Twin rate effective date follows memo where present; otherwise use later-starting source row's first work date. S164 has no memo date; TWIN-ROW uses 2026-04-28 and differs from old-rate source-row work 2026-05-13…17 (SI-540/OR-SHUT-RATE-TWIN). S263 remains 17→17 across its row split.",
+      "source": [
+        "All (Salary)!D twin rows",
+        "المباشرات!H3:H366",
+        "CONVENTION TWIN-ROW",
+        "SI-540"
+      ]
+    },
+    {
+      "id": "departments",
+      "flag": "derived",
+      "rule": "All (Salary)!C is job title; DATA!AR has 16 raw department/package-like labels. No payroll department mapping exists in workbook.",
+      "source": [
+        "All (Salary)!C2:C457",
+        "DATA!AR2:AR940",
+        "BR-19/FR-BIL-9"
+      ]
+    },
+    {
+      "id": "public_holidays",
+      "flag": "reference",
+      "rule": "Apply no project PH. PD-136/requirements §4.4 reject the 1 May daily-wage overlay; Jordan's official calendar identifies Labour Day on 1 May and Independence Day on 25 May; the Prime Ministry set Eid Al-Adha leave for 26–30 May, all after cycle end.",
+      "source": [
+        "All (Salary)!E:AM; no PH marker",
+        "requirements.md §4.4",
+        "DECISIONS.md PD-135–140",
+        "Jordan MFA public holidays https://www.mfa.gov.jo/content/public-holidays",
+        "Jordan PM circular 2026-04-27 https://www.pm.gov.jo/AR//NewsDetails/am0751"
+      ]
+    },
+    {
+      "id": "premiums",
+      "flag": "reference",
+      "rule": "Set OT/rest/PH multipliers to 1.0 and holiday allowance off. No rest days/PH are rostered; no allowance amount exists.",
+      "source": [
+        "BR-6a, BR-20/21",
+        "GAPS.md G-54/G-63/G-64/G-80"
+      ]
+    },
+    {
+      "id": "advances",
+      "flag": "convention",
+      "rule": "ADV-AR: use each person's All (Salary)!AR as one cycle advance input, recovered once at P-12; voucher and aggregate sheets remain evidence.",
+      "source": [
+        "All (Salary)!AR2:AR457",
+        "السلف المصدر!A2:G518",
+        "السلف تجميع!A2:E333",
+        "G-49",
+        "PD-735/742"
+      ]
+    },
+    {
+      "id": "manual_deductions",
+      "flag": "convention",
+      "rule": "MANUAL-OVERRIDES: each positive AS becomes one P-7 deduction after first compute; amount matches AS. Missing reason/evidence is OR-SHUT-AS.",
+      "source": [
+        "All (Salary)!AS2:AS457",
+        "BR-16",
+        "PD-430/734"
+      ]
+    },
+    {
+      "id": "social_security",
+      "flag": "convention",
+      "rule": "SS-NONE: AQ is blank, no one is enrolled, system SS is zero. Daily-worker statutory threshold is 16 days/calendar month and triggers OR-SHUT-SS.",
+      "source": [
+        "All (Salary)!AQ2:AQ457",
+        "BR-9a/9b",
+        "G-50"
+      ]
+    },
+    {
+      "id": "tax",
+      "flag": "convention",
+      "rule": "TAX-JO2026/G-28: keep income tax on, load labelled 2026 progressive bands and apply by monthly half. Workbook tax is zero; casual-work treatment is OR-SHUT-TAX.",
+      "source": [
+        "FR-PAY-4",
+        "G-28",
+        "Maint/Golden build_expected.py"
+      ]
+    },
+    {
+      "id": "channels",
+      "flag": "reference",
+      "rule": "BA mixes channel/status values. Tajwal models payment channel FR-PAY-5/17 and BR-18 on-salary routing; target/payee evidence is absent.",
+      "source": [
+        "All (Salary)!BA2:BA457",
+        "FR-PAY-5/17",
+        "BR-18",
+        "PRD P-10/P-12/P-13"
+      ]
+    },
+    {
+      "id": "billing",
+      "flag": "derived",
+      "rule": "No sale rate, PO, invoice, billable flag or billing sheet; payroll only.",
+      "source": [
+        "Shutdown workbook sheets",
+        "BR-15",
+        "FR-BIL-1/9"
+      ]
+    },
+    {
+      "id": "rounding",
+      "flag": "reference",
+      "rule": "Exact Decimal arithmetic through lines; truncate P-12 net once per person to 2 decimals.",
+      "source": [
+        "PRD §5.5.9",
+        "FR-PAY-6",
+        "INV-12"
+      ]
+    }
+  ]
+}
