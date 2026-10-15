@@ -11,11 +11,11 @@ import { line, money, parseParameters, scale20 } from './pay-model/common.js'
  *   holiday_work  = holiday_hours × personal_basic_hourly × ph_multiplier
  *
  * `basic_hourly_on(d)` = salary ÷ d for monthly/shifts, the day rate ÷ divisor for
- * daily-wage. Overtime rides the PREMIUM denominator; rest and holiday work ride the
- * person's BASIC hourly rate. An `ot_rule.base_override` replaces the numerator for OT
- * only (Golden prices OT on 290
- * rather than the contract salary; on a daily-wage contract the 290 rides the statutory
- * 8 h × calendar-day denominator — PD-404).
+ * daily-wage. Overtime rides the PREMIUM denominator. Monthly/shifts rest and holiday work
+ * keep their existing `basicHourlyOn(input, ot, basicDenominator)` behavior while G-37/G-39
+ * remain open. For daily-wage rest/holiday only, drop `ot_rule.base_override` and use the
+ * person's rate, per requirements.md:180 / PD-438. The override continues to price OT; on a
+ * daily-wage contract its 290 uses the statutory 8 h × calendar-day denominator (PD-404).
  *
  * PD-13: when the authorisation gate is off for the period, the unauthorised seconds are
  * priced as authorised (the trace says `gate: off (historical)`); otherwise they are an
@@ -134,7 +134,7 @@ export function buildPremiumLines(input: PayModelEvaluationInput): EvaluatedLine
   const basicDenominator = basicDenominatorHours(input)
   const basicHourly = input.templateCode === 'daily_wage'
     ? dailyWageBasicHourly(input)
-    : money(input).div(basicDenominator)
+    : basicHourlyOn(input, ot ?? emptyOt(), basicDenominator)
   // PD-383: the ot_rule's two denominators are RATIOS relative to the pay model's basic
   // denominator (phase 0 shipped both at 1.0000 — «the shape of a flat contract»), so the
   // premium denominator in HOURS is basic × premium_denominator ÷ basic_denominator: the

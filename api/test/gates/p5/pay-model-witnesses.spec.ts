@@ -336,6 +336,24 @@ describe('premium witnesses — spec §2.4 through the evaluator (PD-383: the ot
     expect(amountOf(lines, 'holiday_work')).toBe('29.0322')
   })
 
+  it('monthly rest preserves the pre-G-80 override base on 7466b04d pending an owner ruling', async () => {
+    const { lines } = await createPayrollEvaluator().evaluate(
+      monthly600({
+        restDaySeconds: hours(8),
+        actualSeconds: hours(216),
+        restDayMultiplier: '1.0000',
+        otRuleParameters: { ...OT_MULTIPLIER, base_override: '290.0000' },
+      }),
+      CTX,
+    )
+    const rest = lines.find((line) => line.lineType === 'rest_day_work')!
+
+    // On 7466b04d, basicHourlyOn(monthly, OT rule, 8 × 31) was 290 ÷ 248.
+    // Eight rest hours at ×1 truncate to 9.3548 JD.
+    expect(rest.unitRate).toBe('1.16935483870967741935')
+    expect(rest.amount).toBe('9.3548')
+  })
+
   it('G-80 · daily rest uses the personal rate and rest rule; the OT override stays on OT only', async () => {
     const g80Input = input({
         attendanceType: 'يوميات',
