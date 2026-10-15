@@ -65,6 +65,7 @@ export function createAllowanceCalculator(): AllowanceCalculator {
         personId: string
         periodRef: string
         resolved?: { ruleId: string; parameters: Record<string, unknown> }
+        dailyWage?: boolean
         /** PD-673 §12.2 item 4 — present only for a fixed-pay exempt contract. */
         fixedPayExempt?: boolean
         unpaidLeaveDates?: readonly string[]
@@ -115,6 +116,7 @@ export function createAllowanceCalculator(): AllowanceCalculator {
             input.fixedPayExempt
               ? { unpaidLeaveDates: input.unpaidLeaveDates ?? [] }
               : undefined,
+            input.dailyWage ?? false,
           )
           let patternDays = own.patternDays
           const workedBySegment = new Map<string, number>([[row.id, own.workedDays]])
@@ -130,6 +132,8 @@ export function createAllowanceCalculator(): AllowanceCalculator {
                 segment.contractId,
                 segment.windowFrom,
                 segment.windowTo,
+                undefined,
+                input.dailyWage ?? false,
               )
               patternDays += counted.patternDays
               workedBySegment.set(segment.id, counted.workedDays)

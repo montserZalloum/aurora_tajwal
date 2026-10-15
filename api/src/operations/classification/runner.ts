@@ -1071,7 +1071,13 @@ export function buildClassificationRunner(
         ? null
         : Hours.fromDecimalHours(sourceParams.standard_day_hours).seconds
 
-    const preloadedRoster = preload === undefined ? undefined : (preload.roster.get(key) ?? null)
+    const preloadedRoster =
+      preload === undefined
+        ? await rosterDay(record.employment_contract_id, record.entry_date, 'payroll', tx)
+        : (preload.roster.get(key) ?? null)
+    const dailyWage =
+      preloadedRoster?.day_kind === 'public_holiday' &&
+      (await isDailyWageModel(resolver, subject, record.entry_date))
     const dayInput = await buildDayInput(
       {
         employmentContractId: record.employment_contract_id,
@@ -1080,7 +1086,7 @@ export function buildClassificationRunner(
         inAt: record.punch_in_at,
         outAt: record.punch_out_at,
       },
-      { standardDaySeconds },
+      { standardDaySeconds, dailyWage },
       tx,
       preloadedRoster,
     )
@@ -1104,6 +1110,9 @@ export function buildClassificationRunner(
       firstPass,
       midnightParams.bucket_source,
       multiplierResolution.multipliers,
+      resolver,
+      subject,
+      dailyWage,
       preload,
     )
 
@@ -1404,6 +1413,9 @@ export function buildClassificationRunner(
     firstPass: FirstPassResult,
     defaultSource: MidnightSplitSource,
     multipliers: ResolvedMultipliers,
+    resolver: ExplainableResolver,
+    subject: TargetingSubject,
+    entryDailyWage: boolean,
     preload?: RunPreload,
   ): Promise<{
     applied: boolean
@@ -1459,8 +1471,20 @@ export function buildClassificationRunner(
       )
       for (const row of rows) recognisedRestDates.add(row.date)
     }
-    const entryIsPh = dayInput.roster.kind === 'public_holiday' || recognisedRestDates.has(inDate)
-    const nextIsPh = nextDay?.day_kind === 'public_holiday' || recognisedRestDates.has(nextDate)
+    const nextHasPhEvidence =
+      nextDay?.day_kind === 'public_holiday' || recognisedRestDates.has(nextDate)
+    const entryHasRecognisedRestPh = recognisedRestDates.has(inDate)
+    const entryIsDailyWage =
+      entryDailyWage ||
+      (entryHasRecognisedRestPh && (await isDailyWageModel(resolver, subject, inDate)))
+    const nextIsDailyWage =
+      nextHasPhEvidence && (await isDailyWageModel(resolver, subject, nextDate))
+    const entryIsPh =
+      !entryIsDailyWage &&
+      (dayInput.roster.kind === 'public_holiday' || entryHasRecognisedRestPh)
+    const nextIsPh =
+      !nextIsDailyWage &&
+      (nextDay?.day_kind === 'public_holiday' || recognisedRestDates.has(nextDate))
     if (entryIsPh === nextIsPh) {
       return { applied: false, source: defaultSource, splitResult: null, decisionId: null, openChoice: false, choicePayload: null }
     }
@@ -1771,6 +1795,22 @@ function evidenceOf(resolution: ExplainableResolution): RuleEvidenceEntryShape {
       won: candidate.won,
     })),
     ruleSetVersion: requireVersion(resolution),
+  }
+}
+
+async function isDailyWageModel(
+  resolver: ExplainableResolver,
+  subject: TargetingSubject,
+  date: string,
+): Promise<boolean> {
+  try {
+    return (await resolver.resolve('pay_model', subject, date)).step.templateCode === 'daily_wage'
+  } catch (error) {
+    // Classification is also used by pre-payroll fixtures and legacy rule sets that do not
+    // carry a pay_model. Preserve their existing behavior; ambiguity and other resolver
+    // failures still halt the subject rather than guessing.
+    if (error instanceof NoRuleResolves) return false
+    throw error
   }
 }
 

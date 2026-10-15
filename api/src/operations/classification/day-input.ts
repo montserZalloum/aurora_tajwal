@@ -61,11 +61,14 @@ export type DayInputOptions = {
   standardDaySeconds: number | null
   /**
    * `client_holiday_recognition` already applied (FR-FRI-11). A `public_holiday` roster
-   * cover ALWAYS carries its own recognition (spec §2.1/§2.2, PD-349), so it cannot be
-   * demoted. Setting this `true` may ADDITIONALLY mark/promote a work/rest/unassigned day —
-   * the future `calendar` source promotes a day the roster does not itself call a PH.
+   * cover normally carries its own recognition (spec §2.1/§2.2, PD-349); the daily-wage
+   * contract-day exclusion below is the §4.4 exception. Setting this `true` may ADDITIONALLY
+   * mark/promote a work/rest/unassigned day — the future `calendar` source promotes a day the
+   * roster does not itself call a PH.
    */
   recognisedPublicHoliday?: boolean
+  /** The resolved pay model for this contract-date is daily-wage; §4.4 excludes its PH overlay. */
+  dailyWage?: boolean
 }
 
 /**
@@ -100,7 +103,14 @@ export async function buildDayInput(
     preloadedRoster !== undefined
       ? preloadedRoster
       : await rosterDay(row.employmentContractId, row.entryDate, 'payroll', tx)
-  const roster = rosterCoverOf(day, row.entryDate)
+  const rawRoster = rosterCoverOf(day, row.entryDate)
+  // PH overlays are stored on shared patterns, which can also serve shift contracts. Resolve
+  // the exclusion on this contract-day so a daily-wage worker keeps the underlying work hours
+  // without changing the pattern-day shared by shift crews.
+  const roster =
+    options.dailyWage === true && rawRoster?.kind === 'public_holiday'
+      ? { ...rawRoster, kind: 'work' as const }
+      : rawRoster
   const inAt = instantOf(row.inAt)
   const outAt = instantOf(row.outAt)
 
@@ -108,7 +118,8 @@ export async function buildDayInput(
   // §2.1/§2.2, PD-349): it forces the flag true and cannot be demoted. An explicit `true`
   // may additionally mark/promote a work/rest/unassigned day for phase 7's calendar source.
   const recognisedPublicHoliday =
-    roster?.kind === 'public_holiday' || options.recognisedPublicHoliday === true
+    options.dailyWage !== true &&
+    (rawRoster?.kind === 'public_holiday' || options.recognisedPublicHoliday === true)
 
   return dayInputSchema.parse({
     actualSeconds: row.payableSeconds,

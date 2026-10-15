@@ -66,7 +66,7 @@ describe('classifier version freshness', () => {
     }
 
     expect(await ownerPool().query('SELECT public.classifier_version() AS version')).toMatchObject({
-      rows: [{ version: 2 }],
+      rows: [{ version: 3 }],
     })
     expect(await read()).toEqual({ records: 3, classified: 3, missing: 0, stale: 3, halted: 0 })
     expect(await sweepClassificationCoverageGaps()).toBeGreaterThanOrEqual(1)
@@ -87,7 +87,7 @@ describe('classifier version freshness', () => {
          FROM day_classification WHERE id = ANY($1::text[])`,
       [dayRows.map((row) => row.id)],
     )
-    expect(healedRows.every((row) => row.classifier_version === 2 && row.rule_set_version >= 1)).toBe(true)
+    expect(healedRows.every((row) => row.classifier_version === 3 && row.rule_set_version >= 1)).toBe(true)
     expect(await read()).toEqual({ records: 3, classified: 3, missing: 0, stale: 0, halted: 0 })
     const { rows: sweepRequests } = await ownerPool().query<{ count: number; source_kind: string }>(
       `SELECT count(*)::int AS count, min(source_kind) AS source_kind
