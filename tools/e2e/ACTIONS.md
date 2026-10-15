@@ -2,6 +2,8 @@
 
 QA scenarios say **what business action** they perform (`e3.amendContract`, `p2.runPayroll`, `t7.resolveItem`); the action owns navigation, selectors, dialogs, waits and the API response. Lanes do not write one-off Playwright flows for a screen that has an action, and a missing action is added here (not in a run folder) when it is reusable.
 
+T-7 `resolveItem` requires `reason` for `resolution: 'discarded'`, trims it, and submits through the screen's reason form. Callers must provide a reason of at least three characters.
+
 ## Contract (binding for every action)
 
 - **Layout:** one module per screen token under `actions/` (`e3.ts`, `p2.ts`, `t7.ts`, `r5.ts` …), re-exported from `actions/index.ts` as a namespace (`export * as e3 from './e3.js'`). Shared dialog/table/picker helpers go in `actions/_ui.ts`, not copied per module.

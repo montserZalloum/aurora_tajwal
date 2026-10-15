@@ -342,7 +342,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     const until = businessDateTimeLocalToInstant(deferUntil)
     if (!reason || !until) return
     deferMutation.mutate(
-      { id: deferItemId, body: { until, reason_code_id: reason } },
+      { id: deferItemId, body: { until, reason_code_id: reason, ...(deferNote.trim() ? { note: deferNote.trim() } : {}) } },
       {
         onSuccess: () => {
           notify('تم تأجيل البند مع تسجيل السبب')
@@ -352,9 +352,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     )
   }
 
-  function postResolve(item: ReviewQueueItemDetail, rk: ResolutionKind, ref: ResolutionRef | null) {
+  function postResolve(item: ReviewQueueItemDetail, rk: ResolutionKind, ref: ResolutionRef | null, note?: string) {
     resolveMutation.mutate(
-      { id: item.id, body: { resolution_kind: rk, resolution_ref: ref } },
+      { id: item.id, body: { resolution_kind: rk, resolution_ref: ref, ...(note === undefined ? {} : { note }) } },
       {
         onSuccess: () => {
           notify(`تم حل ${item.subject ?? item.person_name_ar ?? 'البند المحدد'}${rk === 'candidate_chosen' ? ' — وفق الاحتساب المختار' : ''}`)
@@ -369,6 +369,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
    *  uses the candidate the operator already chose (the must-pick guard survives);
    *  anything else opens the inline ref form for its one required key. */
   function startResolve(item: ReviewQueueItemDetail, rk: ResolutionKind) {
+    if (rk === 'discarded') {
+      setResolvingWith(rk)
+      setRefText('')
+      return
+    }
     if (item.kind === 'cross_contract_overlap' && rk === 'corrected') {
       // This is a re-check action, not a request to name an attendance_adjustment row.
       postResolve(item, rk, null)
@@ -405,6 +410,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     const value = refText.trim()
     if (!refField || !value) return
     postResolve(item, resolvingWith, { [refField]: value } as ResolutionRef)
+  }
+
+  function confirmDiscardReason(item: ReviewQueueItemDetail) {
+    const reason = refText.trim()
+    if (resolvingWith !== 'discarded' || reason.length < 3 || resolveMutation.isPending) return
+    postResolve(item, 'discarded', null, reason)
   }
 
   function assignChosenContract(item: ReviewQueueItemDetail) {
@@ -689,6 +700,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     {detail.status === 'deferred' && detail.deferred_until && (
                       <p className="text-[10px] text-amber-700 mt-2 flex items-center gap-1"><PauseCircle className="w-3.5 h-3.5" /> مؤجَّل — <Code>{fmtDateTime(detail.deferred_until)}</Code></p>
                     )}
+                    {detail.status === 'deferred' && detail.defer_note && (
+                      <p className="text-[10px] text-amber-800 mt-1"><strong>ملاحظة التأجيل:</strong> {detail.defer_note}</p>
+                    )}
+                    {detail.resolution_note && (
+                      <p data-testid={TESTIDS.t7.resolutionNote} className="text-[10px] text-slate-700 mt-2">
+                        <strong>{detail.resolution_kind === 'discarded' ? 'سبب التجاهل:' : 'ملاحظة الحل:'}</strong> {detail.resolution_note}
+                      </p>
+                    )}
                     {detail.escalated_at && (
                       <p className="text-[10px] text-purple-700 mt-1 flex items-center gap-1"><ArrowUpRight className="w-3.5 h-3.5" /> مُصعَّد إلى {detail.escalates_to_role_name_ar ?? '—'}</p>
                     )}
@@ -943,7 +962,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       </Button>
                     </div>
 
-                    {resolvingWith !== null && detail.resolution_ref_field[resolvingWith] && detail.resolution_ref_field[resolvingWith] !== 'candidate_key' && (
+                    {resolvingWith === 'discarded' && (
+                      <div className="flex flex-wrap items-end gap-2 mt-2 border-t border-slate-100 pt-2">
+                        <Field label="سبب تجاهل البند" required className="flex-1 min-w-[180px]">
+                          <Textarea aria-label="سبب تجاهل البند" data-testid={TESTIDS.t7.discardReason} value={refText} onChange={(e) => setRefText(e.target.value)} rows={3} />
+                        </Field>
+                        <Button data-testid={TESTIDS.t7.confirmResolution} variant="primary" disabled={refText.trim().length < 3 || resolveMutation.isPending} onClick={() => confirmDiscardReason(detail)}>تأكيد</Button>
+                        <Button data-testid={TESTIDS.t7.cancelResolution} variant="ghost" onClick={() => setResolvingWith(null)}>إلغاء</Button>
+                      </div>
+                    )}
+
+                    {resolvingWith !== null && resolvingWith !== 'discarded' && detail.resolution_ref_field[resolvingWith] && detail.resolution_ref_field[resolvingWith] !== 'candidate_key' && (
                       <div className="flex flex-wrap items-end gap-2 mt-2 border-t border-slate-100 pt-2">
                         <Field label={<span>مرجع الحل — {RESOLUTION_REF_FIELD_LABEL_AR[detail.resolution_ref_field[resolvingWith] as keyof typeof RESOLUTION_REF_FIELD_LABEL_AR]}</span>} className="flex-1 min-w-[180px]">
                           <Input data-testid={TESTIDS.t7.resolutionRef} value={refText} onChange={(e) => setRefText(e.target.value)} placeholder="أدخل المعرّف…" />
@@ -996,9 +1025,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Field label="ملاحظة (اختياري)">
           <Textarea data-testid={TESTIDS.t7.deferNote} value={deferNote} onChange={(e) => setDeferNote(e.target.value)} rows={3} />
         </Field>
-        {/* 0302 has `resolution_note` and no defer note — the note is collected for the
-            operator's own wording only and goes nowhere on the wire. */}
-        <p className="text-[10px] text-slate-400">الملاحظة لا تُحفظ في هذه المرحلة</p>
         {deferMutation.isError && (
           <Callout tone="red" title="تعذّر تأجيل البند" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
             {deferMutation.error.messageAr || deferMutation.error.messageEn || 'تعذّر الاتصال بالخادم'}

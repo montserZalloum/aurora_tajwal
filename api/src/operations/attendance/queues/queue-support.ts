@@ -129,6 +129,7 @@ export type QueueItemDbRow = {
   assigned_at: Date | null
   deferred_until: Date | null
   defer_reason_code_id: string | null
+  defer_note: string | null
   resolution_kind: ResolutionKind | null
   resolution_ref: Record<string, unknown> | null
   resolution_note: string | null
@@ -191,7 +192,7 @@ export const QUEUE_ITEM_DETAIL_SELECT = `
     q.escalates_to_role_id, esc_role.name_ar AS escalates_to_role_name_ar,
     q.escalated_at, q.blocks_close, q.queue_sla_rule_id,
     q.status, q.assigned_to, q.assigned_at,
-    q.deferred_until, q.defer_reason_code_id,
+    q.deferred_until, q.defer_reason_code_id, q.defer_note,
     q.resolution_kind, q.resolution_ref, q.resolution_note,
     q.resolved_by, q.resolved_at, q.reason_code_id,
     q.created_at, q.updated_at,
@@ -396,6 +397,7 @@ export function mapQueueItemRow(row: QueueItemDbRow, now: Date): ReviewQueueItem
     assigned_at: row.assigned_at ? row.assigned_at.toISOString() : null,
     deferred_until: row.deferred_until ? row.deferred_until.toISOString() : null,
     defer_reason_code_id: row.defer_reason_code_id,
+    defer_note: row.defer_note,
 
     resolution_kind: row.resolution_kind,
     resolution_ref: row.resolution_ref as ResolutionRef | null,

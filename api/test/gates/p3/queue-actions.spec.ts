@@ -147,6 +147,7 @@ type AuditEventRow = {
   entity_type: string
   entity_id: string | null
   reason: string | null
+  after: Record<string, unknown> | null
 }
 
 /** THE READ THAT REPLACES THE JOIN THAT DOES NOT EXIST (R-34). `assigned_to`/`resolved_by` carry
@@ -155,7 +156,7 @@ type AuditEventRow = {
  *  this" that the schema actually supports. */
 async function readAuditEvent(id: string): Promise<AuditEventRow> {
   const { rows } = await ownerPool().query<AuditEventRow>(
-    `SELECT actor_id, action, entity_type, entity_id, reason FROM audit_event WHERE id = $1`,
+    `SELECT actor_id, action, entity_type, entity_id, reason, after FROM audit_event WHERE id = $1`,
     [id],
   )
   const row = rows[0]
@@ -178,8 +179,10 @@ type QueueActionResponseBody = {
     assigned_at?: string | null
     deferred_until?: string | null
     defer_reason_code_id?: string | null
+    defer_note?: string | null
     escalated_at?: string | null
     resolution_kind?: string | null
+    resolution_note?: string | null
     resolved_by?: string | null
   }
   audit_event_id?: string
@@ -349,7 +352,7 @@ describe('review-queue actions — gate.md:64, corrected by PD-155 and R-34', ()
         ).toBe('update')
       })
 
-      it('defer — POST .../defer requires {until, reason_code_id} (0302:122-124), moves status to deferred, and is audited — the ONLY record of who deferred it', async () => {
+      it('defer — POST .../defer requires {until, reason_code_id} and persists an optional note (0302:122-124), moves status to deferred, and is audited — the ONLY record of who deferred it', async () => {
         const item = await seedReviewQueueItemFixture({
           kind: 'unpaired_punch',
           subjectRef: { punch_event_id: 'PUNCH-QACT-DEFER-1' },
@@ -357,10 +360,11 @@ describe('review-queue actions — gate.md:64, corrected by PD-155 and R-34', ()
         const { agent, userAccountId: actorId } = await app.asStaff()
         const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'QDEFER' })
         const UNTIL = '2026-10-05T00:00:00.000Z'
+        const NOTE = 'مراجعة مستندات المصدر قبل استكمال المعالجة'
 
         const response = await agent
           .post(`/api/review-queue/${item.id}/defer`)
-          .send({ until: UNTIL, reason_code_id: reasonCodeId })
+          .send({ until: UNTIL, reason_code_id: reasonCodeId, note: `  ${NOTE}  ` })
         assertSanity(response, [404, 201])
         expect(response.status, `POST .../defer: got ${response.status}`).toBe(201)
 
@@ -368,6 +372,7 @@ describe('review-queue actions — gate.md:64, corrected by PD-155 and R-34', ()
         expect(body.item?.status).toBe('deferred')
         expect(body.item?.deferred_until).toBe(UNTIL)
         expect(body.item?.defer_reason_code_id).toBe(reasonCodeId)
+        expect(body.item?.defer_note).toBe(NOTE)
 
         // 0302 has NO `deferred_by` column at all — unlike assign/resolve, there is not even a
         // bare, FK-less column to (mis)read. audit_event is not merely the safer choice here;
@@ -377,6 +382,8 @@ describe('review-queue actions — gate.md:64, corrected by PD-155 and R-34', ()
         expect(audit.entity_id).toBe(item.id)
         expect(audit.actor_id).toBe(actorId)
         expect(audit.action).toBe('update')
+        expect(audit.reason).toBe(NOTE)
+        expect(audit.after).toMatchObject({ defer_note: NOTE })
       })
 
       it('escalate — POST .../escalate {} (strictObject, queue.ts:545 — the empty body IS the contract) moves status to escalated and is audited', async () => {
@@ -414,12 +421,23 @@ describe('review-queue actions — gate.md:64, corrected by PD-155 and R-34', ()
           subjectRef: { punch_event_id: 'PUNCH-QACT-RESOLVE-OK-1' },
         })
         const { agent, userAccountId: actorId } = await app.asStaff()
+        const REASON = 'تصرّف اختباري: لا يوجد مقابل في المصدر المورَّد'
 
         // 'discarded' is admissible for unpaired_punch (enums.ts:303) and its
         // RESOLUTION_REF_FIELD is null (queue.ts:419) — no resolution_ref object is required.
-        const response = await agent
+        const missingReason = await agent
           .post(`/api/review-queue/${item.id}/resolve`)
           .send({ resolution_kind: 'discarded' })
+        expect(missingReason.status, missingReason.text).toBe(422)
+
+        const shortReason = await agent
+          .post(`/api/review-queue/${item.id}/resolve`)
+          .send({ resolution_kind: 'discarded', note: '   x  ' })
+        expect(shortReason.status, shortReason.text).toBe(422)
+
+        const response = await agent
+          .post(`/api/review-queue/${item.id}/resolve`)
+          .send({ resolution_kind: 'discarded', note: `  ${REASON}  ` })
         assertSanity(response, [404, 201])
         expect(response.status, `POST .../resolve (admissible kind): got ${response.status}`).toBe(
           201,
@@ -428,6 +446,7 @@ describe('review-queue actions — gate.md:64, corrected by PD-155 and R-34', ()
         const body = response.body as QueueActionResponseBody
         expect(body.item?.status).toBe('resolved')
         expect(body.item?.resolution_kind).toBe('discarded')
+        expect(body.item?.resolution_note).toBe(REASON)
         // Unlike assign's `assignee`, `resolveQueueItemSchema` (queue.ts:582-590) names
         // resolution_kind, resolution_ref, reason_code_id and note — NEVER a resolver id — so
         // resolved_by (bare TEXT, no FK, 0302:103) can only be the calling actor, not a caller
@@ -439,6 +458,8 @@ describe('review-queue actions — gate.md:64, corrected by PD-155 and R-34', ()
         expect(audit.entity_id).toBe(item.id)
         expect(audit.actor_id).toBe(actorId)
         expect(audit.action).toBe('update')
+        expect(audit.reason).toBe(REASON)
+        expect(audit.after).toMatchObject({ resolution_note: REASON })
 
         // A resolved item is off the queue: the list no longer returns it (it came back with
         // its «إقرار» button after a refresh, and the second click hit the 409), and its own
@@ -448,7 +469,8 @@ describe('review-queue actions — gate.md:64, corrected by PD-155 and R-34', ()
         expect((listed.body as { rows: { id: string }[] }).rows.map((row) => row.id)).not.toContain(item.id)
         const detail = await agent.get(`/api/review-queue/${item.id}`)
         expect(detail.status, detail.text).toBe(200)
-        expect((detail.body as { admissible_resolutions: string[] }).admissible_resolutions).toEqual([])
+        expect((detail.body as { admissible_resolutions: string[]; resolution_note: string }).admissible_resolutions).toEqual([])
+        expect((detail.body as { resolution_note: string }).resolution_note).toBe(REASON)
 
         // RP-4: the item is a searchable audit record, and its resolve — stored as `update`,
         // the only word audit_event.action admits — is named by the operator's verb.

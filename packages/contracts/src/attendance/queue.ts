@@ -437,6 +437,8 @@ export type ReviewQueueItemRow = {
    *  `review_queue_item_deferred_has_both`), never a way to make an item quiet. */
   deferred_until: string | null
   defer_reason_code_id: string | null
+  /** Optional operator wording captured with the deferral and retained in item history. */
+  defer_note: string | null
 
   resolution_kind: ResolutionKind | null
   /** What the resolution POINTS AT — the created pair, the named contract, the attached
@@ -638,18 +640,15 @@ export const assignQueueItemSchema = z.strictObject({
 export type AssignQueueItemInput = z.infer<typeof assignQueueItemSchema>
 
 /**
- * `POST /review-queue/{id}/defer {until, reason_code_id}`.
+ * `POST /review-queue/{id}/defer {until, reason_code_id, note?}`.
  *
  * BOTH ARE REQUIRED, and the database says so too (`review_queue_item_deferred_has_both`):
  * a deferral is a decision with a date and a reason, never a way to make an item quiet. An
  * optional `until` would be an item deferred to no particular time, which is a resolved item
  * with none of a resolution's obligations.
  *
- * THE PROTOTYPE NEVER COLLECTS `until`. T-7's defer modal collects a reason code from
- * `REASON_CODES.filter(r => r.applies === 'تعديل دوام')` and an optional free-text note, and
- * nothing else — so the wiring of T-7 must ADD a date field, and the modal's note has
- * nowhere to land (0302 has `resolution_note` and no defer note). Both are named in the
- * phase report; neither is patched over here.
+ * T-7 collects an optional free-text note alongside the required date and reason code. The
+ * note is stored separately from the resolution note in `review_queue_item.defer_note`.
  */
 export const deferQueueItemSchema = z.strictObject({
   /** When it becomes actionable again. An instant, not a date: an item deferred «until the
@@ -657,6 +656,7 @@ export const deferQueueItemSchema = z.strictObject({
    *  `TIMESTAMPTZ`. */
   until: instantString,
   reason_code_id: id,
+  note: z.string().trim().max(1000).optional(),
 })
 export type DeferQueueItemInput = z.infer<typeof deferQueueItemSchema>
 
@@ -711,10 +711,10 @@ export const resolveQueueItemSchema = z
   .strictObject({
     resolution_kind: resolutionKind,
     resolution_ref: resolutionRefSchema.nullable().default(null),
-    /** Optional in §4. The action is audited either way; the reason code is what the
-     *  completeness report groups by when a kind is being resolved the same way every time. */
+    /** Free text is optional for most resolutions; discarding requires a trimmed reason.
+     *  The reason code remains the grouping key for recurring resolution decisions. */
     reason_code_id: id.optional(),
-    note: reasonText.optional(),
+    note: z.string().trim().pipe(reasonText).optional(),
   })
   .superRefine((body, ctx) => {
     const field = RESOLUTION_REF_FIELD[body.resolution_kind]
@@ -736,6 +736,13 @@ export const resolveQueueItemSchema = z
           path: ['resolution_ref', key],
         })
       }
+    }
+    if (body.resolution_kind === 'discarded' && body.note === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'discarded requires a reason of at least three characters',
+        path: ['note'],
+      })
     }
   })
 export type ResolveQueueItemInput = z.infer<typeof resolveQueueItemSchema>

@@ -369,7 +369,7 @@ export async function decideMidnightPh(page: ActionPage, input: { source: 'overt
   })
 }
 
-export async function resolveItem(page: ActionPage, input: { resolution: string; reference?: string }, opts: ActionOptions = {}): Promise<{ status: number; json: unknown }> {
+export async function resolveItem(page: ActionPage, input: { resolution: string; reference?: string; reason?: string }, opts: ActionOptions = {}): Promise<{ status: number; json: unknown }> {
   return evidence(page, opts, `T-7 resolve ${input.resolution}`, async () => {
     const label: Record<string, string> = { discarded: 'استبعاد', acknowledged: 'إقرار', corrected: 'تصحيح', authorisation_attached: 'إرفاق تفويض', accepted_unauthorised: 'قبول غير مفوَّض', candidate_chosen: 'اختيار الاحتساب', paired: 'اقتران' }
     const controls = page.getByTestId('t7-resolve')
@@ -383,6 +383,18 @@ export async function resolveItem(page: ActionPage, input: { resolution: string;
       throw new HarnessError('SELECTOR_NOT_FOUND', `T-7 does not offer ${input.resolution} for this item; follow the owning-screen route shown in the queue detail.`)
     }
     const button = namedCount ? named.first() : genericAcknowledgement.first()
+    if (input.resolution === 'discarded') {
+      const reasonText = input.reason?.trim() ?? ''
+      if (reasonText.length < 3) {
+        throw new HarnessError('CONFIGURATION', 'T-7 discard requires a reason of at least three characters.')
+      }
+      await button.click()
+      const reason = page.getByTestId('t7-discard-reason')
+      await reason.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 15_000 })
+      await reason.fill(reasonText)
+      const result = await clickAndWaitForApi(page.getByTestId('t7-confirm-resolution'), { page, method: 'POST', urlPattern: /\/review-queue\/[^/]+\/resolve$/ })
+      return { status: result.status, json: result.json }
+    }
     if (input.reference) {
       await button.click()
       const reference = page.getByTestId('t7-resolution-ref')
