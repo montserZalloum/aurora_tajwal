@@ -728,6 +728,54 @@ describe('the row is created once a document is attached (INV-21, authorisation.
 // `serveLiveOrgFixtures` for exactly which endpoint each field's id comes from.
 
 describe('the create form binds live ids, never a @tajwal/seed-data fixture', () => {
+  it('shows a lower-scope requester account but defaults to a different requester', async () => {
+    const selfId = '01USER0000000000LIVESELF01'
+    serve('GET', /^\/api\/auth\/me(?:\?|$)/, {
+      body: {
+        user: { id: selfId, login: 'live-self', display_name: 'رئيس القسم' },
+        realm: 'staff', roles: [], role_names_ar: [], permissions: [], scopes: [], field_visibility: {},
+      },
+    })
+    serve('GET', /^\/api\/overtime-authorizations\/requester-options(?:\?|$)/, {
+      body: { rows: [
+        { id: selfId, display_name: 'رئيس القسم' },
+        { id: LIVE_REQUESTER_ID, display_name: LIVE_REQUESTER_NAME },
+      ] },
+    })
+
+    mount()
+    const dialog = openCreateDialog()
+    const requester = selectFor(dialog, 'مقدِّم الطلب')
+    await waitFor(() => {
+      expect(Array.from(requester.options).map((option) => option.value)).toContain(selfId)
+      expect(Array.from(requester.options).map((option) => option.value)).toContain(LIVE_REQUESTER_ID)
+    })
+    expect(requester.value).toBe(LIVE_REQUESTER_ID)
+  })
+
+  it('loads people for the selected department and authorisation window', async () => {
+    mount()
+    const dialog = openCreateDialog()
+    await waitFor(() => expect(selectFor(dialog, 'الموقع').options.length).toBeGreaterThan(0))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'شخص-فترة' }))
+    fireEvent.change(dialog.querySelector('[data-testid="a17-valid-from"]') as HTMLInputElement, {
+      target: { value: '2026-09-01' },
+    })
+    fireEvent.change(dialog.querySelector('[data-testid="a17-valid-to"]') as HTMLInputElement, {
+      target: { value: '2026-09-30' },
+    })
+
+    await waitFor(() => {
+      const matching = callsTo('GET', /^\/api\/persons(?:\?|$)/)
+        .map((call) => new URL(call.url, 'http://a17.test'))
+        .find((url) => url.searchParams.get('contract_window_from') === '2026-09-01')
+      expect(matching, 'A-17 did not reload the person picker for its selected dates').toBeTruthy()
+      expect(matching?.searchParams.get('contract_window_to')).toBe('2026-09-30')
+      expect(matching?.searchParams.get('site')).toBe(LIVE_SITE_ID)
+      expect(matching?.searchParams.get('department')).toBe(LIVE_DEPARTMENT_ID)
+    })
+  })
+
   it('a live-only site is pickable, and picking it makes a live-only person pickable too', async () => {
     mount()
     const dialog = openCreateDialog()

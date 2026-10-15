@@ -25,7 +25,11 @@ describe('A-17 narrow requester options', () => {
   beforeEach(async () => {
     org = await seedOrgFixture()
     reasonCodeId = await seedReasonCode({ domain: 'overtime_authorization', code: 'A17REQ' })
-    const requester = await seedUser({ id: 'a17req-active-staff', login: 'a17req-active' })
+    const requester = await seedUser({
+      id: 'a17req-active-staff',
+      login: 'a17req-active',
+      scopes: [{ kind: 'department', ref: org.openDepartmentId }],
+    })
     offeredRequesterId = requester.id
     await seedUser({ id: 'a17req-inactive-staff', login: 'a17req-inactive', status: 'suspended' })
     await seedUser({ id: 'a17req-client-user', login: 'a17req-client', realm: 'external' })
@@ -104,6 +108,152 @@ describe('A-17 narrow requester options', () => {
         expect(created.status, created.text).toBe(201)
         expect(created.body.requested_by).toBe(row.id)
       }
+    })
+  })
+
+  it('allows a department-scoped head to list and submit for that department only', async () => {
+    const otherDepartmentRequester = await seedUser({
+      id: 'a17req-other-department-staff',
+      login: 'a17req-other-department',
+      scopes: [{ kind: 'department', ref: org.closedDepartmentId }],
+    })
+    const { agent, userAccountId } = await app.asStaffWith(allowedPermissions('department_head'))
+    await ownerPool().query('DELETE FROM data_scope WHERE user_account_id = $1', [userAccountId])
+    await ownerPool().query(
+      `INSERT INTO data_scope (id, user_account_id, scope_kind, scope_ref, granted_by, valid_from)
+       VALUES ('DS-A17REQ-DEPARTMENT-ONLY', $1, 'department', $2, 'seed', DATE '2020-01-01')`,
+      [userAccountId, org.openDepartmentId],
+    )
+
+    const offered = await agent.get(OPTIONS_PATH)
+    expect(offered.status, offered.text).toBe(200)
+    expect(offered.body.rows.map((row: { id: string }) => row.id)).toContain(offeredRequesterId)
+    // Lower-scope users can identify themselves in the picker, but the existing
+    // create-time segregation rule still refuses self-approval.
+    expect(offered.body.rows.map((row: { id: string }) => row.id)).toContain(userAccountId)
+    expect(offered.body.rows.map((row: { id: string }) => row.id)).not.toContain(otherDepartmentRequester.id)
+
+    await withAttendanceSettings({ otAuthorizationGateFrom: null }, async () => {
+      const accepted = await agent
+        .post('/api/overtime-authorizations')
+        .set('Idempotency-Key', 'a17-requester-department-create')
+        .field('scope_kind', 'department_period')
+        .field('scope_ref', org.openDepartmentId)
+        .field('department_id', org.openDepartmentId)
+        .field('from_date', '2026-08-10')
+        .field('to_date', '2026-08-20')
+        .field('reason_code_id', reasonCodeId)
+        .field('requested_by', offeredRequesterId)
+        .attach(AUTHORIZATION_DOCUMENT_PART, pdfBytes(), {
+          filename: 'a17-requester-department.pdf',
+          contentType: 'application/pdf',
+        })
+      expect(accepted.status, accepted.text).toBe(201)
+
+      const refused = await agent
+        .post('/api/overtime-authorizations')
+        .set('Idempotency-Key', 'a17-requester-other-department-refused')
+        .field('scope_kind', 'department_period')
+        .field('scope_ref', org.closedDepartmentId)
+        .field('department_id', org.closedDepartmentId)
+        .field('from_date', '2026-09-10')
+        .field('to_date', '2026-09-20')
+        .field('reason_code_id', reasonCodeId)
+        .field('requested_by', offeredRequesterId)
+        .attach(AUTHORIZATION_DOCUMENT_PART, pdfBytes(), {
+          filename: 'a17-requester-other-department.pdf',
+          contentType: 'application/pdf',
+        })
+      expect([403, 422]).toContain(refused.status)
+    })
+  })
+
+  it('allows a site-scoped head to submit for departments at that site', async () => {
+    const otherOrg = await seedOrgFixture({ n: 2 })
+    const siteRequester = await seedUser({
+      id: 'a17req-site-staff',
+      login: 'a17req-site',
+      scopes: [{ kind: 'site', ref: org.siteId }],
+    })
+    const otherSiteRequester = await seedUser({
+      id: 'a17req-other-site-staff',
+      login: 'a17req-other-site',
+      scopes: [{ kind: 'site', ref: otherOrg.siteId }],
+    })
+    const { agent, userAccountId } = await app.asStaffWith(allowedPermissions('site_manager'))
+    await ownerPool().query('DELETE FROM data_scope WHERE user_account_id = $1', [userAccountId])
+    await ownerPool().query(
+      `INSERT INTO data_scope (id, user_account_id, scope_kind, scope_ref, granted_by, valid_from)
+       VALUES ('DS-A17REQ-SITE-ONLY', $1, 'site', $2, 'seed', DATE '2020-01-01')`,
+      [userAccountId, org.siteId],
+    )
+
+    const offered = await agent.get(OPTIONS_PATH)
+    expect(offered.status, offered.text).toBe(200)
+    expect(offered.body.rows.map((row: { id: string }) => row.id)).toContain(userAccountId)
+    expect(offered.body.rows.map((row: { id: string }) => row.id)).toContain(siteRequester.id)
+    expect(offered.body.rows.map((row: { id: string }) => row.id)).not.toContain(otherSiteRequester.id)
+
+    await withAttendanceSettings({ otAuthorizationGateFrom: null }, async () => {
+      const accepted = await agent
+        .post('/api/overtime-authorizations')
+        .set('Idempotency-Key', 'a17-requester-site-create')
+        .field('scope_kind', 'department_period')
+        .field('scope_ref', org.closedDepartmentId)
+        .field('department_id', org.closedDepartmentId)
+        .field('from_date', '2026-08-10')
+        .field('to_date', '2026-08-20')
+        .field('reason_code_id', reasonCodeId)
+        .field('requested_by', siteRequester.id)
+        .attach(AUTHORIZATION_DOCUMENT_PART, pdfBytes(), {
+          filename: 'a17-requester-site.pdf',
+          contentType: 'application/pdf',
+        })
+      expect(accepted.status, accepted.text).toBe(201)
+
+      const refused = await agent
+        .post('/api/overtime-authorizations')
+        .set('Idempotency-Key', 'a17-requester-outside-site-refused')
+        .field('scope_kind', 'department_period')
+        .field('scope_ref', otherOrg.openDepartmentId)
+        .field('department_id', otherOrg.openDepartmentId)
+        .field('from_date', '2026-09-10')
+        .field('to_date', '2026-09-20')
+        .field('reason_code_id', reasonCodeId)
+        .field('requested_by', siteRequester.id)
+        .attach(AUTHORIZATION_DOCUMENT_PART, pdfBytes(), {
+          filename: 'a17-requester-outside-site.pdf',
+          contentType: 'application/pdf',
+        })
+      expect([403, 422]).toContain(refused.status)
+    })
+  })
+
+  it('keeps the entity-scoped project-manager requester list unchanged', async () => {
+    const { agent, userAccountId } = await app.asStaffWith(allowedPermissions('project_manager'))
+    const result = await agent.get(OPTIONS_PATH)
+
+    expect(result.status, result.text).toBe(200)
+    expect(result.body.rows.map((row: { id: string }) => row.id)).toContain(offeredRequesterId)
+    expect(result.body.rows.map((row: { id: string }) => row.id)).not.toContain(userAccountId)
+
+    await withAttendanceSettings({ otAuthorizationGateFrom: null }, async () => {
+      const created = await agent
+        .post('/api/overtime-authorizations')
+        .set('Idempotency-Key', 'a17-requester-project-manager-create')
+        .field('scope_kind', 'department_period')
+        .field('scope_ref', org.openDepartmentId)
+        .field('department_id', org.openDepartmentId)
+        .field('from_date', '2026-09-10')
+        .field('to_date', '2026-09-20')
+        .field('reason_code_id', reasonCodeId)
+        .field('requested_by', offeredRequesterId)
+        .attach(AUTHORIZATION_DOCUMENT_PART, pdfBytes(), {
+          filename: 'a17-requester-project-manager.pdf',
+          contentType: 'application/pdf',
+        })
+      expect(created.status, created.text).toBe(201)
+      expect(created.body.requested_by).toBe(offeredRequesterId)
     })
   })
 

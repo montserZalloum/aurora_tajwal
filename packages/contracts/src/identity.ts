@@ -133,11 +133,33 @@ export const personListQuerySchema = z.strictObject({
   q: z.string().trim().min(1).max(200).optional(),
   scope: z.string().min(1).optional(),
   site: id.optional(),
+  department: id.optional(),
+  contract_window_from: dateString.optional(),
+  contract_window_to: dateString.optional(),
   attendance_type: z.enum(ATTENDANCE_TYPES).optional(),
   status: z.enum(PERSON_STATUSES).optional(),
   tag: id.optional(),
   include_drafts: z.enum(['true', 'false']).optional(),
   ...pageQuerySchema.shape,
+}).superRefine((query, context) => {
+  if ((query.contract_window_from === undefined) !== (query.contract_window_to === undefined)) {
+    context.addIssue({
+      code: 'custom',
+      path: [query.contract_window_from === undefined ? 'contract_window_from' : 'contract_window_to'],
+      message: 'contract window requires both start and end dates',
+    })
+  }
+  if (
+    query.contract_window_from !== undefined &&
+    query.contract_window_to !== undefined &&
+    query.contract_window_from > query.contract_window_to
+  ) {
+    context.addIssue({
+      code: 'custom',
+      path: ['contract_window_to'],
+      message: 'contract window end must be on or after its start',
+    })
+  }
 })
 export type PersonListQueryInput = z.infer<typeof personListQuerySchema>
 

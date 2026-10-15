@@ -274,6 +274,9 @@ export type PersonListParams = {
   limit?: number
   q?: string
   site?: string
+  department?: string
+  contract_window_from?: string
+  contract_window_to?: string
   attendance_type?: string
   status?: string
   tag?: string
@@ -331,7 +334,7 @@ export function usePersons(
   const page: PageParams = paged
     ? { page: params.page ?? 1, limit: params.limit ?? 50 }
     : OPTION_PAGE
-  const request = {
+  const request: PersonListParams & { page: number; limit: number } = {
     page: page.page,
     limit: page.limit,
     q: params.q,
@@ -340,6 +343,11 @@ export function usePersons(
     status: params.status,
     tag: params.tag,
   }
+  // Keep the established query-key and URL shape for every existing caller. A-17
+  // opts into these additional filters explicitly.
+  if (params.department !== undefined) request.department = params.department
+  if (params.contract_window_from !== undefined) request.contract_window_from = params.contract_window_from
+  if (params.contract_window_to !== undefined) request.contract_window_to = params.contract_window_to
   const query = useQuery<ListResponse<PersonListRow>, ApiError>(
     {
       queryKey: KEYS.persons(request),
@@ -347,6 +355,9 @@ export function usePersons(
         `/persons${qs({
           q: request.q,
           site: request.site,
+          department: request.department,
+          contract_window_from: request.contract_window_from,
+          contract_window_to: request.contract_window_to,
           attendance_type: request.attendance_type,
           status: request.status,
           tag: request.tag,
