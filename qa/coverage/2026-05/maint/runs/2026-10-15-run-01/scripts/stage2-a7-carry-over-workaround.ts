@@ -1,10 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { assertGuardedDatabase, loadConfig } from '../config.js'
-import { closeContext, createContext, launchBrowser } from '../browser.js'
-import { loginAs } from '../auth.js'
-import { readonlyQuery } from '../sql.js'
-import { a7 } from './index.js'
+import { assertGuardedDatabase, closeContext, createContext, launchBrowser, loadConfig, loginAs, readonlyQuery } from '@tajwal/e2e'
+import { a7 } from '@tajwal/e2e/actions'
 
 const config = loadConfig()
 assertGuardedDatabase(config)
