@@ -16,14 +16,14 @@ import { Repository, type WriteContext } from '../../../platform/db/repository.j
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import {
   LEAVE_SCOPE_COLUMNS,
-  days,
   daysText,
+  currentContractAnchor,
   insertBalanceOpening,
   isPreviousContractYear,
   mapLeaveBalanceRow,
   mapLeaveTypeRow,
   missingRow,
-  wholeMonthsBetween,
+  projectedAccrualDays,
   type LeaveBalanceDbRow,
   type LeaveTypeDbRow,
 } from './leave-support.js'
@@ -54,10 +54,14 @@ type Movement = {
   adjusted: DecimalValue
   anchor: string
   latestId: string | null
+  hasEntitlementMovement: boolean
 }
 
 function zeroMovement(): Movement {
-  return { opening: new Dec(0), accrued: new Dec(0), taken: new Dec(0), adjusted: new Dec(0), anchor: '', latestId: null }
+  return {
+    opening: new Dec(0), accrued: new Dec(0), taken: new Dec(0), adjusted: new Dec(0),
+    anchor: '', latestId: null, hasEntitlementMovement: false,
+  }
 }
 
 function balanceRow(
@@ -149,13 +153,15 @@ async function loadMovements(
     adjusted: string
     anchor: string | null
     id: string | null
+    has_entitlement_movement: boolean | null
   }>(
     `SELECT COALESCE(SUM(opening_days), 0)::text AS opening,
             COALESCE(SUM(accrued), 0)::text AS accrued,
             COALESCE(SUM(taken), 0)::text AS taken,
             COALESCE(SUM(adjusted), 0)::text AS adjusted,
             (ARRAY_AGG(contract_year_anchor::text ORDER BY as_of DESC, created_at DESC))[1] AS anchor,
-            (ARRAY_AGG(id ORDER BY as_of DESC, created_at DESC))[1] AS id
+            (ARRAY_AGG(id ORDER BY as_of DESC, created_at DESC))[1] AS id,
+            BOOL_OR(source IN ('opening', 'accrual')) AS has_entitlement_movement
        FROM leave_balance
       WHERE person_id = $1 AND leave_type_id = $2 AND as_of <= $3::date
         AND ($4::text IS NULL OR legal_entity_id = $4)`,
@@ -170,21 +176,8 @@ async function loadMovements(
     adjusted: new Dec(row.adjusted),
     anchor: row.anchor ?? asOf,
     latestId: row.id,
+    hasEntitlementMovement: row.has_entitlement_movement ?? false,
   }
-}
-
-/** The current contract's `effective_from` — the anchor for a fresh monthly-pro-rata projection. */
-async function contractAnchor(tx: Tx, personId: string, asOf: string): Promise<string> {
-  const { rows } = await tx.query<{ effective_from: string }>(
-    `SELECT effective_from::text AS effective_from
-       FROM employment_contract
-      WHERE person_id = $1 AND effective_from <= $2::date
-        AND (effective_to IS NULL OR effective_to > $2::date)
-      ORDER BY effective_from DESC
-      LIMIT 1`,
-    [personId, asOf],
-  )
-  return rows[0]?.effective_from ?? asOf
 }
 
 export function createLeaveBalanceService(): LeaveBalanceService {
@@ -203,21 +196,25 @@ export function createLeaveBalanceService(): LeaveBalanceService {
           if (movement.latestId) {
             const lapsed =
               type.expires_with_contract_year && isPreviousContractYear(movement.anchor, query.as_of)
-            rows.push(balanceRow(query.person, rowType, query.as_of, lapsed ? zeroMovement() : movement))
+            if (lapsed) {
+              rows.push(balanceRow(query.person, rowType, query.as_of, zeroMovement()))
+            } else {
+              if (!movement.hasEntitlementMovement) {
+                const projected = projectedAccrualDays(type, movement.anchor, query.as_of)
+                if (projected !== null) movement.accrued = movement.accrued.plus(projected)
+              }
+              rows.push(balanceRow(query.person, rowType, query.as_of, movement))
+            }
             continue
           }
           // No ledger row: project the accrual rule for the current contract year. A
           // direct grant is credited at approval, never projected here.
-          if (type.direct_grant || type.accrual_rule === 'none') continue
-          const anchor = await contractAnchor(tx, query.person, query.as_of)
+          const anchor = await currentContractAnchor(tx, query.person, query.as_of)
+          const projectedDays = projectedAccrualDays(type, anchor, query.as_of)
+          if (projectedDays === null) continue
           const projected = zeroMovement()
           projected.anchor = anchor
-          projected.accrued =
-            type.accrual_rule === 'annual_grant'
-              ? days(type.annual_entitlement_days)
-              : days(type.annual_entitlement_days)
-                  .mul(wholeMonthsBetween(anchor, query.as_of))
-                  .div(12)
+          projected.accrued = projectedDays
           rows.push(balanceRow(query.person, rowType, query.as_of, projected))
         }
         const page = pageOf(query)

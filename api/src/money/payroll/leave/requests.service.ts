@@ -25,11 +25,14 @@ import { Repository, type WriteContext } from '../../../platform/db/repository.j
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import {
   addYears,
+  currentContractAnchor,
   dateRange,
   daysText,
   insertBalanceMovement,
+  isPreviousContractYear,
   mapLeaveRequestRow,
   missingRow,
+  projectedAccrualDays,
   type LeaveRequestDbRow,
   type LeaveTypeDbRow,
 } from './leave-support.js'
@@ -299,23 +302,37 @@ async function currentAvailable(
   tx: Tx,
   entityId: string | undefined,
   personId: string,
-  leaveTypeId: string,
+  type: LeaveTypeDbRow,
   asOf: string,
-): Promise<{ available: DecimalValue; hasLedger: boolean; anchor: string }> {
-  const { rows } = await tx.query<{ available: string; rows: string; anchor: string | null }>(
+): Promise<{ available: DecimalValue; hasBalance: boolean }> {
+  const { rows } = await tx.query<{
+    available: string
+    rows: string
+    anchor: string | null
+    has_entitlement_movement: boolean | null
+  }>(
     `SELECT COALESCE(SUM(opening_days + accrued - taken + adjusted), 0)::text AS available,
             COUNT(*)::text AS rows,
-            (ARRAY_AGG(contract_year_anchor::text ORDER BY as_of DESC, created_at DESC))[1] AS anchor
+            (ARRAY_AGG(contract_year_anchor::text ORDER BY as_of DESC, created_at DESC))[1] AS anchor,
+            BOOL_OR(source IN ('opening', 'accrual')) AS has_entitlement_movement
        FROM leave_balance
       WHERE person_id = $1 AND leave_type_id = $2 AND as_of <= $3::date
         AND ($4::text IS NULL OR legal_entity_id = $4)`,
-    [personId, leaveTypeId, asOf, entityId ?? null],
+    [personId, type.id, asOf, entityId ?? null],
   )
   const row = rows[0]
+  const hasLedger = Number(row?.rows ?? '0') > 0
+  const anchor = row?.anchor ?? await currentContractAnchor(tx, personId, asOf)
+  const hasEntitlementMovement = row?.has_entitlement_movement ?? false
+  const projected = hasEntitlementMovement ? null : projectedAccrualDays(type, anchor, asOf)
+  let available = new Dec(row?.available ?? '0')
+  if (projected !== null) available = available.plus(projected)
+  if (hasLedger && type.expires_with_contract_year && isPreviousContractYear(anchor, asOf)) {
+    available = new Dec(0)
+  }
   return {
-    available: new Dec(row?.available ?? '0'),
-    hasLedger: Number(row?.rows ?? '0') > 0,
-    anchor: row?.anchor ?? asOf,
+    available,
+    hasBalance: hasLedger || projected !== null,
   }
 }
 
@@ -551,15 +568,15 @@ export function createLeaveRequestService(): LeaveRequestService {
           })
         }
 
-        const { available, hasLedger } = await currentAvailable(
+        const { available, hasBalance } = await currentAvailable(
           tx,
           entityId,
           request.person_id,
-          type.id,
+          type,
           decidedOn,
         )
         const requested = new Dec(request.days)
-        const capped = !type.direct_grant && hasLedger && requested.greaterThan(available)
+        const capped = !type.direct_grant && hasBalance && requested.greaterThan(available)
         const credited = capped ? available : requested
         // P5-FIX-13 (PD-422): an exhausted balance credits nothing — `days > 0` (0506:130)
         // forbids a zero-day approval and a silent one would hide the decision. 409, the
