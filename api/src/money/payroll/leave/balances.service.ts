@@ -199,7 +199,7 @@ export function createLeaveBalanceService(): LeaveBalanceService {
             if (lapsed) {
               rows.push(balanceRow(query.person, rowType, query.as_of, zeroMovement()))
             } else {
-              if (!movement.hasEntitlementMovement) {
+              if (!movement.hasEntitlementMovement && type.kind === 'annual') {
                 const projected = projectedAccrualDays(type, movement.anchor, query.as_of)
                 if (projected !== null) movement.accrued = movement.accrued.plus(projected)
               }

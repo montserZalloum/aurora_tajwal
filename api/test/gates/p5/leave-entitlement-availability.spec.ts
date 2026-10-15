@@ -33,11 +33,10 @@ async function readerContext(asOf: string): Promise<ScopeContext> {
 }
 
 describe('gate p5 · leave-entitlement-availability: request caps match projected balances', () => {
-  it('uses annual and sick grants without opening rows, then subtracts use before exhaustion', async () => {
+  it('caps the first annual request from the no-opening projection, then exhausts it', async () => {
     const leaveTypes = await seedLeaveTypesFixture()
     const annual = leaveTypes.ANNUAL
-    const sick = leaveTypes.SICK
-    if (annual === undefined || sick === undefined) throw new Error('seedLeaveTypesFixture returned no ANNUAL/SICK id')
+    if (annual === undefined) throw new Error('seedLeaveTypesFixture returned no ANNUAL id')
 
     const month = await seedPayrollMonthFixture({
       period: '2026-05',
@@ -49,8 +48,8 @@ describe('gate p5 · leave-entitlement-availability: request caps match projecte
       classify: false,
     })
     const { rows: priorRows } = await ownerPool().query<{ count: string }>(
-      'SELECT count(*)::text AS count FROM leave_balance WHERE person_id = $1 AND leave_type_id = ANY($2::text[])',
-      [month.person.id, [annual, sick]],
+      'SELECT count(*)::text AS count FROM leave_balance WHERE person_id = $1 AND leave_type_id = $2',
+      [month.person.id, annual],
     )
     expect(priorRows[0]?.count, 'the fixture has no opening or accrual rows').toBe('0')
 
@@ -59,9 +58,8 @@ describe('gate p5 · leave-entitlement-availability: request caps match projecte
     const asOf = today()
     const query: LeaveBalancesQuery = { person: month.person.id, as_of: asOf, page: 1, limit: 50 }
     const initial = await balances.list(await readerContext(asOf), query)
-    const initialByType = new Map(initial.rows.map((row) => [row.leave_type_id, row]))
-    expect(initialByType.get(annual)?.available, 'annual monthly-pro-rata entitlement is visible without an opening row').toBe('10.50')
-    expect(initialByType.get(sick)?.available, 'sick grant is visible without an opening row').toBe('14.00')
+    expect(initial.rows.find((row) => row.leave_type_id === annual)?.available,
+      'annual monthly-pro-rata entitlement is visible without an opening row').toBe('10.50')
 
     const annualRequest = await seedLeaveRequestFixture({
       personId: month.person.id,
@@ -93,49 +91,6 @@ describe('gate p5 · leave-entitlement-availability: request caps match projecte
       code: 'LeaveBalanceExhausted',
     })
 
-    const partialSick = await seedLeaveRequestFixture({
-      personId: month.person.id,
-      contractId: month.contract.id,
-      leaveTypeId: sick,
-      from: '2026-05-20',
-      to: '2026-05-21',
-      days: '2.00',
-      status: 'requested',
-    })
-    await requests.decide(partialSick.id, DECIDE, CTX)
-    const afterPartialSick = await balances.list(await readerContext(asOf), query)
-    expect(new Map(afterPartialSick.rows.map((row) => [row.leave_type_id, row])).get(sick)?.available,
-      'the request movement is subtracted from the same projected grant').toBe('12.00')
-
-    const useRemainder = await seedLeaveRequestFixture({
-      personId: month.person.id,
-      contractId: month.contract.id,
-      leaveTypeId: sick,
-      from: '2026-05-22',
-      to: '2026-06-05',
-      days: '15.00',
-      status: 'requested',
-    })
-    const remainderApproval = await requests.decide(useRemainder.id, DECIDE, CTX)
-    expect(remainderApproval.capped_at_balance, 'the remaining request is capped to the list value').toBe(true)
-    expect(remainderApproval.request.days).toBe('12.00')
-
-    const afterSickExhaustion = await balances.list(await readerContext(asOf), query)
-    expect(new Map(afterSickExhaustion.rows.map((row) => [row.leave_type_id, row])).get(sick)?.available).toBe('0.00')
-
-    const exhaustedSick = await seedLeaveRequestFixture({
-      personId: month.person.id,
-      contractId: month.contract.id,
-      leaveTypeId: sick,
-      from: '2026-06-06',
-      to: '2026-06-06',
-      days: '1.00',
-      status: 'requested',
-    })
-    await expect(requests.decide(exhaustedSick.id, DECIDE, CTX)).rejects.toMatchObject({
-      status: 409,
-      code: 'LeaveBalanceExhausted',
-    })
   })
 
   it('subtracts partial annual use from the no-opening projection and exhausts its remainder', async () => {

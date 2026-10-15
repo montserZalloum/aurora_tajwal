@@ -322,9 +322,10 @@ async function currentAvailable(
   )
   const row = rows[0]
   const hasLedger = Number(row?.rows ?? '0') > 0
-  const anchor = row?.anchor ?? await currentContractAnchor(tx, personId, asOf)
   const hasEntitlementMovement = row?.has_entitlement_movement ?? false
-  const projected = hasEntitlementMovement ? null : projectedAccrualDays(type, anchor, asOf)
+  const projectAnnual = type.kind === 'annual' && !hasEntitlementMovement
+  const anchor = row?.anchor ?? (projectAnnual ? await currentContractAnchor(tx, personId, asOf) : asOf)
+  const projected = projectAnnual ? projectedAccrualDays(type, anchor, asOf) : null
   let available = new Dec(row?.available ?? '0')
   if (projected !== null) available = available.plus(projected)
   if (hasLedger && type.expires_with_contract_year && isPreviousContractYear(anchor, asOf)) {
