@@ -698,6 +698,7 @@ async function resolvePremiumWindowKinds(
 ): Promise<{
   otRuleParameters: Record<string, unknown> | null
   restDayMultiplier: string | null
+  restDayRuleId: string | null
   phMultiplier: string | null
   holidayAllowanceParameters: Record<string, unknown> | null
   ruleSetVersion: number
@@ -706,6 +707,7 @@ async function resolvePremiumWindowKinds(
   const resolver = resolverFor(ruleSetId)
   let otRuleParameters: Record<string, unknown> | null = null
   let restDayMultiplier: string | null = null
+  let restDayRuleId: string | null = null
   let phMultiplier: string | null = null
   let holidayAllowanceParameters: Record<string, unknown> | null = null
   let ruleSetVersion = 0
@@ -714,7 +716,10 @@ async function resolvePremiumWindowKinds(
       const resolution = await resolver.resolve(kind, subject, subject.date)
       ruleSetVersion = resolution.step.ruleSetVersion ?? ruleSetVersion
       if (kind === 'ot_rule') otRuleParameters = resolution.parameters
-      if (kind === 'rest_day_multiplier') restDayMultiplier = enabledMultiplier(resolution.parameters)
+      if (kind === 'rest_day_multiplier') {
+        restDayMultiplier = enabledMultiplier(resolution.parameters)
+        restDayRuleId = resolution.rule.id
+      }
       if (kind === 'ph_multiplier') phMultiplier = enabledMultiplier(resolution.parameters)
       if (kind === 'holiday_allowance') holidayAllowanceParameters = resolution.parameters
     } catch (error) {
@@ -722,6 +727,7 @@ async function resolvePremiumWindowKinds(
         return {
           otRuleParameters,
           restDayMultiplier,
+          restDayRuleId,
           phMultiplier,
           holidayAllowanceParameters,
           ruleSetVersion,
@@ -733,6 +739,7 @@ async function resolvePremiumWindowKinds(
         return {
           otRuleParameters,
           restDayMultiplier,
+          restDayRuleId,
           phMultiplier,
           holidayAllowanceParameters,
           ruleSetVersion,
@@ -745,6 +752,7 @@ async function resolvePremiumWindowKinds(
   return {
     otRuleParameters,
     restDayMultiplier,
+    restDayRuleId,
     phMultiplier,
     holidayAllowanceParameters,
     ruleSetVersion,
@@ -1403,6 +1411,7 @@ async function readContractInputs(
         holidaySeconds: seconds.holidaySeconds,
         otRuleParameters: resolvedWindow.otRuleParameters,
         restDayMultiplier: resolvedWindow.restDayMultiplier,
+        restDayRuleId: resolvedWindow.restDayRuleId,
         phMultiplier: resolvedWindow.phMultiplier,
       })
       holidayAllowanceWindowParams.push({

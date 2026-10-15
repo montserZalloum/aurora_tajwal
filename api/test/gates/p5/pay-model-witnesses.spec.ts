@@ -336,6 +336,61 @@ describe('premium witnesses — spec §2.4 through the evaluator (PD-383: the ot
     expect(amountOf(lines, 'holiday_work')).toBe('29.0322')
   })
 
+  it('monthly rest preserves the pre-G-80 override base on 7466b04d pending an owner ruling', async () => {
+    const { lines } = await createPayrollEvaluator().evaluate(
+      monthly600({
+        restDaySeconds: hours(8),
+        actualSeconds: hours(216),
+        restDayMultiplier: '1.0000',
+        otRuleParameters: { ...OT_MULTIPLIER, base_override: '290.0000' },
+      }),
+      CTX,
+    )
+    const rest = lines.find((line) => line.lineType === 'rest_day_work')!
+
+    // On 7466b04d, basicHourlyOn(monthly, OT rule, 8 × 31) was 290 ÷ 248.
+    // Eight rest hours at ×1 truncate to 9.3548 JD.
+    expect(rest.unitRate).toBe('1.16935483870967741935')
+    expect(rest.amount).toBe('9.3548')
+  })
+
+  it('G-80 · daily rest uses the personal rate and rest rule; the OT override stays on OT only', async () => {
+    const g80Input = input({
+        attendanceType: 'يوميات',
+        payRateKind: 'daily',
+        payRate: '450.0000',
+        templateCode: 'daily_wage',
+        parameters: {
+          day_divisor: 12,
+          rate_source: 'salary_div_days',
+          fixed_site_rate: '1.0000',
+          ratio_numerator: '1.0000',
+          ratio_denominator: '1.0000',
+          days_param: 27,
+        },
+        ruleId: 'G80-OT-RULE',
+        restDayRuleId: 'G80-REST-RULE',
+        restDaySeconds: hours(8),
+        restDayMultiplier: '1.0000',
+        overtimeSeconds: hours(1),
+        authorisedOvertimeSeconds: hours(1),
+        actualSeconds: hours(9),
+        otRuleParameters: { ...OT_MULTIPLIER, base_override: '290.0000' },
+      })
+    const { lines } = await createPayrollEvaluator().evaluate(g80Input, CTX)
+    const rest = lines.find((line) => line.lineType === 'rest_day_work')!
+    const overtime = lines.find((line) => line.lineType === 'overtime' && line.hourClass === 'overtime')!
+
+    // Golden D11–D13: 8 h × (450 ÷ 27 ÷ 12) × 1.0 = 11.1111 JOD.
+    expect(rest.unitRate).toBe('1.38888888888888888888')
+    expect(rest.amount).toBe('11.1111')
+    expect(rest.ruleId).toBe('G80-REST-RULE')
+    // OT still uses its own override: 1 h × (290 ÷ (8 × 31)) × 1.25.
+    expect(overtime.unitRate).toBe('1.16935483870967741935')
+    expect(overtime.amount).toBe('1.4616')
+    expect(overtime.ruleId).toBe('G80-OT-RULE')
+  })
+
   it('INV-16: a premium denominator ratio above the basic one (GAS 248 against 156) is refused', async () => {
     await expect(
       createPayrollEvaluator().evaluate(

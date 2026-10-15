@@ -333,6 +333,7 @@ function priceMultiWindowPremiums(input: PayModelEvaluationInput): {
       holidaySeconds,
       otRuleParameters: w.otRuleParameters,
       restDayMultiplier: w.restDayMultiplier,
+      restDayRuleId: w.restDayRuleId,
       phMultiplier: w.phMultiplier,
     }
     for (const line of buildPremiumLines(windowedInput)) {

@@ -5,6 +5,7 @@ import { releaseProvisionalAdvancePostings } from '../advances/service.js'
 import {
   AmbiguousRuleResolution,
   ContinuityViolation,
+  Dec,
   DomainError,
   Money,
   NoRuleResolves,
@@ -43,6 +44,7 @@ import { createSsAssessmentService } from '../ss.factories.js'
 import { SsPotMissing, SsWageBoundMissing } from '../ss/assessment.service.js'
 import { createIncomeTaxCalculator } from '../tax-eos.factories.js'
 import { toPayslipLine } from '../templates/line-builder.js'
+import { buildPremiumLines } from '../templates/premiums.js'
 import type {
   ContractDayInput,
   EvaluatedLine,
@@ -155,6 +157,7 @@ type PersistedSlip = {
   personId: string
   contractId: string
   input: PayrollInputs
+  payModelInput?: PayModelEvaluationInput
   net: string
   status: 'computed' | 'halted' | 'suspended'
 }
@@ -368,6 +371,364 @@ async function carryForwardUnfrozenSettlementComponents(
       station: ctx.station ?? null,
       requestId: ctx.requestId,
     })
+  }
+}
+
+type PayModelCarryLine = {
+  id: string
+  payslipId: string
+  personId: string
+  contractId: string
+  periodRef: string
+  lineType: string
+  hourClass: string | null
+  quantitySeconds: number | null
+  quantity: string | null
+  unitRate: string | null
+  exactAmount: string
+  amount: string
+  ruleId: string | null
+  ruleSetId: string | null
+  ruleSetVersion: number | null
+  traceId: string | null
+  sequence: number
+}
+
+/** Stable JSON for pricing signatures, independent of object insertion order. */
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`
+  if (value !== null && typeof value === 'object') {
+    const record = value as Record<string, unknown>
+    return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${stableJson(record[key])}`).join(',')}}`
+  }
+  return JSON.stringify(value) ?? 'null'
+}
+
+function monthlyBasicBasis(slip: PersistedSlip): string | null {
+  const input = slip.payModelInput
+  if (
+    slip.status !== 'computed' || !input || input.fingerprintExempt ||
+    input.templateCode !== 'monthly' || input.payRateKind !== 'monthly'
+  ) return null
+  return stableJson({
+    payRate: input.payRate,
+    templateCode: input.templateCode,
+    parameters: input.parameters,
+    ruleId: input.ruleId,
+    ruleSetId: input.ruleSetId,
+    ruleSetVersion: input.ruleSetVersion,
+    periodRef: input.periodRef,
+    calendarDays: input.calendarDays,
+  })
+}
+
+/** The formula and resolved premium rules must remain the same across a carry segment. */
+function monthlyPremiumBasis(slip: PersistedSlip, lineType: 'overtime' | 'rest_day_work'): string | null {
+  const input = slip.payModelInput
+  if (
+    slip.status !== 'computed' || !input || input.fingerprintExempt ||
+    input.templateCode !== 'monthly' || input.payRateKind !== 'monthly'
+  ) return null
+  const windowRules = input.premiumWindows?.map((window) => lineType === 'overtime'
+    ? [window.ruleSetId, window.ruleSetVersion, window.otRuleParameters]
+    : [window.ruleSetId, window.ruleSetVersion, window.otRuleParameters, window.restDayMultiplier, window.restDayRuleId])
+  return stableJson({
+    payRate: input.payRate,
+    templateCode: input.templateCode,
+    parameters: input.parameters,
+    ruleId: input.ruleId,
+    ruleSetId: input.ruleSetId,
+    ruleSetVersion: input.ruleSetVersion,
+    periodRef: input.periodRef,
+    calendarDays: input.calendarDays,
+    authorisationGateOff: input.authorisationGateOff,
+    ...(lineType === 'overtime'
+      ? { otRuleParameters: input.otRuleParameters, windowRules }
+      : { otRuleParameters: input.otRuleParameters, restDayMultiplier: input.restDayMultiplier,
+          restDayRuleId: input.restDayRuleId, windowRules }),
+  })
+}
+
+function adjacentGroups<T>(items: readonly T[], keyOf: (item: T) => string | null): T[][] {
+  const groups: T[][] = []
+  let current: T[] = []
+  let currentKey: string | null = null
+  for (const item of items) {
+    const key = keyOf(item)
+    if (key === null) {
+      if (current.length > 0) groups.push(current)
+      current = []
+      currentKey = null
+      continue
+    }
+    if (current.length > 0 && currentKey !== key) {
+      groups.push(current)
+      current = []
+    }
+    current.push(item)
+    currentKey = key
+  }
+  if (current.length > 0) groups.push(current)
+  return groups
+}
+
+function gcd(a: bigint, b: bigint): bigint {
+  let left = a < 0n ? -a : a
+  let right = b < 0n ? -b : b
+  while (right !== 0n) [left, right] = [right, left % right]
+  return left === 0n ? 1n : left
+}
+
+/** Sum monthly basic entitlements as an exact rational, then make the template's one division. */
+function monthlyBasicWholeExact(group: readonly PersistedSlip[]): string {
+  const first = group[0]?.payModelInput
+  if (!first) throw new Error('G-60 carry has no monthly pay-model input')
+  let restNumerator = 0n
+  let restDenominator = 1n
+  let basicAndHolidaySeconds = 0n
+  for (const slip of group) {
+    const input = slip.payModelInput
+    if (!input) throw new Error('G-60 carry has a missing monthly pay-model input')
+    const rational = input.restEntitlementRational
+    const partNumerator = rational && rational.availableSum > 0
+      ? BigInt(rational.gapSeconds) * BigInt(rational.workedSum)
+      : BigInt(input.restEntitlementSeconds)
+    const partDenominator = rational && rational.availableSum > 0 ? BigInt(rational.availableSum) : 1n
+    restNumerator = restNumerator * partDenominator + partNumerator * restDenominator
+    restDenominator *= partDenominator
+    const divisor = gcd(restNumerator, restDenominator)
+    restNumerator /= divisor
+    restDenominator /= divisor
+    basicAndHolidaySeconds += BigInt(input.basicSeconds) + BigInt(input.holidayAllowanceSeconds)
+  }
+  const wholeSecondsNumerator = basicAndHolidaySeconds * restDenominator + restNumerator
+  const denominatorHoursPerDay = new Dec(String(first.parameters['denominator_hours_per_day']))
+  const denominatorSeconds = denominatorHoursPerDay.mul(first.calendarDays).mul(3600).mul(restDenominator.toString())
+  return new Dec(first.payRate).mul(wholeSecondsNumerator.toString()).div(denominatorSeconds).toString()
+}
+
+function monthlyPremiumWholeExact(
+  lineType: 'overtime' | 'rest_day_work',
+  rows: readonly PayModelCarryLine[],
+  group: readonly PersistedSlip[],
+): string | null {
+  const firstLine = rows[0]
+  const representative = group.find((slip) => slip.contractId === firstLine?.contractId)?.payModelInput
+  if (!firstLine || !representative) return null
+  const window = representative.premiumWindows?.find((candidate) =>
+    candidate.ruleSetId === firstLine.ruleSetId && candidate.ruleSetVersion === firstLine.ruleSetVersion,
+  )
+  const seconds = rows.reduce((total, row) => total + (row.quantitySeconds ?? 0), 0)
+  const priced = buildPremiumLines({
+    ...representative,
+    premiumWindows: undefined,
+    overtimeSeconds: lineType === 'overtime' ? seconds : 0,
+    authorisedOvertimeSeconds: lineType === 'overtime' ? seconds : 0,
+    unauthorisedOvertimeSeconds: 0,
+    restDaySeconds: lineType === 'rest_day_work' ? seconds : 0,
+    holidaySeconds: 0,
+    otRuleParameters: window?.otRuleParameters ?? representative.otRuleParameters,
+    restDayMultiplier: window?.restDayMultiplier ?? representative.restDayMultiplier,
+    restDayRuleId: window?.restDayRuleId ?? representative.restDayRuleId,
+    phMultiplier: null,
+  }).find((line) => line.lineType === lineType && line.hourClass === firstLine.hourClass)
+  return priced?.exactAmount ?? null
+}
+
+async function carryPayModelLineGroup(
+  tx: Tx,
+  rows: readonly PayModelCarryLine[],
+  wholeExact: string,
+  slipsById: ReadonlyMap<string, PersistedSlip>,
+  traceStore: ReturnType<typeof createTraceStore>,
+  stepsBySlip: Map<string, ResolutionTraceStep[]>,
+): Promise<void> {
+  const last = rows.at(-1)
+  if (!last) return
+  const earlierStored = rows.slice(0, -1).reduce((sum, row) => sum.add(row.amount), new Dec(0))
+  const ownExact = new Dec(last.exactAmount)
+  const carriedExact = new Dec(wholeExact).sub(earlierStored)
+  const built = toPayslipLine({
+    lineType: last.lineType,
+    hourClass: last.hourClass,
+    quantitySeconds: last.quantitySeconds,
+    quantity: last.quantity,
+    unitRate: last.unitRate,
+    exactAmount: carriedExact.toString(),
+    ruleId: last.ruleId,
+    ruleSetId: last.ruleSetId,
+    ruleSetVersion: last.ruleSetVersion,
+    sequence: last.sequence,
+  })
+  const step: ResolutionTraceStep = {
+    kind: 'formula',
+    label: 'split_truncation_carry',
+    expr: `${ownExact.toString()} + ${carriedExact.sub(ownExact).toString()}`,
+    value: built.exactAmount,
+    from: `G-60: the last of ${rows.length} same-rate contract segments is the whole monthly pay-model figure less the earlier segments' stored amounts, so the split is cut to 4 dp once`,
+    unit: 'money',
+  }
+  const rounding: ResolutionTraceStep = {
+    kind: 'rounding',
+    label: 'line_amount',
+    value: built.amount,
+    from: 'INV-6: the carried exact amount truncates toward zero to 4 dp at the line builder',
+    unit: 'money',
+  }
+  const sourceTrace = last.traceId ? await traceStore.get(last.traceId) : undefined
+  const slip = slipsById.get(last.payslipId)
+  if (!slip) throw new Error(`G-60 carry cannot find payslip ${last.payslipId}`)
+  const lineTraceId = await traceStore.record({
+    subject: {
+      entity: 'payslip_line',
+      payslip_line_id: last.id,
+      employment_contract_id: last.contractId,
+      person_id: last.personId,
+      period_ref: last.periodRef,
+    },
+    producedValue: { line_type: last.lineType, exact_amount: built.exactAmount, amount: built.amount },
+    steps: [...(sourceTrace?.steps ?? []), step, rounding],
+    ruleSetId: sourceTrace?.ruleSetId ?? last.ruleSetId ?? slip.input.ruleSnapshotId,
+    ruleSetVersion: sourceTrace?.ruleSetVersion ?? last.ruleSetVersion ?? slip.input.ruleSetVersion,
+  })
+  await tx.query(
+    `UPDATE payslip_line SET exact_amount = $2::numeric, amount = $3::numeric, trace_id = $4 WHERE id = $1`,
+    [last.id, built.exactAmount, built.amount, lineTraceId],
+  )
+  const steps = stepsBySlip.get(last.payslipId) ?? []
+  steps.push(step, rounding)
+  stepsBySlip.set(last.payslipId, steps)
+}
+
+/**
+ * G-60 — carry monthly pay-model line remainders over each uninterrupted contract chain.
+ * The price is recomputed from the group once; rate, formula, and premium-rule changes end
+ * a group, and concurrent contract roots never join one another.
+ */
+async function carryForwardSplitPayModelLines(tx: Tx, runId: string, slips: PersistedSlip[]): Promise<void> {
+  const computed = slips.filter((slip) => slip.status === 'computed' && slip.payModelInput)
+  if (computed.length < 2) return
+  const contractIds = computed.map((slip) => slip.contractId)
+  const { rows: contractRows } = await tx.query<{ id: string; supersedes_contract_id: string | null }>(
+    `SELECT id, supersedes_contract_id FROM employment_contract WHERE id = ANY($1::text[])`,
+    [contractIds],
+  )
+  const parentById = new Map(contractRows.map((row) => [row.id, row.supersedes_contract_id]))
+  const byPersonPeriod = new Map<string, PersistedSlip[]>()
+  for (const slip of computed) {
+    const key = `${slip.personId}\u0000${slip.input.periodRef}`
+    const samePeriod = byPersonPeriod.get(key) ?? []
+    samePeriod.push(slip)
+    byPersonPeriod.set(key, samePeriod)
+  }
+  const chains: PersistedSlip[][] = []
+  for (const samePeriod of byPersonPeriod.values()) {
+    const byContract = new Map(samePeriod.map((slip) => [slip.contractId, slip]))
+    const children = new Map<string, PersistedSlip[]>()
+    for (const slip of samePeriod) {
+      const parent = parentById.get(slip.contractId)
+      if (!parent || !byContract.has(parent)) continue
+      const descendants = children.get(parent) ?? []
+      descendants.push(slip)
+      children.set(parent, descendants)
+    }
+    const roots = samePeriod.filter((slip) => {
+      const parent = parentById.get(slip.contractId)
+      return !parent || !byContract.has(parent)
+    }).sort((a, b) => a.input.contract.effectiveFrom.localeCompare(b.input.contract.effectiveFrom))
+    const visited = new Set<string>()
+    for (const root of roots) {
+      const chain: PersistedSlip[] = []
+      let current: PersistedSlip | undefined = root
+      while (current && !visited.has(current.contractId)) {
+        visited.add(current.contractId)
+        chain.push(current)
+        const nextSlips: PersistedSlip[] = children.get(current.contractId) ?? []
+        current = nextSlips.length === 1 ? nextSlips[0] : undefined
+      }
+      if (chain.length > 0) chains.push(chain)
+    }
+    for (const slip of samePeriod) {
+      if (!visited.has(slip.contractId)) chains.push([slip])
+    }
+  }
+  if (!chains.some((chain) => chain.length > 1)) return
+  const { rows: lineRows } = await tx.query<PayModelCarryLine>(
+    `SELECT l.id, p.id AS "payslipId", p.person_id AS "personId",
+            p.employment_contract_id AS "contractId", trim(p.period_ref::text) AS "periodRef",
+            l.line_type AS "lineType", l.hour_class AS "hourClass",
+            l.quantity_seconds AS "quantitySeconds", l.quantity::text AS quantity,
+            l.unit_rate::text AS "unitRate", l.exact_amount::text AS "exactAmount",
+            l.amount::text AS amount, l.rule_id AS "ruleId", l.rule_set_id AS "ruleSetId",
+            l.rule_set_version AS "ruleSetVersion", l.trace_id AS "traceId", l.sequence
+       FROM payslip_line l
+       JOIN payslip p ON p.id = l.payslip_id
+      WHERE p.payroll_run_id = $1 AND p.status = 'computed'
+        AND l.line_type = ANY($2::text[])
+      ORDER BY p.employment_contract_id, l.sequence`,
+    [runId, ['basic', 'overtime', 'rest_day_work']],
+  )
+  const linesBySlip = new Map<string, PayModelCarryLine[]>()
+  for (const row of lineRows) {
+    const group = linesBySlip.get(row.payslipId) ?? []
+    group.push(row)
+    linesBySlip.set(row.payslipId, group)
+  }
+  const slipsById = new Map(computed.map((slip) => [slip.payslipId, slip]))
+  const stepsBySlip = new Map<string, ResolutionTraceStep[]>()
+  const traceStore = createTraceStore()
+
+  for (const chain of chains) {
+    for (const group of adjacentGroups(chain, monthlyBasicBasis)) {
+      if (group.length < 2) continue
+      const rows = group.flatMap((slip) => (linesBySlip.get(slip.payslipId) ?? []).filter((line) => line.lineType === 'basic'))
+      if (rows.length > 1) await carryPayModelLineGroup(tx, rows, monthlyBasicWholeExact(group), slipsById, traceStore, stepsBySlip)
+    }
+
+    for (const lineType of ['overtime', 'rest_day_work'] as const) {
+      for (const group of adjacentGroups(chain, (slip) => monthlyPremiumBasis(slip, lineType))) {
+        if (group.length < 2) continue
+        const byLineBasis = new Map<string, PayModelCarryLine[]>()
+        for (const slip of group) {
+          for (const line of linesBySlip.get(slip.payslipId) ?? []) {
+            if (line.lineType !== lineType || (lineType === 'overtime' && line.hourClass !== 'overtime')) continue
+            const key = stableJson([line.hourClass, line.ruleId, line.ruleSetId, line.ruleSetVersion, line.unitRate])
+            const matching = byLineBasis.get(key) ?? []
+            matching.push(line)
+            byLineBasis.set(key, matching)
+          }
+        }
+        for (const rows of byLineBasis.values()) {
+          if (rows.length < 2) continue
+          const wholeExact = monthlyPremiumWholeExact(lineType, rows, group)
+          if (wholeExact !== null) await carryPayModelLineGroup(tx, rows, wholeExact, slipsById, traceStore, stepsBySlip)
+        }
+      }
+    }
+  }
+
+  for (const [payslipId, steps] of stepsBySlip) {
+    const slip = slipsById.get(payslipId)
+    if (!slip) continue
+    const totals = await rederiveSlipTotals(tx, payslipId)
+    slip.net = totals.net
+    const { rows } = await tx.query<{ trace_id: string | null }>(
+      'SELECT trace_id FROM payslip WHERE id = $1', [payslipId],
+    )
+    const sourceTrace = rows[0]?.trace_id ? await traceStore.get(rows[0].trace_id) : undefined
+    const traceId = await traceStore.record({
+      subject: sourceTrace?.subject ?? {
+        entity: 'payslip',
+        employment_contract_id: slip.contractId,
+        person_id: slip.personId,
+        period_ref: slip.input.periodRef,
+      },
+      producedValue: { gross: totals.gross, deductions: totals.deductions, net: totals.net },
+      steps: [...(sourceTrace?.steps ?? []), ...steps],
+      ruleSetId: sourceTrace?.ruleSetId ?? slip.input.ruleSnapshotId,
+      ruleSetVersion: sourceTrace?.ruleSetVersion ?? slip.input.ruleSetVersion,
+    })
+    await tx.query('UPDATE payslip SET trace_id = $2 WHERE id = $1', [payslipId, traceId])
   }
 }
 
@@ -684,6 +1045,7 @@ function buildEvaluatorInput(
     ruleSetVersion: input.ruleSetVersion,
     otRuleParameters: input.resolved.ot_rule?.parameters ?? null,
     restDayMultiplier: typeof restMultiplier === 'string' ? restMultiplier : null,
+    restDayRuleId: input.resolved.rest_day_multiplier?.ruleId ?? null,
     phMultiplier: typeof phMultiplier === 'string' ? phMultiplier : null,
     // PD-562 (RE-010) — passthrough only; absent for the common single-window case.
     premiumWindows: input.premiumWindows,
@@ -997,6 +1359,7 @@ async function evaluateAndPersist(
       personId: input.person.id,
       contractId: input.contract.id,
       input,
+      payModelInput: evaluatorInput,
       net: totals.net.toString(),
       status: rosterHalt ? 'halted' : 'computed',
     },
@@ -1682,6 +2045,11 @@ export async function runComputeInline(
       })
     }
 
+    // G-60: store each same-rate contract-chain split at one 4-dp cut before net-dependent
+    // person-level calculations read the slips. P-7 lines also precede tax-base calculation
+    // (G-79); taxableBaseOf applies the active definition and payable flag to these rows.
+    await carryForwardSplitPayModelLines(tx, runId, slips)
+    await carryForwardUnfrozenSettlementComponents(tx, runId, legalEntityId, slips, ctx)
     const personLevel = await runPersonLevelPass(
       tx,
       { runId, legalEntityId, accountingPeriodId: row.accounting_period_id, payCycleId: row.pay_cycle_id },
@@ -1693,7 +2061,6 @@ export async function runComputeInline(
 
     const overrideHalts = await reapplyRunOverrides(tx, legalEntityId, inputs, slips, ctx)
     halts.push(...overrideHalts)
-    await carryForwardUnfrozenSettlementComponents(tx, runId, legalEntityId, slips, ctx)
     const unmatchedPeople = new Set(
       overrideHalts.flatMap((halt) =>
         halt.reason === 'override_unmatched' && halt.person_id ? [halt.person_id] : [],
