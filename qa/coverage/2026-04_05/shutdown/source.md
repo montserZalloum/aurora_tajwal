@@ -5,4 +5,4 @@
 - **Punches:** **SYNTHETIC** — no device export from the client (owner, 11 Oct 2026). Generate from the daily hours with `qa/coverage/tools/` and save under `punches/`, file name containing `SYNTHETIC`.
 - **Client / site / period:** to fill in from the workbook during the reference step.
 - **Notes:** A shutdown project spanning April–May with ~456 people; different layout. Consider a representative subset per case rather than all people, and justify it in the coverage matrix.
-- **Status:** NOT STARTED.
+- **Status:** IN PROGRESS (run-01, 15 Oct 2026, branch `qa/coverage-2026-04_05-shutdown`).
