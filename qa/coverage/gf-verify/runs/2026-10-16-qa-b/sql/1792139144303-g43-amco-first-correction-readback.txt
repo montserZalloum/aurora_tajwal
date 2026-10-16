@@ -1,0 +1,1 @@
+{"effectiveFrom" : "2026-07-01", "effectiveTo" : "2026-07-02", "payRate" : "300.0000", "hasWorkPackage" : true, "hasGrade" : true, "packageName" : "AMCO Housekeeping July 2026 — QA billing package", "july1Records" : 1}

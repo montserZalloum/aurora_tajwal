@@ -2,7 +2,9 @@
   "prefix": "tajwal_qa_gfvb_",
   "databaseClones": [
     { "database": "tajwal_qa_gfvb_rules", "source": "tajwal_qa_cem05_202605_snap_world", "status": "G-40/G-63 and T-1/T-2 approvals verified" },
-    { "database": "tajwal_qa_gfvb_amco", "source": "tajwal_qa_amco_202607_snap_world", "status": "G-43 blocked during migration 1230" },
+    { "database": "tajwal_qa_gfvb_amco", "source": "tajwal_qa_amco_202607_snap_world", "status": "earlier G-43 clone; migration stopped at 1230 before browser actions" },
+    { "database": "tajwal_qa_gfvb_amco_delta1", "source": "tajwal_qa_amco_202607_snap_world", "status": "fresh Delta 1 clone; environment workaround applied; migrated to 1290; source has no contract/attendance fixture" },
+    { "database": "tajwal_qa_gfvb_amco_g43", "source": "tajwal_qa_amco_202607_r2_snap_computed", "status": "G-43 first-day correction and B-1 billing delta verified; closed-month refusal blocked by missing tax brackets in P-2 prerequisite" },
     { "database": "tajwal_qa_gfvb_cemo05", "source": "tajwal_qa_cemo05_202605_snap_world", "status": "G-62 creation/import and G-75 verified" },
     { "database": "tajwal_qa_gfvb_sheets", "source": "tajwal_qa_cemo05_202605_snap_sheets_approved", "status": "isolated sheets clone" },
     { "database": "tajwal_qa_gfvb_shutdown", "source": "tajwal_qa_shut0405_202605_snap_world", "status": "G-87 verified" },
@@ -13,6 +15,9 @@
   "stageSnapshots": [
     { "database": "tajwal_qa_gfvb_rules_after_migrate", "source": "tajwal_qa_gfvb_rules" },
     { "database": "tajwal_qa_gfvb_rules_after_g40_g63_t1_t2", "source": "tajwal_qa_gfvb_rules" },
+    { "database": "tajwal_qa_gfvb_amco_delta1_after_migrate", "source": "tajwal_qa_gfvb_amco_delta1" },
+    { "database": "tajwal_qa_gfvb_amco_g43_after_migrate", "source": "tajwal_qa_gfvb_amco_g43" },
+    { "database": "tajwal_qa_gfvb_amco_g43_after_g43", "source": "tajwal_qa_gfvb_amco_g43" },
     { "database": "tajwal_qa_gfvb_cemo05_after_migrate", "source": "tajwal_qa_gfvb_cemo05" },
     { "database": "tajwal_qa_gfvb_cemo05_after_import_ot", "source": "tajwal_qa_gfvb_cemo05" },
     { "database": "tajwal_qa_gfvb_cemo05_after_g62_g75", "source": "tajwal_qa_gfvb_cemo05" },
@@ -26,5 +31,5 @@
     { "database": "tajwal_qa_gfvb_shutdown_after_g87", "source": "tajwal_qa_gfvb_shutdown" },
     { "database": "tajwal_qa_gfvb_sheets_after_migrate", "source": "tajwal_qa_gfvb_sheets" }
   ],
-  "note": "AMCO clone migration stopped at 1230 before the usual after_migrate snapshot could be made."
+  "note": "The earlier `tajwal_qa_gfvb_amco` clone stopped at 1230. Delta 1 created separate exact-world and populated G-43 clones; both reached migration 1290 after the logged one-statement environment workaround. The populated source clone has after_migrate and after_g43 snapshots."
 }

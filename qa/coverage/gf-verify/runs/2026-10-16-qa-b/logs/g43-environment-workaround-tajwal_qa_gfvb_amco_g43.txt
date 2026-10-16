@@ -1,0 +1,6 @@
+ table_name |             id             |     code     |        name_ar         |       name_en        |          created_at           
+------------+----------------------------+--------------+------------------------+----------------------+-------------------------------
+ job_title  | 01M4N7WSEMR6FGZ4RSBT84Q8GG | AMCO-J-HK-LC | مساندة التدبير المنزلي | Housekeeping Support | 2026-10-11 10:24:49.107861+00
+ department | 01M4N7WPFFQQVY4ZYHYW15J6N7 | AMCO-D-HK-LC | فريق التدبير المنزلي   | Housekeeping Crew    | 2026-10-11 10:24:46.062063+00
+(2 rows)
+

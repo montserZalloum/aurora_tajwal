@@ -6,7 +6,7 @@ RUN_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 WORKTREE="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)"
 EXPECTED_DB="${1:-${QA_EXPECTED_DB:-}}"
 case "$EXPECTED_DB" in
-  tajwal_qa_gfvb_rules|tajwal_qa_gfvb_amco|tajwal_qa_gfvb_cemo05|tajwal_qa_gfvb_sheets|tajwal_qa_gfvb_shutdown|tajwal_qa_gfvb_g61|tajwal_qa_gfvb_g74|tajwal_qa_gfvb_g74closed) ;;
+  tajwal_qa_gfvb_rules|tajwal_qa_gfvb_amco|tajwal_qa_gfvb_amco_delta1|tajwal_qa_gfvb_amco_g43|tajwal_qa_gfvb_cemo05|tajwal_qa_gfvb_sheets|tajwal_qa_gfvb_shutdown|tajwal_qa_gfvb_g61|tajwal_qa_gfvb_g74|tajwal_qa_gfvb_g74closed) ;;
   *) echo 'GF QA lane B environment refused: database is not an allowlisted lane B clone.' >&2; return 1 2>/dev/null || exit 1 ;;
 esac
 

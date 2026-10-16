@@ -1,0 +1,1 @@
+{"alias" : "A01", "contractId" : "01M4NBHA030G7GD56WGVT7HKEX", "departmentId" : "01M4N7WM2V0DKW8N7N0VANWFVK", "departmentName" : "Expact Housekeeping", "accountingPeriodStatus" : "open"}
