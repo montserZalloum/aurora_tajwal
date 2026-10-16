@@ -10,6 +10,7 @@ import type {
   CreateContractInput,
   CreateIdentifierInput,
   CreatePersonInput,
+  CorrectContractDeviceWorkCodeInput,
   EmploymentContractRow,
   EndContractAllowanceInput,
   VoidContractAllowanceInput,
@@ -272,6 +273,31 @@ export type ContractRateCorrectionResult = {
   warnings: readonly ContractWarning[]
 }
 
+export type ContractDeviceWorkCodeReprocessOutcome = {
+  candidates: number
+  attributed: number
+  attributed_by_step: Partial<Record<'work_code' | 'roster_window' | 'sole_active_contract', number>>
+  protected: number
+  pending: number
+}
+
+export type ContractDeviceWorkCodeCorrectionResult = {
+  kind: 'device_work_code_correction'
+  before: EmploymentContractRow
+  corrected: EmploymentContractRow
+  reprocessing: ContractDeviceWorkCodeReprocessOutcome
+}
+
+export type ContractDeviceWorkCodeHistoryEntry = {
+  audit_id: string
+  previous_code: string | null
+  new_code: string | null
+  actor_id: string | null
+  actor_display_name: string | null
+  corrected_at: string
+  reason: string
+}
+
 /**
  * An allowance amendment is the SAME close-plus-successor shape as a contract amendment
  * (A8, DD-9): the closed window's `valid_to` and the successor's `valid_from` are one
@@ -354,6 +380,17 @@ export interface ContractService {
     input: AmendContractInput & { correction_from_start: true },
     ctx: ScopeContext,
   ): Promise<ContractRateCorrectionResult>
+  /** An audited administrative update to the device work code on the same contract row. */
+  correctDeviceWorkCode(
+    contractId: string,
+    input: CorrectContractDeviceWorkCodeInput,
+    ctx: ScopeContext,
+  ): Promise<ContractDeviceWorkCodeCorrectionResult>
+  /** The readable subset of the append-only audit trail for device-code corrections. */
+  deviceWorkCodeHistory(
+    contractId: string,
+    ctx: ScopeContext,
+  ): Promise<ContractDeviceWorkCodeHistoryEntry[]>
   /**
    * `effective_to` is the first day the contract is NOT live, the same half-open `[from,
    * to)` as everywhere. The reason is a `reason_code` row and not free text, so offboarding
@@ -637,6 +674,11 @@ export function createIdentifierService(): IdentifierService {
 export { createContractService } from './contract.factories.js'
 export { contractChangeHooks } from './contract-change-hooks.js'
 export type { ContractChangeEvent } from './contract-change-hooks.js'
+export { deviceWorkCodeCorrectionHooks } from './device-work-code-correction-hooks.js'
+export type {
+  DeviceWorkCodeCorrectionEvent,
+  DeviceWorkCodeCorrectionHookResult,
+} from './device-work-code-correction-hooks.js'
 export { contractDaysMovedHooks } from './contract-days-moved-hooks.js'
 export type { ContractDaysMovedEvent } from './contract-days-moved-hooks.js'
 export { createContractCohortSource, createIdentityResolver } from './resolve.factories.js'

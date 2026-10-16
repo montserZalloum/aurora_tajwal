@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { TESTIDS } from '../../testids'
 import {
   GitMerge, PlusCircle, Star, Ban, Edit3, ShieldCheck, DollarSign,
-  CalendarRange, Info, AlertTriangle, CheckCircle2, Layers, GanttChartSquare, Coins,
+  CalendarRange, Info, AlertTriangle, CheckCircle2, Layers, GanttChartSquare, Coins, History,
 } from 'lucide-react'
 import { Page, Control } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
@@ -23,7 +23,8 @@ import { PAY_RATE_KINDS, type PayRateKind } from '@tajwal/contracts'
 import {
   PAY_RATE_KIND_AR,
   useAmendContract, useAmendContractAllowance, useCloseContract, useContractAllowances,
-  useContracts, useContractWorkPackageOptions, useCreateContract, useCreateContractAllowance, useEndContractAllowance,
+  useContractDeviceWorkCodeHistory, useContracts, useContractWorkPackageOptions,
+  useCorrectContractDeviceWorkCode, useCreateContract, useCreateContractAllowance, useEndContractAllowance,
   useVoidContractAllowance,
   useExemptConflicts, usePerson, useReasonCodes, useSetPrimaryContract,
   type ContractAllowanceReadRow, type ContractAmendResult, type ContractWarning,
@@ -128,6 +129,12 @@ type CloseForm = {
   note: string
 }
 
+type DeviceWorkCodeCorrectionForm = {
+  contract: EmploymentContractRow
+  device_work_code: string
+  reason: string
+}
+
 type AllowanceVoidForm = {
   allowance: ContractAllowanceReadRow
   reason: string
@@ -174,6 +181,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // permission the contract list above already requires — so a caller who can reach
   // E-3 at all may read it, and a caller without it never fires a query that would 403.
   const canReadContracts = meQuery.data?.permissions.includes('identity.contract.read') ?? false
+  const canAmendContracts = meQuery.data?.permissions.includes('identity.contract.amend') ?? false
   const contracts = useContracts(personId, asOf, { page, limit })
   /**
    * The exempt VERDICT, dated on the same `asOf` the list beside it is showing, so a
@@ -193,6 +201,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const reasonCodes = useReasonCodes()
   const [addForm, setAddForm] = useState<AddForm | null>(null)
   const [amendForm, setAmendForm] = useState<AmendForm | null>(null)
+  const [deviceWorkCodeCorrectionForm, setDeviceWorkCodeCorrectionForm] = useState<DeviceWorkCodeCorrectionForm | null>(null)
+  const [deviceWorkCodeHistoryContract, setDeviceWorkCodeHistoryContract] = useState<EmploymentContractRow | null>(null)
   const sites = useSites({ page: 1, limit: 500 })
   const clients = useClients({ page: 1, limit: 500 })
   const addPackages = useContractWorkPackageOptions(addForm?.site_id, addForm?.effective_from)
@@ -206,6 +216,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const createContract = useCreateContract(personId)
   const amendContract = useAmendContract(personId)
+  const correctDeviceWorkCode = useCorrectContractDeviceWorkCode(personId)
+  const deviceWorkCodeHistory = useContractDeviceWorkCodeHistory(
+    deviceWorkCodeHistoryContract?.id,
+    !!deviceWorkCodeHistoryContract,
+  )
   const closeContract = useCloseContract(personId)
   const setPrimary = useSetPrimaryContract(personId)
 
@@ -217,6 +232,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const [closeForm, setCloseForm] = useState<CloseForm | null>(null)
   const [reasonMissing, setReasonMissing] = useState(false)
+  const [deviceWorkCodeCorrectionReasonMissing, setDeviceWorkCodeCorrectionReasonMissing] = useState(false)
   const [amendCorrectionMissing, setAmendCorrectionMissing] = useState(false)
   const [addAllowanceReasonMissing, setAddAllowanceReasonMissing] = useState(false)
 
@@ -341,6 +357,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       } else if (e.key === 'Escape') {
         setAddForm(null)
         setAmendForm(null)
+        setDeviceWorkCodeCorrectionForm(null)
+        setDeviceWorkCodeHistoryContract(null)
         setCloseForm(null)
         setAllowanceForm(null)
         setAllowanceAmend(null)
@@ -368,6 +386,35 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       grade_changed: false,
       reason: '',
     })
+  }
+
+  function openDeviceWorkCodeCorrection(contract: EmploymentContractRow) {
+    correctDeviceWorkCode.reset()
+    setDeviceWorkCodeCorrectionReasonMissing(false)
+    setDeviceWorkCodeCorrectionForm({
+      contract,
+      device_work_code: contract.device_work_code ?? '',
+      reason: '',
+    })
+  }
+
+  function submitDeviceWorkCodeCorrection() {
+    if (!deviceWorkCodeCorrectionForm) return
+    const device_work_code = deviceWorkCodeCorrectionForm.device_work_code.trim()
+    const reason = deviceWorkCodeCorrectionForm.reason.trim()
+    if (!device_work_code || reason.length < 3) {
+      setDeviceWorkCodeCorrectionReasonMissing(true)
+      return
+    }
+    setDeviceWorkCodeCorrectionReasonMissing(false)
+    correctDeviceWorkCode.mutate(
+      {
+        contractId: deviceWorkCodeCorrectionForm.contract.id,
+        device_work_code,
+        reason,
+      },
+      { onSuccess: () => setDeviceWorkCodeCorrectionForm(null) },
+    )
   }
 
   function openClose(contract: EmploymentContractRow) {
@@ -747,7 +794,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       render: (c) => <AllowanceCell contractId={c.id} asOf={asOf} />,
     },
     {
-      key: 'actions', header: 'إجراءات', align: 'center', width: '110px',
+      key: 'actions', header: 'إجراءات', align: 'center', width: '175px',
       render: (c) => (
         <div className="flex items-center justify-center gap-1">
           {canReadAssignments && (
@@ -759,6 +806,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             />
           )}
           <IconButton data-testid={TESTIDS.e3.allowances} data-row-key={c.id} icon={<Coins className="w-3.5 h-3.5" />} onClick={() => openAllowances(c)} aria-label="بدلات العقد المتكررة" title="بدلات العقد المتكررة" />
+          {canAmendContracts && <IconButton data-testid={TESTIDS.e3.correctDeviceWorkCode} data-row-key={c.id} icon={<Edit3 className="w-3.5 h-3.5" />} onClick={() => openDeviceWorkCodeCorrection(c)} aria-label="تصحيح رمز العمل على الجهاز" title="تصحيح رمز العمل على الجهاز" />}
+          <IconButton data-testid={TESTIDS.e3.deviceWorkCodeHistory} data-row-key={c.id} icon={<History className="w-3.5 h-3.5" />} onClick={() => setDeviceWorkCodeHistoryContract(c)} aria-label="سجل تصحيح رمز العمل على الجهاز" title="سجل تصحيح رمز العمل على الجهاز" />
           <IconButton data-testid={TESTIDS.e3.amend} data-row-key={c.id} icon={<Edit3 className="w-3.5 h-3.5" />} onClick={() => openAmend(c)} aria-label="تعديل العقد بتاريخ سريان" title="تعديل العقد بتاريخ سريان" />
           <IconButton data-testid={TESTIDS.e3.close} data-row-key={c.id} icon={<Ban className="w-3.5 h-3.5" />} onClick={() => openClose(c)} aria-label="إنهاء العقد بتاريخ" title="إنهاء العقد بتاريخ" disabled={c.status !== 'active'} />
         </div>
@@ -1557,6 +1606,106 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               )}
             </Field>
           </>
+        )}
+      </Modal>
+
+      {/* ── administrative device work-code correction ────────────────── */}
+      <Modal
+        data-testid={TESTIDS.e3.correctDeviceWorkCodeDialog}
+        open={!!deviceWorkCodeCorrectionForm}
+        onClose={() => setDeviceWorkCodeCorrectionForm(null)}
+        title={deviceWorkCodeCorrectionForm ? `تصحيح رمز العمل على الجهاز: ${contractLabel(deviceWorkCodeCorrectionForm.contract)}` : 'تصحيح رمز العمل على الجهاز'}
+        icon={<Edit3 className="w-4 h-4 text-blue-500" />}
+        refId="FR-EMP-15 / §5.1"
+        footer={
+          <>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={() => setDeviceWorkCodeCorrectionForm(null)}>إلغاء</Button>
+            <Button
+              data-testid={TESTIDS.e3.submitDeviceWorkCodeCorrection}
+              icon={<CheckCircle2 className="w-3.5 h-3.5" />}
+              onClick={submitDeviceWorkCodeCorrection}
+              disabled={correctDeviceWorkCode.isPending}
+            >
+              حفظ التصحيح
+            </Button>
+          </>
+        }
+      >
+        {deviceWorkCodeCorrectionForm && (
+          <div className="space-y-3">
+            <Callout tone="amber" icon={<Info className="w-4 h-4" />} title="تصحيح إداري موثّق على العقد نفسه">
+              يسجّل النظام الرمز السابق والجديد واسم المنفّذ والوقت والسبب. لا يتغيّر تاريخ العقد أو الأجر،
+              وتبقى الفترات المغلقة والرواتب المثبتة محمية. قد يعاد إسناد السجلات غير المحسومة في الفترات المفتوحة.
+            </Callout>
+            {correctDeviceWorkCode.isError && (
+              <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم التصحيح">
+                {messageOf(correctDeviceWorkCode.error)}
+                {fieldErrorsOf(correctDeviceWorkCode.error).map((entry) => (
+                  <div key={`${entry.path}:${entry.code ?? ''}`}>{entry.message_ar ?? entry.message_en}</div>
+                ))}
+              </Callout>
+            )}
+            <Field label="رمز العمل الجديد على الجهاز" required hint="يُستخدم الرمز أولاً عند إسناد البصمات إلى عقود العامل">
+              <Input
+                data-testid={TESTIDS.e3.correctDeviceWorkCodeValue}
+                value={deviceWorkCodeCorrectionForm.device_work_code}
+                onChange={(e) => setDeviceWorkCodeCorrectionForm({ ...deviceWorkCodeCorrectionForm, device_work_code: e.target.value })}
+                aria-invalid={!deviceWorkCodeCorrectionForm.device_work_code.trim() ? 'true' : undefined}
+              />
+            </Field>
+            <Field label="سبب التصحيح" required hint="اكتب السبب بالعربية؛ سيظهر في سجل العقد ومحضر التدقيق">
+              <Textarea
+                data-testid={TESTIDS.e3.correctDeviceWorkCodeReason}
+                value={deviceWorkCodeCorrectionForm.reason}
+                onChange={(e) => {
+                  setDeviceWorkCodeCorrectionForm({ ...deviceWorkCodeCorrectionForm, reason: e.target.value })
+                  if (e.target.value.trim().length >= 3) setDeviceWorkCodeCorrectionReasonMissing(false)
+                }}
+                aria-invalid={deviceWorkCodeCorrectionReasonMissing ? 'true' : undefined}
+              />
+              {deviceWorkCodeCorrectionReasonMissing && (
+                <span className="block text-[10px] text-red-600 mt-0.5">سبب التصحيح مطلوب، اكتب سبباً واضحاً بالعربية.</span>
+              )}
+            </Field>
+          </div>
+        )}
+      </Modal>
+
+      {/* ── readable audit history for the contract's device work code ── */}
+      <Modal
+        data-testid={TESTIDS.e3.deviceWorkCodeHistoryDialog}
+        open={!!deviceWorkCodeHistoryContract}
+        onClose={() => setDeviceWorkCodeHistoryContract(null)}
+        title={deviceWorkCodeHistoryContract ? `سجل رمز العمل على الجهاز: ${contractLabel(deviceWorkCodeHistoryContract)}` : 'سجل رمز العمل على الجهاز'}
+        icon={<History className="w-4 h-4 text-slate-500" />}
+        refId="سجل تدقيق العقد"
+        footer={<Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={() => setDeviceWorkCodeHistoryContract(null)}>إغلاق</Button>}
+      >
+        {deviceWorkCodeHistory.isLoading ? (
+          <div className="text-sm text-slate-500">جارٍ تحميل سجل التصحيحات…</div>
+        ) : deviceWorkCodeHistory.isError ? (
+          <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر تحميل السجل">
+            {messageOf(deviceWorkCodeHistory.error)}
+          </Callout>
+        ) : (deviceWorkCodeHistory.data?.rows.length ?? 0) === 0 ? (
+          <div data-testid={TESTIDS.e3.deviceWorkCodeHistory} className="rounded-lg border border-slate-200 p-3 text-sm text-slate-500">
+            لا توجد تصحيحات سابقة لرمز العمل على الجهاز.
+          </div>
+        ) : (
+          <ol data-testid={TESTIDS.e3.deviceWorkCodeHistory} className="space-y-2">
+            {deviceWorkCodeHistory.data!.rows.map((entry) => (
+              <li key={entry.audit_id} className="rounded-lg border border-slate-200 p-3 text-sm">
+                <div className="flex flex-wrap items-center gap-2 font-semibold">
+                  <span>الرمز السابق:</span><Code>{entry.previous_code ?? '—'}</Code>
+                  <span>الرمز الجديد:</span><Code>{entry.new_code ?? '—'}</Code>
+                </div>
+                <div className="mt-1 text-xs text-slate-500">
+                  {entry.actor_display_name ?? entry.actor_id ?? 'مستخدم'} · {new Date(entry.corrected_at).toLocaleString('ar-JO')}
+                </div>
+                <p className="mt-1 text-slate-700">{entry.reason}</p>
+              </li>
+            ))}
+          </ol>
         )}
       </Modal>
 

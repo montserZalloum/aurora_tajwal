@@ -146,6 +146,12 @@ if (only === 'e3-device-work-code') {
   process.exit(0)
 }
 
+if (only === 'e3-correct-device-work-code') {
+  const { runE3CorrectDeviceWorkCodeSmoke } = await import('./smoke-e3-correct-device-work-code.js')
+  await runE3CorrectDeviceWorkCodeSmoke()
+  process.exit(0)
+}
+
 if (only === 'a3-contract-picker-dom') {
   const { runA3ContractPickerDomSmoke } = await import('./smoke-a3-contract-picker-dom.js')
   await runA3ContractPickerDomSmoke()
