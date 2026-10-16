@@ -624,7 +624,7 @@ export const TESTIDS = {
     negativeNetDecisionStale: 'p4-negative-net-decision-stale', unpaidDays: 'p4-unpaid-days',
   },
   p5: {
-    balanceRow: 'p5-balance-row',
+    balanceRow: 'p5-balance-row', unpaidDays: 'p5-unpaid-days',
   },
   p6: {
     statusFilter: 'p6-status-filter', row: 'p6-row', request: 'p6-request',
@@ -689,7 +689,6 @@ export const TESTIDS = {
     person: 'p12-person', month: 'p12-month', cycle: 'p12-cycle', assemble: 'p12-assemble',
     settle: 'p12-settle', slipRow: 'p12-slip-row', error: 'p12-error', runReadiness: 'p12-run-readiness',
   },
-  p5: { unpaidDays: 'p5-unpaid-days' },
   s1: {
     tabs: 's1-tabs', requestLeave: 's1-request-leave', leaveType: 's1-leave-type', leaveStart: 's1-leave-start',
     leaveEnd: 's1-leave-end', leaveReason: 's1-leave-reason', submitLeave: 's1-submit-leave', leaveBalance: 's1-leave-balance', leaveUnpaidDays: 's1-leave-unpaid-days', row: 's1-row',

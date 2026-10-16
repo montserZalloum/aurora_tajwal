@@ -30,7 +30,6 @@ import type {
 import { fmtDate } from '../../lib/format'
 import { todayIso } from '../../lib/iso-date'
 import type { ScreenDef } from '../../nav/screens'
-import { TESTIDS } from '../../testids'
 import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
 import { LEAVE_BALANCE_SOURCE_LABEL_AR } from '@tajwal/contracts'
 
