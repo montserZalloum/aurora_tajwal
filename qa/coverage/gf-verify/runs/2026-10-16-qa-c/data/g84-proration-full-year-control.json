@@ -1,0 +1,45 @@
+{
+  "database": "tajwal_qa_gfvc_proration_full_year",
+  "alias": "N07",
+  "actor": "QA-MAINT05-HR",
+  "caseType": "DERIVED one-variable fixture; all 42 source contracts start 2026-05-01",
+  "fixtureChange": {
+    "field": "employment_contract.effective_from",
+    "from": "2026-05-01",
+    "to": "2026-01-01",
+    "otherContractFieldsChanged": false
+  },
+  "oracle": {
+    "source": "owner decision 16 Oct; docs/requirements.md:793-795",
+    "formula": "14 × 12 / 12",
+    "expectedEntitlement": 14,
+    "expectedAvailable": 14
+  },
+  "ui": {
+    "summary": {
+      "requestRows": 3,
+      "balanceRows": 2
+    },
+    "annualBalanceRow": [
+      "إجازة سنوية",
+      "31/12/2026",
+      "01/01/2026",
+      "0.00",
+      "14.00",
+      "0.00",
+      "0.00",
+      "0.00",
+      "14.00",
+      "تراكم"
+    ]
+  },
+  "sqlReadback": {
+    "database": "tajwal_qa_gfvc_proration_full_year",
+    "contractStart": "2026-01-01",
+    "annualPolicy": "annual_grant_prorated_first_year",
+    "annualRequests": 0,
+    "evidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gf-qa-c/qa/coverage/gf-verify/runs/2026-10-16-qa-c/sql/1792148077006-g84-derived-full-year-sql-readback.txt"
+  },
+  "trace": "traces/g84-proration-full-year-14.zip",
+  "pass": true
+}

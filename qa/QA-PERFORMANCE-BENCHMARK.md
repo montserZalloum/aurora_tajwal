@@ -404,3 +404,11 @@ Metrics: `data/stage{1,2}-lane-metrics.json` in [the run folder](coverage/2026-0
 | SHUT0405-UI delta 3: OT authorization, sheets, cycle recompute, payment freeze, P-12 settlement | interactive; shared actions + read-only API/DB evidence | unavailable (primary Codex session; no model telemetry) | unavailable | 355 | 47 | 16 created; 17 in run folder (+0 SQL); 3 edited after creation | 0 | 13 named actions | 27 / 0 / 24 | 20 | 18 | 31 OT dates/136.5 h authorized and 35 sheets completed; seq 3 priced 85 slips and 41 settlements frozen/settled; G-86 successor UI gap, G-87 historic A-17 person picker, G-88 missing P-9 advance batch, proposed G-89 BR-18 route and G-90 exchange-house route; Q-59 counters remain 0 |
 
 Metrics: [`stage3-lane-metrics.json`](coverage/2026-04_05/shutdown/runs/2026-10-15-run-01/data/stage3-lane-metrics.json); final report: [`REPORT.md`](coverage/2026-04_05/shutdown/runs/2026-10-15-run-01/REPORT.md). Model and wall time are unavailable because this was an interactive primary Codex session. The 47 non-zero command events include diagnostic probes and business refusals; the delta-3 run scripts contain no direct Playwright selector calls.
+
+### GF QA lane C — 16 Oct owner decisions and integrated smoke
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Shared actions used | Evidence (screenshots / traces / data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---|---:|---:|---|---|---|---:|---|---|
+| GFVC-C: G-84 sick/proration, G-88 cycle recovery, G-62 correction, integrated July smoke | interactive; shared actions + browser and read-only SQL oracle | unavailable (primary Codex session; no relay telemetry) | unavailable | unavailable | unavailable | 52 in run folder; 0 SQL scripts | 59 named actions | 149 / 43 / 48 | 5 | unavailable | G-84 sick balance/wage withholding and S-1 labels (product); G-88 true nonparticipant monthly recovery blocked by fixture; G-62 verified; integrated C07 JOD 8.40 matches existing G-28 |
+
+Metrics: [lane-metrics.json](coverage/gf-verify/runs/2026-10-16-qa-c/data/lane-metrics.json); final report: [REPORT.md](coverage/gf-verify/runs/2026-10-16-qa-c/REPORT.md). The lane-metrics script ran with an empty events file because this was interactive; unmeasured relay counters are reported as unavailable, not zero.

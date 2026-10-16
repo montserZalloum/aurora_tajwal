@@ -1,0 +1,1485 @@
+{
+  "database": "tajwal_qa_gfvc_code",
+  "period": "2026-07",
+  "itemCount": 76,
+  "countsByKindStatus": {
+    "attribution_ambiguous": {
+      "resolved": 5
+    },
+    "over_16h_person_day": {
+      "open": 1
+    },
+    "roster_mismatch": {
+      "open": 14,
+      "resolved": 3
+    },
+    "unauthorised_overtime": {
+      "open": 53
+    }
+  },
+  "items": [
+    {
+      "id": "01M521YCG868GJ44K91M133HYB",
+      "kind": "attribution_ambiguous",
+      "period": "2026-07",
+      "status": "resolved",
+      "personId": "01M4T0N2BPKH91BJB3V8CAEE71",
+      "jobNumber": "90006",
+      "contractId": null,
+      "entryDate": "2026-07-03",
+      "evidence": {
+        "candidate_contract_ids": [
+          "01M4T1MKQS759RG6W6SQ26PCJ0",
+          "01M4T1MMTRCHRMN5Z5C103ACE6"
+        ]
+      },
+      "alias": "C07"
+    },
+    {
+      "id": "01M521YCVFAM7TH2FR90NKNKJW",
+      "kind": "attribution_ambiguous",
+      "period": "2026-07",
+      "status": "resolved",
+      "personId": "01M4T0N2BPKH91BJB3V8CAEE71",
+      "jobNumber": "90006",
+      "contractId": null,
+      "entryDate": "2026-07-10",
+      "evidence": {
+        "candidate_contract_ids": [
+          "01M4T1MKQS759RG6W6SQ26PCJ0",
+          "01M4T1MMTRCHRMN5Z5C103ACE6"
+        ]
+      },
+      "alias": "C07"
+    },
+    {
+      "id": "01M521YD5Y1E49C3FMSTRH8154",
+      "kind": "attribution_ambiguous",
+      "period": "2026-07",
+      "status": "resolved",
+      "personId": "01M4T0N2BPKH91BJB3V8CAEE71",
+      "jobNumber": "90006",
+      "contractId": null,
+      "entryDate": "2026-07-17",
+      "evidence": {
+        "candidate_contract_ids": [
+          "01M4T1MKQS759RG6W6SQ26PCJ0",
+          "01M4T1MMTRCHRMN5Z5C103ACE6"
+        ]
+      },
+      "alias": "C07"
+    },
+    {
+      "id": "01M521YDG0PXVXTJW2E7WJ4W8C",
+      "kind": "attribution_ambiguous",
+      "period": "2026-07",
+      "status": "resolved",
+      "personId": "01M4T0N2BPKH91BJB3V8CAEE71",
+      "jobNumber": "90006",
+      "contractId": null,
+      "entryDate": "2026-07-24",
+      "evidence": {
+        "candidate_contract_ids": [
+          "01M4T1MKQS759RG6W6SQ26PCJ0",
+          "01M4T1MMTRCHRMN5Z5C103ACE6"
+        ]
+      },
+      "alias": "C07"
+    },
+    {
+      "id": "01M521YDT5TRGYFJB8D9SFF4BW",
+      "kind": "attribution_ambiguous",
+      "period": "2026-07",
+      "status": "resolved",
+      "personId": "01M4T0N2BPKH91BJB3V8CAEE71",
+      "jobNumber": "90006",
+      "contractId": null,
+      "entryDate": "2026-07-31",
+      "evidence": {
+        "candidate_contract_ids": [
+          "01M4T1MKQS759RG6W6SQ26PCJ0",
+          "01M4T1MMTRCHRMN5Z5C103ACE6"
+        ]
+      },
+      "alias": "C07"
+    },
+    {
+      "id": "01M522MAMZJ089P3NZY9RC0CVK",
+      "kind": "over_16h_person_day",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MXTH4HYDBD24DST6DF18",
+      "jobNumber": "90005",
+      "contractId": null,
+      "entryDate": "2026-07-01",
+      "evidence": {
+        "contributions": [
+          {
+            "in_at": "2026-07-01T05:00:00+00:00",
+            "out_at": "2026-07-01T07:00:00+00:00",
+            "site_id": "01M4T0F87N2160BGS7HJHT908X",
+            "intervals": [
+              {
+                "in_at": "2026-07-01T05:00:00+00:00",
+                "out_at": "2026-07-01T07:00:00+00:00"
+              }
+            ],
+            "actual_seconds": 7200,
+            "payable_seconds": 7200,
+            "attendance_record_id": "01M522M8QZ3TA0ZE64FMDYDQS4",
+            "employment_contract_id": "01M4T1MHDSMB4QD24B0X7R4SJK"
+          },
+          {
+            "in_at": "2026-07-01T13:00:00+00:00",
+            "out_at": "2026-07-02T05:00:00+00:00",
+            "site_id": "01M4T0F87N2160BGS7HJHT908X",
+            "intervals": [
+              {
+                "in_at": "2026-07-01T13:00:00+00:00",
+                "out_at": "2026-07-02T05:00:00+00:00"
+              }
+            ],
+            "actual_seconds": 57600,
+            "payable_seconds": 57600,
+            "attendance_record_id": "01M522M8RYN2NCHBVB1SQNQXAW",
+            "employment_contract_id": "01M4T1MJGZBZBKKMS9XJ31SW94"
+          }
+        ],
+        "threshold_seconds": 57600,
+        "total_actual_seconds": 64800,
+        "total_payable_seconds": 64800
+      },
+      "alias": "C06"
+    },
+    {
+      "id": "01M521YDXY1QPSEVSK3YET5V7Z",
+      "kind": "roster_mismatch",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MG52MB1H7S06WH9VA0HZ",
+      "jobNumber": "90002",
+      "contractId": "01M4T1MDXD9A6P5CAVDCK82RGG",
+      "entryDate": null,
+      "evidence": {
+        "actual_seconds": 86400,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -662400,
+        "deviation_vs_declared": null
+      },
+      "alias": "C03"
+    },
+    {
+      "id": "01M521YDXY32REW9SAGS8A1D3J",
+      "kind": "roster_mismatch",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0NG29DCPS7J6J7575Z2Y9",
+      "jobNumber": "90009",
+      "contractId": "01M4T1MSJWC6GNDTFJX6V7HZCH",
+      "entryDate": null,
+      "evidence": {
+        "actual_seconds": 115200,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -633600,
+        "deviation_vs_declared": null
+      },
+      "alias": "C10"
+    },
+    {
+      "id": "01M521YDXY5QBSY4RDN58H3ERA",
+      "kind": "roster_mismatch",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MMPDQDRRR75JZ49R84E6",
+      "jobNumber": "90003",
+      "contractId": "01M4T1MF3FN5A4VNSHH5N9VS7K",
+      "entryDate": null,
+      "evidence": {
+        "actual_seconds": 1238400,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 489600,
+        "deviation_vs_declared": null
+      },
+      "alias": "C04"
+    },
+    {
+      "id": "01M521YDXY66M9PSEHRQAQCHH1",
+      "kind": "roster_mismatch",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MXTH4HYDBD24DST6DF18",
+      "jobNumber": "90005",
+      "contractId": "01M4T1MHDSMB4QD24B0X7R4SJK",
+      "entryDate": null,
+      "evidence": {
+        "actual_seconds": 439200,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -309600,
+        "deviation_vs_declared": null
+      },
+      "alias": "C06"
+    },
+    {
+      "id": "01M521YDXY70366DV7WNDV1DZF",
+      "kind": "roster_mismatch",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0N6XMAAC68T99K90311M4",
+      "jobNumber": "90007",
+      "contractId": "01M4T1MP1AG9MRSX3JBXXD109C",
+      "entryDate": null,
+      "evidence": {
+        "actual_seconds": 86400,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -662400,
+        "deviation_vs_declared": null
+      },
+      "alias": "C08"
+    },
+    {
+      "id": "01M521YDXY83RK4QXDW1QKSE15",
+      "kind": "roster_mismatch",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0NXR6VBF7WS11EKEX4FZN",
+      "jobNumber": "90012",
+      "contractId": "01M4T1MVZCJNC964QDEETM80ET",
+      "entryDate": null,
+      "evidence": {
+        "actual_seconds": 28800,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -720000,
+        "deviation_vs_declared": null
+      },
+      "alias": "C13"
+    },
+    {
+      "id": "01M521YDXY8AGRMJT27SVBGQTT",
+      "kind": "roster_mismatch",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0NBFQNT66B7FJ7H82E89J",
+      "jobNumber": "90008",
+      "contractId": "01M4T1MRC98FARX62Z26CG83C0",
+      "entryDate": null,
+      "evidence": {
+        "actual_seconds": 28800,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -720000,
+        "deviation_vs_declared": null
+      },
+      "alias": "C09"
+    },
+    {
+      "id": "01M521YDXY8T57W9RT28J88MK7",
+      "kind": "roster_mismatch",
+      "period": "2026-07",
+      "status": "resolved",
+      "personId": "01M4T0M6Y402SB398QZMRHGY3F",
+      "jobNumber": "90000",
+      "contractId": "01M4T10RAECFA4YK8JK4F0N22W",
+      "entryDate": null,
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "C01"
+    },
+    {
+      "id": "01M521YDXYDA3WDDVR585H7W7S",
+      "kind": "roster_mismatch",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0N6XMAAC68T99K90311M4",
+      "jobNumber": "90007",
+      "contractId": "01M4T1MQ5VQDR414D8V04FH5M4",
+      "entryDate": null,
+      "evidence": {
+        "actual_seconds": 316800,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -432000,
+        "deviation_vs_declared": null
+      },
+      "alias": "C08"
+    },
+    {
+      "id": "01M521YDXYG7H79XS2RDS0BNF3",
+      "kind": "roster_mismatch",
+      "period": "2026-07",
+      "status": "resolved",
+      "personId": "01M4T0MG52MB1H7S06WH9VA0HZ",
+      "jobNumber": "90002",
+      "contractId": "01M4T1MCSYVTGSH7E94ZB9BD1P",
+      "entryDate": null,
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "C03"
+    },
+    {
+      "id": "01M521YDXYJB3YZ98GKKZYMCWR",
+      "kind": "roster_mismatch",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0NMMXAHF2YD0RKZ7T96RW",
+      "jobNumber": "90010",
+      "contractId": "01M4T1MTRVQX2ZW8QP1MTB00W7",
+      "entryDate": null,
+      "evidence": {
+        "actual_seconds": 1152000,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 403200,
+        "deviation_vs_declared": null
+      },
+      "alias": "C11"
+    },
+    {
+      "id": "01M521YDXYQ4Z7N2NRQCPBCXKR",
+      "kind": "roster_mismatch",
+      "period": "2026-07",
+      "status": "resolved",
+      "personId": "01M4T0M6Y402SB398QZMRHGY3F",
+      "jobNumber": "90000",
+      "contractId": "01M4T10Q6SJQWKD66WD9Y888CC",
+      "entryDate": null,
+      "evidence": {
+        "actual_seconds": 0,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -748800,
+        "deviation_vs_declared": null
+      },
+      "alias": "C01"
+    },
+    {
+      "id": "01M521YDXYRYFPFFRC5XYZXW0N",
+      "kind": "roster_mismatch",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0NS64JWRNH9GQFKPZ09B4",
+      "jobNumber": "90011",
+      "contractId": "01M4T1372S1J1TJRKJXG6E9Z8K",
+      "entryDate": null,
+      "evidence": {
+        "actual_seconds": 43200,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -705600,
+        "deviation_vs_declared": null
+      },
+      "alias": "C12"
+    },
+    {
+      "id": "01M521YDXYSC3W2MCWJ1K4V5MY",
+      "kind": "roster_mismatch",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MXTH4HYDBD24DST6DF18",
+      "jobNumber": "90005",
+      "contractId": "01M4T1MJGZBZBKKMS9XJ31SW94",
+      "entryDate": null,
+      "evidence": {
+        "actual_seconds": 993600,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 244800,
+        "deviation_vs_declared": null
+      },
+      "alias": "C06"
+    },
+    {
+      "id": "01M521YDXYT3S53XYA97GM93WT",
+      "kind": "roster_mismatch",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MS96P4X0ZN9ND8Y951WH",
+      "jobNumber": "90004",
+      "contractId": "01M4T1MG7XNRZYAQH9ZCQ5KXKB",
+      "entryDate": null,
+      "evidence": {
+        "actual_seconds": 979200,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": 230400,
+        "deviation_vs_declared": null
+      },
+      "alias": "C05"
+    },
+    {
+      "id": "01M521YDXYW0R7YAA3A7DSTXTM",
+      "kind": "roster_mismatch",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MBK767WD83AMCKV9WXAB",
+      "jobNumber": "90001",
+      "contractId": "01M4T1MBFW4VZPJ0QG4NPSRANG",
+      "entryDate": null,
+      "evidence": {
+        "actual_seconds": 547200,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -201600,
+        "deviation_vs_declared": null
+      },
+      "alias": "C02"
+    },
+    {
+      "id": "01M521YDXZXXATRRSN8V8H5SRY",
+      "kind": "roster_mismatch",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0P2AP0G6ZH2EYSX2SRY7D",
+      "jobNumber": "90013",
+      "contractId": "01M4T1MX4XX98T7V18PDJ4YZ3T",
+      "entryDate": null,
+      "evidence": {
+        "actual_seconds": 57600,
+        "roster_seconds": 748800,
+        "declared_seconds": null,
+        "tolerance_seconds": 86400,
+        "deviation_vs_roster": -691200,
+        "deviation_vs_declared": null
+      },
+      "alias": "C14"
+    },
+    {
+      "id": "01M521YE0AJF9M46F0MX1S4RY3",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MBK767WD83AMCKV9WXAB",
+      "jobNumber": "90001",
+      "contractId": "01M4T1MBFW4VZPJ0QG4NPSRANG",
+      "entryDate": "2026-07-15",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M521YCKSFKA3KRNHZVKJCPVG",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C02"
+    },
+    {
+      "id": "01M521YE0AV73W26P34229VZ4Y",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MBK767WD83AMCKV9WXAB",
+      "jobNumber": "90001",
+      "contractId": "01M4T1MBFW4VZPJ0QG4NPSRANG",
+      "entryDate": "2026-07-25",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M521YCQAABAPRG4F3GRFAQKD",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C02"
+    },
+    {
+      "id": "01M522MB1H00ZZGK4X19QK6G7J",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MMPDQDRRR75JZ49R84E6",
+      "jobNumber": "90003",
+      "contractId": "01M4T1MF3FN5A4VNSHH5N9VS7K",
+      "entryDate": "2026-07-19",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M8HNJMW84517B444V0FS",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C04"
+    },
+    {
+      "id": "01M522MB1H0FQJNAJRV8JV5ZZS",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0NMMXAHF2YD0RKZ7T96RW",
+      "jobNumber": "90010",
+      "contractId": "01M4T1MTRVQX2ZW8QP1MTB00W7",
+      "entryDate": "2026-07-01",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M8VNY1N5CPJ65KW8BWBE",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C11"
+    },
+    {
+      "id": "01M522MB1H10CB7FT0TJK9WKJT",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0NMMXAHF2YD0RKZ7T96RW",
+      "jobNumber": "90010",
+      "contractId": "01M4T1MTRVQX2ZW8QP1MTB00W7",
+      "entryDate": "2026-07-23",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M9DAS490WBVQ896KPQ7B",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C11"
+    },
+    {
+      "id": "01M522MB1H137P4ECYMRYGF1W0",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MMPDQDRRR75JZ49R84E6",
+      "jobNumber": "90003",
+      "contractId": "01M4T1MF3FN5A4VNSHH5N9VS7K",
+      "entryDate": "2026-07-16",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M8FYXXFMHKG0A4H73DYJ",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C04"
+    },
+    {
+      "id": "01M522MB1H1K7B0P30TQ99EY21",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MMPDQDRRR75JZ49R84E6",
+      "jobNumber": "90003",
+      "contractId": "01M4T1MF3FN5A4VNSHH5N9VS7K",
+      "entryDate": "2026-07-27",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M8S22N6FSWE3J6HWWKN9",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C04"
+    },
+    {
+      "id": "01M522MB1H1P3C395WY2JH7K43",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MMPDQDRRR75JZ49R84E6",
+      "jobNumber": "90003",
+      "contractId": "01M4T1MF3FN5A4VNSHH5N9VS7K",
+      "entryDate": "2026-07-21",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M8KFTYHW866V91YAFXPD",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C04"
+    },
+    {
+      "id": "01M522MB1H2P3GGYRQDY9HSV0Z",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MS96P4X0ZN9ND8Y951WH",
+      "jobNumber": "90004",
+      "contractId": "01M4T1MG7XNRZYAQH9ZCQ5KXKB",
+      "entryDate": "2026-07-05",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M85YAX5M0PF8RPVC7CKZ",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C05"
+    },
+    {
+      "id": "01M522MB1H4VQP8Q5K9JE34S55",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0NMMXAHF2YD0RKZ7T96RW",
+      "jobNumber": "90010",
+      "contractId": "01M4T1MTRVQX2ZW8QP1MTB00W7",
+      "entryDate": "2026-07-07",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M9123ANXDEVBR406A7F6",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C11"
+    },
+    {
+      "id": "01M522MB1H57D5RA5ZK0NWEHX1",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MMPDQDRRR75JZ49R84E6",
+      "jobNumber": "90003",
+      "contractId": "01M4T1MF3FN5A4VNSHH5N9VS7K",
+      "entryDate": "2026-07-07",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M87TMFR89ZMDDSW4DVV8",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C04"
+    },
+    {
+      "id": "01M522MB1H5XK8SCMS0EPZ268A",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0NMMXAHF2YD0RKZ7T96RW",
+      "jobNumber": "90010",
+      "contractId": "01M4T1MTRVQX2ZW8QP1MTB00W7",
+      "entryDate": "2026-07-27",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M9G12JBM0P4AQ9E458W6",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C11"
+    },
+    {
+      "id": "01M522MB1H5Z4R64C8FKBTKE5H",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MXTH4HYDBD24DST6DF18",
+      "jobNumber": "90005",
+      "contractId": "01M4T1MJGZBZBKKMS9XJ31SW94",
+      "entryDate": "2026-07-16",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M9D9J2CTA8EFNTYA12D6",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C06"
+    },
+    {
+      "id": "01M522MB1H60BTB31X0NGCH37R",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MS96P4X0ZN9ND8Y951WH",
+      "jobNumber": "90004",
+      "contractId": "01M4T1MG7XNRZYAQH9ZCQ5KXKB",
+      "entryDate": "2026-07-26",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M8Q9QCNQ4R2SNCQZPQ12",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C05"
+    },
+    {
+      "id": "01M522MB1H717XCB45WCR7NAWJ",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MMPDQDRRR75JZ49R84E6",
+      "jobNumber": "90003",
+      "contractId": "01M4T1MF3FN5A4VNSHH5N9VS7K",
+      "entryDate": "2026-07-02",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M83ZZGDGES9TV8BE60BS",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C04"
+    },
+    {
+      "id": "01M522MB1H7CFF85S9JY9AP1GJ",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0N6XMAAC68T99K90311M4",
+      "jobNumber": "90007",
+      "contractId": "01M4T1MQ5VQDR414D8V04FH5M4",
+      "entryDate": "2026-07-16",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M89XXSEBYBQ2B5ZT170K",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C08"
+    },
+    {
+      "id": "01M522MB1H7NQ8KFAYRMNA56CJ",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MMPDQDRRR75JZ49R84E6",
+      "jobNumber": "90003",
+      "contractId": "01M4T1MF3FN5A4VNSHH5N9VS7K",
+      "entryDate": "2026-07-09",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M89N1Z8RAFERNXVPQQPQ",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C04"
+    },
+    {
+      "id": "01M522MB1H7SM3RTD22KAM6DAH",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MXTH4HYDBD24DST6DF18",
+      "jobNumber": "90005",
+      "contractId": "01M4T1MJGZBZBKKMS9XJ31SW94",
+      "entryDate": "2026-07-20",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M9JR43X7863228X5268J",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C06"
+    },
+    {
+      "id": "01M522MB1H7XJN30FJ71TK5EAP",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MS96P4X0ZN9ND8Y951WH",
+      "jobNumber": "90004",
+      "contractId": "01M4T1MG7XNRZYAQH9ZCQ5KXKB",
+      "entryDate": "2026-07-23",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M8N900ZAHB02RNS9C8KD",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C05"
+    },
+    {
+      "id": "01M522MB1H9819YCZAJW9HJKW2",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MMPDQDRRR75JZ49R84E6",
+      "jobNumber": "90003",
+      "contractId": "01M4T1MF3FN5A4VNSHH5N9VS7K",
+      "entryDate": "2026-07-04",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M84ZYM4AAFWC7C0QQ5GJ",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C04"
+    },
+    {
+      "id": "01M522MB1H9AFWWRHM1Q523713",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MMPDQDRRR75JZ49R84E6",
+      "jobNumber": "90003",
+      "contractId": "01M4T1MF3FN5A4VNSHH5N9VS7K",
+      "entryDate": "2026-07-28",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M8SY1P5181QX75W8BW9E",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C04"
+    },
+    {
+      "id": "01M522MB1H9CAYZ9TFNKFA91V4",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MXTH4HYDBD24DST6DF18",
+      "jobNumber": "90005",
+      "contractId": "01M4T1MJGZBZBKKMS9XJ31SW94",
+      "entryDate": "2026-07-23",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M9P3F0VVB77E61N7J1Z4",
+        "unauthorised_seconds": 14400
+      },
+      "alias": "C06"
+    },
+    {
+      "id": "01M522MB1H9GZDNV9JGCMV3AW0",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MMPDQDRRR75JZ49R84E6",
+      "jobNumber": "90003",
+      "contractId": "01M4T1MF3FN5A4VNSHH5N9VS7K",
+      "entryDate": "2026-07-20",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M8JHBZT482K514JEV9DP",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C04"
+    },
+    {
+      "id": "01M522MB1HACH70A727GK98947",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MS96P4X0ZN9ND8Y951WH",
+      "jobNumber": "90004",
+      "contractId": "01M4T1MG7XNRZYAQH9ZCQ5KXKB",
+      "entryDate": "2026-07-16",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M8F28FTT6Q1KFTN7S318",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C05"
+    },
+    {
+      "id": "01M522MB1HBV5KTWSS7P8KGKAY",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MXTH4HYDBD24DST6DF18",
+      "jobNumber": "90005",
+      "contractId": "01M4T1MJGZBZBKKMS9XJ31SW94",
+      "entryDate": "2026-07-28",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M9W073CVY8R7AY0DT4HJ",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C06"
+    },
+    {
+      "id": "01M522MB1HDXMXXJYH9R3QEV57",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MMPDQDRRR75JZ49R84E6",
+      "jobNumber": "90003",
+      "contractId": "01M4T1MF3FN5A4VNSHH5N9VS7K",
+      "entryDate": "2026-07-22",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M8MDXWWH1ZFYVV0VJ03X",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C04"
+    },
+    {
+      "id": "01M522MB1HE429X7BCPRM489E1",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0NMMXAHF2YD0RKZ7T96RW",
+      "jobNumber": "90010",
+      "contractId": "01M4T1MTRVQX2ZW8QP1MTB00W7",
+      "entryDate": "2026-07-08",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M9223JDRGKH75CW6HBFW",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C11"
+    },
+    {
+      "id": "01M522MB1HF8W56Q6JXR7HAZ2X",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MS96P4X0ZN9ND8Y951WH",
+      "jobNumber": "90004",
+      "contractId": "01M4T1MG7XNRZYAQH9ZCQ5KXKB",
+      "entryDate": "2026-07-09",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M88QZYG9G4BYSK5MTBJF",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C05"
+    },
+    {
+      "id": "01M522MB1HFK6AD74MXFSX5NTX",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MS96P4X0ZN9ND8Y951WH",
+      "jobNumber": "90004",
+      "contractId": "01M4T1MG7XNRZYAQH9ZCQ5KXKB",
+      "entryDate": "2026-07-11",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M89MBPDGTDA3PRQSF6M1",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C05"
+    },
+    {
+      "id": "01M522MB1HG1NQTWVETZB2D414",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0NMMXAHF2YD0RKZ7T96RW",
+      "jobNumber": "90010",
+      "contractId": "01M4T1MTRVQX2ZW8QP1MTB00W7",
+      "entryDate": "2026-07-19",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M99WJ8NBZQV8S0X6QQ9K",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C11"
+    },
+    {
+      "id": "01M522MB1HGDKYTFBSH8AQMPEE",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MXTH4HYDBD24DST6DF18",
+      "jobNumber": "90005",
+      "contractId": "01M4T1MJGZBZBKKMS9XJ31SW94",
+      "entryDate": "2026-07-27",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M9V5S715M70DBENVYN64",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C06"
+    },
+    {
+      "id": "01M522MB1HKBPW8JC2D6BHFFN3",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MMPDQDRRR75JZ49R84E6",
+      "jobNumber": "90003",
+      "contractId": "01M4T1MF3FN5A4VNSHH5N9VS7K",
+      "entryDate": "2026-07-25",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M8Q99JFRW0Y6PS8CV3DV",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C04"
+    },
+    {
+      "id": "01M522MB1HKS5DP5DQD68QNA8Y",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0NMMXAHF2YD0RKZ7T96RW",
+      "jobNumber": "90010",
+      "contractId": "01M4T1MTRVQX2ZW8QP1MTB00W7",
+      "entryDate": "2026-07-11",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M93YYN4P4R8GZSKJ48MS",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C11"
+    },
+    {
+      "id": "01M522MB1HM67HJMRKMH1BGRHS",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MMPDQDRRR75JZ49R84E6",
+      "jobNumber": "90003",
+      "contractId": "01M4T1MF3FN5A4VNSHH5N9VS7K",
+      "entryDate": "2026-07-14",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M8E0DBRHSPBFQW7D95H7",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C04"
+    },
+    {
+      "id": "01M522MB1HMJM7T7KSJVSJKXJP",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MMPDQDRRR75JZ49R84E6",
+      "jobNumber": "90003",
+      "contractId": "01M4T1MF3FN5A4VNSHH5N9VS7K",
+      "entryDate": "2026-07-12",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M8BQ7WSW7QFE9VB8SD6Z",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C04"
+    },
+    {
+      "id": "01M522MB1HN4A879SCW4NFS4CK",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0NMMXAHF2YD0RKZ7T96RW",
+      "jobNumber": "90010",
+      "contractId": "01M4T1MTRVQX2ZW8QP1MTB00W7",
+      "entryDate": "2026-07-25",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M9E6274CE02HVMATRWAR",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C11"
+    },
+    {
+      "id": "01M522MB1HNP1AE029CAD3BBQ8",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0NMMXAHF2YD0RKZ7T96RW",
+      "jobNumber": "90010",
+      "contractId": "01M4T1MTRVQX2ZW8QP1MTB00W7",
+      "entryDate": "2026-07-21",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M9BGPHJP1R8NHC3K9VHK",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C11"
+    },
+    {
+      "id": "01M522MB1HNRW3JQJGPBR5ME8G",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MXTH4HYDBD24DST6DF18",
+      "jobNumber": "90005",
+      "contractId": "01M4T1MJGZBZBKKMS9XJ31SW94",
+      "entryDate": "2026-07-02",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M8SRSQW2H166HDSA691T",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C06"
+    },
+    {
+      "id": "01M522MB1HPNK2FVM27MP9CB6W",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MMPDQDRRR75JZ49R84E6",
+      "jobNumber": "90003",
+      "contractId": "01M4T1MF3FN5A4VNSHH5N9VS7K",
+      "entryDate": "2026-07-18",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M8GV89WMX9PQ3KD1VCXK",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C04"
+    },
+    {
+      "id": "01M522MB1HQ8RK3WEY06HHJ0Z6",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0NMMXAHF2YD0RKZ7T96RW",
+      "jobNumber": "90010",
+      "contractId": "01M4T1MTRVQX2ZW8QP1MTB00W7",
+      "entryDate": "2026-07-06",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M903GF87KV0TF3AWBBGX",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C11"
+    },
+    {
+      "id": "01M522MB1HRZWV8MKEJ3WG253N",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MXTH4HYDBD24DST6DF18",
+      "jobNumber": "90005",
+      "contractId": "01M4T1MJGZBZBKKMS9XJ31SW94",
+      "entryDate": "2026-07-01",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M8RYN2NCHBVB1SQNQXAW",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C06"
+    },
+    {
+      "id": "01M522MB1HS5DDJS5HT72H4C0X",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MXTH4HYDBD24DST6DF18",
+      "jobNumber": "90005",
+      "contractId": "01M4T1MJGZBZBKKMS9XJ31SW94",
+      "entryDate": "2026-07-09",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M94M7A76GWMNGV3W54J2",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C06"
+    },
+    {
+      "id": "01M522MB1HS8T2PESB4HM1PQHG",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0NMMXAHF2YD0RKZ7T96RW",
+      "jobNumber": "90010",
+      "contractId": "01M4T1MTRVQX2ZW8QP1MTB00W7",
+      "entryDate": "2026-07-20",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M9AP786YKWZ8PXGCBHBP",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C11"
+    },
+    {
+      "id": "01M522MB1HSF5M6R8TZGGDE1SB",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MMPDQDRRR75JZ49R84E6",
+      "jobNumber": "90003",
+      "contractId": "01M4T1MF3FN5A4VNSHH5N9VS7K",
+      "entryDate": "2026-07-29",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M8TSPZ898BT3EFN5VN56",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C04"
+    },
+    {
+      "id": "01M522MB1HSQYBZN61P40Q62KC",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0NMMXAHF2YD0RKZ7T96RW",
+      "jobNumber": "90010",
+      "contractId": "01M4T1MTRVQX2ZW8QP1MTB00W7",
+      "entryDate": "2026-07-13",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M95KDF1XNYYQ3Z5C23ZG",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C11"
+    },
+    {
+      "id": "01M522MB1HV8ATNE16J65E0MEZ",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MS96P4X0ZN9ND8Y951WH",
+      "jobNumber": "90004",
+      "contractId": "01M4T1MG7XNRZYAQH9ZCQ5KXKB",
+      "entryDate": "2026-07-04",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M850V4CPHCTFY9YF407Q",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C05"
+    },
+    {
+      "id": "01M522MB1HVK96A3T7J27YDK15",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MS96P4X0ZN9ND8Y951WH",
+      "jobNumber": "90004",
+      "contractId": "01M4T1MG7XNRZYAQH9ZCQ5KXKB",
+      "entryDate": "2026-07-20",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M8JM7BRBFR6T2X5Q5W26",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C05"
+    },
+    {
+      "id": "01M522MB1HW6CDTSBBMH91MVD1",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MS96P4X0ZN9ND8Y951WH",
+      "jobNumber": "90004",
+      "contractId": "01M4T1MG7XNRZYAQH9ZCQ5KXKB",
+      "entryDate": "2026-07-02",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M83Z7WYJGFCBCXBQSYG2",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C05"
+    },
+    {
+      "id": "01M522MB1HYPBKYHEP46NN822X",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MMPDQDRRR75JZ49R84E6",
+      "jobNumber": "90003",
+      "contractId": "01M4T1MF3FN5A4VNSHH5N9VS7K",
+      "entryDate": "2026-07-06",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M86WHS71JV2MCSA1N52Q",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C04"
+    },
+    {
+      "id": "01M522MB1HYT6SZ4GQKHN2YHZH",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0NMMXAHF2YD0RKZ7T96RW",
+      "jobNumber": "90010",
+      "contractId": "01M4T1MTRVQX2ZW8QP1MTB00W7",
+      "entryDate": "2026-07-22",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M9CE0HR9TEEFVED1N1ZS",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C11"
+    },
+    {
+      "id": "01M522MB1HZF13YXG0N2PDZVGD",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0NMMXAHF2YD0RKZ7T96RW",
+      "jobNumber": "90010",
+      "contractId": "01M4T1MTRVQX2ZW8QP1MTB00W7",
+      "entryDate": "2026-07-28",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M9GWWYS255HC41Q8HCTN",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C11"
+    },
+    {
+      "id": "01M522MB1J43B3EREQ3RXENSHT",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MS96P4X0ZN9ND8Y951WH",
+      "jobNumber": "90004",
+      "contractId": "01M4T1MG7XNRZYAQH9ZCQ5KXKB",
+      "entryDate": "2026-07-30",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M8TVDKE64PP7478NZK9G",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C05"
+    },
+    {
+      "id": "01M522MB1JAT9Z5ZJT76BPS10T",
+      "kind": "unauthorised_overtime",
+      "period": "2026-07",
+      "status": "open",
+      "personId": "01M4T0MXTH4HYDBD24DST6DF18",
+      "jobNumber": "90005",
+      "contractId": "01M4T1MJGZBZBKKMS9XJ31SW94",
+      "entryDate": "2026-07-30",
+      "evidence": {
+        "policy": "required",
+        "policy_note": "no_authorisation",
+        "authorization_id": null,
+        "authorised_seconds": 0,
+        "attendance_record_id": "01M522M9YVAG9CE0GP7DRFZPHS",
+        "unauthorised_seconds": 28800
+      },
+      "alias": "C06"
+    }
+  ]
+}

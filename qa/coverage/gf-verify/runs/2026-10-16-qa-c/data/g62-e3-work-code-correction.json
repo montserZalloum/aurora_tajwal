@@ -1,0 +1,281 @@
+{
+  "database": "tajwal_qa_gfvc_code",
+  "batchId": "01M521YC1MB9D8GHDJQA4DBKFY",
+  "action": "e3.correctDeviceWorkCode",
+  "actor": "U-133 / HR",
+  "reason": "تصحيح رمز العمل على الجهاز وفق توزيع شفتات سمنترا",
+  "correctedContracts": [
+    {
+      "person": "90000",
+      "contractId": "01M4T10Q6SJQWKD66WD9Y888CC",
+      "primary": true,
+      "code": "CEMO-P",
+      "status": 200
+    },
+    {
+      "person": "90000",
+      "contractId": "01M4T10RAECFA4YK8JK4F0N22W",
+      "primary": false,
+      "code": "CEMO-S",
+      "status": 200
+    },
+    {
+      "person": "90001",
+      "contractId": "01M4T1MBFW4VZPJ0QG4NPSRANG",
+      "primary": true,
+      "code": "CEMO-P",
+      "status": 200
+    },
+    {
+      "person": "90002",
+      "contractId": "01M4T1MCSYVTGSH7E94ZB9BD1P",
+      "primary": true,
+      "code": "CEMO-P",
+      "status": 200
+    },
+    {
+      "person": "90002",
+      "contractId": "01M4T1MDXD9A6P5CAVDCK82RGG",
+      "primary": false,
+      "code": "CEMO-S",
+      "status": 200
+    },
+    {
+      "person": "90003",
+      "contractId": "01M4T1MF3FN5A4VNSHH5N9VS7K",
+      "primary": true,
+      "code": "CEMO-P",
+      "status": 200
+    },
+    {
+      "person": "90004",
+      "contractId": "01M4T1MG7XNRZYAQH9ZCQ5KXKB",
+      "primary": true,
+      "code": "CEMO-P",
+      "status": 200
+    },
+    {
+      "person": "90005",
+      "contractId": "01M4T1MHDSMB4QD24B0X7R4SJK",
+      "primary": true,
+      "code": "CEMO-P",
+      "status": 200
+    },
+    {
+      "person": "90005",
+      "contractId": "01M4T1MJGZBZBKKMS9XJ31SW94",
+      "primary": false,
+      "code": "CEMO-S",
+      "status": 200
+    },
+    {
+      "person": "90006",
+      "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+      "primary": true,
+      "code": "CEMO-P",
+      "status": 200
+    },
+    {
+      "person": "90006",
+      "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+      "primary": false,
+      "code": "CEMO-S",
+      "status": 200
+    },
+    {
+      "person": "90007",
+      "contractId": "01M4T1MP1AG9MRSX3JBXXD109C",
+      "primary": true,
+      "code": "CEMO-P",
+      "status": 200
+    },
+    {
+      "person": "90007",
+      "contractId": "01M4T1MQ5VQDR414D8V04FH5M4",
+      "primary": false,
+      "code": "CEMO-S",
+      "status": 200
+    },
+    {
+      "person": "90008",
+      "contractId": "01M4T1MRC98FARX62Z26CG83C0",
+      "primary": true,
+      "code": "CEMO-P",
+      "status": 200
+    },
+    {
+      "person": "90009",
+      "contractId": "01M4T1MSJWC6GNDTFJX6V7HZCH",
+      "primary": true,
+      "code": "CEMO-P",
+      "status": 200
+    },
+    {
+      "person": "90010",
+      "contractId": "01M4T1MTRVQX2ZW8QP1MTB00W7",
+      "primary": true,
+      "code": "CEMO-P",
+      "status": 200
+    },
+    {
+      "person": "90011",
+      "contractId": "01M4T1372S1J1TJRKJXG6E9Z8K",
+      "primary": true,
+      "code": "CEMO-P",
+      "status": 200
+    },
+    {
+      "person": "90012",
+      "contractId": "01M4T1MVZCJNC964QDEETM80ET",
+      "primary": true,
+      "code": "CEMO-P",
+      "status": 200
+    },
+    {
+      "person": "90013",
+      "contractId": "01M4T1MX4XX98T7V18PDJ4YZ3T",
+      "primary": true,
+      "code": "CEMO-P",
+      "status": 200
+    }
+  ],
+  "crewCodeSharedAcrossPeople": true,
+  "history": {
+    "visibleText": "الرمز السابق: — الرمز الجديد: CEMO-P ريم الشوابكة · ١٦‏/١٠‏/٢٠٢٦، ١٢:٥٥:٠٢ م تصحيح رمز العمل على الجهاز وفق توزيع شفتات سمنترا",
+    "oldCodeVisible": true,
+    "newCodeVisible": true,
+    "reasonVisible": true,
+    "actorVisible": true
+  },
+  "duplicateRefusal": {
+    "status": 422,
+    "payload": {
+      "code": "ValidationFailed",
+      "message_ar": "فشل التحقق من صحة الطلب",
+      "message_en": "device work code conflicts with another active contract",
+      "details": {
+        "fields": [
+          {
+            "path": "device_work_code",
+            "code": "device_work_code_conflict",
+            "message_ar": "رمز العمل على الجهاز مستخدم في عقد آخر ساري لنفس الشخص",
+            "message_en": "device work code CEMO-S conflicts with another overlapping contract for this person"
+          }
+        ]
+      },
+      "trace_id": "01M522DGAKJJXDRT7N5FB32NKF"
+    }
+  },
+  "permission": {
+    "correctionControlVisible": false,
+    "directHttpStatus": 403,
+    "directResponse": {
+      "code": "PermissionDenied",
+      "message_ar": "ليست لديك صلاحية لهذا الإجراء",
+      "message_en": "this action requires one of: identity.contract.amend",
+      "details": {
+        "required": [
+          "identity.contract.amend"
+        ]
+      },
+      "trace_id": "01M522DJAJZ7XGQ00S41BTXN5F"
+    }
+  },
+  "t4Readback": {
+    "alias": "90006",
+    "month": "2026-07",
+    "totalRows": 2,
+    "totals": {
+      "device": {
+        "seconds": 1785600
+      },
+      "payable": {
+        "seconds": 1497600
+      },
+      "required": {
+        "seconds": 1497600
+      },
+      "basic": {
+        "seconds": 1497600
+      },
+      "ot_authorised": {
+        "seconds": 0
+      },
+      "ot_unauthorised": {
+        "seconds": 0
+      },
+      "rest": {
+        "seconds": 0
+      },
+      "holiday": {
+        "seconds": 0
+      },
+      "recorded_days": 31,
+      "zero_days": 5,
+      "out_of_roster_days": 5,
+      "unaccepted_out_of_roster_days": 5,
+      "adjusted_days": 0
+    },
+    "visibleTotals": "البصمات (قبل التقريب)\n496\nمجموع أزواج البصمات كما سُجّلت\nالحضور حسب البصمات\n416\nبعد التقريب — ليس بالضرورة مدفوعاً\nالمطلوب حسب الروستر\n416\nساعات الورديات المسنَدة\nالساعات الأساسية المستحقة\n416\nإضافي مفوَّض\n0\nيُدفع كإضافي\nإضافي غير مفوَّض\n0\nحضور زائد مسجَّل — لا يُدفع إلا بعد تفويضه\nساعات عمل يوم الراحة\n0\nحضور في يوم راحة حسب الروستر — ليس عدد أيام الراحة\nساعات عمل العطلة الرسمية\n0\nحضور في عطلة رسمية — ليس عدد أيام العطل"
+  },
+  "t7Readback": {
+    "kind": "attribution_ambiguous",
+    "openCount": 0,
+    "uiRailVisible": true,
+    "selectedRows": 0,
+    "overviewRows": 0,
+    "selectedKind": null
+  },
+  "readback": {
+    "database": "tajwal_qa_gfvc_code",
+    "correctedContracts": 19,
+    "contractsStillMissingCode": 0,
+    "c07Segments": 62,
+    "c07Unattributed": 0,
+    "c07WrongOrAmbiguousMatch": 0,
+    "c07Held": 0,
+    "c07MissingAttendance": 0,
+    "c07ByWorkCode": {
+      "CEMO-P": 31,
+      "CEMO-S": 31
+    },
+    "audit": {
+      "correctionCount": 19,
+      "hrAuditCount": 19
+    },
+    "openAmbiguousQueue": 0
+  },
+  "finalCodes": {
+    "rows": [
+      {
+        "contractId": "01M4T1MBFW4VZPJ0QG4NPSRANG",
+        "person": "90001",
+        "primary": true,
+        "code": "CEMO-P",
+        "effectiveFrom": "2026-07-01",
+        "effectiveTo": null
+      },
+      {
+        "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+        "person": "90006",
+        "primary": true,
+        "code": "CEMO-P",
+        "effectiveFrom": "2026-07-01",
+        "effectiveTo": null
+      },
+      {
+        "contractId": "01M4T1MMTRCHRMN5Z5C103ACE6",
+        "person": "90006",
+        "primary": false,
+        "code": "CEMO-S",
+        "effectiveFrom": "2026-07-01",
+        "effectiveTo": null
+      }
+    ]
+  },
+  "mutationState": {
+    "primaryCode": "CEMO-P",
+    "secondaryCode": "CEMO-S",
+    "hrActor": "U-133"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "database": "tajwal_qa_gfvc_sickpay",
+  "actor": "QA-MAINT05-HR",
+  "types": {
+    "types": [
+      {
+        "name": "إجازة سنوية",
+        "kind": "",
+        "accrual": "شهري",
+        "annualDays": "14.00 يوم",
+        "doc": "غير مطلوب"
+      },
+      {
+        "name": "إجازة مرضية",
+        "kind": "",
+        "accrual": "سنوي",
+        "annualDays": "14.00 يوم",
+        "doc": "غير مطلوب"
+      }
+    ]
+  },
+  "summaries": [
+    {
+      "alias": "N02",
+      "requestRows": 1,
+      "balanceRows": 2
+    },
+    {
+      "alias": "N03",
+      "requestRows": 1,
+      "balanceRows": 2
+    },
+    {
+      "alias": "N04",
+      "requestRows": 1,
+      "balanceRows": 2
+    },
+    {
+      "alias": "N05",
+      "requestRows": 1,
+      "balanceRows": 2
+    }
+  ]
+}

@@ -1,0 +1,144 @@
+{
+  "database": "tajwal_qa_gfvc_proration",
+  "alias": "N05",
+  "actor": "QA-MAINT05-HR",
+  "period": "2026-10",
+  "actions": [
+    "p5.readSummary",
+    "p5.readRequests",
+    "p5.createRequest",
+    "p5.approveRequest"
+  ],
+  "writtenRuleOracle": {
+    "source": "legacy monthly_pro_rata: annual entitlement / 12 × completed months before the current month",
+    "sourceDocument": "owner decision 16 Oct preserves monthly_pro_rata; requirements annual entitlement 14 days/year",
+    "contractAnchor": "2026-05-01",
+    "asOf": "2026-10-16",
+    "wholeMonths": 5,
+    "expectedAvailableBeforeRequest": 5.83,
+    "requestedDays": 10,
+    "expectedApprovedDays": 5.83
+  },
+  "before": {
+    "summary": {
+      "requestRows": 1,
+      "balanceRows": 2
+    },
+    "balances": {
+      "headers": [
+        "نوع الإجازة",
+        "كما في",
+        "مرسى السنة التعاقدية",
+        "رصيد افتتاحي",
+        "المستحق",
+        "المستخدم",
+        "أيام مرضية غير مدفوعة",
+        "تسوية",
+        "المتاح",
+        "المصدر"
+      ],
+      "rows": [
+        [
+          "إجازة سنوية",
+          "16/10/2026",
+          "01/05/2026",
+          "0.00",
+          "5.83",
+          "0.00",
+          "0.00",
+          "0.00",
+          "5.83",
+          "تراكم"
+        ],
+        [
+          "إجازة مرضية",
+          "16/10/2026",
+          "01/05/2026",
+          "0.00",
+          "14.00",
+          "0.00",
+          "0.00",
+          "0.00",
+          "14.00",
+          "تراكم"
+        ]
+      ]
+    }
+  },
+  "decision": {
+    "status": 200,
+    "cappedAtBalance": true,
+    "paidDays": "5.83",
+    "unpaidDays": "0.00",
+    "uiStatus": "approved"
+  },
+  "after": {
+    "summary": {
+      "requestRows": 1,
+      "balanceRows": 2
+    },
+    "balances": {
+      "headers": [
+        "نوع الإجازة",
+        "كما في",
+        "مرسى السنة التعاقدية",
+        "رصيد افتتاحي",
+        "المستحق",
+        "المستخدم",
+        "أيام مرضية غير مدفوعة",
+        "تسوية",
+        "المتاح",
+        "المصدر"
+      ],
+      "rows": [
+        [
+          "إجازة سنوية",
+          "16/10/2026",
+          "01/05/2026",
+          "0.00",
+          "5.83",
+          "5.83",
+          "0.00",
+          "0.00",
+          "0.00",
+          "تراكم"
+        ],
+        [
+          "إجازة مرضية",
+          "16/10/2026",
+          "01/05/2026",
+          "0.00",
+          "14.00",
+          "0.00",
+          "0.00",
+          "0.00",
+          "14.00",
+          "تراكم"
+        ]
+      ]
+    }
+  },
+  "sqlReadback": {
+    "requests": [
+      {
+        "days": "5.83",
+        "paidDays": "5.83",
+        "unpaidDays": "0.00",
+        "status": "approved",
+        "cappedAtBalance": true,
+        "from": "2026-10-01",
+        "to": "2026-10-10"
+      }
+    ],
+    "policy": {
+      "annualEntitlementDays": "14.00",
+      "accrualRule": "monthly_pro_rata"
+    }
+  },
+  "evidence": {
+    "before": "screenshots/g84-p5-legacy-before-cap.png",
+    "decision": "screenshots/g84-p5-legacy-request-capped.png",
+    "after": "screenshots/g84-p5-legacy-after-cap.png",
+    "trace": "traces/g84-annual-cap-control-clean.zip"
+  }
+}

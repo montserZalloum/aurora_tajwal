@@ -8,6 +8,23 @@ import type { Locator } from 'playwright-core'
 export interface PayrollScope { month: string; scope: string }
 export interface PayCycleScope { cycleId: string }
 
+async function runSequenceFromResponseOrVisibleRow(page: ActionPage, runId: string, payload: Record<string, unknown>, timeoutMs: number): Promise<number> {
+  const run = payload.run && typeof payload.run === 'object' ? payload.run as Record<string, unknown> : {}
+  const responseSequence = Number(payload.sequence ?? run.sequence)
+  if (Number.isSafeInteger(responseSequence) && responseSequence > 0) return responseSequence
+
+  await page.waitForFunction((wanted) => [...document.querySelectorAll('[data-testid="p2-row"]')]
+    .some((candidate) => candidate.getAttribute('data-row-key') === wanted), runId, { timeout: timeoutMs })
+  const visibleRow = await businessRow(page, 'p2-row', runId)
+  const rawSequence = (await visibleRow.locator('[data-col-key="sequence"]').innerText()).trim()
+  const normalized = rawSequence.replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit))).replace(/[^0-9]/g, '')
+  const sequence = Number(normalized)
+  if (!Number.isSafeInteger(sequence) || sequence < 1) {
+    throw new HarnessError('AUTOMATION', `P-2 visible run ${runId} did not show a positive sequence.`)
+  }
+  return sequence
+}
+
 /** Run the selected free-date payroll cycle through P-2's visible cycle picker. */
 export async function runPayCycle(page: ActionPage, input: PayCycleScope & { stage: 'audit' | 'post_audit' | 'payment' }, opts: ActionOptions = {}) {
   return onScreen(page, 'P-2', 'runPayCycle', opts, async () => {
@@ -38,10 +55,11 @@ export async function runPayCycle(page: ActionPage, input: PayCycleScope & { sta
     const id = String(response.json.run_id ?? response.json.id ?? '')
     if (!id) throw new HarnessError('AUTOMATION', 'P-2 cycle run response omitted its run id.')
     await page.waitForFunction(() => /مكتمل|محجوب|فشل|مجمَّد/.test(document.querySelector('[data-testid="p2-run-status"]')?.textContent ?? ''), undefined, { timeout: 300_000 })
+    const sequence = await runSequenceFromResponseOrVisibleRow(page, id, response.json, opts.config?.timeoutMs ?? 30_000)
     return {
       id,
       cycleId: input.cycleId,
-      sequence: response.json.sequence,
+      sequence,
       status: await page.getByTestId('p2-run-status').innerText(),
       halts: await readBlockers(page, {}, { ...opts, evidence: 'none' }),
       response: response.json,
@@ -92,7 +110,8 @@ export async function runPayroll(page: ActionPage, input: PayrollScope & { stage
     const response = await clickAndWaitForApi<Record<string, unknown>>(page.getByTestId('p2-start-run'), { page, method: 'POST', urlPattern: '/api/payroll/runs', timeoutMs: 120_000 })
     const id = String(response.json.run_id ?? response.json.id ?? '')
     await page.waitForFunction(() => /مكتمل|محجوب|فشل|مجمَّد/.test(document.querySelector('[data-testid="p2-run-status"]')?.textContent ?? ''), undefined, { timeout: 300_000 })
-    return { id, sequence: response.json.sequence, status: await page.getByTestId('p2-run-status').innerText(), halts: await readBlockers(page, {}, { ...opts, evidence: 'none' }), response: response.json }
+    const sequence = await runSequenceFromResponseOrVisibleRow(page, id, response.json, opts.config?.timeoutMs ?? 30_000)
+    return { id, sequence, status: await page.getByTestId('p2-run-status').innerText(), halts: await readBlockers(page, {}, { ...opts, evidence: 'none' }), response: response.json }
   })
 }
 

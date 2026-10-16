@@ -1,0 +1,1 @@
+{"cycleId" : "01M520K11ET5R01KAWYVXEXYHY", "status" : "open", "periodStart" : "2026-04-13", "periodEnd" : "2026-05-17", "participantCount" : 1, "S002Participates" : true, "S014Participates" : false}

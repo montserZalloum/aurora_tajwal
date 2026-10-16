@@ -1,0 +1,306 @@
+{
+  "database": "tajwal_qa_gfvc_proration",
+  "actor": "QA-MAINT05-HR",
+  "anchor": {
+    "basis": "world contract effective_from (used as real joiner; hire_date is fixture placeholder)",
+    "date": "2026-05-01",
+    "aliasForProjection": "N07"
+  },
+  "oracle": {
+    "source": "owner decision 16 Oct; docs/requirements.md:793-795 annual entitlement 14 days/year",
+    "formula": "14 × whole join-months through first calendar year-end / 12",
+    "expectedAtDec31": 9.33,
+    "expectedAtNextLeaveYearBoundary": 14,
+    "oversizedRequestDays": 20,
+    "expectedCap": "the P-5 balance displayed immediately before approval"
+  },
+  "policy": {
+    "before": {
+      "types": [
+        {
+          "name": "إجازة سنوية",
+          "kind": "",
+          "accrual": "شهري",
+          "annualDays": "14.00 يوم",
+          "doc": "غير مطلوب"
+        },
+        {
+          "name": "إجازة مرضية",
+          "kind": "",
+          "accrual": "سنوي",
+          "annualDays": "14.00 يوم",
+          "doc": "غير مطلوب"
+        }
+      ]
+    },
+    "change": {
+      "status": 200,
+      "typeName": "إجازة سنوية",
+      "typeId": "01M4Z5YB0ZNH2M6WDW7E90RD10",
+      "accrualRule": "annual_grant_prorated_first_year"
+    },
+    "after": {
+      "types": [
+        {
+          "name": "إجازة سنوية",
+          "kind": "",
+          "accrual": "سنوي مع تناسب السنة الأولى",
+          "annualDays": "14.00 يوم",
+          "doc": "غير مطلوب"
+        },
+        {
+          "name": "إجازة مرضية",
+          "kind": "",
+          "accrual": "سنوي",
+          "annualDays": "14.00 يوم",
+          "doc": "غير مطلوب"
+        }
+      ]
+    }
+  },
+  "balanceChecks": {
+    "dec31": {
+      "summary": {
+        "requestRows": 3,
+        "balanceRows": 2
+      },
+      "table": {
+        "headers": [
+          "نوع الإجازة",
+          "كما في",
+          "مرسى السنة التعاقدية",
+          "رصيد افتتاحي",
+          "المستحق",
+          "المستخدم",
+          "أيام مرضية غير مدفوعة",
+          "تسوية",
+          "المتاح",
+          "المصدر"
+        ],
+        "rows": [
+          [
+            "إجازة سنوية",
+            "31/12/2026",
+            "01/05/2026",
+            "0.00",
+            "9.33",
+            "0.00",
+            "0.00",
+            "0.00",
+            "9.33",
+            "تراكم"
+          ],
+          [
+            "إجازة مرضية",
+            "31/12/2026",
+            "01/05/2026",
+            "14.00",
+            "0.00",
+            "3.00",
+            "0.00",
+            "0.00",
+            "11.00",
+            "تراكم"
+          ]
+        ]
+      }
+    },
+    "jan1": {
+      "summary": {
+        "requestRows": 3,
+        "balanceRows": 2
+      },
+      "table": {
+        "headers": [
+          "نوع الإجازة",
+          "كما في",
+          "مرسى السنة التعاقدية",
+          "رصيد افتتاحي",
+          "المستحق",
+          "المستخدم",
+          "أيام مرضية غير مدفوعة",
+          "تسوية",
+          "المتاح",
+          "المصدر"
+        ],
+        "rows": [
+          [
+            "إجازة سنوية",
+            "01/01/2027",
+            "01/05/2026",
+            "0.00",
+            "14.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "14.00",
+            "تراكم"
+          ],
+          [
+            "إجازة مرضية",
+            "01/01/2027",
+            "01/05/2026",
+            "14.00",
+            "0.00",
+            "3.00",
+            "0.00",
+            "0.00",
+            "11.00",
+            "تراكم"
+          ]
+        ]
+      }
+    },
+    "untouchedSickTypeAtOct16": {
+      "summary": {
+        "requestRows": 3,
+        "balanceRows": 2
+      },
+      "table": {
+        "headers": [
+          "نوع الإجازة",
+          "كما في",
+          "مرسى السنة التعاقدية",
+          "رصيد افتتاحي",
+          "المستحق",
+          "المستخدم",
+          "أيام مرضية غير مدفوعة",
+          "تسوية",
+          "المتاح",
+          "المصدر"
+        ],
+        "rows": [
+          [
+            "إجازة سنوية",
+            "16/10/2026",
+            "01/05/2026",
+            "0.00",
+            "9.33",
+            "0.00",
+            "0.00",
+            "0.00",
+            "9.33",
+            "تراكم"
+          ],
+          [
+            "إجازة مرضية",
+            "16/10/2026",
+            "01/05/2026",
+            "14.00",
+            "0.00",
+            "3.00",
+            "0.00",
+            "0.00",
+            "11.00",
+            "تراكم"
+          ]
+        ]
+      }
+    }
+  },
+  "oversizedRequest": {
+    "alias": "N06",
+    "asOf": "2026-10-16",
+    "before": {
+      "summary": {
+        "requestRows": 1,
+        "balanceRows": 2
+      },
+      "table": {
+        "headers": [
+          "نوع الإجازة",
+          "كما في",
+          "مرسى السنة التعاقدية",
+          "رصيد افتتاحي",
+          "المستحق",
+          "المستخدم",
+          "أيام مرضية غير مدفوعة",
+          "تسوية",
+          "المتاح",
+          "المصدر"
+        ],
+        "rows": [
+          [
+            "إجازة سنوية",
+            "16/10/2026",
+            "01/05/2026",
+            "0.00",
+            "9.33",
+            "0.00",
+            "0.00",
+            "0.00",
+            "9.33",
+            "تراكم"
+          ],
+          [
+            "إجازة مرضية",
+            "16/10/2026",
+            "01/05/2026",
+            "0.00",
+            "14.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "14.00",
+            "تراكم"
+          ]
+        ]
+      }
+    },
+    "created": {
+      "status": 201,
+      "requestId": "01M51W3MDTEWHDQ0ZFMXRQ65DN"
+    },
+    "decision": {
+      "status": 200,
+      "cappedAtBalance": true,
+      "paidDays": "9.33",
+      "unpaidDays": "0.00",
+      "uiStatus": "approved"
+    }
+  },
+  "sqlReadback": {
+    "policies": [
+      {
+        "kind": "annual",
+        "name": "إجازة سنوية",
+        "entitlement": "14.00",
+        "rule": "annual_grant_prorated_first_year"
+      },
+      {
+        "kind": "sick",
+        "name": "إجازة مرضية",
+        "entitlement": "14.00",
+        "rule": "annual_grant"
+      }
+    ],
+    "oversizedRequests": [
+      {
+        "days": "9.33",
+        "paidDays": "9.33",
+        "unpaidDays": "0.00",
+        "status": "approved",
+        "cappedAtBalance": true,
+        "from": "2026-09-01",
+        "to": "2026-09-20"
+      }
+    ]
+  },
+  "actions": [
+    "a7.readTypes",
+    "a7.setAccrualRule",
+    "p5.readSummary",
+    "p5.readRequests",
+    "p5.createRequest",
+    "p5.approveRequest"
+  ],
+  "evidence": {
+    "policy": "screenshots/g84-a7-prorated-first-year-policy.png",
+    "dec31": "screenshots/g84-p5-first-year-dec31-balance.png",
+    "jan1": "screenshots/g84-p5-next-year-jan1-balance.png",
+    "untouchedSickType": "screenshots/g84-p5-untouched-sick-type.png",
+    "beforeCap": "screenshots/g84-p5-first-year-before-oversized-request.png",
+    "approved": "screenshots/g84-p5-first-year-oversized-approved.png",
+    "trace": "traces/g84-first-year-proration.zip"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "database": "tajwal_qa_gfvc_code",
+  "actor": "U-104 / payroll accountant",
+  "period": "2026-07",
+  "before": {
+    "database": "tajwal_qa_gfvc_code",
+    "periodStatus": "open",
+    "run": {
+      "id": "01M52433XW6RNKMSGEQKF5WMTG",
+      "kind": "payment",
+      "sequence": 1,
+      "status": "completed",
+      "frozen": false
+    }
+  },
+  "action": {
+    "runId": "01M52433XW6RNKMSGEQKF5WMTG",
+    "reason": "GF lane C integrated regression: final payment run approved for close verification",
+    "status": "frozen",
+    "response": {
+      "run_id": "01M52433XW6RNKMSGEQKF5WMTG",
+      "frozen": true,
+      "status": "frozen"
+    }
+  },
+  "error": null,
+  "after": {
+    "database": "tajwal_qa_gfvc_code",
+    "periodStatus": "open",
+    "run": {
+      "id": "01M52433XW6RNKMSGEQKF5WMTG",
+      "kind": "payment",
+      "sequence": 1,
+      "status": "frozen",
+      "frozen": true
+    }
+  },
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gf-qa-c/qa/coverage/gf-verify/runs/2026-10-16-qa-c/sql/1792146549010-integrated-cemo-p2-payment-freeze-before.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gf-qa-c/qa/coverage/gf-verify/runs/2026-10-16-qa-c/sql/1792146552656-integrated-cemo-p2-payment-freeze-after.txt"
+  ]
+}

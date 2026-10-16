@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gfvc_code", "correctedContracts" : 19, "contractsStillMissingCode" : 0, "c07Segments" : 62, "c07Unattributed" : 0, "c07WrongOrAmbiguousMatch" : 0, "c07Held" : 0, "c07MissingAttendance" : 0, "c07ByWorkCode" : { "CEMO-P" : 31, "CEMO-S" : 31 }, "audit" : {"correctionCount" : 19, "hrAuditCount" : 19}, "openAmbiguousQueue" : 0}

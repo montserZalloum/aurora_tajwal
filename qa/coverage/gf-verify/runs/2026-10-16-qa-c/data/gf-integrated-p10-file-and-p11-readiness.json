@@ -1,0 +1,733 @@
+{
+  "database": "tajwal_qa_gfvc_code",
+  "actor": "U-104 / payroll accountant",
+  "cashierId": "1c180ed42d873195aa3da1b65a",
+  "period": "2026-07",
+  "runId": "01M52433XW6RNKMSGEQKF5WMTG",
+  "guard": {
+    "database": "tajwal_qa_gfvc_code",
+    "periodStatus": "open",
+    "runStatus": "frozen",
+    "runKind": "payment",
+    "frozen": true,
+    "settlements": 14,
+    "instructions": 14
+  },
+  "beforeRows": [
+    {
+      "emp": "موظف سمنترا C1490013التسوية · 2026-07",
+      "amount": "19.92",
+      "status": "غير مكتملة",
+      "data": "رقم السند: —أمين الصندوق: —مفتاح التوقيع: —",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف سمنترا C1390012التسوية · 2026-07",
+      "amount": "45.96",
+      "status": "غير مكتملة",
+      "data": "رقم السند: —أمين الصندوق: —مفتاح التوقيع: —",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف سمنترا C1290011التسوية · 2026-07",
+      "amount": "15.42",
+      "status": "غير مكتملة",
+      "data": "رقم السند: —أمين الصندوق: —مفتاح التوقيع: —",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف سمنترا C1190010التسوية · 2026-07",
+      "amount": "338.25",
+      "status": "غير مكتملة",
+      "data": "رقم السند: —أمين الصندوق: —مفتاح التوقيع: —",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف سمنترا C1090009التسوية · 2026-07",
+      "amount": "36.00",
+      "status": "غير مكتملة",
+      "data": "رقم السند: —أمين الصندوق: —مفتاح التوقيع: —",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف سمنترا C0990008التسوية · 2026-07",
+      "amount": "9.00",
+      "status": "غير مكتملة",
+      "data": "رقم السند: —أمين الصندوق: —مفتاح التوقيع: —",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف سمنترا C0890007التسوية · 2026-07",
+      "amount": "135.61",
+      "status": "غير مكتملة",
+      "data": "رقم السند: —أمين الصندوق: —مفتاح التوقيع: —",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف سمنترا C0790006التسوية · 2026-07",
+      "amount": "487.85",
+      "status": "غير مكتملة",
+      "data": "رقم السند: —أمين الصندوق: —مفتاح التوقيع: —",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف سمنترا C0690005التسوية · 2026-07",
+      "amount": "346.00",
+      "status": "غير مكتملة",
+      "data": "رقم السند: —أمين الصندوق: —مفتاح التوقيع: —",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف سمنترا C0590004التسوية · 2026-07",
+      "amount": "324.00",
+      "status": "غير مكتملة",
+      "data": "رقم السند: —أمين الصندوق: —مفتاح التوقيع: —",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف سمنترا C0490003التسوية · 2026-07",
+      "amount": "374.25",
+      "status": "غير مكتملة",
+      "data": "رقم السند: —أمين الصندوق: —مفتاح التوقيع: —",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف سمنترا C0390002التسوية · 2026-07",
+      "amount": "350.88",
+      "status": "غير مكتملة",
+      "data": "رقم السند: —أمين الصندوق: —مفتاح التوقيع: —",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف سمنترا C0290001التسوية · 2026-07",
+      "amount": "171.00",
+      "status": "غير مكتملة",
+      "data": "رقم السند: —أمين الصندوق: —مفتاح التوقيع: —",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف سمنترا C0190000التسوية · 2026-07",
+      "amount": "486.25",
+      "status": "غير مكتملة",
+      "data": "رقم السند: —أمين الصندوق: —مفتاح التوقيع: —",
+      "actions": "بيانات القناة حجز"
+    }
+  ],
+  "channelUpdates": [
+    {
+      "alias": "C01",
+      "instructionId": "01M52463SYMVZ47X5MF8X6WAXR",
+      "httpStatus": 200,
+      "payload": {
+        "id": "01M52463SYMVZ47X5MF8X6WAXR",
+        "legal_entity_id": "00000000000000000000000000",
+        "settlement_id": "01M52463QQK3FSXT5BQCDTYBHX",
+        "person_id": "01M4T0M6Y402SB398QZMRHGY3F",
+        "channel": "cash",
+        "status": "normal",
+        "amount": "486.25",
+        "channel_data": {
+          "cashier_id": "1c180ed42d873195aa3da1b65a",
+          "voucher_no": "GFVC-QA-2026-07-C01",
+          "signature_key": "GFVC-NOT-REAL-SIGNATURE-C01"
+        },
+        "held_by": null,
+        "held_at": null,
+        "held_reason_code_id": null,
+        "released_by": null,
+        "released_at": null,
+        "suspense_balance_id": null,
+        "payment_file_id": null,
+        "payment_file_status": null,
+        "person_name_ar": "موظف سمنترا C01",
+        "master_job_number": "90000",
+        "settlement_period_ref": "2026-07",
+        "settlement_status": "settled",
+        "settlement_net_payable": "486.25",
+        "held_by_display_name": null,
+        "released_by_display_name": null
+      }
+    },
+    {
+      "alias": "C02",
+      "instructionId": "01M52464HS064R9Z5EWEJ6GQN2",
+      "httpStatus": 200,
+      "payload": {
+        "id": "01M52464HS064R9Z5EWEJ6GQN2",
+        "legal_entity_id": "00000000000000000000000000",
+        "settlement_id": "01M52464F2YKCPP6331FX5NA6B",
+        "person_id": "01M4T0MBK767WD83AMCKV9WXAB",
+        "channel": "cash",
+        "status": "normal",
+        "amount": "171.00",
+        "channel_data": {
+          "cashier_id": "1c180ed42d873195aa3da1b65a",
+          "voucher_no": "GFVC-QA-2026-07-C02",
+          "signature_key": "GFVC-NOT-REAL-SIGNATURE-C02"
+        },
+        "held_by": null,
+        "held_at": null,
+        "held_reason_code_id": null,
+        "released_by": null,
+        "released_at": null,
+        "suspense_balance_id": null,
+        "payment_file_id": null,
+        "payment_file_status": null,
+        "person_name_ar": "موظف سمنترا C02",
+        "master_job_number": "90001",
+        "settlement_period_ref": "2026-07",
+        "settlement_status": "settled",
+        "settlement_net_payable": "171.00",
+        "held_by_display_name": null,
+        "released_by_display_name": null
+      }
+    },
+    {
+      "alias": "C03",
+      "instructionId": "01M524656S3TS4W3T7EYEZG65F",
+      "httpStatus": 200,
+      "payload": {
+        "id": "01M524656S3TS4W3T7EYEZG65F",
+        "legal_entity_id": "00000000000000000000000000",
+        "settlement_id": "01M524654GN6AB0Z2GQYPW8P14",
+        "person_id": "01M4T0MG52MB1H7S06WH9VA0HZ",
+        "channel": "cash",
+        "status": "normal",
+        "amount": "350.88",
+        "channel_data": {
+          "cashier_id": "1c180ed42d873195aa3da1b65a",
+          "voucher_no": "GFVC-QA-2026-07-C03",
+          "signature_key": "GFVC-NOT-REAL-SIGNATURE-C03"
+        },
+        "held_by": null,
+        "held_at": null,
+        "held_reason_code_id": null,
+        "released_by": null,
+        "released_at": null,
+        "suspense_balance_id": null,
+        "payment_file_id": null,
+        "payment_file_status": null,
+        "person_name_ar": "موظف سمنترا C03",
+        "master_job_number": "90002",
+        "settlement_period_ref": "2026-07",
+        "settlement_status": "settled",
+        "settlement_net_payable": "350.88",
+        "held_by_display_name": null,
+        "released_by_display_name": null
+      }
+    },
+    {
+      "alias": "C04",
+      "instructionId": "01M52465V0N8168JP04ZK45182",
+      "httpStatus": 200,
+      "payload": {
+        "id": "01M52465V0N8168JP04ZK45182",
+        "legal_entity_id": "00000000000000000000000000",
+        "settlement_id": "01M52465RS8Q35ZY7TY2QZGDGN",
+        "person_id": "01M4T0MMPDQDRRR75JZ49R84E6",
+        "channel": "cash",
+        "status": "normal",
+        "amount": "374.25",
+        "channel_data": {
+          "cashier_id": "1c180ed42d873195aa3da1b65a",
+          "voucher_no": "GFVC-QA-2026-07-C04",
+          "signature_key": "GFVC-NOT-REAL-SIGNATURE-C04"
+        },
+        "held_by": null,
+        "held_at": null,
+        "held_reason_code_id": null,
+        "released_by": null,
+        "released_at": null,
+        "suspense_balance_id": null,
+        "payment_file_id": null,
+        "payment_file_status": null,
+        "person_name_ar": "موظف سمنترا C04",
+        "master_job_number": "90003",
+        "settlement_period_ref": "2026-07",
+        "settlement_status": "settled",
+        "settlement_net_payable": "374.25",
+        "held_by_display_name": null,
+        "released_by_display_name": null
+      }
+    },
+    {
+      "alias": "C05",
+      "instructionId": "01M52466HBARPN2C1Q08WVCT1V",
+      "httpStatus": 200,
+      "payload": {
+        "id": "01M52466HBARPN2C1Q08WVCT1V",
+        "legal_entity_id": "00000000000000000000000000",
+        "settlement_id": "01M52466F7PHPN1TCB6C7HZ4PP",
+        "person_id": "01M4T0MS96P4X0ZN9ND8Y951WH",
+        "channel": "cash",
+        "status": "normal",
+        "amount": "324.00",
+        "channel_data": {
+          "cashier_id": "1c180ed42d873195aa3da1b65a",
+          "voucher_no": "GFVC-QA-2026-07-C05",
+          "signature_key": "GFVC-NOT-REAL-SIGNATURE-C05"
+        },
+        "held_by": null,
+        "held_at": null,
+        "held_reason_code_id": null,
+        "released_by": null,
+        "released_at": null,
+        "suspense_balance_id": null,
+        "payment_file_id": null,
+        "payment_file_status": null,
+        "person_name_ar": "موظف سمنترا C05",
+        "master_job_number": "90004",
+        "settlement_period_ref": "2026-07",
+        "settlement_status": "settled",
+        "settlement_net_payable": "324.00",
+        "held_by_display_name": null,
+        "released_by_display_name": null
+      }
+    },
+    {
+      "alias": "C06",
+      "instructionId": "01M5246787AXQGVVFGVSNNMQ4S",
+      "httpStatus": 200,
+      "payload": {
+        "id": "01M5246787AXQGVVFGVSNNMQ4S",
+        "legal_entity_id": "00000000000000000000000000",
+        "settlement_id": "01M524675HCEYB4170YF398BQE",
+        "person_id": "01M4T0MXTH4HYDBD24DST6DF18",
+        "channel": "cash",
+        "status": "normal",
+        "amount": "346.00",
+        "channel_data": {
+          "cashier_id": "1c180ed42d873195aa3da1b65a",
+          "voucher_no": "GFVC-QA-2026-07-C06",
+          "signature_key": "GFVC-NOT-REAL-SIGNATURE-C06"
+        },
+        "held_by": null,
+        "held_at": null,
+        "held_reason_code_id": null,
+        "released_by": null,
+        "released_at": null,
+        "suspense_balance_id": null,
+        "payment_file_id": null,
+        "payment_file_status": null,
+        "person_name_ar": "موظف سمنترا C06",
+        "master_job_number": "90005",
+        "settlement_period_ref": "2026-07",
+        "settlement_status": "settled",
+        "settlement_net_payable": "346.00",
+        "held_by_display_name": null,
+        "released_by_display_name": null
+      }
+    },
+    {
+      "alias": "C07",
+      "instructionId": "01M52467Y4XPQD9GGNPPKJVSDP",
+      "httpStatus": 200,
+      "payload": {
+        "id": "01M52467Y4XPQD9GGNPPKJVSDP",
+        "legal_entity_id": "00000000000000000000000000",
+        "settlement_id": "01M52467VZBNXTFGAP21FJ0T0X",
+        "person_id": "01M4T0N2BPKH91BJB3V8CAEE71",
+        "channel": "cash",
+        "status": "normal",
+        "amount": "487.85",
+        "channel_data": {
+          "cashier_id": "1c180ed42d873195aa3da1b65a",
+          "voucher_no": "GFVC-QA-2026-07-C07",
+          "signature_key": "GFVC-NOT-REAL-SIGNATURE-C07"
+        },
+        "held_by": null,
+        "held_at": null,
+        "held_reason_code_id": null,
+        "released_by": null,
+        "released_at": null,
+        "suspense_balance_id": null,
+        "payment_file_id": null,
+        "payment_file_status": null,
+        "person_name_ar": "موظف سمنترا C07",
+        "master_job_number": "90006",
+        "settlement_period_ref": "2026-07",
+        "settlement_status": "settled",
+        "settlement_net_payable": "487.85",
+        "held_by_display_name": null,
+        "released_by_display_name": null
+      }
+    },
+    {
+      "alias": "C08",
+      "instructionId": "01M52468PMKM43Q2DJ9GP0VH2Z",
+      "httpStatus": 200,
+      "payload": {
+        "id": "01M52468PMKM43Q2DJ9GP0VH2Z",
+        "legal_entity_id": "00000000000000000000000000",
+        "settlement_id": "01M52468KVVP8E04Y17TVM2ZKZ",
+        "person_id": "01M4T0N6XMAAC68T99K90311M4",
+        "channel": "cash",
+        "status": "normal",
+        "amount": "135.61",
+        "channel_data": {
+          "cashier_id": "1c180ed42d873195aa3da1b65a",
+          "voucher_no": "GFVC-QA-2026-07-C08",
+          "signature_key": "GFVC-NOT-REAL-SIGNATURE-C08"
+        },
+        "held_by": null,
+        "held_at": null,
+        "held_reason_code_id": null,
+        "released_by": null,
+        "released_at": null,
+        "suspense_balance_id": null,
+        "payment_file_id": null,
+        "payment_file_status": null,
+        "person_name_ar": "موظف سمنترا C08",
+        "master_job_number": "90007",
+        "settlement_period_ref": "2026-07",
+        "settlement_status": "settled",
+        "settlement_net_payable": "135.61",
+        "held_by_display_name": null,
+        "released_by_display_name": null
+      }
+    },
+    {
+      "alias": "C09",
+      "instructionId": "01M52469D4VVGS71HP4SCMAP5V",
+      "httpStatus": 200,
+      "payload": {
+        "id": "01M52469D4VVGS71HP4SCMAP5V",
+        "legal_entity_id": "00000000000000000000000000",
+        "settlement_id": "01M52469AS6TWSM0EX1XB4HGK6",
+        "person_id": "01M4T0NBFQNT66B7FJ7H82E89J",
+        "channel": "cash",
+        "status": "normal",
+        "amount": "9.00",
+        "channel_data": {
+          "cashier_id": "1c180ed42d873195aa3da1b65a",
+          "voucher_no": "GFVC-QA-2026-07-C09",
+          "signature_key": "GFVC-NOT-REAL-SIGNATURE-C09"
+        },
+        "held_by": null,
+        "held_at": null,
+        "held_reason_code_id": null,
+        "released_by": null,
+        "released_at": null,
+        "suspense_balance_id": null,
+        "payment_file_id": null,
+        "payment_file_status": null,
+        "person_name_ar": "موظف سمنترا C09",
+        "master_job_number": "90008",
+        "settlement_period_ref": "2026-07",
+        "settlement_status": "settled",
+        "settlement_net_payable": "9.00",
+        "held_by_display_name": null,
+        "released_by_display_name": null
+      }
+    },
+    {
+      "alias": "C10",
+      "instructionId": "01M5246A3E8G2PFM243T41SBMS",
+      "httpStatus": 200,
+      "payload": {
+        "id": "01M5246A3E8G2PFM243T41SBMS",
+        "legal_entity_id": "00000000000000000000000000",
+        "settlement_id": "01M5246A15SC4SBWJ826ED9V8V",
+        "person_id": "01M4T0NG29DCPS7J6J7575Z2Y9",
+        "channel": "cash",
+        "status": "normal",
+        "amount": "36.00",
+        "channel_data": {
+          "cashier_id": "1c180ed42d873195aa3da1b65a",
+          "voucher_no": "GFVC-QA-2026-07-C10",
+          "signature_key": "GFVC-NOT-REAL-SIGNATURE-C10"
+        },
+        "held_by": null,
+        "held_at": null,
+        "held_reason_code_id": null,
+        "released_by": null,
+        "released_at": null,
+        "suspense_balance_id": null,
+        "payment_file_id": null,
+        "payment_file_status": null,
+        "person_name_ar": "موظف سمنترا C10",
+        "master_job_number": "90009",
+        "settlement_period_ref": "2026-07",
+        "settlement_status": "settled",
+        "settlement_net_payable": "36.00",
+        "held_by_display_name": null,
+        "released_by_display_name": null
+      }
+    },
+    {
+      "alias": "C11",
+      "instructionId": "01M5246ATA8ZRV4517DX5XZVQ9",
+      "httpStatus": 200,
+      "payload": {
+        "id": "01M5246ATA8ZRV4517DX5XZVQ9",
+        "legal_entity_id": "00000000000000000000000000",
+        "settlement_id": "01M5246AQKF2X1HNPZKKWZ6S64",
+        "person_id": "01M4T0NMMXAHF2YD0RKZ7T96RW",
+        "channel": "cash",
+        "status": "normal",
+        "amount": "338.25",
+        "channel_data": {
+          "cashier_id": "1c180ed42d873195aa3da1b65a",
+          "voucher_no": "GFVC-QA-2026-07-C11",
+          "signature_key": "GFVC-NOT-REAL-SIGNATURE-C11"
+        },
+        "held_by": null,
+        "held_at": null,
+        "held_reason_code_id": null,
+        "released_by": null,
+        "released_at": null,
+        "suspense_balance_id": null,
+        "payment_file_id": null,
+        "payment_file_status": null,
+        "person_name_ar": "موظف سمنترا C11",
+        "master_job_number": "90010",
+        "settlement_period_ref": "2026-07",
+        "settlement_status": "settled",
+        "settlement_net_payable": "338.25",
+        "held_by_display_name": null,
+        "released_by_display_name": null
+      }
+    },
+    {
+      "alias": "C12",
+      "instructionId": "01M5246BGR5D4GG578KQWNHP65",
+      "httpStatus": 200,
+      "payload": {
+        "id": "01M5246BGR5D4GG578KQWNHP65",
+        "legal_entity_id": "00000000000000000000000000",
+        "settlement_id": "01M5246BEH6F5HAT33Z5WWN0KQ",
+        "person_id": "01M4T0NS64JWRNH9GQFKPZ09B4",
+        "channel": "cash",
+        "status": "normal",
+        "amount": "15.42",
+        "channel_data": {
+          "cashier_id": "1c180ed42d873195aa3da1b65a",
+          "voucher_no": "GFVC-QA-2026-07-C12",
+          "signature_key": "GFVC-NOT-REAL-SIGNATURE-C12"
+        },
+        "held_by": null,
+        "held_at": null,
+        "held_reason_code_id": null,
+        "released_by": null,
+        "released_at": null,
+        "suspense_balance_id": null,
+        "payment_file_id": null,
+        "payment_file_status": null,
+        "person_name_ar": "موظف سمنترا C12",
+        "master_job_number": "90011",
+        "settlement_period_ref": "2026-07",
+        "settlement_status": "settled",
+        "settlement_net_payable": "15.42",
+        "held_by_display_name": null,
+        "released_by_display_name": null
+      }
+    },
+    {
+      "alias": "C13",
+      "instructionId": "01M5246C6GFHA29TWQKK9EP6WG",
+      "httpStatus": 200,
+      "payload": {
+        "id": "01M5246C6GFHA29TWQKK9EP6WG",
+        "legal_entity_id": "00000000000000000000000000",
+        "settlement_id": "01M5246C4A2518HJ4W0895QYSW",
+        "person_id": "01M4T0NXR6VBF7WS11EKEX4FZN",
+        "channel": "cash",
+        "status": "normal",
+        "amount": "45.96",
+        "channel_data": {
+          "cashier_id": "1c180ed42d873195aa3da1b65a",
+          "voucher_no": "GFVC-QA-2026-07-C13",
+          "signature_key": "GFVC-NOT-REAL-SIGNATURE-C13"
+        },
+        "held_by": null,
+        "held_at": null,
+        "held_reason_code_id": null,
+        "released_by": null,
+        "released_at": null,
+        "suspense_balance_id": null,
+        "payment_file_id": null,
+        "payment_file_status": null,
+        "person_name_ar": "موظف سمنترا C13",
+        "master_job_number": "90012",
+        "settlement_period_ref": "2026-07",
+        "settlement_status": "settled",
+        "settlement_net_payable": "45.96",
+        "held_by_display_name": null,
+        "released_by_display_name": null
+      }
+    },
+    {
+      "alias": "C14",
+      "instructionId": "01M5246CWYE0HA2ZYCGGM84SMP",
+      "httpStatus": 200,
+      "payload": {
+        "id": "01M5246CWYE0HA2ZYCGGM84SMP",
+        "legal_entity_id": "00000000000000000000000000",
+        "settlement_id": "01M5246CTTJHMJZX3YGD5SZ5A0",
+        "person_id": "01M4T0P2AP0G6ZH2EYSX2SRY7D",
+        "channel": "cash",
+        "status": "normal",
+        "amount": "19.92",
+        "channel_data": {
+          "cashier_id": "1c180ed42d873195aa3da1b65a",
+          "voucher_no": "GFVC-QA-2026-07-C14",
+          "signature_key": "GFVC-NOT-REAL-SIGNATURE-C14"
+        },
+        "held_by": null,
+        "held_at": null,
+        "held_reason_code_id": null,
+        "released_by": null,
+        "released_at": null,
+        "suspense_balance_id": null,
+        "payment_file_id": null,
+        "payment_file_status": null,
+        "person_name_ar": "موظف سمنترا C14",
+        "master_job_number": "90013",
+        "settlement_period_ref": "2026-07",
+        "settlement_status": "settled",
+        "settlement_net_payable": "19.92",
+        "held_by_display_name": null,
+        "released_by_display_name": null
+      }
+    }
+  ],
+  "afterRows": [
+    {
+      "emp": "موظف سمنترا C1490013التسوية · 2026-07",
+      "amount": "19.92",
+      "status": "طبيعية",
+      "data": "رقم السند: GFVC-QA-2026-07-C14أمين الصندوق: 1c180ed42d873195aa3da1b65aمفتاح التوقيع: GFVC-NOT-REAL-SIGNATURE-C14",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف سمنترا C1390012التسوية · 2026-07",
+      "amount": "45.96",
+      "status": "طبيعية",
+      "data": "رقم السند: GFVC-QA-2026-07-C13أمين الصندوق: 1c180ed42d873195aa3da1b65aمفتاح التوقيع: GFVC-NOT-REAL-SIGNATURE-C13",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف سمنترا C1290011التسوية · 2026-07",
+      "amount": "15.42",
+      "status": "طبيعية",
+      "data": "رقم السند: GFVC-QA-2026-07-C12أمين الصندوق: 1c180ed42d873195aa3da1b65aمفتاح التوقيع: GFVC-NOT-REAL-SIGNATURE-C12",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف سمنترا C1190010التسوية · 2026-07",
+      "amount": "338.25",
+      "status": "طبيعية",
+      "data": "رقم السند: GFVC-QA-2026-07-C11أمين الصندوق: 1c180ed42d873195aa3da1b65aمفتاح التوقيع: GFVC-NOT-REAL-SIGNATURE-C11",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف سمنترا C1090009التسوية · 2026-07",
+      "amount": "36.00",
+      "status": "طبيعية",
+      "data": "رقم السند: GFVC-QA-2026-07-C10أمين الصندوق: 1c180ed42d873195aa3da1b65aمفتاح التوقيع: GFVC-NOT-REAL-SIGNATURE-C10",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف سمنترا C0990008التسوية · 2026-07",
+      "amount": "9.00",
+      "status": "طبيعية",
+      "data": "رقم السند: GFVC-QA-2026-07-C09أمين الصندوق: 1c180ed42d873195aa3da1b65aمفتاح التوقيع: GFVC-NOT-REAL-SIGNATURE-C09",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف سمنترا C0890007التسوية · 2026-07",
+      "amount": "135.61",
+      "status": "طبيعية",
+      "data": "رقم السند: GFVC-QA-2026-07-C08أمين الصندوق: 1c180ed42d873195aa3da1b65aمفتاح التوقيع: GFVC-NOT-REAL-SIGNATURE-C08",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف سمنترا C0790006التسوية · 2026-07",
+      "amount": "487.85",
+      "status": "طبيعية",
+      "data": "رقم السند: GFVC-QA-2026-07-C07أمين الصندوق: 1c180ed42d873195aa3da1b65aمفتاح التوقيع: GFVC-NOT-REAL-SIGNATURE-C07",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف سمنترا C0690005التسوية · 2026-07",
+      "amount": "346.00",
+      "status": "طبيعية",
+      "data": "رقم السند: GFVC-QA-2026-07-C06أمين الصندوق: 1c180ed42d873195aa3da1b65aمفتاح التوقيع: GFVC-NOT-REAL-SIGNATURE-C06",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف سمنترا C0590004التسوية · 2026-07",
+      "amount": "324.00",
+      "status": "طبيعية",
+      "data": "رقم السند: GFVC-QA-2026-07-C05أمين الصندوق: 1c180ed42d873195aa3da1b65aمفتاح التوقيع: GFVC-NOT-REAL-SIGNATURE-C05",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف سمنترا C0490003التسوية · 2026-07",
+      "amount": "374.25",
+      "status": "طبيعية",
+      "data": "رقم السند: GFVC-QA-2026-07-C04أمين الصندوق: 1c180ed42d873195aa3da1b65aمفتاح التوقيع: GFVC-NOT-REAL-SIGNATURE-C04",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف سمنترا C0390002التسوية · 2026-07",
+      "amount": "350.88",
+      "status": "طبيعية",
+      "data": "رقم السند: GFVC-QA-2026-07-C03أمين الصندوق: 1c180ed42d873195aa3da1b65aمفتاح التوقيع: GFVC-NOT-REAL-SIGNATURE-C03",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف سمنترا C0290001التسوية · 2026-07",
+      "amount": "171.00",
+      "status": "طبيعية",
+      "data": "رقم السند: GFVC-QA-2026-07-C02أمين الصندوق: 1c180ed42d873195aa3da1b65aمفتاح التوقيع: GFVC-NOT-REAL-SIGNATURE-C02",
+      "actions": "بيانات القناة حجز"
+    },
+    {
+      "emp": "موظف سمنترا C0190000التسوية · 2026-07",
+      "amount": "486.25",
+      "status": "طبيعية",
+      "data": "رقم السند: GFVC-QA-2026-07-C01أمين الصندوق: 1c180ed42d873195aa3da1b65aمفتاح التوقيع: GFVC-NOT-REAL-SIGNATURE-C01",
+      "actions": "بيانات القناة حجز"
+    }
+  ],
+  "fileResult": {
+    "status": 201,
+    "json": {
+      "id": "01M5249Y4F5B3VEYDSDB86M6WX",
+      "instruction_count": 14,
+      "total": "3140.39"
+    },
+    "url": "http://localhost:4943/api/payments/files",
+    "method": "POST"
+  },
+  "fileReadback": {
+    "database": "tajwal_qa_gfvc_code",
+    "file": {
+      "id": "01M5249Y4F5B3VEYDSDB86M6WX",
+      "channel": "cash",
+      "scopeRef": "2026-07",
+      "instructionCount": 14,
+      "total": "3140.39",
+      "status": "generated",
+      "sha256": "d7517e1a1dc8c52acf89ef3d8707c963435633e8914b9cc0750bd938b0b3505f"
+    },
+    "filedInstructions": 14,
+    "allRunInstructions": 14
+  },
+  "readiness": {
+    "status": "مفتوح",
+    "blockers": [],
+    "approvalBlockers": [],
+    "noChainSummaryText": null,
+    "paymentRun": "أحدث نسخة دفع مجمّدة — التسوية والصرف يسبقان إقفال الشهر\n§2.17",
+    "workflow": "اكتملت خطوات الصرف — يمكن إقفال الشهر\nالترتيب: P-2 تجميد النسخة النهائية ← P-12 التسوية ← P-10 ملفات الصرف ← P-11 إقفال الشهر.",
+    "proposeEnabled": true,
+    "approveEnabled": true
+  },
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gf-qa-c/qa/coverage/gf-verify/runs/2026-10-16-qa-c/sql/1792146707609-integrated-cemo-p10-before-file-guard.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gf-qa-c/qa/coverage/gf-verify/runs/2026-10-16-qa-c/sql/1792146733319-integrated-cemo-p10-generated-file-readback.txt"
+  ],
+  "error": null
+}

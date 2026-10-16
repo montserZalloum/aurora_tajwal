@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gfvc_code", "periodStatus" : "open", "run" : {"id" : "01M52433XW6RNKMSGEQKF5WMTG", "kind" : "payment", "sequence" : 1, "status" : "frozen", "frozen" : true}}

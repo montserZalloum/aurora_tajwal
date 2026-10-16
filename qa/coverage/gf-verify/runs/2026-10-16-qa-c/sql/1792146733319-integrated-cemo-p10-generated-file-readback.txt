@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gfvc_code", "file" : {"id" : "01M5249Y4F5B3VEYDSDB86M6WX", "channel" : "cash", "scopeRef" : "2026-07", "instructionCount" : 14, "total" : "3140.39", "status" : "generated", "sha256" : "d7517e1a1dc8c52acf89ef3d8707c963435633e8914b9cc0750bd938b0b3505f"}, "filedInstructions" : 14, "allRunInstructions" : 14}

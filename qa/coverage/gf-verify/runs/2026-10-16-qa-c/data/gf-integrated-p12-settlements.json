@@ -1,0 +1,467 @@
+{
+  "database": "tajwal_qa_gfvc_code",
+  "actor": "U-104 / payroll accountant",
+  "period": "2026-07",
+  "runId": "01M52433XW6RNKMSGEQKF5WMTG",
+  "guard": {
+    "database": "tajwal_qa_gfvc_code",
+    "periodStatus": "open",
+    "runStatus": "frozen",
+    "runKind": "payment",
+    "frozen": true,
+    "payslips": 19,
+    "existingSettlements": 0
+  },
+  "readiness": {
+    "readinessVisible": true,
+    "readinessText": "جاهز للتسوية أحدث نسخة دفع مجمّدة. اعتمد التسويات هنا، ثم جهّز ملفات الدفع في P-10، وبعدها اقترح الإقفال في P-11.",
+    "assembleControlPresent": true,
+    "settleControlPresent": false,
+    "assembleEnabled": true,
+    "settleEnabled": false
+  },
+  "actionRows": [
+    {
+      "alias": "C01",
+      "jobNumber": "90000",
+      "expectedNet": "486.25",
+      "assembly": {
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "net": "486.2500",
+        "payslipRows": 2,
+        "apiClickToResponseMs": 70.47245800000019,
+        "fullActionMs": 655.4246669999998
+      },
+      "settlement": {
+        "httpStatus": 201,
+        "settlementStatus": "settled",
+        "paymentInstructionCreated": true,
+        "apiClickToResponseMs": 52.844082999999955
+      },
+      "error": null
+    },
+    {
+      "alias": "C02",
+      "jobNumber": "90001",
+      "expectedNet": "171",
+      "assembly": {
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "net": "171.0000",
+        "payslipRows": 1,
+        "apiClickToResponseMs": 81.89704200000006,
+        "fullActionMs": 681.1737499999999
+      },
+      "settlement": {
+        "httpStatus": 201,
+        "settlementStatus": "settled",
+        "paymentInstructionCreated": true,
+        "apiClickToResponseMs": 69.49291700000003
+      },
+      "error": null
+    },
+    {
+      "alias": "C03",
+      "jobNumber": "90002",
+      "expectedNet": "350.8846153846153846153846154",
+      "assembly": {
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "net": "350.8846",
+        "payslipRows": 2,
+        "apiClickToResponseMs": 81.81154199999992,
+        "fullActionMs": 600.7667919999999
+      },
+      "settlement": {
+        "httpStatus": 201,
+        "settlementStatus": "settled",
+        "paymentInstructionCreated": true,
+        "apiClickToResponseMs": 51.344290999999885
+      },
+      "error": null
+    },
+    {
+      "alias": "C04",
+      "jobNumber": "90003",
+      "expectedNet": "374.25",
+      "assembly": {
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "net": "374.2500",
+        "payslipRows": 1,
+        "apiClickToResponseMs": 66.02949999999964,
+        "fullActionMs": 584.6346670000003
+      },
+      "settlement": {
+        "httpStatus": 201,
+        "settlementStatus": "settled",
+        "paymentInstructionCreated": true,
+        "apiClickToResponseMs": 50.76091700000052
+      },
+      "error": null
+    },
+    {
+      "alias": "C05",
+      "jobNumber": "90004",
+      "expectedNet": "324",
+      "assembly": {
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "net": "324.0000",
+        "payslipRows": 1,
+        "apiClickToResponseMs": 75.09883400000035,
+        "fullActionMs": 648.7397919999994
+      },
+      "settlement": {
+        "httpStatus": 201,
+        "settlementStatus": "settled",
+        "paymentInstructionCreated": true,
+        "apiClickToResponseMs": 53.094875000000684
+      },
+      "error": null
+    },
+    {
+      "alias": "C06",
+      "jobNumber": "90005",
+      "expectedNet": "346",
+      "assembly": {
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "net": "346.0000",
+        "payslipRows": 2,
+        "apiClickToResponseMs": 72.00087499999972,
+        "fullActionMs": 652.4115830000001
+      },
+      "settlement": {
+        "httpStatus": 201,
+        "settlementStatus": "settled",
+        "paymentInstructionCreated": true,
+        "apiClickToResponseMs": 66.94208299999991
+      },
+      "error": null
+    },
+    {
+      "alias": "C07",
+      "jobNumber": "90006",
+      "expectedNet": "496.25",
+      "assembly": {
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "net": "487.8500",
+        "payslipRows": 2,
+        "apiClickToResponseMs": 58.51600000000053,
+        "fullActionMs": 634.1189590000004
+      },
+      "settlement": {
+        "httpStatus": 201,
+        "settlementStatus": "settled",
+        "paymentInstructionCreated": true,
+        "apiClickToResponseMs": 52.823833999999806
+      },
+      "error": null
+    },
+    {
+      "alias": "C08",
+      "jobNumber": "90007",
+      "expectedNet": "135.6153846153846153846153846",
+      "assembly": {
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "net": "135.6153",
+        "payslipRows": 2,
+        "apiClickToResponseMs": 74.59795799999938,
+        "fullActionMs": 642.8502080000007
+      },
+      "settlement": {
+        "httpStatus": 201,
+        "settlementStatus": "settled",
+        "paymentInstructionCreated": true,
+        "apiClickToResponseMs": 67.49175000000014
+      },
+      "error": null
+    },
+    {
+      "alias": "C09",
+      "jobNumber": "90008",
+      "expectedNet": "9",
+      "assembly": {
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "net": "9.0000",
+        "payslipRows": 1,
+        "apiClickToResponseMs": 71.27791699999943,
+        "fullActionMs": 651.0882499999998
+      },
+      "settlement": {
+        "httpStatus": 201,
+        "settlementStatus": "settled",
+        "paymentInstructionCreated": true,
+        "apiClickToResponseMs": 53.16849999999977
+      },
+      "error": null
+    },
+    {
+      "alias": "C10",
+      "jobNumber": "90009",
+      "expectedNet": "36",
+      "assembly": {
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "net": "36.0000",
+        "payslipRows": 1,
+        "apiClickToResponseMs": 64.5679999999993,
+        "fullActionMs": 644.8560830000006
+      },
+      "settlement": {
+        "httpStatus": 201,
+        "settlementStatus": "settled",
+        "paymentInstructionCreated": true,
+        "apiClickToResponseMs": 50.547458999999435
+      },
+      "error": null
+    },
+    {
+      "alias": "C11",
+      "jobNumber": "90010",
+      "expectedNet": "338.25",
+      "assembly": {
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "net": "338.2500",
+        "payslipRows": 1,
+        "apiClickToResponseMs": 70.88591699999961,
+        "fullActionMs": 656.0040410000001
+      },
+      "settlement": {
+        "httpStatus": 201,
+        "settlementStatus": "settled",
+        "paymentInstructionCreated": true,
+        "apiClickToResponseMs": 65.45479200000045
+      },
+      "error": null
+    },
+    {
+      "alias": "C12",
+      "jobNumber": "90011",
+      "expectedNet": "15.42307692307692307692307692",
+      "assembly": {
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "net": "15.4230",
+        "payslipRows": 1,
+        "apiClickToResponseMs": 73.39933399999973,
+        "fullActionMs": 650.7708750000002
+      },
+      "settlement": {
+        "httpStatus": 201,
+        "settlementStatus": "settled",
+        "paymentInstructionCreated": true,
+        "apiClickToResponseMs": 52.73020800000086
+      },
+      "error": null
+    },
+    {
+      "alias": "C13",
+      "jobNumber": "90012",
+      "expectedNet": "45.96153846153846153846153846",
+      "assembly": {
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "net": "45.9615",
+        "payslipRows": 1,
+        "apiClickToResponseMs": 80.47029199999997,
+        "fullActionMs": 630.8430410000001
+      },
+      "settlement": {
+        "httpStatus": 201,
+        "settlementStatus": "settled",
+        "paymentInstructionCreated": true,
+        "apiClickToResponseMs": 50.90362499999901
+      },
+      "error": null
+    },
+    {
+      "alias": "C14",
+      "jobNumber": "90013",
+      "expectedNet": "19.92307692307692307692307692",
+      "assembly": {
+        "httpStatus": 201,
+        "settlementStatus": "assembled",
+        "net": "19.9230",
+        "payslipRows": 1,
+        "apiClickToResponseMs": 74.78462500000023,
+        "fullActionMs": 654.515958
+      },
+      "settlement": {
+        "httpStatus": 201,
+        "settlementStatus": "settled",
+        "paymentInstructionCreated": true,
+        "apiClickToResponseMs": 51.79108300000007
+      },
+      "error": null
+    }
+  ],
+  "settlements": [
+    {
+      "alias": "90000",
+      "settlementId": "01M52463QQK3FSXT5BQCDTYBHX",
+      "status": "settled",
+      "net": "486.2500",
+      "netPayable": "486.25",
+      "paymentInstructionId": "01M52463SYMVZ47X5MF8X6WAXR",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "486.25"
+    },
+    {
+      "alias": "90001",
+      "settlementId": "01M52464F2YKCPP6331FX5NA6B",
+      "status": "settled",
+      "net": "171.0000",
+      "netPayable": "171.00",
+      "paymentInstructionId": "01M52464HS064R9Z5EWEJ6GQN2",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "171.00"
+    },
+    {
+      "alias": "90002",
+      "settlementId": "01M524654GN6AB0Z2GQYPW8P14",
+      "status": "settled",
+      "net": "350.8846",
+      "netPayable": "350.88",
+      "paymentInstructionId": "01M524656S3TS4W3T7EYEZG65F",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "350.88"
+    },
+    {
+      "alias": "90003",
+      "settlementId": "01M52465RS8Q35ZY7TY2QZGDGN",
+      "status": "settled",
+      "net": "374.2500",
+      "netPayable": "374.25",
+      "paymentInstructionId": "01M52465V0N8168JP04ZK45182",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "374.25"
+    },
+    {
+      "alias": "90004",
+      "settlementId": "01M52466F7PHPN1TCB6C7HZ4PP",
+      "status": "settled",
+      "net": "324.0000",
+      "netPayable": "324.00",
+      "paymentInstructionId": "01M52466HBARPN2C1Q08WVCT1V",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "324.00"
+    },
+    {
+      "alias": "90005",
+      "settlementId": "01M524675HCEYB4170YF398BQE",
+      "status": "settled",
+      "net": "346.0000",
+      "netPayable": "346.00",
+      "paymentInstructionId": "01M5246787AXQGVVFGVSNNMQ4S",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "346.00"
+    },
+    {
+      "alias": "90006",
+      "settlementId": "01M52467VZBNXTFGAP21FJ0T0X",
+      "status": "settled",
+      "net": "487.8500",
+      "netPayable": "487.85",
+      "paymentInstructionId": "01M52467Y4XPQD9GGNPPKJVSDP",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "487.85"
+    },
+    {
+      "alias": "90007",
+      "settlementId": "01M52468KVVP8E04Y17TVM2ZKZ",
+      "status": "settled",
+      "net": "135.6153",
+      "netPayable": "135.61",
+      "paymentInstructionId": "01M52468PMKM43Q2DJ9GP0VH2Z",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "135.61"
+    },
+    {
+      "alias": "90008",
+      "settlementId": "01M52469AS6TWSM0EX1XB4HGK6",
+      "status": "settled",
+      "net": "9.0000",
+      "netPayable": "9.00",
+      "paymentInstructionId": "01M52469D4VVGS71HP4SCMAP5V",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "9.00"
+    },
+    {
+      "alias": "90009",
+      "settlementId": "01M5246A15SC4SBWJ826ED9V8V",
+      "status": "settled",
+      "net": "36.0000",
+      "netPayable": "36.00",
+      "paymentInstructionId": "01M5246A3E8G2PFM243T41SBMS",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "36.00"
+    },
+    {
+      "alias": "90010",
+      "settlementId": "01M5246AQKF2X1HNPZKKWZ6S64",
+      "status": "settled",
+      "net": "338.2500",
+      "netPayable": "338.25",
+      "paymentInstructionId": "01M5246ATA8ZRV4517DX5XZVQ9",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "338.25"
+    },
+    {
+      "alias": "90011",
+      "settlementId": "01M5246BEH6F5HAT33Z5WWN0KQ",
+      "status": "settled",
+      "net": "15.4230",
+      "netPayable": "15.42",
+      "paymentInstructionId": "01M5246BGR5D4GG578KQWNHP65",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "15.42"
+    },
+    {
+      "alias": "90012",
+      "settlementId": "01M5246C4A2518HJ4W0895QYSW",
+      "status": "settled",
+      "net": "45.9615",
+      "netPayable": "45.96",
+      "paymentInstructionId": "01M5246C6GFHA29TWQKK9EP6WG",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "45.96"
+    },
+    {
+      "alias": "90013",
+      "settlementId": "01M5246CTTJHMJZX3YGD5SZ5A0",
+      "status": "settled",
+      "net": "19.9230",
+      "netPayable": "19.92",
+      "paymentInstructionId": "01M5246CWYE0HA2ZYCGGM84SMP",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "19.92"
+    }
+  ],
+  "actionErrors": [],
+  "settlementCount": 14,
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gf-qa-c/qa/coverage/gf-verify/runs/2026-10-16-qa-c/sql/1792146605643-integrated-cemo-p12-before-settlement-guard.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gf-qa-c/qa/coverage/gf-verify/runs/2026-10-16-qa-c/sql/1792146617369-integrated-cemo-p12-settlement-readback.txt"
+  ]
+}

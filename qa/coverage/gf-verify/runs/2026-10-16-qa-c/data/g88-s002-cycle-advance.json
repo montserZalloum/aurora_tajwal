@@ -1,0 +1,42 @@
+{
+  "database": "tajwal_qa_gfvc_advready",
+  "actors": {
+    "hr": "QA-SHUT0405-HR",
+    "payroll": "QA-SHUT0405-PAYROLL",
+    "pm": "QA-GFVC-G88-PM"
+  },
+  "alias": "S002",
+  "derivedCase": {
+    "changedVariable": "one additional P-6 advance for an existing primary-contract cycle participant",
+    "voucherNo": "QA-GFVC-G88-CYCLE-S002",
+    "amount": 20,
+    "issueDate": "2026-04-20",
+    "duePeriod": "2026-05"
+  },
+  "expected": {
+    "status": "disbursed",
+    "installmentAmount": 20,
+    "duePeriod": "2026-05",
+    "posted": false,
+    "primaryContractCycleParticipant": true
+  },
+  "actual": {
+    "database": "tajwal_qa_gfvc_advready",
+    "alias": "S002",
+    "voucherNo": "QA-GFVC-G88-CYCLE-S002",
+    "status": "disbursed",
+    "requestedAmount": "20.0000",
+    "approvedAmount": "20.0000",
+    "duePeriod": "2026-05",
+    "installmentAmount": "20.0000",
+    "posted": false,
+    "cycleParticipatesOnPrimary": true,
+    "uiInstallmentRows": [
+      {
+        "key": "1",
+        "text": "12026-0520.0000غير مُرحّل—"
+      }
+    ]
+  },
+  "result": "PASS"
+}

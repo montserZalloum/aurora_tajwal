@@ -1,0 +1,1 @@
+[{"kind" : "annual", "nameAr" : "إجازة سنوية", "annualEntitlement" : "14.00", "accrualRule" : "monthly_pro_rata"}, {"kind" : "sick", "nameAr" : "إجازة مرضية", "annualEntitlement" : "14.00", "accrualRule" : "annual_grant"}]

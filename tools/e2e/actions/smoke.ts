@@ -55,6 +55,12 @@ import * as c1 from './c1.js'
 const onlyAt = process.argv.indexOf('--only')
 const only = onlyAt >= 0 ? process.argv[onlyAt + 1] : undefined
 
+if (only === 's1') {
+  const { runS1LeaveBalancesSmoke } = await import('./smoke-s1-leave-balances.js')
+  await runS1LeaveBalancesSmoke()
+  process.exit(0)
+}
+
 if (only === 'classification-run') {
   const { runClassificationRunSmoke } = await import('./smoke-classification-run.js')
   await runClassificationRunSmoke()
@@ -89,6 +95,18 @@ if (only === 't16-device-guidance') {
 if (only === 'p9-free-date-cycle') {
   const { runP9FreeDateCycleSmoke } = await import('./smoke-p9-free-date-cycle.js')
   await runP9FreeDateCycleSmoke()
+  process.exit(0)
+}
+
+if (only === 'p9-advance-window-options') {
+  const { runP9AdvanceWindowOptionsSmoke } = await import('./smoke-p9-advance-window-options.js')
+  await runP9AdvanceWindowOptionsSmoke()
+  process.exit(0)
+}
+
+if (only === 'p6-recovery-history') {
+  const { runP6RecoveryHistorySmoke } = await import('./smoke-p6-recovery-history.js')
+  await runP6RecoveryHistorySmoke()
   process.exit(0)
 }
 
@@ -149,6 +167,12 @@ if (only === 'e3-device-work-code') {
 if (only === 'e3-correct-device-work-code') {
   const { runE3CorrectDeviceWorkCodeSmoke } = await import('./smoke-e3-correct-device-work-code.js')
   await runE3CorrectDeviceWorkCodeSmoke()
+  process.exit(0)
+}
+
+if (only === 'e3-device-work-code-history-read') {
+  const { runE3DeviceWorkCodeHistoryReadSmoke } = await import('./smoke-e3-device-work-code-history-read.js')
+  await runE3DeviceWorkCodeHistoryReadSmoke()
   process.exit(0)
 }
 

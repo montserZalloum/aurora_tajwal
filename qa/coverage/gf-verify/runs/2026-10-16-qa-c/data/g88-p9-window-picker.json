@@ -1,0 +1,25 @@
+{
+  "database": "tajwal_qa_gfvc_adv",
+  "actor": "QA-SHUT0405-PAYROLL",
+  "dates": {
+    "overlap": [
+      "2026-10-15",
+      "2026-10-17"
+    ],
+    "nonoverlap": [
+      "2026-04-13",
+      "2026-05-17"
+    ]
+  },
+  "pickerControl": "SELECT",
+  "overlappingWindowLabels": [
+    "نافذة 14/10/2026–16/10/2026"
+  ],
+  "nonoverlappingWindowLabels": [],
+  "sqlReadback": {
+    "cycleEntityWindowCount": 1,
+    "overlapCount": 1,
+    "nonoverlapCount": 0
+  },
+  "result": "PASS"
+}

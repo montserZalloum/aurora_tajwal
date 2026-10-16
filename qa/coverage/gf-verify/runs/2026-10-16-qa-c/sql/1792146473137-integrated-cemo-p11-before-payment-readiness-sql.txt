@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gfvc_code", "periodStatus" : "open", "snapshotRunId" : null, "runRows" : [{"id" : "01M523NSRD0SEHC66416CWPPG9", "kind" : "audit", "sequence" : 1, "status" : "completed"}], "settlements" : 0}

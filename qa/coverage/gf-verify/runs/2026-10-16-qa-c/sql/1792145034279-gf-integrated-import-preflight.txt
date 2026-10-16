@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gfvc_code", "site" : "سمنترا — الأقسام الأخرى", "twoPersonBatch" : {"id" : "01M521YC1MB9D8GHDJQA4DBKFY", "status" : "completed", "rowCount" : 158}, "fullBatchCount" : 1, "uniqueEvents" : 650, "activePairs" : 325, "c07Codes" : { "CEMO-P" : 1, "CEMO-S" : 1 }}

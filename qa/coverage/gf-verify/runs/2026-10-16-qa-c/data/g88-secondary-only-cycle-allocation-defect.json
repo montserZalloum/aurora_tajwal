@@ -1,0 +1,53 @@
+{
+  "database": "tajwal_qa_gfvc_adv",
+  "actor": "QA-SHUT0405-PAYROLL",
+  "alias": "S014",
+  "expected": "A person with no cycle-enrolled contracts and a May instalment due should be recovered by the eligible May monthly run.",
+  "actual": {
+    "alias": "S014",
+    "expectedPrimaryContractOwner": "monthly run",
+    "duePeriodNow": "2026-06",
+    "amount": "70.0000",
+    "posted": false,
+    "cycleParticipantContracts": 1,
+    "primaryContractParticipates": false,
+    "events": [
+      {
+        "eventType": "allocation",
+        "runSequence": 1,
+        "runKind": "audit",
+        "periodRef": "2026-05",
+        "targetPeriodRef": null,
+        "cycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+        "amount": "70.0000"
+      },
+      {
+        "eventType": "carried_forward",
+        "runSequence": 1,
+        "runKind": "audit",
+        "periodRef": "2026-05",
+        "targetPeriodRef": "2026-06",
+        "cycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+        "amount": "70.0000"
+      },
+      {
+        "eventType": "released",
+        "runSequence": 1,
+        "runKind": "audit",
+        "periodRef": "2026-05",
+        "targetPeriodRef": null,
+        "cycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+        "amount": "70.0000"
+      }
+    ],
+    "p6InstallmentRows": [
+      {
+        "key": "1",
+        "text": "12026-0670.0000غير مُرحّلتخصيص · نصف الدورة 2026-05 · الإصدار 1 · 70.0000ترحيل · نصف الدورة 2026-05 · الإصدار 1 · إلى 2026-06 · 70.0000تحرير · نصف الدورة 2026-05 · الإصدار 1 · 70.0000"
+      }
+    ]
+  },
+  "classification": "environment/fixture",
+  "result": "BLOCKED",
+  "blockingReason": "S014 has one cycle-enrolled secondary contract even though the primary contract is not enrolled. The May instalment moved to June and was not posted, so this does not exercise a person with zero cycle-enrolled contracts or a May monthly recovery. The fixture has no eligible monthly payslip for the required nonparticipant case."
+}

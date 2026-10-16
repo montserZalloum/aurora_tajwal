@@ -1,0 +1,57 @@
+{
+  "database": "tajwal_qa_gfvc_code",
+  "actor": "U-104 / payroll accountant",
+  "period": "2026-07",
+  "reads": {
+    "p2Audit": {
+      "runId": "01M523NSRD0SEHC66416CWPPG9",
+      "payslipRows": 19,
+      "totals": {
+        "gross": "3,907.5574",
+        "deductions": "767.1500",
+        "net": "3,140.4074"
+      }
+    },
+    "p2Payment": {
+      "runId": "01M52433XW6RNKMSGEQKF5WMTG",
+      "payslipRows": 19,
+      "totals": {
+        "gross": "3,907.5574",
+        "deductions": "767.1500",
+        "net": "3,140.4074"
+      }
+    },
+    "p4C07": {
+      "status": "مُسوّاة",
+      "net": "صافي الشخص (المُجمَّع) 487.8500",
+      "lineCount": 7,
+      "incomeTaxLines": [
+        "8.4000"
+      ]
+    },
+    "p12C07": {
+      "readinessVisible": true,
+      "assembleEnabled": true,
+      "settleEnabled": false
+    },
+    "p10Cash": {
+      "instructionRows": 14,
+      "scope": "2026-07",
+      "channel": "cash"
+    },
+    "p11Closed": {
+      "status": "مقفل",
+      "blockerCount": 0,
+      "approvalBlockerCount": 0
+    }
+  },
+  "traces": [
+    "traces/gf-integrated-p2-audit-final.zip",
+    "traces/gf-integrated-p2-payment-final.zip",
+    "traces/gf-integrated-p4-c07-oracle-final.zip",
+    "traces/gf-integrated-p12-c07-settlement-final.zip",
+    "traces/gf-integrated-p10-cash-file-final.zip",
+    "traces/gf-integrated-p11-closed-final.zip"
+  ],
+  "readOnly": true
+}

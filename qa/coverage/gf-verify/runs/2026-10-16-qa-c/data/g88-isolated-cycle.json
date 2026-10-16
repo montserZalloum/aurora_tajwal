@@ -1,0 +1,28 @@
+{
+  "database": "tajwal_qa_gfvc_advready",
+  "sourceCycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+  "cycle": {
+    "cycleId": "01M520K11ET5R01KAWYVXEXYHY",
+    "status": "open",
+    "periodStart": "2026-04-13",
+    "periodEnd": "2026-05-17",
+    "participantCount": 1,
+    "S002Participates": true,
+    "S014Participates": false
+  },
+  "participant": {
+    "alias": "S002",
+    "routing": "direct",
+    "dailyRate": "20.0000"
+  },
+  "nonparticipant": {
+    "alias": "S014",
+    "primaryContractParticipation": false,
+    "oldSourceCycleParticipation": true
+  },
+  "httpStatuses": {
+    "cycle": 201,
+    "participant": 201
+  },
+  "result": "PASS"
+}
