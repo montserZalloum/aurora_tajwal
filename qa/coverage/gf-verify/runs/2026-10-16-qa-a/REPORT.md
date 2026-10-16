@@ -26,7 +26,7 @@ The final G-64 recompute followed the same approval route: 31/31 sheets, 31/31 c
 
 These are proposals only. `qa/coverage/GAPS.md` and `docs/phases/DECISIONS.md` were not edited.
 
-- **G-60:** `In the DERIVED Phosphate July same-rate 2 July E-3 amendment pair, identical T-2 decisions resolved the six initial unassessed suggestions and classification coverage completed. The monthly target person's P-2 basic sum was 952.1153 JOD in the unamended control and 951.8696 JOD across predecessor/successor versions in the amended clone, a 0.2457 JOD difference; neither equalled the 990.2000 JOD monthly salary. This is a product failure for the paired basic comparison. P-2 was halted by missing tax brackets and social-security wage bounds, so paid net is not comparable and its expected 0.00 difference remains unverified. The 27 July T-2 proposal for the amended person was correctly refused because its device interval overlaps a valid 26 July overnight pair. The Golden 499.9999 result is a separate pre-existing per-line cut issue assigned to G-90.`
+- **G-60 status:** `Full-attendance verification of the 4-dp monthly-basic carry remains blocked on the imported Phosphate July pair: all five monthly candidates have at least one absent rostered workday. Repeat the paired recompute on a fully attended monthly case.`
 - **G-90 proposal:** `Golden May's 500.0000 JOD monthly basic-plus-leave-pay oracle can be short by 0.0001 when basic and paid leave are each cut to 4 dp before summing (483.8709 + 16.1290 = 499.9999). The same per-line-cut result is present on pre-gf snapshot tajwal_qa_gold05_202605_snap_computed_r2; track separately from dated contract segment proration.`
 - **G-54 status note:** `A-10 saved the flat 1.0000 JOD/hour rest rule and P-2 recomputed. The migrated JPMC July fixture has 18 daily-wage contracts and zero roster rest days; the GAS May K fixture has 5 daily-wage people and zero roster rest days. A DERIVED T-1/T-2 attendance row could not be placed on a rest date without changing the roster calendar. Exact line pricing remains unverified pending a daily-wage roster with a rest day.`
 - **G-64 status note:** `Verified on the migrated GAS May imported snapshot after T-2 acceptance and the full four-stage approval route: daily-wage K has no PH seconds on 25–30 May, shift control retains PH, and the three daily-wage totals fall by 15.00, 11.61 and 3.00 JOD (29.61 total).`
@@ -39,11 +39,29 @@ The requested `delta1-` lane metrics used five business journeys (G-60, G-54, G-
 
 The pair used the imported July control and its one-variable DERIVED twin with a same-rate 990.2000 JOD amendment effective 2 July. Through T-2, preparer U-121 made the same six roster-suggestion decisions in both clones (all HTTP 201); classification then completed for 161/161 records with no missing, stale or halted rows. See [control assessments](data/delta2-g60-assess-days-control.json), [amended assessments](data/delta2-g60-assess-days-amended.json), [control screenshots](screenshots/delta2-g60-control-t2-first-assessment.png) and [amended screenshots](screenshots/delta2-g60-amended-t2-first-assessment.png).
 
-P-2 sequence 3 completed its calculation but halted with 15 blockers in each clone (11 missing tax brackets and 4 missing social-security wage bounds). For E04, with no paid-leave line in July, control basic was 952.11538461538461538461 JOD (stored 952.1153); the amended contract versions summed to 951.86971290322580645160 JOD (stored 951.8696). The pair differs by -0.2457 JOD, and neither sum equals the 990.2000 JOD monthly salary. **Final G-60 verdict: FAILED · product** on the paired basic amount. P-4 remained blocked, so paid net could not be compared and the requested 0.00 net difference is unverified. Read-backs: [control](data/delta1-g60-phosphate-control.json), [amended](data/delta1-g60-phosphate-amended.json), [initial blocker inventory](data/delta2-g60-halts-control.json), [amended contract chain](data/delta2-g60-contract-chain-amended.json), and [SQL control payslip](sql/1792147511947-delta1-g60-phosphate-control-payslip-readback.txt), [amended](sql/1792147567780-delta1-g60-phosphate-amended-payslip-readback.txt).
+P-2 sequence 3 completed its calculation but halted with 15 blockers in each clone (11 missing tax brackets and 4 missing social-security wage bounds). For E04, with no paid-leave line in July, control basic was 952.11538461538461538461 JOD (stored 952.1153); the amended contract versions summed to 951.86971290322580645160 JOD (stored 951.8696). The pair differs by -0.2457 JOD, and neither sum equals the 990.2000 JOD monthly salary. This is not a G-60 product failure: the one-absence difference is pre-existing per-segment rest-completion behaviour, recorded as a G-91 candidate pending owner direction. P-4 remained blocked, so paid net could not be compared. Read-backs: [control](data/delta1-g60-phosphate-control.json), [amended](data/delta1-g60-phosphate-amended.json), [initial blocker inventory](data/delta2-g60-halts-control.json), [amended contract chain](data/delta2-g60-contract-chain-amended.json), and [SQL control payslip](sql/1792147511947-delta1-g60-phosphate-control-payslip-readback.txt), [amended](sql/1792147567780-delta1-g60-phosphate-amended-payslip-readback.txt).
 
 The E04 27 July roster suggestion could not be accepted: T-6 showed its device interval overlaps the valid 26 July overnight pair (57,120 seconds); the action correctly returned HTTP 409 `DeviceSegmentExists` and read-back confirmed no accepted suggestion row. This is a fixture coverage limit for completing that date, not a harness or product error. Other T-2 sheets remained open and readiness blocked by unrelated punch/overtime issues, so approval chains could not start in either clone. See [overlap refusal before](screenshots/delta2-g60-e04-t2-overlap-refusal-before.png), [after](screenshots/delta2-g60-e04-t2-overlap-refusal-after.png), [safe T-6 read](data/delta2-g60-e04-t6-probe-control.json), and [no-acceptance SQL](sql/1792147432363-delta2-g60-t2-refusal-no-acceptance-readback.txt).
 
 The shared `acceptRosterSuggestion` action now accepts an optional exact contract id to disambiguate multiple T-2 rows for one person-day. Its smoke case exercised the overlap refusal and passed (1/1); see [smoke result](data/action-smoke-t2-roster-suggestion-refusal.json).
+
+## Delta 3 — G-60 full-attendance candidate audit
+
+The orchestrator investigation at `lanes-gf/g60inv/REPORT.md` explains Delta 2's 0.2457 JOD difference: the imported July monthly case has one absent rostered day, so its rest-completion ratios differ across the 2 July contract boundary. The same result was reproduced on the pre-gf build. It is pre-existing per-segment rest-completion behaviour, not the G-60 stored-precision carry.
+
+Before any E-3 or P-2 write, I audited every monthly contract in both imported Phosphate July clones for July rostered workdays, qualifying attendance, approved leave requests, and `leave_pay` lines in the latest P-2. The two clones returned the same five monthly candidates; each had at least one absent rostered day and no July paid leave.
+
+| Alias | Monthly salary (JOD) | Rostered workdays | Worked days | Absent roster days | Approved July leave requests | July leave-pay lines |
+|---|---:|---:|---:|---:|---:|---:|
+| E20 | 780.1000 | 16 | 14 | 2 | 0 | 0 |
+| E18 | 945.6000 | 19 | 14 | 5 | 0 | 0 |
+| E25 | 955.5000 | 18 | 14 | 4 | 0 | 0 |
+| E04 | 990.2000 | 26 | 25 | 1 | 0 | 0 |
+| E39 | 996.8000 | 17 | 14 | 3 | 0 | 0 |
+
+The control and amended audit records are [control](data/delta3-g60-monthly-candidates-control.json) and [amended](data/delta3-g60-monthly-candidates-amended.json); the saved aggregate SQL read-backs are [control](sql/1792149651775-delta3-g60-monthly-candidates-control.txt) and [amended](sql/1792149652221-delta3-g60-monthly-candidates-amended.txt). **Final G-60 verdict: BLOCKED · environment/fixture** — there is no eligible fully attended monthly person in this imported pair. No new amendment, P-2 recompute, P-4 screenshot, or trace was made because the precondition failed. The prior Delta 2 E04 amendment remains an absence case and is not used as G-60 evidence. A labelled derived attendance scenario would require an owner decision; no attendance was added in this run.
+
+**Proposed register note:** `G-91 candidate — same-rate amendment with an absence changes monthly basic via per-segment rest completion; pre-existing; owner question.` See the G-91 proposed note above.
 
 ## Original outcome before Delta 1
 
@@ -80,7 +98,7 @@ This is a proposed retest finding only. `qa/coverage/GAPS.md` and `docs/phases/D
 
 ## Evidence and run artifacts
 
-The [journey log](journey-log.md) contains the one-row-per-case Delta 1 and Delta 2 verdict ledgers, the original case ledger and detailed action chronology; workspace and isolated database details are in [scope-and-environment.md](scope-and-environment.md). Per-case SQL, screenshots, traces and machine-readable read-backs are linked there. All retained Playwright traces were sanitized with the fixture job-number set; standalone screenshots remain separate. Delta 2 added the exact-contract T-2 suggestion selector and exercised its refusal smoke.
+The [journey log](journey-log.md) contains the one-row-per-case Delta 1, Delta 2 and Delta 3 verdict ledgers, the original case ledger and detailed action chronology; workspace and isolated database details are in [scope-and-environment.md](scope-and-environment.md). Per-case SQL, screenshots, traces and machine-readable read-backs are linked there. All retained Playwright traces were sanitized with the fixture job-number set; standalone screenshots remain separate. Delta 2 added the exact-contract T-2 suggestion selector and exercised its refusal smoke.
 
 The first JPMC all-in-one read-back failed in the guarded psql helper. Independent read-only run, line, approval and rule queries completed and established the environment block; this was a harness issue, not a payroll result. The CEMO split query’s initial grouping by nullable device work code was also corrected to aggregate by the contract chain before recording G-58 as verified.
 
@@ -91,6 +109,11 @@ The first JPMC all-in-one read-back failed in the guarded psql helper. Independe
 - Added the missing P-05 balance-row `data-testid` and guarded E-3 allowance / annual-only P-5 smoke cases. Both new read smokes passed on this worktree.
 
 No payroll or leave product logic was changed by this lane. No sick-leave behavior was tested. The integration merge is described in Delta 1; this lane did not push. Lane-owned API/app processes are stopped and isolated databases are retained for orchestrator cleanup.
+
+## Delta 3 metrics and actions
+
+The candidate-audit stage ran one fixture-eligibility case using one guarded read-only SQL script against each clone and no browser actions. Metrics: 21 shell commands, 5 non-zero diagnostic/setup commands, 1 run script, 0 screenshots, 0 traces, 2 safe JSON evidence files; 21 commands/case. No shared actions were used or changed. The non-zero count includes two corrected invocation/query probes, not business failures. See [Delta 3 metrics](data/delta3-lane-metrics.json).
+GitNexus `detect-changes --scope all` found three touched documentation/run files with no indexed-symbol overlap; manual review confirms the changes are the report, benchmark row, and read-only audit script/evidence only. No product source or shared action changed.
 
 ## Lane metrics
 

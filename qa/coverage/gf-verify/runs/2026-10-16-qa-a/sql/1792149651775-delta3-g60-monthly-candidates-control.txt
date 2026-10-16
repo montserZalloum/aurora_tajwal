@@ -1,0 +1,5 @@
+{"alias" : "E20", "monthlySalary" : "780.1000", "rosteredWorkdays" : 16, "workedDays" : 14, "absentRosterDays" : 2, "approvedLeaveRequestsJuly" : 0, "paidLeaveLinesLatestP2" : 0, "paidLeaveAmountLatestP2" : "0.0000"}
+{"alias" : "E18", "monthlySalary" : "945.6000", "rosteredWorkdays" : 19, "workedDays" : 14, "absentRosterDays" : 5, "approvedLeaveRequestsJuly" : 0, "paidLeaveLinesLatestP2" : 0, "paidLeaveAmountLatestP2" : "0.0000"}
+{"alias" : "E25", "monthlySalary" : "955.5000", "rosteredWorkdays" : 18, "workedDays" : 14, "absentRosterDays" : 4, "approvedLeaveRequestsJuly" : 0, "paidLeaveLinesLatestP2" : 0, "paidLeaveAmountLatestP2" : "0.0000"}
+{"alias" : "E04", "monthlySalary" : "990.2000", "rosteredWorkdays" : 26, "workedDays" : 25, "absentRosterDays" : 1, "approvedLeaveRequestsJuly" : 0, "paidLeaveLinesLatestP2" : 0, "paidLeaveAmountLatestP2" : "0.0000"}
+{"alias" : "E39", "monthlySalary" : "996.8000", "rosteredWorkdays" : 17, "workedDays" : 14, "absentRosterDays" : 3, "approvedLeaveRequestsJuly" : 0, "paidLeaveLinesLatestP2" : 0, "paidLeaveAmountLatestP2" : "0.0000"}
