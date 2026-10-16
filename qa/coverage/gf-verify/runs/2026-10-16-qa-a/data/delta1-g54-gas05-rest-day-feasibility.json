@@ -1,0 +1,18 @@
+{
+  "gap": "G-54",
+  "check": "daily-wage roster rest-day availability for the authorized one-variable DERIVED T-1/T-2 case",
+  "database": "tajwal_qa_gfva_d1_g54_gas05",
+  "month": "2026-05",
+  "dailyWageContracts": 5,
+  "dailyWagePeople": 5,
+  "rosterDaysByKind": {
+    "public_holiday": 30,
+    "work": 125
+  },
+  "restRosterDays": 0,
+  "restRosterDaysWithAttendance": 0,
+  "emptyRestRosterDays": [],
+  "derivedDayAttempted": false,
+  "reason": "No eligible daily-wage roster rest day exists in this fixture; adding attendance would require changing the roster calendar too.",
+  "sqlEvidence": "sql/1792146573167-delta1-g54-gas05-rest-day-feasibility.txt"
+}
