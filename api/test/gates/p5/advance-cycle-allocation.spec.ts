@@ -115,6 +115,93 @@ describe('G-88 · one due instalment belongs to one monthly run or cycle half', 
     expect(await eventTypes(advanceId)).toEqual(['allocation', 'recovered'])
   })
 
+  it('does not let a monthly-kind cycle take the monthly run’s due instalment', async () => {
+    await seedPayrollRuleLayer()
+    const month = await seedPayrollMonthFixture({ period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000', classify: false })
+    await seedPayCycleFixture({
+      kind: 'monthly',
+      periodStart: '2026-05-01',
+      periodEnd: '2026-05-31',
+      endMode: 'planned_editable',
+      status: 'open',
+      participants: [{ contractId: month.contract.id, personId: month.person.id, routing: 'direct' }],
+    })
+    const period = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: '2026-05' })
+    const run = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, status: 'running' })
+    await createDueMayAdvance(month.person.id, 'P5-G88-MONTHLY-KIND-CYCLE')
+
+    const lines = await createAdvanceService().repaymentLines(
+      passInput({ personId: month.person.id, contractId: month.contract.id, yearMonth: '2026-05', runId: run.id, accountingPeriodId: period.id, payCycleId: null }),
+      { ...CTX, legalEntityId: month.org.legalEntityId },
+    )
+
+    expect(lines.map((line) => line.exactAmount)).toEqual(['100.0000'])
+  })
+
+  it('leaves a due instalment with the monthly run while an overlapping free-date cycle is draft', async () => {
+    await seedPayrollRuleLayer()
+    const month = await seedPayrollMonthFixture({ period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000', classify: false })
+    await seedPayCycleFixture({
+      kind: 'free_date',
+      periodStart: '2026-04-15',
+      periodEnd: '2026-05-15',
+      endMode: 'planned_editable',
+      status: 'draft',
+      participants: [{ contractId: month.contract.id, personId: month.person.id, routing: 'direct' }],
+    })
+    const period = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: '2026-05' })
+    const run = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, status: 'running' })
+    await createDueMayAdvance(month.person.id, 'P5-G88-DRAFT-OWNS-NOTHING')
+
+    const lines = await createAdvanceService().repaymentLines(
+      passInput({ personId: month.person.id, contractId: month.contract.id, yearMonth: '2026-05', runId: run.id, accountingPeriodId: period.id, payCycleId: null }),
+      { ...CTX, legalEntityId: month.org.legalEntityId },
+    )
+
+    expect(lines.map((line) => line.exactAmount)).toEqual(['100.0000'])
+  })
+
+  it('keeps a monthly recovery claimed if its overlapping draft cycle is opened later', async () => {
+    await seedPayrollRuleLayer()
+    const month = await seedPayrollMonthFixture({ period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000', classify: false })
+    const cycle = await seedPayCycleFixture({
+      kind: 'free_date',
+      periodStart: '2026-04-15',
+      periodEnd: '2026-05-15',
+      endMode: 'planned_editable',
+      status: 'draft',
+      participants: [{ contractId: month.contract.id, personId: month.person.id, routing: 'direct' }],
+    })
+    const period = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: '2026-05' })
+    const monthlyRun = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, status: 'running' })
+    const cycleRun = await seedPayrollRunFixture({ versionKind: 'payment', payCycleId: cycle.id, status: 'running' })
+    const advanceId = await createDueMayAdvance(month.person.id, 'P5-G88-OPEN-AFTER-MONTHLY')
+
+    const monthlyLines = await createAdvanceService().repaymentLines(
+      passInput({ personId: month.person.id, contractId: month.contract.id, yearMonth: '2026-05', runId: monthlyRun.id, accountingPeriodId: period.id, payCycleId: null }),
+      { ...CTX, legalEntityId: month.org.legalEntityId },
+    )
+    expect(monthlyLines.map((line) => line.exactAmount)).toEqual(['100.0000'])
+    await recordRecovery({
+      runId: monthlyRun.id,
+      personId: month.person.id,
+      contractId: month.contract.id,
+      legalEntityId: month.org.legalEntityId,
+      period: '2026-05',
+      amount: '100.0000',
+      ids: monthlyLines[0]!.advanceInstallmentIds,
+    })
+    await ownerPool().query(`UPDATE pay_cycle SET status = 'open' WHERE id = $1`, [cycle.id])
+
+    const cycleLines = await createAdvanceService().repaymentLines(
+      passInput({ personId: month.person.id, contractId: month.contract.id, yearMonth: '2026-05', runId: cycleRun.id, accountingPeriodId: null, payCycleId: cycle.id }),
+      { ...CTX, legalEntityId: month.org.legalEntityId },
+    )
+
+    expect(cycleLines).toHaveLength(0)
+    expect(await eventTypes(advanceId)).toEqual(['allocation', 'recovered'])
+  })
+
   it('leaves a cycle participant’s May instalment to the overlapping cycle half', async () => {
     await seedPayrollRuleLayer()
     const month = await seedPayrollMonthFixture({

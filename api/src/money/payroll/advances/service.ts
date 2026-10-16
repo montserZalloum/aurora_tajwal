@@ -893,6 +893,8 @@ export function createAdvanceService(): AdvanceService {
                SELECT c.id
                  FROM pay_cycle c
                 WHERE c.legal_entity_id = $3
+                  AND c.kind = 'free_date'
+                  AND c.status <> 'draft'
                   AND c.period_start <= (($2 || '-01')::date + interval '1 month - 1 day')::date
                   AND COALESCE(c.period_end,
                     (date_trunc('month', c.period_start)::date + interval '1 month - 1 day')::date
