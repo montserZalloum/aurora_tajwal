@@ -145,7 +145,11 @@ export function useSettlementComponentDecision(action: 'approve' | 'cancel') {
   const { client } = useAmbientClient()
   return useMutation<SettlementComponentMutationResponse, ApiError, { id: string; reason: string }>({
     mutationFn: ({ id, reason }: { id: string; reason: string }) =>
-      api.post<SettlementComponentMutationResponse>(`/settlement-components/${id}/${action}`, { reason }),
+      // Literal paths, not `${action}`: the wired-routes gate resolves each called path statically.
+      api.post<SettlementComponentMutationResponse>(
+        action === 'approve' ? `/settlement-components/${id}/approve` : `/settlement-components/${id}/cancel`,
+        { reason },
+      ),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: KEYS.all() })
       void client.invalidateQueries({ queryKey: PAYROLL_QUERY_ROOT })

@@ -442,12 +442,17 @@ describe('station-e-on-import.spec.ts — P3-T24d: personDay() and geographic() 
       expect(item.subject_ref, 'queue.ts:100').toEqual({ person_id: world.personId, entry_date: DAY })
       expect(item.period, 'PD-196').toBe(PERIOD)
       expect(item.legal_entity_id).toBe(await defaultLegalEntityId())
+      // PD-199's keys plus the `total_actual_seconds` twin the classifier raiser has written
+      // since P4-T08 (`person-day.ts` raisePersonDayAlert); 26e21cbd aligned this raiser so a
+      // PD-722 evidence refresh never changes the key set.
       expect(Object.keys(item.evidence).toSorted(), 'PD-199\'s evidence keys').toEqual([
         'contributions',
         'threshold_seconds',
+        'total_actual_seconds',
         'total_payable_seconds',
       ])
       expect(item.evidence.total_payable_seconds, 'Σ of the two records the pipeline paid').toBe(payableTotal)
+      expect(item.evidence.total_actual_seconds, 'the twin carries the same total').toBe(payableTotal)
       expect(item.evidence.threshold_seconds).toBe(OVER_16H_SECONDS)
       const contributions = item.evidence.contributions as { attendance_record_id: string }[]
       expect(
