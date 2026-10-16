@@ -1,0 +1,2220 @@
+{
+  "audit": "Delta 4 G-60 world snapshot inventory",
+  "databasesScanned": 54,
+  "databasesWithMonthlyContracts": 35,
+  "totalMonthlyPersonMonths": 970,
+  "totalEligiblePersonMonths": 326,
+  "status": "ELIGIBLE_FOUND",
+  "inventory": [
+    {
+      "database": "tajwal_qa_amco_202607_r2_snap_computed",
+      "monthlyCount": 0,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": []
+    },
+    {
+      "database": "tajwal_qa_amco_202607_snap_computed",
+      "monthlyCount": 51,
+      "eligibleCount": 18,
+      "eligibleMonths": [
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-07",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_amco_202607_snap_imported",
+      "monthlyCount": 51,
+      "eligibleCount": 18,
+      "eligibleMonths": [
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-07",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_amco_202607_snap_sheets_approved",
+      "monthlyCount": 51,
+      "eligibleCount": 18,
+      "eligibleMonths": [
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "300.0000",
+          "rosteredWorkdays": 26
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-07",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_amco_202607_snap_world",
+      "monthlyCount": 0,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": []
+    },
+    {
+      "database": "tajwal_qa_cem05_202605_snap_computed",
+      "monthlyCount": 29,
+      "eligibleCount": 3,
+      "eligibleMonths": [
+        {
+          "month": "2026-05",
+          "monthlySalary": "290.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "290.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "290.0000",
+          "rosteredWorkdays": 21
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-05",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_cem05_202605_snap_computed_r2",
+      "monthlyCount": 29,
+      "eligibleCount": 3,
+      "eligibleMonths": [
+        {
+          "month": "2026-05",
+          "monthlySalary": "290.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "290.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "290.0000",
+          "rosteredWorkdays": 21
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-05",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_cem05_202605_snap_computed_r2_seq2",
+      "monthlyCount": 29,
+      "eligibleCount": 3,
+      "eligibleMonths": [
+        {
+          "month": "2026-05",
+          "monthlySalary": "290.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "290.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "290.0000",
+          "rosteredWorkdays": 21
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-05",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_cem05_202605_snap_imported",
+      "monthlyCount": 29,
+      "eligibleCount": 3,
+      "eligibleMonths": [
+        {
+          "month": "2026-05",
+          "monthlySalary": "290.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "290.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "290.0000",
+          "rosteredWorkdays": 21
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-05",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_cem05_202605_snap_sheets_approved",
+      "monthlyCount": 29,
+      "eligibleCount": 3,
+      "eligibleMonths": [
+        {
+          "month": "2026-05",
+          "monthlySalary": "290.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "290.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "290.0000",
+          "rosteredWorkdays": 21
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-05",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_cem05_202605_snap_world",
+      "monthlyCount": 29,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-05",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_cemo05_202605_snap_computed",
+      "monthlyCount": 0,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": []
+    },
+    {
+      "database": "tajwal_qa_cemo05_202605_snap_computed_r2",
+      "monthlyCount": 0,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": []
+    },
+    {
+      "database": "tajwal_qa_cemo05_202605_snap_imported",
+      "monthlyCount": 0,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": []
+    },
+    {
+      "database": "tajwal_qa_cemo05_202605_snap_sheets_approved",
+      "monthlyCount": 0,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": []
+    },
+    {
+      "database": "tajwal_qa_cemo05_202605_snap_world",
+      "monthlyCount": 0,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": []
+    },
+    {
+      "database": "tajwal_qa_cemo_202607_snap_computed",
+      "monthlyCount": 0,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": []
+    },
+    {
+      "database": "tajwal_qa_cemo_202607_snap_computed_wc",
+      "monthlyCount": 0,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": []
+    },
+    {
+      "database": "tajwal_qa_cemo_202607_snap_imported",
+      "monthlyCount": 0,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": []
+    },
+    {
+      "database": "tajwal_qa_cemo_202607_snap_sheets_approved",
+      "monthlyCount": 0,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": []
+    },
+    {
+      "database": "tajwal_qa_cemo_202607_snap_world",
+      "monthlyCount": 0,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": []
+    },
+    {
+      "database": "tajwal_qa_cemo_202607_snap_world_wc",
+      "monthlyCount": 0,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": []
+    },
+    {
+      "database": "tajwal_qa_gas05_202605_snap_computed",
+      "monthlyCount": 12,
+      "eligibleCount": 3,
+      "eligibleMonths": [
+        {
+          "month": "2026-05",
+          "monthlySalary": "290.0000",
+          "rosteredWorkdays": 13
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "290.0000",
+          "rosteredWorkdays": 13
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "290.0000",
+          "rosteredWorkdays": 12
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-05",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_gas05_202605_snap_imported",
+      "monthlyCount": 12,
+      "eligibleCount": 3,
+      "eligibleMonths": [
+        {
+          "month": "2026-05",
+          "monthlySalary": "290.0000",
+          "rosteredWorkdays": 13
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "290.0000",
+          "rosteredWorkdays": 13
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "290.0000",
+          "rosteredWorkdays": 12
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-05",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_gas05_202605_snap_sheets_approved",
+      "monthlyCount": 12,
+      "eligibleCount": 3,
+      "eligibleMonths": [
+        {
+          "month": "2026-05",
+          "monthlySalary": "290.0000",
+          "rosteredWorkdays": 13
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "290.0000",
+          "rosteredWorkdays": 13
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "290.0000",
+          "rosteredWorkdays": 12
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-05",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_gas05_202605_snap_world",
+      "monthlyCount": 12,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-05",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_gold05_202605_snap_computed",
+      "monthlyCount": 11,
+      "eligibleCount": 3,
+      "eligibleMonths": [
+        {
+          "month": "2026-05",
+          "monthlySalary": "430.0000",
+          "rosteredWorkdays": 15
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 10
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "475.0000",
+          "rosteredWorkdays": 21
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-05",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_gold05_202605_snap_computed_r2",
+      "monthlyCount": 11,
+      "eligibleCount": 3,
+      "eligibleMonths": [
+        {
+          "month": "2026-05",
+          "monthlySalary": "430.0000",
+          "rosteredWorkdays": 15
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 10
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "475.0000",
+          "rosteredWorkdays": 21
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-05",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_gold05_202605_snap_imported",
+      "monthlyCount": 11,
+      "eligibleCount": 3,
+      "eligibleMonths": [
+        {
+          "month": "2026-05",
+          "monthlySalary": "430.0000",
+          "rosteredWorkdays": 15
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 10
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "475.0000",
+          "rosteredWorkdays": 21
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-05",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_gold05_202605_snap_sheets_approved",
+      "monthlyCount": 11,
+      "eligibleCount": 3,
+      "eligibleMonths": [
+        {
+          "month": "2026-05",
+          "monthlySalary": "430.0000",
+          "rosteredWorkdays": 15
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 10
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "475.0000",
+          "rosteredWorkdays": 21
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-05",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_gold05_202605_snap_world",
+      "monthlyCount": 11,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-05",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_jpmc_202607_snap_computed",
+      "monthlyCount": 9,
+      "eligibleCount": 3,
+      "eligibleMonths": [
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "700.0000",
+          "rosteredWorkdays": 27
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "710.0000",
+          "rosteredWorkdays": 27
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-07",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_jpmc_202607_snap_imported",
+      "monthlyCount": 9,
+      "eligibleCount": 3,
+      "eligibleMonths": [
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "700.0000",
+          "rosteredWorkdays": 27
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "710.0000",
+          "rosteredWorkdays": 27
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-07",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_jpmc_202607_snap_sheets_approved",
+      "monthlyCount": 9,
+      "eligibleCount": 3,
+      "eligibleMonths": [
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "700.0000",
+          "rosteredWorkdays": 27
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "710.0000",
+          "rosteredWorkdays": 27
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-07",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_jpmc_202607_snap_world",
+      "monthlyCount": 9,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-07",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_maint05_202605_snap_computed",
+      "monthlyCount": 42,
+      "eligibleCount": 13,
+      "eligibleMonths": [
+        {
+          "month": "2026-05",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 23
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 20
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 20
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 23
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 20
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "640.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "710.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "710.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "800.0000",
+          "rosteredWorkdays": 21
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-05",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_maint05_202605_snap_computed_r2",
+      "monthlyCount": 42,
+      "eligibleCount": 13,
+      "eligibleMonths": [
+        {
+          "month": "2026-05",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 23
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 20
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 20
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 23
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 20
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "640.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "710.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "710.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "800.0000",
+          "rosteredWorkdays": 21
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-05",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_maint05_202605_snap_imported",
+      "monthlyCount": 42,
+      "eligibleCount": 13,
+      "eligibleMonths": [
+        {
+          "month": "2026-05",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 23
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 20
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 20
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 23
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 20
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "640.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "710.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "710.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "800.0000",
+          "rosteredWorkdays": 21
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-05",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_maint05_202605_snap_sheets_approved",
+      "monthlyCount": 42,
+      "eligibleCount": 13,
+      "eligibleMonths": [
+        {
+          "month": "2026-05",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 23
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 20
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 20
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 23
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 20
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "640.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "710.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "710.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-05",
+          "monthlySalary": "800.0000",
+          "rosteredWorkdays": 21
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-05",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_maint05_202605_snap_world",
+      "monthlyCount": 42,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-05",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_maint05_202605_snap_world2",
+      "monthlyCount": 42,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-05",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_phosphate_snap_sheets_approved",
+      "monthlyCount": 0,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": []
+    },
+    {
+      "database": "tajwal_qa_shut0405_202605_snap_computed",
+      "monthlyCount": 0,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": []
+    },
+    {
+      "database": "tajwal_qa_shut0405_202605_snap_computed_r2",
+      "monthlyCount": 0,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": []
+    },
+    {
+      "database": "tajwal_qa_shut0405_202605_snap_imported",
+      "monthlyCount": 0,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": []
+    },
+    {
+      "database": "tajwal_qa_shut0405_202605_snap_sheets_approved",
+      "monthlyCount": 0,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": []
+    },
+    {
+      "database": "tajwal_qa_shut0405_202605_snap_world",
+      "monthlyCount": 0,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": []
+    },
+    {
+      "database": "tajwal_qa_tadamon_202607_r2_snap_computed",
+      "monthlyCount": 36,
+      "eligibleCount": 35,
+      "eligibleMonths": [
+        {
+          "month": "2026-07",
+          "monthlySalary": "350.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "350.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "350.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "500.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "500.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "550.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "650.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "650.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "650.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "900.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "1000.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "1300.0000",
+          "rosteredWorkdays": 26
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-07",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_tadamon_202607_r2_snap_imported",
+      "monthlyCount": 36,
+      "eligibleCount": 35,
+      "eligibleMonths": [
+        {
+          "month": "2026-07",
+          "monthlySalary": "350.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "350.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "350.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "500.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "500.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "550.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "650.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "650.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "650.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "900.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "1000.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "1300.0000",
+          "rosteredWorkdays": 26
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-07",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_tadamon_202607_r2_snap_sheets_approved",
+      "monthlyCount": 36,
+      "eligibleCount": 35,
+      "eligibleMonths": [
+        {
+          "month": "2026-07",
+          "monthlySalary": "350.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "350.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "350.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "500.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "500.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "550.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "650.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "650.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "650.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "900.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "1000.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "1300.0000",
+          "rosteredWorkdays": 26
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-07",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_tadamon_202607_snap_computed",
+      "monthlyCount": 36,
+      "eligibleCount": 35,
+      "eligibleMonths": [
+        {
+          "month": "2026-07",
+          "monthlySalary": "350.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "350.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "350.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "500.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "500.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "550.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "650.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "650.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "650.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "900.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "1000.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "1300.0000",
+          "rosteredWorkdays": 26
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-07",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_tadamon_202607_snap_imported",
+      "monthlyCount": 36,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-07",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_tadamon_202607_snap_sheets_approved",
+      "monthlyCount": 36,
+      "eligibleCount": 35,
+      "eligibleMonths": [
+        {
+          "month": "2026-07",
+          "monthlySalary": "350.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "350.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "350.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "400.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "450.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "500.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "500.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "550.0000",
+          "rosteredWorkdays": 21
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "600.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "650.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "650.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "650.0000",
+          "rosteredWorkdays": 31
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "900.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "1000.0000",
+          "rosteredWorkdays": 26
+        },
+        {
+          "month": "2026-07",
+          "monthlySalary": "1300.0000",
+          "rosteredWorkdays": 26
+        }
+      ],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-07",
+          "monthClosed": false
+        }
+      ]
+    },
+    {
+      "database": "tajwal_qa_tadamon_202607_snap_world",
+      "monthlyCount": 36,
+      "eligibleCount": 0,
+      "eligibleMonths": [],
+      "monthlyContractMonths": [
+        {
+          "month": "2026-07",
+          "monthClosed": false
+        }
+      ]
+    }
+  ]
+}
