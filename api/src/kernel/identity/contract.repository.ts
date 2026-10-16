@@ -267,6 +267,22 @@ export async function updateContractFromStart(
   return rows.length > 0
 }
 
+/** A device-code correction changes one identity field on the existing contract row. */
+export async function updateContractDeviceWorkCode(
+  tx: Tx,
+  id: string,
+  deviceWorkCode: string,
+): Promise<boolean> {
+  const { rows } = await tx.query<{ id: string }>(
+    `UPDATE employment_contract
+        SET device_work_code = $2
+      WHERE id = $1 AND device_work_code IS DISTINCT FROM $2
+      RETURNING id`,
+    [id, deviceWorkCode],
+  )
+  return rows.length > 0
+}
+
 /** By id, THROUGH `scoped()`: a row outside the caller's legal entity is no row at all. */
 export async function readScopedContractRowOrThrow(
   queryable: Queryable,

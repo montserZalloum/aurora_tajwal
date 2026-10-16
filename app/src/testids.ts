@@ -254,6 +254,8 @@ export const TESTIDS = {
     asOf: 'e3-as-of', pager: 'e3-pager', primary: 'e3-primary', amend: 'e3-amend', close: 'e3-close',
     site: 'e3-site', department: 'e3-department', jobTitle: 'e3-job-title', grade: 'e3-grade', amendGrade: 'e3-amend-grade', contractGrade: 'e3-contract-grade', attendanceType: 'e3-attendance-type',
     workPackage: 'e3-work-package', workPackageHint: 'e3-work-package-hint', workPackageError: 'e3-work-package-error', deviceWorkCode: 'e3-device-work-code', contractDeviceWorkCode: 'e3-contract-device-work-code', amendWorkPackage: 'e3-amend-work-package',
+    correctDeviceWorkCode: 'e3-correct-device-work-code', correctDeviceWorkCodeDialog: 'dialog-correct-device-work-code', correctDeviceWorkCodeValue: 'e3-correct-device-work-code-value', correctDeviceWorkCodeReason: 'e3-correct-device-work-code-reason', submitDeviceWorkCodeCorrection: 'e3-submit-device-work-code-correction',
+    deviceWorkCodeHistory: 'e3-device-work-code-history', deviceWorkCodeHistoryDialog: 'dialog-device-work-code-history',
     amendWorkPackageHint: 'e3-amend-work-package-hint', amendWorkPackageError: 'e3-amend-work-package-error', contractWorkPackage: 'e3-contract-work-package',
     payRate: 'e3-pay-rate', payRateKind: 'e3-pay-rate-kind', overtimeEligible: 'e3-overtime-eligible',
     effectiveFrom: 'e3-effective-from', effectiveTo: 'e3-effective-to', isPrimary: 'e3-is-primary',

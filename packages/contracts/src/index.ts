@@ -571,6 +571,7 @@ export {
   RESOLVE_STATUSES,
   amendContractAllowanceSchema,
   amendContractSchema,
+  correctContractDeviceWorkCodeSchema,
   closeContractSchema,
   contractListQuerySchema,
   contractChangesSchema,
@@ -604,6 +605,7 @@ export {
 export type {
   AmendContractAllowanceInput,
   AmendContractInput,
+  CorrectContractDeviceWorkCodeInput,
   CloseContractInput,
   ContractAllowanceReadRow,
   ContractAllowanceScopeType,

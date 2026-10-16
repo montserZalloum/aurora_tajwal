@@ -358,6 +358,42 @@ export async function createContractWithDeviceWorkCode(
 ) {
   return createContractFromE3(page, input, opts, input.deviceWorkCode)
 }
+
+/** Corrects the device work code on the selected contract and waits for the audited API result. */
+export async function correctDeviceWorkCode(
+  page: ActionPage,
+  input: PersonKey & { contract: string; deviceWorkCode: string; reason: string; asOf?: string },
+  opts: ActionOptions = {},
+) {
+  return action(page, 'correctDeviceWorkCode', opts, async () => {
+    await enter(page, input, opts)
+    if (input.asOf) await page.getByTestId('e3-as-of').fill(input.asOf)
+    if (!input.deviceWorkCode.trim() || input.deviceWorkCode.length > 60) {
+      throw new HarnessError('CONFIGURATION', 'E-3 device work code must be a non-empty value of at most 60 characters.')
+    }
+    if (input.reason.trim().length < 3) {
+      throw new HarnessError('CONFIGURATION', 'E-3 device work-code correction needs a reason of at least three characters.')
+    }
+    const contractRow = page.locator(`[data-row-key="${input.contract}"]`)
+    const correctionButton = contractRow.getByTestId('e3-correct-device-work-code')
+    if (await correctionButton.count()) {
+      await correctionButton.click()
+    } else {
+      // Arabic fallback for a build that predates this action's stable test id.
+      await contractRow.getByRole('button', { name: 'تصحيح رمز العمل على الجهاز', exact: true }).click()
+    }
+    const form = page.getByTestId('dialog-correct-device-work-code')
+    await form.waitFor({ state: 'visible' })
+    await form.getByTestId('e3-correct-device-work-code-value').fill(input.deviceWorkCode)
+    await form.getByTestId('e3-correct-device-work-code-reason').fill(input.reason)
+    return clickAndWaitForApi(form.getByTestId('e3-submit-device-work-code-correction'), {
+      page,
+      method: 'POST',
+      urlPattern: `/api/contracts/${input.contract}/device-work-code/correct`,
+    })
+  })
+}
+
 export async function amendContract(page: ActionPage, input: PersonKey & { contract: string; newRate?: string; effectiveFrom: string; reason: string; memoDate?: string; asOf?: string; workPackage?: string | null; grade?: string | null; correctionFromStart?: boolean }, opts: ActionOptions = {}) {
   return action(page, 'amendContract', opts, async () => {
     await enter(page, input, opts)
