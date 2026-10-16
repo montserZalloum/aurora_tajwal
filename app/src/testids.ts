@@ -689,7 +689,7 @@ export const TESTIDS = {
   p5: { unpaidDays: 'p5-unpaid-days' },
   s1: {
     tabs: 's1-tabs', requestLeave: 's1-request-leave', leaveType: 's1-leave-type', leaveStart: 's1-leave-start',
-    leaveEnd: 's1-leave-end', leaveReason: 's1-leave-reason', submitLeave: 's1-submit-leave', leaveUnpaidDays: 's1-leave-unpaid-days', row: 's1-row',
+    leaveEnd: 's1-leave-end', leaveReason: 's1-leave-reason', submitLeave: 's1-submit-leave', leaveBalance: 's1-leave-balance', leaveUnpaidDays: 's1-leave-unpaid-days', row: 's1-row',
     previousMonth: 's1-previous-month', nextMonth: 's1-next-month', requestAdvance: 's1-request-advance', pager: 's1-pager',
     advanceDialog: 'dialog-s1-advance-request', advanceAmount: 's1-advance-amount', submitAdvance: 's1-submit-advance', error: 's1-error',
     identityTab: 's1-identity-tab', attendanceTab: 's1-attendance-tab', slipTab: 's1-slip-tab', advanceTab: 's1-advance-tab', leaveTab: 's1-leave-tab',
@@ -767,5 +767,5 @@ export const REQUIRED_TESTIDS = {
   p8: [TESTIDS.p8.period],
   p10: [TESTIDS.p10.scope, TESTIDS.p10.export],
   p11: [TESTIDS.p11.period, TESTIDS.p11.status],
-  s1: [TESTIDS.s1.tabs, TESTIDS.s1.identityTab, TESTIDS.s1.attendanceTab, TESTIDS.s1.slipTab, TESTIDS.s1.advanceTab, TESTIDS.s1.leaveTab],
+  s1: [TESTIDS.s1.tabs, TESTIDS.s1.identityTab, TESTIDS.s1.attendanceTab, TESTIDS.s1.slipTab, TESTIDS.s1.advanceTab, TESTIDS.s1.leaveTab, TESTIDS.s1.leaveBalance],
 } as const

@@ -1,0 +1,35 @@
+{
+  "database": "tajwal_qa_gfvc_code",
+  "actor": "U-104 / payroll accountant",
+  "period": "2026-07",
+  "scope": {
+    "id": "01M4T0F98MD8Y4A56QQR1TNARG",
+    "name": "الراجحي-اقسام",
+    "createdBy": "e51d1bddc5f511ad5b96fae0c3"
+  },
+  "sql": {
+    "database": "tajwal_qa_gfvc_code",
+    "periodStatus": "open",
+    "snapshotRunId": null,
+    "runRows": [
+      {
+        "id": "01M523NSRD0SEHC66416CWPPG9",
+        "kind": "audit",
+        "sequence": 1,
+        "status": "completed"
+      }
+    ],
+    "settlements": 0
+  },
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gf-qa-c/qa/coverage/gf-verify/runs/2026-10-16-qa-c/sql/1792146473137-integrated-cemo-p11-before-payment-readiness-sql.txt",
+  "ui": {
+    "status": "مفتوح",
+    "blockers": [],
+    "approvalBlockers": [],
+    "noChainSummaryText": null,
+    "paymentRun": "لا توجد نسخة دفع لهذه الفترة — شغّلها ثم جمّد نسختها النهائية من P-2\n§2.17",
+    "workflow": "الإقفال ينتظر اكتمال الصرف\nابدأ نسخة الدفع النهائية في P-2 ثم جمّدها بسبب موثّق.",
+    "proposeEnabled": false,
+    "approveEnabled": false
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "database": "tajwal_qa_gfvc_code",
+  "actors": [
+    "U-133 / HR for T-4",
+    "U-140 / project manager for T-7"
+  ],
+  "alias": "C07",
+  "period": "2026-07",
+  "t4": {
+    "rowCount": 2,
+    "totals": {
+      "device": {
+        "seconds": 1785600
+      },
+      "payable": {
+        "seconds": 1785600
+      },
+      "required": {
+        "seconds": 1497600
+      },
+      "basic": {
+        "seconds": 1497600
+      },
+      "ot_authorised": {
+        "seconds": 0
+      },
+      "ot_unauthorised": {
+        "seconds": 0
+      },
+      "rest": {
+        "seconds": 288000
+      },
+      "holiday": {
+        "seconds": 0
+      },
+      "recorded_days": 31,
+      "zero_days": 0,
+      "out_of_roster_days": 5,
+      "unaccepted_out_of_roster_days": 0,
+      "adjusted_days": 0
+    },
+    "visibleTotals": "البصمات (قبل التقريب)\n496\nمجموع أزواج البصمات كما سُجّلت\nالحضور حسب البصمات\n496\nبعد التقريب — ليس بالضرورة مدفوعاً\nالمطلوب حسب الروستر\n416\nساعات الورديات المسنَدة\nالساعات الأساسية المستحقة\n416\nإضافي مفوَّض\n0\nيُدفع كإضافي\nإضافي غير مفوَّض\n0\nحضور زائد مسجَّل — لا يُدفع إلا بعد تفويضه\nساعات عمل يوم الراحة\n80\nحضور في يوم راحة حسب الروستر — ليس عدد أيام الراحة\nساعات عمل العطلة الرسمية\n0\nحضور في عطلة رسمية — ليس عدد أيام العطل"
+  },
+  "t7": {
+    "openAmbiguousCount": 0,
+    "uiHasAmbiguousKind": true,
+    "attributionAmbiguousRows": 0,
+    "overviewRows": 0
+  },
+  "traces": [
+    "traces/g62-t4-c07-final-attribution.zip",
+    "traces/g62-t7-attribution-overview-final.zip",
+    "traces/g62-t7-ambiguous-queue-final.zip"
+  ],
+  "readOnly": true
+}

@@ -1,0 +1,55 @@
+{
+  "database": "tajwal_qa_gfvc_code",
+  "actor": "U-104 / payroll accountant",
+  "period": "2026-07",
+  "callsToP2PaymentAction": 1,
+  "before": {
+    "database": "tajwal_qa_gfvc_code",
+    "periodStatus": "open",
+    "runs": [
+      {
+        "id": "01M523NSRD0SEHC66416CWPPG9",
+        "kind": "audit",
+        "sequence": 1,
+        "status": "completed"
+      }
+    ],
+    "payslips": 19
+  },
+  "actionResult": {
+    "refused": false,
+    "response": {
+      "run_id": "01M52433XW6RNKMSGEQKF5WMTG",
+      "job_id": "01M52433XW6RNKMSGEQKF5WMTG"
+    }
+  },
+  "actionError": null,
+  "after": {
+    "database": "tajwal_qa_gfvc_code",
+    "periodStatus": "open",
+    "runs": [
+      {
+        "id": "01M523NSRD0SEHC66416CWPPG9",
+        "kind": "audit",
+        "sequence": 1,
+        "status": "completed",
+        "startedAt": "2026-10-16T10:21:13.35727+00:00",
+        "computedAt": "2026-10-16T10:21:13.604826+00:00"
+      },
+      {
+        "id": "01M52433XW6RNKMSGEQKF5WMTG",
+        "kind": "payment",
+        "sequence": 1,
+        "status": "completed",
+        "startedAt": "2026-10-16T10:28:29.755829+00:00",
+        "computedAt": "2026-10-16T10:28:30.026465+00:00"
+      }
+    ],
+    "payslipCount": 38,
+    "haltedPayslips": 0
+  },
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gf-qa-c/qa/coverage/gf-verify/runs/2026-10-16-qa-c/sql/1792146507782-integrated-cemo-p2-payment-before-action-guard.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gf-qa-c/qa/coverage/gf-verify/runs/2026-10-16-qa-c/sql/1792146510616-integrated-cemo-p2-payment-readback.txt"
+  ]
+}

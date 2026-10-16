@@ -1,0 +1,84 @@
+{
+  "database": "tajwal_qa_gfvc_proration_april",
+  "alias": "N07",
+  "actors": [
+    "QA-MAINT05-HR",
+    "QA-GFVC-S1-N07"
+  ],
+  "caseType": "DERIVED one-variable fixture; all 42 source contracts start 2026-05-01",
+  "fixtureChange": {
+    "field": "employment_contract.effective_from",
+    "from": "2026-05-01",
+    "to": "2026-04-01",
+    "otherContractFieldsChanged": false
+  },
+  "oracle": {
+    "source": "owner decision 16 Oct; docs/requirements.md:793-795",
+    "formula": "14 × 9 / 12",
+    "expectedEntitlement": 10.5,
+    "expectedAvailable": 10.5
+  },
+  "policy": {
+    "rule": "annual_grant_prorated_first_year",
+    "annualEntitlement": "14.00"
+  },
+  "p5": {
+    "summary": {
+      "requestRows": 3,
+      "balanceRows": 2
+    },
+    "annualBalanceRow": [
+      "إجازة سنوية",
+      "31/12/2026",
+      "01/04/2026",
+      "0.00",
+      "10.50",
+      "0.00",
+      "0.00",
+      "0.00",
+      "10.50",
+      "تراكم"
+    ]
+  },
+  "s1": {
+    "balances": {
+      "rows": [
+        {
+          "leaveType": "—",
+          "available": "10.50",
+          "availableText": "10.50 يوم",
+          "unpaidDays": null
+        },
+        {
+          "leaveType": "—",
+          "available": "11.00",
+          "availableText": "11.00 يوم",
+          "unpaidDays": null
+        }
+      ],
+      "empty": false
+    },
+    "annualBalance": {
+      "leaveType": "—",
+      "available": "10.50",
+      "availableText": "10.50 يوم",
+      "unpaidDays": null
+    }
+  },
+  "sqlReadback": {
+    "database": "tajwal_qa_gfvc_proration_april",
+    "contractStart": "2026-04-01",
+    "annualPolicy": "annual_grant_prorated_first_year",
+    "annualEntitlement": "14.00",
+    "activePrimaryContracts": 1,
+    "essAccountStatus": "active",
+    "evidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gf-qa-c/qa/coverage/gf-verify/runs/2026-10-16-qa-c/sql/1792148686791-g84-derived-april-sql-readback.txt"
+  },
+  "evidence": {
+    "p5Screenshot": "screenshots/g84-proration-april-p5-10-50.png",
+    "s1Screenshot": "screenshots/g84-proration-april-s1-10-50.png",
+    "p5Trace": "traces/g84-proration-april-p5-10-50.zip",
+    "s1Trace": "traces/g84-proration-april-s1-10-50.zip"
+  },
+  "pass": true
+}

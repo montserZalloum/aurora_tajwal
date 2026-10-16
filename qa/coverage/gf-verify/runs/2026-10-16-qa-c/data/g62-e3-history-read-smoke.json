@@ -1,0 +1,13 @@
+{
+  "database": "tajwal_qa_gfvc_code",
+  "actor": "U-133 / HR",
+  "alias": "C01",
+  "action": "e3.readDeviceWorkCodeHistory",
+  "recordCount": 2,
+  "oldCodeVisible": true,
+  "newCodeVisible": true,
+  "reasonVisible": true,
+  "actorVisible": true,
+  "readOnly": true,
+  "trace": "traces/g62-e3-c01-closed-month-history.zip"
+}

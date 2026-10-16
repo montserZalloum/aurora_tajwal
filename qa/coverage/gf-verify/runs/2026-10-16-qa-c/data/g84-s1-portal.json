@@ -1,0 +1,81 @@
+{
+  "database": "tajwal_qa_gfvc_proration",
+  "personAlias": "N07",
+  "asOf": "2026-10-16",
+  "setup": {
+    "invitationStatus": null,
+    "acceptedStatus": null,
+    "existingAccountReused": true,
+    "actor": "U-152",
+    "personLink": "A-13 ESS invitation selected the employee in PersonPicker"
+  },
+  "oracle": {
+    "annualExpected": 9.33,
+    "basis": "14 × (May–December: 8 whole months) / 12",
+    "annualSource": "owner decision 16 Oct; docs/requirements.md:793-795"
+  },
+  "s1": {
+    "balances": [
+      {
+        "leaveType": "—",
+        "available": "9.33",
+        "availableText": "9.33 يوم",
+        "unpaidDays": null
+      },
+      {
+        "leaveType": "—",
+        "available": "11.00",
+        "availableText": "11.00 يوم",
+        "unpaidDays": null
+      }
+    ],
+    "annualAvailable": "9.33",
+    "annualExpectedMatch": true,
+    "annualTypeLabelVisible": false,
+    "sickAvailable": "11.00",
+    "sickUnpaid": null,
+    "sickCardPresent": true,
+    "sickTypeLabelVisible": false,
+    "leaveTypeLabelsMissing": true
+  },
+  "sqlReadback": {
+    "accountAndPolicy": {
+      "account": {
+        "active": true,
+        "staffRealm": true,
+        "personLinked": true
+      },
+      "essRole": true,
+      "annualPolicy": {
+        "entitlement": "14.00",
+        "rule": "annual_grant_prorated_first_year"
+      },
+      "sickPolicy": {
+        "entitlement": "14.00",
+        "rule": "annual_grant"
+      },
+      "temporaryScopeAdminStatus": "deactivated"
+    },
+    "independentBalanceFormula": {
+      "primaryContractAnchor": "2026-05-01",
+      "firstLeaveYearWholeMonths": 8,
+      "annualPolicy": "annual_grant_prorated_first_year",
+      "annualEntitlement": "14.00",
+      "annualExpected": "9.33",
+      "sickAvailableFromLedger": "11.00",
+      "sickLedgerRows": 4
+    }
+  },
+  "actions": [
+    "a13.inviteUser(person)",
+    "a13.acceptInvitation",
+    "s1.readLeaveBalances",
+    "a13.deactivateUser(temporary scope admin)"
+  ],
+  "evidence": {
+    "annual": "screenshots/g84-s1-annual-balance.png",
+    "sick": "screenshots/g84-s1-untouched-sick-balance.png",
+    "trace": "traces/g84-s1-leave-balances.zip",
+    "cleanupTrace": "traces/g84-s1-scope-admin-cleanup.zip"
+  }
+}

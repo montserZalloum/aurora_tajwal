@@ -1,0 +1,1 @@
+{"account" : {"active" : true, "staffRealm" : true, "personLinked" : true}, "essRole" : true, "annualPolicy" : {"entitlement" : "14.00", "rule" : "annual_grant_prorated_first_year"}, "sickPolicy" : {"entitlement" : "14.00", "rule" : "annual_grant"}}

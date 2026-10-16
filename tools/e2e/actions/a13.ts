@@ -92,9 +92,10 @@ export async function inspectSiteScopePicker(page: ActionPage, input: { login: s
 }
 
 export async function inviteUser(page: ActionPage, input: {
-  displayName: string; login: string; email: string; role?: string; includeInvitationToken?: boolean
+  displayName: string; login: string; email: string; role?: string; person?: string; includeInvitationToken?: boolean
 }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-13', 'inviteUser', opts, async () => {
+    if (input.person && !input.role) throw new HarnessError('CONFIGURATION', 'A-13 ESS invitation needs the employee role before choosing a person.')
     await page.getByTestId('a13-users-tab').click()
     await page.getByTestId('a13-invite').click()
     const dialog = page.getByTestId('dialog-invite-user')
@@ -105,6 +106,17 @@ export async function inviteUser(page: ActionPage, input: {
     if (input.role) {
       const role = dialog.getByTestId('a13-invite-role')
       await role.selectOption({ label: input.role }).catch(() => role.selectOption(input.role!))
+    }
+    if (input.person) {
+      const picker = dialog.getByTestId('a13-invite-person')
+      await picker.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+      const personInput = picker.getByTestId('a13-invite-person-input').or(picker.locator('input')).first()
+      await personInput.fill(input.person)
+      const options = picker.getByTestId('a13-invite-person-option').filter({ hasText: input.person })
+      await options.first().waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+      const optionCount = await options.count()
+      if (optionCount !== 1) throw new HarnessError(optionCount ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-13 employee option for ${input.person}.`)
+      await options.first().click()
     }
     const response = await clickAndWaitForApi(dialog.getByTestId('a13-submit-invite'), {
       page, method: 'POST', urlPattern: '/api/users/invite',

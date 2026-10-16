@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gfvc_code", "contractCount" : 19, "missingCodeCount" : 19, "priorEvents" : 0, "priorBatch" : false, "activeDeviceCount" : 1, "site" : "سمنترا — الأقسام الأخرى"}

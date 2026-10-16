@@ -1,0 +1,1 @@
+{"personId" : "01M4ZTMC1WGDS74S4S7QHS6X4G", "contractId" : "01M4ZTMH5CVJWE6PAJFKHCEM6J", "contractAsOf" : "2026-04-20", "routing" : "direct", "personalDailyRate" : "20.0000", "workPackageId" : null}

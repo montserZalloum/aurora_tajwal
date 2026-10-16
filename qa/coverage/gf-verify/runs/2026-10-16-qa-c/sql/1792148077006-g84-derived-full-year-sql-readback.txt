@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gfvc_proration_full_year", "contractStart" : "2026-01-01", "annualPolicy" : "annual_grant_prorated_first_year", "annualRequests" : 0}

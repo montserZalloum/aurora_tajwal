@@ -1,0 +1,1 @@
+{"contractId" : "01M4T10Q6SJQWKD66WD9Y888CC", "newCode" : "CEMO-PAFTERCLOSE", "previousCode" : "CEMO-P", "reason" : "اختبار بقاء حضور ورواتب الشهر المغلق دون تغيير", "hasActor" : true}

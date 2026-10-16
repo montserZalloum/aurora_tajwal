@@ -1,0 +1,91 @@
+{
+  "database": "tajwal_qa_gfvc_sickpay",
+  "actors": [
+    "QA-MAINT05-HR",
+    "QA-MAINT05-PAYROLL"
+  ],
+  "period": "2026-05",
+  "p5": {
+    "N09": {
+      "balanceRows": 2,
+      "requestRows": 1,
+      "sickRequest": [
+        {
+          "requestId": "01M51TDYH4PETHV7XHR8DCNCE3",
+          "leaveType": "إجازة مرضية",
+          "dateRange": "01/05/202620/05/2026",
+          "status": "approved",
+          "unpaidLabel": "6.00 يوم غير مدفوع · 0٪"
+        }
+      ]
+    },
+    "N10": {
+      "balanceRows": 2,
+      "requestRows": 2,
+      "sickRequests": [
+        {
+          "requestId": "01M51TEAW1TR584H86GXBXVSFD",
+          "leaveType": "إجازة مرضية",
+          "dateRange": "05/05/202619/05/2026",
+          "status": "approved",
+          "unpaidLabel": "5.00 يوم غير مدفوع · 0٪"
+        },
+        {
+          "requestId": "01M51TE4NHM6BECTMV6E398BSB",
+          "leaveType": "إجازة مرضية",
+          "dateRange": "01/05/202604/05/2026",
+          "status": "approved",
+          "unpaidLabel": null
+        }
+      ]
+    }
+  },
+  "p2": {
+    "runId": "01M51TEE4TZQSCHH13BN3YZNCG",
+    "sequence": 3,
+    "kind": "audit",
+    "visibleRows": 42,
+    "totals": {
+      "gross": "35,658.2662",
+      "deductions": "7,405.0012",
+      "net": "28,253.2650"
+    }
+  },
+  "p4": {
+    "N09": {
+      "net": "صافي الشخص (المُجمَّع) 691.0584",
+      "lines": [
+        {
+          "type": "أجر إجازة— إجازة مرضية6.00 يوم مرضي غير مدفوع",
+          "amount": "154.8387",
+          "text": "أجر إجازة— إجازة مرضية6.00 يوم مرضي غير مدفوع · 0٪أجر إجازة؛ 6.00 يوم مرضي غير مدفوع بسبب تجاوز الاستحقاق بنسبة 0٪عدد: 345,600 ثانية · 96 ساعة · السعر: 1.61290322580645161290154.8387تجاوز"
+        }
+      ]
+    },
+    "N10": {
+      "net": "صافي الشخص (المُجمَّع) 887.9192",
+      "lines": [
+        {
+          "type": "أجر إجازة— إجازة مرضيةأجر إجازة حسب الشرائح المعتمدةعدد: 86,400 ثانية",
+          "amount": "58.0645",
+          "text": "أجر إجازة— إجازة مرضيةأجر إجازة حسب الشرائح المعتمدةعدد: 86,400 ثانية · 24 ساعة · السعر: 2.4193548387096774193558.0645تجاوز"
+        },
+        {
+          "type": "أجر إجازة— إجازة مرضية5.00 يوم مرضي غير مدفوع",
+          "amount": "174.1935",
+          "text": "أجر إجازة— إجازة مرضية5.00 يوم مرضي غير مدفوع · 0٪أجر إجازة؛ 5.00 يوم مرضي غير مدفوع بسبب تجاوز الاستحقاق بنسبة 0٪عدد: 259,200 ثانية · 72 ساعة · السعر: 2.41935483870967741935174.1935تجاوز"
+        }
+      ]
+    }
+  },
+  "traces": [
+    "traces/g84-sick-n09-balance-final.zip",
+    "traces/g84-sick-n09-approved-request-final.zip",
+    "traces/g84-sick-n10-balance-final.zip",
+    "traces/g84-sick-n10-approved-request-final.zip",
+    "traces/g84-sick-p2-run-final.zip",
+    "traces/g84-sick-p4-n09-unpaid-tier-final.zip",
+    "traces/g84-sick-p4-n10-unpaid-tier-final.zip"
+  ],
+  "readOnly": true
+}

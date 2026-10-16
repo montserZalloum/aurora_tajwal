@@ -638,6 +638,7 @@ function LeaveTab({ contractId }: { contractId: string | null }) {
             {rows.map((b) => (
               <Stat
                 key={b.id}
+                data-testid={TESTIDS.s1.leaveBalance}
                 label={<span className="text-[10px]">{leaveTypeNames.byId.get(b.leave_type_id) ?? '—'}</span>}
                 value={(
                   <span className="inline-flex items-center gap-2">

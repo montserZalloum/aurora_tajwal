@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gfvc_code", "periodStatus" : "open", "runStatus" : "frozen", "runKind" : "payment", "frozen" : true, "settlements" : 14, "instructions" : 14}

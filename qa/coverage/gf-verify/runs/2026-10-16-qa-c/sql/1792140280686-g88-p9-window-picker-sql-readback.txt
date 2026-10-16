@@ -1,0 +1,1 @@
+{"cycleEntityWindowCount" : 1, "overlapCount" : 1, "nonoverlapCount" : 0}

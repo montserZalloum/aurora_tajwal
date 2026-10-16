@@ -1,0 +1,78 @@
+{
+  "database": "tajwal_qa_gfvc_code",
+  "t4Actor": "U-133 / HR",
+  "t1Actor": "U-121 / site supervisor",
+  "t4": {
+    "alias": "90006",
+    "month": "2026-07",
+    "contractRows": 2,
+    "totals": {
+      "device": {
+        "seconds": 1785600
+      },
+      "payable": {
+        "seconds": 1497600
+      },
+      "required": {
+        "seconds": 1497600
+      },
+      "basic": {
+        "seconds": 1497600
+      },
+      "ot_authorised": {
+        "seconds": 0
+      },
+      "ot_unauthorised": {
+        "seconds": 0
+      },
+      "rest": {
+        "seconds": 0
+      },
+      "holiday": {
+        "seconds": 0
+      },
+      "recorded_days": 31,
+      "zero_days": 5,
+      "out_of_roster_days": 5,
+      "unaccepted_out_of_roster_days": 5,
+      "adjusted_days": 0
+    },
+    "visibleTotals": "البصمات (قبل التقريب)\n496\nمجموع أزواج البصمات كما سُجّلت\nالحضور حسب البصمات\n416\nبعد التقريب — ليس بالضرورة مدفوعاً\nالمطلوب حسب الروستر\n416\nساعات الورديات المسنَدة\nالساعات الأساسية المستحقة\n416\nإضافي مفوَّض\n0\nيُدفع كإضافي\nإضافي غير مفوَّض\n0\nحضور زائد مسجَّل — لا يُدفع إلا بعد تفويضه\nساعات عمل يوم الراحة\n0\nحضور في يوم راحة حسب الروستر — ليس عدد أيام الراحة\nساعات عمل العطلة الرسمية\n0\nحضور في عطلة رسمية — ليس عدد أيام العطل"
+  },
+  "t1": {
+    "alias": "90006",
+    "date": "2026-07-03",
+    "contractId": "01M4T1MKQS759RG6W6SQ26PCJ0",
+    "cellText": "0",
+    "recordIdPresent": true,
+    "gridCell": {
+      "day": 3,
+      "date": "2026-07-03",
+      "hours": "0",
+      "kind": "خارج الروستر",
+      "adjusted": false,
+      "corrected": false,
+      "source": "آلي",
+      "crosses_midnight": false,
+      "locked": false,
+      "out_of_roster": true,
+      "out_of_roster_accepted_at": null,
+      "record_id": "01M5225VSCG4B13FYKN7G8D5EH",
+      "version": 1,
+      "midnight_split": null,
+      "note": null,
+      "segments": [
+        {
+          "pair_id": "01M521YCARVVHVG86981N5BPB8",
+          "in_at": "2026-07-03T05:00:00.000Z",
+          "out_at": "2026-07-03T13:00:00.000Z",
+          "origin": "device",
+          "crosses_midnight": false
+        }
+      ],
+      "segment_count": 1,
+      "has_open_evidence": false,
+      "contract_exempt": false
+    }
+  }
+}

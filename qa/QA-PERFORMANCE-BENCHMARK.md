@@ -412,3 +412,11 @@ Metrics: [`stage3-lane-metrics.json`](coverage/2026-04_05/shutdown/runs/2026-10-
 | GF-VERIFY-B: G-40, G-63, G-43, G-62 creation, G-75, G-87, G-73, G-74, G-61 | interactive; `@tajwal/e2e/actions`; dedicated lane B stack and QA clones | unavailable (interactive lane has no `result.json`) | unavailable | 81 | 14 | 1 created; 26 `g*` run scripts counted (+0 SQL); 1 edited after creation | 4 refusal-evidence selectors | 34 | 79 / 30 / 33 | 9 | 9 | 9 VERIFIED, including G-43 closed-month refusal after Delta 2; 0 confirmed product defects; non-zero commands include setup and harness retries, not business-failure counts |
 
 Metrics JSON: [`lane-metrics.json`](coverage/gf-verify/runs/2026-10-16-qa-b/data/lane-metrics.json); run report: [`REPORT.md`](coverage/gf-verify/runs/2026-10-16-qa-b/REPORT.md). The latest 14 non-zero commands include stack lifecycle, exploratory reads and harness/setup corrections; all assigned business cases have separate verdicts in the report. A-9’s 25 no-evaluator rule-kind skips are recorded separately from the zero pricing skips. Delta 2 used four selectors only to verify and crop the browser’s Arabic closed-month refusal; the submission itself uses shared `e3.amendContract`.
+
+### GF QA lane C — 16 Oct owner decisions and integrated smoke
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Shared actions used | Evidence (screenshots / traces / data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---|---:|---:|---|---|---|---:|---|---|
+| GFVC-C: G-84 sick/proration, G-88 cycle recovery, G-62 correction, integrated July smoke | interactive; shared actions + browser and read-only SQL oracle | unavailable (primary Codex session; no relay telemetry) | unavailable | unavailable | unavailable | 52 in run folder; 0 SQL scripts | 59 named actions | 149 / 43 / 48 | 5 | unavailable | G-84 sick balance/wage withholding and S-1 labels (product); G-88 true nonparticipant monthly recovery blocked by fixture; G-62 verified; integrated C07 JOD 8.40 matches existing G-28 |
+
+Metrics: [lane-metrics.json](coverage/gf-verify/runs/2026-10-16-qa-c/data/lane-metrics.json); final report: [REPORT.md](coverage/gf-verify/runs/2026-10-16-qa-c/REPORT.md). The lane-metrics script ran with an empty events file because this was interactive; unmeasured relay counters are reported as unavailable, not zero.

@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gfvc_code", "batchId" : "01M522M7G6KKC5M41RAWX7TY45", "batchStatus" : "completed", "rowCount" : 650, "insertedCount" : 492, "quarantinedCount" : 0, "sourceFileName" : "CEMENTRA-OTHER-2026-07-SYNTHETIC.xlsx", "eventRowsInFullBatch" : 492, "uniqueDeviceEvents" : 650, "activePairs" : 325, "c07Segments" : 62, "c07Unattributed" : 0}

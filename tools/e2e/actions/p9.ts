@@ -35,6 +35,27 @@ export async function readFreeDateCycles(page: ActionPage, opts: ActionOptions =
   })
 }
 
+/** Inspect the visible P-6 request-window picker for one P-9 date range. */
+export async function inspectAdvanceWindowOptions(page: ActionPage, input: { periodStart: string; periodEnd: string }, opts: ActionOptions = {}) {
+  assertDate(input.periodStart, 'period start')
+  assertDate(input.periodEnd, 'period end')
+  if (input.periodEnd < input.periodStart) throw new HarnessError('CONFIGURATION', 'P-9 periodEnd must be on or after periodStart.')
+  return onScreen(page, 'P-9', 'inspectAdvanceWindowOptions', opts, async () => {
+    await field(page, 'p9-start', 'تاريخ البدء').fill(input.periodStart)
+    await page.getByTestId('p9-end-mode-planned').or(page.getByRole('button', { name: 'نهاية محددة قابلة للتعديل', exact: true })).first().click()
+    await field(page, 'p9-end', 'تاريخ الانتهاء').fill(input.periodEnd)
+    await page.waitForLoadState('networkidle', { timeout: opts.config?.timeoutMs ?? 30_000 })
+    const select = page.getByTestId('p9-advance-batch').or(page.getByLabel('نافذة طلب السلف المرتبطة', { exact: true })).first()
+    await select.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    return select.evaluate((node) => ({
+      controlTag: node.tagName,
+      options: [...(node as HTMLSelectElement).options]
+        .map((option) => ({ value: option.value, label: (option.textContent ?? '').trim() }))
+        .filter((option) => option.value !== ''),
+    }))
+  })
+}
+
 /** Create a free-date cycle through P-9. The screen has no client/site/department scope. */
 export async function createFreeDateCycle(page: ActionPage, input: FreeDateCycleDraft, opts: ActionOptions = {}) {
   assertDate(input.periodStart, 'period start')

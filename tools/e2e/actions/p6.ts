@@ -108,9 +108,14 @@ export async function disburseAdvance(page: ActionPage, input: P6RowInput, opts:
   })
 }
 
-/** Read the chosen advance's rendered instalment rows from P-6. */
-export async function readInstallments(page: ActionPage, input: P6RowInput, opts: ActionOptions = {}) {
+/** Read the chosen advance's rendered instalment rows from P-6. Keep the details dialog open when the caller needs visible evidence. */
+export async function readInstallments(page: ActionPage, input: P6RowInput & { keepOpen?: boolean }, opts: ActionOptions = {}) {
   return onScreen(page, 'P-6', 'readInstallments', opts, async () => {
+    const existingDialog = page.getByTestId('dialog-p6-installments')
+    if (await existingDialog.isVisible().catch(() => false)) {
+      await existingDialog.getByTestId('dialog-confirm').click()
+      await existingDialog.waitFor({ state: 'hidden' })
+    }
     const target = await row(page, input.id)
     await target.getByTestId('p6-installments').click()
     const dialog = page.getByTestId('dialog-p6-installments')
@@ -120,7 +125,7 @@ export async function readInstallments(page: ActionPage, input: P6RowInput, opts
       key: node.getAttribute('data-row-key') ?? '',
       text: (node.textContent ?? '').replace(/\s+/g, ' ').trim(),
     })))
-    await dialog.getByTestId('dialog-confirm').click()
+    if (!input.keepOpen) await dialog.getByTestId('dialog-confirm').click()
     return { advanceId: input.id, rows }
   })
 }

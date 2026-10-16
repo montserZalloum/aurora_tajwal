@@ -1,0 +1,47 @@
+{
+  "database": "tajwal_qa_gfvc_code",
+  "period": "2026-07",
+  "scope": {
+    "id": "01M4T0F98MD8Y4A56QQR1TNARG",
+    "name": "الراجحي-اقسام",
+    "createdBy": "e51d1bddc5f511ad5b96fae0c3"
+  },
+  "sql": {
+    "database": "tajwal_qa_gfvc_code",
+    "status": "closed",
+    "snapshotRunId": "01M52433XW6RNKMSGEQKF5WMTG",
+    "proposer": {
+      "id": "1c180ed42d873195aa3da1b65a",
+      "login": "U-104"
+    },
+    "approver": {
+      "id": "8818d448799e42f594562a6219",
+      "login": "U-140"
+    },
+    "reopenedCount": 0,
+    "run": {
+      "id": "01M52433XW6RNKMSGEQKF5WMTG",
+      "kind": "payment",
+      "status": "frozen",
+      "frozen": true
+    },
+    "sheets": 31,
+    "settlements": 14,
+    "paymentFiles": 1
+  },
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gf-qa-c/qa/coverage/gf-verify/runs/2026-10-16-qa-c/sql/1792146894850-integrated-cemo-p11-closed-period-sql-readback.txt",
+  "ui": {
+    "status": "مقفل",
+    "blockers": [],
+    "approvalBlockers": [],
+    "noChainSummaryText": null,
+    "paymentRun": "أحدث نسخة دفع مجمّدة — التسوية والصرف يسبقان إقفال الشهر\n§2.17",
+    "workflow": "اكتملت خطوات الصرف — يمكن إقفال الشهر\nالترتيب: P-2 تجميد النسخة النهائية ← P-12 التسوية ← P-10 ملفات الصرف ← P-11 إقفال الشهر.",
+    "proposeEnabled": false,
+    "approveEnabled": false
+  },
+  "proposalScreenshot": "integrated-p11-cemo-close-proposed.png",
+  "approvalScreenshot": "integrated-p11-cemo-close-approved.png",
+  "initialCloseActionHarnessError": "The UI proposal and approval succeeded; the first script stopped at its post-close SQL read because status was unqualified against two joined tables. Independent SQL and UI readback now confirms closure.",
+  "pass": true
+}

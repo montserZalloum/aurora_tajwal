@@ -96,6 +96,45 @@ export async function readContracts(page: ActionPage, input: PersonKey & { asOf?
     return { person: input.person, asOf: await page.getByTestId('e3-as-of').inputValue(), contracts: contracts.map((contract, index) => ({ ...contract, id: ids[index] ?? '' })) }
   })
 }
+
+/** Reads the audited old/new code, reason, and actor visibility for one contract. */
+export async function readDeviceWorkCodeHistory(
+  page: ActionPage,
+  input: PersonKey & { contract: string; asOf?: string },
+  opts: ActionOptions = {},
+) {
+  return action(page, 'readDeviceWorkCodeHistory', opts, async () => {
+    await enter(page, input, opts)
+    if (input.asOf) await page.getByTestId('e3-as-of').fill(input.asOf)
+    const row = await businessRow(page, 'e3-row', input.contract)
+    const historyButton = row.getByTestId('e3-device-work-code-history')
+      .or(row.getByRole('button', { name: 'سجل تصحيح رمز العمل على الجهاز', exact: true }))
+      .first()
+    await historyButton.click()
+    const dialog = page.getByTestId('dialog-device-work-code-history')
+      .or(page.getByRole('dialog', { name: /سجل رمز العمل على الجهاز/ }))
+      .first()
+    await dialog.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    const history = dialog.getByTestId('e3-device-work-code-history')
+    await history.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    const records = await history.locator('li').evaluateAll((items) => items.map((item) => {
+      const heading = item.querySelector('div.font-semibold')
+      const fields = heading ? Array.from(heading.children).map((child) => (child.textContent ?? '').trim()) : []
+      return {
+        previousCode: fields[1] ?? null,
+        newCode: fields[3] ?? null,
+        actorVisible: Boolean(item.querySelector('div.mt-1')?.textContent?.trim()),
+        reason: (item.querySelector('p')?.textContent ?? '').trim(),
+      }
+    }))
+    const empty = await dialog.getByText('لا توجد تصحيحات سابقة لرمز العمل على الجهاز.', { exact: true }).count() > 0
+    if (!records.length && !empty) {
+      throw new HarnessError('SELECTOR_NOT_FOUND', 'E-3 did not render device work-code history rows or its explicit empty state.')
+    }
+    return { contract: input.contract, recordCount: records.length, records, empty }
+  })
+}
+
 /** Opens E-3's create form and reads the visible pay-model, rate, and rate-unit requirements without saving. */
 export async function inspectCreateContractForm(page: ActionPage, input: PersonKey, opts: ActionOptions = {}) {
   return action(page, 'inspectCreateContractForm', opts, async () => {
