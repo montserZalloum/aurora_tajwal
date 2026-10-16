@@ -22,11 +22,11 @@ import { WhyThisNumber, type TraceStep } from '../../ui/Trace'
 import {
   useMe, useMyAttendance, useMyPayslip, useMyAdvances, useMyLeaveBalances,
   useSubmitLeaveRequest, useSubmitAdvanceRequest,
-  type LeaveBalanceRow, type MeResponse, type MyAttendanceResponse,
+  type MeResponse, type MyAttendanceResponse, type MyLeaveBalancesResponse,
   type SubmitAdvanceRequestInput, type SubmitLeaveRequestInput,
 } from '../../api/employee'
 import { usePayslipTrace } from '../../api/payroll'
-import { useDepartmentNames, useLeaveTypeNames, useSiteNames } from '../../api/name-resolvers'
+import { useDepartmentNames, useSiteNames } from '../../api/name-resolvers'
 import { businessToday, currentPeriod, shiftPeriod, toBusinessDateTimeLocal } from '../../lib/business-date'
 import { SEGMENT_ORIGIN_AR } from '../../lib/segment-origin'
 import { payrollTraceToDisplaySteps } from '../../api/traces'
@@ -614,8 +614,6 @@ function LeaveTab({ contractId }: { contractId: string | null }) {
   const submitLeave = useSubmitLeaveRequest()
   const data = balancesQuery.data
   const rows = data?.rows ?? []
-  const leaveTypeIds = useMemo(() => Array.from(new Set((data?.rows ?? []).map((row) => row.leave_type_id))), [data])
-  const leaveTypeNames = useLeaveTypeNames(leaveTypeIds)
 
   return (
     <>
@@ -639,7 +637,7 @@ function LeaveTab({ contractId }: { contractId: string | null }) {
               <Stat
                 key={b.id}
                 data-testid={TESTIDS.s1.leaveBalance}
-                label={<span className="text-[10px]">{leaveTypeNames.byId.get(b.leave_type_id) ?? '—'}</span>}
+                label={<span className="text-[10px]">{b.leave_type_name_ar}</span>}
                 value={(
                   <span className="inline-flex items-center gap-2">
                     <Num value={b.available} kind="hours" suffix=" يوم" tone={Number(b.available) <= 0 ? 'bad' : 'good'} />
@@ -663,19 +661,18 @@ function LeaveTab({ contractId }: { contractId: string | null }) {
       )}
 
       {contractId && rows.length > 0 && (
-        <LeaveRequestForm contractId={contractId} balances={rows} submit={submitLeave} leaveTypeNames={leaveTypeNames.byId} />
+        <LeaveRequestForm contractId={contractId} balances={rows} submit={submitLeave} />
       )}
     </>
   )
 }
 
 function LeaveRequestForm({
-  contractId, balances, submit, leaveTypeNames,
+  contractId, balances, submit,
 }: {
   contractId: string
-  balances: LeaveBalanceRow[]
+  balances: MyLeaveBalancesResponse['rows']
   submit: ReturnType<typeof useSubmitLeaveRequest>
-  leaveTypeNames: ReadonlyMap<string, string>
 }) {
   const today = useMemo(() => businessToday(), [])
   // Same reasoning as `AdvanceRequestModal` — no explicit `useForm<T>()` generic;
@@ -717,7 +714,7 @@ function LeaveRequestForm({
           <Select data-testid={TESTIDS.s1.leaveType} className={TOUCH_FLD} {...register('leave_type_id')}>
             {balances.map((b) => (
               <option key={b.leave_type_id} value={b.leave_type_id}>
-                {leaveTypeNames.get(b.leave_type_id) ?? '—'} — متاح {b.available} يوم
+                {b.leave_type_name_ar} — متاح {b.available} يوم
               </option>
             ))}
           </Select>

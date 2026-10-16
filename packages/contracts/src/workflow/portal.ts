@@ -244,15 +244,21 @@ export const myAdvancesResponseSchema = z.strictObject({
 })
 export type MyAdvancesResponse = z.infer<typeof myAdvancesResponseSchema>
 
-/** `GET /portal/me/leave-balances` (spec §2.10, §4). Reuses phase 5's
- *  `leaveBalanceRowSchema` unchanged, same reasoning as `myAdvancesResponseSchema`. */
+/** `GET /portal/me/leave-balances` (spec §2.10, §4). Adds the scoped type name
+ *  needed by the worker's request picker; payroll's global type catalogue remains
+ *  permission-gated and is not part of the employee portal. */
 export const myLeaveBalancesQuerySchema = z.strictObject({
   ...pageQuerySchema.shape,
 })
 export type MyLeaveBalancesQuery = z.infer<typeof myLeaveBalancesQuerySchema>
 
+export const myLeaveBalanceRowSchema = leaveBalanceRowSchema.extend({
+  leave_type_name_ar: z.string().trim().min(1),
+})
+export type MyLeaveBalanceRow = z.infer<typeof myLeaveBalanceRowSchema>
+
 export const myLeaveBalancesResponseSchema = z.strictObject({
-  rows: z.array(leaveBalanceRowSchema),
+  rows: z.array(myLeaveBalanceRowSchema),
   total_row_count: nonNegativeInt,
   totals: z.strictObject({}),
 })

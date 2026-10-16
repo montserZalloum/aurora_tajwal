@@ -6,7 +6,6 @@ import type {
   AdvanceRow,
   AssembledPayslipResponse,
   AttendanceSegment,
-  LeaveBalanceRow,
   LeaveRequestRow,
   MyAdvancesResponse,
   MyAttendanceResponse,
@@ -270,11 +269,12 @@ const ADVANCE_ROW: AdvanceRow = {
 const ADVANCES_RESPONSE: MyAdvancesResponse = { rows: [ADVANCE_ROW], total_row_count: 1, totals: {} }
 
 const LEAVE_TYPE_ID = '01LEAVETYPE0000000S01LT01'
-const LEAVE_BALANCE_ROW: LeaveBalanceRow = {
+const LEAVE_BALANCE_ROW: MyLeaveBalancesResponse['rows'][number] = {
   id: '01LEAVEBAL00000000S01LB01',
   legal_entity_id: 'TAJWAL',
   person_id: PERSON_ID,
   leave_type_id: LEAVE_TYPE_ID,
+  leave_type_name_ar: 'إجازة سنوية',
   as_of: '2026-08-26',
   opening_days: '14.00',
   accrued: '7.00',
@@ -747,6 +747,24 @@ describe('S-1 leave tab reads GET /api/portal/me/leave-balances, not the local L
 
     await waitFor(() => expect(screen.getAllByText(/10\.50/).length).toBeGreaterThan(0))
     expect(screen.getByTestId('s1-leave-unpaid-days').textContent).toContain('5.00 يوم مرضي غير مدفوع · 0٪')
+  })
+
+  it('renders employee-scoped leave type names in the balance cards and request picker', async () => {
+    serveS1()
+    serve('GET', /^\/api\/portal\/me\/leave-balances(?:\?.*)?$/, {
+      body: {
+        ...LEAVE_BALANCES_RESPONSE,
+        rows: [{ ...LEAVE_BALANCE_ROW, leave_type_name_ar: 'إجازة مرضية' }],
+      } as MyLeaveBalancesResponse,
+    })
+    mount()
+    goToTab('طلب إجازة')
+    await awaitMeRead()
+
+    await waitFor(() => expect(screen.getByText('إجازة مرضية', { exact: true }).textContent).toBe('إجازة مرضية'))
+    expect(screen.getAllByTestId(TESTIDS.s1.leaveBalance)).toHaveLength(1)
+    expect(screen.getByTestId(TESTIDS.s1.leaveType).textContent).toContain('إجازة مرضية — متاح 18.00 يوم')
+    expect(callsTo('GET', /\/leave-types(?:\?|$)/), 'employee realm must not query the payroll-only type catalogue').toHaveLength(0)
   })
 
   it('posts POST /api/portal/me/leave-requests through submitLeaveRequestSchema and shows the pending state after 201', async () => {

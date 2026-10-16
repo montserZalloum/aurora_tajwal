@@ -77,6 +77,7 @@ describe('M12 (authored) — the employee portal, own data only (spec §2.10; PD
   it('case 1 — GET /portal/me and /portal/me/attendance return only P, even though the account was ALSO given a department scope (RED: unregistered)', async () => {
     const world = await seedChainWorld(app, { clientApprovalEnabled: false, records: 3 })
     const P = world.actors.employee
+    await seedLeaveTypesFixture()
 
     // The misconfiguration: a department scope, on top of the person predicate.
     await ownerPool().query(
@@ -117,6 +118,14 @@ describe('M12 (authored) — the employee portal, own data only (spec §2.10; PD
       orderKey: 'leave_type_id',
       totalsKeys: [],
     })
+    const balancesRes = await P.agent.get('/api/portal/me/leave-balances')
+    expect(balancesRes.status, balancesRes.text).toBe(200)
+    const balanceRows = (balancesRes.body as { rows: Array<{ leave_type_name_ar?: string }> }).rows
+    expect(balanceRows.length).toBeGreaterThan(0)
+    expect(
+      balanceRows.every((row) => typeof row.leave_type_name_ar === 'string' && row.leave_type_name_ar.trim().length > 0),
+      'employee-scoped balance rows carry their Arabic type names without reading the payroll catalogue',
+    ).toBe(true)
   })
 
   it('case 2 — a staff route 403s (green anchor — realm/permission already correct); the client portal 403s too, though PortalsModule being empty means it is actually 404 today, not a permission read (RED)', async () => {

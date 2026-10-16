@@ -301,12 +301,29 @@ export function createPgEmployeePortalService(): EmployeePortalService {
 
     async leaveBalances(actor: ActorContext, query: MyLeaveBalancesQuery): Promise<MyLeaveBalancesResponse> {
       const personId = await employeePersonOf(actor.actorId, appPool())
-      return createLeaveBalanceService().list(legalEntityScopeContext(actor), {
+      const result = await createLeaveBalanceService().list(legalEntityScopeContext(actor), {
         person: personId,
         as_of: today(),
         page: query.page,
         limit: query.limit,
       })
+      const typeIds = [...new Set(result.rows.map((row) => row.leave_type_id))]
+      const names = typeIds.length === 0
+        ? []
+        : (await appPool().query<{ id: string; name_ar: string }>(
+            `SELECT id, name_ar FROM leave_type
+              WHERE legal_entity_id = $1 AND id = ANY($2::text[]) AND archived_at IS NULL`,
+            [actor.legalEntityId, typeIds],
+          )).rows
+      const namesById = new Map(names.map((row) => [row.id, row.name_ar]))
+      return {
+        ...result,
+        rows: result.rows.map((row) => {
+          const leaveTypeName = namesById.get(row.leave_type_id)
+          if (!leaveTypeName) throw new Error(`leave type name unavailable for employee balance ${row.id}`)
+          return { ...row, leave_type_name_ar: leaveTypeName }
+        }),
+      }
     },
 
     async submitLeaveRequest(input: SubmitLeaveRequestInput, actor: ActorContext): Promise<LeaveRequestRow> {
