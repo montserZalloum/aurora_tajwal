@@ -191,6 +191,9 @@ function line(id: string, lineType: PayslipLineWire['line_type'], amount: string
     transfer_id: null,
     attendance_record_id: null,
     leave_type_id: null,
+    unpaid_days: '0.00',
+    description_ar: null,
+    leave_request_id: null,
     payable: true,
     source_status: null,
     sequence,
@@ -276,6 +279,7 @@ const LEAVE_BALANCE_ROW: LeaveBalanceRow = {
   opening_days: '14.00',
   accrued: '7.00',
   taken: '3.00',
+  unpaid_days: '0.00',
   adjusted: '0.00',
   available: '18.00',
   contract_year_anchor: '2024-01-01',
@@ -294,6 +298,8 @@ const SUBMITTED_LEAVE_REQUEST: LeaveRequestRow = {
   from_date: '2026-09-05',
   to_date: '2026-09-06',
   days: '2.00',
+  entitlement_days_taken: '0.00',
+  unpaid_days: '0.00',
   status: 'requested',
   document_key: null,
   approved_by: null,
@@ -725,6 +731,22 @@ describe('S-1 leave tab reads GET /api/portal/me/leave-balances, not the local L
     await waitFor(() =>
       expect(screen.queryAllByText(/18\.0/).length, 'the served available balance (18.00) is not shown').toBeGreaterThan(0),
     )
+  })
+
+  it('shows the API-projected annual balance and the unpaid sick-day count', async () => {
+    serveS1()
+    serve('GET', /^\/api\/portal\/me\/leave-balances(?:\?.*)?$/, {
+      body: {
+        ...LEAVE_BALANCES_RESPONSE,
+        rows: [{ ...LEAVE_BALANCE_ROW, available: '10.50', unpaid_days: '5.00' }],
+      },
+    })
+    mount()
+    goToTab('طلب إجازة')
+    await awaitMeRead()
+
+    await waitFor(() => expect(screen.getAllByText(/10\.50/).length).toBeGreaterThan(0))
+    expect(screen.getByTestId('s1-leave-unpaid-days').textContent).toContain('5.00 يوم مرضي غير مدفوع · 0٪')
   })
 
   it('posts POST /api/portal/me/leave-requests through submitLeaveRequestSchema and shows the pending state after 201', async () => {

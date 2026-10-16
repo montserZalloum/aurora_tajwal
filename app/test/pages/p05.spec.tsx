@@ -114,6 +114,7 @@ const BALANCE: LeaveBalanceRow = {
   opening_days: '0.00',
   accrued: '28.00',
   taken: '6.50',
+  unpaid_days: '0.00',
   adjusted: '0.00',
   available: AVAILABLE_DAYS,
   contract_year_anchor: '2026-06-01',
@@ -124,7 +125,7 @@ const BALANCE: LeaveBalanceRow = {
 
 const BALANCES: LeaveBalancesResponse = { rows: [BALANCE], total_row_count: 1, totals: {} }
 
-/** The 20-day sick request, `requested`, capped at balance — gate §3.4's subject. */
+/** The 20-day sick request, `requested`; approval keeps the full absence duration. */
 const REQUEST: LeaveRequestRow = {
   id: REQUEST_ID,
   legal_entity_id: 'TAJWAL',
@@ -134,10 +135,12 @@ const REQUEST: LeaveRequestRow = {
   from_date: '2026-08-01',
   to_date: '2026-08-20',
   days: '20.00',
+  entitlement_days_taken: '0.00',
+  unpaid_days: '0.00',
   status: 'requested',
   document_key: null,
   approved_by: null,
-  capped_at_balance: true,
+  capped_at_balance: false,
   tier_applied: [],
   requested_at: LEDGER,
   decided_at: null,
@@ -153,14 +156,21 @@ const REQUEST: LeaveRequestRow = {
 const DAY_15_REASON = 'لا يوجد دخول مستشفى موثّق — اليوم 15 فما فوق لا تشمله شريحة مدفوعة'
 
 const APPROVE_RESPONSE: LeaveRequestApproveResponse = {
-  request: { ...REQUEST, status: 'approved', decided_at: LEDGER, capped_at_balance: true },
+  request: {
+    ...REQUEST,
+    status: 'approved',
+    decided_at: LEDGER,
+    capped_at_balance: false,
+    unpaid_days: '6.00',
+    entitlement_days_taken: '14.00',
+  } as LeaveRequestRow,
   tier_applied: [
     { day: 1, sequence: 1, pct: '100.00', condition_kind: 'none', condition_evidence_key: null },
     { day: 14, sequence: 1, pct: '100.00', condition_kind: 'none', condition_evidence_key: null },
-    { day: 15, sequence: 2, pct: '0.00', condition_kind: 'hospitalised', condition_evidence_key: null, reason_ar: DAY_15_REASON },
-    { day: 20, sequence: 2, pct: '0.00', condition_kind: 'hospitalised', condition_evidence_key: null, reason_ar: DAY_15_REASON },
+    { day: 15, sequence: null, pct: '0.00', condition_kind: 'none', condition_evidence_key: null, unpaid_sick_day: true, reason_ar: DAY_15_REASON },
+    { day: 20, sequence: null, pct: '0.00', condition_kind: 'none', condition_evidence_key: null, unpaid_sick_day: true, reason_ar: DAY_15_REASON },
   ],
-  capped_at_balance: true,
+  capped_at_balance: false,
 }
 
 /** PD-372: an evidence-requiring condition with no document. The envelope, verbatim. */
@@ -384,14 +394,13 @@ describe('P-5 reads balances and requests from the wire', () => {
     expect(screen.getAllByText('بانتظار الموافقة').length).toBeGreaterThan(0)
   })
 
-  it('shows the cap-at-balance indicator from capped_at_balance, on the SERVED request row', async () => {
+  it('does not label a full-duration sick request as capped at the balance', async () => {
     serveP5()
     mount()
     await awaitBalances()
 
-    // `LeaveRequestRow.capped_at_balance` is the wire's flag (`rows.ts:374`); the approved
-    // page's indicator text is «مسقوف عند الرصيد» (P05Leave.tsx:161). The row is located by
-    // the SERVED person, so the indicator on a prototype row cannot pass for the wire's.
+    // Sick leave keeps its full approved duration; its 0% excess is shown as unpaid days,
+    // not dressed as a shortened request.
     const row = await waitFor(
       () => {
         const found = screen
@@ -407,10 +416,34 @@ describe('P-5 reads balances and requests from the wire', () => {
       },
       { timeout: 3000 },
     )
-    expect(
-      row.textContent,
-      'the served capped_at_balance flag raises no indicator on its own row',
-    ).toContain('مسقوف عند الرصيد')
+    expect(row.textContent).not.toContain('مسقوف عند الرصيد')
+  })
+
+  it('shows the approved unpaid sick-day count in Arabic on the request row', async () => {
+    serveP5()
+    const approvedRequest = {
+      ...REQUEST,
+      status: 'approved',
+      unpaid_days: '6.00',
+      entitlement_days_taken: '14.00',
+      capped_at_balance: false,
+    } as unknown as LeaveRequestRow
+    serve('GET', /^\/api\/leave-requests(?:\?.*)?$/, {
+      body: { rows: [approvedRequest], total_row_count: 1 },
+    })
+    mount()
+    await awaitBalances()
+
+    const row = await waitFor(() => {
+      const found = screen.queryAllByText(PERSON_NAME)
+        .map((node) => node.closest('tr'))
+        .find((candidate): candidate is HTMLTableRowElement => candidate !== null)
+      if (!found) throw new Error('the approved sick request row is not on screen')
+      return found
+    }, { timeout: 3000 })
+    expect(row.textContent).toContain('6.00 يوم غير مدفوع')
+    expect(row.textContent).toContain('0٪')
+    expect(row.querySelector('[data-testid="p5-unpaid-days"]')).not.toBeNull()
   })
 
   it('searches the register with q= from the person picker (PD-423)', async () => {

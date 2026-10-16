@@ -1,0 +1,14 @@
+{
+  "database": "tajwal_qa_gfvb_shutdown",
+  "manifest": {
+    "legalEntityId": "00000000000000000000000000",
+    "clientId": "01M4ZNEWTVX4VN4239X9E5H4E3",
+    "siteId": "01M4ZNEXMTWPNAVC5Q1CX89F3X",
+    "departmentId": "01M4ZNEYGQS6WY0ZJW5T7KT0K3",
+    "prefix": "QA-GFVB-SHUTDOWN",
+    "compositePersonas": [
+      "department_head"
+    ]
+  },
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gf-qa-b/qa/coverage/gf-verify/runs/2026-10-16-qa-b/sql/1792135950160-g74-seed-qa-org-readback.txt"
+}

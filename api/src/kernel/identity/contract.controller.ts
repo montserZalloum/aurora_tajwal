@@ -11,6 +11,7 @@ import {
 import {
   amendContractSchema,
   closeContractSchema,
+  correctContractDeviceWorkCodeSchema,
   createContractSchema,
   setPrimaryContractSchema,
   contractListQuerySchema,
@@ -19,6 +20,7 @@ import {
   employmentContractWorkPackageOptionsQuerySchema,
   type AmendContractInput,
   type CloseContractInput,
+  type CorrectContractDeviceWorkCodeInput,
   type CreateContractInput,
   type EmploymentContractRow,
   type ExemptConflictListResponse,
@@ -37,6 +39,8 @@ import {
   createContractService,
   type ContractAmendResult,
   type ContractRateCorrectionResult,
+  type ContractDeviceWorkCodeCorrectionResult,
+  type ContractDeviceWorkCodeHistoryEntry,
   type ContractWriteResult,
 } from './index.js'
 
@@ -45,8 +49,10 @@ import {
  * appears under three nouns and each of them is a different question:
  *
  *   `/persons/{id}/contracts`                         — the man's own file (E-2, E-3).
- *   `/contracts/{id}/amend|close|set-primary`          — the dated verbs, and the ONLY
- *                                                        ways a contract may change.
+ *   `/contracts/{id}/amend|close|set-primary`          — the dated lifecycle verbs.
+ *   `/contracts/{id}/device-work-code/correct`         — an audited same-row correction
+ *                                                        limited to the device work code;
+ *                                                        dates and pay terms stay intact.
  *   `/sites/{s}/departments/{d}/contracts`             — the org side: a department's
  *                                                        live headcount (A3, gate.md).
  *
@@ -160,6 +166,36 @@ export class ContractController {
         return await service.correctRateFromStart(contractId, body as AmendContractInput & { correction_from_start: true }, requestScope(request))
       }
       return await service.amend(contractId, body, requestScope(request))
+    } catch (error) {
+      notFound(error)
+    }
+  }
+
+  /** Correct the device work code on this row, retaining its dates and pay terms. */
+  @RequirePermission('identity.contract.amend')
+  @Post(':id/device-work-code/correct')
+  async correctDeviceWorkCode(
+    @Param('id') contractId: string,
+    @Body(zodBody(correctContractDeviceWorkCodeSchema)) body: CorrectContractDeviceWorkCodeInput,
+    @Req() request: HttpRequest,
+  ): Promise<ContractDeviceWorkCodeCorrectionResult> {
+    try {
+      return await createContractService().correctDeviceWorkCode(contractId, body, requestScope(request))
+    } catch (error) {
+      notFound(error)
+    }
+  }
+
+  /** Readable history for audited device-code corrections on one scoped contract. */
+  @RequirePermission('identity.contract.read')
+  @Get(':id/device-work-code-history')
+  async deviceWorkCodeHistory(
+    @Param('id') contractId: string,
+    @Req() request: HttpRequest,
+  ): Promise<{ rows: ContractDeviceWorkCodeHistoryEntry[] }> {
+    try {
+      const rows = await createContractService().deviceWorkCodeHistory(contractId, requestScope(request))
+      return { rows }
     } catch (error) {
       notFound(error)
     }

@@ -1,0 +1,1 @@
+{"client" : "شركة سمنترا (Cementra)", "site" : "سمنترا — الراجحي", "department" : "الراجحي", "departmentId" : "01M4TX2NJE15M57C4RX7N0Z44Q"}

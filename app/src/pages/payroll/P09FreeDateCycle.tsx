@@ -27,6 +27,7 @@ import {
   useAddPayCycleParticipant,
   useClosePayCycleByDecision,
   useCreatePayCycle,
+  usePayCycleAdvanceWindows,
   usePayCycleHalves,
   usePayCycles,
   useUpdatePayCycle,
@@ -38,6 +39,7 @@ import { useWorkPackageNames } from '../../api/name-resolvers'
 import { fmtDate } from '../../lib/format'
 import type { ScreenDef } from '../../nav/screens'
 import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
+import { TESTIDS } from '../../testids'
 
 /**
  * P-9 «دورة التواريخ الحرة» — wired to the phase-5 `/pay-cycles` surface
@@ -142,6 +144,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const effectivePerson = pPerson || persons[0]?.id || ''
   const contractsQuery = useContracts(effectivePerson || undefined, start)
   const contracts = contractsQuery.data?.rows ?? []
+  const advanceWindowsQuery = usePayCycleAdvanceWindows({
+    period_start: start,
+    period_end: endMode === 'planned_editable' ? end : null,
+  })
+  const advanceWindows = advanceWindowsQuery.data?.rows ?? []
   const selectedContractId = pContract || contracts[0]?.id || ''
   const halvesQuery = usePayCycleHalves(cycle?.id)
   const halves = halvesQuery.data?.rows ?? []
@@ -355,8 +362,24 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Field label="قاعدة نموذج الأجر" refId="PD-384">
             <Input data-testid="p9-pay-model-rule" value={ruleId} onChange={(e) => setRuleId(e.target.value)} placeholder="معرّف قاعدة نموذج الأجر" />
           </Field>
-          <Field label="دفعة السلف عند المباشرة" refId="FR-PAY-10">
-            <Input data-testid="p9-advance-batch" value={batchId} onChange={(e) => setBatchId(e.target.value)} placeholder="معرّف دفعة السلف" />
+          <Field
+            label="نافذة طلب السلف المرتبطة"
+            hint="اختياري؛ اختر نافذة طلب سلف تتقاطع تواريخها مع الدورة."
+            refId="FR-PAY-10"
+          >
+            <Select
+              data-testid={TESTIDS.p9.advanceBatch}
+              value={batchId}
+              onChange={(e) => setBatchId(e.target.value)}
+              aria-label="نافذة طلب السلف المرتبطة"
+            >
+              <option value="">بدون ربط</option>
+              {advanceWindows.map((window) => (
+                <option key={window.id} value={window.id}>
+                  نافذة {fmtDate(window.opens_at.slice(0, 10))}–{fmtDate(window.closes_at.slice(0, 10))}
+                </option>
+              ))}
+            </Select>
           </Field>
         </div>
         {endMode === 'open_closed_by_decision' && (

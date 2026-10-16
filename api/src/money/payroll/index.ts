@@ -50,6 +50,8 @@ import type {
   OverridePreviewResponse,
   OverrideSsAssessmentInput,
   PayCycleHalvesResponse,
+  PayCycleAdvanceWindowsQuery,
+  PayCycleAdvanceWindowsResponse,
   PayCycleParticipantsResponse,
   PayCycleResponse,
   PayCyclesQuery,
@@ -441,6 +443,10 @@ export type EvaluatedLine = {
   ruleSetVersion?: number | null
   /** PD-433: the `leave_pay` line's leave type (0519); null for every other line_type. */
   leaveTypeId?: string | null
+  /** G-84: non-balance-consuming sick absence days priced at 0% on this line. */
+  unpaidDays?: string | null
+  descriptionAr?: string | null
+  leaveRequestId?: string | null
   /**
    * PD-390: a person-level line's own «why this number» steps (PRD §4.5). The contract
    * pricer's steps travel on `EvaluatedContract.trace`; a person-level service (SS, tax,
@@ -1029,6 +1035,7 @@ export interface PayCycleService {
   create(input: CreatePayCycleInput, ctx: WriteContext): Promise<PayCycleResponse>
   /** PD-421: `GET /pay-cycles?status=&from=&to=` — the scoped cycle list (PD-94). */
   list(ctx: ScopeContext, query: PayCyclesQuery): Promise<PayCyclesResponse>
+  advanceWindows(ctx: ScopeContext, query: PayCycleAdvanceWindowsQuery): Promise<PayCycleAdvanceWindowsResponse>
   update(id: string, input: UpdatePayCycleInput, ctx: WriteContext): Promise<PayCycleResponse>
   addParticipant(
     id: string,

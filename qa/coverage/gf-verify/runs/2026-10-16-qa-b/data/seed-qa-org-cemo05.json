@@ -1,0 +1,14 @@
+{
+  "database": "tajwal_qa_gfvb_cemo05",
+  "manifest": {
+    "legalEntityId": "00000000000000000000000000",
+    "clientId": "01M4WRDD8H82T6306E4HV29PCT",
+    "siteId": "01M4WRDE448F0T8XNJXN1KWX7R",
+    "departmentId": "01M4WRDF2K1WKA6XSVK5Z233SS",
+    "prefix": "QA-GFVB-CEMO05",
+    "compositePersonas": [
+      "department_head"
+    ]
+  },
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gf-qa-b/qa/coverage/gf-verify/runs/2026-10-16-qa-b/sql/1792135076834-g74-seed-qa-org-readback.txt"
+}

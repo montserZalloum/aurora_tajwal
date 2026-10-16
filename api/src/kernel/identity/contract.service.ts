@@ -7,6 +7,7 @@ import {
   type AmendContractInput,
   type CloseContractInput,
   type ContractAllowanceReadRow,
+  type CorrectContractDeviceWorkCodeInput,
   type ContractOverlapRef,
   type CreateContractAllowanceInput,
   type CreateContractInput,
@@ -26,6 +27,9 @@ import { project, type ScopeContext } from '../iam/index.js'
 import type {
   ContractAllowanceAmendResult,
   ContractAmendResult,
+  ContractDeviceWorkCodeCorrectionResult,
+  ContractDeviceWorkCodeHistoryEntry,
+  ContractDeviceWorkCodeReprocessOutcome,
   ContractRateCorrectionResult,
   ContractListQuery,
   ContractService,
@@ -35,6 +39,7 @@ import type {
 } from './index.js'
 import { assertNoClosedPeriodOver } from './closed-period-guard.js'
 import { contractChangeHooks } from './contract-change-hooks.js'
+import { deviceWorkCodeCorrectionHooks, type DeviceWorkCodeCorrectionEvent } from './device-work-code-correction-hooks.js'
 import { assertPayKindAllowedForFlaggedPerson } from './fingerprint-exempt-write-guard.js'
 import { COHERENT_WORK_PACKAGE_FROM, COHERENT_WORK_PACKAGE_WHERE } from './work-package-coherence.js'
 import {
@@ -63,6 +68,7 @@ import {
   readScopedContractRowOrThrow,
   setPersonPrimaryContract,
   updateContractFromStart,
+  updateContractDeviceWorkCode,
   voidContractAllowance,
   type ContractDbRow,
 } from './contract.repository.js'
@@ -115,6 +121,53 @@ function validationFailed(fields: readonly FieldError[], messageEn: string): Dom
 
 function field(path: string, code: string, messageAr: string, messageEn: string): FieldError {
   return { path, code, message_ar: messageAr, message_en: messageEn }
+}
+
+async function assertDeviceWorkCodeAvailable(
+  tx: Tx,
+  input: {
+    contractId: string | null
+    legalEntityId: string
+    personId: string
+    effectiveFrom: string
+    effectiveTo: string | null
+    deviceWorkCode: string
+  },
+): Promise<void> {
+  const lockKey = `device-work-code:person:${input.legalEntityId}:${input.personId}:${input.deviceWorkCode}`
+  await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [lockKey])
+
+  const { rows } = await tx.query<{ id: string }>(
+    `SELECT id
+       FROM employment_contract
+      WHERE legal_entity_id = $1
+        AND id IS DISTINCT FROM $2
+        AND device_work_code = $3
+        AND person_id = $4
+        AND effective_from < COALESCE($6::date, 'infinity'::date)
+        AND (effective_to IS NULL OR effective_to > $5::date)
+      ORDER BY id
+      LIMIT 1`,
+    [
+      input.legalEntityId,
+      input.contractId,
+      input.deviceWorkCode,
+      input.personId,
+      input.effectiveFrom,
+      input.effectiveTo,
+    ],
+  )
+  if (rows[0]) {
+    throw validationFailed(
+      [field(
+        'device_work_code',
+        'device_work_code_conflict',
+        'رمز العمل على الجهاز مستخدم في عقد آخر ساري لنفس الشخص',
+        `device work code ${input.deviceWorkCode} conflicts with another overlapping contract for this person`,
+      )],
+      'device work code conflicts with another active contract',
+    )
+  }
 }
 
 /** The work package, site and effective day must describe one billable scope. */
@@ -640,6 +693,16 @@ export class PgContractService implements ContractService {
       }
       await assertGradeBelongsToJobTitle(tx, input.grade_id, input.job_title_id)
       await assertWorkPackageCoherent(tx, input.work_package_id, input.site_id, input.effective_from, ctx.principal.legalEntityId)
+      if (input.device_work_code !== null) {
+        await assertDeviceWorkCodeAvailable(tx, {
+          contractId: null,
+          legalEntityId: ctx.principal.legalEntityId,
+          personId,
+          effectiveFrom: input.effective_from,
+          effectiveTo: input.effective_to,
+          deviceWorkCode: input.device_work_code,
+        })
+      }
 
       const id = ulid()
       if (input.is_primary) await clearOtherPrimaries(tx, personId, null)
@@ -807,6 +870,141 @@ export class PgContractService implements ContractService {
     })
   }
 
+  /** A reasoned administrative correction; the contract row and its dates/rates stay intact. */
+  async correctDeviceWorkCode(
+    contractId: string,
+    input: CorrectContractDeviceWorkCodeInput,
+    ctx: ScopeContext,
+  ): Promise<ContractDeviceWorkCodeCorrectionResult> {
+    const deviceWorkCode = input.device_work_code.trim()
+    const reason = input.reason.trim()
+    if (deviceWorkCode === '') {
+      throw validationFailed(
+        [field('device_work_code', 'required', 'رمز العمل على الجهاز مطلوب', 'a device work code is required')],
+        'a device work code is required',
+      )
+    }
+    if (reason.length < 3) {
+      throw validationFailed(
+        [field('reason', 'required', 'سبب التصحيح مطلوب', 'a correction reason is required')],
+        'a correction reason is required',
+      )
+    }
+
+    const committed = await inTransaction(async (tx) => {
+      await readScopedContractRowOrThrow(tx, contractId, today(), ctx)
+      await lockContractRow(tx, contractId)
+      const before = await readScopedContractRowOrThrow(tx, contractId, today(), ctx)
+      if (before.device_work_code === deviceWorkCode) {
+        throw validationFailed(
+          [field('device_work_code', 'unchanged_device_work_code', 'رمز العمل الجديد مطابق للرمز المسجل حالياً', 'the supplied device work code is already stored')],
+          'the device work code is unchanged',
+        )
+      }
+      await assertDeviceWorkCodeAvailable(tx, {
+        contractId,
+        legalEntityId: ctx.principal.legalEntityId,
+        personId: before.person_id,
+        effectiveFrom: before.effective_from,
+        effectiveTo: before.effective_to,
+        deviceWorkCode,
+      })
+      const updated = await updateContractDeviceWorkCode(tx, contractId, deviceWorkCode)
+      if (!updated) {
+        throw validationFailed(
+          [field('device_work_code', 'unchanged_device_work_code', 'رمز العمل الجديد مطابق للرمز المسجل حالياً', 'the supplied device work code is already stored')],
+          'the device work code is unchanged',
+        )
+      }
+      const corrected = await readContractRowOrThrow(tx, contractId, before.effective_from)
+      const correctionReason = `تصحيح رمز العمل على الجهاز: ${reason}`
+      await auditContractWrite(ctx, {
+        contractId,
+        action: 'update',
+        before: mapContractRow(before),
+        after: mapContractRow(corrected),
+        reason: correctionReason,
+      })
+      const event: DeviceWorkCodeCorrectionEvent = {
+        contractId,
+        personId: before.person_id,
+        legalEntityId: ctx.principal.legalEntityId,
+        siteId: before.site_id,
+        departmentId: before.department_id,
+        effectiveFrom: before.effective_from,
+        effectiveTo: before.effective_to,
+        previousCode: before.device_work_code,
+        newCode: deviceWorkCode,
+        actorId: ctx.principal.userAccountId,
+      }
+      return {
+        before: projected(before, ctx),
+        corrected: projected(corrected, ctx),
+        event,
+      }
+    })
+
+    let reprocessing: ContractDeviceWorkCodeReprocessOutcome = {
+      candidates: 0,
+      attributed: 0,
+      attributed_by_step: {},
+      protected: 0,
+      pending: 0,
+    }
+    try {
+      const results = await deviceWorkCodeCorrectionHooks.run(committed.event)
+      if (results[0]) reprocessing = results[0]
+    } catch (error) {
+      reprocessing.pending = 1
+      // eslint-disable-next-line no-console
+      console.error('device work-code correction reprocessing failed after contract commit', {
+        event: 'device_work_code_correction_reprocess_failed',
+        contractId,
+        error: error instanceof Error ? error.message : String(error),
+      })
+    }
+    return {
+      kind: 'device_work_code_correction',
+      before: committed.before,
+      corrected: committed.corrected,
+      reprocessing,
+    }
+  }
+
+  async deviceWorkCodeHistory(
+    contractId: string,
+    ctx: ScopeContext,
+  ): Promise<ContractDeviceWorkCodeHistoryEntry[]> {
+    await readScopedContractRowOrThrow(appPool(), contractId, today(), ctx)
+    const { rows } = await createAuditWriter().query({
+      legalEntityId: ctx.principal.legalEntityId,
+      entityType: 'employment_contract',
+      entityId: contractId,
+      limit: 500,
+    })
+    const prefix = 'تصحيح رمز العمل على الجهاز:'
+    return rows
+      .filter((event) =>
+        event.action === 'update' &&
+        event.reason?.startsWith(prefix) &&
+        Object.hasOwn(event.before ?? {}, 'device_work_code') &&
+        Object.hasOwn(event.after ?? {}, 'device_work_code'),
+      )
+      .map((event) => ({
+        audit_id: event.id,
+        previous_code: typeof event.before?.device_work_code === 'string'
+          ? event.before.device_work_code
+          : null,
+        new_code: typeof event.after?.device_work_code === 'string'
+          ? event.after.device_work_code
+          : null,
+        actor_id: event.actorId,
+        actor_display_name: event.actorDisplayName ?? null,
+        corrected_at: event.at,
+        reason: event.reason!.slice(prefix.length).trim(),
+      }))
+  }
+
   /**
    * Case A8, both rows, from ONE transaction. `effective_from` is the FIRST DAY AT THE NEW
    * value (DD-9's shipped default pays the memo day at the OLD rate): memo 2026-04-29 ⇒
@@ -928,6 +1126,16 @@ export class PgContractService implements ContractService {
         fields.payRateKind,
         'being_amended',
       )
+      if (fields.deviceWorkCode !== null) {
+        await assertDeviceWorkCodeAvailable(tx, {
+          contractId,
+          legalEntityId: ctx.principal.legalEntityId,
+          personId: fields.personId,
+          effectiveFrom: input.effective_from,
+          effectiveTo: fields.effectiveTo,
+          deviceWorkCode: fields.deviceWorkCode,
+        })
+      }
       await assertNoClosedPeriodOver(
         tx,
         [predecessor.department_id, fields.departmentId],

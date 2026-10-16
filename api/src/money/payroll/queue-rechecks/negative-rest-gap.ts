@@ -1,5 +1,6 @@
 import { refreshMeasuredQueueEvidence } from '../../../operations/attendance/queues/evidence.js'
 import type { QueueRecheck } from '../../../operations/attendance/index.js'
+import { hoursText } from '../../../operations/classification/queue-rechecks/support.js'
 import { currentRunsForPersonMonth, isPeriod, stringOf } from './current-runs.js'
 
 /**
@@ -61,7 +62,7 @@ export const negativeRestGapRecheck: QueueRecheck = async (items, tx) => {
     // A keyed item names its contract: with no current slip for it (voided, dropped from the
     // re-run) its gap was not measured, whatever the person's other contracts show.
     if (contractId !== null && row.subject_slips === 0) continue
-    const minGapHours = row.min_gap === null ? null : (Number(row.min_gap) / 3600).toFixed(2)
+    const minGapHours = row.min_gap === null ? null : hoursText(Number(row.min_gap))
     cleared.push({
       id: item.id,
       note:

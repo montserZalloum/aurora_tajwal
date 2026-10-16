@@ -477,6 +477,7 @@ const CONTRACTS_PATH = /^\/api\/persons\/[^/]+\/contracts(\?|$)/
 
 /** `GET /api/contracts/{id}/allowances?` — the per-row allowance read (E2E-R02-003). */
 const ALLOWANCES_PATH = /^\/api\/contracts\/([^/]+)\/allowances(\?|$)/
+const DEVICE_WORK_CODE_HISTORY_PATH = /^\/api\/contracts\/([^/]+)\/device-work-code-history(\?|$)/
 
 /**
  * The seeded starting state: زيد's two live contracts and the closed reason
@@ -1848,6 +1849,82 @@ describe('amending a rate', () => {
     // dated cell on it renders.
     expect(text, 'the boundary date the two rows share is not on screen').toContain('30/04/2026')
     expect(within(successor).getAllByText(/30\/04\/2026/).length).toBeGreaterThan(0)
+  })
+})
+
+describe('correcting a device work code', () => {
+  it('requires a reason and submits the trimmed code and reason to the correction endpoint', async () => {
+    serveSeededState()
+    serve('GET', /^\/api\/auth\/me(\?|$)/, {
+      body: { permissions: ['identity.person.read', 'identity.contract.read', 'identity.contract.amend'] },
+    })
+    serve('POST', new RegExp(`^/api/contracts/${C_DAILY}/device-work-code/correct$`), {
+      body: {
+        kind: 'device_work_code_correction',
+        before: { ...suction, device_work_code: null },
+        corrected: { ...suction, device_work_code: 'CEM-WORK-07' },
+        reprocessing: { candidates: 0, attributed: 0, attributed_by_step: {}, protected: 0, pending: 0 },
+      },
+    })
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    fireEvent.click(within(row(C_DAILY)).getByTestId(TESTIDS.e3.correctDeviceWorkCode))
+    const dialog = within(screen.getByTestId(TESTIDS.e3.correctDeviceWorkCodeDialog))
+    expect(dialog.getByText(/تصحيح إداري موثّق على العقد نفسه/)).toBeTruthy()
+    fireEvent.change(dialog.getByTestId(TESTIDS.e3.correctDeviceWorkCodeValue), {
+      target: { value: '  CEM-WORK-07  ' },
+    })
+    fireEvent.click(dialog.getByTestId(TESTIDS.e3.submitDeviceWorkCodeCorrection))
+    expect(dialog.getByText(/سبب التصحيح مطلوب/)).toBeTruthy()
+    expect(callsTo('POST', /device-work-code\/correct$/)).toHaveLength(0)
+
+    fireEvent.change(dialog.getByTestId(TESTIDS.e3.correctDeviceWorkCodeReason), {
+      target: { value: '  تصحيح الرمز حسب سجل الموقع  ' },
+    })
+    fireEvent.click(dialog.getByTestId(TESTIDS.e3.submitDeviceWorkCodeCorrection))
+    const [correction] = await waitFor(() => {
+      const posts = callsTo('POST', /device-work-code\/correct$/)
+      if (!posts.length) throw new Error('the correction request was not sent')
+      return posts
+    })
+    expect(correction?.url).toBe(`/api/contracts/${C_DAILY}/device-work-code/correct`)
+    expect(bodyOf(correction)).toEqual({
+      device_work_code: 'CEM-WORK-07',
+      reason: 'تصحيح الرمز حسب سجل الموقع',
+    })
+    await waitFor(() => expect(screen.queryByTestId(TESTIDS.e3.correctDeviceWorkCodeDialog)).toBeNull())
+  })
+
+  it('shows the previous and new codes, actor, time and reason in the contract history', async () => {
+    serveSeededState()
+    serve('GET', /^\/api\/auth\/me(\?|$)/, {
+      body: { permissions: ['identity.person.read', 'identity.contract.read'] },
+    })
+    serve('GET', DEVICE_WORK_CODE_HISTORY_PATH, {
+      body: {
+        rows: [{
+          audit_id: 'AUD-WCODE-1',
+          previous_code: null,
+          new_code: 'CEM-WORK-07',
+          actor_id: 'USER-HR-1',
+          actor_display_name: 'مسؤول الموارد البشرية',
+          corrected_at: '2026-09-15T09:00:00.000Z',
+          reason: 'تصحيح الرمز حسب سجل الموقع',
+        }],
+      },
+    })
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    fireEvent.click(within(row(C_DAILY)).getByTestId(TESTIDS.e3.deviceWorkCodeHistory))
+    const history = within(screen.getByTestId(TESTIDS.e3.deviceWorkCodeHistoryDialog))
+    await waitFor(() => expect(history.getByText('تصحيح الرمز حسب سجل الموقع')).toBeTruthy())
+    expect(history.getByText(/مسؤول الموارد البشرية/)).toBeTruthy()
+    expect(history.getByText('الرمز السابق:')).toBeTruthy()
+    expect(history.getByText('الرمز الجديد:')).toBeTruthy()
+    expect(history.getByText('CEM-WORK-07')).toBeTruthy()
+    expect(callsTo('GET', DEVICE_WORK_CODE_HISTORY_PATH)).toHaveLength(1)
   })
 })
 

@@ -119,7 +119,7 @@ const WITHHELD_TOTAL = '25750.0000'
 const GAP = '6470.0000'
 
 const INSTALLMENTS: AdvanceInstallmentRow[] = [
-  { advance_id: ADVANCE_ID, legal_entity_id: 'TAJWAL', sequence: 1, due_period: '2026-09', amount: '13.3400', posted_payslip_line_id: null, migration_posted: false },
+  { advance_id: ADVANCE_ID, legal_entity_id: 'TAJWAL', sequence: 1, due_period: '2026-09', amount: '13.3400', posted_payslip_line_id: null, migration_posted: false, recovery_events: [{ event_type: 'recovered', payroll_run_id: '01RUN00000000000000000001', run_sequence: 2, related_run_id: null, pay_cycle_id: CYCLE_ID, period_ref: '2026-09', target_period_ref: null, amount: '13.3400', payslip_line_id: '01LINE000000000000000001', actor_id: 'USER-1', occurred_at: '2026-09-30T12:00:00.000Z' }] },
   { advance_id: ADVANCE_ID, legal_entity_id: 'TAJWAL', sequence: 2, due_period: '2026-10', amount: '13.3300', posted_payslip_line_id: null, migration_posted: false },
   { advance_id: ADVANCE_ID, legal_entity_id: 'TAJWAL', sequence: 3, due_period: '2026-11', amount: '13.3300', posted_payslip_line_id: null, migration_posted: false },
 ]
@@ -526,6 +526,9 @@ describe('the instalments and the reconciliation come from the served payloads (
         `instalment ${value} renders outside the numeric UI`,
       ).toBe(true)
     }
+    expect(screen.getByText('استرداد')).toBeTruthy()
+    expect(screen.getByText(/نصف الدورة 2026-09/)).toBeTruthy()
+    expect(screen.getByText(/الإصدار 2/)).toBeTruthy()
   })
 
   it('draws the reconciliation card with H3\'s rows and the served 6,470 gap (never a local constant)', async () => {

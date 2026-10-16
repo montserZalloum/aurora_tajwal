@@ -1,0 +1,33 @@
+{
+  "database": "tajwal_qa_gfvb_amco_g43",
+  "actor": "U-104 / payroll accountant",
+  "fixture": {
+    "alias": "A01",
+    "departmentName": "Expact Housekeeping",
+    "accountingPeriodStatus": "open"
+  },
+  "payrollPeriods": [
+    {
+      "departmentName": "Expact Housekeeping",
+      "status": "open"
+    },
+    {
+      "departmentName": "Housekeeping",
+      "status": "open"
+    },
+    {
+      "departmentName": "SV",
+      "status": "open"
+    }
+  ],
+  "readiness": {
+    "status": "مفتوح",
+    "blockers": [],
+    "approvalBlockers": [],
+    "noChainSummaryText": null,
+    "paymentRun": "لا توجد نسخة دفع لهذه الفترة — شغّلها ثم جمّد نسختها النهائية من P-2\n§2.17",
+    "workflow": "الإقفال ينتظر اكتمال الصرف\nابدأ نسخة الدفع النهائية في P-2 ثم جمّدها بسبب موثّق.",
+    "proposeEnabled": false,
+    "approveEnabled": false
+  }
+}

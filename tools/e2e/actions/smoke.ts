@@ -16,6 +16,7 @@ import * as r7 from './r7.js'
 import * as e2 from './e2.js'
 import * as e3 from './e3.js'
 import * as e7 from './e7.js'
+import * as e8 from './e8.js'
 import * as r1 from './r1.js'
 import * as r2 from './r2.js'
 import * as r5 from './r5.js'
@@ -143,6 +144,12 @@ if (only === 'e3-job-title-code-fallback') {
 if (only === 'e3-device-work-code') {
   const { runE3DeviceWorkCodeSmoke } = await import('./smoke-e3-device-work-code.js')
   await runE3DeviceWorkCodeSmoke()
+  process.exit(0)
+}
+
+if (only === 'e3-correct-device-work-code') {
+  const { runE3CorrectDeviceWorkCodeSmoke } = await import('./smoke-e3-correct-device-work-code.js')
+  await runE3CorrectDeviceWorkCodeSmoke()
   process.exit(0)
 }
 
@@ -317,12 +324,12 @@ if (only && approvalRoutingTokens.has(only)) {
 
 const needsLegacyFixture = !only || ![
   'a1', 'a1-code-refactor', 'a1-successor', 'a2', 'a2-site-name-scope', 'a3-work-package', 'a4', 'a4-grade-picker', 'a5',
-  'a6', 'a6-reserved-reason', 'a6-negative-category', 'a7', 'a7-kind-inspection', 'a7-create', 'a7-create-scheduled-type',
+  'a6', 'a6-reserved-reason', 'a6-negative-category', 'a7', 'a7-kind-inspection', 'a7-create', 'a7-create-scheduled-type', 'a7-set-accrual-rule',
   'a8', 'a9', 'a9-fork', 'a9-activation-preview', 'a10-code-refactor', 'a10-targeting-conjunction', 'a10-array-parameters', 'a10-scalar-array-roundtrip',
   'a11', 'a12', 'a13', 'a13-deactivate-user', 'a15', 'a16', 'a17-department-period', 'a18-invite', 'a18-offboard-client-representative', 'a18-offboard-same-day', 'a21',
   'b1-e12-jul29', 'b2-template-default', 'b2-e20-unpaired', 'b3', 'b4', 'b5-c16-p7',
   'e1', 'e2-hire-date', 'e2-hire-date-read', 'e3-primary', 'e3-device-work-code', 'e3-work-package', 'e3-site-picker', 'e3-contract-form', 'e3-first-day-package',
-  'a13-site-picker', 't7-site-picker', 'e7', 'e7-name', 'p2-freeze', 'p3', 'p3-version-ids', 'p4-negative-net', 'p7-add',
+  'a13-site-picker', 't7-site-picker', 'e7', 'e7-name', 'e8-device-work-code', 'p2-freeze', 'p3', 'p3-version-ids', 'p4-negative-net', 'p7-add',
   'p7-edit-adjustment', 'p7-same-actor-refusal', 'p7-post-close-refusal', 'p7-adjustment-action-state', 'p8-wage-bounds',
   'p10', 'p11-reopen', 'p2-existing-run-summary', 'p2-concurrent-starts', 'p12-assembly', 'r1', 'r2', 'r03-roster', 'r03-t7-site-filter',
   'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't1-out-of-roster', 't2-suggestion', 't2-amco-department-name',
@@ -1301,6 +1308,37 @@ const cases: Record<string, () => Promise<void>> = {
         throw new Error(`A-7 kind options or read-only detail did not match expectations: ${JSON.stringify({ inspection, liveKinds })}`)
       }
       if (inspection.fieldLabels.some(label => /رمز|كود/i.test(label))) throw new Error('A-7 create form still exposes a code field.')
+    } finally { await closeContext(hr) }
+  },
+  'a7-set-accrual-rule': async () => {
+    const hr = await createContext(browser, { config, userId: 'U-133' })
+    try {
+      const page = await loginAs(hr, 'U-133', config)
+      const type = JSON.parse(readonlyQuery(
+        `SELECT json_build_object('id', id, 'name', name_ar, 'rule', accrual_rule)
+           FROM leave_type WHERE kind='annual' AND archived_at IS NULL ORDER BY id LIMIT 1`,
+        { name: 'smoke-a7-annual-accrual-type', config },
+      ).result.trim()) as { id?: string; name?: string; rule?: string }
+      if (!type.id || !type.name || !type.rule) throw new HarnessError('CONFIGURATION', 'A-7 policy smoke needs an existing annual leave type.')
+      const originalRule = type.rule as NonNullable<a7.LeaveTypeDraft['accrualRule']>
+      try {
+        const changed = await a7.setAccrualRule(page, {
+          typeName: type.name,
+          typeId: type.id,
+          accrualRule: 'annual_grant_prorated_first_year',
+        }, { config, evidence: 'shot', evidenceKey: 'g84-a7-first-year-proration-policy' })
+        if (changed.status < 200 || changed.status >= 300) throw new Error(`A-7 accrual-policy save returned HTTP ${changed.status}.`)
+        const saved = readonlyQuery(
+          `SELECT accrual_rule FROM leave_type WHERE id='${type.id}' AND archived_at IS NULL`,
+          { name: 'smoke-a7-first-year-policy-readback', config },
+        ).result.trim()
+        if (saved !== 'annual_grant_prorated_first_year') throw new Error(`A-7 did not persist the selected annual proration policy: ${saved}`)
+        process.stdout.write(`PASS a7.setAccrualRule ${JSON.stringify({ actor: 'U-133', typeName: type.name, accrualRule: saved })}\n`)
+      } finally {
+        if (originalRule !== 'annual_grant_prorated_first_year') {
+          await a7.setAccrualRule(page, { typeName: type.name, typeId: type.id, accrualRule: originalRule }, { config })
+        }
+      }
     } finally { await closeContext(hr) }
   },
   'a7-create': async () => {
@@ -2924,6 +2962,63 @@ FROM person WHERE id='${C1.id}'`
       const verified = Number(readonlyQuery(`SELECT count(*) FROM person p JOIN onboarding_draft od ON od.person_id=p.id WHERE od.id='${draftId}' AND p.name_ar='${escapedName}' AND od.status='approved'`, { name: 'smoke-e7-name-readback', config }).result.trim())
       if (verified !== 1) throw new Error('E-7 custom-name approval did not read back the supplied name')
       process.stdout.write('PASS e7-name create, submit, and HR approval preserve the supplied Arabic name\n')
+    } finally { await closeContext(hr) }
+  },
+  'e8-device-work-code': async () => {
+    const fixtureRaw = readonlyQuery(
+      `SELECT json_build_object(
+         'site', s.name_ar,
+         'jobTitle', (SELECT jt.name_ar FROM job_title jt WHERE jt.legal_entity_id=s.legal_entity_id AND jt.archived_at IS NULL ORDER BY jt.name_ar,jt.id LIMIT 1),
+         'workPackage', (SELECT wp.name || ' — ' || COALESCE(wp.po_number,'—') FROM work_package wp WHERE wp.client_id=s.client_id AND wp.status='active' ORDER BY wp.valid_from DESC,wp.id LIMIT 1)
+       )
+       FROM site s WHERE s.archived_at IS NULL ORDER BY s.name_ar,s.id LIMIT 1`,
+      { name: 'smoke-e8-device-work-code-fixture', config },
+    ).result.trim()
+    if (!fixtureRaw) throw new HarnessError('CONFIGURATION', 'E-8 smoke requires an active site in the QA clone.')
+    const fixture = JSON.parse(fixtureRaw) as { site?: string; jobTitle?: string; workPackage?: string | null }
+    if (!fixture.site || !fixture.jobTitle) throw new HarnessError('CONFIGURATION', 'E-8 smoke requires an active site and job title.')
+    const dateParts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Amman', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(new Date()).map((part) => [part.type, part.value]))
+    const today = `${dateParts.year}-${dateParts.month}-${dateParts.day}`
+    const suffix = String(Date.now() % 1_000_000_000).padStart(9, '0')
+    const nationalId = `9${suffix}`
+    const code = `QA-E8-${suffix}`
+    const name = `عامل اختبار E8 ${suffix}`
+    const hr = await createContext(browser, { config, userId: 'U-133' })
+    try {
+      const hrPage = await loginAs(hr, 'U-133', config)
+      const result = await e8.createAndCommitMobilizationBatch(hrPage, {
+        site: fixture.site,
+        ...(fixture.workPackage ? { workPackage: fixture.workPackage } : {}),
+        attendanceType: 'يوميات', sheetDate: today,
+        name, nationalId, idOrPassport: `QA-E8-${suffix}`,
+        jobTitle: fixture.jobTitle, deviceWorkCode: code,
+        dailyRate: '42.2500', startDate: today,
+      }, { config, evidence: 'shot', evidenceKey: 'action-smoke-e8-device-work-code' })
+      const commit = result.commit.row
+      if (result.preview.status !== 201 || result.commit.status < 200 || result.commit.status >= 300
+        || result.preview.row.outcome !== 'new_person' || commit.outcome !== 'new_person'
+        || !commit.committed || !commit.contractId) {
+        throw new Error(`E-8 smoke did not create and commit the new worker: ${JSON.stringify(result)}`)
+      }
+      const escapedNationalId = nationalId.replaceAll("'", "''")
+      const escapedContractId = commit.contractId.replaceAll("'", "''")
+      const readbackRaw = readonlyQuery(
+        `SELECT json_build_object('database',current_database(),'contractId',ec.id,'deviceWorkCode',ec.device_work_code,'effectiveFrom',ec.effective_from,'payRate',ec.pay_rate::text,'attendanceType',ec.attendance_type)
+           FROM employment_contract ec JOIN person p ON p.id=ec.person_id
+          WHERE ec.id='${escapedContractId}' AND p.national_id='${escapedNationalId}'`,
+        { name: 'smoke-e8-device-work-code-readback', config },
+      ).result.trim()
+      if (!readbackRaw) throw new Error('E-8 committed contract did not read back for the generated national ID.')
+      const readback = JSON.parse(readbackRaw) as { database: string; contractId: string; deviceWorkCode: string; effectiveFrom: string; payRate: string; attendanceType: string }
+      if (readback.deviceWorkCode !== code || readback.payRate !== '42.2500' || readback.effectiveFrom !== today
+        || readback.attendanceType !== 'يوميات') {
+        throw new Error(`E-8 contract readback differed from the selected sheet row: ${JSON.stringify(readback)}`)
+      }
+      const safe = { actor: 'U-133', status: result.commit.status, site: fixture.site, workPackage: fixture.workPackage ?? null, deviceWorkCode: code, preview: result.preview.counts, committed: commit.committed, readback }
+      writeFileSync(path.join(config.runDir, 'data', 'action-smoke-e8-device-work-code.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
+      process.stdout.write(`PASS e8-device-work-code ${JSON.stringify(safe)}\n`)
     } finally { await closeContext(hr) }
   },
   p12: async () => {

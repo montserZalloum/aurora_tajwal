@@ -412,3 +412,11 @@ Metrics: [`stage3-lane-metrics.json`](coverage/2026-04_05/shutdown/runs/2026-10-
 | gf-qa-a | Isolated browser retests; shared actions + read-only SQL | unavailable | unavailable | 1,063 | 139 | 38 (+0) | 7 | 28 | 46 / 19 / 35 | 8 | 133 | 4 environment blocks (fixture/readiness), 1 product failure (G-84 annual follow-up); G-58 independently verified within the G-60/G-58 journey |
 
 Metrics: [`lane-metrics.json`](coverage/gf-verify/runs/2026-10-16-qa-a/data/lane-metrics.json); detailed findings: [`REPORT.md`](coverage/gf-verify/runs/2026-10-16-qa-a/REPORT.md). The relay has no `result.json`, so model and wall time are unavailable. The 139 non-zero exits include harness retries and diagnostics; they are not failed business cases. The seven static selector lines are evidence/readback only. The lane recorded 59 script reruns and 28 distinct shared action names.
+
+### GF-VERIFY-B — configuration, attendance and workflow retests (16 Oct 2026)
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (screenshots / traces / data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---:|---:|---:|---|---:|---|---|---:|---:|---|
+| GF-VERIFY-B: G-40, G-63, G-43, G-62 creation, G-75, G-87, G-73, G-74, G-61 | interactive; `@tajwal/e2e/actions`; dedicated lane B stack and QA clones | unavailable (interactive lane has no `result.json`) | unavailable | 81 | 14 | 1 created; 26 `g*` run scripts counted (+0 SQL); 1 edited after creation | 4 refusal-evidence selectors | 34 | 79 / 30 / 33 | 9 | 9 | 9 VERIFIED, including G-43 closed-month refusal after Delta 2; 0 confirmed product defects; non-zero commands include setup and harness retries, not business-failure counts |
+
+Metrics JSON: [`lane-metrics.json`](coverage/gf-verify/runs/2026-10-16-qa-b/data/lane-metrics.json); run report: [`REPORT.md`](coverage/gf-verify/runs/2026-10-16-qa-b/REPORT.md). The latest 14 non-zero commands include stack lifecycle, exploratory reads and harness/setup corrections; all assigned business cases have separate verdicts in the report. A-9’s 25 no-evaluator rule-kind skips are recorded separately from the zero pricing skips. Delta 2 used four selectors only to verify and crop the browser’s Arabic closed-month refusal; the submission itself uses shared `e3.amendContract`.

@@ -1,0 +1,14 @@
+{
+  "draft": {
+    "id": "01M51RKGYR23Q3K722E7JEPHKK",
+    "name": "Tajwal — system rule set v1",
+    "status": "draft"
+  },
+  "preview": {
+    "ruleSet": "Tajwal — system rule set v1",
+    "effectiveFrom": "2026-05-01",
+    "allowed": true,
+    "confirmDisabled": false,
+    "message": "سيُعاد احتساب:\nأيار ٢٠٢٦"
+  }
+}

@@ -1,0 +1,1 @@
+{"runId" : "01M4NRG142TB54W94S15Q4ZMTX", "status" : "void", "candidateRecords" : 1223, "regularHours" : 8319.5000000000000000, "overtimeHours" : 1990.0000000000000000, "overtimeHolidayHours" : 1759.0000000000000000}

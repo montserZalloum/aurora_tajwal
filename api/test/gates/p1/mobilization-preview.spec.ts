@@ -13,6 +13,7 @@ import {
   createMobilizationService,
 } from '../../../src/kernel/identity/onboarding/index.js'
 import {
+  seedContractFixture,
   seedLookupsFixture,
   seedOrgFixture,
   seedPersonFixture,
@@ -377,6 +378,71 @@ describe('commit with a stale hash is 409 PreviewStale', () => {
     )
     expect(rows[0]?.row_device_work_code).toBe('CEMO05-07')
     expect(rows[0]?.contract_device_work_code).toBe('CEMO05-07')
+  })
+
+  it('allows two people at one site to share a device work code at commit', async () => {
+    const mobilization = createMobilizationService()
+    const input = sheet(fixture)
+    input.rows[0]!.device_work_code = 'C07'
+    input.rows[4]!.device_work_code = 'C07'
+    const preview = await mobilization.create(input, ACTOR, AS_OF)
+
+    const result = await mobilization.commit(
+      preview.batch_id,
+      { preview_hash: preview.preview_hash },
+      ACTOR,
+    )
+
+    expect(result.rows.filter((row) => row.row_no === 1 || row.row_no === 5)
+      .every((row) => row.committed)).toBe(true)
+    const { rows } = await ownerPool().query<{
+      person_id: string
+      site_id: string
+      device_work_code: string | null
+    }>(
+      `SELECT ec.person_id, ec.site_id, ec.device_work_code
+         FROM mobilization_row mr JOIN employment_contract ec ON ec.id = mr.contract_id
+        WHERE mr.batch_id = $1 AND mr.row_no IN (1, 5) ORDER BY mr.row_no`,
+      [preview.batch_id],
+    )
+    expect(rows).toHaveLength(2)
+    expect(rows.map((row) => row.device_work_code)).toEqual(['C07', 'C07'])
+    expect(new Set(rows.map((row) => row.person_id)).size).toBe(2)
+    expect(rows.every((row) => row.site_id === fixture.org.siteId)).toBe(true)
+  })
+
+  it('refuses a same-person overlapping work-code conflict on a matched-person commit', async () => {
+    await seedContractFixture({
+      n: 901,
+      personId: fixture.livePersonId,
+      siteId: fixture.org.siteId,
+      departmentId: fixture.org.openDepartmentId,
+      jobTitleId: fixture.lookups.jobTitleIds[0],
+      deviceWorkCode: 'C07',
+    })
+    const mobilization = createMobilizationService()
+    const input = sheet(fixture)
+    input.rows[1]!.device_work_code = 'C07'
+    const preview = await mobilization.create(input, ACTOR, AS_OF)
+    const peopleBefore = await countOf('SELECT count(*)::text FROM person')
+    const contractsBefore = await countOf('SELECT count(*)::text FROM employment_contract')
+
+    const refusal = await expectRefusal(() =>
+      mobilization.commit(preview.batch_id, { preview_hash: preview.preview_hash }, ACTOR),
+    )
+
+    expect(refusal.status).toBe(422)
+    expect(JSON.stringify(refusal)).toContain('مستخدم في عقد آخر ساري لنفس الشخص')
+    expect(await countOf('SELECT count(*)::text FROM person')).toBe(peopleBefore)
+    expect(await countOf('SELECT count(*)::text FROM employment_contract')).toBe(contractsBefore)
+    const { rows } = await ownerPool().query<{ status: string; row_contracts: number }>(
+      `SELECT mb.status,
+              count(mr.contract_id)::int AS row_contracts
+         FROM mobilization_batch mb JOIN mobilization_row mr ON mr.batch_id = mb.id
+        WHERE mb.id = $1 GROUP BY mb.status`,
+      [preview.batch_id],
+    )
+    expect(rows[0]).toEqual({ status: 'previewed', row_contracts: 0 })
   })
 
   it('refuses a hash the server never issued', async () => {

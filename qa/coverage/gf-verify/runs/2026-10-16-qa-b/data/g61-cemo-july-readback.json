@@ -1,0 +1,34 @@
+{
+  "database": "tajwal_qa_gfvb_g61",
+  "gap": "G-61",
+  "trigger": "API startup boot sweep; the target is in the most recent finished month (2026-09).",
+  "expected": {
+    "outcome": "boot sweep closes the orphaned September item as condition_cleared",
+    "orphanOpenCount": 19,
+    "liveSuccessorCount": 19
+  },
+  "readback": {
+    "database": "tajwal_qa_gfvb_g61",
+    "target": {
+      "itemId": "01M4T351Y5BWHRTE0TPNWCK5E7",
+      "kind": "roster_mismatch",
+      "status": "resolved",
+      "period": "2026-09",
+      "contractId": "01M4T10Q6SJQWKD66WD9Y888CC",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": "2026-07-02",
+      "resolutionKind": "condition_cleared",
+      "resolutionNote": "أُغلق تلقائياً — العقد غير سارٍ في 2026-09 (سريانه من 2026-07-01 حتى 2026-07-02): لا روستر ولا حضور عليه في هذا الشهر",
+      "resolvedBy": "system",
+      "resolvedAt": "2026-10-16 07:37:43.063727+00",
+      "actualSeconds": 0,
+      "rosterSeconds": 748800,
+      "attendanceRowsInPeriod": 0
+    },
+    "openOrphanCount": 0,
+    "resolvedOrphanCount": 19,
+    "liveSuccessorOpenCount": 19
+  },
+  "sql": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gf-qa-b/qa/coverage/gf-verify/runs/2026-10-16-qa-b/sql/1792136323558-g61-cemo-july-boot-sweep-readback.txt",
+  "valid": true
+}

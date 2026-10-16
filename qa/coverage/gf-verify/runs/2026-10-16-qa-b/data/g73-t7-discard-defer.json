@@ -1,0 +1,56 @@
+{
+  "database": "tajwal_qa_gfvb_g74closed",
+  "gap": "G-73",
+  "actor": "U-140",
+  "reopenedPeriod": "2026-07",
+  "queueKind": "unknown_badge",
+  "discard": {
+    "itemId": "01M43WAG178HNK8VC60ZNXYK5V",
+    "reason": "سبب تجريبي للاختبار: بطاقة غير معروفة في عينة QA",
+    "httpStatus": 201,
+    "trace": "traces/g73-t7-discard-with-reason.zip"
+  },
+  "defer": {
+    "itemId": "01M43WAG17AT2W81Y97R1WSM4X",
+    "note": "ملاحظة QA: إحالة التحقق من البطاقة إلى فريق شؤون الموقع.",
+    "until": "2026-10-30T12:00",
+    "httpStatus": 201,
+    "trace": "traces/g73-t7-defer-with-note.zip"
+  },
+  "readback": {
+    "database": "tajwal_qa_gfvb_g74closed",
+    "discard": {
+      "id": "01M43WAG178HNK8VC60ZNXYK5V",
+      "kind": "unknown_badge",
+      "period": "2026-07",
+      "status": "resolved",
+      "resolutionKind": "discarded",
+      "resolutionNote": "سبب تجريبي للاختبار: بطاقة غير معروفة في عينة QA",
+      "actor": "U-140"
+    },
+    "defer": {
+      "id": "01M43WAG17AT2W81Y97R1WSM4X",
+      "kind": "unknown_badge",
+      "period": "2026-07",
+      "status": "deferred",
+      "deferredUntil": "2026-10-30 09:00:00+00",
+      "deferNote": "ملاحظة QA: إحالة التحقق من البطاقة إلى فريق شؤون الموقع."
+    }
+  },
+  "readbackFile": "sql/1792136856702-g73-t7-discard-defer-readback.txt",
+  "valid": true,
+  "setupRetries": [
+    {
+      "class": "environment",
+      "observation": "The detached stack exited with its launcher shell before browser login; no T-7 decision was submitted. Retried with the launcher session held open."
+    },
+    {
+      "class": "harness",
+      "observation": "The list row does not project period at its top level; the fixture month is subject_ref.period. Corrected the preflight selector before submitting a decision."
+    },
+    {
+      "class": "harness",
+      "observation": "unknown_badge detail has no work-date field; the fixture month is subject_ref.period. Corrected the check before submitting a decision."
+    }
+  ]
+}

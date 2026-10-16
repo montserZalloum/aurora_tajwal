@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -52,6 +52,7 @@ const WORK_PACKAGE = '01WPKG0000000000000000A'
 const PERSON_ID = '01PERSON00000000000000A'
 const CONTRACT_ID = '01CONTRACT0000000000A'
 const PAY_MODEL_RULE_ID = '01RULE00000000000000FLAT'
+const ADVANCE_WINDOW_ID = '01ADVWINDOW00000000000001'
 const CYCLE_LABEL = 'دورة 13/04/2026–17/05/2026 · مفتوحة'
 
 function cycle(over: Partial<PayCycleRow> = {}): PayCycleRow {
@@ -165,6 +166,7 @@ function bodyOf(call: { init: RequestInit } | undefined): Record<string, unknown
 }
 
 function serveBase() {
+  serve('GET', /^\/api\/pay-cycles\/advance-windows(?:\?.*)?$/, { body: { rows: [] } })
   serve('GET', /^\/api\/work-packages(\?.*)?$/, {
     body: {
       rows: [{ id: WORK_PACKAGE, client_id: 'C-1', po_number: 'PO-SHD-2026-01', name: 'حشد الشت داون', status: 'نشطة' }],
@@ -271,6 +273,28 @@ describe('P-9 declares the cycle with POST /pay-cycles (spec §6.5 P-9)', () => 
       ),
       `the create body carries a key 'createPayCycleSchema' does not declare: ${Object.keys(body).join(', ')}`,
     ).toBe(true)
+  })
+
+  it('selects an overlapping P-6 request window without accepting a free-text id', async () => {
+    serveBase()
+    serve('GET', /^\/api\/pay-cycles\/advance-windows(?:\?.*)?$/, {
+      body: {
+        rows: [{
+          id: ADVANCE_WINDOW_ID,
+          scope_ref: 'كلية العاملين',
+          opens_at: '2026-04-01T00:00:00.000Z',
+          closes_at: '2026-05-31T23:59:59.000Z',
+        }],
+      },
+    })
+    serve('POST', /^\/api\/pay-cycles$/, { body: { cycle: cycle({ advance_batch_id: ADVANCE_WINDOW_ID }) } })
+    mount()
+    await waitFor(() => expect(screen.getByTestId('p9-advance-batch').querySelectorAll('option')).toHaveLength(2))
+    fireEvent.change(screen.getByTestId('p9-advance-batch'), { target: { value: ADVANCE_WINDOW_ID } })
+    if (!clickIf(/دورة جديدة|إعلان الدورة|إنشاء الدورة|حفظ/)) throw new Error('P-9 offers no control that creates the cycle')
+    await waitFor(() => expect(callsTo('POST', /^\/api\/pay-cycles$/)).toHaveLength(1))
+    expect(bodyOf(callsTo('POST', /^\/api\/pay-cycles$/)[0]).advance_batch_id).toBe(ADVANCE_WINDOW_ID)
+    expect(callsTo('GET', /^\/api\/pay-cycles\/advance-windows\?/)[0]?.url).toContain('period_start=2026-04-13')
   })
 })
 

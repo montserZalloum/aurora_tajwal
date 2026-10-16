@@ -1,0 +1,2 @@
+database	migration_head	july_status	seeded_hr_actor_active
+tajwal_qa_gfvb_phos_closed	1290	closed	t

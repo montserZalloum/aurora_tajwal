@@ -542,7 +542,7 @@ export const createContractSchema = z
     pay_model_override_id: id.nullable().default(null),
     /** FR-EMP-15 step 1: the BioTime Work Code that attributes a punch to THIS contract
      *  rather than to the person's other one. Phase 3 consumes it. */
-    device_work_code: z.string().max(60).nullable().default(null),
+    device_work_code: z.string().trim().min(1).max(60).nullable().default(null),
   })
   .superRefine((contract, ctx) => {
     if (contract.effective_to !== null && !(contract.effective_from < contract.effective_to)) {
@@ -580,7 +580,7 @@ export const contractChangesSchema = z
     billing_title_id: id.nullable(),
     billing_rate: positiveMoneyString.nullable(),
     overtime_eligible: z.boolean(),
-    device_work_code: z.string().max(60).nullable(),
+    device_work_code: z.string().trim().min(1).max(60).nullable(),
     pay_model_override_id: id.nullable(),
   })
   .partial()
@@ -649,6 +649,13 @@ export const amendContractSchema = z
     }
   })
 export type AmendContractInput = z.infer<typeof amendContractSchema>
+
+/** An administrative device-code correction changes no contract dates or pay terms. */
+export const correctContractDeviceWorkCodeSchema = z.object({
+  device_work_code: z.string().trim().min(1).max(60),
+  reason: reasonText.trim(),
+})
+export type CorrectContractDeviceWorkCodeInput = z.infer<typeof correctContractDeviceWorkCodeSchema>
 
 /**
  * `POST /contracts/{id}/close`. `effective_to` is the first day the contract is NOT live —

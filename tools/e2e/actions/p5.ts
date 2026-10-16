@@ -126,7 +126,7 @@ export async function readRequests(page: ActionPage, input: { person?: string; a
       ? preferred
       : page.locator('main table').first().locator('tbody tr')
     return rows.evaluateAll(function (items) {
-      const result: { requestId: string; leaveType: string; dateRange: string; status: string }[] = []
+      const result: { requestId: string; leaveType: string; dateRange: string; status: string; unpaidLabel: string | null }[] = []
       for (const item of items) {
         const requestId = item.getAttribute('data-row-key') ?? ''
         if (!requestId) continue
@@ -141,6 +141,7 @@ export async function readRequests(page: ActionPage, input: { person?: string; a
           leaveType: cells[1]?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
           dateRange: cells[2]?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
           status,
+          unpaidLabel: item.querySelector('[data-testid="p5-unpaid-days"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? null,
         })
       }
       return result
@@ -236,11 +237,16 @@ export async function approveRequest(page: ActionPage, input: {
       page, method: 'POST', urlPattern: new RegExp(`/api/leave-requests/${requestId}/approve(?:\\?|$)`),
     })
     const payload = result.json as Record<string, unknown>
+    const request = typeof payload['request'] === 'object' && payload['request'] !== null
+      ? payload['request'] as Record<string, unknown>
+      : {}
     return {
       status: result.status,
       requestId,
       tierApplied: Array.isArray(payload['tier_applied']) ? payload['tier_applied'] : [],
       cappedAtBalance: typeof payload['capped_at_balance'] === 'boolean' ? payload['capped_at_balance'] : null,
+      entitlementDaysTaken: typeof request['entitlement_days_taken'] === 'string' ? request['entitlement_days_taken'] : null,
+      unpaidDays: typeof request['unpaid_days'] === 'string' ? request['unpaid_days'] : null,
     }
   })
 }

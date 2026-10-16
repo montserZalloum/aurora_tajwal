@@ -7,6 +7,8 @@ import {
 } from '@tanstack/react-query'
 import type {
   AddPayCycleParticipantInput,
+  PayCycleAdvanceWindowsQuery,
+  PayCycleAdvanceWindowsResponse,
   ClosePayCycleByDecisionInput,
   CreatePayCycleInput,
   PayCycleHalvesResponse,
@@ -41,6 +43,9 @@ import type { PageParams } from './query-plumbing'
 
 export type {
   AddPayCycleParticipantInput,
+  PayCycleAdvanceWindow,
+  PayCycleAdvanceWindowsQuery,
+  PayCycleAdvanceWindowsResponse,
   ClosePayCycleByDecisionInput,
   CreatePayCycleInput,
   PayCycleHalf,
@@ -61,8 +66,27 @@ const KEYS = {
   list: (query: PayCyclesQuery) =>
     ['pay-cycles', 'list', query.status ?? null, query.from ?? null, query.to ?? null, query.page ?? 1, query.limit ?? 50] as const,
   halves: (id: string | null | undefined) => ['pay-cycles', 'halves', id ?? null] as const,
+  advanceWindows: (query: PayCycleAdvanceWindowsQuery) => ['pay-cycles', 'advance-windows', query.period_start, query.period_end ?? null] as const,
   /** The prefix every cycle read shares — a write invalidates them together. */
   all: () => ['pay-cycles'] as const,
+}
+
+/** P-9's optional P-6 batch picker; only same-entity windows overlapping these dates arrive. */
+export function usePayCycleAdvanceWindows(
+  query: PayCycleAdvanceWindowsQuery,
+): UseQueryResult<PayCycleAdvanceWindowsResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.advanceWindows(query),
+      queryFn: () => api.get<PayCycleAdvanceWindowsResponse>(`/pay-cycles/advance-windows${qs({
+        period_start: query.period_start,
+        period_end: query.period_end ?? undefined,
+      })}`),
+      enabled: hasProvider && !!query.period_start,
+    },
+    client,
+  )
 }
 
 // ── the reads ────────────────────────────────────────────────────────────────

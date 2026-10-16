@@ -328,6 +328,9 @@ function mapComponentListRow(row: Record<string, unknown>): SettlementComponentR
     line_type: row['line_type'] as SettlementComponentRow['line_type'],
     // This list is filtered to line_type = 'settlement_component' (never leave_pay).
     leave_type_id: null,
+    unpaid_days: '0.00',
+    description_ar: null,
+    leave_request_id: null,
     hour_class: (row['hour_class'] ?? null) as SettlementComponentRow['hour_class'],
     quantity_seconds:
       row['quantity_seconds'] === null || row['quantity_seconds'] === undefined

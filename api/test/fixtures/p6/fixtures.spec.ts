@@ -154,7 +154,16 @@ describe("p6 fixtures · the actors' sessions answer GET /api/auth/me with the r
 
 describe('p6 fixtures · the shared attendance approval fixture uses the engine', () => {
   it('signs and completes the sheet with a real approved fingerprint', async () => {
-    const world = await seedChainWorld(app, { clientApprovalEnabled: false, records: 1 })
+    // The engine refuses a chain whose first station is not the preparer (PD-720), so this world
+    // carries the engine's minimum instead of the legacy supervisor-first default.
+    const world = await seedChainWorld(app, {
+      clientApprovalEnabled: false,
+      records: 1,
+      stations: [
+        { sequence: 1, stationKind: 'preparer', roleCode: 'site_supervisor' },
+        { sequence: 2, stationKind: 'custom', roleCode: 'department_head' },
+      ],
+    })
     const record = world.records[0]!
     await completeDepartmentDaysFixture({ departmentId: world.org.openDepartmentId, yearMonth: record.entryDate.slice(0, 7) })
     const { rows } = await ownerPool().query<{ state: string; approved_fingerprint: string | null }>(

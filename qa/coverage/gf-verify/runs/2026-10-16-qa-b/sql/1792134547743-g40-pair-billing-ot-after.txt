@@ -1,0 +1,1 @@
+{"id" : "01M51RKGYS2DJ1M1RZRVH5V68P", "kind" : "billing_ot", "priority" : 0, "parameters" : {"source": "by_checkout_time", "enabled": true}, "targeting" : {"all": [{"op": "eq", "attr": "site", "value": "01M4TX2MJD269GN9CPC659WD1Y"}]}, "template" : "default", "templateVersion" : 2}

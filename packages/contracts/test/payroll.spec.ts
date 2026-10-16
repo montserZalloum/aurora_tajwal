@@ -221,6 +221,9 @@ describe('phase 5 · money strings (INV-5, PRD-INV-6)', () => {
       attendance_record_id: null,
       payable: true,
       source_status: null,
+      unpaid_days: '0.00',
+      description_ar: null,
+      leave_request_id: null,
       sequence: 1,
     }
     expect(payslipLineRowSchema.safeParse(base).success).toBe(true)

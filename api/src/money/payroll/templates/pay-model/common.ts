@@ -83,6 +83,9 @@ export function line(fields: {
   exactAmount: string
   ruleId: string | null
   leaveTypeId?: string | null
+  unpaidDays?: string | null
+  descriptionAr?: string | null
+  leaveRequestId?: string | null
   /** PD-562 — a window-priced line's OWN rule set; absent for every other line. */
   ruleSetId?: string | null
   ruleSetVersion?: number | null
@@ -97,6 +100,9 @@ export function line(fields: {
     ruleId: fields.ruleId,
     sequence: 0,
     leaveTypeId: fields.leaveTypeId ?? null,
+    unpaidDays: fields.unpaidDays ?? null,
+    descriptionAr: fields.descriptionAr ?? null,
+    leaveRequestId: fields.leaveRequestId ?? null,
     ruleSetId: fields.ruleSetId ?? null,
     ruleSetVersion: fields.ruleSetVersion ?? null,
   }

@@ -6,6 +6,8 @@ import {
   type AddPayCycleParticipantInput,
   type ClosePayCycleByDecisionInput,
   type CreatePayCycleInput,
+  type PayCycleAdvanceWindowsQuery,
+  type PayCycleAdvanceWindowsResponse,
   type PayCycleHalvesResponse,
   type PayCycleParticipationRow,
   type PayCycleParticipantsResponse,
@@ -284,16 +286,25 @@ async function assertWorkPackages(tx: Tx, ids: readonly string[]): Promise<void>
   }
 }
 
-/** `advance_batch_id` names an existing `advance_request_window` (0507). */
-async function assertAdvanceBatch(tx: Tx, id: string): Promise<void> {
+/** Optional P-9 metadata must name a same-entity P-6 window overlapping the cycle dates. */
+async function assertAdvanceBatch(
+  tx: Tx,
+  id: string,
+  legalEntityId: string,
+  periodStart: string,
+  periodEnd: string | null,
+): Promise<void> {
   const { rows } = await tx.query<{ id: string }>(
-    `SELECT id FROM advance_request_window WHERE id = $1`,
-    [id],
+    `SELECT id FROM advance_request_window
+      WHERE id = $1 AND legal_entity_id = $2
+        AND (opens_at AT TIME ZONE 'Asia/Amman')::date <= COALESCE($4::date, $3::date)
+        AND (closes_at AT TIME ZONE 'Asia/Amman')::date >= $3::date`,
+    [id, legalEntityId, periodStart, periodEnd],
   )
   if (!rows[0]) {
     throw validationError(
-      `دفعة السلف المحددة (مرجع الدفعة ${id}) غير موجودة`,
-      `advance_batch_id ${id} names no advance_request_window`,
+      'نافذة طلب السلف المحددة غير متاحة لهذه الدورة',
+      `advance_batch_id ${id} is missing, belongs to another legal entity, or does not overlap the cycle dates`,
       { advance_batch_id: id },
     )
   }
@@ -350,7 +361,13 @@ export function createPayCycleService(): PayCycleService {
         }
         if (input.pay_model_rule_id) await assertCyclePayModelRule(tx, input.pay_model_rule_id)
         await assertWorkPackages(tx, input.work_package_ids)
-        if (input.advance_batch_id) await assertAdvanceBatch(tx, input.advance_batch_id)
+        if (input.advance_batch_id) await assertAdvanceBatch(
+          tx,
+          input.advance_batch_id,
+          (ctx as CycleWriteContext).legalEntityId ?? DEFAULT_LEGAL_ENTITY_ID,
+          input.period_start,
+          input.period_end,
+        )
         await ensureActor(tx, ctx)
 
         const id = ulid()
@@ -423,13 +440,18 @@ export function createPayCycleService(): PayCycleService {
         }
         if (input.pay_model_rule_id) await assertCyclePayModelRule(tx, input.pay_model_rule_id)
         if (input.work_package_ids) await assertWorkPackages(tx, input.work_package_ids)
-        if (input.advance_batch_id) await assertAdvanceBatch(tx, input.advance_batch_id)
-
         const workPackageIds = input.work_package_ids ?? before.work_package_ids
         const payModelRuleId =
           input.pay_model_rule_id === undefined ? before.pay_model_rule_id : input.pay_model_rule_id
         const advanceBatchId =
           input.advance_batch_id === undefined ? before.advance_batch_id : input.advance_batch_id
+        if (advanceBatchId) await assertAdvanceBatch(
+          tx,
+          advanceBatchId,
+          before.legal_entity_id,
+          periodStart,
+          periodEnd,
+        )
         const declared =
           input.declared_standard_day_hours === undefined
             ? before.declared_standard_day_hours
@@ -744,6 +766,35 @@ export function createPayCycleService(): PayCycleService {
         })
         return result
       })
+    },
+
+    async advanceWindows(
+      ctx: ScopeContext,
+      query: PayCycleAdvanceWindowsQuery,
+    ): Promise<PayCycleAdvanceWindowsResponse> {
+      const end = query.period_end ?? query.period_start
+      const { rows } = await inTransaction((tx) => tx.query<{
+        id: string
+        scope_ref: string
+        opens_at: Date | string
+        closes_at: Date | string
+      }>(
+        `SELECT id, scope_ref, opens_at, closes_at
+           FROM advance_request_window
+          WHERE legal_entity_id = $1
+            AND (opens_at AT TIME ZONE 'Asia/Amman')::date <= $3::date
+            AND (closes_at AT TIME ZONE 'Asia/Amman')::date >= $2::date
+          ORDER BY opens_at DESC, id ASC`,
+        [ctx.principal.legalEntityId, query.period_start, end],
+      ))
+      return {
+        rows: rows.map((row) => ({
+          id: row.id,
+          scope_ref: row.scope_ref,
+          opens_at: instant(row.opens_at)!,
+          closes_at: instant(row.closes_at)!,
+        })),
+      }
     },
 
     async halves(ctx: ScopeContext, id: string): Promise<PayCycleHalvesResponse> {

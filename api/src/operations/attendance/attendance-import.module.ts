@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common'
-import { badgeMappedHooks } from '../../kernel/identity/index.js'
+import { badgeMappedHooks, deviceWorkCodeCorrectionHooks } from '../../kernel/identity/index.js'
 import { reprocessBadge } from './ingestion/import.service.js'
+import { reprocessDeviceWorkCodeCorrection } from './ingestion/device-work-code-correction.js'
 import { ImportsController } from './ingestion/imports.controller.js'
 import { ImportPreviewsController } from './ingestion/import-previews.controller.js'
 import { ImportTemplatesController } from './ingestion/import-templates.controller.js'
@@ -40,5 +41,9 @@ import { TimesheetImportsController } from './timesheet/timesheet-import.control
 export class AttendanceImportModule {
   constructor() {
     badgeMappedHooks.register('attendance_badge_reprocess', (event) => reprocessBadge(event.identifier, event.actor))
+    deviceWorkCodeCorrectionHooks.register(
+      'attendance_device_work_code_reprocess',
+      reprocessDeviceWorkCodeCorrection,
+    )
   }
 }

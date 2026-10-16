@@ -81,6 +81,13 @@ export function projectedAccrualDays(
 ): DecimalValue | null {
   if (type.direct_grant || type.accrual_rule === 'none') return null
   if (type.accrual_rule === 'annual_grant') return days(type.annual_entitlement_days)
+  if (type.accrual_rule === 'annual_grant_prorated_first_year') {
+    const firstLeaveYearBoundary = `${Number(anchor.slice(0, 4)) + 1}-01-01`
+    if (asOf >= firstLeaveYearBoundary) return days(type.annual_entitlement_days)
+    return days(type.annual_entitlement_days)
+      .mul(wholeMonthsBetween(anchor, firstLeaveYearBoundary))
+      .div(12)
+  }
   return days(type.annual_entitlement_days).mul(wholeMonthsBetween(anchor, asOf)).div(12)
 }
 
@@ -150,6 +157,7 @@ export type LeaveBalanceDbRow = {
   opening_days: string
   accrued: string
   taken: string
+  unpaid_days: string
   adjusted: string
   available: string
   contract_year_anchor: unknown
@@ -168,6 +176,7 @@ export function mapLeaveBalanceRow(row: LeaveBalanceDbRow): LeaveBalanceRow {
     opening_days: row.opening_days,
     accrued: row.accrued,
     taken: row.taken,
+    unpaid_days: row.unpaid_days,
     adjusted: row.adjusted,
     available: row.available,
     contract_year_anchor: isoDate(row.contract_year_anchor) ?? '',
@@ -186,6 +195,8 @@ export type LeaveRequestDbRow = {
   from_date: string
   to_date: string
   days: string
+  entitlement_days_taken: string
+  unpaid_days: string
   status: LeaveRequestRow['status']
   document_key: string | null
   approved_by: string | null
@@ -214,6 +225,8 @@ export function mapLeaveRequestRow(row: LeaveRequestDbRow): LeaveRequestRow {
     from_date: isoDate(row.from_date) ?? '',
     to_date: isoDate(row.to_date) ?? '',
     days: row.days,
+    entitlement_days_taken: row.entitlement_days_taken,
+    unpaid_days: row.unpaid_days,
     status: row.status,
     document_key: row.document_key,
     approved_by: row.approved_by,
@@ -332,6 +345,7 @@ export async function insertBalanceMovement(
     anchor: string
     accrued: string
     taken: string
+    unpaidDays?: string
     adjusted: string
     source: 'request' | 'adjustment' | 'accrual'
     reasonCodeId: string | null
@@ -340,9 +354,9 @@ export async function insertBalanceMovement(
   await tx.query(
     `INSERT INTO leave_balance
        (id, legal_entity_id, person_id, leave_type_id, as_of, opening_days, accrued, taken,
-        adjusted, available, contract_year_anchor, source, reason_code_id)
+        adjusted, available, contract_year_anchor, source, reason_code_id, unpaid_days)
      VALUES ($1, $2, $3, $4, $5::date, 0, $6::numeric, $7::numeric, $8::numeric,
-             (0 + $6::numeric - $7::numeric + $8::numeric), $9::date, $10, $11)`,
+             (0 + $6::numeric - $7::numeric + $8::numeric), $9::date, $10, $11, $12::numeric)`,
     [
       row.id,
       row.legalEntityId,
@@ -355,6 +369,7 @@ export async function insertBalanceMovement(
       row.anchor,
       row.source,
       row.reasonCodeId,
+      row.unpaidDays ?? '0',
     ],
   )
 }

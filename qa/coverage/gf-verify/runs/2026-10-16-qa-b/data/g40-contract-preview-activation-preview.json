@@ -1,0 +1,15 @@
+{
+  "draft": {
+    "id": "01M51R3Y5DB9CZ4HBVJDKKM464",
+    "name": "Tajwal — system rule set v1",
+    "status": "draft",
+    "forkedFromId": "01M4V05DGECDXDJS5HPRJ2S4YS"
+  },
+  "activationPreview": {
+    "ruleSet": "Tajwal — system rule set v1",
+    "effectiveFrom": "2026-05-01",
+    "allowed": true,
+    "confirmDisabled": false,
+    "message": "سيُعاد احتساب:\nأيار ٢٠٢٦"
+  }
+}

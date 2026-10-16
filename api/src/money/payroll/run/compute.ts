@@ -1296,9 +1296,9 @@ async function evaluateAndPersist(
       `INSERT INTO payslip_line
          (id, legal_entity_id, payslip_id, line_type, hour_class, quantity_seconds, quantity,
           unit_rate, exact_amount, amount, rule_id, rule_set_id, rule_set_version, trace_id, sequence, payable,
-          leave_type_id)
+          leave_type_id, unpaid_days, description_ar, leave_request_id)
        VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8::numeric, $9::numeric, $10::numeric,
-               $11, $12, $13, $14, $15, true, $16)`,
+               $11, $12, $13, $14, $15, true, $16, $17::numeric, $18, $19)`,
       [
         lineId,
         legalEntityId,
@@ -1319,6 +1319,9 @@ async function evaluateAndPersist(
         lineTraceId,
         line.sequence,
         line.leaveTypeId ?? null,
+        line.unpaidDays ?? '0',
+        line.descriptionAr ?? null,
+        line.leaveRequestId ?? null,
       ],
     )
   }
@@ -1514,8 +1517,8 @@ async function runPersonLevelPass(
       slips: personSlips.map((slip) => ({
         payslipId: slip.payslipId,
         employmentContractId: slip.contractId,
-        accountingPeriodId: null,
-        payCycleId: null,
+        accountingPeriodId: scope.accountingPeriodId,
+        payCycleId: scope.payCycleId,
         netSoFar: slip.net,
         isPersonPrimary: primary !== null && slip.payslipId === primary.payslipId,
       })),
@@ -1586,7 +1589,7 @@ async function runPersonLevelPass(
         if (slip.payslipId === primary.payslipId) slip.netSoFar = totals.net
       }
     }
-    const advanceContext = { ...ctx, legalEntityId }
+    const advanceContext = { ...ctx, legalEntityId, payrollRunId: runId }
     const advanceLines = await createAdvanceService().repaymentLines(passInput, advanceContext)
     if (advanceLines.length > 0) {
       await appendLines(
@@ -1703,9 +1706,9 @@ async function appendLines(
       `INSERT INTO payslip_line
          (id, legal_entity_id, payslip_id, line_type, hour_class, quantity_seconds, quantity,
           unit_rate, exact_amount, amount, rule_id, rule_set_id, rule_set_version, trace_id, sequence, payable,
-          leave_type_id)
+          leave_type_id, unpaid_days, description_ar, leave_request_id)
        VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8::numeric, $9::numeric, $10::numeric,
-               $11, $12, $13, $14, $15, true, $16)`,
+               $11, $12, $13, $14, $15, true, $16, $17::numeric, $18, $19)`,
       [
         lineId,
         legalEntityId,
@@ -1723,6 +1726,9 @@ async function appendLines(
         traceId,
         sequence,
         built.leaveTypeId ?? null,
+        built.unpaidDays ?? '0',
+        built.descriptionAr ?? null,
+        built.leaveRequestId ?? null,
       ],
     )
     if (LEDGER_LINE_TYPES.has(built.lineType)) {
@@ -2022,7 +2028,7 @@ export async function runComputeInline(
     // (runbook 1), so the old row is never recomputed in place.
     if (row.status === 'completed' || row.status === 'halted' || row.status === 'frozen') return
     const legalEntityId = row.legal_entity_id
-    await releaseProvisionalAdvancePostings(tx, runId, legalEntityId)
+    await releaseProvisionalAdvancePostings(tx, runId, legalEntityId, ctx.actorId, ctx.realm)
     await ensureActor(tx, ctx.actorId, ctx.realm)
     await tx.query(`UPDATE payroll_run SET status = 'running' WHERE id = $1`, [runId])
 

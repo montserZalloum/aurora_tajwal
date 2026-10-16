@@ -33,6 +33,59 @@ async function readerContext(asOf: string): Promise<ScopeContext> {
 }
 
 describe('gate p5 · leave-entitlement-availability: request caps match projected balances', () => {
+  it('a fractional projection (14 × 5 ÷ 12 = 5.8333…) caps at the shown 5.83 and then refuses with 409, never a 0.0033-day request', async () => {
+    const leaveTypes = await seedLeaveTypesFixture()
+    const annual = leaveTypes.ANNUAL
+    if (annual === undefined) throw new Error('seedLeaveTypesFixture returned no ANNUAL id')
+    const asOf = today()
+    // Five whole months of service before the test date, whatever today is.
+    const start = new Date(`${asOf}T00:00:00Z`)
+    start.setUTCMonth(start.getUTCMonth() - 5)
+    start.setUTCDate(start.getUTCDate() - 1)
+    const contractFrom = start.toISOString().slice(0, 10)
+    const month = await seedPayrollMonthFixture({
+      period: asOf.slice(0, 7),
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      hoursPerDay: 8,
+      contractFrom,
+      classify: false,
+    })
+    const balances = createLeaveBalanceService()
+    const requests = createLeaveRequestService()
+    const query: LeaveBalancesQuery = { person: month.person.id, as_of: asOf, page: 1, limit: 50 }
+    const initial = await balances.list(await readerContext(asOf), query)
+    expect(initial.rows.find((row) => row.leave_type_id === annual)?.available).toBe('5.83')
+
+    const first = await seedLeaveRequestFixture({
+      personId: month.person.id,
+      contractId: month.contract.id,
+      leaveTypeId: annual,
+      from: `${asOf.slice(0, 7)}-01`,
+      to: `${asOf.slice(0, 7)}-06`,
+      days: '6.00',
+      status: 'requested',
+    })
+    const capped = await requests.decide(first.id, DECIDE, CTX)
+    expect(capped.capped_at_balance).toBe(true)
+    expect(capped.request.days).toBe('5.83')
+
+    const next = await seedLeaveRequestFixture({
+      personId: month.person.id,
+      contractId: month.contract.id,
+      leaveTypeId: annual,
+      from: `${asOf.slice(0, 7)}-07`,
+      to: `${asOf.slice(0, 7)}-09`,
+      days: '3.00',
+      status: 'requested',
+    })
+    await expect(requests.decide(next.id, DECIDE, CTX), 'the 0.0033-day residual is not a balance').rejects.toMatchObject({
+      status: 409,
+      code: 'LeaveBalanceExhausted',
+    })
+  })
+
   it('caps the first annual request from the no-opening projection, then exhausts it', async () => {
     const leaveTypes = await seedLeaveTypesFixture()
     const annual = leaveTypes.ANNUAL

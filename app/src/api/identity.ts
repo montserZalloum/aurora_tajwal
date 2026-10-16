@@ -12,6 +12,7 @@ import type {
   ContractAllowanceReadRow,
   ContractAllowanceScopeType,
   CreateContractInput,
+  CorrectContractDeviceWorkCodeInput,
   CreateIdentifierInput,
   DocumentKind,
   DisbursementProfile,
@@ -122,6 +123,29 @@ export type ContractWarning = {
 }
 
 export type ContractWriteResult = { contract: EmploymentContractRow; warnings: ContractWarning[] }
+
+export type DeviceWorkCodeHistoryRow = {
+  audit_id: string
+  previous_code: string | null
+  new_code: string | null
+  actor_id: string | null
+  actor_display_name: string | null
+  corrected_at: string
+  reason: string
+}
+
+export type DeviceWorkCodeCorrectionResult = {
+  kind: 'device_work_code_correction'
+  before: EmploymentContractRow
+  corrected: EmploymentContractRow
+  reprocessing: {
+    candidates: number
+    attributed: number
+    attributed_by_step: Partial<Record<'work_code' | 'roster_window' | 'sole_active_contract', number>>
+    protected: number
+    pending: number
+  }
+}
 
 /** `POST /contracts/{id}/amend`: ordinary A8 successor or N-6 first-day correction. */
 export type ContractAmendResult =
@@ -289,6 +313,8 @@ const KEYS = {
   identifiers: (id: string | undefined) => ['persons', id, 'identifiers'] as const,
   contracts: (id: string | undefined, asOf: string | undefined, page: PageParams) =>
     ['persons', id, 'contracts', asOf ?? 'today', page.page, page.limit] as const,
+  deviceWorkCodeHistory: (contractId: string | undefined) =>
+    ['contracts', contractId, 'device-work-code-history'] as const,
   contractWorkPackageOptions: (siteId: string | undefined, effectiveFrom: string | undefined) =>
     ['employment-contracts', 'work-package-options', siteId ?? '', effectiveFrom ?? ''] as const,
   contractAllowances: (contractId: string | undefined) =>
@@ -781,6 +807,48 @@ export function useAmendContract(
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: ['persons', personId, 'contracts'] })
       },
+    },
+    client,
+  )
+}
+
+export function useCorrectContractDeviceWorkCode(
+  personId: string | undefined,
+): UseMutationResult<
+  DeviceWorkCodeCorrectionResult,
+  ApiError,
+  CorrectContractDeviceWorkCodeInput & { contractId: string }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ contractId, ...body }) =>
+        api.post<DeviceWorkCodeCorrectionResult>(
+          `/contracts/${contractId}/device-work-code/correct`,
+          body,
+        ),
+      onSuccess: (_result, vars) => {
+        void client.invalidateQueries({ queryKey: ['persons', personId, 'contracts'] })
+        void client.invalidateQueries({ queryKey: KEYS.deviceWorkCodeHistory(vars.contractId) })
+      },
+    },
+    client,
+  )
+}
+
+export function useContractDeviceWorkCodeHistory(
+  contractId: string | undefined,
+  enabled: boolean,
+): UseQueryResult<{ rows: DeviceWorkCodeHistoryRow[] }, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery<{ rows: DeviceWorkCodeHistoryRow[] }, ApiError>(
+    {
+      queryKey: KEYS.deviceWorkCodeHistory(contractId),
+      queryFn: () =>
+        api.get<{ rows: DeviceWorkCodeHistoryRow[] }>(
+          `/contracts/${contractId}/device-work-code-history`,
+        ),
+      enabled: hasProvider && enabled && !!contractId,
     },
     client,
   )

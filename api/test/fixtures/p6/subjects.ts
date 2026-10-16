@@ -4,7 +4,7 @@ import { seedRosterCoverFixture } from '../p2/index.js'
 import { seedAttendanceRecordFixture } from '../p3/index.js'
 import { seedClientRepActor, seedEmployeeActor, seedStationActor } from './actors.js'
 import type { ClientRepActorFixture, EmployeeActorFixture, StationActorFixture } from './actors.js'
-import { seedChainFixture, type ChainFixture } from './chains.js'
+import { seedChainFixture, type ChainFixture, type SeedChainStationOption } from './chains.js'
 
 /**
  * Legacy worker-day fixture for phase-2/3 payroll/billing regression cases.
@@ -67,6 +67,8 @@ export type SeedChainWorldOptions = {
   /** Pinned onto every seeded record (ORCHESTRATION §2.5 A — the fixture states the SUBJECT's numbers; the SUT must not be able to silently zero them). Default 8 h. */
   payableSeconds?: number
   deviceSeconds?: number
+  /** Overrides the legacy supervisor-first default chain; a spec that signs through the routing engine needs a preparer first (PD-720). */
+  stations?: SeedChainStationOption[]
 }
 
 /**
@@ -118,6 +120,7 @@ export async function seedChainWorld(app: TestApp, options: SeedChainWorldOption
     scopeKind: 'department',
     scopeRef: org.openDepartmentId,
     clientApprovalEnabled: options.clientApprovalEnabled,
+    ...(options.stations ? { stations: options.stations } : {}),
   })
 
   const supervisor = await seedStationActor(app, {

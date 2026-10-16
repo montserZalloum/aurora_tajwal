@@ -106,7 +106,8 @@ export const TESTIDS = {
   },
   a7: {
     create: 'a7-create', createDialog: 'dialog-a7-create', detailType: 'a7-detail-type', kind: 'a7-kind', createKind: 'a7-create-kind', name: 'a7-name',
-    annualEntitlement: 'a7-annual-entitlement', accrualRule: 'a7-accrual-rule', createWindowKind: 'a7-create-window-kind',
+    annualEntitlement: 'a7-annual-entitlement', accrualRule: 'a7-accrual-rule', accrualRuleHint: 'a7-accrual-rule-hint',
+    createAccrualRule: 'a7-create-accrual-rule', createAccrualRuleHint: 'a7-create-accrual-rule-hint', createWindowKind: 'a7-create-window-kind',
     balanceCap: 'a7-balance-cap', carriesOver: 'a7-carries-over', expiresWithContractYear: 'a7-expires-with-contract-year',
     requiresDocument: 'a7-requires-document', countsTowardRest: 'a7-counts-toward-rest', directGrant: 'a7-direct-grant',
     saveType: 'a7-save-type', saveTiers: 'a7-save-tiers', addTier: 'a7-add-tier', tierFrom: 'a7-tier-from',
@@ -253,6 +254,8 @@ export const TESTIDS = {
     asOf: 'e3-as-of', pager: 'e3-pager', primary: 'e3-primary', amend: 'e3-amend', close: 'e3-close',
     site: 'e3-site', department: 'e3-department', jobTitle: 'e3-job-title', grade: 'e3-grade', amendGrade: 'e3-amend-grade', contractGrade: 'e3-contract-grade', attendanceType: 'e3-attendance-type',
     workPackage: 'e3-work-package', workPackageHint: 'e3-work-package-hint', workPackageError: 'e3-work-package-error', deviceWorkCode: 'e3-device-work-code', contractDeviceWorkCode: 'e3-contract-device-work-code', amendWorkPackage: 'e3-amend-work-package',
+    correctDeviceWorkCode: 'e3-correct-device-work-code', correctDeviceWorkCodeDialog: 'dialog-correct-device-work-code', correctDeviceWorkCodeValue: 'e3-correct-device-work-code-value', correctDeviceWorkCodeReason: 'e3-correct-device-work-code-reason', submitDeviceWorkCodeCorrection: 'e3-submit-device-work-code-correction',
+    deviceWorkCodeHistory: 'e3-device-work-code-history', deviceWorkCodeHistoryDialog: 'dialog-device-work-code-history',
     amendWorkPackageHint: 'e3-amend-work-package-hint', amendWorkPackageError: 'e3-amend-work-package-error', contractWorkPackage: 'e3-contract-work-package',
     payRate: 'e3-pay-rate', payRateKind: 'e3-pay-rate-kind', overtimeEligible: 'e3-overtime-eligible',
     effectiveFrom: 'e3-effective-from', effectiveTo: 'e3-effective-to', isPrimary: 'e3-is-primary',
@@ -301,7 +304,14 @@ export const TESTIDS = {
     documentRow: 'e7-row', documentUpload: (kind: string) => `e7-document-${kind}`, confirmReject: 'e7-confirm-reject', rejectReason: 'e7-reject-reason', rejection: 'e7-rejection',
     reviewPanel: 'e7-review', resume: 'e7-resume', previousStep: 'e7-previous-step',
   },
-  e8: { deviceWorkCode: 'e8-device-work-code' },
+  e8: {
+    site: 'e8-site', department: 'e8-department', workPackage: 'e8-work-package',
+    attendanceType: 'e8-attendance-type', sheetDate: 'e8-sheet-date',
+    table: 'e8-table', row: 'e8-row', addRow: 'e8-add-row',
+    name: 'e8-name', nationalId: 'e8-national-id', idOrPassport: 'e8-id-or-passport',
+    jobTitle: 'e8-job-title', deviceWorkCode: 'e8-device-work-code', dailyRate: 'e8-daily-rate', startDate: 'e8-start-date',
+    preview: 'e8-preview', previewDialog: 'e8-preview-dialog', commit: 'e8-commit', startAgain: 'e8-start-again',
+  },
   r1: {
     addShiftType: 'r1-add-shift-type', row: 'r1-row', name: 'r1-name', save: 'r1-save',
     edit: 'r1-edit', archive: 'r1-archive', siteFilter: 'r1-site-filter', includeRetired: 'r1-include-retired',
@@ -611,7 +621,7 @@ export const TESTIDS = {
     negativeNetApplyReason: 'p4-negative-net-apply-reason',
     negativeNetDecisionButton: 'p4-negative-net-decision-button', negativeNetDecisionDialog: 'dialog-p4-negative-net-decision',
     negativeNetOverrideRow: 'p4-negative-net-override-row',
-    negativeNetDecisionStale: 'p4-negative-net-decision-stale',
+    negativeNetDecisionStale: 'p4-negative-net-decision-stale', unpaidDays: 'p4-unpaid-days',
   },
   p5: {
     balanceRow: 'p5-balance-row',
@@ -647,6 +657,7 @@ export const TESTIDS = {
     boundFrom: 'p8-bound-from', boundCeiling: 'p8-bound-ceiling', boundFloor: 'p8-bound-floor', boundEmployeeRate: 'p8-bound-employee-rate',
     boundEmployerRate: 'p8-bound-employer-rate', saveBounds: 'p8-save-bounds',
   },
+  p9: { advanceBatch: 'p9-advance-batch' },
   p10: {
     scope: 'p10-scope', channelTabs: 'p10-channel-tabs', export: 'p10-export', row: 'p10-row',
     exportFormat: 'p10-export-format', release: 'p10-release', hold: 'p10-hold', holdReason: 'p10-hold-reason',
@@ -678,9 +689,10 @@ export const TESTIDS = {
     person: 'p12-person', month: 'p12-month', cycle: 'p12-cycle', assemble: 'p12-assemble',
     settle: 'p12-settle', slipRow: 'p12-slip-row', error: 'p12-error', runReadiness: 'p12-run-readiness',
   },
+  p5: { unpaidDays: 'p5-unpaid-days' },
   s1: {
     tabs: 's1-tabs', requestLeave: 's1-request-leave', leaveType: 's1-leave-type', leaveStart: 's1-leave-start',
-    leaveEnd: 's1-leave-end', leaveReason: 's1-leave-reason', submitLeave: 's1-submit-leave', row: 's1-row',
+    leaveEnd: 's1-leave-end', leaveReason: 's1-leave-reason', submitLeave: 's1-submit-leave', leaveUnpaidDays: 's1-leave-unpaid-days', row: 's1-row',
     previousMonth: 's1-previous-month', nextMonth: 's1-next-month', requestAdvance: 's1-request-advance', pager: 's1-pager',
     advanceDialog: 'dialog-s1-advance-request', advanceAmount: 's1-advance-amount', submitAdvance: 's1-submit-advance', error: 's1-error',
     identityTab: 's1-identity-tab', attendanceTab: 's1-attendance-tab', slipTab: 's1-slip-tab', advanceTab: 's1-advance-tab', leaveTab: 's1-leave-tab',
