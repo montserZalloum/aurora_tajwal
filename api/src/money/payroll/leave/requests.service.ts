@@ -592,8 +592,10 @@ export function createLeaveRequestService(): LeaveRequestService {
           decidedOn,
         )
         const requested = new Dec(request.days)
-        const sickAbsence = type.kind === 'sick'
-        const capped = !sickAbsence && !type.direct_grant && hasBalance && requested.greaterThan(available)
+        // With no balance concept (accrual `none`, no ledger) there is no entitlement to
+        // exceed: the tiers alone price the sick days, as before G-84.
+        const sickAbsence = type.kind === 'sick' && hasBalance
+        const capped = type.kind !== 'sick' && !type.direct_grant && hasBalance && requested.greaterThan(available)
         const credited = capped ? available : requested
         const entitlementTaken = sickAbsence
           ? (available.isNegative() ? new Dec(0) : (available.greaterThan(requested) ? requested : available))

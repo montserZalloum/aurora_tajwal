@@ -70,6 +70,36 @@ function money4(value: string): string {
 }
 
 describe('gate p5 · sick excess: keep the absence, consume only the paid entitlement', () => {
+  it('a sick type with no entitlement concept (accrual none, no ledger) leaves pay to the tiers — nothing is forced to 0%', async () => {
+    const types = await seedLeaveTypesFixture()
+    const sick = types.SICK
+    if (!sick) throw new Error('seedLeaveTypesFixture returned no SICK id')
+    await ownerPool().query(`UPDATE leave_type SET accrual_rule = 'none' WHERE id = $1`, [sick])
+    const month = await seedPayrollMonthFixture({
+      period: '2026-05',
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      hoursPerDay: 8,
+      classify: false,
+    })
+    const request = await seedLeaveRequestFixture({
+      personId: month.person.id,
+      contractId: month.contract.id,
+      leaveTypeId: sick,
+      from: '2026-05-01',
+      to: '2026-05-10',
+      days: '10.00',
+      status: 'requested',
+    })
+    const approval = await createLeaveRequestService().decide(request.id, NO_CONDITION, CTX)
+    expect(approval.request.days).toBe('10.00')
+    expect((approval.request as unknown as Record<string, unknown>).unpaid_days, 'no balance to exceed').toBe('0.00')
+    const entries = approval.tier_applied.map(applied)
+    expect(entries.some((entry) => entry['unpaid_sick_day'] === true)).toBe(false)
+    expect(entries.every((entry) => entry['pct'] === '100.00'), 'days 1–10 sit in the full-pay tier').toBe(true)
+  })
+
   it('keeps a 20-day no-opening request, records days 15–20 at 0%, and projects the same 14-day balance', async () => {
     const types = await seedLeaveTypesFixture()
     const sick = types.SICK
