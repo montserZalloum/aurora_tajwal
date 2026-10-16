@@ -1,0 +1,55 @@
+{
+  "database": "tajwal_qa_gfvb_shutdown",
+  "gap": "G-87",
+  "actor": "QA-GFVB-SHUTDOWN-DEPARTMENT-HEAD",
+  "requester": "QA-GFVB-SHUTDOWN-SUPERVISOR",
+  "authorizerRole": "department_head / department-scoped",
+  "selectedAlias": "S009",
+  "selectedDisplay": "موظف اختبار S009",
+  "historicalContract": {
+    "id": "01M4ZTNEC5YK6TFJR0TWEWEZWF",
+    "effectiveFrom": "2026-04-26",
+    "effectiveTo": "2026-05-18",
+    "siteName": "العطارات — شت داون 2026",
+    "departmentName": "Shutdown"
+  },
+  "authorizationWindow": {
+    "from": "2026-04-27",
+    "to": "2026-04-27",
+    "hoursCeiling": "4.00",
+    "expectedOvertimeHours": "4.00"
+  },
+  "pickerWindowWasSetBeforePersonSelection": true,
+  "authorization": {
+    "status": 201,
+    "id": "01M51T1C3T0K69D5CZM2NFNKP0",
+    "scopeKind": "person_day",
+    "fromDate": "2026-04-27",
+    "toDate": "2026-04-27",
+    "hoursCeiling": "4.00",
+    "requestedBy": "172a6cdad9a71e4c44eb5d1494",
+    "authorisedBy": "c0f2e2a2c6032fb41b4b0810cb"
+  },
+  "readback": {
+    "database": "tajwal_qa_gfvb_shutdown",
+    "id": "01M51T1C3T0K69D5CZM2NFNKP0",
+    "scopeKind": "person_day",
+    "scopeRef": "01M4ZTN95FKGCR2QSEYRSJD9AS",
+    "departmentId": "01M4ZNEYGQS6WY0ZJW5T7KT0K3",
+    "fromDate": "2026-04-27",
+    "toDate": "2026-04-27",
+    "hoursCeiling": "4.00",
+    "status": "authorised",
+    "reasonId": "01M4ZPS2QNXD3MY76CQMRMFH2E",
+    "hasDocument": true,
+    "requester": "QA-GFVB-SHUTDOWN-SUPERVISOR",
+    "authorizer": "QA-GFVB-SHUTDOWN-DEPARTMENT-HEAD",
+    "historicalContract": {
+      "id": "01M4ZTNEC5YK6TFJR0TWEWEZWF",
+      "effectiveFrom": "2026-04-26",
+      "effectiveTo": "2026-05-18",
+      "liveToday": false
+    }
+  },
+  "valid": true
+}

@@ -1,0 +1,7 @@
+Explicit read-only check only; each database used BEGIN READ ONLY / ROLLBACK.
+
+Query: sql/local-schema-migration-versions-readonly.sql
+
+database      latest migration   migration rows
+tajwal_dev    1282               203
+tajwal_fresh  1191               185

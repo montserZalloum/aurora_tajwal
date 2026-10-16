@@ -1,0 +1,1 @@
+[{"periodId" : "01M4NRBD3RQJWGYS5RPAJW425C", "departmentName" : "Expact Housekeeping", "status" : "open"}, {"periodId" : "01M4NRBF9B6PMRXBM7WJ2YHSYD", "departmentName" : "Housekeeping", "status" : "open"}, {"periodId" : "01M4NRBGMNE1B37NZ7E7RHMPQF", "departmentName" : "SV", "status" : "open"}]

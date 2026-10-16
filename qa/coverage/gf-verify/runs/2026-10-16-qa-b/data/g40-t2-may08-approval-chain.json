@@ -1,0 +1,160 @@
+{
+  "database": "tajwal_qa_gfvb_rules",
+  "scope": {
+    "client": "شركة سمنترا (Cementra)",
+    "site": "سمنترا — الراجحي",
+    "department": "الراجحي",
+    "departmentId": "01M4TX2NJE15M57C4RX7N0Z44Q"
+  },
+  "actorChain": [
+    "QA-GFVB-RULES-SUPERVISOR",
+    "QA-GFVB-RULES-DEPARTMENT-HEAD",
+    "QA-GFVB-RULES-HR",
+    "QA-GFVB-RULES-CLIENT"
+  ],
+  "prepared": {
+    "date": "2026-05-08",
+    "status": "open",
+    "rowCount": 1,
+    "signEnabled": true
+  },
+  "submitted": {
+    "id": "01M51RVJPS6MCM6MCNBCR6S2HJ",
+    "legal_entity_id": "00000000000000000000000000",
+    "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+    "department_id": "01M4TX2NJE15M57C4RX7N0Z44Q",
+    "sheet_date": "2026-05-08",
+    "template_id": null,
+    "status": "supervisor_signed",
+    "supervisor_signed_by": "448284bbf1f8548bca5a137e9c",
+    "supervisor_signed_at": "2026-10-16T07:12:11.062Z",
+    "client_signed_by": null,
+    "client_signed_at": null,
+    "document_key": null,
+    "note": null,
+    "created_at": "2026-10-16T07:12:08.409Z",
+    "updated_at": "2026-10-16T07:12:11.061Z"
+  },
+  "departmentHeadApproval": {
+    "subject": {
+      "kind": "daily_sheet",
+      "ref": "01M51RVJPS6MCM6MCNBCR6S2HJ",
+      "status": "at_station",
+      "current_station_id": "01M4TX3CPN8HMDZAMZ9GQ8DF9C"
+    },
+    "moved_to_station": {
+      "id": "01M4TX3CPN8HMDZAMZ9GQ8DF9C",
+      "legal_entity_id": "00000000000000000000000000",
+      "chain_id": "01M4TX3CPK3MXY7XMZAT622H5N",
+      "sequence": 3,
+      "role_id": "233c6eb6a6c4ed4e60c980ba30",
+      "is_external": false,
+      "allows_dual": false,
+      "rotating": false,
+      "turnaround_sla_hours": 24,
+      "escalates_to_role_id": null,
+      "station_kind": "hr",
+      "holds_subject": true,
+      "required": true,
+      "gates": [
+        "payroll",
+        "invoice"
+      ]
+    },
+    "dual_progress": null
+  },
+  "hrApproval": {
+    "subject": {
+      "kind": "daily_sheet",
+      "ref": "01M51RVJPS6MCM6MCNBCR6S2HJ",
+      "status": "at_station",
+      "current_station_id": "01M4TX3CPPBTKT0WVT41HT0HPT"
+    },
+    "moved_to_station": {
+      "id": "01M4TX3CPPBTKT0WVT41HT0HPT",
+      "legal_entity_id": "00000000000000000000000000",
+      "chain_id": "01M4TX3CPK3MXY7XMZAT622H5N",
+      "sequence": 4,
+      "role_id": "80af3617fe8dc98f10a5348526",
+      "is_external": true,
+      "allows_dual": false,
+      "rotating": false,
+      "turnaround_sla_hours": 24,
+      "escalates_to_role_id": null,
+      "station_kind": "client_rep",
+      "holds_subject": true,
+      "required": true,
+      "gates": [
+        "payroll",
+        "invoice"
+      ]
+    },
+    "dual_progress": null
+  },
+  "clientApproval": {
+    "subject": {
+      "kind": "daily_sheet",
+      "ref": "01M51RVJPS6MCM6MCNBCR6S2HJ",
+      "status": "completed",
+      "current_station_id": null
+    },
+    "moved_to_station": null,
+    "dual_progress": null
+  },
+  "strip": {
+    "status": "مقفل",
+    "path": "مشرف الموقع\n←\nرئيس القسم\n←\nالموارد البشرية\n←\nممثل العميل\nمكتمل",
+    "completed": "اكتمل اعتماد الكشف\nاعتمد العميل كشف الدوام نهائياً. بيانات الحضور نهائية وغير قابلة للتعديل.",
+    "changes": ""
+  },
+  "readback": {
+    "database": "tajwal_qa_gfvb_rules",
+    "sheet": {
+      "id": "01M51RVJPS6MCM6MCNBCR6S2HJ",
+      "date": "2026-05-08",
+      "status": "supervisor_signed"
+    },
+    "instance": {
+      "id": "01M51RVNBVXCC07SXGM796EGKN",
+      "state": "completed",
+      "currentStationId": null
+    },
+    "steps": [
+      {
+        "ordinal": 1,
+        "station": "preparer",
+        "role": "site_supervisor",
+        "enteredBy": "QA-GFVB-RULES-SUPERVISOR",
+        "decisionBy": null,
+        "popped": false
+      },
+      {
+        "ordinal": 2,
+        "station": "supervisor",
+        "role": "department_head",
+        "enteredBy": "QA-GFVB-RULES-SUPERVISOR",
+        "decisionBy": null,
+        "popped": false
+      },
+      {
+        "ordinal": 3,
+        "station": "hr",
+        "role": "hr",
+        "enteredBy": "QA-GFVB-RULES-DEPARTMENT-HEAD",
+        "decisionBy": null,
+        "popped": false
+      },
+      {
+        "ordinal": 4,
+        "station": "client_rep",
+        "role": "external_client_rep",
+        "enteredBy": "QA-GFVB-RULES-HR",
+        "decisionBy": null,
+        "popped": false
+      }
+    ],
+    "records": 0,
+    "recordActions": [],
+    "billingClassificationRows": 0
+  }
+}

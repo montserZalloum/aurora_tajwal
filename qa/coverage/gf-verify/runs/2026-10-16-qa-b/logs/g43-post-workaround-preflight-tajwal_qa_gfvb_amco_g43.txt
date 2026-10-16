@@ -1,0 +1,25 @@
+SOURCE SNAPSHOT MIGRATION HEAD
+        database         | migration_head 
+-------------------------+----------------
+ tajwal_qa_gfvb_amco_g43 | 1192
+(1 row)
+
+LIVE HOUSEKEEPING JOB TITLES AND ASSIGNMENTS
+                                                                                                                                                 job_title_row                                                                                                                                                 | contract_assignments | live_grades 
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+----------------------+-------------
+ {"id": "01M4N7WQYPEDWT3K1Y30VAZAG4", "code": "AMCO-J-HK", "name_ar": "Housekeeping", "name_en": "Housekeeping", "created_at": "2026-10-11T10:24:47.574027+00:00", "created_by": "e51d1bddc5f511ad5b96fae0c3", "archived_at": null, "legal_entity_id": "00000000000000000000000000", "is_billing_title": true} |                   30 |           0
+(1 row)
+
+ALL 1230 NORMALIZED LOOKUP DUPLICATES
+ table_name | scope | normalized_name | rows | ids 
+------------+-------+-----------------+------+-----
+(0 rows)
+
+AMCO ACCOUNTING PERIODS
+                                                                                                                                                                                                                                      accounting_period                                                                                                                                                                                                                                       
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ {"id": "01M4NRBD3RQJWGYS5RPAJW425C", "status": "open", "closed_at": null, "created_at": "2026-10-11T15:12:25.206709+00:00", "year_month": "2026-07", "approved_at": null, "approved_by": null, "proposed_at": null, "proposed_by": null, "reopened_at": null, "reopened_by": null, "department_id": "01M4N7WM2V0DKW8N7N0VANWFVK", "reopened_count": 0, "legal_entity_id": "00000000000000000000000000", "snapshot_run_id": null, "target_day_of_month": null, "reopen_reason_code_id": null}
+ {"id": "01M4NRBF9B6PMRXBM7WJ2YHSYD", "status": "open", "closed_at": null, "created_at": "2026-10-11T15:12:27.434007+00:00", "year_month": "2026-07", "approved_at": null, "approved_by": null, "proposed_at": null, "proposed_by": null, "reopened_at": null, "reopened_by": null, "department_id": "01M4N7WMWB2D5H71KDXVF97SPV", "reopened_count": 0, "legal_entity_id": "00000000000000000000000000", "snapshot_run_id": null, "target_day_of_month": null, "reopen_reason_code_id": null}
+ {"id": "01M4NRBGMNE1B37NZ7E7RHMPQF", "status": "open", "closed_at": null, "created_at": "2026-10-11T15:12:28.819979+00:00", "year_month": "2026-07", "approved_at": null, "approved_by": null, "proposed_at": null, "proposed_by": null, "reopened_at": null, "reopened_by": null, "department_id": "01M4N7WNNZJZ1XKB679TJSJ9FS", "reopened_count": 0, "legal_entity_id": "00000000000000000000000000", "snapshot_run_id": null, "target_day_of_month": null, "reopen_reason_code_id": null}
+(3 rows)
+

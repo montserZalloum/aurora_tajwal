@@ -1,0 +1,38 @@
+{
+  "prefix": "tajwal_qa_gfvb_",
+  "databaseClones": [
+    { "database": "tajwal_qa_gfvb_rules", "source": "tajwal_qa_cem05_202605_snap_world", "status": "G-40/G-63 and T-1/T-2 approvals verified" },
+    { "database": "tajwal_qa_gfvb_amco", "source": "tajwal_qa_amco_202607_snap_world", "status": "earlier G-43 clone; migration stopped at 1230 before browser actions" },
+    { "database": "tajwal_qa_gfvb_amco_delta1", "source": "tajwal_qa_amco_202607_snap_world", "status": "fresh Delta 1 clone; environment workaround applied; migrated to 1290; source has no contract/attendance fixture" },
+    { "database": "tajwal_qa_gfvb_amco_g43", "source": "tajwal_qa_amco_202607_r2_snap_computed", "status": "G-43 first-day correction and B-1 billing delta verified; closed-month refusal blocked by missing tax brackets in P-2 prerequisite" },
+    { "database": "tajwal_qa_gfvb_cemo05", "source": "tajwal_qa_cemo05_202605_snap_world", "status": "G-62 creation/import and G-75 verified" },
+    { "database": "tajwal_qa_gfvb_sheets", "source": "tajwal_qa_cemo05_202605_snap_sheets_approved", "status": "isolated sheets clone" },
+    { "database": "tajwal_qa_gfvb_shutdown", "source": "tajwal_qa_shut0405_202605_snap_world", "status": "G-87 verified" },
+    { "database": "tajwal_qa_gfvb_g61", "source": "tajwal_qa_cemo_202607_snap_computed_wc", "status": "G-61 verified" },
+    { "database": "tajwal_qa_gfvb_g74", "source": "tajwal_qa_shut0405_202605_snap_computed", "status": "supporting G-74 setup clone" },
+    { "database": "tajwal_qa_gfvb_g74closed", "source": "tajwal_qa_phosphate_snap_closed", "status": "G-74 P-11 and G-73 T-7 verified" },
+    { "database": "tajwal_qa_gfvb_phos_closed", "source": "tajwal_qa_phosphate_snap_closed", "status": "G-43 closed-month refusal verified; source period remained closed" }
+  ],
+  "stageSnapshots": [
+    { "database": "tajwal_qa_gfvb_rules_after_migrate", "source": "tajwal_qa_gfvb_rules" },
+    { "database": "tajwal_qa_gfvb_rules_after_g40_g63_t1_t2", "source": "tajwal_qa_gfvb_rules" },
+    { "database": "tajwal_qa_gfvb_amco_delta1_after_migrate", "source": "tajwal_qa_gfvb_amco_delta1" },
+    { "database": "tajwal_qa_gfvb_amco_g43_after_migrate", "source": "tajwal_qa_gfvb_amco_g43" },
+    { "database": "tajwal_qa_gfvb_amco_g43_after_g43", "source": "tajwal_qa_gfvb_amco_g43" },
+    { "database": "tajwal_qa_gfvb_cemo05_after_migrate", "source": "tajwal_qa_gfvb_cemo05" },
+    { "database": "tajwal_qa_gfvb_cemo05_after_import_ot", "source": "tajwal_qa_gfvb_cemo05" },
+    { "database": "tajwal_qa_gfvb_cemo05_after_g62_g75", "source": "tajwal_qa_gfvb_cemo05" },
+    { "database": "tajwal_qa_gfvb_g61_after_migrate", "source": "tajwal_qa_gfvb_g61" },
+    { "database": "tajwal_qa_gfvb_g61_after_sweep", "source": "tajwal_qa_gfvb_g61" },
+    { "database": "tajwal_qa_gfvb_g74_after_migrate", "source": "tajwal_qa_gfvb_g74" },
+    { "database": "tajwal_qa_gfvb_g74closed_after_migrate", "source": "tajwal_qa_gfvb_g74closed" },
+    { "database": "tajwal_qa_gfvb_g74closed_after_p11", "source": "tajwal_qa_gfvb_g74closed" },
+    { "database": "tajwal_qa_gfvb_g74closed_after_g73", "source": "tajwal_qa_gfvb_g74closed" },
+    { "database": "tajwal_qa_gfvb_shutdown_after_migrate", "source": "tajwal_qa_gfvb_shutdown" },
+    { "database": "tajwal_qa_gfvb_shutdown_after_g87", "source": "tajwal_qa_gfvb_shutdown" },
+    { "database": "tajwal_qa_gfvb_sheets_after_migrate", "source": "tajwal_qa_gfvb_sheets" },
+    { "database": "tajwal_qa_gfvb_phos_closed_after_qa_seed", "source": "tajwal_qa_gfvb_phos_closed" },
+    { "database": "tajwal_qa_gfvb_phos_closed_after_g43", "source": "tajwal_qa_gfvb_phos_closed" }
+  ],
+  "note": "The earlier `tajwal_qa_gfvb_amco` clone stopped at 1230. Delta 1 created separate exact-world and populated G-43 clones; both reached migration 1290 after the logged one-statement environment workaround. The populated source clone has after_migrate and after_g43 snapshots. Delta 2 cloned the already-closed Phosphate July world, migrated directly to head 1290 without workaround, and verified the E-3 refusal with unchanged state."
+}

@@ -304,7 +304,14 @@ export const TESTIDS = {
     documentRow: 'e7-row', documentUpload: (kind: string) => `e7-document-${kind}`, confirmReject: 'e7-confirm-reject', rejectReason: 'e7-reject-reason', rejection: 'e7-rejection',
     reviewPanel: 'e7-review', resume: 'e7-resume', previousStep: 'e7-previous-step',
   },
-  e8: { deviceWorkCode: 'e8-device-work-code' },
+  e8: {
+    site: 'e8-site', department: 'e8-department', workPackage: 'e8-work-package',
+    attendanceType: 'e8-attendance-type', sheetDate: 'e8-sheet-date',
+    table: 'e8-table', row: 'e8-row', addRow: 'e8-add-row',
+    name: 'e8-name', nationalId: 'e8-national-id', idOrPassport: 'e8-id-or-passport',
+    jobTitle: 'e8-job-title', deviceWorkCode: 'e8-device-work-code', dailyRate: 'e8-daily-rate', startDate: 'e8-start-date',
+    preview: 'e8-preview', previewDialog: 'e8-preview-dialog', commit: 'e8-commit', startAgain: 'e8-start-again',
+  },
   r1: {
     addShiftType: 'r1-add-shift-type', row: 'r1-row', name: 'r1-name', save: 'r1-save',
     edit: 'r1-edit', archive: 'r1-archive', siteFilter: 'r1-site-filter', includeRetired: 'r1-include-retired',

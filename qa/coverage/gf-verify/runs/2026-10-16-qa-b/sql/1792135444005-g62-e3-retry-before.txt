@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gfvb_cemo05", "personId" : "01M51SCAYYYA40DM6FEXMY3KY4", "siteId" : "01M4WRDE448F0T8XNJXN1KWX7R", "departmentId" : null, "e8ContractId" : "01M51SCB06JX7VW3RED91HG7GY", "jobTitle" : "التشدير", "deviceWorkCode" : "QA-GFVB-G62-E8-135274875"}

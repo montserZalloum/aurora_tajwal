@@ -374,22 +374,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'name', header: 'الاسم', sticky: true, width: '190px',
       render: (r) => (
         <div className="min-w-[170px]">
-          <Input value={r.name_ar} onChange={(e) => updateRow(r.key, { name_ar: e.target.value })} disabled={locked} placeholder="اسم العامل" className="text-sm font-bold" />
+          <Input data-testid={TESTIDS.e8.name} data-row-key={String(r.row_no)} value={r.name_ar} onChange={(e) => updateRow(r.key, { name_ar: e.target.value })} disabled={locked} placeholder="اسم العامل" className="text-sm font-bold" />
         </div>
       ),
     },
     {
       key: 'national_id', header: 'الرقم الوطني', numeric: true, width: '140px',
-      render: (r) => <Input numeric value={r.national_id} onChange={(e) => updateRow(r.key, { national_id: e.target.value })} disabled={locked} className="text-sm w-32" />,
+      render: (r) => <Input data-testid={TESTIDS.e8.nationalId} data-row-key={String(r.row_no)} numeric value={r.national_id} onChange={(e) => updateRow(r.key, { national_id: e.target.value })} disabled={locked} className="text-sm w-32" />,
     },
     {
       key: 'id_or_passport', header: 'الهوية / الجواز', numeric: true, width: '120px',
-      render: (r) => <Input numeric value={r.id_or_passport} onChange={(e) => updateRow(r.key, { id_or_passport: e.target.value })} disabled={locked} className="text-sm w-28" />,
+      render: (r) => <Input data-testid={TESTIDS.e8.idOrPassport} data-row-key={String(r.row_no)} numeric value={r.id_or_passport} onChange={(e) => updateRow(r.key, { id_or_passport: e.target.value })} disabled={locked} className="text-sm w-28" />,
     },
     {
       key: 'job', header: 'المهنة والدرجة', width: '190px',
       render: (r) => (
-        <Select value={r.job_title_id} disabled={locked} onChange={(e) => updateRow(r.key, { job_title_id: e.target.value })} className="text-sm">
+        <Select data-testid={TESTIDS.e8.jobTitle} data-row-key={String(r.row_no)} value={r.job_title_id} disabled={locked} onChange={(e) => updateRow(r.key, { job_title_id: e.target.value })} className="text-sm">
           <option value="">— بلا مهنة —</option>
           {jobTitles.map((j) => <option key={j.id} value={j.id}>{j.name_ar}</option>)}
         </Select>
@@ -415,14 +415,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       render: (r) => (
         // The value stays the STRING he typed: no `Number(e.target.value) || 0` anywhere
         // on this path, or "40.0000" redraws as "40" before it has left the tablet.
-        <Input type="number" step="0.0001" min="0" numeric disabled={locked}
+        <Input data-testid={TESTIDS.e8.dailyRate} data-row-key={String(r.row_no)} type="number" step="0.0001" min="0" numeric disabled={locked}
           value={r.daily_rate} onChange={(e) => updateRow(r.key, { daily_rate: e.target.value })}
           className="text-sm w-24" />
       ),
     },
     {
       key: 'start_date', header: 'تاريخ المباشرة', numeric: true, width: '130px',
-      render: (r) => <Input type="date" numeric value={r.start_date} onChange={(e) => updateRow(r.key, { start_date: e.target.value })} disabled={locked} className="text-sm w-32" />,
+      render: (r) => <Input data-testid={TESTIDS.e8.startDate} data-row-key={String(r.row_no)} type="date" numeric value={r.start_date} onChange={(e) => updateRow(r.key, { start_date: e.target.value })} disabled={locked} className="text-sm w-32" />,
     },
     {
       key: 'readiness', header: 'الجاهزية', width: '260px',
@@ -469,10 +469,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       icon={<ClipboardList className="w-4 h-4" />}
       actions={
         locked
-          ? <Button variant="primary" touch icon={<FilePlus2 className="w-4 h-4" />} onClick={startAgain}>بدء كشف جديد</Button>
+          ? <Button data-testid={TESTIDS.e8.startAgain} variant="primary" touch icon={<FilePlus2 className="w-4 h-4" />} onClick={startAgain}>بدء كشف جديد</Button>
           : (
             <Button
-              variant="primary" touch icon={<Send className="w-4 h-4" />}
+              data-testid={TESTIDS.e8.preview} variant="primary" touch icon={<Send className="w-4 h-4" />}
               onClick={requestPreview} disabled={rows.length === 0 || createBatch.isPending}
             >
               معاينة الكشف
@@ -482,7 +482,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="الموقع" className="min-h-[44px] text-sm">
-            <ControlSelect
+            <ControlSelect data-testid={TESTIDS.e8.site}
               className="text-sm" value={selectedSiteId} disabled={locked}
               onChange={(e) => {
                 // The department and the package belong to the site; changing it clears
@@ -497,17 +497,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </ControlSelect>
           </Control>
           <Control label="القسم" className="min-h-[44px] text-sm">
-            <ControlSelect className="text-sm" value={selectedDepartment} onChange={(e) => setDepartment(e.target.value)} disabled={locked}>
+            <ControlSelect data-testid={TESTIDS.e8.department} className="text-sm" value={selectedDepartment} onChange={(e) => setDepartment(e.target.value)} disabled={locked}>
               {departments.map((d) => <option key={d.id} value={d.name_ar}>{d.name_ar}</option>)}
             </ControlSelect>
           </Control>
           <Control label="حزمة العمل" className="min-h-[44px] text-sm">
-            <ControlSelect className="text-sm" value={selectedWorkPackageId} onChange={(e) => setWorkPackageId(e.target.value)} disabled={locked}>
+            <ControlSelect data-testid={TESTIDS.e8.workPackage} className="text-sm" value={selectedWorkPackageId} onChange={(e) => setWorkPackageId(e.target.value)} disabled={locked}>
               {sitePackages.map((w) => <option key={w.id} value={w.id}>{w.name} — {w.po_number ?? '—'}</option>)}
             </ControlSelect>
           </Control>
           <Control label="نوع الدوام" className="min-h-[44px] text-sm">
-            <ControlSelect
+            <ControlSelect data-testid={TESTIDS.e8.attendanceType}
               className="text-sm" value={attendanceType} disabled={locked}
               onChange={(e) => setAttendanceType(e.target.value as AttendanceType)}
             >
@@ -515,7 +515,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </ControlSelect>
           </Control>
           <Control label="تاريخ المباشرة الافتراضي" className="min-h-[44px] text-sm">
-            <input type="date" value={sheetDate} onChange={(e) => setSheetDate(e.target.value)} disabled={locked} className="num text-sm font-bold bg-transparent border-0 focus:ring-0 focus:outline-none" />
+            <input data-testid={TESTIDS.e8.sheetDate} type="date" value={sheetDate} onChange={(e) => setSheetDate(e.target.value)} disabled={locked} className="num text-sm font-bold bg-transparent border-0 focus:ring-0 focus:outline-none" />
           </Control>
           {locked && <Badge tone="slate" dot>مقفل — مثبّت على الخادم</Badge>}
         </>
@@ -562,7 +562,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       <Card className="shrink-0"
         title="كشف المباشرات" icon={<ClipboardList className="w-3.5 h-3.5" />} refId="FR-BIL-5" bodyClass="p-0"
-        actions={!locked && <Button variant="secondary" touch icon={<Plus className="w-4 h-4" />} onClick={() => setRows((rs) => [...rs, newRow()])}>إضافة صف</Button>}
+        actions={!locked && <Button data-testid={TESTIDS.e8.addRow} variant="secondary" touch icon={<Plus className="w-4 h-4" />} onClick={() => setRows((rs) => [...rs, newRow()])}>إضافة صف</Button>}
         footer={
           locked
             ? <span className="text-[10px] text-slate-500">الكشف مقفل: لا يوجد تعديل على صف بعد التثبيت — علاج الكشف الخاطئ كشف جديد، لا تحرير كشف مُطبَّق.</span>
@@ -576,11 +576,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             hint="الصق الكشف الذي بين يديك أعلاه، أو أضف صفاً واحداً وابدأ بالإدخال. لا توجد أسماء جاهزة هنا — كل اسم في هذا الكشف يصير شخصاً."
           />
         ) : (
-          <DataTable cols={cols} rows={rows} rowKey={(r) => r.key} footer countLabel="عامل" touch />
+          <DataTable data-testid={TESTIDS.e8.table} rowTestId={TESTIDS.e8.row} cols={cols} rows={rows} rowKey={(r) => r.key} footer countLabel="عامل" touch />
         )}
       </Card>
 
       <Modal
+        data-testid={TESTIDS.e8.previewDialog}
         open={previewOpen && preview !== null}
         onClose={() => setPreviewOpen(false)}
         title="معاينة كشف المباشرة — قبل التثبيت"
@@ -590,7 +591,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={
           <>
             <Button variant="secondary" touch onClick={() => setPreviewOpen(false)}>إلغاء</Button>
-            <Button variant="primary" touch icon={<CircleCheck className="w-4 h-4" />} onClick={commitPreview} disabled={commitBatch.isPending}>
+            <Button data-testid={TESTIDS.e8.commit} variant="primary" touch icon={<CircleCheck className="w-4 h-4" />} onClick={commitPreview} disabled={commitBatch.isPending}>
               تثبيت الكشف
             </Button>
           </>

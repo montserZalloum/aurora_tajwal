@@ -1,0 +1,55 @@
+SOURCE SNAPSHOT DATA COUNTS
+        database         | migration_head | contracts | attendance_records | daily_sheets | active_work_packages | billing_runs 
+-------------------------+----------------+-----------+--------------------+--------------+----------------------+--------------
+ tajwal_qa_gfvb_amco_g43 | 1192           |       102 |               1265 |           88 |                    1 |            1
+(1 row)
+
+DEPARTMENT RENAME FIELDS
+ column_name 
+-------------
+ site_id
+ code
+ name_ar
+ name_en
+ opened_on
+ closed_on
+ created_at
+(7 rows)
+
+DUPLICATE TITLES AND REFERENCING CONTRACTS/GRADE COUNTS
+             id             |     code     |   name_ar    |   name_en    |          created_at           | contracts | grades 
+----------------------------+--------------+--------------+--------------+-------------------------------+-----------+--------
+ 01M4N7WQYPEDWT3K1Y30VAZAG4 | AMCO-J-HK    | Housekeeping | Housekeeping | 2026-10-11 10:24:47.574027+00 |        30 |      0
+ 01M4N7WSEMR6FGZ4RSBT84Q8GG | AMCO-J-HK-LC | housekeeping | housekeeping | 2026-10-11 10:24:49.107861+00 |         0 |      0
+(2 rows)
+
+LIVE GRADE OPTIONS
+ grade 
+-------
+(0 rows)
+
+OVERLAPPING SAME-NAME DEPARTMENTS BEFORE 1269 SERIES MIGRATION
+          first_id          | first_code | first_name_ar |       first_created_at        | first_opened_on | first_closed_on |          later_id          |  later_code  | later_name_ar |       later_created_at        | later_opened_on | later_closed_on |          site_id           | first_contracts | later_contracts | first_attendance | later_attendance 
+----------------------------+------------+---------------+-------------------------------+-----------------+-----------------+----------------------------+--------------+---------------+-------------------------------+-----------------+-----------------+----------------------------+-----------------+-----------------+------------------+------------------
+ 01M4N7WMWB2D5H71KDXVF97SPV | AMCO-D-HK  | Housekeeping  | 2026-10-11 10:24:44.426513+00 | 2026-07-01      |                 | 01M4N7WPFFQQVY4ZYHYW15J6N7 | AMCO-D-HK-LC | housekeeping  | 2026-10-11 10:24:46.062063+00 | 2026-07-01      |                 | 01M4N7WK7ZQV1ZYK53F05RJKHW |              30 |               0 |              266 |                0
+(1 row)
+
+AMCO JULY CONTRACT/LINKAGE AGGREGATE
+                                                                                                    july_fixture                                                                                                    
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ {"contracts" : 42, "contractsWithoutWorkPackage" : 42, "contractsWithoutGrade" : 42, "july1Records" : 42, "july1PayableHours" : 417.0000000000000000, "allRecords" : 42, "allPayableHours" : 417.0000000000000000}
+(1 row)
+
+AMCO COMMERCIAL CONTRACT AND PERIODS
+                                                                                                                                                                                                                                                                                                                                                                                                                                 commercial_contract                                                                                                                                                                                                                                                                                                                                                                                                                                 
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ {"id": "01M4N7WJKKG1N060PNM7GNZ0V2", "code": "AMCO-2026-07", "status": "active", "currency": "JOD", "tax_rate": 0.1600, "valid_to": null, "client_id": "01M4N7WHT87CCX7EBZXMAER2AQ", "cost_basis": "gross_plus_employer_ss", "created_at": "2026-10-11T10:24:42.096925+00:00", "created_by": "e51d1bddc5f511ad5b96fae0c3", "valid_from": "2026-07-01", "quotation_id": null, "price_list_id": null, "bills_rest_pay": false, "legal_entity_id": "00000000000000000000000000", "billable_default": true, "correction_policy": null, "invoice_template_id": null, "billing_invoice_basis": "computed", "external_reverify_days": 90, "billing_class_multipliers": {}, "billing_terms_unconfirmed": true, "special_month_billing_face": "value", "special_period_billing_face": "accept_adjustment", "holiday_recognition_policy_id": null, "supersedes_commercial_contract_id": null}
+(1 row)
+
+                                                                                                                                                                                                                                      accounting_period                                                                                                                                                                                                                                       
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ {"id": "01M4NRBD3RQJWGYS5RPAJW425C", "status": "open", "closed_at": null, "created_at": "2026-10-11T15:12:25.206709+00:00", "year_month": "2026-07", "approved_at": null, "approved_by": null, "proposed_at": null, "proposed_by": null, "reopened_at": null, "reopened_by": null, "department_id": "01M4N7WM2V0DKW8N7N0VANWFVK", "reopened_count": 0, "legal_entity_id": "00000000000000000000000000", "snapshot_run_id": null, "target_day_of_month": null, "reopen_reason_code_id": null}
+ {"id": "01M4NRBF9B6PMRXBM7WJ2YHSYD", "status": "open", "closed_at": null, "created_at": "2026-10-11T15:12:27.434007+00:00", "year_month": "2026-07", "approved_at": null, "approved_by": null, "proposed_at": null, "proposed_by": null, "reopened_at": null, "reopened_by": null, "department_id": "01M4N7WMWB2D5H71KDXVF97SPV", "reopened_count": 0, "legal_entity_id": "00000000000000000000000000", "snapshot_run_id": null, "target_day_of_month": null, "reopen_reason_code_id": null}
+ {"id": "01M4NRBGMNE1B37NZ7E7RHMPQF", "status": "open", "closed_at": null, "created_at": "2026-10-11T15:12:28.819979+00:00", "year_month": "2026-07", "approved_at": null, "approved_by": null, "proposed_at": null, "proposed_by": null, "reopened_at": null, "reopened_by": null, "department_id": "01M4N7WNNZJZ1XKB679TJSJ9FS", "reopened_count": 0, "legal_entity_id": "00000000000000000000000000", "snapshot_run_id": null, "target_day_of_month": null, "reopen_reason_code_id": null}
+(3 rows)
+

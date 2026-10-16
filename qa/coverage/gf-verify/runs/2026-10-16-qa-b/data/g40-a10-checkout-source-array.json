@@ -1,0 +1,78 @@
+{
+  "database": "tajwal_qa_gfvb_rules",
+  "actor": "QA-GFVB-RULES-PAYROLL",
+  "sourceRuleSet": {
+    "id": "01M51R3Y5DB9CZ4HBVJDKKM464",
+    "name": "Tajwal — system rule set v1",
+    "status": "active"
+  },
+  "draftRuleSet": {
+    "id": "01M51RKGYR23Q3K722E7JEPHKK",
+    "name": "Tajwal — system rule set v1",
+    "status": "draft"
+  },
+  "ruleBefore": {
+    "id": "01M51RKGYRKE4554GFVJEZNGYZ",
+    "kind": "classification_source",
+    "priority": 0,
+    "parameters": {
+      "source": "roster_comparison",
+      "enabled": true,
+      "night_bands": [],
+      "time_parsing": "hh:mm",
+      "calendar_base": "roster_comparison",
+      "regular_hours": null,
+      "checkout_bands": [],
+      "date_overrides": [],
+      "partial_hour_unit": "0.1",
+      "standard_day_hours": null,
+      "weekday_as_holiday": [
+        5
+      ]
+    },
+    "targeting": {
+      "all": [
+        {
+          "op": "eq",
+          "attr": "site",
+          "value": "01M4TX2MJD269GN9CPC659WD1Y"
+        }
+      ]
+    },
+    "template": "default",
+    "templateVersion": 3
+  },
+  "ruleAfter": {
+    "id": "01M51RKGYRKE4554GFVJEZNGYZ",
+    "kind": "classification_source",
+    "priority": 0,
+    "parameters": {
+      "source": "checkout_threshold",
+      "enabled": true,
+      "night_bands": [],
+      "time_parsing": "hh:mm",
+      "calendar_base": "roster_comparison",
+      "regular_hours": "8.0000",
+      "checkout_bands": [],
+      "date_overrides": [],
+      "partial_hour_unit": "0.1",
+      "standard_day_hours": null,
+      "weekday_as_holiday": [
+        5
+      ]
+    },
+    "targeting": {
+      "all": [
+        {
+          "op": "eq",
+          "attr": "site",
+          "value": "01M4TX2MJD269GN9CPC659WD1Y"
+        }
+      ]
+    },
+    "template": "default",
+    "templateVersion": 3
+  },
+  "arrayElementType": "number",
+  "httpStatus": 201
+}

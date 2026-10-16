@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gfvb_g74closed", "month" : "2026-07", "department" : "الفوسفات", "status" : "reopened", "reopenedBy" : "U-140", "reopenedCount" : 1, "reasonDomain" : "payroll", "reasonName" : "إعادة فتح شهر مقفل", "reasonRequiresNote" : true, "reasonRequiresApproval" : true}

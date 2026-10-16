@@ -1,0 +1,1 @@
+{"date" : "2026-05-08", "recordId" : "01M51RF5WRMEE97KM410FJCV6N", "contractId" : "01M4TYDH4F8Q21FYSYHX67VE5W", "actual" : 28800, "basic" : 28800, "overtime" : 0, "rest" : 0, "holiday" : 0, "rosterKind" : "work", "classificationSource" : "roster_comparison"}

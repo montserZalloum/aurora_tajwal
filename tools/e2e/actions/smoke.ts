@@ -16,6 +16,7 @@ import * as r7 from './r7.js'
 import * as e2 from './e2.js'
 import * as e3 from './e3.js'
 import * as e7 from './e7.js'
+import * as e8 from './e8.js'
 import * as r1 from './r1.js'
 import * as r2 from './r2.js'
 import * as r5 from './r5.js'
@@ -328,7 +329,7 @@ const needsLegacyFixture = !only || ![
   'a11', 'a12', 'a13', 'a13-deactivate-user', 'a15', 'a16', 'a17-department-period', 'a18-invite', 'a18-offboard-client-representative', 'a18-offboard-same-day', 'a21',
   'b1-e12-jul29', 'b2-template-default', 'b2-e20-unpaired', 'b3', 'b4', 'b5-c16-p7',
   'e1', 'e2-hire-date', 'e2-hire-date-read', 'e3-primary', 'e3-device-work-code', 'e3-work-package', 'e3-site-picker', 'e3-contract-form', 'e3-first-day-package',
-  'a13-site-picker', 't7-site-picker', 'e7', 'e7-name', 'p2-freeze', 'p3', 'p3-version-ids', 'p4-negative-net', 'p7-add',
+  'a13-site-picker', 't7-site-picker', 'e7', 'e7-name', 'e8-device-work-code', 'p2-freeze', 'p3', 'p3-version-ids', 'p4-negative-net', 'p7-add',
   'p7-edit-adjustment', 'p7-same-actor-refusal', 'p7-post-close-refusal', 'p7-adjustment-action-state', 'p8-wage-bounds',
   'p10', 'p11-reopen', 'p2-existing-run-summary', 'p2-concurrent-starts', 'p12-assembly', 'r1', 'r2', 'r03-roster', 'r03-t7-site-filter',
   'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't1-out-of-roster', 't2-suggestion', 't2-amco-department-name',
@@ -2961,6 +2962,63 @@ FROM person WHERE id='${C1.id}'`
       const verified = Number(readonlyQuery(`SELECT count(*) FROM person p JOIN onboarding_draft od ON od.person_id=p.id WHERE od.id='${draftId}' AND p.name_ar='${escapedName}' AND od.status='approved'`, { name: 'smoke-e7-name-readback', config }).result.trim())
       if (verified !== 1) throw new Error('E-7 custom-name approval did not read back the supplied name')
       process.stdout.write('PASS e7-name create, submit, and HR approval preserve the supplied Arabic name\n')
+    } finally { await closeContext(hr) }
+  },
+  'e8-device-work-code': async () => {
+    const fixtureRaw = readonlyQuery(
+      `SELECT json_build_object(
+         'site', s.name_ar,
+         'jobTitle', (SELECT jt.name_ar FROM job_title jt WHERE jt.legal_entity_id=s.legal_entity_id AND jt.archived_at IS NULL ORDER BY jt.name_ar,jt.id LIMIT 1),
+         'workPackage', (SELECT wp.name || ' — ' || COALESCE(wp.po_number,'—') FROM work_package wp WHERE wp.client_id=s.client_id AND wp.status='active' ORDER BY wp.valid_from DESC,wp.id LIMIT 1)
+       )
+       FROM site s WHERE s.archived_at IS NULL ORDER BY s.name_ar,s.id LIMIT 1`,
+      { name: 'smoke-e8-device-work-code-fixture', config },
+    ).result.trim()
+    if (!fixtureRaw) throw new HarnessError('CONFIGURATION', 'E-8 smoke requires an active site in the QA clone.')
+    const fixture = JSON.parse(fixtureRaw) as { site?: string; jobTitle?: string; workPackage?: string | null }
+    if (!fixture.site || !fixture.jobTitle) throw new HarnessError('CONFIGURATION', 'E-8 smoke requires an active site and job title.')
+    const dateParts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Amman', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(new Date()).map((part) => [part.type, part.value]))
+    const today = `${dateParts.year}-${dateParts.month}-${dateParts.day}`
+    const suffix = String(Date.now() % 1_000_000_000).padStart(9, '0')
+    const nationalId = `9${suffix}`
+    const code = `QA-E8-${suffix}`
+    const name = `عامل اختبار E8 ${suffix}`
+    const hr = await createContext(browser, { config, userId: 'U-133' })
+    try {
+      const hrPage = await loginAs(hr, 'U-133', config)
+      const result = await e8.createAndCommitMobilizationBatch(hrPage, {
+        site: fixture.site,
+        ...(fixture.workPackage ? { workPackage: fixture.workPackage } : {}),
+        attendanceType: 'يوميات', sheetDate: today,
+        name, nationalId, idOrPassport: `QA-E8-${suffix}`,
+        jobTitle: fixture.jobTitle, deviceWorkCode: code,
+        dailyRate: '42.2500', startDate: today,
+      }, { config, evidence: 'shot', evidenceKey: 'action-smoke-e8-device-work-code' })
+      const commit = result.commit.row
+      if (result.preview.status !== 201 || result.commit.status < 200 || result.commit.status >= 300
+        || result.preview.row.outcome !== 'new_person' || commit.outcome !== 'new_person'
+        || !commit.committed || !commit.contractId) {
+        throw new Error(`E-8 smoke did not create and commit the new worker: ${JSON.stringify(result)}`)
+      }
+      const escapedNationalId = nationalId.replaceAll("'", "''")
+      const escapedContractId = commit.contractId.replaceAll("'", "''")
+      const readbackRaw = readonlyQuery(
+        `SELECT json_build_object('database',current_database(),'contractId',ec.id,'deviceWorkCode',ec.device_work_code,'effectiveFrom',ec.effective_from,'payRate',ec.pay_rate::text,'attendanceType',ec.attendance_type)
+           FROM employment_contract ec JOIN person p ON p.id=ec.person_id
+          WHERE ec.id='${escapedContractId}' AND p.national_id='${escapedNationalId}'`,
+        { name: 'smoke-e8-device-work-code-readback', config },
+      ).result.trim()
+      if (!readbackRaw) throw new Error('E-8 committed contract did not read back for the generated national ID.')
+      const readback = JSON.parse(readbackRaw) as { database: string; contractId: string; deviceWorkCode: string; effectiveFrom: string; payRate: string; attendanceType: string }
+      if (readback.deviceWorkCode !== code || readback.payRate !== '42.2500' || readback.effectiveFrom !== today
+        || readback.attendanceType !== 'يوميات') {
+        throw new Error(`E-8 contract readback differed from the selected sheet row: ${JSON.stringify(readback)}`)
+      }
+      const safe = { actor: 'U-133', status: result.commit.status, site: fixture.site, workPackage: fixture.workPackage ?? null, deviceWorkCode: code, preview: result.preview.counts, committed: commit.committed, readback }
+      writeFileSync(path.join(config.runDir, 'data', 'action-smoke-e8-device-work-code.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
+      process.stdout.write(`PASS e8-device-work-code ${JSON.stringify(safe)}\n`)
     } finally { await closeContext(hr) }
   },
   p12: async () => {

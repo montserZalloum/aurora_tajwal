@@ -1,0 +1,306 @@
+{
+  "database": "tajwal_qa_gfvb_amco_g43",
+  "sourceSnapshot": "tajwal_qa_amco_202607_r2_snap_computed",
+  "migrationHead": 1290,
+  "actor": "U-133 / HR",
+  "reason": "تصحيح من بداية العقد: إسناد حزمة العمل والدرجة من 01/07/2026 مع إبقاء الأجر القائم دون تغيير.",
+  "correctionFromStart": {
+    "effectiveFrom": "2026-07-01",
+    "correctedContracts": 42,
+    "firstDayForm": {
+      "personAlias": "A01",
+      "correctionChecked": true,
+      "effectiveFrom": "2026-07-01",
+      "payRateVisible": true,
+      "workPackageVisible": true,
+      "gradeVisible": true
+    },
+    "firstCorrectionReadback": null,
+    "outcomes": [
+      {
+        "alias": "A01",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A02",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A03",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A04",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A05",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A06",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A07",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A08",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A09",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A10",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A11",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A12",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A13",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A14",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A17",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A18",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A19",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A20",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A21",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A22",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A24",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A25",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A27",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A30",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A31",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A32",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A33",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A35",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A36",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A37",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A38",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A39",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A40",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A41",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A42",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A43",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A44",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A45",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A46",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A47",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A48",
+        "status": "already_corrected_in_prior_browser_actions"
+      },
+      {
+        "alias": "A51",
+        "status": "already_corrected_in_prior_browser_actions"
+      }
+    ]
+  },
+  "gradeSetup": {
+    "status": "already_present",
+    "title": "Expact Housekeeping",
+    "code": "A"
+  },
+  "package": {
+    "name": "AMCO Housekeeping July 2026 — QA billing package",
+    "validFrom": "2026-07-01",
+    "validTo": "2026-08-01"
+  },
+  "fixtureOracle": {
+    "affectedContracts": 42,
+    "july1Records": 42,
+    "july1Hours": 417,
+    "rate": "300.0000",
+    "baselineBillingRun": {
+      "id": "01M4NRG142TB54W94S15Q4ZMTX",
+      "status": "void",
+      "records": 1223,
+      "linesByHourClass": {
+        "regular": 1046,
+        "overtime": 942,
+        "overtime_holiday": 177
+      }
+    }
+  },
+  "correctionScope": {
+    "affectedContractCount": 42,
+    "affectedContractsWithPackage": 42,
+    "affectedContractsWithGrade": 1,
+    "july1RecordCount": 42,
+    "july1PayableHours": 417,
+    "july1UnlinkedRecords": 0,
+    "allJulyRecords": 1265,
+    "allJulyRecordsResolvedToPackage": 1265
+  },
+  "t4": {
+    "alias": "A01",
+    "masterJobNumberPresent": true,
+    "visibleTotals": "البصمات (قبل التقريب)\n295\nمجموع أزواج البصمات كما سُجّلت\nالحضور حسب البصمات\n295\nبعد التقريب — ليس بالضرورة مدفوعاً\nالمطلوب حسب الروستر\n208\nساعات الورديات المسنَدة\nالساعات الأساسية المستحقة\n197\nإضافي مفوَّض\n48\nيُدفع كإضافي\nإضافي غير مفوَّض\n0\nحضور زائد مسجَّل — لا يُدفع إلا بعد تفويضه\nساعات عمل يوم الراحة\n0\nحضور في يوم راحة حسب الروستر — ليس عدد أيام الراحة\nساعات عمل العطلة الرسمية\n50\nحضور في عطلة رسمية — ليس عدد أيام العطل",
+    "totals": {
+      "device": {
+        "seconds": 1062000
+      },
+      "payable": {
+        "seconds": 1062000
+      },
+      "required": {
+        "seconds": 748800
+      },
+      "basic": {
+        "seconds": 709200
+      },
+      "ot_authorised": {
+        "seconds": 172800
+      },
+      "ot_unauthorised": {
+        "seconds": 0
+      },
+      "rest": {
+        "seconds": 0
+      },
+      "holiday": {
+        "seconds": 180000
+      },
+      "recorded_days": 30,
+      "zero_days": 0,
+      "out_of_roster_days": 5,
+      "unaccepted_out_of_roster_days": 0,
+      "adjusted_days": 0
+    },
+    "rowCount": 2
+  },
+  "billingAction": {},
+  "baselineBillingReadback": {
+    "runId": "01M4NRG142TB54W94S15Q4ZMTX",
+    "status": "void",
+    "candidateRecords": 1223,
+    "regularHours": 8319.5,
+    "overtimeHours": 1990,
+    "overtimeHolidayHours": 1759
+  },
+  "billingReadback": {
+    "runId": "01M51X775KWHQETZZ5JN7T9GX0",
+    "status": "complete",
+    "counts": {
+      "held": 0,
+      "no_rate": 0,
+      "records": 1265,
+      "approval_incomplete": 0,
+      "lines_by_hour_class": {
+        "regular": 1088,
+        "overtime": 981,
+        "overtime_holiday": 177
+      },
+      "approval_incomplete_by_reason": {},
+      "approval_no_chain_departments": []
+    },
+    "lineCount": 2246,
+    "candidateRecords": 1265,
+    "regularHours": 8655.5,
+    "overtimeHours": 2071,
+    "overtimeHolidayHours": 1759
+  },
+  "billingDelta": {
+    "candidateRecords": 42,
+    "regularHours": 336,
+    "overtimeHours": 81,
+    "overtimeHolidayHours": 0
+  },
+  "expectedAfter": {
+    "candidates": 1265,
+    "regularHours": 8655.5,
+    "overtimeHours": 2071,
+    "overtimeHolidayHours": 1759
+  }
+}

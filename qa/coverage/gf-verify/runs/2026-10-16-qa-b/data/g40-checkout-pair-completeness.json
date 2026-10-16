@@ -1,0 +1,87 @@
+{
+  "draftId": "01M51RKGYR23Q3K722E7JEPHKK",
+  "classificationRule": {
+    "id": "01M51RKGYRKE4554GFVJEZNGYZ",
+    "kind": "classification_source",
+    "priority": 0,
+    "parameters": {
+      "source": "checkout_threshold",
+      "enabled": true,
+      "night_bands": [],
+      "time_parsing": "hh:mm",
+      "calendar_base": "roster_comparison",
+      "regular_hours": "8.0000",
+      "checkout_bands": [],
+      "date_overrides": [],
+      "partial_hour_unit": "0.1",
+      "standard_day_hours": null,
+      "weekday_as_holiday": [
+        5
+      ]
+    },
+    "targeting": {
+      "all": [
+        {
+          "op": "eq",
+          "attr": "site",
+          "value": "01M4TX2MJD269GN9CPC659WD1Y"
+        }
+      ]
+    },
+    "template": "default",
+    "templateVersion": 3
+  },
+  "billingRuleBefore": {
+    "id": "01M51RKGYS2DJ1M1RZRVH5V68P",
+    "kind": "billing_ot",
+    "priority": 0,
+    "parameters": {
+      "source": "from_classification",
+      "enabled": true
+    },
+    "targeting": {
+      "all": [
+        {
+          "op": "eq",
+          "attr": "site",
+          "value": "01M4TX2MJD269GN9CPC659WD1Y"
+        }
+      ]
+    },
+    "template": "default",
+    "templateVersion": 2
+  },
+  "billingRuleAfter": {
+    "id": "01M51RKGYS2DJ1M1RZRVH5V68P",
+    "kind": "billing_ot",
+    "priority": 0,
+    "parameters": {
+      "source": "by_checkout_time",
+      "enabled": true
+    },
+    "targeting": {
+      "all": [
+        {
+          "op": "eq",
+          "attr": "site",
+          "value": "01M4TX2MJD269GN9CPC659WD1Y"
+        }
+      ]
+    },
+    "template": "default",
+    "templateVersion": 2
+  },
+  "httpStatus": 201,
+  "completeness": {
+    "id": "01M51RP3Q4P9PZ6AAQWSWEDERG",
+    "ruleSetId": "01M51RKGYR23Q3K722E7JEPHKK",
+    "versionHash": "ec920e5ba224c18bfa590302ba0e344029e0df95c95a4fd2d0afe3c3cc996c0b",
+    "cohortCount": 60,
+    "errorCount": 0,
+    "warningCount": 0,
+    "rows": [],
+    "acknowledgedWarnings": [],
+    "acknowledgedBy": null,
+    "acknowledgedAt": null
+  }
+}

@@ -1,0 +1,22 @@
+SOURCE SNAPSHOT MIGRATION HEAD
+          database          | migration_head 
+----------------------------+----------------
+ tajwal_qa_gfvb_amco_delta1 | 1192
+(1 row)
+
+LIVE HOUSEKEEPING JOB TITLES AND ASSIGNMENTS
+                                                                                                                                                 job_title_row                                                                                                                                                 | contract_assignments | live_grades 
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+----------------------+-------------
+ {"id": "01M4N7WQYPEDWT3K1Y30VAZAG4", "code": "AMCO-J-HK", "name_ar": "Housekeeping", "name_en": "Housekeeping", "created_at": "2026-10-11T10:24:47.574027+00:00", "created_by": "e51d1bddc5f511ad5b96fae0c3", "archived_at": null, "legal_entity_id": "00000000000000000000000000", "is_billing_title": true} |                    0 |           0
+(1 row)
+
+ALL 1230 NORMALIZED LOOKUP DUPLICATES
+ table_name | scope | normalized_name | rows | ids 
+------------+-------+-----------------+------+-----
+(0 rows)
+
+AMCO ACCOUNTING PERIODS
+ accounting_period 
+-------------------
+(0 rows)
+

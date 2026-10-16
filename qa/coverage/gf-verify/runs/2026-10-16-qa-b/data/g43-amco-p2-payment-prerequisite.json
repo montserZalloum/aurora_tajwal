@@ -1,0 +1,12 @@
+{
+  "database": "tajwal_qa_gfvb_amco_g43",
+  "actor": "U-104 / payroll accountant",
+  "scope": "Expact Housekeeping",
+  "month": "2026-07",
+  "id": "01M51XEN7DKB5T7W00MHKG0BFG",
+  "status": "محجوب",
+  "haltCount": 35,
+  "haltsByReason": {
+    "شرائح الضريبة مفقودة": 35
+  }
+}

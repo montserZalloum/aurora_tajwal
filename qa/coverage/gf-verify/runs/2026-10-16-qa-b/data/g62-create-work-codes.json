@@ -1,0 +1,97 @@
+{
+  "database": "tajwal_qa_gfvb_cemo05",
+  "actor": "U-133 / HR",
+  "syntheticAlias": "GFVB-G62-135274875",
+  "retryClassification": "harness input mismatch; E-3 hides rate-unit selection for the locked يوميات model, so payRateKind was omitted on retry.",
+  "e8": {
+    "action": "e8.createAndCommitMobilizationBatch",
+    "code": "QA-GFVB-G62-E8-135274875",
+    "readback": {
+      "database": "tajwal_qa_gfvb_cemo05",
+      "id": "01M51SCB06JX7VW3RED91HG7GY",
+      "personId": "01M51SCAYYYA40DM6FEXMY3KY4",
+      "siteId": "01M4WRDE448F0T8XNJXN1KWX7R",
+      "departmentId": null,
+      "jobTitle": "التشدير",
+      "effectiveFrom": "2026-10-16",
+      "deviceWorkCode": "QA-GFVB-G62-E8-135274875",
+      "payRate": "42.2500",
+      "payRateKind": "daily",
+      "attendanceType": "يوميات",
+      "isPrimary": true
+    },
+    "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gf-qa-b/qa/coverage/gf-verify/runs/2026-10-16-qa-b/sql/1792135444005-g62-e3-retry-before.txt"
+  },
+  "e3": {
+    "action": "e3.createContractWithDeviceWorkCode",
+    "result": {
+      "status": 201,
+      "json": {
+        "contract": {
+          "id": "01M51SHG05M133KPR3Z9NS3SGQ",
+          "legal_entity_id": "00000000000000000000000000",
+          "person_id": "01M51SCAYYYA40DM6FEXMY3KY4",
+          "person_name_ar": "عامل اختبار GFVB G62 135274875",
+          "site_id": "01M4WRDE448F0T8XNJXN1KWX7R",
+          "site_name_ar": "سمنترا — الأقسام الأخرى",
+          "department_id": "01M4WRDF2K1WKA6XSVK5Z233SS",
+          "department_name_ar": "الراجحي-اقسام",
+          "work_package_id": null,
+          "work_package_name_ar": null,
+          "work_package_client_name_ar": null,
+          "work_package_commercial_contract_name": null,
+          "job_title_id": "01M4WRDGKHFMJ95MEPY18K6TT7",
+          "job_title_ar": "الشافطه",
+          "grade_id": null,
+          "contract_type_id": null,
+          "attendance_type": "يوميات",
+          "effective_from": "2026-10-17",
+          "effective_to": null,
+          "pay_rate_kind": "daily",
+          "pay_rate": "1.1250",
+          "billing_title_id": null,
+          "billing_rate": "•••",
+          "overtime_eligible": true,
+          "is_primary": false,
+          "pay_model_override_id": null,
+          "device_work_code": "QA-GFVB-G62-E3-135274875",
+          "supersedes_contract_id": null,
+          "status": "active",
+          "closed_reason_code_id": null,
+          "tags": [],
+          "created_at": "2026-10-16T07:24:06.531Z",
+          "_masked": {
+            "billing_rate": true
+          }
+        },
+        "warnings": [
+          {
+            "code": "overlap_same_site",
+            "contract_id": "01M51SCB06JX7VW3RED91HG7GY",
+            "site_id": "01M4WRDE448F0T8XNJXN1KWX7R",
+            "message_ar": "يوجد عقد آخر ساري لنفس الشخص على نفس الموقع في نفس الفترة"
+          }
+        ]
+      },
+      "url": "http://localhost:4942/api/persons/01M51SCAYYYA40DM6FEXMY3KY4/contracts",
+      "method": "POST"
+    },
+    "code": "QA-GFVB-G62-E3-135274875",
+    "readback": {
+      "database": "tajwal_qa_gfvb_cemo05",
+      "id": "01M51SHG05M133KPR3Z9NS3SGQ",
+      "personId": "01M51SCAYYYA40DM6FEXMY3KY4",
+      "siteId": "01M4WRDE448F0T8XNJXN1KWX7R",
+      "departmentId": "01M4WRDF2K1WKA6XSVK5Z233SS",
+      "jobTitle": "الشافطه",
+      "effectiveFrom": "2026-10-17",
+      "deviceWorkCode": "QA-GFVB-G62-E3-135274875",
+      "payRate": "1.1250",
+      "payRateKind": "daily",
+      "attendanceType": "يوميات",
+      "isPrimary": false
+    },
+    "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gf-qa-b/qa/coverage/gf-verify/runs/2026-10-16-qa-b/sql/1792135447038-g62-e3-retry-after.txt"
+  },
+  "oracle": "The E-3 created contract stores its selected device work code and daily rate unit; the E-8 created contract stores its separate selected work code."
+}

@@ -1,0 +1,701 @@
+{
+  "draftId": "01M51RKGYR23Q3K722E7JEPHKK",
+  "completeness": {
+    "id": "01M51RP3Q4P9PZ6AAQWSWEDERG",
+    "ruleSetId": "01M51RKGYR23Q3K722E7JEPHKK",
+    "versionHash": "ec920e5ba224c18bfa590302ba0e344029e0df95c95a4fd2d0afe3c3cc996c0b",
+    "cohortCount": 60,
+    "errorCount": 0,
+    "warningCount": 0,
+    "rows": [],
+    "acknowledgedWarnings": [],
+    "acknowledgedBy": null,
+    "acknowledgedAt": null
+  },
+  "dryRunHttpStatus": 202,
+  "report": {
+    "status": "complete",
+    "reportId": "01M51RP4HC0557STYRVPG7ZBCJ",
+    "reportStatus": "complete",
+    "summary": {
+      "reprocessing": {
+        "recordsRepaid": 2,
+        "openPeriodsAffected": 1,
+        "recordsReclassified": 2,
+        "closedPeriodsSkipped": 0,
+        "clientFinalDaysSkipped": 0,
+        "proposedPeriodsSkipped": 0
+      },
+      "skipped_kinds": 25,
+      "effective_from": "2026-05-01",
+      "employee_deltas": [
+        {
+          "after": "18.0000",
+          "delta": "0.0000",
+          "before": "18.0000",
+          "personNameAr": "موظف سمنترا M01",
+          "employmentContractId": "01M4TYDH4F8Q21FYSYHX67VE5W"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M02",
+          "employmentContractId": "01M4TYDJCD15JANS47NXBV9CVV"
+        },
+        {
+          "after": "60.0000",
+          "delta": "0.0000",
+          "before": "60.0000",
+          "personNameAr": "موظف سمنترا M03",
+          "employmentContractId": "01M4TYDKFWK2SAFFEZ1167QWJB"
+        },
+        {
+          "after": "-21.7500",
+          "delta": "0.0000",
+          "before": "-21.7500",
+          "personNameAr": "موظف سمنترا M04",
+          "employmentContractId": "01M4TYDMNB9HCW0B6YXY9VTN47"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M05",
+          "employmentContractId": "01M4TYDNVAVD0WHP94QHJPE3FV"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M06",
+          "employmentContractId": "01M4TYDQ1B0JD1F8F8KE4HTJMT"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M07",
+          "employmentContractId": "01M4TYDR6V0W6DK0P6FR92QBC7"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M08",
+          "employmentContractId": "01M4TYDSCY9DMCHWM43P4V3SX4"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M09",
+          "employmentContractId": "01M4TYDTHBTGW5Z778E4MPB610"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M10",
+          "employmentContractId": "01M4TYDVNSMTZRTBZ0D4XW4MQB"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M11",
+          "employmentContractId": "01M4TYDWWCPVR9W2FE7SNA8ZQQ"
+        },
+        {
+          "after": "-21.7500",
+          "delta": "0.0000",
+          "before": "-21.7500",
+          "personNameAr": "موظف سمنترا M12",
+          "employmentContractId": "01M4TYDY2CYXJ99N9YASSDCAVZ"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M13",
+          "employmentContractId": "01M4TYDZ8E64M9PCGJN7JQ54QW"
+        },
+        {
+          "after": "-21.7500",
+          "delta": "0.0000",
+          "before": "-21.7500",
+          "personNameAr": "موظف سمنترا M14",
+          "employmentContractId": "01M4TYE0FF7T3SXY20WQVGGHP9"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M15",
+          "employmentContractId": "01M4TYE1P0VVR1YV232SJ66C6P"
+        },
+        {
+          "after": "-21.7500",
+          "delta": "0.0000",
+          "before": "-21.7500",
+          "personNameAr": "موظف سمنترا M16",
+          "employmentContractId": "01M4TYE2WHKWQDS207MRNNBJGZ"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M17",
+          "employmentContractId": "01M4TYE434H4P5FSGJ24DJ7YD7"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M18",
+          "employmentContractId": "01M4TYE59MTBWBAJABCEM6YCR8"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M19",
+          "employmentContractId": "01M4TYE6FPMREW5JK6CVDBZHG9"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M20",
+          "employmentContractId": "01M4TYE7NP4MNNREKHYEY7JMJC"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M21",
+          "employmentContractId": "01M4TYE8WQNK32VD4QX8WYVCP1"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M22",
+          "employmentContractId": "01M4TYEA06T3P3BQATA0BDMN2M"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M23",
+          "employmentContractId": "01M4TYEB6N402R880D86Z2ZSQ0"
+        },
+        {
+          "after": "-21.7500",
+          "delta": "0.0000",
+          "before": "-21.7500",
+          "personNameAr": "موظف سمنترا M24",
+          "employmentContractId": "01M4TYECCPXZ2J820DCXG04EJT"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M25",
+          "employmentContractId": "01M4TYEDK87DSQDT8TN3A201CE"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M26",
+          "employmentContractId": "01M4TYEESSHHC3A8CNVK3FPAZP"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M27",
+          "employmentContractId": "01M4TYEG0CDP6VXHX9VSJQ7GBX"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M28",
+          "employmentContractId": "01M4TYEH3Q5AW51SZ5SK9K7WV0"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M29",
+          "employmentContractId": "01M4TYEJ6CJFW5R1R96J1CX5JK"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M30",
+          "employmentContractId": "01M4TYEKA3QTBGDKX27N0HXFGQ"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M31",
+          "employmentContractId": "01M4TYEMDJTBPR7W9MNPFXCVAS"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M32",
+          "employmentContractId": "01M4TYENK6ZCB5A5Q12RF4WQ8V"
+        },
+        {
+          "after": "-21.7500",
+          "delta": "0.0000",
+          "before": "-21.7500",
+          "personNameAr": "موظف سمنترا M33",
+          "employmentContractId": "01M4TYEPNK16SFSFAGYY24H71N"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M34",
+          "employmentContractId": "01M4TYEQTBN19C5B4RX3VNKRK3"
+        },
+        {
+          "after": "-21.7500",
+          "delta": "0.0000",
+          "before": "-21.7500",
+          "personNameAr": "موظف سمنترا M35",
+          "employmentContractId": "01M4TYERYAJTRVEMT78MEK9TM2"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M36",
+          "employmentContractId": "01M4TYET2R7XMHFJ3TVXEGPJA1"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M37",
+          "employmentContractId": "01M4TYEV3A3W85Y4F6VTEN9VNW"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M38",
+          "employmentContractId": "01M4TYEW318B20CVSRKVGEWHDC"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M39",
+          "employmentContractId": "01M4TYEXADFFXZ1AMA1TJKF8H3"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M40",
+          "employmentContractId": "01M4TYEYJGKGNH97KTJZFDYRJ7"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M41",
+          "employmentContractId": "01M4TYEZTKWW85MAY3VVPMAQ8V"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M42",
+          "employmentContractId": "01M4TYF0W4DM14CT7P58WHZ88C"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M43",
+          "employmentContractId": "01M4TYF1ZX0C64HCCATCMNNZJP"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M44",
+          "employmentContractId": "01M4TYF34CXDPCMF8JZ688RWCN"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M45",
+          "employmentContractId": "01M4TYF46122P299FVAJCN67V3"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M46",
+          "employmentContractId": "01M4TYF55PSW6WYXWYV5AA74FT"
+        },
+        {
+          "after": "40.0000",
+          "delta": "0.0000",
+          "before": "40.0000",
+          "personNameAr": "موظف سمنترا M47",
+          "employmentContractId": "01M4TYF660M7BMZXTPSXHM4T1J"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M48",
+          "employmentContractId": "01M4TYF76A4SKPYD567J7CBWEE"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M49",
+          "employmentContractId": "01M4TYF86K0HGMXCAFHDDTYCY0"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M50",
+          "employmentContractId": "01M4TYF96AA1M7CS2CGY7P37KK"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M51",
+          "employmentContractId": "01M4TYFA7HMF45V224DB37W519"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M52",
+          "employmentContractId": "01M4TYFB8FH2CQYK9T9GJN37CP"
+        },
+        {
+          "after": "-21.7500",
+          "delta": "0.0000",
+          "before": "-21.7500",
+          "personNameAr": "موظف سمنترا M53",
+          "employmentContractId": "01M4TYFC98Y378RT7BF601CFK7"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M54",
+          "employmentContractId": "01M4TYFD92MTHKDFEXWGRB1RNK"
+        },
+        {
+          "after": "-21.7500",
+          "delta": "0.0000",
+          "before": "-21.7500",
+          "personNameAr": "موظف سمنترا M55",
+          "employmentContractId": "01M4TYFE9SRJ9SWT48S1H10X0N"
+        },
+        {
+          "after": "32.0000",
+          "delta": "0.0000",
+          "before": "32.0000",
+          "personNameAr": "موظف سمنترا M56",
+          "employmentContractId": "01M4TYFFCAKJR9SRDVPNAXQWYQ"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M57",
+          "employmentContractId": "01M4TYFGDG7NWK6J4301T1TY9R"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M58",
+          "employmentContractId": "01M4TYFHDCBTB3QF07C754JNT5"
+        },
+        {
+          "after": "-21.7500",
+          "delta": "0.0000",
+          "before": "-21.7500",
+          "personNameAr": "موظف سمنترا M59",
+          "employmentContractId": "01M4TYFJK4ZV1KQZE9GMMRGCTY"
+        },
+        {
+          "after": "-21.7500",
+          "delta": "0.0000",
+          "before": "-21.7500",
+          "personNameAr": "موظف سمنترا M60",
+          "employmentContractId": "01M4TYFKP76Y1HDD4GPQSMG979"
+        }
+      ],
+      "not_previewable": [],
+      "changed_subjects": 0,
+      "skipped_subjects": [],
+      "net_payroll_delta": "0.0000",
+      "affected_contracts": 1,
+      "evaluated_subjects": 60,
+      "evaluated_contracts": 60,
+      "unaffected_contracts": 59,
+      "period_before_effective": false,
+      "period_before_effective_message": null
+    },
+    "kindOutcomes": [
+      {
+        "kind": "pay_model",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير"
+        }
+      },
+      {
+        "kind": "rest_proration",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير"
+        }
+      },
+      {
+        "kind": "ph_multiplier",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير"
+        }
+      },
+      {
+        "kind": "rest_day_multiplier",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير"
+        }
+      },
+      {
+        "kind": "holiday_allowance",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير"
+        }
+      },
+      {
+        "kind": "ot_rule",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير"
+        }
+      },
+      {
+        "kind": "ot_authorization",
+        "status": "computed",
+        "changed": true,
+        "outcome": {
+          "note": "أيام تصنيف أعيد حسابها (تبديل التبويب بين أساسي/إضافي/راحة/عطلة) — نفس محرك التفعيل الحقيقي",
+          "window": "2026-05-01..2026-05-31",
+          "rule_changed": false,
+          "changed_records": 1
+        }
+      },
+      {
+        "kind": "rounding",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا سجلات أعيد حسابها — لا تغيير"
+        }
+      },
+      {
+        "kind": "allowance_proration",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير"
+        }
+      },
+      {
+        "kind": "ss_policy",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير"
+        }
+      },
+      {
+        "kind": "ss_allocation",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير"
+        }
+      },
+      {
+        "kind": "leave_policy",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير"
+        }
+      },
+      {
+        "kind": "qualifying_day",
+        "status": "computed",
+        "changed": true,
+        "outcome": {
+          "note": "أيام تصنيف أعيد حسابها (تبديل التبويب بين أساسي/إضافي/راحة/عطلة) — نفس محرك التفعيل الحقيقي",
+          "window": "2026-05-01..2026-05-31",
+          "rule_changed": false,
+          "changed_records": 1
+        }
+      },
+      {
+        "kind": "grace_policy",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا سجلات أعيد حسابها — لا تغيير"
+        }
+      },
+      {
+        "kind": "transition_day",
+        "status": "computed",
+        "changed": true,
+        "outcome": {
+          "note": "أيام تصنيف أعيد حسابها (تبديل التبويب بين أساسي/إضافي/راحة/عطلة) — نفس محرك التفعيل الحقيقي",
+          "window": "2026-05-01..2026-05-31",
+          "rule_changed": false,
+          "changed_records": 1
+        }
+      },
+      {
+        "kind": "midnight_ph",
+        "status": "computed",
+        "changed": true,
+        "outcome": {
+          "note": "أيام تصنيف أعيد حسابها (تبديل التبويب بين أساسي/إضافي/راحة/عطلة) — نفس محرك التفعيل الحقيقي",
+          "window": "2026-05-01..2026-05-31",
+          "rule_changed": false,
+          "changed_records": 1
+        }
+      },
+      {
+        "kind": "billing_recognition",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع في المجموعة النشطة وهذه المسودة — لا أثر"
+        }
+      },
+      {
+        "kind": "billing_ot",
+        "status": "computed",
+        "changed": true,
+        "outcome": {
+          "note": "لا يوجد مسار معاينة فوترة مخصص (المرحلة 7) — العدد أعلاه هو سجلات الحضور القابلة للفوترة في الفترة لموضوعات هذه القاعدة",
+          "affected_subjects": 60,
+          "billable_records_in_period": 2
+        }
+      },
+      {
+        "kind": "fingerprint_exempt_policy",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير"
+        }
+      },
+      {
+        "kind": "queue_sla",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع في المجموعة النشطة وهذه المسودة — لا أثر"
+        }
+      },
+      {
+        "kind": "correction_policy",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع في المجموعة النشطة وهذه المسودة — لا أثر"
+        }
+      },
+      {
+        "kind": "income_tax",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير"
+        }
+      },
+      {
+        "kind": "eos",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير"
+        }
+      },
+      {
+        "kind": "classification_source",
+        "status": "computed",
+        "changed": true,
+        "outcome": {
+          "note": "أيام تصنيف أعيد حسابها (تبديل التبويب بين أساسي/إضافي/راحة/عطلة) — نفس محرك التفعيل الحقيقي",
+          "window": "2026-05-01..2026-05-31",
+          "rule_changed": true,
+          "changed_records": 1
+        }
+      },
+      {
+        "kind": "lateness_policy",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا يوم تغيّرت حالته أو تأخيره — لا تغيير"
+        }
+      },
+      {
+        "kind": "absence_policy",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا يوم تغيّرت حالته أو تأخيره — لا تغيير"
+        }
+      }
+    ],
+    "truncated": false
+  },
+  "dailyWageSkipCount": 0,
+  "activationPreview": {
+    "ruleSet": "Tajwal — system rule set v1",
+    "effectiveFrom": "2026-05-01",
+    "allowed": true,
+    "confirmDisabled": false,
+    "message": "سيُعاد احتساب:\nأيار ٢٠٢٦"
+  }
+}

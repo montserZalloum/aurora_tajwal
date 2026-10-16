@@ -1,0 +1,1 @@
+{"affectedContractCount" : 42, "affectedContractsWithPackage" : 42, "affectedContractsWithGrade" : 1, "july1RecordCount" : 42, "july1PayableHours" : 417.0000000000000000, "july1UnlinkedRecords" : 0, "allJulyRecords" : 1265, "allJulyRecordsResolvedToPackage" : 1265}

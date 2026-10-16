@@ -1,0 +1,7349 @@
+{
+  "database": "tajwal_qa_gfvb_rules",
+  "clientsSites": [
+    {
+      "client": "شركة سمنترا (Cementra)",
+      "clientId": "01M4TX2KRX8XVS3DRF353ZWY74",
+      "site": "سمنترا — الراجحي",
+      "siteId": "01M4TX2MJD269GN9CPC659WD1Y",
+      "profileId": "01M4TZQ6J1RJMKTB50GAGN1QXZ",
+      "profile": "Cementra payroll — May 2026",
+      "profileRuleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4"
+    }
+  ],
+  "ruleSets": [
+    {
+      "id": "bb972d7eb886d0b68320bf2da8",
+      "name": "Tajwal — system rule set v1",
+      "kind": "system",
+      "status": "superseded",
+      "effectiveFrom": "2026-01-01",
+      "version": 1,
+      "createdAt": "2026-10-13 12:53:47.086002+00"
+    },
+    {
+      "id": "b7d7f850109012822f26ef0535",
+      "name": "Site profile — PHOSPHATE",
+      "kind": "site_profile",
+      "status": "draft",
+      "effectiveFrom": null,
+      "version": 1,
+      "createdAt": "2026-10-13 12:53:47.263713+00"
+    },
+    {
+      "id": "ec2e75169f212117d9a8ef5686",
+      "name": "Site profile — MAINT",
+      "kind": "site_profile",
+      "status": "draft",
+      "effectiveFrom": null,
+      "version": 1,
+      "createdAt": "2026-10-13 12:53:47.363178+00"
+    },
+    {
+      "id": "d67d9a35c3bb6f7757a9fa69e8",
+      "name": "Site profile — GOLDEN",
+      "kind": "site_profile",
+      "status": "draft",
+      "effectiveFrom": null,
+      "version": 1,
+      "createdAt": "2026-10-13 12:53:47.469742+00"
+    },
+    {
+      "id": "d54cfaabee5e8023f8f74009dc",
+      "name": "Site profile — SHUTDOWN",
+      "kind": "site_profile",
+      "status": "draft",
+      "effectiveFrom": null,
+      "version": 1,
+      "createdAt": "2026-10-13 12:53:47.565897+00"
+    },
+    {
+      "id": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "name": "Cementra payroll — May 2026",
+      "kind": "site_profile",
+      "status": "draft",
+      "effectiveFrom": null,
+      "version": 1,
+      "createdAt": "2026-10-13 15:57:23.903593+00"
+    },
+    {
+      "id": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "name": "Tajwal — system rule set v1",
+      "kind": "system",
+      "status": "active",
+      "effectiveFrom": "2026-05-01",
+      "version": 2,
+      "createdAt": "2026-10-13 16:05:09.772929+00"
+    }
+  ],
+  "rules": [
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4TZQ6J70JSXYTGVNBAP3CFT",
+      "kind": "absence_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "incomplete_day": "pending"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4TZQ6JES0DBSH620XMGMQN0",
+      "kind": "allowance_proration",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "شهري"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "numerator": "worked_days",
+        "cap_percent": "100.0000",
+        "denominator": "pattern_days",
+        "rounding_dp": 2
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4V01BSPKMVN1XCAM8MGKTBT",
+      "kind": "allowance_proration",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "numerator": "worked_days",
+        "cap_percent": "100.0000",
+        "denominator": "pattern_days",
+        "rounding_dp": 2
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4TZQ6JFT0QQTB1A5TK8H07T",
+      "kind": "billing_ot",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "source": "from_classification",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4TZQ6JBPKY3SXFAMCXG46WQ",
+      "kind": "billing_recognition",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "work_class": null,
+        "bill_unworked": false,
+        "public_holiday": "recognised"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4TZQ6J5H8WXSJCN6AXXPT18",
+      "kind": "classification_source",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "source": "roster_comparison",
+        "enabled": true,
+        "night_bands": [],
+        "time_parsing": "hh:mm",
+        "calendar_base": "roster_comparison",
+        "regular_hours": null,
+        "checkout_bands": [],
+        "date_overrides": [],
+        "partial_hour_unit": "0.1",
+        "standard_day_hours": null,
+        "weekday_as_holiday": []
+      },
+      "template": "default",
+      "templateVersion": 3
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4TZQ6JES9X6ZKSQP0RHMN14",
+      "kind": "correction_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "policy": "next_period_adjustment",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4TZQ6J6710YAMSY5C1PC07M",
+      "kind": "eos",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "wage_base": "last_basic_wage",
+        "year_basis": "365.2500",
+        "months_per_year": 1,
+        "enrolled_service_share": "0.0000",
+        "accrue_after_ssc_enrolment": false
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4TZQ6J747RE119EQRR6G51J",
+      "kind": "fingerprint_exempt_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "policy": "standard",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4TZQ6J946ME054W620BRBYY",
+      "kind": "grace_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "max_span_hours": 20,
+        "split_break_max": 4,
+        "noise_pair_minutes": 5,
+        "pairing_window_hours": 20,
+        "lateness_grace_minutes": 15,
+        "discretion_ceiling_hours": "1.0000",
+        "duplicate_window_minutes": 3,
+        "shift_grouping_tolerance": 2,
+        "roster_mismatch_tolerance_hours": 24,
+        "first_day_back_allowance_enabled": false
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4TZQ6JCBT308VDY8AK3RDDK",
+      "kind": "holiday_allowance",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "شهري"
+          }
+        ]
+      },
+      "parameters": {
+        "source": "roster_hours_of_day",
+        "enabled": true,
+        "denial_cutoff": 3,
+        "bonus_multiplier": "1.0000",
+        "fixed_hours_per_day": 8,
+        "requires_continuity": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4V01ADEB48A2NW6YPSS50WJ",
+      "kind": "holiday_allowance",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "parameters": {
+        "source": "none",
+        "enabled": false,
+        "denial_cutoff": 0,
+        "bonus_multiplier": "1.0000",
+        "fixed_hours_per_day": 8,
+        "requires_continuity": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4TZQ6JDZAEEGZ6G1THJ8NYA",
+      "kind": "income_tax",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "method": "annualised_monthly",
+        "applies": true,
+        "enabled": true,
+        "brackets": [],
+        "bracket_source": "table"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4TZQ6JBR8N2W379XHRJQBFZ",
+      "kind": "lateness_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "count_mode": "from_shift_start"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4TZQ6J32TM833T8HW260T82",
+      "kind": "leave_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "sick_tiers": [
+          {
+            "to_day": 14,
+            "from_day": 1,
+            "sequence": 1,
+            "condition_kind": "none",
+            "pay_percentage": "100.00",
+            "evidence_required": false
+          },
+          {
+            "to_day": 28,
+            "from_day": 15,
+            "sequence": 2,
+            "condition_kind": "hospitalised",
+            "pay_percentage": "100.00",
+            "evidence_required": true
+          },
+          {
+            "to_day": 28,
+            "from_day": 15,
+            "sequence": 3,
+            "condition_kind": "medical_committee",
+            "pay_percentage": "50.00",
+            "evidence_required": true
+          }
+        ],
+        "annual_tiers": [
+          {
+            "days": 14,
+            "to_year": 5,
+            "from_year": 1
+          },
+          {
+            "days": 21,
+            "to_year": null,
+            "from_year": 6
+          }
+        ],
+        "accrual_window": "per_contract_year",
+        "cap_at_balance": true,
+        "sick_carries_over": false,
+        "counts_toward_rest_week_by_type": {
+          "sick": true,
+          "annual": true,
+          "unpaid": false,
+          "bereavement": true
+        }
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4TZQ6JC4G3K23MNZ29VC3K5",
+      "kind": "midnight_ph",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "split": "split_at_midnight",
+        "enabled": true,
+        "bucket_source": "overtime_first"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4TZQ6JAMXXA9XW4PSAR2EQT",
+      "kind": "ot_authorization",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "mode": "required",
+        "enabled": true,
+        "threshold_hours_per_period": "0.0000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4TZQ6J6XATF5ND24T7FZJB0",
+      "kind": "ot_rule",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "شهري"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "variant": "multiplier",
+        "multiplier": "1.2500",
+        "basic_hourly": "1.0000",
+        "base_override": null,
+        "basic_denominator": "1.0000",
+        "premium_denominator": "1.0000",
+        "premium_flat_hourly": "1.7500",
+        "ot_base_includes_allowances": false
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4V0137RKMZ0ZA65SWBC2ZTN",
+      "kind": "ot_rule",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "variant": "same_rate",
+        "multiplier": "1.0000",
+        "basic_hourly": "1.0000",
+        "base_override": null,
+        "basic_denominator": "1.0000",
+        "premium_denominator": "1.0000",
+        "premium_flat_hourly": "1.1250",
+        "ot_base_includes_allowances": false
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4TZQ6JABN7S34F8P4BHXWDX",
+      "kind": "pay_model",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "شهري"
+          }
+        ]
+      },
+      "parameters": {
+        "salary": "290.0000",
+        "enabled": true,
+        "denominator_hours_per_day": 8
+      },
+      "template": "monthly",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4V014QSBJXPT1F1273WKC62",
+      "kind": "pay_model",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "days_param": 31,
+        "day_divisor": 8,
+        "ot_rule_ref": "01M4V0137RKMZ0ZA65SWBC2ZTN",
+        "rate_source": "fixed_site_rate",
+        "fixed_site_rate": "9.0000",
+        "ratio_numerator": "1.0000",
+        "ratio_denominator": "1.0000"
+      },
+      "template": "daily_wage",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4TZQ6JD2Z22HFPFF4Q3K2VE",
+      "kind": "ph_multiplier",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "شهري"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "multiplier": "1.5000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4V0190NJBJPXN2JQGQAXC8V",
+      "kind": "ph_multiplier",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": false,
+        "multiplier": "1.5000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4TZQ6JFAAVPJZEQ4557926X",
+      "kind": "qualifying_day",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "rule": "any_basic_hours",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4TZQ6JD90A32X9CSX4DV89R",
+      "kind": "queue_sla",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "by_kind": {
+          "negative_net": {
+            "blocks_close": true
+          },
+          "negative_rest_gap": {
+            "blocks_close": true
+          },
+          "tax_brackets_missing": {
+            "blocks_close": true
+          },
+          "unauthorised_overtime": {
+            "blocks_close": true
+          },
+          "classification_missing": {
+            "notify_role": "project_manager",
+            "blocks_close": true,
+            "due_after_hours": 24,
+            "escalates_to_role": "payroll_accountant"
+          },
+          "cross_contract_overlap": {
+            "blocks_close": true
+          },
+          "roster_exceeds_nominal": {
+            "blocks_close": true
+          }
+        },
+        "enabled": true,
+        "blocks_close": false,
+        "due_after_hours": 48,
+        "escalates_to_role": "department_head"
+      },
+      "template": "default",
+      "templateVersion": 4
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4TZQ6J91W4BWMZFZ3DVBX2M",
+      "kind": "rest_day_multiplier",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "شهري"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "multiplier": "1.5000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4V0165FBZ6ZWD0H1MYPKHDJ",
+      "kind": "rest_day_multiplier",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": false,
+        "multiplier": "1.0000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4TZQ6JC042G3N5MCVV11P57",
+      "kind": "rest_proration",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "شهري"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "weighting": "weekly",
+        "nominal_day_hours": 8,
+        "min_qualifying_days": 3,
+        "partial_week_handling": "weighted"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4V017NC7XDXKYJXBC26GAGW",
+      "kind": "rest_proration",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": false,
+        "weighting": "none",
+        "nominal_day_hours": 8,
+        "min_qualifying_days": 0,
+        "partial_week_handling": "weighted"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4TZQ6JEVDWQ0V2F2F6VVZW5",
+      "kind": "rounding",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "applied_at": "per_day",
+        "granularity": "exact_minutes"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4TZQ6JBG4VBP54N4NJJSXV8",
+      "kind": "ss_allocation",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "fallback": "earliest_active_contract",
+        "strategy": "primary_contract"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4TZQ6JF9Q37KV3FVNY6KNC1",
+      "kind": "ss_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "mode": "by_employment_type",
+        "enabled": true,
+        "pot_source": "registered_wage",
+        "day_threshold": 16,
+        "employee_rate": "0.0750",
+        "employer_rate": "0.1425",
+        "min_distinct_days": 16,
+        "threshold_operator": "gte",
+        "first_month_threshold": 16,
+        "counted_entitled_states": []
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4TZQ6J1VMW8NPGG56J2CBM4",
+      "id": "01M4TZQ6JA9J3W4CXWKMK7BKH4",
+      "kind": "transition_day",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "strategy": "split_at_handover"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGFEZNZ4B8DZ2SJJ63Y",
+      "kind": "absence_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "incomplete_day": "pending"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DHCJTJHQY4Q87KSV417",
+      "kind": "absence_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "incomplete_day": "pending"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGFQX05D8YCW3CEPB0R",
+      "kind": "allowance_proration",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "numerator": "worked_days",
+        "cap_percent": "100.0000",
+        "denominator": "pattern_days",
+        "rounding_dp": 2
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DK72FTZCTFRAHANJRKZ",
+      "kind": "allowance_proration",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "شهري"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "numerator": "worked_days",
+        "cap_percent": "100.0000",
+        "denominator": "pattern_days",
+        "rounding_dp": 2
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DMRB41JVZQFHSKX5E4S",
+      "kind": "allowance_proration",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "numerator": "worked_days",
+        "cap_percent": "100.0000",
+        "denominator": "pattern_days",
+        "rounding_dp": 2
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGFV60HNBDDGCAGZAC3",
+      "kind": "billing_ot",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "source": "from_classification",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DKWXJRSAM1FZBR571RP",
+      "kind": "billing_ot",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          }
+        ]
+      },
+      "parameters": {
+        "source": "from_classification",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGFF6EXCY0CGZCBC8XR",
+      "kind": "billing_recognition",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "work_class": null,
+        "bill_unworked": false,
+        "public_holiday": "recognised"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DJ900V81ZHB343Q7MNS",
+      "kind": "billing_recognition",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "work_class": null,
+        "bill_unworked": false,
+        "public_holiday": "recognised"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGFK19RCDE6TBQG5FG7",
+      "kind": "classification_source",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "source": "roster_comparison",
+        "enabled": true,
+        "night_bands": [],
+        "time_parsing": "hh:mm",
+        "calendar_base": "roster_comparison",
+        "regular_hours": null,
+        "checkout_bands": [],
+        "date_overrides": [],
+        "partial_hour_unit": "0.1",
+        "standard_day_hours": null,
+        "weekday_as_holiday": []
+      },
+      "template": "default",
+      "templateVersion": 3
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DH2B1KDJMDMBPK5GG5K",
+      "kind": "classification_source",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          }
+        ]
+      },
+      "parameters": {
+        "source": "roster_comparison",
+        "enabled": true,
+        "night_bands": [],
+        "time_parsing": "hh:mm",
+        "calendar_base": "roster_comparison",
+        "regular_hours": null,
+        "checkout_bands": [],
+        "date_overrides": [],
+        "partial_hour_unit": "0.1",
+        "standard_day_hours": null,
+        "weekday_as_holiday": []
+      },
+      "template": "default",
+      "templateVersion": 3
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGFQEN0TWSQY1APJ3FV",
+      "kind": "correction_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "policy": "next_period_adjustment",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DKBSWVNPHPZKMVD5NT8",
+      "kind": "correction_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          }
+        ]
+      },
+      "parameters": {
+        "policy": "next_period_adjustment",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGFKR5K4ZNH1BXC6EGS",
+      "kind": "eos",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "wage_base": "last_basic_wage",
+        "year_basis": "365.2500",
+        "months_per_year": 1,
+        "enrolled_service_share": "0.0000",
+        "accrue_after_ssc_enrolment": false
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DH5KTZVCJHVT4YGB62C",
+      "kind": "eos",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "wage_base": "last_basic_wage",
+        "year_basis": "365.2500",
+        "months_per_year": 1,
+        "enrolled_service_share": "0.0000",
+        "accrue_after_ssc_enrolment": false
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGFC6FE89GSCGCR2J1M",
+      "kind": "fingerprint_exempt_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "policy": "standard",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DHG0YPZG6BDWR37HQ0F",
+      "kind": "fingerprint_exempt_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          }
+        ]
+      },
+      "parameters": {
+        "policy": "standard",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGFN2P1HMD16D2BTD98",
+      "kind": "grace_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "max_span_hours": 20,
+        "split_break_max": 4,
+        "noise_pair_minutes": 5,
+        "pairing_window_hours": 20,
+        "lateness_grace_minutes": 15,
+        "discretion_ceiling_hours": "1.0000",
+        "duplicate_window_minutes": 3,
+        "shift_grouping_tolerance": 2,
+        "roster_mismatch_tolerance_hours": 24,
+        "first_day_back_allowance_enabled": false
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DHQB4FHH90CCNJG2B11",
+      "kind": "grace_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "max_span_hours": 20,
+        "split_break_max": 4,
+        "noise_pair_minutes": 5,
+        "pairing_window_hours": 20,
+        "lateness_grace_minutes": 15,
+        "discretion_ceiling_hours": "1.0000",
+        "duplicate_window_minutes": 3,
+        "shift_grouping_tolerance": 2,
+        "roster_mismatch_tolerance_hours": 24,
+        "first_day_back_allowance_enabled": false
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGFPX292MYDC2CJ02ZZ",
+      "kind": "holiday_allowance",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "source": "roster_hours_of_day",
+        "enabled": true,
+        "denial_cutoff": 0,
+        "bonus_multiplier": "1.0000",
+        "fixed_hours_per_day": 8,
+        "requires_continuity": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DJRXN715KQXDZY66JGP",
+      "kind": "holiday_allowance",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "شهري"
+          }
+        ]
+      },
+      "parameters": {
+        "source": "roster_hours_of_day",
+        "enabled": true,
+        "denial_cutoff": 3,
+        "bonus_multiplier": "1.0000",
+        "fixed_hours_per_day": 8,
+        "requires_continuity": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DMN9MQ23YZDMKSAZBX6",
+      "kind": "holiday_allowance",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "parameters": {
+        "source": "none",
+        "enabled": false,
+        "denial_cutoff": 0,
+        "bonus_multiplier": "1.0000",
+        "fixed_hours_per_day": 8,
+        "requires_continuity": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGFFVXWEBTTVGH88DPX",
+      "kind": "income_tax",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "method": "annualised_monthly",
+        "applies": true,
+        "enabled": true,
+        "brackets": [],
+        "bracket_source": "table"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DK4P5P6CZBAN3BRWEPE",
+      "kind": "income_tax",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          }
+        ]
+      },
+      "parameters": {
+        "method": "annualised_monthly",
+        "applies": true,
+        "enabled": true,
+        "brackets": [],
+        "bracket_source": "table"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGF02DG76Q4JW4V23JY",
+      "kind": "lateness_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "count_mode": "from_shift_start"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DJC6X6HSZENMQ4N4ZX7",
+      "kind": "lateness_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "count_mode": "from_shift_start"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGFTVPCW3D48K7P1HFE",
+      "kind": "leave_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "sick_tiers": [
+          {
+            "to_day": 14,
+            "from_day": 1,
+            "sequence": 1,
+            "condition_kind": "none",
+            "pay_percentage": "100.00",
+            "evidence_required": false
+          },
+          {
+            "to_day": 28,
+            "from_day": 15,
+            "sequence": 2,
+            "condition_kind": "hospitalised",
+            "pay_percentage": "100.00",
+            "evidence_required": true
+          },
+          {
+            "to_day": 28,
+            "from_day": 15,
+            "sequence": 3,
+            "condition_kind": "medical_committee",
+            "pay_percentage": "50.00",
+            "evidence_required": true
+          }
+        ],
+        "annual_tiers": [
+          {
+            "days": 14,
+            "to_year": 5,
+            "from_year": 1
+          },
+          {
+            "days": 21,
+            "to_year": null,
+            "from_year": 6
+          }
+        ],
+        "accrual_window": "per_contract_year",
+        "cap_at_balance": true,
+        "sick_carries_over": false,
+        "counts_toward_rest_week_by_type": {
+          "sick": true,
+          "annual": true,
+          "unpaid": false,
+          "bereavement": true
+        }
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGXPTSHRS280Q1NAZEM",
+      "kind": "leave_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "sick_tiers": [
+          {
+            "to_day": 14,
+            "from_day": 1,
+            "sequence": 1,
+            "condition_kind": "none",
+            "pay_percentage": "100.00",
+            "evidence_required": false
+          },
+          {
+            "to_day": 28,
+            "from_day": 15,
+            "sequence": 2,
+            "condition_kind": "hospitalised",
+            "pay_percentage": "100.00",
+            "evidence_required": true
+          },
+          {
+            "to_day": 28,
+            "from_day": 15,
+            "sequence": 3,
+            "condition_kind": "medical_committee",
+            "pay_percentage": "50.00",
+            "evidence_required": true
+          }
+        ],
+        "annual_tiers": [
+          {
+            "days": 14,
+            "to_year": 5,
+            "from_year": 1
+          },
+          {
+            "days": 21,
+            "to_year": null,
+            "from_year": 6
+          }
+        ],
+        "accrual_window": "per_contract_year",
+        "cap_at_balance": true,
+        "sick_carries_over": false,
+        "counts_toward_rest_week_by_type": {
+          "sick": true,
+          "annual": true,
+          "unpaid": false,
+          "bereavement": true
+        }
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGFPRA0E74JCRPJZEGC",
+      "kind": "midnight_ph",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "split": "split_at_midnight",
+        "enabled": true,
+        "bucket_source": "overtime_first"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DJNDC11A8JNFJ4AY2HV",
+      "kind": "midnight_ph",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          }
+        ]
+      },
+      "parameters": {
+        "split": "split_at_midnight",
+        "enabled": true,
+        "bucket_source": "overtime_first"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGEVXTF2PTEGKDM3NZP",
+      "kind": "ot_authorization",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "mode": "required",
+        "enabled": true,
+        "threshold_hours_per_period": "0.0000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DJ20JSJ5KJ6H090577M",
+      "kind": "ot_authorization",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          }
+        ]
+      },
+      "parameters": {
+        "mode": "required",
+        "enabled": true,
+        "threshold_hours_per_period": "0.0000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGF1JMJJ6D1FBE29RM3",
+      "kind": "ot_rule",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "variant": "multiplier",
+        "multiplier": "1.2500",
+        "basic_hourly": "1.0000",
+        "base_override": null,
+        "basic_denominator": "1.0000",
+        "premium_denominator": "1.0000",
+        "premium_flat_hourly": "1.7500",
+        "ot_base_includes_allowances": false
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DH82RYDECENGHT6DPY8",
+      "kind": "ot_rule",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "شهري"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "variant": "multiplier",
+        "multiplier": "1.2500",
+        "basic_hourly": "1.0000",
+        "base_override": null,
+        "basic_denominator": "1.0000",
+        "premium_denominator": "1.0000",
+        "premium_flat_hourly": "1.7500",
+        "ot_base_includes_allowances": false
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DKZ4YGX591H1Q5PF2CV",
+      "kind": "ot_rule",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "variant": "same_rate",
+        "multiplier": "1.0000",
+        "basic_hourly": "1.0000",
+        "base_override": null,
+        "basic_denominator": "1.0000",
+        "premium_denominator": "1.0000",
+        "premium_flat_hourly": "1.1250",
+        "ot_base_includes_allowances": false
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGFRRB5B9H3AQFYV7XV",
+      "kind": "pay_model",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "salary": "600.0000",
+        "enabled": true,
+        "denominator_hours_per_day": 8
+      },
+      "template": "monthly",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DHYPWSMZR76DB6X4FHB",
+      "kind": "pay_model",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "شهري"
+          }
+        ]
+      },
+      "parameters": {
+        "salary": "290.0000",
+        "enabled": true,
+        "denominator_hours_per_day": 8
+      },
+      "template": "monthly",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DM2QZJA6DQ4ZG4PN45P",
+      "kind": "pay_model",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "days_param": 31,
+        "day_divisor": 8,
+        "ot_rule_ref": "01M4V0137RKMZ0ZA65SWBC2ZTN",
+        "rate_source": "fixed_site_rate",
+        "fixed_site_rate": "9.0000",
+        "ratio_numerator": "1.0000",
+        "ratio_denominator": "1.0000"
+      },
+      "template": "daily_wage",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGF7PDPGZK0SY1YJ5V0",
+      "kind": "pay_model",
+      "priority": 1,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "شفتات"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "premium_denominator_hours": "0.0000",
+        "premium_denominator_source": "basic"
+      },
+      "template": "shifts",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGFEAFFMSXPV11NPP5W",
+      "kind": "pay_model",
+      "priority": 1,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "days_param": 27,
+        "day_divisor": 8,
+        "ot_rule_ref": null,
+        "rate_source": "personal_flat_day",
+        "fixed_site_rate": "0.0000",
+        "ratio_numerator": "1.0000",
+        "ratio_denominator": "1.0000"
+      },
+      "template": "daily_wage",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGFQ3CPTCZP6KRSPKQZ",
+      "kind": "pay_model",
+      "priority": 1,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "مقطوع"
+          }
+        ]
+      },
+      "parameters": {
+        "amount": "0.0000",
+        "enabled": true,
+        "year_end_bonus_discretionary": true
+      },
+      "template": "lump_sum",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGFMBZ17HWJHEPAFG15",
+      "kind": "ph_multiplier",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "multiplier": "1.5000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DJWK9ZQH4CQXAFVGKRD",
+      "kind": "ph_multiplier",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "شهري"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "multiplier": "1.5000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DMHC1AF5A7DAG9PB6HR",
+      "kind": "ph_multiplier",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": false,
+        "multiplier": "1.5000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGFW5K21P4RW03700GE",
+      "kind": "qualifying_day",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "rule": "any_basic_hours",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DKQ3DTP6PT9RBP0K8T5",
+      "kind": "qualifying_day",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          }
+        ]
+      },
+      "parameters": {
+        "rule": "any_basic_hours",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGFF7KEB1T769TF0SM5",
+      "kind": "queue_sla",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "by_kind": {
+          "negative_net": {
+            "blocks_close": true
+          },
+          "negative_rest_gap": {
+            "blocks_close": true
+          },
+          "tax_brackets_missing": {
+            "blocks_close": true
+          },
+          "unauthorised_overtime": {
+            "blocks_close": true
+          },
+          "classification_missing": {
+            "notify_role": "project_manager",
+            "blocks_close": true,
+            "due_after_hours": 24,
+            "escalates_to_role": "payroll_accountant"
+          },
+          "cross_contract_overlap": {
+            "blocks_close": true
+          },
+          "roster_exceeds_nominal": {
+            "blocks_close": true
+          }
+        },
+        "enabled": true,
+        "blocks_close": false,
+        "due_after_hours": 48,
+        "escalates_to_role": "department_head"
+      },
+      "template": "default",
+      "templateVersion": 4
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DK09JYEPRRXEJMVS01Q",
+      "kind": "queue_sla",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          }
+        ]
+      },
+      "parameters": {
+        "by_kind": {
+          "negative_net": {
+            "blocks_close": true
+          },
+          "negative_rest_gap": {
+            "blocks_close": true
+          },
+          "tax_brackets_missing": {
+            "blocks_close": true
+          },
+          "unauthorised_overtime": {
+            "blocks_close": true
+          },
+          "classification_missing": {
+            "notify_role": "project_manager",
+            "blocks_close": true,
+            "due_after_hours": 24,
+            "escalates_to_role": "payroll_accountant"
+          },
+          "cross_contract_overlap": {
+            "blocks_close": true
+          },
+          "roster_exceeds_nominal": {
+            "blocks_close": true
+          }
+        },
+        "enabled": true,
+        "blocks_close": false,
+        "due_after_hours": 48,
+        "escalates_to_role": "department_head"
+      },
+      "template": "default",
+      "templateVersion": 4
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGFKAK0BG5K2VX3FTFA",
+      "kind": "rest_day_multiplier",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "multiplier": "1.5000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DHM6R8RTMYMF6STZSZ3",
+      "kind": "rest_day_multiplier",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "شهري"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "multiplier": "1.5000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DM80DRGB3ND5CZWS73V",
+      "kind": "rest_day_multiplier",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": false,
+        "multiplier": "1.0000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGF9N571K8PKKWC6JB1",
+      "kind": "rest_proration",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "weighting": "weekly",
+        "nominal_day_hours": 8,
+        "min_qualifying_days": 0,
+        "partial_week_handling": "weighted"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DJGYSYVRFBVCD77KWAZ",
+      "kind": "rest_proration",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "شهري"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "weighting": "weekly",
+        "nominal_day_hours": 8,
+        "min_qualifying_days": 3,
+        "partial_week_handling": "weighted"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DMD4N1YKK7PKTB2VMVF",
+      "kind": "rest_proration",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": false,
+        "weighting": "none",
+        "nominal_day_hours": 8,
+        "min_qualifying_days": 0,
+        "partial_week_handling": "weighted"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGFE8VKKRVEZTBE971H",
+      "kind": "rounding",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "applied_at": "per_day",
+        "granularity": "exact_minutes"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DKEJ365EZE2HQJBE0AH",
+      "kind": "rounding",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "applied_at": "per_day",
+        "granularity": "exact_minutes"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGFQDBQQGE4JAQEVA39",
+      "kind": "ss_allocation",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "fallback": "earliest_active_contract",
+        "strategy": "primary_contract"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DJ5K8SH1KF5BEX0KXA2",
+      "kind": "ss_allocation",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "fallback": "earliest_active_contract",
+        "strategy": "primary_contract"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGFEEAF06ZTCW01G0TD",
+      "kind": "ss_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "mode": "by_employment_type",
+        "enabled": true,
+        "pot_source": "registered_wage",
+        "day_threshold": 16,
+        "employee_rate": "0.0750",
+        "employer_rate": "0.1425",
+        "min_distinct_days": 16,
+        "threshold_operator": "gte",
+        "first_month_threshold": 16,
+        "counted_entitled_states": []
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DKJC60NQCAJDXZW2862",
+      "kind": "ss_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          }
+        ]
+      },
+      "parameters": {
+        "mode": "by_employment_type",
+        "enabled": true,
+        "pot_source": "registered_wage",
+        "day_threshold": 16,
+        "employee_rate": "0.0750",
+        "employer_rate": "0.1425",
+        "min_distinct_days": 16,
+        "threshold_operator": "gte",
+        "first_month_threshold": 16,
+        "counted_entitled_states": []
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DGF7M49Y4KHP70DM7WG",
+      "kind": "transition_day",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "strategy": "split_at_handover"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+      "id": "01M4V05DHTA4611QCXTNB54J5V",
+      "kind": "transition_day",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4TX2MJD269GN9CPC659WD1Y"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "strategy": "split_at_handover"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "id": "bb72288d1449166a138001fbc3",
+      "kind": "absence_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "incomplete_day": "pending"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "id": "51b145ad6f9d9c5359c0177d53",
+      "kind": "allowance_proration",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "numerator": "worked_days",
+        "cap_percent": "100.0000",
+        "denominator": "pattern_days",
+        "rounding_dp": 2
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "id": "e85e38f92202801f65b3cdf064",
+      "kind": "billing_ot",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "source": "from_classification",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "id": "852887e7d45c656d4c5521affe",
+      "kind": "billing_recognition",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "work_class": null,
+        "bill_unworked": false,
+        "public_holiday": "recognised"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "id": "85fd334deeccb3cd8c045b97e2",
+      "kind": "classification_source",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "source": "roster_comparison",
+        "enabled": true,
+        "night_bands": [],
+        "time_parsing": "hh:mm",
+        "calendar_base": "roster_comparison",
+        "regular_hours": null,
+        "checkout_bands": [],
+        "date_overrides": [],
+        "partial_hour_unit": "0.1",
+        "standard_day_hours": null,
+        "weekday_as_holiday": []
+      },
+      "template": "default",
+      "templateVersion": 3
+    },
+    {
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "id": "e67f2e4fc164cbb46420a749ad",
+      "kind": "correction_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "policy": "next_period_adjustment",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "id": "3066402854968942caf95e308c",
+      "kind": "eos",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "wage_base": "last_basic_wage",
+        "year_basis": "365.2500",
+        "months_per_year": 1,
+        "enrolled_service_share": "0.0000",
+        "accrue_after_ssc_enrolment": false
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "id": "e2e215cb0b7cc21bce8a4797ae",
+      "kind": "fingerprint_exempt_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "policy": "standard",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "id": "5d4115c47fd3130a4b5fd3966a",
+      "kind": "grace_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "max_span_hours": 20,
+        "split_break_max": 4,
+        "noise_pair_minutes": 5,
+        "pairing_window_hours": 20,
+        "lateness_grace_minutes": 15,
+        "discretion_ceiling_hours": "1.0000",
+        "duplicate_window_minutes": 3,
+        "shift_grouping_tolerance": 2,
+        "roster_mismatch_tolerance_hours": 24,
+        "first_day_back_allowance_enabled": false
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "id": "a916d81b8f044248f6b9844e7c",
+      "kind": "holiday_allowance",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "source": "roster_hours_of_day",
+        "enabled": true,
+        "denial_cutoff": 0,
+        "bonus_multiplier": "1.0000",
+        "fixed_hours_per_day": 8,
+        "requires_continuity": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "id": "db92226c13ede7806de9001552",
+      "kind": "income_tax",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "method": "annualised_monthly",
+        "applies": true,
+        "enabled": true,
+        "brackets": [],
+        "bracket_source": "table"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "id": "6dc6424e32de4581b46d081dc2",
+      "kind": "lateness_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "count_mode": "from_shift_start"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "id": "59791ab433f4f66eea98813e74",
+      "kind": "leave_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "sick_tiers": [
+          {
+            "to_day": 14,
+            "from_day": 1,
+            "sequence": 1,
+            "condition_kind": "none",
+            "pay_percentage": "100.00",
+            "evidence_required": false
+          },
+          {
+            "to_day": 28,
+            "from_day": 15,
+            "sequence": 2,
+            "condition_kind": "hospitalised",
+            "pay_percentage": "100.00",
+            "evidence_required": true
+          },
+          {
+            "to_day": 28,
+            "from_day": 15,
+            "sequence": 3,
+            "condition_kind": "medical_committee",
+            "pay_percentage": "50.00",
+            "evidence_required": true
+          }
+        ],
+        "annual_tiers": [
+          {
+            "days": 14,
+            "to_year": 5,
+            "from_year": 1
+          },
+          {
+            "days": 21,
+            "to_year": null,
+            "from_year": 6
+          }
+        ],
+        "accrual_window": "per_contract_year",
+        "cap_at_balance": true,
+        "sick_carries_over": false,
+        "counts_toward_rest_week_by_type": {
+          "sick": true,
+          "annual": true,
+          "unpaid": false,
+          "bereavement": true
+        }
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "id": "41f81fdb545ce76d1fef6eae29",
+      "kind": "midnight_ph",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "split": "split_at_midnight",
+        "enabled": true,
+        "bucket_source": "overtime_first"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "id": "6288b4e4ea2fa8ea11cff183b2",
+      "kind": "ot_authorization",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "mode": "required",
+        "enabled": true,
+        "threshold_hours_per_period": "0.0000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "id": "40898e05eed831d5c8c7716fe5",
+      "kind": "ot_rule",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "variant": "multiplier",
+        "multiplier": "1.2500",
+        "basic_hourly": "1.0000",
+        "base_override": null,
+        "basic_denominator": "1.0000",
+        "premium_denominator": "1.0000",
+        "premium_flat_hourly": "1.7500",
+        "ot_base_includes_allowances": false
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "id": "ed6dbecfac84b652a7ee4baf83",
+      "kind": "pay_model",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "salary": "600.0000",
+        "enabled": true,
+        "denominator_hours_per_day": 8
+      },
+      "template": "monthly",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "id": "421adf10ec8d72ae9ab27626b7",
+      "kind": "ph_multiplier",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "multiplier": "1.5000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "id": "cbbb7f582c91a20cf0fc8db823",
+      "kind": "qualifying_day",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "rule": "any_basic_hours",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "id": "878b9dffbaec31b0e9194be387",
+      "kind": "queue_sla",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "by_kind": {
+          "negative_net": {
+            "blocks_close": true
+          },
+          "negative_rest_gap": {
+            "blocks_close": true
+          },
+          "tax_brackets_missing": {
+            "blocks_close": true
+          },
+          "unauthorised_overtime": {
+            "blocks_close": true
+          },
+          "classification_missing": {
+            "notify_role": "project_manager",
+            "blocks_close": true,
+            "due_after_hours": 24,
+            "escalates_to_role": "payroll_accountant"
+          },
+          "cross_contract_overlap": {
+            "blocks_close": true
+          },
+          "roster_exceeds_nominal": {
+            "blocks_close": true
+          }
+        },
+        "enabled": true,
+        "blocks_close": false,
+        "due_after_hours": 48,
+        "escalates_to_role": "department_head"
+      },
+      "template": "default",
+      "templateVersion": 4
+    },
+    {
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "id": "742614cca44401e76e4ee9fb61",
+      "kind": "rest_day_multiplier",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "multiplier": "1.2500"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "id": "73684422009dffc729db519aa0",
+      "kind": "rest_proration",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "weighting": "none",
+        "nominal_day_hours": 8,
+        "min_qualifying_days": 0,
+        "partial_week_handling": "weighted"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "id": "6af58d50539d95d5b38e2d61ae",
+      "kind": "rounding",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "applied_at": "per_day",
+        "granularity": "exact_minutes"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "id": "100814252a3208c856297c4c3c",
+      "kind": "ss_allocation",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "fallback": "earliest_active_contract",
+        "strategy": "primary_contract"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "id": "a35faa5f37cba780b83173d12a",
+      "kind": "ss_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "mode": "by_employment_type",
+        "enabled": true,
+        "pot_source": "full_salary",
+        "day_threshold": 8,
+        "employee_rate": "0.0750",
+        "employer_rate": "0.1425",
+        "min_distinct_days": 16,
+        "threshold_operator": "gte",
+        "first_month_threshold": 16,
+        "counted_entitled_states": []
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "b7d7f850109012822f26ef0535",
+      "id": "5391ce7db86507e4775294bd04",
+      "kind": "transition_day",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "strategy": "split_at_handover"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "a3c6b0b6c54643fc93d832e15f",
+      "kind": "absence_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "incomplete_day": "pending"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "35d67b1f853b640d9a26da4551",
+      "kind": "allowance_proration",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "numerator": "worked_days",
+        "cap_percent": "100.0000",
+        "denominator": "pattern_days",
+        "rounding_dp": 2
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "1d41dacb9c02404cba8f865e31",
+      "kind": "billing_ot",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "source": "from_classification",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "ade3cc4b915850a133443c6783",
+      "kind": "billing_recognition",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "work_class": null,
+        "bill_unworked": false,
+        "public_holiday": "recognised"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "77319fe8487d31ffad5abe2f06",
+      "kind": "classification_source",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "source": "roster_comparison",
+        "enabled": true,
+        "night_bands": [],
+        "time_parsing": "hh:mm",
+        "calendar_base": "roster_comparison",
+        "regular_hours": null,
+        "checkout_bands": [],
+        "date_overrides": [],
+        "partial_hour_unit": "0.1",
+        "standard_day_hours": null,
+        "weekday_as_holiday": []
+      },
+      "template": "default",
+      "templateVersion": 3
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "ed1bfb986f37a4496eefb5b5ac",
+      "kind": "correction_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "policy": "next_period_adjustment",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "e6e0b8138364811206f6f70580",
+      "kind": "eos",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "wage_base": "last_basic_wage",
+        "year_basis": "365.2500",
+        "months_per_year": 1,
+        "enrolled_service_share": "0.0000",
+        "accrue_after_ssc_enrolment": false
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "d6d7c93ec25892641aa1eb1afe",
+      "kind": "fingerprint_exempt_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "policy": "standard",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "2d967173b083d290fb0c714dfd",
+      "kind": "grace_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "max_span_hours": 20,
+        "split_break_max": 4,
+        "noise_pair_minutes": 5,
+        "pairing_window_hours": 20,
+        "lateness_grace_minutes": 15,
+        "discretion_ceiling_hours": "1.0000",
+        "duplicate_window_minutes": 3,
+        "shift_grouping_tolerance": 2,
+        "roster_mismatch_tolerance_hours": 24,
+        "first_day_back_allowance_enabled": false
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "84197c19df8459f8d36a383286",
+      "kind": "holiday_allowance",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "source": "roster_hours_of_day",
+        "enabled": true,
+        "denial_cutoff": 0,
+        "bonus_multiplier": "1.0000",
+        "fixed_hours_per_day": 8,
+        "requires_continuity": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "4a7cc3ebe90e29dbd6e1d82735",
+      "kind": "income_tax",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "method": "annualised_monthly",
+        "applies": true,
+        "enabled": true,
+        "brackets": [],
+        "bracket_source": "table"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "736c6f1e9c685a22d19438bf39",
+      "kind": "lateness_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "count_mode": "from_shift_start"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "c04b5bede634e63b55adeced43",
+      "kind": "leave_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "sick_tiers": [
+          {
+            "to_day": 14,
+            "from_day": 1,
+            "sequence": 1,
+            "condition_kind": "none",
+            "pay_percentage": "100.00",
+            "evidence_required": false
+          },
+          {
+            "to_day": 28,
+            "from_day": 15,
+            "sequence": 2,
+            "condition_kind": "hospitalised",
+            "pay_percentage": "100.00",
+            "evidence_required": true
+          },
+          {
+            "to_day": 28,
+            "from_day": 15,
+            "sequence": 3,
+            "condition_kind": "medical_committee",
+            "pay_percentage": "50.00",
+            "evidence_required": true
+          }
+        ],
+        "annual_tiers": [
+          {
+            "days": 14,
+            "to_year": 5,
+            "from_year": 1
+          },
+          {
+            "days": 21,
+            "to_year": null,
+            "from_year": 6
+          }
+        ],
+        "accrual_window": "per_contract_year",
+        "cap_at_balance": true,
+        "sick_carries_over": false,
+        "counts_toward_rest_week_by_type": {
+          "sick": true,
+          "annual": true,
+          "unpaid": false,
+          "bereavement": true
+        }
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "124a65c39ad713b6327c230e5b",
+      "kind": "midnight_ph",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "split": "split_at_midnight",
+        "enabled": true,
+        "bucket_source": "overtime_first"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "0232737cd26cd5e27102300e73",
+      "kind": "ot_authorization",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "mode": "required",
+        "enabled": true,
+        "threshold_hours_per_period": "0.0000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "b4bb7e939a21752b561813028d",
+      "kind": "ot_rule",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "variant": "multiplier",
+        "multiplier": "1.2500",
+        "basic_hourly": "1.0000",
+        "base_override": null,
+        "basic_denominator": "1.0000",
+        "premium_denominator": "1.0000",
+        "premium_flat_hourly": "1.7500",
+        "ot_base_includes_allowances": false
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "a009ed5d65df560db342fc04fa",
+      "kind": "pay_model",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "salary": "600.0000",
+        "enabled": true,
+        "denominator_hours_per_day": 8
+      },
+      "template": "monthly",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "9dede9297125dd1fb3c7bd55c4",
+      "kind": "pay_model",
+      "priority": 1,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "مقطوع"
+          }
+        ]
+      },
+      "parameters": {
+        "amount": "0.0000",
+        "enabled": true,
+        "year_end_bonus_discretionary": true
+      },
+      "template": "lump_sum",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "babd94593d28ea006581b1d53b",
+      "kind": "pay_model",
+      "priority": 1,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "days_param": 27,
+        "day_divisor": 8,
+        "ot_rule_ref": null,
+        "rate_source": "personal_flat_day",
+        "fixed_site_rate": "0.0000",
+        "ratio_numerator": "1.0000",
+        "ratio_denominator": "1.0000"
+      },
+      "template": "daily_wage",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "e26e19fd835cf38fe411f3ca36",
+      "kind": "pay_model",
+      "priority": 1,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "شفتات"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "premium_denominator_hours": "0.0000",
+        "premium_denominator_source": "basic"
+      },
+      "template": "shifts",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "c76668f770a6f9fa61751c2e17",
+      "kind": "ph_multiplier",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "multiplier": "1.5000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "a54780ebbe359c202590cf433a",
+      "kind": "qualifying_day",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "rule": "any_basic_hours",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "65747390b14a92d0cb5dc3898c",
+      "kind": "queue_sla",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "by_kind": {
+          "negative_net": {
+            "blocks_close": true
+          },
+          "negative_rest_gap": {
+            "blocks_close": true
+          },
+          "tax_brackets_missing": {
+            "blocks_close": true
+          },
+          "unauthorised_overtime": {
+            "blocks_close": true
+          },
+          "classification_missing": {
+            "notify_role": "project_manager",
+            "blocks_close": true,
+            "due_after_hours": 24,
+            "escalates_to_role": "payroll_accountant"
+          },
+          "cross_contract_overlap": {
+            "blocks_close": true
+          },
+          "roster_exceeds_nominal": {
+            "blocks_close": true
+          }
+        },
+        "enabled": true,
+        "blocks_close": false,
+        "due_after_hours": 48,
+        "escalates_to_role": "department_head"
+      },
+      "template": "default",
+      "templateVersion": 4
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "44c8924ea2baf2e0975102374d",
+      "kind": "rest_day_multiplier",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "multiplier": "1.5000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "093ca428fc2a0fc759634e36a6",
+      "kind": "rest_proration",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "weighting": "weekly",
+        "nominal_day_hours": 8,
+        "min_qualifying_days": 0,
+        "partial_week_handling": "weighted"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "34c2eb6212deac6c3800bcc6a7",
+      "kind": "rounding",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "applied_at": "per_day",
+        "granularity": "exact_minutes"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "e094b57160f0b262e8935f45a3",
+      "kind": "ss_allocation",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "fallback": "earliest_active_contract",
+        "strategy": "primary_contract"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "aef78f26d66708b312d0381141",
+      "kind": "ss_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "mode": "by_employment_type",
+        "enabled": true,
+        "pot_source": "registered_wage",
+        "day_threshold": 16,
+        "employee_rate": "0.0750",
+        "employer_rate": "0.1425",
+        "min_distinct_days": 16,
+        "threshold_operator": "gte",
+        "first_month_threshold": 16,
+        "counted_entitled_states": []
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "bb972d7eb886d0b68320bf2da8",
+      "id": "24eec078162d67952e5f6a2689",
+      "kind": "transition_day",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "legal_entity",
+            "value": "TAJWAL"
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "strategy": "split_at_handover"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "id": "e922028bcbe83208675e30f131",
+      "kind": "absence_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "incomplete_day": "pending"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "id": "26320be2a694ee79053326262a",
+      "kind": "allowance_proration",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "numerator": "worked_days",
+        "cap_percent": "100.0000",
+        "denominator": "pattern_days",
+        "rounding_dp": 2
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "id": "a3981c4fb91da9c236b739c7e6",
+      "kind": "billing_ot",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "source": "from_classification",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "id": "9010a8b02b7eb00f6621f29a0f",
+      "kind": "billing_recognition",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "work_class": null,
+        "bill_unworked": false,
+        "public_holiday": "recognised"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "id": "ba95c0d3e90cdd5a02439bd111",
+      "kind": "classification_source",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "source": "roster_comparison",
+        "enabled": true,
+        "night_bands": [],
+        "time_parsing": "hh:mm",
+        "calendar_base": "roster_comparison",
+        "regular_hours": null,
+        "checkout_bands": [],
+        "date_overrides": [],
+        "partial_hour_unit": "0.1",
+        "standard_day_hours": "12.0000",
+        "weekday_as_holiday": []
+      },
+      "template": "default",
+      "templateVersion": 3
+    },
+    {
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "id": "dac4bd568d4250f21290ddc298",
+      "kind": "correction_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "policy": "next_period_adjustment",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "id": "a76f1c41c9cc934943aabea03c",
+      "kind": "eos",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "wage_base": "last_basic_wage",
+        "year_basis": "365.2500",
+        "months_per_year": 1,
+        "enrolled_service_share": "0.0000",
+        "accrue_after_ssc_enrolment": false
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "id": "4509d80cf11d24fbb546fdea7e",
+      "kind": "fingerprint_exempt_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "policy": "standard",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "id": "0f28ae53681499343764ccaebc",
+      "kind": "grace_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "max_span_hours": 20,
+        "split_break_max": 4,
+        "noise_pair_minutes": 5,
+        "pairing_window_hours": 20,
+        "lateness_grace_minutes": 15,
+        "discretion_ceiling_hours": "1.0000",
+        "duplicate_window_minutes": 3,
+        "shift_grouping_tolerance": 2,
+        "roster_mismatch_tolerance_hours": 24,
+        "first_day_back_allowance_enabled": false
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "id": "52081c6b2e48174421bfff389c",
+      "kind": "holiday_allowance",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "source": "roster_hours_of_day",
+        "enabled": false,
+        "denial_cutoff": 0,
+        "bonus_multiplier": "1.0000",
+        "fixed_hours_per_day": 8,
+        "requires_continuity": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "id": "d72d30e36b324f74d67787a4e9",
+      "kind": "income_tax",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "method": "annualised_monthly",
+        "applies": true,
+        "enabled": true,
+        "brackets": [],
+        "bracket_source": "table"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "id": "17e48ae7d09f4c7b35bfbb0808",
+      "kind": "lateness_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "count_mode": "from_shift_start"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "id": "c2aac181419eca51f5d5f1025a",
+      "kind": "leave_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "sick_tiers": [
+          {
+            "to_day": 14,
+            "from_day": 1,
+            "sequence": 1,
+            "condition_kind": "none",
+            "pay_percentage": "100.00",
+            "evidence_required": false
+          },
+          {
+            "to_day": 28,
+            "from_day": 15,
+            "sequence": 2,
+            "condition_kind": "hospitalised",
+            "pay_percentage": "100.00",
+            "evidence_required": true
+          },
+          {
+            "to_day": 28,
+            "from_day": 15,
+            "sequence": 3,
+            "condition_kind": "medical_committee",
+            "pay_percentage": "50.00",
+            "evidence_required": true
+          }
+        ],
+        "annual_tiers": [
+          {
+            "days": 14,
+            "to_year": 5,
+            "from_year": 1
+          },
+          {
+            "days": 21,
+            "to_year": null,
+            "from_year": 6
+          }
+        ],
+        "accrual_window": "per_contract_year",
+        "cap_at_balance": true,
+        "sick_carries_over": false,
+        "counts_toward_rest_week_by_type": {
+          "sick": true,
+          "annual": true,
+          "unpaid": false,
+          "bereavement": true
+        }
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "id": "6376583a3a8b8c90f681d7b58c",
+      "kind": "midnight_ph",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "split": "split_at_midnight",
+        "enabled": true,
+        "bucket_source": "overtime_first"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "id": "06025bcf0d359df1483b4bcffa",
+      "kind": "ot_authorization",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "mode": "required",
+        "enabled": true,
+        "threshold_hours_per_period": "0.0000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "id": "d5f1ba18622a708557cad69ea2",
+      "kind": "ot_rule",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "variant": "multiplier",
+        "multiplier": "1.2500",
+        "basic_hourly": "1.0000",
+        "base_override": null,
+        "basic_denominator": "1.0000",
+        "premium_denominator": "1.0000",
+        "premium_flat_hourly": "1.7500",
+        "ot_base_includes_allowances": false
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "id": "968eb0f656e2fb9bc813b35e10",
+      "kind": "pay_model",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "salary": "600.0000",
+        "enabled": true,
+        "denominator_hours_per_day": 8
+      },
+      "template": "monthly",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "id": "a1cac58f0403fbbae7231fed9b",
+      "kind": "ph_multiplier",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "multiplier": "1.5000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "id": "204b36a0dd0d5680a232626b5b",
+      "kind": "qualifying_day",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "rule": "any_basic_hours",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "id": "6feee56099f31f7425d901ae96",
+      "kind": "queue_sla",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "by_kind": {
+          "negative_net": {
+            "blocks_close": true
+          },
+          "negative_rest_gap": {
+            "blocks_close": true
+          },
+          "tax_brackets_missing": {
+            "blocks_close": true
+          },
+          "unauthorised_overtime": {
+            "blocks_close": true
+          },
+          "classification_missing": {
+            "notify_role": "project_manager",
+            "blocks_close": true,
+            "due_after_hours": 24,
+            "escalates_to_role": "payroll_accountant"
+          },
+          "cross_contract_overlap": {
+            "blocks_close": true
+          },
+          "roster_exceeds_nominal": {
+            "blocks_close": true
+          }
+        },
+        "enabled": true,
+        "blocks_close": false,
+        "due_after_hours": 48,
+        "escalates_to_role": "department_head"
+      },
+      "template": "default",
+      "templateVersion": 4
+    },
+    {
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "id": "fc1a96b7d2a5a3430de2d67545",
+      "kind": "rest_day_multiplier",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "multiplier": "1.5000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "id": "5c3b3801ed6765b6bfc4ce3e6f",
+      "kind": "rest_proration",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": false,
+        "weighting": "weekly",
+        "nominal_day_hours": 8,
+        "min_qualifying_days": 0,
+        "partial_week_handling": "weighted"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "id": "30456f41b33c0279d36ec2c9b8",
+      "kind": "rounding",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "applied_at": "per_day",
+        "granularity": "exact_minutes"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "id": "d11bb1ef3b785dfe1f5f13e637",
+      "kind": "ss_allocation",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "fallback": "earliest_active_contract",
+        "strategy": "primary_contract"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "id": "a9b6bf620cad30e05704876a87",
+      "kind": "ss_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "mode": "by_employment_type",
+        "enabled": true,
+        "pot_source": "registered_wage",
+        "day_threshold": 16,
+        "employee_rate": "0.0750",
+        "employer_rate": "0.1425",
+        "min_distinct_days": 16,
+        "threshold_operator": "gte",
+        "first_month_threshold": 16,
+        "counted_entitled_states": []
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d54cfaabee5e8023f8f74009dc",
+      "id": "0ceb87f724697a1d59e5ead329",
+      "kind": "transition_day",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "strategy": "split_at_handover"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "id": "87798771d3c1cb08c60b9db331",
+      "kind": "absence_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "incomplete_day": "pending"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "id": "d1a9737b4c9d37bf44484a5b27",
+      "kind": "allowance_proration",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "numerator": "worked_days",
+        "cap_percent": "100.0000",
+        "denominator": "pattern_days",
+        "rounding_dp": 2
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "id": "52d7e45ef1638f450fb6f8b3ef",
+      "kind": "billing_ot",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "source": "from_classification",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "id": "6e5590df529d7df32e64647692",
+      "kind": "billing_recognition",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "work_class": null,
+        "bill_unworked": false,
+        "public_holiday": "recognised"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "id": "2e25eaa43a823595b3b5c7736b",
+      "kind": "classification_source",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "source": "roster_comparison",
+        "enabled": true,
+        "night_bands": [],
+        "time_parsing": "hh:mm",
+        "calendar_base": "roster_comparison",
+        "regular_hours": null,
+        "checkout_bands": [],
+        "date_overrides": [],
+        "partial_hour_unit": "0.1",
+        "standard_day_hours": null,
+        "weekday_as_holiday": []
+      },
+      "template": "default",
+      "templateVersion": 3
+    },
+    {
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "id": "8a7242c39e28887fd9a06e0570",
+      "kind": "correction_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "policy": "next_period_adjustment",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "id": "3d5a54c5a566a56027260fca45",
+      "kind": "eos",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "wage_base": "last_basic_wage",
+        "year_basis": "365.2500",
+        "months_per_year": 1,
+        "enrolled_service_share": "0.0000",
+        "accrue_after_ssc_enrolment": false
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "id": "be34009bc1873ee0a60b3b160e",
+      "kind": "fingerprint_exempt_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "policy": "standard",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "id": "561b24ecfbb62ee7993cf504c9",
+      "kind": "grace_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "max_span_hours": 20,
+        "split_break_max": 4,
+        "noise_pair_minutes": 5,
+        "pairing_window_hours": 20,
+        "lateness_grace_minutes": 15,
+        "discretion_ceiling_hours": "1.0000",
+        "duplicate_window_minutes": 3,
+        "shift_grouping_tolerance": 2,
+        "roster_mismatch_tolerance_hours": 24,
+        "first_day_back_allowance_enabled": false
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "id": "1a18acf4a1c77e728d043ca5d7",
+      "kind": "holiday_allowance",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "source": "roster_hours_of_day",
+        "enabled": true,
+        "denial_cutoff": 0,
+        "bonus_multiplier": "1.0000",
+        "fixed_hours_per_day": 8,
+        "requires_continuity": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "id": "d669f47305b5475a3498c22e2f",
+      "kind": "income_tax",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "method": "annualised_monthly",
+        "applies": true,
+        "enabled": true,
+        "brackets": [],
+        "bracket_source": "table"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "id": "1c8585465edc30b8f45b9c8272",
+      "kind": "lateness_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "count_mode": "from_shift_start"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "id": "0520a7f89b78ea4909f558c0c2",
+      "kind": "leave_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "sick_tiers": [
+          {
+            "to_day": 14,
+            "from_day": 1,
+            "sequence": 1,
+            "condition_kind": "none",
+            "pay_percentage": "100.00",
+            "evidence_required": false
+          },
+          {
+            "to_day": 28,
+            "from_day": 15,
+            "sequence": 2,
+            "condition_kind": "hospitalised",
+            "pay_percentage": "100.00",
+            "evidence_required": true
+          },
+          {
+            "to_day": 28,
+            "from_day": 15,
+            "sequence": 3,
+            "condition_kind": "medical_committee",
+            "pay_percentage": "50.00",
+            "evidence_required": true
+          }
+        ],
+        "annual_tiers": [
+          {
+            "days": 14,
+            "to_year": 5,
+            "from_year": 1
+          },
+          {
+            "days": 21,
+            "to_year": null,
+            "from_year": 6
+          }
+        ],
+        "accrual_window": "per_contract_year",
+        "cap_at_balance": true,
+        "sick_carries_over": false,
+        "counts_toward_rest_week_by_type": {
+          "sick": true,
+          "annual": true,
+          "unpaid": false,
+          "bereavement": true
+        }
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "id": "366501fc54374c5f5a371951ca",
+      "kind": "midnight_ph",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "split": "split_at_midnight",
+        "enabled": true,
+        "bucket_source": "overtime_first"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "id": "0b57e58bbc0f3f071e6c3703a7",
+      "kind": "ot_authorization",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "mode": "required",
+        "enabled": true,
+        "threshold_hours_per_period": "0.0000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "id": "7282473902707ac136eaba22c3",
+      "kind": "ot_rule",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "variant": "multiplier",
+        "multiplier": "1.2500",
+        "basic_hourly": "1.0000",
+        "base_override": "290.0000",
+        "basic_denominator": "1.0000",
+        "premium_denominator": "1.0000",
+        "premium_flat_hourly": "1.7500",
+        "ot_base_includes_allowances": false
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "id": "b1034027466341acb245f82c2e",
+      "kind": "pay_model",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "salary": "600.0000",
+        "enabled": true,
+        "denominator_hours_per_day": 8
+      },
+      "template": "monthly",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "id": "7faa9a0f359ad2123dc7b983e9",
+      "kind": "ph_multiplier",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": false,
+        "multiplier": "1.5000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "id": "62fd01e6bfd0e451d436bde34f",
+      "kind": "qualifying_day",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "rule": "any_basic_hours",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "id": "712e8f67e37aa7744414f3f40d",
+      "kind": "queue_sla",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "by_kind": {
+          "negative_net": {
+            "blocks_close": true
+          },
+          "negative_rest_gap": {
+            "blocks_close": true
+          },
+          "tax_brackets_missing": {
+            "blocks_close": true
+          },
+          "unauthorised_overtime": {
+            "blocks_close": true
+          },
+          "classification_missing": {
+            "notify_role": "project_manager",
+            "blocks_close": true,
+            "due_after_hours": 24,
+            "escalates_to_role": "payroll_accountant"
+          },
+          "cross_contract_overlap": {
+            "blocks_close": true
+          },
+          "roster_exceeds_nominal": {
+            "blocks_close": true
+          }
+        },
+        "enabled": true,
+        "blocks_close": false,
+        "due_after_hours": 48,
+        "escalates_to_role": "department_head"
+      },
+      "template": "default",
+      "templateVersion": 4
+    },
+    {
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "id": "a10b5e62a77913b58305d3bd85",
+      "kind": "rest_day_multiplier",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "multiplier": "1.0000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "id": "02166e9c89f70e4c1a5da62af0",
+      "kind": "rest_proration",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "weighting": "weekly",
+        "nominal_day_hours": 8,
+        "min_qualifying_days": 0,
+        "partial_week_handling": "weighted"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "id": "1cece43a0ea7ba2904592230b6",
+      "kind": "rounding",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "applied_at": "per_day",
+        "granularity": "exact_minutes"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "id": "19f2c5b3fbf73a86450ef8338c",
+      "kind": "ss_allocation",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "fallback": "earliest_active_contract",
+        "strategy": "primary_contract"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "id": "214f66e75c745bc4725a153a46",
+      "kind": "ss_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "mode": "by_employment_type",
+        "enabled": true,
+        "pot_source": "registered_wage",
+        "day_threshold": 16,
+        "employee_rate": "0.0750",
+        "employer_rate": "0.1425",
+        "min_distinct_days": 16,
+        "threshold_operator": "gte",
+        "first_month_threshold": 16,
+        "counted_entitled_states": []
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "d67d9a35c3bb6f7757a9fa69e8",
+      "id": "c17302b0db8d9b04e5af711183",
+      "kind": "transition_day",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "strategy": "split_at_handover"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "id": "478ec78e54d9fbef82c7760614",
+      "kind": "absence_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "incomplete_day": "pending"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "id": "ea612fa57534a992a332b2de5d",
+      "kind": "allowance_proration",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "numerator": "worked_days",
+        "cap_percent": "100.0000",
+        "denominator": "pattern_days",
+        "rounding_dp": 2
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "id": "f3d4f476f0e2305252c36a9d2d",
+      "kind": "billing_ot",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "source": "from_classification",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "id": "73e8d231b586878a911007e959",
+      "kind": "billing_recognition",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "work_class": null,
+        "bill_unworked": false,
+        "public_holiday": "recognised"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "id": "046afd32ffe193802acff82884",
+      "kind": "classification_source",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "source": "roster_comparison",
+        "enabled": true,
+        "night_bands": [],
+        "time_parsing": "hh:mm",
+        "calendar_base": "roster_comparison",
+        "regular_hours": null,
+        "checkout_bands": [],
+        "date_overrides": [],
+        "partial_hour_unit": "0.1",
+        "standard_day_hours": null,
+        "weekday_as_holiday": []
+      },
+      "template": "default",
+      "templateVersion": 3
+    },
+    {
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "id": "d711fa3fece9a023c3f304fc79",
+      "kind": "correction_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "policy": "next_period_adjustment",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "id": "409d452803249761e57a258add",
+      "kind": "eos",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "wage_base": "last_basic_wage",
+        "year_basis": "365.2500",
+        "months_per_year": 1,
+        "enrolled_service_share": "0.0000",
+        "accrue_after_ssc_enrolment": false
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "id": "4356cedd6ceba8b3e71d15ecde",
+      "kind": "fingerprint_exempt_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "policy": "standard",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "id": "4e033ce9d4762512cfd01cde0c",
+      "kind": "grace_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "max_span_hours": 20,
+        "split_break_max": 4,
+        "noise_pair_minutes": 5,
+        "pairing_window_hours": 20,
+        "lateness_grace_minutes": 15,
+        "discretion_ceiling_hours": "1.0000",
+        "duplicate_window_minutes": 3,
+        "shift_grouping_tolerance": 2,
+        "roster_mismatch_tolerance_hours": 24,
+        "first_day_back_allowance_enabled": false
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "id": "a9503fd060c493f6102a5d96bb",
+      "kind": "holiday_allowance",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "source": "roster_hours_of_day",
+        "enabled": true,
+        "denial_cutoff": 0,
+        "bonus_multiplier": "1.0000",
+        "fixed_hours_per_day": 8,
+        "requires_continuity": true
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "id": "d35e6b927134a1bb5de77c4734",
+      "kind": "income_tax",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "method": "annualised_monthly",
+        "applies": true,
+        "enabled": true,
+        "brackets": [],
+        "bracket_source": "table"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "id": "838fc8374d885867480a055c3f",
+      "kind": "lateness_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "count_mode": "from_shift_start"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "id": "01e2fda148cb35f4616630fe04",
+      "kind": "leave_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "sick_tiers": [
+          {
+            "to_day": 14,
+            "from_day": 1,
+            "sequence": 1,
+            "condition_kind": "none",
+            "pay_percentage": "100.00",
+            "evidence_required": false
+          },
+          {
+            "to_day": 28,
+            "from_day": 15,
+            "sequence": 2,
+            "condition_kind": "hospitalised",
+            "pay_percentage": "100.00",
+            "evidence_required": true
+          },
+          {
+            "to_day": 28,
+            "from_day": 15,
+            "sequence": 3,
+            "condition_kind": "medical_committee",
+            "pay_percentage": "50.00",
+            "evidence_required": true
+          }
+        ],
+        "annual_tiers": [
+          {
+            "days": 14,
+            "to_year": 5,
+            "from_year": 1
+          },
+          {
+            "days": 21,
+            "to_year": null,
+            "from_year": 6
+          }
+        ],
+        "accrual_window": "per_contract_year",
+        "cap_at_balance": true,
+        "sick_carries_over": false,
+        "counts_toward_rest_week_by_type": {
+          "sick": true,
+          "annual": true,
+          "unpaid": false,
+          "bereavement": true
+        }
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "id": "91102ed697db845f56e25aeb4f",
+      "kind": "midnight_ph",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "split": "split_at_midnight",
+        "enabled": true,
+        "bucket_source": "overtime_first"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "id": "62b3819b3a324d563ec74ce28d",
+      "kind": "ot_authorization",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "mode": "required",
+        "enabled": true,
+        "threshold_hours_per_period": "0.0000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "id": "0b3402e1f571c2813471aae515",
+      "kind": "ot_rule",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "variant": "multiplier",
+        "multiplier": "1.2500",
+        "basic_hourly": "1.0000",
+        "base_override": null,
+        "basic_denominator": "1.0000",
+        "premium_denominator": "1.0000",
+        "premium_flat_hourly": "1.7500",
+        "ot_base_includes_allowances": false
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "id": "5954e682923fde3dcc8a54eb97",
+      "kind": "pay_model",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "salary": "600.0000",
+        "enabled": true,
+        "denominator_hours_per_day": 8
+      },
+      "template": "monthly",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "id": "cd4cc4a47fc2c67caf355a7832",
+      "kind": "ph_multiplier",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": false,
+        "multiplier": "1.5000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "id": "ead10e0f6074fe225bf197801a",
+      "kind": "qualifying_day",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "rule": "any_basic_hours",
+        "enabled": true
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "id": "b3def477a099e02b269d7b4720",
+      "kind": "queue_sla",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "by_kind": {
+          "negative_net": {
+            "blocks_close": true
+          },
+          "negative_rest_gap": {
+            "blocks_close": true
+          },
+          "tax_brackets_missing": {
+            "blocks_close": true
+          },
+          "unauthorised_overtime": {
+            "blocks_close": true
+          },
+          "classification_missing": {
+            "notify_role": "project_manager",
+            "blocks_close": true,
+            "due_after_hours": 24,
+            "escalates_to_role": "payroll_accountant"
+          },
+          "cross_contract_overlap": {
+            "blocks_close": true
+          },
+          "roster_exceeds_nominal": {
+            "blocks_close": true
+          }
+        },
+        "enabled": true,
+        "blocks_close": false,
+        "due_after_hours": 48,
+        "escalates_to_role": "department_head"
+      },
+      "template": "default",
+      "templateVersion": 4
+    },
+    {
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "id": "51bcf57a5fe307b90d48ed26a2",
+      "kind": "rest_day_multiplier",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "multiplier": "1.0000"
+      },
+      "template": "default",
+      "templateVersion": 1
+    },
+    {
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "id": "9d11ac15e8d9b4f0c9953f1d7f",
+      "kind": "rest_proration",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "weighting": "monthly",
+        "nominal_day_hours": 8,
+        "min_qualifying_days": 0,
+        "partial_week_handling": "weighted"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "id": "e5d12ffc96afa0cbffc5faf834",
+      "kind": "rounding",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "applied_at": "per_day",
+        "granularity": "exact_minutes"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "id": "74b0e62b483805c835114514a2",
+      "kind": "ss_allocation",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "fallback": "earliest_active_contract",
+        "strategy": "primary_contract"
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "id": "fb64bde48929eeada937e2d823",
+      "kind": "ss_policy",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "mode": "by_employment_type",
+        "enabled": true,
+        "pot_source": "full_salary",
+        "day_threshold": 15,
+        "employee_rate": "0.0750",
+        "employer_rate": "0.1425",
+        "min_distinct_days": 16,
+        "threshold_operator": "gt",
+        "first_month_threshold": 16,
+        "counted_entitled_states": []
+      },
+      "template": "default",
+      "templateVersion": 2
+    },
+    {
+      "ruleSetId": "ec2e75169f212117d9a8ef5686",
+      "id": "5c1d3615f43cccdbe6afb65935",
+      "kind": "transition_day",
+      "priority": 0,
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          }
+        ]
+      },
+      "parameters": {
+        "enabled": true,
+        "strategy": "split_at_handover"
+      },
+      "template": "default",
+      "templateVersion": 1
+    }
+  ],
+  "contractRates": [
+    {
+      "personId": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+      "jobNumber": "90000",
+      "alias": "موظف سمنترا M01",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "يوميات",
+      "payRate": "9.0000",
+      "payRateKind": "daily",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX3KB2YMEM23J561CG7K9Y",
+      "jobNumber": "90001",
+      "alias": "موظف سمنترا M02",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "يوميات",
+      "payRate": "9.0000",
+      "payRateKind": "daily",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX3QWWAMTM09F9W6BBRRJB",
+      "jobNumber": "90002",
+      "alias": "موظف سمنترا M03",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "يوميات",
+      "payRate": "9.0000",
+      "payRateKind": "daily",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX3WFDJ56QPBE1329AQ365",
+      "jobNumber": "90003",
+      "alias": "موظف سمنترا M04",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX41260TJE7TZ8BWQVQRX3",
+      "jobNumber": "90004",
+      "alias": "موظف سمنترا M05",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX45M4BX26P9GZPH4A0548",
+      "jobNumber": "90005",
+      "alias": "موظف سمنترا M06",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-18",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX4A6ASRD99W3QZZM994Q1",
+      "jobNumber": "90006",
+      "alias": "موظف سمنترا M07",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "يوميات",
+      "payRate": "9.0000",
+      "payRateKind": "daily",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX4ERGMRVCYDAQQ8VZBX15",
+      "jobNumber": "90007",
+      "alias": "موظف سمنترا M08",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "يوميات",
+      "payRate": "9.0000",
+      "payRateKind": "daily",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX4KAJN79V9D9E6TA5Z8SV",
+      "jobNumber": "90008",
+      "alias": "موظف سمنترا M09",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-11",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX4QWWY6ZM04PW0SCWYJA3",
+      "jobNumber": "90009",
+      "alias": "موظف سمنترا M10",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "يوميات",
+      "payRate": "9.0000",
+      "payRateKind": "daily",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX4WF4CZCF5XP7149H5NMF",
+      "jobNumber": "90010",
+      "alias": "موظف سمنترا M11",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-11",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX511S5M8H70P1GZ1W0A8T",
+      "jobNumber": "90011",
+      "alias": "موظف سمنترا M12",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX55JCYQJWDWXHTJMY53HF",
+      "jobNumber": "90012",
+      "alias": "موظف سمنترا M13",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX5A2QHDMVYS9C0YEW1ZJV",
+      "jobNumber": "90013",
+      "alias": "موظف سمنترا M14",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX5EN1TR4Y74MTK3WSD340",
+      "jobNumber": "90014",
+      "alias": "موظف سمنترا M15",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-18",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX5K89BC7F06P9RFAH9622",
+      "jobNumber": "90015",
+      "alias": "موظف سمنترا M16",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX5QPGMX94C72A40WR83B5",
+      "jobNumber": "90016",
+      "alias": "موظف سمنترا M17",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX5W9326YP21MN1P8C7T3C",
+      "jobNumber": "90017",
+      "alias": "موظف سمنترا M18",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "يوميات",
+      "payRate": "9.0000",
+      "payRateKind": "daily",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX60SDX7APZCKKTWTB98FQ",
+      "jobNumber": "90018",
+      "alias": "موظف سمنترا M19",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-19",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX659NA4ZHCFB0XJTHK5BW",
+      "jobNumber": "90019",
+      "alias": "موظف سمنترا M20",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX69VQQTB32KB0VAW7MBD2",
+      "jobNumber": "90020",
+      "alias": "موظف سمنترا M21",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "يوميات",
+      "payRate": "9.0000",
+      "payRateKind": "daily",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX6EERAVHD0GMZ4EM70FPH",
+      "jobNumber": "90021",
+      "alias": "موظف سمنترا M22",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "يوميات",
+      "payRate": "9.0000",
+      "payRateKind": "daily",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX6K15ZPJNCFFYHESNXKJZ",
+      "jobNumber": "90022",
+      "alias": "موظف سمنترا M23",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX6QMFV1CEB8J209AXXJSK",
+      "jobNumber": "90023",
+      "alias": "موظف سمنترا M24",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX6W5ZB3M3GVKSAD7AQYAG",
+      "jobNumber": "90024",
+      "alias": "موظف سمنترا M25",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX70QPXM3CGMK68YJ0XMQ2",
+      "jobNumber": "90025",
+      "alias": "موظف سمنترا M26",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX75BVD0RXQ5J35DCAADT2",
+      "jobNumber": "90026",
+      "alias": "موظف سمنترا M27",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "يوميات",
+      "payRate": "9.0000",
+      "payRateKind": "daily",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX79TMF3EHJCNXX60VHMTK",
+      "jobNumber": "90027",
+      "alias": "موظف سمنترا M28",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-18",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX7EBZB3S1CSFNBF4DNG89",
+      "jobNumber": "90028",
+      "alias": "موظف سمنترا M29",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "يوميات",
+      "payRate": "9.0000",
+      "payRateKind": "daily",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX7JYV0GK1A2KXJ2Z6GT6H",
+      "jobNumber": "90029",
+      "alias": "موظف سمنترا M30",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX7QDR9V7WG0WPQVVH550Z",
+      "jobNumber": "90030",
+      "alias": "موظف سمنترا M31",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX7W09WRX697SDD6H90669",
+      "jobNumber": "90031",
+      "alias": "موظف سمنترا M32",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX80H8014W232NQGNQSPM9",
+      "jobNumber": "90032",
+      "alias": "موظف سمنترا M33",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX851GFHQRT7KBS0MMFKR5",
+      "jobNumber": "90033",
+      "alias": "موظف سمنترا M34",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX89MEVPXP6Y6H8PE3RDGB",
+      "jobNumber": "90034",
+      "alias": "موظف سمنترا M35",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX8E7DFXDW5PX7Q51G003N",
+      "jobNumber": "90035",
+      "alias": "موظف سمنترا M36",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-18",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX8JT9W1YWED5KJC2X3DVJ",
+      "jobNumber": "90036",
+      "alias": "موظف سمنترا M37",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "يوميات",
+      "payRate": "9.0000",
+      "payRateKind": "daily",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX8QCXCJVC8Z90CJGWXMBV",
+      "jobNumber": "90037",
+      "alias": "موظف سمنترا M38",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX8VWYVZFZA6EBTENPS1JT",
+      "jobNumber": "90038",
+      "alias": "موظف سمنترا M39",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "يوميات",
+      "payRate": "9.0000",
+      "payRateKind": "daily",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX90FB33PXN55HN7K65W7G",
+      "jobNumber": "90039",
+      "alias": "موظف سمنترا M40",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "يوميات",
+      "payRate": "9.0000",
+      "payRateKind": "daily",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX951KNHXFGJH7Z2B7PF4P",
+      "jobNumber": "90040",
+      "alias": "موظف سمنترا M41",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX99K0G1WSBKJDA277KZSH",
+      "jobNumber": "90041",
+      "alias": "موظف سمنترا M42",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-10",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX9E5TA6SF1FPH8TAK1DNN",
+      "jobNumber": "90042",
+      "alias": "موظف سمنترا M43",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX9JNP271VDF38ZQ1Y80PV",
+      "jobNumber": "90043",
+      "alias": "موظف سمنترا M44",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX9Q9C65Q9A6QG0XF8XR6Q",
+      "jobNumber": "90044",
+      "alias": "موظف سمنترا M45",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "يوميات",
+      "payRate": "9.0000",
+      "payRateKind": "daily",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TX9VVWYT01609ZF338F8MC",
+      "jobNumber": "90045",
+      "alias": "موظف سمنترا M46",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "يوميات",
+      "payRate": "9.0000",
+      "payRateKind": "daily",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TXA0C5XBRMBDFDH037REDK",
+      "jobNumber": "90046",
+      "alias": "موظف سمنترا M47",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TXA4YVY12QWRRR265RMHN1",
+      "jobNumber": "90047",
+      "alias": "موظف سمنترا M48",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "يوميات",
+      "payRate": "9.0000",
+      "payRateKind": "daily",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TXA9HCD8CAAQ6N0XCCCHNQ",
+      "jobNumber": "90048",
+      "alias": "موظف سمنترا M49",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "يوميات",
+      "payRate": "9.0000",
+      "payRateKind": "daily",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TXAE4BW4ZZTJ8KXBH51ANP",
+      "jobNumber": "90049",
+      "alias": "موظف سمنترا M50",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "يوميات",
+      "payRate": "9.0000",
+      "payRateKind": "daily",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TXAJQ39KW3DRMYYS3BJETK",
+      "jobNumber": "90050",
+      "alias": "موظف سمنترا M51",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-12",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TXAQ9Y87BXA67HHNXNVV2A",
+      "jobNumber": "90051",
+      "alias": "موظف سمنترا M52",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TXAVW79FV5EW8Z46VZ1CK2",
+      "jobNumber": "90052",
+      "alias": "موظف سمنترا M53",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TXB0FWRFRSM3BYMXEW62HA",
+      "jobNumber": "90053",
+      "alias": "موظف سمنترا M54",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "يوميات",
+      "payRate": "9.0000",
+      "payRateKind": "daily",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TXB52AX9F4WGQRJMGCQG2H",
+      "jobNumber": "90054",
+      "alias": "موظف سمنترا M55",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TXB9MRH859ZWHA6P90HAHD",
+      "jobNumber": "90055",
+      "alias": "موظف سمنترا M56",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "يوميات",
+      "payRate": "9.0000",
+      "payRateKind": "daily",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TXBE8116AQ91S2M4M9PM1M",
+      "jobNumber": "90056",
+      "alias": "موظف سمنترا M57",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TXBJRMZ8SWPBHMMY3278GP",
+      "jobNumber": "90057",
+      "alias": "موظف سمنترا M58",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "يوميات",
+      "payRate": "9.0000",
+      "payRateKind": "daily",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TXBQBPGBHMYCVSC753K978",
+      "jobNumber": "90058",
+      "alias": "موظف سمنترا M59",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    },
+    {
+      "personId": "01M4TXBVW471S02B9AK26N93DD",
+      "jobNumber": "90059",
+      "alias": "موظف سمنترا M60",
+      "site": "سمنترا — الراجحي",
+      "department": "الراجحي",
+      "workPackage": null,
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": null,
+      "attendanceType": "شهري",
+      "payRate": "290.0000",
+      "payRateKind": "monthly",
+      "deviceWorkCode": null
+    }
+  ],
+  "mayAttendance": {
+    "count": 0,
+    "minDate": null,
+    "maxDate": null,
+    "deviceSeconds": 0,
+    "payableSeconds": 0
+  },
+  "mayBillingClassifications": [],
+  "reasonDomains": [
+    {
+      "count": 9,
+      "domain": "attendance_correction"
+    },
+    {
+      "count": 2,
+      "domain": "billing"
+    },
+    {
+      "count": 1,
+      "domain": "close"
+    },
+    {
+      "count": 1,
+      "domain": "closure"
+    },
+    {
+      "count": 1,
+      "domain": "deduction"
+    },
+    {
+      "count": 8,
+      "domain": "migration"
+    },
+    {
+      "count": 4,
+      "domain": "payroll"
+    },
+    {
+      "count": 1,
+      "domain": "settlement"
+    }
+  ],
+  "attendanceCorrectionReasons": [
+    {
+      "id": "a8739bb77614b42228645fc7ee",
+      "name": "تصحيح إداري",
+      "requiresNote": true,
+      "requiresApproval": false
+    },
+    {
+      "id": "9540f57fc25b5f5bca6b6a8373",
+      "name": "تعديل بموجب اعتماد العميل",
+      "requiresNote": true,
+      "requiresApproval": false
+    },
+    {
+      "id": "a1494787f147b17ca4ec5afafc",
+      "name": "خطأ إدخال — تصحيح",
+      "requiresNote": false,
+      "requiresApproval": false
+    },
+    {
+      "id": "14376b788909e99f311d6b4ed9",
+      "name": "عطل جهاز البصمة",
+      "requiresNote": true,
+      "requiresApproval": false
+    },
+    {
+      "id": "fff7397203fe112b9c4d0ae1a9",
+      "name": "عمل خارج الموقع / مهمة خارجية",
+      "requiresNote": false,
+      "requiresApproval": false
+    },
+    {
+      "id": "33c72d3b562fbb7db72f65edd7",
+      "name": "لم تُسجَّل بصمة",
+      "requiresNote": false,
+      "requiresApproval": false
+    },
+    {
+      "id": "ed630f0c0a67db0b50a4952b89",
+      "name": "مغادرة مأذونة",
+      "requiresNote": false,
+      "requiresApproval": false
+    },
+    {
+      "id": "8c5ba92a1d150fddac2db6048c",
+      "name": "موافقة شفوية من مهندس القسم",
+      "requiresNote": true,
+      "requiresApproval": false
+    },
+    {
+      "id": "476ccfa68dfe62119ab7d0d541",
+      "name": "نسيان البصمة — إفادة المشرف",
+      "requiresNote": true,
+      "requiresApproval": false
+    }
+  ]
+}

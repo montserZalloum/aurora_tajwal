@@ -1,0 +1,93 @@
+{
+  "database": "tajwal_qa_gfvb_rules",
+  "sheet": {
+    "id": "01M51RVJPS6MCM6MCNBCR6S2HJ",
+    "date": "2026-05-08",
+    "legacyStatus": "supervisor_signed",
+    "instanceState": "completed",
+    "completedAt": "2026-10-16 07:12:17.335847+00",
+    "actions": [
+      {
+        "actor": "QA-GFVB-RULES-SUPERVISOR",
+        "decision": "submit",
+        "station": "preparer",
+        "groupId": "01M51RVNBSR94N5VTTC0PT7SKS",
+        "carried": false,
+        "at": "2026-10-16 07:12:11.061345+00"
+      },
+      {
+        "actor": "QA-GFVB-RULES-DEPARTMENT-HEAD",
+        "decision": "approve",
+        "station": "supervisor",
+        "groupId": "01M51RVNBVBYYD2J9N1NM0D5D0",
+        "carried": false,
+        "at": "2026-10-16 07:12:13.525127+00"
+      },
+      {
+        "actor": "QA-GFVB-RULES-HR",
+        "decision": "approve",
+        "station": "hr",
+        "groupId": "01M51RVQPW8T4E9YM9YYJ45BPM",
+        "carried": false,
+        "at": "2026-10-16 07:12:15.74998+00"
+      },
+      {
+        "actor": "QA-GFVB-RULES-CLIENT",
+        "decision": "approve",
+        "station": "client_rep",
+        "groupId": "01M51RVSWE89KBMAHGY400PSMX",
+        "carried": false,
+        "at": "2026-10-16 07:12:17.335847+00"
+      }
+    ],
+    "steps": [
+      {
+        "ordinal": 1,
+        "station": "preparer",
+        "enteredBy": "QA-GFVB-RULES-SUPERVISOR",
+        "popped": false,
+        "poppedBy": null
+      },
+      {
+        "ordinal": 2,
+        "station": "supervisor",
+        "enteredBy": "QA-GFVB-RULES-SUPERVISOR",
+        "popped": false,
+        "poppedBy": null
+      },
+      {
+        "ordinal": 3,
+        "station": "hr",
+        "enteredBy": "QA-GFVB-RULES-DEPARTMENT-HEAD",
+        "popped": false,
+        "poppedBy": null
+      },
+      {
+        "ordinal": 4,
+        "station": "client_rep",
+        "enteredBy": "QA-GFVB-RULES-HR",
+        "popped": false,
+        "poppedBy": null
+      }
+    ]
+  },
+  "attendance": [
+    {
+      "jobAlias": "90000",
+      "recordId": "01M51RF5WRMEE97KM410FJCV6N",
+      "contractId": "01M4TYDH4F8Q21FYSYHX67VE5W",
+      "departmentId": "01M4TX2NJE15M57C4RX7N0Z44Q",
+      "payableSeconds": 28800,
+      "voided": false,
+      "workflow": "completed",
+      "instanceState": "completed",
+      "dayClassification": {
+        "source": "checkout_threshold",
+        "actualSeconds": 28800,
+        "basicSeconds": 0,
+        "holidaySeconds": 28800
+      },
+      "billingClassification": null
+    }
+  ]
+}
