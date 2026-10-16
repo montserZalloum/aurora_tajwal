@@ -6,6 +6,7 @@ import { loginAs } from '../auth.js'
 import { loadConfig } from '../config.js'
 import { HarnessError } from '../errors.js'
 import { readonlyQuery } from '../sql.js'
+import * as e3 from './e3.js'
 import * as e4 from './e4.js'
 import * as a7 from './a7.js'
 import * as e9 from './e9.js'
@@ -15,7 +16,7 @@ import * as t2 from './t2.js'
 import * as t16 from './t16.js'
 import * as t7 from './t7.js'
 
-export type FixRetestSmokeToken = 'a7-read' | 'e9-read' | 'e9-installment-schedule' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 'e4-map-raw-badge' | 'e4-map-badge' | 't7-queue-overview' | 't7-paired-fails-closed' | 't7-deep-link' | 't7-midnight-detail' | 't7-filtered-row-deep-link' | 't7-pending-detail-waiter'
+export type FixRetestSmokeToken = 'a7-read' | 'e9-read' | 'e9-installment-schedule' | 'p5-read' | 'e3-allowances-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 'e4-map-raw-badge' | 'e4-map-badge' | 't7-queue-overview' | 't7-paired-fails-closed' | 't7-deep-link' | 't7-midnight-detail' | 't7-filtered-row-deep-link' | 't7-pending-detail-waiter'
 
 function requiredE4SmokeValue(name: string, pattern?: RegExp): string {
   const value = process.env[name]?.trim()
@@ -35,13 +36,26 @@ export async function runFixRetestActionSmoke(token: FixRetestSmokeToken): Promi
   // The env-driven E-4 badge-map smoke runs on any guarded tajwal_qa_* clone (QA-A Phosphate run).
   const guardedE4MapBadgeSmoke = token === 'e4-map-badge' && Boolean(config.expectedDb?.startsWith('tajwal_qa_'))
   const guardedA7ReadSmoke = token === 'a7-read' && Boolean(config.expectedDb?.startsWith('tajwal_qa_'))
+  const guardedP5ReadSmoke = token === 'p5-read' && Boolean(config.expectedDb?.startsWith('tajwal_qa_gfva_'))
+  const guardedMaintAllowanceRead = token === 'e3-allowances-read' && Boolean(config.expectedDb?.startsWith('tajwal_qa_gfva_maint05_'))
   const standaloneT7Smoke = token === 't7-paired-fails-closed' || token === 't7-deep-link' || token === 't7-midnight-detail' || token === 't7-filtered-row-deep-link' || token === 't7-pending-detail-waiter'
-  if (!config.expectedDb?.startsWith('tajwal_qa_pfr') && !amcoUiSmoke && !tadamonUiSmoke && !tadamonE9Smoke && !standaloneT7Smoke && !guardedE4MapBadgeSmoke && !guardedA7ReadSmoke) {
+  if (!config.expectedDb?.startsWith('tajwal_qa_pfr') && !amcoUiSmoke && !tadamonUiSmoke && !tadamonE9Smoke && !standaloneT7Smoke && !guardedE4MapBadgeSmoke && !guardedA7ReadSmoke && !guardedP5ReadSmoke && !guardedMaintAllowanceRead) {
     throw new HarnessError('CONFIGURATION', 'Phosphate fix-retest action smoke requires one guarded pfr clone.')
   }
+  const p5ReadUserId = token === 'p5-read' ? process.env.TAJWAL_E2E_P5_USER_ID?.trim() : undefined
+  const p5ReadPerson = token === 'p5-read' ? process.env.TAJWAL_E2E_P5_PERSON?.trim() : undefined
+  const e3AllowanceUserId = token === 'e3-allowances-read' ? process.env.TAJWAL_E2E_E3_USER_ID?.trim() : undefined
+  const e3AllowancePerson = token === 'e3-allowances-read' ? process.env.TAJWAL_E2E_E3_PERSON?.trim() : undefined
+  if (token === 'e3-allowances-read' && (e3AllowanceUserId !== 'QA-MAINT05-HR' || !e3AllowancePerson || !guardedMaintAllowanceRead)) {
+    throw new HarnessError('CONFIGURATION', 'E-3 allowance read smoke requires QA-MAINT05-HR, a person key, and a guarded Maint clone.')
+  }
+  const maintP5ReadUser = p5ReadUserId === 'QA-MAINT05-HR' && Boolean(config.expectedDb?.startsWith('tajwal_qa_gfva_maint05_'))
+  if (p5ReadUserId && !['U-104', 'U-133'].includes(p5ReadUserId) && !maintP5ReadUser) {
+    throw new HarnessError('CONFIGURATION', 'P-5 read smoke accepts only the seeded payroll or HR read actor.')
+  }
   const browser = await launchBrowser(config)
-  const userId = token === 't2-readiness-links' || token === 't2-grid-cell' ? 'U-121' : token === 't2-immutable' || token === 't2-manual-immutable' || token === 't16-inbox-read' || token === 't7-queue-overview' || token === 't7-paired-fails-closed' || token === 't7-deep-link' || token === 't7-midnight-detail' || token === 't7-filtered-row-deep-link' ? 'U-140' : token === 'p12-readiness' ? 'U-104' : token === 'a7-read' ? process.env.TAJWAL_E2E_A7_READ_USER_ID?.trim() || 'U-133' : 'U-133'
-  const actorRole = token === 't7-pending-detail-waiter' ? 'test_harness' : token === 't2-readiness-links' || token === 't2-grid-cell' ? 'preparer' : token === 't2-immutable' || token === 't2-manual-immutable' || token === 't16-inbox-read' || token === 't7-queue-overview' || token === 't7-paired-fails-closed' || token === 't7-deep-link' || token === 't7-midnight-detail' || token === 't7-filtered-row-deep-link' ? 'project_manager' : token === 'p12-readiness' ? 'payroll_accountant' : 'HR'
+  const userId = token === 't2-readiness-links' || token === 't2-grid-cell' ? 'U-121' : token === 't2-immutable' || token === 't2-manual-immutable' || token === 't16-inbox-read' || token === 't7-queue-overview' || token === 't7-paired-fails-closed' || token === 't7-deep-link' || token === 't7-midnight-detail' || token === 't7-filtered-row-deep-link' ? 'U-140' : token === 'p12-readiness' ? 'U-104' : token === 'a7-read' ? process.env.TAJWAL_E2E_A7_READ_USER_ID?.trim() || 'U-133' : token === 'e3-allowances-read' ? e3AllowanceUserId! : p5ReadUserId || 'U-133'
+  const actorRole = token === 't7-pending-detail-waiter' ? 'test_harness' : token === 't2-readiness-links' || token === 't2-grid-cell' ? 'preparer' : token === 't2-immutable' || token === 't2-manual-immutable' || token === 't16-inbox-read' || token === 't7-queue-overview' || token === 't7-paired-fails-closed' || token === 't7-deep-link' || token === 't7-midnight-detail' || token === 't7-filtered-row-deep-link' ? 'project_manager' : token === 'p12-readiness' || (token === 'p5-read' && userId === 'U-104') ? 'payroll_accountant' : 'HR'
   const context = await createContext(browser, { config, ...(token === 't7-pending-detail-waiter' ? {} : { userId }) })
   try {
     const page = token === 't7-pending-detail-waiter' ? await context.newPage() : await loginAs(context, userId, config)
@@ -219,9 +233,50 @@ export async function runFixRetestActionSmoke(token: FixRetestSmokeToken): Promi
       }
       result = { status: edited.status, batch, sourceRef, updatedInstallments: edited.updatedInstallments, schedule: saved }
     } else if (token === 'p5-read') {
-      const summary = await p5.readSummary(page, {}, { config })
-      const requests = await p5.readRequests(page, {}, { config })
-      result = { ...summary, requestStatuses: requests.map((request) => request.status) }
+      const person = p5ReadPerson
+      const annualOnlyMaintRead = maintP5ReadUser && Boolean(person)
+      let personLookup: { status: number; rowCount: number | null } | null = null
+      const capturePersonLookup = async (response: import('playwright-core').Response) => {
+        const url = new URL(response.url())
+        if (!person || !url.pathname.endsWith('/persons') || url.searchParams.get('q') !== person) return
+        const body = await response.json().catch(() => null) as { rows?: unknown[] } | null
+        personLookup = { status: response.status(), rowCount: Array.isArray(body?.rows) ? body.rows.length : null }
+      }
+      if (person) page.on('response', capturePersonLookup)
+      let summary: Awaited<ReturnType<typeof p5.readSummary>>
+      try {
+        summary = await p5.readSummary(page, person ? { person, ...(annualOnlyMaintRead ? { leaveType: 'إجازة سنوية' } : {}) } : {}, { config })
+      } catch (error) {
+        if (!person) throw error
+        const optionCount = await page.getByTestId('person-picker-option').count().catch(() => 0)
+        const errorVisible = await page.getByTestId('person-picker-error').isVisible().catch(() => false)
+        const cause = error instanceof Error && error.cause instanceof Error ? error.cause.name : error instanceof Error ? error.name : 'unknown'
+        const lookup = personLookup as { status: number; rowCount: number | null } | null
+        throw new HarnessError('AUTOMATION', `P-5 summary smoke failed (${cause}); person search HTTP ${lookup?.status ?? 'unobserved'}, returned rows ${lookup?.rowCount ?? 'unknown'}, visible options ${optionCount}, API error callout ${errorVisible}.`)
+      } finally {
+        if (person) page.off('response', capturePersonLookup)
+      }
+      if (!Array.isArray(summary.balances) || (person && summary.balanceRows !== summary.balances.length)) {
+        throw new HarnessError('CONFIGURATION', 'P-5 balance summary did not return structured balance rows.')
+      }
+      if (annualOnlyMaintRead) {
+        if (summary.balanceRows !== 1 || summary.balances.length !== 1 || !summary.balances[0]?.leaveType.includes('سنوية')) {
+          throw new HarnessError('CONFIGURATION', 'Maint P-5 smoke expected the selected annual leave balance only.')
+        }
+        result = summary
+      } else {
+        const requests = await p5.readRequests(page, {}, { config })
+        result = { ...summary, requestStatuses: requests.map((request) => request.status) }
+      }
+    } else if (token === 'e3-allowances-read') {
+      const contractRead = await e3.readContracts(page, { person: e3AllowancePerson!, asOf: '2026-05-01' }, { config })
+      const contracts = contractRead.contracts.filter((row) => row.id)
+      if (contracts.length !== 1) throw new HarnessError('CONFIGURATION', `E-3 allowance smoke needs one readable contract row; found ${contracts.length}.`)
+      const contractId = contracts[0]?.id
+      if (!contractId) throw new HarnessError('CONFIGURATION', 'E-3 allowance smoke contract key is empty.')
+      const summary = await e3.readAllowances(page, { person: e3AllowancePerson!, contract: contractId, asOf: '2026-05-01' }, { config })
+      if (summary.allowances.length === 0) throw new HarnessError('CONFIGURATION', 'E-3 allowance smoke needs at least one visible allowance row.')
+      result = { person: 'N16', asOf: summary.asOf, contractRows: contracts.length, allowanceRows: summary.allowances.length, scopes: summary.allowances.map((row) => row.scope) }
     } else if (token === 't2-grid-cell') {
       const cohort = '/Users/montaser/projects/corex-customers/tajwal/qa/coverage/2026-07/phosphate/runs/2026-10-04-run-01/calc/ui-cohort.json'
       const inventory = '/Users/montaser/projects/corex-customers/tajwal/docs/self-learning/cohorts/phosphate-2026-07/inventory.yaml'

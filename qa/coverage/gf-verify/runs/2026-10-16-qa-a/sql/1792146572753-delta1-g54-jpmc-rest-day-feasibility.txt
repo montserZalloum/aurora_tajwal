@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gfva_d1_g54_jpmc_imported", "month" : "2026-07", "dailyWageContracts" : 18, "dailyWagePeople" : 18, "rosterDaysByKind" : { "work" : 558 }, "restRosterDays" : 0, "restRosterDaysWithAttendance" : 0, "emptyRestRosterDays" : []}

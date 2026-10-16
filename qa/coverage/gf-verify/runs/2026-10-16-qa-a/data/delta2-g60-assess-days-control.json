@@ -1,0 +1,48 @@
+{
+  "gap": "G-60",
+  "mode": "control",
+  "database": "tajwal_qa_gfva_d1_g60_phosphate_imported_control",
+  "actor": "U-121",
+  "screen": "T-2",
+  "decisions": [
+    {
+      "date": "2026-07-15",
+      "decision": "accept_roster_suggestion",
+      "httpStatus": 201,
+      "attendanceOrigin": "roster_suggestion_accepted"
+    },
+    {
+      "date": "2026-07-22",
+      "decision": "accept_roster_suggestion",
+      "httpStatus": 201,
+      "attendanceOrigin": "roster_suggestion_accepted"
+    },
+    {
+      "date": "2026-07-27",
+      "decision": "accept_roster_suggestion",
+      "httpStatus": 201,
+      "attendanceOrigin": "roster_suggestion_accepted"
+    },
+    {
+      "date": "2026-07-31",
+      "decision": "accept_roster_suggestion",
+      "httpStatus": 201,
+      "attendanceOrigin": "roster_suggestion_accepted"
+    },
+    {
+      "date": "2026-07-31",
+      "decision": "accept_roster_suggestion",
+      "httpStatus": 201,
+      "attendanceOrigin": "roster_suggestion_accepted"
+    },
+    {
+      "date": "2026-07-31",
+      "decision": "accept_roster_suggestion",
+      "httpStatus": 201,
+      "attendanceOrigin": "roster_suggestion_accepted"
+    }
+  ],
+  "targetCount": 6,
+  "scopeSql": "sql/1792147019081-delta2-g60-assess-scope-control.txt",
+  "verdict": "PASS"
+}

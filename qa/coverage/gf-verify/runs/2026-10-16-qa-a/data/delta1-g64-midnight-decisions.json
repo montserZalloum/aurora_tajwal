@@ -1,0 +1,40 @@
+{
+  "gap": "G-64",
+  "database": "tajwal_qa_gfva_d1_g64_gas05",
+  "actor": "U-140",
+  "before": {
+    "database": "tajwal_qa_gfva_d1_g64_gas05",
+    "items": 3,
+    "open": 3,
+    "resolved": 0
+  },
+  "decisions": [
+    {
+      "alias": "G04",
+      "date": "2026-05-29",
+      "status": 200
+    },
+    {
+      "alias": "G08",
+      "date": "2026-05-29",
+      "status": 200
+    },
+    {
+      "alias": "G15",
+      "date": "2026-05-29",
+      "status": 200
+    }
+  ],
+  "readback": {
+    "database": "tajwal_qa_gfva_d1_g64_gas05",
+    "items": 3,
+    "resolved": 3,
+    "correctChoice": 3
+  },
+  "verdict": "PASS",
+  "classification": null,
+  "sqlEvidence": [
+    "sql/1792145006196-delta1-g64-midnight-before.txt",
+    "sql/1792145009204-delta1-g64-midnight-after.txt"
+  ]
+}

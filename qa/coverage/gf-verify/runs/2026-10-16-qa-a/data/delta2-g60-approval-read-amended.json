@@ -1,0 +1,88 @@
+{
+  "gap": "G-60",
+  "mode": "amended",
+  "database": "tajwal_qa_gfva_d1_g60_phosphate_imported_amended",
+  "sheets": [
+    {
+      "date": "2026-07-15",
+      "approval": {
+        "status": "مفتوح",
+        "path": "لم يبدأ مسار الاعتماد",
+        "completed": "",
+        "changes": ""
+      },
+      "readiness": {
+        "ready": false,
+        "blockerCount": 5,
+        "blockerKinds": [
+          "orphan_out",
+          "unauthorised_overtime"
+        ],
+        "signDisabled": true
+      }
+    },
+    {
+      "date": "2026-07-22",
+      "approval": {
+        "status": "مفتوح",
+        "path": "لم يبدأ مسار الاعتماد",
+        "completed": "",
+        "changes": ""
+      },
+      "readiness": {
+        "ready": false,
+        "blockerCount": 5,
+        "blockerKinds": [
+          "over_20h_span",
+          "over_24h_person_day",
+          "unauthorised_overtime",
+          "unpaired_punch"
+        ],
+        "signDisabled": true
+      }
+    },
+    {
+      "date": "2026-07-27",
+      "approval": {
+        "status": "مفتوح",
+        "path": "لم يبدأ مسار الاعتماد",
+        "completed": "",
+        "changes": ""
+      },
+      "readiness": {
+        "ready": false,
+        "blockerCount": 6,
+        "blockerKinds": [
+          "unauthorised_overtime",
+          "unpaired_punch"
+        ],
+        "signDisabled": true
+      }
+    },
+    {
+      "date": "2026-07-31",
+      "approval": {
+        "status": "مفتوح",
+        "path": "لم يبدأ مسار الاعتماد",
+        "completed": "",
+        "changes": ""
+      },
+      "readiness": {
+        "ready": false,
+        "blockerCount": 5,
+        "blockerKinds": [
+          "out_of_roster_not_accepted",
+          "unpaired_punch"
+        ],
+        "signDisabled": true
+      }
+    }
+  ],
+  "e04DeviceAttendance": {
+    "rowCount": 2,
+    "pairCount": 1,
+    "crossesMidnight": true,
+    "durationSeconds": 57120,
+    "entryDate": "2026-07-26"
+  }
+}

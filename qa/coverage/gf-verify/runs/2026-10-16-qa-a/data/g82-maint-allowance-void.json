@@ -1,0 +1,149 @@
+{
+  "gap": "G-82",
+  "database": "tajwal_qa_gfva_maint05_settled",
+  "actors": [
+    "QA-MAINT05-HR",
+    "QA-MAINT05-PAYROLL"
+  ],
+  "actionOutcome": {
+    "alias": "N16",
+    "setup": "Known mis-keyed 100 JOD personal allowance recreated through E-3 because the guarded clone includes the earlier SQL workaround state.",
+    "beforeRun": {
+      "sequence": 3,
+      "status": "مكتمل"
+    },
+    "voidStatus": 201,
+    "voidReadback": {
+      "scope": "بدل شخصيملغى",
+      "amount": "100.0000",
+      "validity": "01/05/2026 — مستمر",
+      "reasonPresent": true
+    },
+    "afterRun": {
+      "sequence": 4,
+      "status": "مكتمل"
+    }
+  },
+  "actionError": null,
+  "sqlEvidence": "sql/1792134928109-g82-maint-allowance-void-readback.txt",
+  "readback": {
+    "database": "tajwal_qa_gfva_maint05_settled",
+    "alias": "N16",
+    "allowanceRows": [
+      {
+        "scope": "general",
+        "amount": "50.0000",
+        "validFrom": "2026-05-01",
+        "voided": false,
+        "reasonSaved": false
+      },
+      {
+        "scope": "personal",
+        "amount": "100.0000",
+        "validFrom": "2026-05-01",
+        "voided": true,
+        "reasonSaved": true
+      }
+    ],
+    "runs": [
+      {
+        "checkpoint": "before_void",
+        "sequence": 3,
+        "status": "completed",
+        "allowanceLines": [
+          {
+            "lineType": "allowance_general",
+            "exactAmount": "36.95652173913043478260",
+            "displayAmount": "36.9565",
+            "payable": true
+          },
+          {
+            "lineType": "allowance_personal",
+            "exactAmount": "100.00000000000000000000",
+            "displayAmount": "100.0000",
+            "payable": true
+          },
+          {
+            "lineType": "holiday_allowance",
+            "exactAmount": "0.00000000000000000000",
+            "displayAmount": "0.0000",
+            "payable": true
+          }
+        ]
+      },
+      {
+        "checkpoint": "after_void",
+        "sequence": 4,
+        "status": "completed",
+        "allowanceLines": [
+          {
+            "lineType": "allowance_general",
+            "exactAmount": "36.95652173913043478260",
+            "displayAmount": "36.9565",
+            "payable": true
+          },
+          {
+            "lineType": "holiday_allowance",
+            "exactAmount": "0.00000000000000000000",
+            "displayAmount": "0.0000",
+            "payable": true
+          }
+        ]
+      }
+    ],
+    "periodStatus": "open",
+    "approvalStatus": {
+      "periodSheets": 31,
+      "sheetStates": [
+        {
+          "status": "open",
+          "count": 2
+        },
+        {
+          "status": "supervisor_signed",
+          "count": 29
+        }
+      ],
+      "completedInstances": 29,
+      "incompleteInstances": 0,
+      "routeSteps": [
+        {
+          "ordinal": 1,
+          "stationKind": "preparer",
+          "roleCode": "site_supervisor",
+          "routedSheets": 29,
+          "completedSteps": 0
+        },
+        {
+          "ordinal": 2,
+          "stationKind": "supervisor",
+          "roleCode": "department_head",
+          "routedSheets": 29,
+          "completedSteps": 29
+        },
+        {
+          "ordinal": 3,
+          "stationKind": "hr",
+          "roleCode": "hr",
+          "routedSheets": 29,
+          "completedSteps": 29
+        },
+        {
+          "ordinal": 4,
+          "stationKind": "client_rep",
+          "roleCode": "external_client_rep",
+          "routedSheets": 29,
+          "completedSteps": 29
+        }
+      ]
+    },
+    "expectedVsActual": {
+      "beforeHasPersonal100": true,
+      "afterHasPersonal100": false,
+      "voidedRowReasonSaved": true,
+      "existingGeneral50Retained": true,
+      "approvalInstancesComplete": true,
+      "activeMisKeyedRowsAfter": 0
+    }
+  }
+}

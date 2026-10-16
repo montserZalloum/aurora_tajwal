@@ -1,0 +1,126 @@
+{
+  "gap": "G-60",
+  "mode": "control",
+  "label": "DERIVED one-variable July 2 same-rate amendment; identical unamended Phosphate July twin",
+  "database": "tajwal_qa_gfva_d1_g60_phosphate_imported_control",
+  "actors": {
+    "hr": "U-133",
+    "payroll": "U-104"
+  },
+  "alias": "E04",
+  "sourceMonthlySalary": "990.2000",
+  "amendment": null,
+  "browser": {
+    "classification": {
+      "scope": "department",
+      "period": "2026-07",
+      "permissionVerified": true,
+      "runStatus": "complete",
+      "recordCount": 161,
+      "changedCount": 0,
+      "unchangedCount": 161,
+      "haltedCount": 0,
+      "lockedSkipped": 0,
+      "clientFinalSkipped": 0,
+      "queueItemsOpened": 0,
+      "queueItemsClosed": 0,
+      "coverageStatus": "complete",
+      "coverageRecords": 161,
+      "coverageClassified": 161,
+      "coverageMissing": 0,
+      "coverageStale": 0,
+      "coverageHalted": 0
+    },
+    "payroll": {
+      "alias": "E04",
+      "runStatus": "محجوب",
+      "halts": 15,
+      "payslip": {
+        "status": "محجوبة",
+        "net": "صافي الشخص (المُجمَّع) 952.1153",
+        "lines": [
+          {
+            "type": "الأجر الأساسيعدد: 720,000 ثانية",
+            "quantity": "720,000",
+            "rate": "3.99274193548387096774952.1153",
+            "amount": "952.1153"
+          },
+          {
+            "type": "استحقاق يوم الراحةعدد: 138,461 ثانية",
+            "quantity": "138,461",
+            "rate": "3.992741935483870967740.0000",
+            "amount": "0.0000"
+          },
+          {
+            "type": "بدل العطلة الرسميةعدد: 0 ثانية",
+            "quantity": "0",
+            "rate": "3.992741935483870967740.0000",
+            "amount": "0.0000"
+          },
+          {
+            "type": "العمل الإضافيعدد: 898,140 ثانية",
+            "quantity": "898,140",
+            "rate": null,
+            "amount": "0.0000"
+          }
+        ]
+      }
+    },
+    "payslip": {
+      "status": "محجوبة",
+      "net": "صافي الشخص (المُجمَّع) 952.1153",
+      "lines": [
+        {
+          "type": "الأجر الأساسيعدد: 720,000 ثانية",
+          "quantity": "720,000",
+          "rate": "3.99274193548387096774952.1153",
+          "amount": "952.1153"
+        },
+        {
+          "type": "استحقاق يوم الراحةعدد: 138,461 ثانية",
+          "quantity": "138,461",
+          "rate": "3.992741935483870967740.0000",
+          "amount": "0.0000"
+        },
+        {
+          "type": "بدل العطلة الرسميةعدد: 0 ثانية",
+          "quantity": "0",
+          "rate": "3.992741935483870967740.0000",
+          "amount": "0.0000"
+        },
+        {
+          "type": "العمل الإضافيعدد: 898,140 ثانية",
+          "quantity": "898,140",
+          "rate": null,
+          "amount": "0.0000"
+        }
+      ]
+    }
+  },
+  "readback": {
+    "database": "tajwal_qa_gfva_d1_g60_phosphate_imported_control",
+    "alias": "E04",
+    "run": {
+      "sequence": 3,
+      "status": "halted"
+    },
+    "versions": [
+      {
+        "segment": "predecessor",
+        "from": "2026-07-01",
+        "to": null,
+        "rate": "990.2000"
+      }
+    ],
+    "basic": {
+      "exact": "952.11538461538461538461",
+      "stored4dp": "952.1153"
+    },
+    "gross": "952.11538461538461538461",
+    "net": "952.11538461538461538461"
+  },
+  "sqlEvidence": "sql/1792147511947-delta1-g60-phosphate-control-payslip-readback.txt",
+  "comparison": null,
+  "verdict": "BLOCKED",
+  "classification": "environment"
+}

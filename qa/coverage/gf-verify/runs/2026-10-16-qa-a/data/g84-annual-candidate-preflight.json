@@ -1,0 +1,10 @@
+{
+  "database": "tajwal_qa_gfva_maint05_world3",
+  "alias": "N22",
+  "annualEntitlement": "14.00",
+  "accrualRule": "monthly_pro_rata",
+  "annualLedgerRows": 0,
+  "annualOpeningOrAccrualRows": 0,
+  "annualRequestRows": 0,
+  "sqlEvidence": "sql/1792136595480-g84-annual-candidate-preflight.txt"
+}

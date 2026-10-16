@@ -1,0 +1,461 @@
+{
+  "gap": "G-86",
+  "database": "tajwal_qa_gfva_g86_shutdown",
+  "cycleOptions": [
+    {
+      "label": "دورة 13/04/2026–17/05/2026 · مفتوحة"
+    }
+  ],
+  "sourceTwins": [
+    {
+      "alias": "S014",
+      "effectiveChange": "2026-04-29",
+      "predecessorRate": "20.0000",
+      "predecessorStart": "2026-04-20",
+      "successorRate": "40.0000"
+    },
+    {
+      "alias": "S027",
+      "effectiveChange": "2026-04-28",
+      "predecessorRate": "40.0000",
+      "predecessorStart": "2026-04-26",
+      "successorRate": "20.0000"
+    },
+    {
+      "alias": "S085",
+      "effectiveChange": "2026-04-24",
+      "predecessorRate": "20.0000",
+      "predecessorStart": "2026-04-20",
+      "successorRate": "40.0000"
+    },
+    {
+      "alias": "S164",
+      "effectiveChange": "2026-04-28",
+      "predecessorRate": "17.0000",
+      "predecessorStart": "2026-04-24",
+      "successorRate": "35.0000"
+    },
+    {
+      "alias": "S260",
+      "effectiveChange": "2026-04-30",
+      "predecessorRate": "20.0000",
+      "predecessorStart": "2026-04-26",
+      "successorRate": "17.0000"
+    },
+    {
+      "alias": "S263",
+      "effectiveChange": "2026-04-29",
+      "predecessorRate": "17.0000",
+      "predecessorStart": "2026-04-25",
+      "successorRate": "17.0000"
+    }
+  ],
+  "contractsByAlias": [
+    {
+      "alias": "S014",
+      "asOf": "2026-05-05",
+      "contracts": [
+        {
+          "attendanceType": "يوميات",
+          "rate": "40.0000أجر لكل يوم",
+          "range": "29/04/2026إلى 18/05/2026",
+          "status": null
+        }
+      ]
+    },
+    {
+      "alias": "S027",
+      "asOf": "2026-05-05",
+      "contracts": [
+        {
+          "attendanceType": "يوميات",
+          "rate": "20.0000أجر لكل يوم",
+          "range": "28/04/2026إلى 18/05/2026",
+          "status": null
+        }
+      ]
+    },
+    {
+      "alias": "S085",
+      "asOf": "2026-05-05",
+      "contracts": [
+        {
+          "attendanceType": "يوميات",
+          "rate": "40.0000أجر لكل يوم",
+          "range": "24/04/2026إلى 18/05/2026",
+          "status": null
+        }
+      ]
+    },
+    {
+      "alias": "S164",
+      "asOf": "2026-05-05",
+      "contracts": [
+        {
+          "attendanceType": "يوميات",
+          "rate": "35.0000أجر لكل يوم",
+          "range": "28/04/2026إلى 18/05/2026",
+          "status": null
+        }
+      ]
+    },
+    {
+      "alias": "S260",
+      "asOf": "2026-05-05",
+      "contracts": [
+        {
+          "attendanceType": "يوميات",
+          "rate": "17.0000أجر لكل يوم",
+          "range": "30/04/2026إلى 18/05/2026",
+          "status": null
+        }
+      ]
+    },
+    {
+      "alias": "S263",
+      "asOf": "2026-05-05",
+      "contracts": [
+        {
+          "attendanceType": "يوميات",
+          "rate": "17.0000أجر لكل يوم",
+          "range": "29/04/2026إلى 18/05/2026",
+          "status": null
+        }
+      ]
+    }
+  ],
+  "readback": {
+    "database": "tajwal_qa_gfva_g86_shutdown",
+    "cycles": [
+      {
+        "kind": "free_date",
+        "status": "open",
+        "periodStart": "2026-04-13",
+        "periodEnd": "2026-05-17",
+        "endMode": "planned_editable",
+        "standardDayHours": 12,
+        "participantCount": 41
+      }
+    ],
+    "targetParticipation": [
+      {
+        "alias": "S014",
+        "periodStart": "2026-04-13",
+        "periodEnd": "2026-05-17",
+        "predecessorSelected": 1,
+        "selectedContractRows": 1
+      },
+      {
+        "alias": "S027",
+        "periodStart": "2026-04-13",
+        "periodEnd": "2026-05-17",
+        "predecessorSelected": 1,
+        "selectedContractRows": 1
+      },
+      {
+        "alias": "S085",
+        "periodStart": "2026-04-13",
+        "periodEnd": "2026-05-17",
+        "predecessorSelected": 1,
+        "selectedContractRows": 1
+      },
+      {
+        "alias": "S164",
+        "periodStart": "2026-04-13",
+        "periodEnd": "2026-05-17",
+        "predecessorSelected": 1,
+        "selectedContractRows": 1
+      },
+      {
+        "alias": "S260",
+        "periodStart": "2026-04-13",
+        "periodEnd": "2026-05-17",
+        "predecessorSelected": 1,
+        "selectedContractRows": 1
+      },
+      {
+        "alias": "S263",
+        "periodStart": "2026-04-13",
+        "periodEnd": "2026-05-17",
+        "predecessorSelected": 1,
+        "selectedContractRows": 1
+      }
+    ],
+    "sheetStates": [
+      {
+        "date": "2026-04-13",
+        "status": "supervisor_signed",
+        "sheets": 1,
+        "completedInstances": 1,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-04-14",
+        "status": "supervisor_signed",
+        "sheets": 1,
+        "completedInstances": 1,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-04-15",
+        "status": "supervisor_signed",
+        "sheets": 1,
+        "completedInstances": 1,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-04-16",
+        "status": "supervisor_signed",
+        "sheets": 1,
+        "completedInstances": 1,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-04-17",
+        "status": "supervisor_signed",
+        "sheets": 1,
+        "completedInstances": 1,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-04-18",
+        "status": "supervisor_signed",
+        "sheets": 1,
+        "completedInstances": 1,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-04-19",
+        "status": "supervisor_signed",
+        "sheets": 1,
+        "completedInstances": 1,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-04-20",
+        "status": "supervisor_signed",
+        "sheets": 1,
+        "completedInstances": 1,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-04-21",
+        "status": "supervisor_signed",
+        "sheets": 1,
+        "completedInstances": 1,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-04-22",
+        "status": "supervisor_signed",
+        "sheets": 1,
+        "completedInstances": 1,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-04-23",
+        "status": "supervisor_signed",
+        "sheets": 1,
+        "completedInstances": 1,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-04-24",
+        "status": "supervisor_signed",
+        "sheets": 1,
+        "completedInstances": 1,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-04-25",
+        "status": "supervisor_signed",
+        "sheets": 1,
+        "completedInstances": 1,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-04-26",
+        "status": "supervisor_signed",
+        "sheets": 1,
+        "completedInstances": 1,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-04-27",
+        "status": "open",
+        "sheets": 1,
+        "completedInstances": 0,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-04-28",
+        "status": "supervisor_signed",
+        "sheets": 1,
+        "completedInstances": 1,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-04-29",
+        "status": "open",
+        "sheets": 1,
+        "completedInstances": 0,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-04-30",
+        "status": "supervisor_signed",
+        "sheets": 1,
+        "completedInstances": 1,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-05-01",
+        "status": "open",
+        "sheets": 1,
+        "completedInstances": 0,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-05-02",
+        "status": "open",
+        "sheets": 1,
+        "completedInstances": 0,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-05-03",
+        "status": "supervisor_signed",
+        "sheets": 1,
+        "completedInstances": 1,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-05-04",
+        "status": "supervisor_signed",
+        "sheets": 1,
+        "completedInstances": 1,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-05-05",
+        "status": "supervisor_signed",
+        "sheets": 1,
+        "completedInstances": 1,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-05-06",
+        "status": "open",
+        "sheets": 1,
+        "completedInstances": 0,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-05-07",
+        "status": "open",
+        "sheets": 1,
+        "completedInstances": 0,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-05-08",
+        "status": "open",
+        "sheets": 1,
+        "completedInstances": 0,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-05-09",
+        "status": "open",
+        "sheets": 1,
+        "completedInstances": 0,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-05-10",
+        "status": "open",
+        "sheets": 1,
+        "completedInstances": 0,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-05-11",
+        "status": "open",
+        "sheets": 1,
+        "completedInstances": 0,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-05-12",
+        "status": "open",
+        "sheets": 1,
+        "completedInstances": 0,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-05-13",
+        "status": "open",
+        "sheets": 1,
+        "completedInstances": 0,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-05-14",
+        "status": "supervisor_signed",
+        "sheets": 1,
+        "completedInstances": 1,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-05-15",
+        "status": "supervisor_signed",
+        "sheets": 1,
+        "completedInstances": 1,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-05-16",
+        "status": "supervisor_signed",
+        "sheets": 1,
+        "completedInstances": 1,
+        "incompleteInstances": 0
+      },
+      {
+        "date": "2026-05-17",
+        "status": "supervisor_signed",
+        "sheets": 1,
+        "completedInstances": 1,
+        "incompleteInstances": 0
+      }
+    ],
+    "approvalStages": [
+      {
+        "ordinal": 1,
+        "role": "site_supervisor",
+        "routedSheets": 23,
+        "completedSteps": 23
+      },
+      {
+        "ordinal": 2,
+        "role": "department_head",
+        "routedSheets": 23,
+        "completedSteps": 23
+      },
+      {
+        "ordinal": 3,
+        "role": "hr",
+        "routedSheets": 23,
+        "completedSteps": 23
+      },
+      {
+        "ordinal": 4,
+        "role": "external_client_rep",
+        "routedSheets": 23,
+        "completedSteps": 23
+      }
+    ],
+    "cycleRuns": 0,
+    "paymentRuns": 0
+  },
+  "sqlEvidence": "sql/1792140144298-g86-shutdown-cycle-preflight.txt"
+}

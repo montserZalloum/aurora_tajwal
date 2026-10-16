@@ -1,0 +1,143 @@
+{
+  "gap": "G-60",
+  "database": "tajwal_qa_gfva_d1_g60_golden_sheets_control",
+  "mode": "control",
+  "label": "Unamended Golden May control for the DERIVED one-variable 2 May same-rate amendment; 31-day month",
+  "actorRoles": {
+    "hr": "QA-GOLD05-HR",
+    "payroll": "QA-GOLD05-PAYROLL"
+  },
+  "alias": "D01",
+  "amendment": null,
+  "browser": {
+    "payroll": {
+      "alias": "D01",
+      "status": "مكتمل",
+      "haltCount": 0,
+      "payslip": {
+        "status": "محسوبة",
+        "net": "صافي الشخص (المُجمَّع) 462.4999",
+        "lines": [
+          {
+            "type": "الأجر الأساسيعدد: 576,000 ثانية",
+            "quantity": "576,000",
+            "rate": "2.01612903225806451612483.8709",
+            "amount": "483.8709"
+          },
+          {
+            "type": "استحقاق يوم الراحةعدد: 144,000 ثانية",
+            "quantity": "144,000",
+            "rate": "2.016129032258064516120.0000",
+            "amount": "0.0000"
+          },
+          {
+            "type": "بدل العطلة الرسميةعدد: 144,000 ثانية",
+            "quantity": "144,000",
+            "rate": "2.016129032258064516120.0000",
+            "amount": "0.0000"
+          },
+          {
+            "type": "أجر إجازة— إجازة سنويةعدد: 28,800 ثانية",
+            "quantity": "28,800",
+            "rate": "2.0161290322580645161216.1290",
+            "amount": "16.1290"
+          },
+          {
+            "type": "الضمان الاجتماعي — حصة العامل37.5000تجاوز",
+            "quantity": null,
+            "rate": null,
+            "amount": "37.5000"
+          },
+          {
+            "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي71.2500تجاوز",
+            "quantity": null,
+            "rate": null,
+            "amount": "71.2500"
+          },
+          {
+            "type": "ضريبة الدخل0.0000تجاوز",
+            "quantity": null,
+            "rate": null,
+            "amount": "0.0000"
+          }
+        ]
+      }
+    },
+    "payslip": {
+      "status": "محسوبة",
+      "net": "صافي الشخص (المُجمَّع) 462.4999",
+      "lines": [
+        {
+          "type": "الأجر الأساسيعدد: 576,000 ثانية",
+          "quantity": "576,000",
+          "rate": "2.01612903225806451612483.8709",
+          "amount": "483.8709"
+        },
+        {
+          "type": "استحقاق يوم الراحةعدد: 144,000 ثانية",
+          "quantity": "144,000",
+          "rate": "2.016129032258064516120.0000",
+          "amount": "0.0000"
+        },
+        {
+          "type": "بدل العطلة الرسميةعدد: 144,000 ثانية",
+          "quantity": "144,000",
+          "rate": "2.016129032258064516120.0000",
+          "amount": "0.0000"
+        },
+        {
+          "type": "أجر إجازة— إجازة سنويةعدد: 28,800 ثانية",
+          "quantity": "28,800",
+          "rate": "2.0161290322580645161216.1290",
+          "amount": "16.1290"
+        },
+        {
+          "type": "الضمان الاجتماعي — حصة العامل37.5000تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "37.5000"
+        },
+        {
+          "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي71.2500تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "71.2500"
+        },
+        {
+          "type": "ضريبة الدخل0.0000تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "0.0000"
+        }
+      ]
+    }
+  },
+  "readback": {
+    "database": "tajwal_qa_gfva_d1_g60_golden_sheets_control",
+    "alias": "D01",
+    "run": {
+      "sequence": 2,
+      "status": "completed"
+    },
+    "basic": {
+      "basic_exact": "483.87096774193548387096",
+      "basic_4dp": "483.8709",
+      "base_pay_exact": "499.99999999999999999999",
+      "base_pay_4dp": "499.9999",
+      "gross_4dp": "608.7499"
+    },
+    "approvalBasisRows": 1,
+    "approvalSheets": 31,
+    "completedApprovalInstances": 31
+  },
+  "expected": {
+    "monthlyBasePay4dp": "500.0000",
+    "paidToCents": "500.00",
+    "netPayControlComparable": true
+  },
+  "comparison": null,
+  "sqlEvidence": "sql/1792144223092-delta1-g60-golden-control-payslip-readback.txt",
+  "verdict": "FAIL — control basic plus leave-pay is 499.9999; paired amendment comparison remains incomplete",
+  "classification": "product",
+  "secondaryBlocker": "environment — Golden E-3 was refused on client-final sheets; Phosphate P-2 was blocked by six unassessed workdays"
+}

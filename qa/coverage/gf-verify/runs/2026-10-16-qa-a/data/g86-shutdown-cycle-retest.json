@@ -1,0 +1,527 @@
+{
+  "gap": "G-86",
+  "database": "tajwal_qa_gfva_g86_shutdown",
+  "case": "P-9 selected predecessor participants with in-window E-3 successors; no successor participation rows added in this retest.",
+  "sourceContracts": [
+    {
+      "alias": "S014",
+      "predecessorRate": "20.0000",
+      "successorRate": "40.0000",
+      "predecessorHourlyJod": "1.6667",
+      "successorHourlyJod": "3.3333",
+      "effectiveChange": "2026-04-29"
+    },
+    {
+      "alias": "S027",
+      "predecessorRate": "40.0000",
+      "successorRate": "20.0000",
+      "predecessorHourlyJod": "3.3333",
+      "successorHourlyJod": "1.6667",
+      "effectiveChange": "2026-04-28"
+    },
+    {
+      "alias": "S085",
+      "predecessorRate": "20.0000",
+      "successorRate": "40.0000",
+      "predecessorHourlyJod": "1.6667",
+      "successorHourlyJod": "3.3333",
+      "effectiveChange": "2026-04-24"
+    },
+    {
+      "alias": "S164",
+      "predecessorRate": "17.0000",
+      "successorRate": "35.0000",
+      "predecessorHourlyJod": "1.4167",
+      "successorHourlyJod": "2.9167",
+      "effectiveChange": "2026-04-28"
+    },
+    {
+      "alias": "S260",
+      "predecessorRate": "20.0000",
+      "successorRate": "17.0000",
+      "predecessorHourlyJod": "1.6667",
+      "successorHourlyJod": "1.4167",
+      "effectiveChange": "2026-04-30"
+    },
+    {
+      "alias": "S263",
+      "predecessorRate": "17.0000",
+      "successorRate": "17.0000",
+      "predecessorHourlyJod": "1.4167",
+      "successorHourlyJod": "1.4167",
+      "effectiveChange": "2026-04-29"
+    }
+  ],
+  "precheck": {
+    "database": "tajwal_qa_gfva_g86_shutdown",
+    "cycleCount": 1,
+    "participantCount": 41,
+    "cycleRunCount": 0,
+    "targetParticipants": [
+      {
+        "alias": "S014",
+        "predecessorSelected": true,
+        "successorExplicitlySelected": false
+      },
+      {
+        "alias": "S027",
+        "predecessorSelected": true,
+        "successorExplicitlySelected": false
+      },
+      {
+        "alias": "S085",
+        "predecessorSelected": true,
+        "successorExplicitlySelected": false
+      },
+      {
+        "alias": "S164",
+        "predecessorSelected": true,
+        "successorExplicitlySelected": false
+      },
+      {
+        "alias": "S260",
+        "predecessorSelected": true,
+        "successorExplicitlySelected": false
+      },
+      {
+        "alias": "S263",
+        "predecessorSelected": true,
+        "successorExplicitlySelected": false
+      }
+    ],
+    "sqlEvidence": "sql/1792140338898-g86-shutdown-cycle-p2-precheck.txt"
+  },
+  "p9Cycle": {
+    "periodStart": "2026-04-13",
+    "periodEnd": "2026-05-17",
+    "explicitParticipantCount": 41
+  },
+  "p2Audit": {
+    "sequence": null,
+    "status": "مكتمل",
+    "haltCount": 0,
+    "haltCodes": []
+  },
+  "p2AuditError": null,
+  "p2Payment": null,
+  "p2PaymentError": {
+    "name": "ProductError",
+    "kind": "API_NON_2XX",
+    "status": 409,
+    "message": "The POST request returned HTTP 409.",
+    "payload": {
+      "code": "BlockingItems",
+      "message_ar": "لا يمكن إقفال الفترة — 1 بنداً حاجباً مفتوحاً",
+      "message_en": "the period cannot close while 1 blocking item(s) are open",
+      "details": {
+        "items": [
+          {
+            "kind": "unapproved_days",
+            "owner_role": "payroll_accountant",
+            "owner_permission": null,
+            "halt_reason": null,
+            "day_count": 12,
+            "reason_counts": {
+              "unsigned": 12
+            },
+            "days": [
+              {
+                "entry_date": "2026-04-27",
+                "status": "unsigned",
+                "reason": "unsigned"
+              },
+              {
+                "entry_date": "2026-04-29",
+                "status": "unsigned",
+                "reason": "unsigned"
+              },
+              {
+                "entry_date": "2026-05-01",
+                "status": "unsigned",
+                "reason": "unsigned"
+              },
+              {
+                "entry_date": "2026-05-02",
+                "status": "unsigned",
+                "reason": "unsigned"
+              },
+              {
+                "entry_date": "2026-05-06",
+                "status": "unsigned",
+                "reason": "unsigned"
+              },
+              {
+                "entry_date": "2026-05-07",
+                "status": "unsigned",
+                "reason": "unsigned"
+              },
+              {
+                "entry_date": "2026-05-08",
+                "status": "unsigned",
+                "reason": "unsigned"
+              },
+              {
+                "entry_date": "2026-05-09",
+                "status": "unsigned",
+                "reason": "unsigned"
+              },
+              {
+                "entry_date": "2026-05-10",
+                "status": "unsigned",
+                "reason": "unsigned"
+              },
+              {
+                "entry_date": "2026-05-11",
+                "status": "unsigned",
+                "reason": "unsigned"
+              },
+              {
+                "entry_date": "2026-05-12",
+                "status": "unsigned",
+                "reason": "unsigned"
+              },
+              {
+                "entry_date": "2026-05-13",
+                "status": "unsigned",
+                "reason": "unsigned"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "readback": {
+    "database": "tajwal_qa_gfva_g86_shutdown",
+    "runs": [
+      {
+        "versionKind": "audit",
+        "sequence": 1,
+        "status": "completed"
+      }
+    ],
+    "auditRun": {
+      "sequence": 1,
+      "status": "completed"
+    },
+    "explicitParticipants": [
+      {
+        "alias": "S014",
+        "predecessorRows": 1,
+        "successorRows": 0
+      },
+      {
+        "alias": "S027",
+        "predecessorRows": 1,
+        "successorRows": 0
+      },
+      {
+        "alias": "S085",
+        "predecessorRows": 1,
+        "successorRows": 0
+      },
+      {
+        "alias": "S164",
+        "predecessorRows": 1,
+        "successorRows": 0
+      },
+      {
+        "alias": "S260",
+        "predecessorRows": 1,
+        "successorRows": 0
+      },
+      {
+        "alias": "S263",
+        "predecessorRows": 1,
+        "successorRows": 0
+      }
+    ],
+    "segments": [
+      {
+        "alias": "S014",
+        "segment": "predecessor",
+        "attendanceType": "يوميات",
+        "dailyRate": "20.0000",
+        "effectiveFrom": "2026-04-20",
+        "effectiveTo": "2026-04-29",
+        "lineType": "basic",
+        "quantitySeconds": 388800,
+        "hourlyRate": "1.66666666666666666666",
+        "amount": "180.0000",
+        "exactAmount": "180.00000000000000000000"
+      },
+      {
+        "alias": "S014",
+        "segment": "successor",
+        "attendanceType": "يوميات",
+        "dailyRate": "40.0000",
+        "effectiveFrom": "2026-04-29",
+        "effectiveTo": "2026-05-18",
+        "lineType": "basic",
+        "quantitySeconds": 86400,
+        "hourlyRate": "3.33333333333333333333",
+        "amount": "80.0000",
+        "exactAmount": "80.00000000000000000000"
+      },
+      {
+        "alias": "S014",
+        "segment": "successor",
+        "attendanceType": "يوميات",
+        "dailyRate": "40.0000",
+        "effectiveFrom": "2026-04-29",
+        "effectiveTo": "2026-05-18",
+        "lineType": "basic",
+        "quantitySeconds": 471600,
+        "hourlyRate": "3.33333333333333333333",
+        "amount": "436.6666",
+        "exactAmount": "436.66666666666666666666"
+      },
+      {
+        "alias": "S027",
+        "segment": "predecessor",
+        "attendanceType": "يوميات",
+        "dailyRate": "40.0000",
+        "effectiveFrom": "2026-04-26",
+        "effectiveTo": "2026-04-28",
+        "lineType": "basic",
+        "quantitySeconds": 86400,
+        "hourlyRate": "3.33333333333333333333",
+        "amount": "80.0000",
+        "exactAmount": "80.00000000000000000000"
+      },
+      {
+        "alias": "S027",
+        "segment": "successor",
+        "attendanceType": "يوميات",
+        "dailyRate": "20.0000",
+        "effectiveFrom": "2026-04-28",
+        "effectiveTo": "2026-05-18",
+        "lineType": "basic",
+        "quantitySeconds": 0,
+        "hourlyRate": "1.66666666666666666666",
+        "amount": "0.0000",
+        "exactAmount": "0.00000000000000000000"
+      },
+      {
+        "alias": "S027",
+        "segment": "successor",
+        "attendanceType": "يوميات",
+        "dailyRate": "20.0000",
+        "effectiveFrom": "2026-04-28",
+        "effectiveTo": "2026-05-18",
+        "lineType": "basic",
+        "quantitySeconds": 43200,
+        "hourlyRate": "1.66666666666666666666",
+        "amount": "20.0000",
+        "exactAmount": "20.00000000000000000000"
+      },
+      {
+        "alias": "S085",
+        "segment": "predecessor",
+        "attendanceType": "يوميات",
+        "dailyRate": "20.0000",
+        "effectiveFrom": "2026-04-20",
+        "effectiveTo": "2026-04-24",
+        "lineType": "basic",
+        "quantitySeconds": 172800,
+        "hourlyRate": "1.66666666666666666666",
+        "amount": "80.0000",
+        "exactAmount": "80.00000000000000000000"
+      },
+      {
+        "alias": "S085",
+        "segment": "successor",
+        "attendanceType": "يوميات",
+        "dailyRate": "40.0000",
+        "effectiveFrom": "2026-04-24",
+        "effectiveTo": "2026-05-18",
+        "lineType": "basic",
+        "quantitySeconds": 302400,
+        "hourlyRate": "3.33333333333333333333",
+        "amount": "280.0000",
+        "exactAmount": "280.00000000000000000000"
+      },
+      {
+        "alias": "S085",
+        "segment": "successor",
+        "attendanceType": "يوميات",
+        "dailyRate": "40.0000",
+        "effectiveFrom": "2026-04-24",
+        "effectiveTo": "2026-05-18",
+        "lineType": "basic",
+        "quantitySeconds": 428400,
+        "hourlyRate": "3.33333333333333333333",
+        "amount": "396.6666",
+        "exactAmount": "396.66666666666666666666"
+      },
+      {
+        "alias": "S164",
+        "segment": "predecessor",
+        "attendanceType": "يوميات",
+        "dailyRate": "17.0000",
+        "effectiveFrom": "2026-04-24",
+        "effectiveTo": "2026-04-28",
+        "lineType": "basic",
+        "quantitySeconds": 172800,
+        "hourlyRate": "1.41666666666666666666",
+        "amount": "68.0000",
+        "exactAmount": "68.00000000000000000000"
+      },
+      {
+        "alias": "S164",
+        "segment": "successor",
+        "attendanceType": "يوميات",
+        "dailyRate": "35.0000",
+        "effectiveFrom": "2026-04-28",
+        "effectiveTo": "2026-05-18",
+        "lineType": "basic",
+        "quantitySeconds": 129600,
+        "hourlyRate": "2.91666666666666666666",
+        "amount": "105.0000",
+        "exactAmount": "105.00000000000000000000"
+      },
+      {
+        "alias": "S164",
+        "segment": "successor",
+        "attendanceType": "يوميات",
+        "dailyRate": "35.0000",
+        "effectiveFrom": "2026-04-28",
+        "effectiveTo": "2026-05-18",
+        "lineType": "basic",
+        "quantitySeconds": 705600,
+        "hourlyRate": "2.91666666666666666666",
+        "amount": "571.6666",
+        "exactAmount": "571.66666666666666666666"
+      },
+      {
+        "alias": "S260",
+        "segment": "predecessor",
+        "attendanceType": "يوميات",
+        "dailyRate": "20.0000",
+        "effectiveFrom": "2026-04-26",
+        "effectiveTo": "2026-04-30",
+        "lineType": "basic",
+        "quantitySeconds": 172800,
+        "hourlyRate": "1.66666666666666666666",
+        "amount": "80.0000",
+        "exactAmount": "80.00000000000000000000"
+      },
+      {
+        "alias": "S260",
+        "segment": "successor",
+        "attendanceType": "يوميات",
+        "dailyRate": "17.0000",
+        "effectiveFrom": "2026-04-30",
+        "effectiveTo": "2026-05-18",
+        "lineType": "basic",
+        "quantitySeconds": 43200,
+        "hourlyRate": "1.41666666666666666666",
+        "amount": "17.0000",
+        "exactAmount": "17.00000000000000000000"
+      },
+      {
+        "alias": "S260",
+        "segment": "successor",
+        "attendanceType": "يوميات",
+        "dailyRate": "17.0000",
+        "effectiveFrom": "2026-04-30",
+        "effectiveTo": "2026-05-18",
+        "lineType": "basic",
+        "quantitySeconds": 345600,
+        "hourlyRate": "1.41666666666666666666",
+        "amount": "136.0000",
+        "exactAmount": "136.00000000000000000000"
+      },
+      {
+        "alias": "S263",
+        "segment": "predecessor",
+        "attendanceType": "يوميات",
+        "dailyRate": "17.0000",
+        "effectiveFrom": "2026-04-25",
+        "effectiveTo": "2026-04-29",
+        "lineType": "basic",
+        "quantitySeconds": 86400,
+        "hourlyRate": "1.41666666666666666666",
+        "amount": "34.0000",
+        "exactAmount": "34.00000000000000000000"
+      },
+      {
+        "alias": "S263",
+        "segment": "successor",
+        "attendanceType": "يوميات",
+        "dailyRate": "17.0000",
+        "effectiveFrom": "2026-04-29",
+        "effectiveTo": "2026-05-18",
+        "lineType": "basic",
+        "quantitySeconds": 432000,
+        "hourlyRate": "1.41666666666666666666",
+        "amount": "170.0000",
+        "exactAmount": "170.00000000000000000000"
+      },
+      {
+        "alias": "S263",
+        "segment": "successor",
+        "attendanceType": "يوميات",
+        "dailyRate": "17.0000",
+        "effectiveFrom": "2026-04-29",
+        "effectiveTo": "2026-05-18",
+        "lineType": "basic",
+        "quantitySeconds": 86400,
+        "hourlyRate": "1.41666666666666666666",
+        "amount": "34.0000",
+        "exactAmount": "34.00000000000000000000"
+      }
+    ],
+    "approvalSummary": {
+      "sheets": 35,
+      "completedInstances": 23,
+      "incompleteInstances": 0
+    },
+    "approvalSteps": [
+      {
+        "ordinal": 1,
+        "role": "site_supervisor",
+        "routedSheets": 23,
+        "completedSteps": 23
+      },
+      {
+        "ordinal": 2,
+        "role": "department_head",
+        "routedSheets": 23,
+        "completedSteps": 23
+      },
+      {
+        "ordinal": 3,
+        "role": "hr",
+        "routedSheets": 23,
+        "completedSteps": 23
+      },
+      {
+        "ordinal": 4,
+        "role": "external_client_rep",
+        "routedSheets": 23,
+        "completedSteps": 23
+      }
+    ],
+    "runCount": 1,
+    "explicitParticipantCount": 41
+  },
+  "sqlEvidence": "sql/1792140345499-g86-shutdown-cycle-successor-recompute-readback.txt",
+  "screenshots": [
+    "screenshots/g86-shutdown-p2-audit.png",
+    "screenshots/g86-shutdown-p2-payment-blocker.png"
+  ],
+  "traces": [
+    "traces/g86-shutdown-p2-audit.zip",
+    "traces/g86-shutdown-p2-payment-blocker.zip"
+  ],
+  "checks": {
+    "predecessorAndSuccessorSegmentsAtOwnRates": true,
+    "unsignedSuccessorDayBlocker": true,
+    "approvalRoutingUnchanged": true,
+    "noManualSuccessorParticipation": true,
+    "unsignedSuccessorDayDate": "2026-04-29"
+  },
+  "verdict": "VERIFIED",
+  "classification": null
+}

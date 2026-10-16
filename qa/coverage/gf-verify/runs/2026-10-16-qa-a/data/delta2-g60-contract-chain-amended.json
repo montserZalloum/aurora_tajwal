@@ -1,0 +1,18 @@
+{
+  "database": "tajwal_qa_gfva_d1_g60_phosphate_imported_amended",
+  "alias": "E04",
+  "versions": [
+    {
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": "2026-07-02",
+      "rate": 990.2,
+      "predecessorPresent": false
+    },
+    {
+      "effectiveFrom": "2026-07-02",
+      "effectiveTo": null,
+      "rate": 990.2,
+      "predecessorPresent": true
+    }
+  ]
+}

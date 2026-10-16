@@ -323,7 +323,7 @@ if (only === 't7-attribution-assignment') {
   process.exit(0)
 }
 const approvalRoutingTokens = new Set(['a1', 'a2', 'a13', 'a14', 'n1', 't2', 't2-manual', 't2-u4-refusal', 't2-route-probe', 't16', 'c1', 'p11', 'p2', 'b1', 'b2', 't8'])
-const fixRetestActionTokens = new Set(['a7-read', 'e9-read', 'e9-installment-schedule', 'p5-read', 'p12-readiness', 't2-readiness-links', 't2-grid-cell', 't2-immutable', 't2-manual-immutable', 't16-inbox-read', 'e4-map-scope', 'e4-map-raw-badge', 'e4-map-badge', 't7-queue-overview', 't7-paired-fails-closed', 't7-deep-link', 't7-midnight-detail', 't7-filtered-row-deep-link', 't7-pending-detail-waiter'])
+const fixRetestActionTokens = new Set(['a7-read', 'e9-read', 'e9-installment-schedule', 'p5-read', 'e3-allowances-read', 'p12-readiness', 't2-readiness-links', 't2-grid-cell', 't2-immutable', 't2-manual-immutable', 't16-inbox-read', 'e4-map-scope', 'e4-map-raw-badge', 'e4-map-badge', 't7-queue-overview', 't7-paired-fails-closed', 't7-deep-link', 't7-midnight-detail', 't7-filtered-row-deep-link', 't7-pending-detail-waiter'])
 const ocS2ActionTokens = new Set(['t2-out-of-roster', 't16-returned-segment-edit'])
 if (only && ocS2ActionTokens.has(only)) {
   const { runOcS2ActionSmoke } = await import('./smoke-oc-s2.js')
@@ -337,7 +337,7 @@ if (only === 'b2-cancel-draft') {
 }
 if (only && fixRetestActionTokens.has(only)) {
   const { runFixRetestActionSmoke } = await import('./smoke-fix-retest.js')
-  await runFixRetestActionSmoke(only as 'a7-read' | 'e9-read' | 'e9-installment-schedule' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 'e4-map-raw-badge' | 'e4-map-badge' | 't7-queue-overview' | 't7-paired-fails-closed' | 't7-deep-link' | 't7-midnight-detail' | 't7-filtered-row-deep-link' | 't7-pending-detail-waiter')
+  await runFixRetestActionSmoke(only as 'a7-read' | 'e9-read' | 'e9-installment-schedule' | 'p5-read' | 'e3-allowances-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 'e4-map-raw-badge' | 'e4-map-badge' | 't7-queue-overview' | 't7-paired-fails-closed' | 't7-deep-link' | 't7-midnight-detail' | 't7-filtered-row-deep-link' | 't7-pending-detail-waiter')
   process.exit(0)
 }
 if (only && approvalRoutingTokens.has(only)) {
@@ -3221,10 +3221,34 @@ FROM person WHERE id='${C1.id}'`
       date: requiredSmokeEnv('TAJWAL_E2E_T2_SUGGESTION_DATE', /^\d{4}-\d{2}-\d{2}$/),
       site: requiredSmokeEnv('TAJWAL_E2E_T2_SUGGESTION_SITE'),
       department: requiredSmokeEnv('TAJWAL_E2E_T2_SUGGESTION_DEPARTMENT'),
+      ...(process.env.TAJWAL_E2E_T2_SUGGESTION_CONTRACT_ID ? { contractId: requiredSmokeEnv('TAJWAL_E2E_T2_SUGGESTION_CONTRACT_ID') } : {}),
     }
     const owner = await createContext(browser, { config, userId: actorLogin })
     try {
       const ownerPage = await loginAs(owner, actorLogin, config)
+      const expectedRefusalCode = process.env.TAJWAL_E2E_T2_SUGGESTION_EXPECT_REFUSAL?.trim()
+      if (expectedRefusalCode) {
+        let refusal: { status: number; code: string } | null = null
+        try {
+          await t2.acceptRosterSuggestion(ownerPage, fixture, { config, evidence: 'full', evidenceKey: 'delta2-g60-e04-t2-overlap-refusal' })
+        } catch (error) {
+          const candidate = error as { status?: unknown; payload?: { code?: unknown } }
+          if (candidate.status !== 409 || candidate.payload?.code !== expectedRefusalCode) throw error
+          refusal = { status: 409, code: expectedRefusalCode }
+        }
+        if (!refusal) throw new Error('T-2 suggestion smoke expected a refusal, but the suggestion was accepted.')
+        const acceptedCount = readonlyQuery(
+          `SELECT count(*)::int FROM attendance_record ar JOIN person p ON p.id=ar.person_id JOIN punch_pair pp ON pp.id=ar.punch_pair_id
+           WHERE p.master_job_number='${fixture.worker}' AND ar.entry_date=DATE '${fixture.date}' AND pp.origin='roster_suggestion_accepted'
+             AND pp.superseded_by_pair_id IS NULL AND pp.held_by_item_id IS NULL`,
+          { name: 'delta2-g60-t2-refusal-no-acceptance-readback', config },
+        ).result.trim()
+        if (acceptedCount !== '0') throw new Error('T-2 refused a conflicting suggestion but an accepted roster-suggestion row was found.')
+        const safe = { actor: actorLogin, expectedRefusal: refusal, acceptedSuggestionRows: Number(acceptedCount), contractDisambiguation: Boolean(fixture.contractId) }
+        writeFileSync(path.join(config.runDir, 'data', 'action-smoke-t2-roster-suggestion-refusal.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
+        process.stdout.write(`${JSON.stringify(safe)}\n`)
+        return
+      }
       const result = await t2.acceptRosterSuggestion(ownerPage, fixture, { config, evidence: 'shot', evidenceKey: 'R04-T2-roster-suggestion-accepted' })
       const readbackRaw = readonlyQuery(
         `SELECT json_build_object('database',current_database(),'recordId',ar.id,'sourceFlag',ar.source_flag,'origin',pp.origin,'inAt',pp.in_at,'outAt',pp.out_at,'acceptedAt',pp.accepted_at)

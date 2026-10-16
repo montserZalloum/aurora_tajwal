@@ -1,0 +1,36 @@
+{
+  "gap": "G-60",
+  "mode": "control",
+  "database": "tajwal_qa_gfva_d1_g60_phosphate_imported_control",
+  "actor": "U-121",
+  "rows": [
+    {
+      "date": "2026-07-15",
+      "status": "مفتوح",
+      "path": "لم يبدأ مسار الاعتماد",
+      "completed": "",
+      "changes": ""
+    },
+    {
+      "date": "2026-07-22",
+      "status": "مفتوح",
+      "path": "لم يبدأ مسار الاعتماد",
+      "completed": "",
+      "changes": ""
+    },
+    {
+      "date": "2026-07-27",
+      "status": "مفتوح",
+      "path": "لم يبدأ مسار الاعتماد",
+      "completed": "",
+      "changes": ""
+    },
+    {
+      "date": "2026-07-31",
+      "status": "مفتوح",
+      "path": "لم يبدأ مسار الاعتماد",
+      "completed": "",
+      "changes": ""
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gfva_maint05_world2", "alias" : "N21", "annualRequests" : [{"from" : "2026-10-20", "to" : "2026-10-27", "days" : "5.83", "status" : "approved"}, {"from" : "2026-11-10", "to" : "2026-11-12", "days" : "3.00", "status" : "requested"}]}

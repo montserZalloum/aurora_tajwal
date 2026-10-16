@@ -30,6 +30,7 @@ import type {
 import { fmtDate } from '../../lib/format'
 import { todayIso } from '../../lib/iso-date'
 import type { ScreenDef } from '../../nav/screens'
+import { TESTIDS } from '../../testids'
 import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
 import { LEAVE_BALANCE_SOURCE_LABEL_AR } from '@tajwal/contracts'
 
@@ -604,7 +605,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </Callout>
           </div>
         )}
-        <DataTable cols={balCols} rows={balanceRows} rowKey={(b) => b.id} totalRowCount={balanceTotal} totals={balancesQuery.data?.totals} />
+        <DataTable rowTestId={TESTIDS.p5.balanceRow} cols={balCols} rows={balanceRows} rowKey={(b) => b.id} totalRowCount={balanceTotal} totals={balancesQuery.data?.totals} />
       </Card>
 
       <Modal

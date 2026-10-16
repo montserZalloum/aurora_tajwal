@@ -1,0 +1,360 @@
+{
+  "gap": "G-64",
+  "database": "tajwal_qa_gfva_d1_g64_gas05",
+  "actor": "QA-GAS05-SUPERVISOR",
+  "outcomes": [
+    {
+      "date": "2026-05-01",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-02",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-03",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-04",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-05",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-06",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-07",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-08",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-09",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-10",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-11",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-12",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-13",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-14",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-15",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-16",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-17",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-18",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-19",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-20",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-21",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-22",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-23",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-24",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-25",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-26",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-27",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-28",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-29",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-30",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    },
+    {
+      "date": "2026-05-31",
+      "result": "READY",
+      "status": "open",
+      "signEnabled": true
+    }
+  ],
+  "readyDays": 31,
+  "readback": {
+    "database": "tajwal_qa_gfva_d1_g64_gas05",
+    "sheets": 31,
+    "open": 31,
+    "completedInstances": 0,
+    "dates": [
+      {
+        "date": "2026-05-01",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-02",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-03",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-04",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-05",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-06",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-07",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-08",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-09",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-10",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-11",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-12",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-13",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-14",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-15",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-16",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-17",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-18",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-19",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-20",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-21",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-22",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-23",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-24",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-25",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-26",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-27",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-28",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-29",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-30",
+        "status": "open",
+        "approvalState": null
+      },
+      {
+        "date": "2026-05-31",
+        "status": "open",
+        "approvalState": null
+      }
+    ]
+  },
+  "verdict": "PASS",
+  "classification": null,
+  "sqlEvidence": "sql/1792145055769-delta1-g64-daily-sheet-preparation-readback.txt"
+}

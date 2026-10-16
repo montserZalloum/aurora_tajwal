@@ -623,6 +623,9 @@ export const TESTIDS = {
     negativeNetOverrideRow: 'p4-negative-net-override-row',
     negativeNetDecisionStale: 'p4-negative-net-decision-stale', unpaidDays: 'p4-unpaid-days',
   },
+  p5: {
+    balanceRow: 'p5-balance-row',
+  },
   p6: {
     statusFilter: 'p6-status-filter', row: 'p6-row', request: 'p6-request',
     personSearch: 'p6-person-search', amount: 'p6-amount', submitRequest: 'p6-submit-request',

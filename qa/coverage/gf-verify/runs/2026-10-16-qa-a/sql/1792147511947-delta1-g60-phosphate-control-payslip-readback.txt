@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gfva_d1_g60_phosphate_imported_control", "alias" : "E04", "run" : {"sequence" : 3, "status" : "halted"}, "versions" : [{"segment" : "predecessor", "from" : "2026-07-01", "to" : null, "rate" : "990.2000"}], "basic" : {"exact" : "952.11538461538461538461", "stored4dp" : "952.1153"}, "gross" : "952.11538461538461538461", "net" : "952.11538461538461538461"}

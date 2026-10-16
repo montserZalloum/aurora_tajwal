@@ -1,0 +1,158 @@
+{
+  "gap": "G-60",
+  "label": "DERIVED one-variable case: Golden May (31-day equivalent for July 2 amendment)",
+  "database": "tajwal_qa_gfva_g60_imported05",
+  "actorRoles": {
+    "amendment": "QA-GOLD05-HR / HR",
+    "recompute": "QA-GOLD05-PAYROLL / payroll accountant"
+  },
+  "alias": "D01",
+  "amendment": {
+    "effectiveFrom": "2026-05-02",
+    "monthlyRateUnchangedJod": "500.0000"
+  },
+  "browser": {
+    "e3": {
+      "action": "amendContract through E-3",
+      "actor": "QA-GOLD05-HR / HR",
+      "responseStatus": 200,
+      "effectiveFrom": "2026-05-02",
+      "unchangedMonthlyRate": "500.0000",
+      "uiWriteTrace": "traces/g60-golden-e3-amendment.zip",
+      "sqlCheck": "sql/1792138626352-g60-golden-e3-existing-same-rate-amendment-check.txt"
+    },
+    "payroll": {
+      "alias": "D01",
+      "status": "مكتمل",
+      "haltCount": 0,
+      "payslipStatus": "محسوبة",
+      "netDisplay": "صافي الشخص (المُجمَّع) 446.3709",
+      "lines": [
+        {
+          "type": "الأجر الأساسيعدد: 576,000 ثانية",
+          "quantity": "576,000",
+          "rate": "2.01612903225806451612467.7419",
+          "amount": "467.7419"
+        },
+        {
+          "type": "استحقاق يوم الراحةعدد: 115,200 ثانية",
+          "quantity": "115,200",
+          "rate": "2.016129032258064516120.0000",
+          "amount": "0.0000"
+        },
+        {
+          "type": "بدل العطلة الرسميةعدد: 144,000 ثانية",
+          "quantity": "144,000",
+          "rate": "2.016129032258064516120.0000",
+          "amount": "0.0000"
+        },
+        {
+          "type": "أجر إجازة— إجازة سنويةعدد: 28,800 ثانية",
+          "quantity": "28,800",
+          "rate": "2.0161290322580645161216.1290",
+          "amount": "16.1290"
+        },
+        {
+          "type": "الضمان الاجتماعي — حصة العامل37.5000تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "37.5000"
+        },
+        {
+          "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي71.2500تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "71.2500"
+        },
+        {
+          "type": "ضريبة الدخل0.0000تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "0.0000"
+        }
+      ]
+    }
+  },
+  "sqlEvidence": "sql/1792138645635-g60-golden-derived-midmonth-recompute-readback.txt",
+  "readback": {
+    "database": "tajwal_qa_gfva_g60_imported05",
+    "run": {
+      "sequence": 1,
+      "status": "completed"
+    },
+    "contractState": [
+      {
+        "segment": "predecessor",
+        "effectiveFrom": "2026-05-01",
+        "effectiveTo": "2026-05-02",
+        "rate": "500.0000"
+      },
+      {
+        "segment": "successor",
+        "effectiveFrom": "2026-05-02",
+        "effectiveTo": null,
+        "rate": "500.0000"
+      }
+    ],
+    "segments": [
+      {
+        "segment": "predecessor",
+        "effectiveFrom": "2026-05-01",
+        "effectiveTo": "2026-05-02",
+        "rate": "500.0000",
+        "basicExact": "0.00000000000000000000",
+        "basicDisplay": "0.0000",
+        "basePayExact": "0.00000000000000000000",
+        "basePayDisplay": "0.0000",
+        "grossExact": "0.0000",
+        "grossDisplay": "0.0000",
+        "deductions": "0.0000",
+        "net": "0.0000",
+        "employeeSs": "0"
+      },
+      {
+        "segment": "successor",
+        "effectiveFrom": "2026-05-02",
+        "effectiveTo": null,
+        "rate": "500.0000",
+        "basicExact": "467.74193548387096774193",
+        "basicDisplay": "467.7419",
+        "basePayExact": "483.87096774193548387096",
+        "basePayDisplay": "483.8709",
+        "grossExact": "483.8709",
+        "grossDisplay": "483.8709",
+        "deductions": "37.5000",
+        "net": "446.3709",
+        "employeeSs": "37.50000000000000000000"
+      }
+    ],
+    "totals": {
+      "basicExact": "467.74193548387096774193",
+      "basicDisplay": "467.7419",
+      "basePayExact": "483.87096774193548387096",
+      "basePayDisplay": "483.8709",
+      "grossExact": "483.8709",
+      "grossDisplay": "483.8709",
+      "deductions": "37.5000",
+      "net": "446.3709",
+      "employeeSs": "37.50000000000000000000"
+    },
+    "approvalStatus": {
+      "runBasisRows": 0,
+      "periodSheets": 0,
+      "completedApprovalInstances": 0,
+      "incompleteApprovalInstances": 0,
+      "routeSteps": []
+    }
+  },
+  "expectedVsActual": {
+    "expectedBaseGrossDisplay": "500.00",
+    "actualBaseGrossDisplay": "483.87",
+    "expectedBaseStored4dp": "500.0000",
+    "actualBaseStored4dp": "483.8709",
+    "matchesStored4dp": false,
+    "matchesToDisplayCent": false,
+    "actualGrossDisplay": "483.87",
+    "actualNetAfterDeductions": "446.37"
+  }
+}

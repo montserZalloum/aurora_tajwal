@@ -1,0 +1,71 @@
+{
+  "gap": "G-60",
+  "label": "DERIVED one-variable same-rate 2026-07-02 amendment",
+  "scenario": "jpmc-july",
+  "month": "2026-07",
+  "mode": "control",
+  "database": "tajwal_qa_gfva_d4_jpmc_control",
+  "source": "tajwal_qa_jpmc_202607_snap_imported",
+  "target": {
+    "alias": "J02"
+  },
+  "amendment": null,
+  "payroll": {
+    "alias": "J02",
+    "runStatus": "مكتمل",
+    "haltCount": 0,
+    "payslipStatus": "محسوبة",
+    "net": "صافي الشخص (المُجمَّع) 505.0000",
+    "lines": [
+      {
+        "type": "الأجر الأساسيعدد: 748,800 ثانية",
+        "quantity": "748,800",
+        "rate": "2.41935483870967741935600.0000",
+        "amount": "600.0000"
+      },
+      {
+        "type": "استحقاق يوم الراحةعدد: 144,000 ثانية",
+        "quantity": "144,000",
+        "rate": "2.419354838709677419350.0000",
+        "amount": "0.0000"
+      },
+      {
+        "type": "بدل العطلة الرسميةعدد: 0 ثانية",
+        "quantity": "0",
+        "rate": "2.419354838709677419350.0000",
+        "amount": "0.0000"
+      },
+      {
+        "type": "العمل الإضافيعدد: 280,800 ثانية",
+        "quantity": "280,800",
+        "rate": null,
+        "amount": "0.0000"
+      },
+      {
+        "type": "الضمان الاجتماعي — حصة العامل45.0000تجاوز",
+        "quantity": null,
+        "rate": null,
+        "amount": "45.0000"
+      },
+      {
+        "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي85.5000تجاوز",
+        "quantity": null,
+        "rate": null,
+        "amount": "85.5000"
+      },
+      {
+        "type": "قسط سلفة50.0000تجاوز",
+        "quantity": null,
+        "rate": null,
+        "amount": "50.0000"
+      },
+      {
+        "type": "ضريبة الدخل0.0000تجاوز",
+        "quantity": null,
+        "rate": null,
+        "amount": "0.0000"
+      }
+    ]
+  },
+  "runId": "01M527R5P9ZFNBVR340GVGAVHW"
+}

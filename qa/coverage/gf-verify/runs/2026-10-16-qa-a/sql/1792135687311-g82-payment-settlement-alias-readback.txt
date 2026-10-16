@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gfva_maint05_settled", "periodStatus" : "open", "runs" : [{"sequence" : 1, "kind" : "audit", "status" : "completed"}, {"sequence" : 2, "kind" : "audit", "status" : "completed"}, {"sequence" : 3, "kind" : "audit", "status" : "completed"}, {"sequence" : 4, "kind" : "audit", "status" : "completed"}], "targetSettlementCount" : 0}

@@ -1,0 +1,128 @@
+{
+  "gap": "G-84 annual part",
+  "verdict": "PASS",
+  "classification": null,
+  "database": "tajwal_qa_gfva_d1_g84_retry3",
+  "case": "N21 fractional annual residual refusal plus N22 remainder control",
+  "n21": {
+    "alias": "N21",
+    "expectedProjection": "14 × 5/12 = 5.8333 days; displayed 5.83",
+    "initialRows": 1,
+    "initialAvailable": "5.83",
+    "firstRequest": {
+      "status": 200,
+      "requestedDays": 8,
+      "cappedAtBalance": true,
+      "appliedDays": "5.83",
+      "remaining": "0.00"
+    },
+    "secondRequest": {
+      "requestedDays": 3,
+      "refusal": {
+        "status": 409,
+        "code": "LeaveBalanceExhausted",
+        "messageAr": "رصيد هذا النوع مستنفد (0.00 يوم متاح) — لا يمكن اعتماد الطلب؛ ارفضه أو امنحه كنوع غير مدفوع"
+      },
+      "staysRequestedExpected": true
+    },
+    "balanceBeforeAndAfterRefusal": {
+      "rowsBefore": 1,
+      "rowsAfter": 1,
+      "before": {
+        "accrued": "7.00",
+        "taken": "5.83",
+        "available": "1.17"
+      },
+      "after": {
+        "accrued": "7.00",
+        "taken": "5.83",
+        "available": "1.17"
+      },
+      "unchanged": true
+    },
+    "noServerError": true
+  },
+  "n21Readback": {
+    "database": "tajwal_qa_gfva_d1_g84_retry3",
+    "alias": "N21",
+    "requests": [
+      {
+        "from": "2026-10-20",
+        "to": "2026-10-27",
+        "days": "5.83",
+        "status": "approved",
+        "cappedAtBalance": true
+      },
+      {
+        "from": "2026-11-10",
+        "to": "2026-11-12",
+        "days": "3.00",
+        "status": "requested",
+        "cappedAtBalance": false
+      }
+    ],
+    "annualMovements": [
+      {
+        "source": "request",
+        "accrued": "0.00",
+        "taken": "5.83",
+        "available": "-5.83"
+      }
+    ]
+  },
+  "n21SqlEvidence": "sql/1792143624230-delta1-g84-n21-final-annual-only-readback.txt",
+  "n22": {
+    "alias": "N22",
+    "initialAvailable": "5.83",
+    "firstRequest": {
+      "status": 200,
+      "cappedAtBalance": false,
+      "remaining": "3.83"
+    },
+    "secondRequest": {
+      "status": 200,
+      "cappedAtBalance": true,
+      "requestedDays": 5,
+      "appliedDays": "5.83",
+      "finalAvailable": "0.00"
+    },
+    "balanceRows": 1
+  },
+  "n22Readback": {
+    "database": "tajwal_qa_gfva_d1_g84_retry3",
+    "alias": "N22",
+    "requests": [
+      {
+        "from": "2026-10-12",
+        "to": "2026-10-13",
+        "days": "2.00",
+        "status": "approved",
+        "cappedAtBalance": false
+      },
+      {
+        "from": "2026-10-14",
+        "to": "2026-10-18",
+        "days": "3.83",
+        "status": "approved",
+        "cappedAtBalance": true
+      }
+    ],
+    "annualMovements": [
+      {
+        "source": "request",
+        "accrued": "0.00",
+        "taken": "2.00",
+        "available": "-2.00"
+      },
+      {
+        "source": "request",
+        "accrued": "0.00",
+        "taken": "3.83",
+        "available": "-3.83"
+      }
+    ]
+  },
+  "n22SqlEvidence": "sql/1792143624254-delta1-g84-n22-final-annual-only-readback.txt",
+  "expectedArabicRefusal": "رصيد هذا النوع مستنفد",
+  "noSickBehaviorRead": true
+}

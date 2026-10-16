@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gfva_d1_g60_golden_sheets_control", "alias" : "D01", "run" : {"sequence" : 2, "status" : "completed"}, "basic" : {"basic_exact":"483.87096774193548387096","basic_4dp":"483.8709","base_pay_exact":"499.99999999999999999999","base_pay_4dp":"499.9999","gross_4dp":"608.7499"}, "approvalBasisRows" : 1, "approvalSheets" : 31, "completedApprovalInstances" : 31}

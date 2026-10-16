@@ -1,0 +1,349 @@
+{
+  "database": "tajwal_qa_gfva_cemo07",
+  "actorRole": "HR",
+  "asOf": "2026-07-02",
+  "contracts": [
+    {
+      "alias": "C01",
+      "fields": {
+        "exempt": "—",
+        "primary": "",
+        "att": "يوميات",
+        "grade": "بدون درجة",
+        "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+        "device-work-code": "CEMO-P",
+        "rate": "1.1250أجر لكل يوم",
+        "bill": "•••",
+        "range": "02/07/2026مستمر — بلا نهاية",
+        "ot": "مفعّل",
+        "tags": "—",
+        "allowances": "بدل عام25.0000",
+        "actions": ""
+      }
+    },
+    {
+      "alias": "C01",
+      "fields": {
+        "exempt": "—",
+        "primary": "",
+        "att": "يوميات",
+        "grade": "بدون درجة",
+        "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+        "device-work-code": "CEMO-S",
+        "rate": "1.1250أجر لكل يوم",
+        "bill": "•••",
+        "range": "02/07/2026مستمر — بلا نهاية",
+        "ot": "مفعّل",
+        "tags": "—",
+        "allowances": "بدل عام25.0000",
+        "actions": ""
+      }
+    },
+    {
+      "alias": "C02",
+      "fields": {
+        "exempt": "—",
+        "primary": "",
+        "att": "يوميات",
+        "grade": "بدون درجة",
+        "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+        "device-work-code": "CEMO-P",
+        "rate": "1.1250أجر لكل يوم",
+        "bill": "•••",
+        "range": "02/07/2026مستمر — بلا نهاية",
+        "ot": "مفعّل",
+        "tags": "—",
+        "allowances": "—",
+        "actions": ""
+      }
+    },
+    {
+      "alias": "C03",
+      "fields": {
+        "exempt": "—",
+        "primary": "",
+        "att": "يوميات",
+        "grade": "بدون درجة",
+        "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+        "device-work-code": "CEMO-P",
+        "rate": "1.2500أجر لكل يوم",
+        "bill": "•••",
+        "range": "02/07/2026مستمر — بلا نهاية",
+        "ot": "مفعّل",
+        "tags": "—",
+        "allowances": "—",
+        "actions": ""
+      }
+    },
+    {
+      "alias": "C03",
+      "fields": {
+        "exempt": "—",
+        "primary": "",
+        "att": "يوميات",
+        "grade": "بدون درجة",
+        "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+        "device-work-code": "CEMO-S",
+        "rate": "1.1250أجر لكل يوم",
+        "bill": "•••",
+        "range": "02/07/2026مستمر — بلا نهاية",
+        "ot": "مفعّل",
+        "tags": "—",
+        "allowances": "—",
+        "actions": ""
+      }
+    },
+    {
+      "alias": "C04",
+      "fields": {
+        "exempt": "—",
+        "primary": "",
+        "att": "يوميات",
+        "grade": "بدون درجة",
+        "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+        "device-work-code": "CEMO-P",
+        "rate": "1.1250أجر لكل يوم",
+        "bill": "•••",
+        "range": "02/07/2026مستمر — بلا نهاية",
+        "ot": "مفعّل",
+        "tags": "—",
+        "allowances": "—",
+        "actions": ""
+      }
+    },
+    {
+      "alias": "C05",
+      "fields": {
+        "exempt": "—",
+        "primary": "",
+        "att": "يوميات",
+        "grade": "بدون درجة",
+        "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+        "device-work-code": "CEMO-P",
+        "rate": "1.1250أجر لكل يوم",
+        "bill": "•••",
+        "range": "02/07/2026مستمر — بلا نهاية",
+        "ot": "مفعّل",
+        "tags": "—",
+        "allowances": "—",
+        "actions": ""
+      }
+    },
+    {
+      "alias": "C06",
+      "fields": {
+        "exempt": "—",
+        "primary": "",
+        "att": "يوميات",
+        "grade": "بدون درجة",
+        "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+        "device-work-code": "CEMO-P",
+        "rate": "1.1250أجر لكل يوم",
+        "bill": "•••",
+        "range": "02/07/2026مستمر — بلا نهاية",
+        "ot": "مفعّل",
+        "tags": "—",
+        "allowances": "—",
+        "actions": ""
+      }
+    },
+    {
+      "alias": "C06",
+      "fields": {
+        "exempt": "—",
+        "primary": "",
+        "att": "يوميات",
+        "grade": "بدون درجة",
+        "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+        "device-work-code": "CEMO-S",
+        "rate": "1.1250أجر لكل يوم",
+        "bill": "•••",
+        "range": "02/07/2026مستمر — بلا نهاية",
+        "ot": "مفعّل",
+        "tags": "—",
+        "allowances": "بدل عام25.0000",
+        "actions": ""
+      }
+    },
+    {
+      "alias": "C07",
+      "fields": {
+        "exempt": "—",
+        "primary": "",
+        "att": "يوميات",
+        "grade": "بدون درجة",
+        "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+        "device-work-code": "CEMO-P",
+        "rate": "2.2500أجر لكل يوم",
+        "bill": "•••",
+        "range": "02/07/2026مستمر — بلا نهاية",
+        "ot": "مفعّل",
+        "tags": "—",
+        "allowances": "بدل عام25.0000",
+        "actions": ""
+      }
+    },
+    {
+      "alias": "C07",
+      "fields": {
+        "exempt": "—",
+        "primary": "",
+        "att": "يوميات",
+        "grade": "بدون درجة",
+        "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+        "device-work-code": "CEMO-S",
+        "rate": "1.2500أجر لكل يوم",
+        "bill": "•••",
+        "range": "02/07/2026مستمر — بلا نهاية",
+        "ot": "مفعّل",
+        "tags": "—",
+        "allowances": "بدل عام25.0000",
+        "actions": ""
+      }
+    },
+    {
+      "alias": "C08",
+      "fields": {
+        "exempt": "—",
+        "primary": "",
+        "att": "يوميات",
+        "grade": "بدون درجة",
+        "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+        "device-work-code": "CEMO-P",
+        "rate": "1.1250أجر لكل يوم",
+        "bill": "•••",
+        "range": "02/07/2026مستمر — بلا نهاية",
+        "ot": "مفعّل",
+        "tags": "—",
+        "allowances": "—",
+        "actions": ""
+      }
+    },
+    {
+      "alias": "C08",
+      "fields": {
+        "exempt": "—",
+        "primary": "",
+        "att": "يوميات",
+        "grade": "بدون درجة",
+        "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+        "device-work-code": "CEMO-S",
+        "rate": "1.1250أجر لكل يوم",
+        "bill": "•••",
+        "range": "02/07/2026مستمر — بلا نهاية",
+        "ot": "مفعّل",
+        "tags": "—",
+        "allowances": "بدل عام25.0000",
+        "actions": ""
+      }
+    },
+    {
+      "alias": "C09",
+      "fields": {
+        "exempt": "—",
+        "primary": "",
+        "att": "يوميات",
+        "grade": "بدون درجة",
+        "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+        "device-work-code": "CEMO-P",
+        "rate": "1.1250أجر لكل يوم",
+        "bill": "•••",
+        "range": "02/07/2026مستمر — بلا نهاية",
+        "ot": "مفعّل",
+        "tags": "—",
+        "allowances": "—",
+        "actions": ""
+      }
+    },
+    {
+      "alias": "C10",
+      "fields": {
+        "exempt": "—",
+        "primary": "",
+        "att": "يوميات",
+        "grade": "بدون درجة",
+        "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+        "device-work-code": "CEMO-P",
+        "rate": "1.1250أجر لكل يوم",
+        "bill": "•••",
+        "range": "02/07/2026مستمر — بلا نهاية",
+        "ot": "مفعّل",
+        "tags": "—",
+        "allowances": "—",
+        "actions": ""
+      }
+    },
+    {
+      "alias": "C11",
+      "fields": {
+        "exempt": "—",
+        "primary": "",
+        "att": "يوميات",
+        "grade": "بدون درجة",
+        "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+        "device-work-code": "CEMO-P",
+        "rate": "1.1250أجر لكل يوم",
+        "bill": "•••",
+        "range": "02/07/2026مستمر — بلا نهاية",
+        "ot": "مفعّل",
+        "tags": "—",
+        "allowances": "—",
+        "actions": ""
+      }
+    },
+    {
+      "alias": "C12",
+      "fields": {
+        "exempt": "—",
+        "primary": "",
+        "att": "يوميات",
+        "grade": "بدون درجة",
+        "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+        "device-work-code": "CEMO-P",
+        "rate": "1.1250أجر لكل يوم",
+        "bill": "•••",
+        "range": "02/07/2026مستمر — بلا نهاية",
+        "ot": "مفعّل",
+        "tags": "—",
+        "allowances": "بدل عام25.0000",
+        "actions": ""
+      }
+    },
+    {
+      "alias": "C13",
+      "fields": {
+        "exempt": "—",
+        "primary": "",
+        "att": "يوميات",
+        "grade": "بدون درجة",
+        "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+        "device-work-code": "CEMO-P",
+        "rate": "1.1250أجر لكل يوم",
+        "bill": "•••",
+        "range": "02/07/2026مستمر — بلا نهاية",
+        "ot": "مفعّل",
+        "tags": "—",
+        "allowances": "بدل عام25.0000",
+        "actions": ""
+      }
+    },
+    {
+      "alias": "C14",
+      "fields": {
+        "exempt": "—",
+        "primary": "",
+        "att": "يوميات",
+        "grade": "بدون درجة",
+        "work-package": "بدون حزمة عمل — لن يُفوتر هذا العقد",
+        "device-work-code": "CEMO-P",
+        "rate": "1.1250أجر لكل يوم",
+        "bill": "•••",
+        "range": "02/07/2026مستمر — بلا نهاية",
+        "ot": "مفعّل",
+        "tags": "—",
+        "allowances": "بدل عام25.0000",
+        "actions": ""
+      }
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "gap": "G-82",
+  "case": "closed July refusal",
+  "database": "tajwal_qa_gfva_d1_g82_phosphate_closed",
+  "alias": "Phosphate July closed allowance witness",
+  "actor": "U-133",
+  "addedRecords": 0,
+  "refusal": {
+    "httpStatus": 409,
+    "code": "ValidationFailed",
+    "messageAr": "لا يمكن إلغاء هذا البدل بعد احتسابه أو إقفال شهر يشمله؛ استخدم إجراء الإنهاء من تاريخ لاحق يسمح به النظام.",
+    "visibleArabic": true,
+    "arabicClosed": true
+  },
+  "before": {
+    "periodStatus": "closed",
+    "allowances": [
+      {
+        "scope": "personal",
+        "amount": "50.0000",
+        "validFrom": "2026-07-01",
+        "validTo": null,
+        "voided": false,
+        "reasonSaved": false
+      }
+    ]
+  },
+  "after": {
+    "periodStatus": "closed",
+    "allowances": [
+      {
+        "scope": "personal",
+        "amount": "50.0000",
+        "validFrom": "2026-07-01",
+        "validTo": null,
+        "voided": false,
+        "reasonSaved": false
+      }
+    ]
+  },
+  "noChange": true,
+  "verdict": "PASS",
+  "classification": null,
+  "sqlEvidence": "sql/1792144360326-delta1-g82-closed-allowance-state.txt"
+}

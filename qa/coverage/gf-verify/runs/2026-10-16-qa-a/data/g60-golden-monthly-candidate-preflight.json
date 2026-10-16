@@ -1,0 +1,181 @@
+{
+  "database": "tajwal_qa_gfva_gold05_may",
+  "run": {
+    "sequence": 4,
+    "status": "completed"
+  },
+  "people": [
+    {
+      "alias": "D01",
+      "gross": "499.9999",
+      "deductions": "37.5000",
+      "net": "462.4999",
+      "lines": [
+        {
+          "type": "basic",
+          "quantity": null,
+          "unitRate": "2.01612903225806451612",
+          "exactAmount": "483.87096774193548387096",
+          "displayAmount": "483.8709"
+        },
+        {
+          "type": "rest_entitlement",
+          "quantity": null,
+          "unitRate": "2.01612903225806451612",
+          "exactAmount": "0.00000000000000000000",
+          "displayAmount": "0.0000"
+        },
+        {
+          "type": "holiday_allowance",
+          "quantity": null,
+          "unitRate": "2.01612903225806451612",
+          "exactAmount": "0.00000000000000000000",
+          "displayAmount": "0.0000"
+        },
+        {
+          "type": "leave_pay",
+          "quantity": null,
+          "unitRate": "2.01612903225806451612",
+          "exactAmount": "16.12903225806451612903",
+          "displayAmount": "16.1290"
+        },
+        {
+          "type": "ss_employee",
+          "quantity": null,
+          "unitRate": null,
+          "exactAmount": "37.50000000000000000000",
+          "displayAmount": "37.5000"
+        },
+        {
+          "type": "ss_employer_display",
+          "quantity": null,
+          "unitRate": null,
+          "exactAmount": "71.25000000000000000000",
+          "displayAmount": "71.2500"
+        },
+        {
+          "type": "income_tax",
+          "quantity": null,
+          "unitRate": null,
+          "exactAmount": "0.00000000000000000000",
+          "displayAmount": "0.0000"
+        }
+      ]
+    },
+    {
+      "alias": "D06",
+      "gross": "823.8405",
+      "deductions": "41.1920",
+      "net": "782.6485",
+      "lines": [
+        {
+          "type": "basic",
+          "quantity": null,
+          "unitRate": "2.01612903225806451612",
+          "exactAmount": "403.22580645161290322580",
+          "displayAmount": "403.2258"
+        },
+        {
+          "type": "rest_entitlement",
+          "quantity": null,
+          "unitRate": "2.01612903225806451612",
+          "exactAmount": "0.00000000000000000000",
+          "displayAmount": "0.0000"
+        },
+        {
+          "type": "holiday_allowance",
+          "quantity": null,
+          "unitRate": "2.01612903225806451612",
+          "exactAmount": "0.00000000000000000000",
+          "displayAmount": "0.0000"
+        },
+        {
+          "type": "overtime",
+          "quantity": null,
+          "unitRate": "2.01612903225806451612",
+          "exactAmount": "165.07056451612903225806",
+          "displayAmount": "165.0705"
+        },
+        {
+          "type": "rest_day_work",
+          "quantity": null,
+          "unitRate": "2.01612903225806451612",
+          "exactAmount": "102.82258064516129032258",
+          "displayAmount": "102.8225"
+        },
+        {
+          "type": "holiday_work",
+          "quantity": null,
+          "unitRate": "2.01612903225806451612",
+          "exactAmount": "152.72177419354838709677",
+          "displayAmount": "152.7217"
+        },
+        {
+          "type": "ss_employee",
+          "quantity": null,
+          "unitRate": null,
+          "exactAmount": "37.50000000000000000000",
+          "displayAmount": "37.5000"
+        },
+        {
+          "type": "ss_employer_display",
+          "quantity": null,
+          "unitRate": null,
+          "exactAmount": "71.25000000000000000000",
+          "displayAmount": "71.2500"
+        },
+        {
+          "type": "income_tax",
+          "quantity": null,
+          "unitRate": null,
+          "exactAmount": "3.69202500000000000000",
+          "displayAmount": "3.6920"
+        }
+      ]
+    },
+    {
+      "alias": "D14",
+      "gross": "274.7800",
+      "deductions": "0.0000",
+      "net": "274.7800",
+      "lines": [
+        {
+          "type": "basic",
+          "quantity": null,
+          "unitRate": "2.01612903225806451612",
+          "exactAmount": "0.00000000000000000000",
+          "displayAmount": "0.0000"
+        },
+        {
+          "type": "rest_entitlement",
+          "quantity": null,
+          "unitRate": "2.01612903225806451612",
+          "exactAmount": "0.00000000000000000000",
+          "displayAmount": "0.0000"
+        },
+        {
+          "type": "holiday_allowance",
+          "quantity": null,
+          "unitRate": "2.01612903225806451612",
+          "exactAmount": "0.00000000000000000000",
+          "displayAmount": "0.0000"
+        },
+        {
+          "type": "settlement_component",
+          "quantity": "1.0000",
+          "unitRate": null,
+          "exactAmount": "274.78000000000000000000",
+          "displayAmount": "274.7800"
+        },
+        {
+          "type": "income_tax",
+          "quantity": null,
+          "unitRate": null,
+          "exactAmount": "0.00000000000000000000",
+          "displayAmount": "0.0000"
+        }
+      ]
+    }
+  ],
+  "sqlEvidence": "sql/1792138082677-g60-golden-monthly-candidate-preflight.txt"
+}

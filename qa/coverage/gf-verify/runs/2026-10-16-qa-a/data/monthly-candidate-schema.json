@@ -1,0 +1,30 @@
+{
+  "database": "tajwal_qa_gfva_cemo07",
+  "schema": [
+    "approval_action\tid,legal_entity_id,subject_kind,subject_ref,station_id,actor_id,acting_for_user_id,delegation_id,decision,reason_code_id,note,at,batch_id,from_station_id,to_station_id,subject_hours_snapshot,instance_id,group_id,carried",
+    "approval_batch\tid,legal_entity_id,station_id,actor_id,acting_for_user_id,at,scope_ref,subject_count,excluded_flagged_count,filter,reason,view_receipt_id,duration_ms",
+    "approval_chain\tid,legal_entity_id,scope_kind,scope_ref,name_ar,valid_from,valid_to,created_by,created_at,archived_at,archived_by",
+    "approval_instance\tid,legal_entity_id,daily_sheet_id,chain_id,cycle,state,current_station_id,current_station_since,escalated_at,submitted_fingerprint,approved_fingerprint,started_by,started_at,completed_at",
+    "approval_instance_event\tid,legal_entity_id,instance_id,cycle,event_type,actor_id,source,reason_code_id,details,created_at",
+    "approval_instance_step\tlegal_entity_id,instance_id,ordinal,station_id,group_id,entered_at,entered_by_action_id,popped_at,popped_by_action_id",
+    "approval_reconciliation_checkpoint\tid,last_sheet_date,last_department_id,last_instance_id,updated_at",
+    "approval_sheet_snapshot\tinstance_id,action_id,legal_entity_id,fingerprint,rows,captured_at",
+    "approval_station\tid,legal_entity_id,chain_id,sequence,role_id,is_external,allows_dual,rotating,turnaround_sla_hours,escalates_to_role_id,station_kind,holds_subject,gates,required",
+    "approval_subject_flag\tattendance_record_id,legal_entity_id,person_id,department_id,entry_date,flag,reason_ar",
+    "client\tid,legal_entity_id,name_ar,name_en,tags,status,archived_at,created_by,created_at",
+    "commercial_contract\tid,legal_entity_id,client_id,contract_number,valid_from,valid_to,price_list_id,invoice_template_id,holiday_recognition_policy_id,special_month_billing_face,billable_default,supersedes_commercial_contract_id,quotation_id,correction_policy,status,created_by,created_at,external_reverify_days,special_period_billing_face,bills_rest_pay,billing_class_multipliers,cost_basis,tax_rate,currency,billing_invoice_basis,billing_terms_unconfirmed,series_id",
+    "contract_allowance\tid,legal_entity_id,employment_contract_id,allowance_type_id,scope,amount,valid_from,valid_to,reason_code_id,created_by,created_at,note,voided_at,voided_by,void_reason",
+    "contract_type\tid,name_ar,name_en,archived_at,created_at",
+    "department\tid,legal_entity_id,site_id,name_ar,name_en,opened_on,closed_on,outside_base_contract,price_list_override_id,cost_centre,created_by,created_at,series_id",
+    "employment_contract\tid,legal_entity_id,person_id,site_id,department_id,work_package_id,job_title_id,grade_id,contract_type_id,attendance_type,effective_from,effective_to,pay_rate_kind,pay_rate,billing_title_id,billing_rate,overtime_eligible,is_primary,pay_model_override_id,device_work_code,supersedes_contract_id,status,closed_reason_code_id,created_by,created_at",
+    "job_title\tid,legal_entity_id,name_ar,name_en,is_billing_title,archived_at,created_by,created_at",
+    "payroll_run\tid,legal_entity_id,accounting_period_id,pay_cycle_id,version_kind,sequence,status,halt_reasons,progress_done,progress_total,resumed_from_run_id,job_id,rule_snapshot_id,rule_set_version,input_snapshot_id,frozen,computed_at,computed_by,started_at,finished_at,classification_override_id,classification_override_trace_id",
+    "payroll_run_approval_basis\tlegal_entity_id,payroll_run_id,daily_sheet_id,approval_instance_id,approved_fingerprint,captured_at",
+    "payslip\tid,legal_entity_id,payroll_run_id,person_id,employment_contract_id,is_person_primary,gross,deductions,net,trace_id,status,halt_reason,period_ref",
+    "payslip_line\tid,legal_entity_id,payslip_id,line_type,hour_class,quantity_seconds,quantity,unit_rate,exact_amount,amount,rule_id,rule_set_id,rule_set_version,trace_id,is_override,override_id,override_reason_code_id,override_actor_id,settlement_category_id,transfer_id,attendance_record_id,payable,source_status,sequence,leave_type_id,adjustment_id,adjustment_status,adjustment_request,adjustment_proposed_by,adjustment_approved_by,adjustment_reason,adjustment_suspense_balance_id",
+    "rm_employment_contract\tlegal_entity_id,client_id,site_id,department_id,work_package_id,site_name_ar,client_name_ar,department_name_ar,job_title_name_ar,grade_code,attendance_type,overtime_eligible,pay_rate,billing_rate,person_id,employment_contract_id",
+    "settlement\tid,legal_entity_id,pay_cycle_id,person_id,period_ref,payslip_ids,gross,deductions,net,net_payable,settled_at,settled_by,work_package_ids,status,superseded_by_settlement_id",
+    "settlement_category\tid,name_ar,sign,archived_at,created_at",
+    "site\tid,legal_entity_id,client_id,name_ar,name_en,geo_label,geo_lat,geo_lng,timezone,profile_id,tone,archived_at,created_by,created_at"
+  ]
+}

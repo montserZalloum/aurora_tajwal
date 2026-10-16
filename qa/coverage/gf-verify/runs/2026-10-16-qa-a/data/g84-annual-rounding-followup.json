@@ -1,0 +1,47 @@
+{
+  "gap": "G-84 annual part",
+  "database": "tajwal_qa_gfva_maint05_world2",
+  "alias": "N21",
+  "firstRequest": {
+    "daysApproved": "5.83",
+    "status": "approved",
+    "cappedAtBalance": true
+  },
+  "expected": "A follow-up annual decision must not return an unhandled database constraint failure.",
+  "actual": {
+    "kind": "API_NON_2XX",
+    "status": 500,
+    "messageAr": "حدث خطأ غير متوقع في الخادم"
+  },
+  "readback": {
+    "database": "tajwal_qa_gfva_maint05_world2",
+    "alias": "N21",
+    "annualRequests": [
+      {
+        "from": "2026-10-20",
+        "to": "2026-10-27",
+        "days": "5.83",
+        "status": "approved",
+        "cappedAtBalance": true
+      },
+      {
+        "from": "2026-11-10",
+        "to": "2026-11-12",
+        "days": "3.00",
+        "status": "requested",
+        "cappedAtBalance": false
+      }
+    ],
+    "annualRequestMovement": [
+      {
+        "source": "request",
+        "taken": "5.83",
+        "available": "-5.83"
+      }
+    ]
+  },
+  "sqlEvidence": "sql/1792136647111-g84-annual-followup-readback.txt",
+  "verdict": "FAILED",
+  "classification": "product",
+  "proposedGap": "After the first annual request is capped to the projected 5.83-day entitlement, deciding the next 3-day request returns HTTP 500 with a generic Arabic server error and leaves it requested; the projected residual is about 0.0033 day and the leave_request_days_check rejects the decision."
+}

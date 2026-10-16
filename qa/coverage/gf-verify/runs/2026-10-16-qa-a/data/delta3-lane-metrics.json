@@ -1,0 +1,24 @@
+{
+  "label": "GF QA-A Delta 3 full-attendance G-60 eligibility audit (2026-10-16)",
+  "models": "unavailable",
+  "wallMinutes": "unavailable",
+  "shellCommands": 21,
+  "failedCommands": 5,
+  "scriptReruns": 0,
+  "runScriptsCreated": 1,
+  "runScriptFilesInFolder": 1,
+  "runSqlFilesInFolder": 0,
+  "runScriptsEditedAfterCreate": 0,
+  "sharedActionFilesTouched": 0,
+  "sharedActionsUsed": 0,
+  "sharedActionNames": [],
+  "evidence": {
+    "screenshots": 0,
+    "traces": 0,
+    "dataFiles": 2,
+    "total": 2
+  },
+  "businessCases": 1,
+  "commandsPerCase": 21,
+  "note": "Read-only candidate audit only; no eligible fully attended monthly person. Non-zero commands were diagnostic/setup probes, not business failures."
+}

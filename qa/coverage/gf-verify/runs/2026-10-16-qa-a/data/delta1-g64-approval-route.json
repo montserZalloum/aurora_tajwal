@@ -1,0 +1,266 @@
+{
+  "gap": "G-64",
+  "database": "tajwal_qa_gfva_d1_g64_gas05",
+  "roles": [
+    "QA-GAS05-SUPERVISOR",
+    "QA-GAS05-DEPARTMENT-HEAD",
+    "QA-GAS05-HR",
+    "QA-GAS05-CLIENT"
+  ],
+  "actionsIssued": 124,
+  "routed": [
+    {
+      "date": "2026-05-01",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-02",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-03",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-04",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-05",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-06",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-07",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-08",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-09",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-10",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-11",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-12",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-13",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-14",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-15",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-16",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-17",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-18",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-19",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-20",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-21",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-22",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-23",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-24",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-25",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-26",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-27",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-28",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-29",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-30",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    },
+    {
+      "date": "2026-05-31",
+      "supervisorStatus": 200,
+      "departmentHeadStatus": 200,
+      "hrStatus": 200,
+      "clientStatus": 200
+    }
+  ],
+  "failure": null,
+  "readback": {
+    "database": "tajwal_qa_gfva_d1_g64_gas05",
+    "sheetCount": 31,
+    "completedInstances": 31,
+    "incompleteInstances": 0,
+    "routed": [
+      {
+        "ordinal": 1,
+        "role": "site_supervisor",
+        "sheets": 31,
+        "completed": 31
+      },
+      {
+        "ordinal": 2,
+        "role": "department_head",
+        "sheets": 31,
+        "completed": 31
+      },
+      {
+        "ordinal": 3,
+        "role": "hr",
+        "sheets": 31,
+        "completed": 31
+      },
+      {
+        "ordinal": 4,
+        "role": "external_client_rep",
+        "sheets": 31,
+        "completed": 31
+      }
+    ]
+  },
+  "verdict": "PASS",
+  "classification": null,
+  "sqlEvidence": "sql/1792145285280-delta1-g64-approval-chain-readback.txt"
+}

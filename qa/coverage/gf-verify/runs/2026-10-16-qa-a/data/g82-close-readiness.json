@@ -1,0 +1,33 @@
+{
+  "gap": "G-82",
+  "database": "tajwal_qa_gfva_maint05_settled",
+  "month": "2026-05",
+  "p11": {
+    "status": "مفتوح",
+    "blockers": 0,
+    "approvalBlockers": [
+      {
+        "state": "unsigned",
+        "entryDate": "2026-05-01",
+        "station": null,
+        "workerCount": 25,
+        "structuralReason": "unsigned"
+      },
+      {
+        "state": "unsigned",
+        "entryDate": "2026-05-02",
+        "station": null,
+        "workerCount": 32,
+        "structuralReason": "unsigned"
+      }
+    ],
+    "proposeEnabled": false,
+    "approveEnabled": false,
+    "paymentRun": "لا توجد نسخة دفع لهذه الفترة — شغّلها ثم جمّد نسختها النهائية من P-2\n§2.17"
+  },
+  "p12": {
+    "readinessVisible": true,
+    "assembleEnabled": false,
+    "settleEnabled": false
+  }
+}

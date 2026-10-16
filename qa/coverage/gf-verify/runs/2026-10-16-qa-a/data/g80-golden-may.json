@@ -1,0 +1,198 @@
+{
+  "gap": "G80",
+  "database": "tajwal_qa_gfva_gold05_may",
+  "actor": "scoped payroll accountant",
+  "runIdObserved": false,
+  "actionSource": "earlier full-trace browser step",
+  "actionOutcome": {
+    "reusedEarlierBrowserStep": true
+  },
+  "actionError": null,
+  "sqlEvidence": "sql/1792133616626-g80-golden-may-readback.txt",
+  "readback": {
+    "database": "tajwal_qa_gfva_gold05_may",
+    "run": {
+      "versionKind": "audit",
+      "sequence": 4,
+      "status": "completed"
+    },
+    "employees": [
+      {
+        "alias": "D11",
+        "restSeconds": 28800,
+        "restHours": "8.0000000000000000",
+        "unitRate": "1.38888888888888888888",
+        "exactAmount": "11.11111111111111111111",
+        "displayAmount": "11.1111",
+        "payable": true
+      },
+      {
+        "alias": "D12",
+        "restSeconds": 28800,
+        "restHours": "8.0000000000000000",
+        "unitRate": "1.38888888888888888888",
+        "exactAmount": "11.11111111111111111111",
+        "displayAmount": "11.1111",
+        "payable": true
+      },
+      {
+        "alias": "D13",
+        "restSeconds": 28800,
+        "restHours": "8.0000000000000000",
+        "unitRate": "1.38888888888888888888",
+        "exactAmount": "11.11111111111111111111",
+        "displayAmount": "11.1111",
+        "payable": true
+      }
+    ],
+    "attendanceInput": [
+      {
+        "alias": "D11",
+        "entryDate": "2026-05-29",
+        "rosterDayKind": "rest",
+        "restSeconds": 28800,
+        "payableSeconds": 28800
+      },
+      {
+        "alias": "D12",
+        "entryDate": "2026-05-29",
+        "rosterDayKind": "rest",
+        "restSeconds": 28800,
+        "payableSeconds": 28800
+      },
+      {
+        "alias": "D13",
+        "entryDate": "2026-05-29",
+        "rosterDayKind": "rest",
+        "restSeconds": 28800,
+        "payableSeconds": 28800
+      }
+    ],
+    "approvalStatus": {
+      "runBasisRows": 0,
+      "periodSheets": 31,
+      "sheetStatusCounts": [
+        {
+          "status": "supervisor_signed",
+          "count": 31
+        }
+      ],
+      "completedApprovalInstances": 31,
+      "incompleteApprovalInstances": 0,
+      "routeSteps": [
+        {
+          "ordinal": 1,
+          "stationKind": "preparer",
+          "roleCode": "site_supervisor",
+          "routedSheets": 31,
+          "completedSteps": 0
+        },
+        {
+          "ordinal": 2,
+          "stationKind": "supervisor",
+          "roleCode": "department_head",
+          "routedSheets": 31,
+          "completedSteps": 31
+        },
+        {
+          "ordinal": 3,
+          "stationKind": "hr",
+          "roleCode": "hr",
+          "routedSheets": 31,
+          "completedSteps": 31
+        },
+        {
+          "ordinal": 4,
+          "stationKind": "client_rep",
+          "roleCode": "external_client_rep",
+          "routedSheets": 31,
+          "completedSteps": 31
+        }
+      ]
+    },
+    "legacyRunBasisStatus": {
+      "basisRows": 0,
+      "approvedSheets": 0,
+      "completedApprovalInstances": 0,
+      "incompleteApprovalInstances": 0
+    },
+    "expectedVsActual": [
+      {
+        "alias": "D11",
+        "date": "2026-05-29",
+        "restSeconds": 28800,
+        "expectedUnitRate": "1.388888889",
+        "actualUnitRate": "1.38888888888888888888",
+        "expectedAmount": "11.111111",
+        "actualAmount": "11.11111111111111111111",
+        "differenceJod": "0.000000",
+        "toleranceJod": "0.0001",
+        "matchesWithinTolerance": true
+      },
+      {
+        "alias": "D12",
+        "date": "2026-05-29",
+        "restSeconds": 28800,
+        "expectedUnitRate": "1.388888889",
+        "actualUnitRate": "1.38888888888888888888",
+        "expectedAmount": "11.111111",
+        "actualAmount": "11.11111111111111111111",
+        "differenceJod": "0.000000",
+        "toleranceJod": "0.0001",
+        "matchesWithinTolerance": true
+      },
+      {
+        "alias": "D13",
+        "date": "2026-05-29",
+        "restSeconds": 28800,
+        "expectedUnitRate": "1.388888889",
+        "actualUnitRate": "1.38888888888888888888",
+        "expectedAmount": "11.111111",
+        "actualAmount": "11.11111111111111111111",
+        "differenceJod": "0.000000",
+        "toleranceJod": "0.0001",
+        "matchesWithinTolerance": true
+      }
+    ]
+  },
+  "verdict": "VERIFIED",
+  "classification": null,
+  "expectedVsActual": [
+    {
+      "alias": "D11",
+      "date": "2026-05-29",
+      "restSeconds": 28800,
+      "expectedUnitRate": "1.388888889",
+      "actualUnitRate": "1.38888888888888888888",
+      "expectedAmount": "11.111111",
+      "actualAmount": "11.11111111111111111111",
+      "differenceJod": "0.000000",
+      "toleranceJod": "0.0001",
+      "matchesWithinTolerance": true
+    },
+    {
+      "alias": "D12",
+      "date": "2026-05-29",
+      "restSeconds": 28800,
+      "expectedUnitRate": "1.388888889",
+      "actualUnitRate": "1.38888888888888888888",
+      "expectedAmount": "11.111111",
+      "actualAmount": "11.11111111111111111111",
+      "differenceJod": "0.000000",
+      "toleranceJod": "0.0001",
+      "matchesWithinTolerance": true
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-29",
+      "restSeconds": 28800,
+      "expectedUnitRate": "1.388888889",
+      "actualUnitRate": "1.38888888888888888888",
+      "expectedAmount": "11.111111",
+      "actualAmount": "11.11111111111111111111",
+      "differenceJod": "0.000000",
+      "toleranceJod": "0.0001",
+      "matchesWithinTolerance": true
+    }
+  ]
+}

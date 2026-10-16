@@ -1,0 +1,116 @@
+{
+  "gap": [
+    "G58",
+    "G60"
+  ],
+  "database": "tajwal_qa_gfva_cemo07",
+  "caseLabel": "DERIVED: C02 receives a non-primary monthly 500.0000 JOD contract on Jul 1; E-3 makes a same-rate dated amendment on Jul 2; the existing daily contract remains as a separate baseline.",
+  "actorRoles": [
+    "HR",
+    "payroll accountant"
+  ],
+  "actionError": {
+    "classification": "environment",
+    "kind": "API_NON_2XX",
+    "status": 409,
+    "code": "DatedRowStarted",
+    "detailKeys": [
+      "code",
+      "details",
+      "message_ar",
+      "message_en",
+      "trace_id"
+    ],
+    "validationKeys": [
+      "overlapping_contract_id"
+    ]
+  },
+  "createdContractVisible": false,
+  "monthlyContractVisibleAsOfJul02": null,
+  "p2Audit": null,
+  "p2Payment": null,
+  "p4SiblingSlip": null,
+  "expected": {
+    "monthlyBasicExact": "500.0000",
+    "monthlyBasicDisplay": "500.0000",
+    "monthlyNet": "500.0000",
+    "incrementalPaid": "500.00",
+    "c01PerContractAllowance": "25.0000",
+    "approvals": "31 July sheets; four role steps remain fully actioned; 31 approval instances complete"
+  },
+  "actual": {
+    "database": "tajwal_qa_gfva_cemo07",
+    "run": null,
+    "monthlyContractBasic": [],
+    "monthlyTotals": {
+      "basicExact": "0",
+      "basicDisplay": "0",
+      "payslipNet": "0"
+    },
+    "paymentSettlement": [],
+    "dailyBaselineNet": "0",
+    "incrementalPaid": "0",
+    "c01AllowanceByContractCode": [],
+    "approvals": {
+      "periodSheets": 31,
+      "sheetStatusCounts": [
+        {
+          "status": "supervisor_signed",
+          "count": 31
+        }
+      ],
+      "completedApprovalInstances": 31,
+      "incompleteApprovalInstances": 0,
+      "routeSteps": [
+        {
+          "ordinal": 1,
+          "stationKind": "preparer",
+          "roleCode": "site_supervisor",
+          "routedSheets": 31,
+          "completedSteps": 0,
+          "decisions": []
+        },
+        {
+          "ordinal": 2,
+          "stationKind": "supervisor",
+          "roleCode": "department_head",
+          "routedSheets": 31,
+          "completedSteps": 31,
+          "decisions": [
+            "approve"
+          ]
+        },
+        {
+          "ordinal": 3,
+          "stationKind": "hr",
+          "roleCode": "hr",
+          "routedSheets": 31,
+          "completedSteps": 31,
+          "decisions": [
+            "approve"
+          ]
+        },
+        {
+          "ordinal": 4,
+          "stationKind": "client_rep",
+          "roleCode": "external_client_rep",
+          "routedSheets": 31,
+          "completedSteps": 31,
+          "decisions": [
+            "approve"
+          ]
+        }
+      ]
+    }
+  },
+  "compares": {
+    "monthlyBasic": false,
+    "monthlyDisplay": false,
+    "c01Allowance": false
+  },
+  "sqlEvidence": "sql/1792140864169-g60-g58-cemo-derived-amendment-readback.txt",
+  "verdict": "BLOCKED",
+  "classification": "environment",
+  "blocker": "E-3 create returned 409 DatedRowStarted because C02 already has overlapping daily contracts. A read-only inventory found zero CEMO people without a July contract, so the requested derived monthly case could not be placed on this fixture.",
+  "fixtureInventory": "data/g60-cemo-july-no-free-person.json"
+}

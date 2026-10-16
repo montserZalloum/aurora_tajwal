@@ -1,0 +1,16 @@
+{
+  "buildCommit": "9ac541a487afcec990ea87e1713b245956e55879",
+  "database": "tajwal_qa_gfva_maint05_open",
+  "actorRole": "HR",
+  "token": "e3-allowances-read",
+  "status": "PASS",
+  "result": {
+    "person": "N16",
+    "asOf": "2026-05-01",
+    "contractRows": 1,
+    "allowanceRows": 1,
+    "scopes": [
+      "بدل عام"
+    ]
+  }
+}
