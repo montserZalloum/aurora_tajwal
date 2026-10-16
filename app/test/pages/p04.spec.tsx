@@ -154,6 +154,9 @@ function line(
     transfer_id: null,
     attendance_record_id: null,
     leave_type_id: null,
+    unpaid_days: '0.00',
+    description_ar: null,
+    leave_request_id: null,
     payable: true,
     source_status: null,
     sequence,
@@ -913,6 +916,9 @@ describe('P-4 shows the leave type on a leave_pay line (PD-433)', () => {
   it("renders the served leave type's name_ar beside a leave_pay line, and not on the slip's basic line", async () => {
     const leavePayLine = line('01PAYLINE00000000P04LVE1', PRIMARY_SLIP, 'leave_pay', '50.0000', 5, {
       leave_type_id: LEAVE_TYPE_ID,
+      unpaid_days: '6.00',
+      description_ar: 'أجر إجازة؛ 6.00 يوم مرضي غير مدفوع بسبب تجاوز الاستحقاق بنسبة 0٪',
+      leave_request_id: '01LEAVEREQUEST000000P04SICK',
     })
     serveP4()
     const leaveTypesBody: LeaveTypesResponse = { rows: [LEAVE_TYPE_ANNUAL], total_row_count: 1, totals: {} }
@@ -945,6 +951,9 @@ describe('P-4 shows the leave type on a leave_pay line (PD-433)', () => {
       leaveRow!.textContent,
       'the leave_pay line does not carry its leave type name beside the label',
     ).toContain(LEAVE_TYPE_NAME)
+    expect(leaveRow!.textContent).toContain('6.00 يوم مرضي غير مدفوع · 0٪')
+    expect(leaveRow!.textContent).toContain('تجاوز الاستحقاق بنسبة 0٪')
+    expect(leaveRow!.querySelector('[data-testid="p4-unpaid-days"]')).not.toBeNull()
 
     const basicRow = rows.find((r) => r.textContent?.includes('الأجر الأساسي'))
     expect(basicRow, 'no line row renders the basic label').toBeTruthy()

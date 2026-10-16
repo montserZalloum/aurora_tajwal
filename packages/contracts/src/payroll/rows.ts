@@ -255,6 +255,10 @@ export const payslipLineRowSchema = z.strictObject({
   line_type: payslipLineType,
   /** PD-433: the `leave_pay` line's leave type; null for every other line_type (0519). */
   leave_type_id: id.nullable(),
+  /** G-84: non-balance-consuming, 0% sick absence days on this leave-pay line. */
+  unpaid_days: daysString,
+  description_ar: z.string().nullable(),
+  leave_request_id: id.nullable(),
   hour_class: payslipHourClass.nullable(),
   quantity_seconds: nonNegativeInt.nullable(),
   quantity: moneyString.nullable(),
@@ -390,6 +394,8 @@ export const leaveBalanceRowSchema = z.strictObject({
   opening_days: daysString,
   accrued: daysString,
   taken: daysString,
+  /** Sick days recorded at 0% pay; does not reduce the available balance. */
+  unpaid_days: daysString,
   adjusted: daysString,
   available: daysString,
   contract_year_anchor: dateString,
@@ -409,6 +415,10 @@ export const leaveRequestRowSchema = z.strictObject({
   from_date: dateString,
   to_date: dateString,
   days: daysString,
+  /** Paid entitlement days consumed by approval; the available balance cannot go below zero. */
+  entitlement_days_taken: daysString,
+  /** Sick absence days recorded at 0% pay beyond the available entitlement. */
+  unpaid_days: daysString,
   status: leaveRequestStatus,
   document_key: z.string().nullable(),
   approved_by: id.nullable(),

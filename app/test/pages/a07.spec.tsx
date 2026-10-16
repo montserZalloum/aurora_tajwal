@@ -399,6 +399,32 @@ describe('A-7 creates a complete leave type with its tier schedule', () => {
     ])
   })
 
+  it('lets an administrator choose the first-year proration policy on an existing leave type', async () => {
+    serveA7()
+    mount()
+    await awaitTypes()
+    const annual = await waitFor(() => {
+      const cell = [...document.querySelectorAll('[data-col-key="name"]')]
+        .find((candidate) => candidate.textContent?.includes(ANNUAL_NAME))
+      if (!cell) throw new Error('the served annual type row is not rendered yet')
+      return cell.closest('tr')
+    })
+    expect(annual, 'the annual type row is served').not.toBeNull()
+    fireEvent.click(annual!)
+    await waitFor(() => expect(callsTo('GET', new RegExp(`^/api/leave-types/${ANNUAL_ID}$`))).toHaveLength(1))
+
+    const accrual = screen.queryByTestId('a7-accrual-rule') as HTMLSelectElement | null
+    expect(accrual, 'the settings editor exposes the per-type accrual policy').not.toBeNull()
+    expect([...accrual!.options].map((option) => option.value)).toContain('annual_grant_prorated_first_year')
+    expect(screen.getByTestId('a7-accrual-rule-hint').textContent).toContain('سنة الالتحاق')
+
+    fireEvent.change(accrual!, { target: { value: 'annual_grant_prorated_first_year' } })
+    fireEvent.click(screen.getByTestId('a7-save-tiers'))
+    await waitFor(() => expect(callsTo('PUT', new RegExp(`^/api/leave-types/${ANNUAL_ID}$`))).toHaveLength(1))
+    expect(bodyOf(callsTo('PUT', new RegExp(`^/api/leave-types/${ANNUAL_ID}$`))[0]).accrual_rule)
+      .toBe('annual_grant_prorated_first_year')
+  })
+
   it('keeps Save disabled after all create tier rows are removed', async () => {
     serveA7()
     mount()

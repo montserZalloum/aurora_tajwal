@@ -44,8 +44,10 @@ import { approvedLeaveIsFinalError, missingLeaveTierScheduleError } from './erro
  *
  * APPROVE resolves, per day, the tier of the condition the approver STATES: the ladder
  * for `condition_kind ?? 'none'`, accumulating over the accrual window (DD-15
- * `per_contract_year`), capping at the person's balance for EVERY type symmetrically
- * (`capped_at_balance`), and crediting a direct grant (bereavement) before that cap. A
+ * `per_contract_year`), capping non-sick leave at the person's balance
+ * (`capped_at_balance`), and crediting a direct grant (bereavement) before that cap.
+ * Sick absence keeps its requested duration; only available entitlement is consumed,
+ * and excess days without a qualifying paid tier are recorded at 0%. A
  * day beyond the last tier of the stated condition has NO tier — 0 % — which is exactly
  * the v1.1 fix: a non-hospitalised sick day 20 is not paid at 100 %.
  *
@@ -75,6 +77,8 @@ type AppliedDay = {
   condition_kind: string
   evidence_key: string | null
   condition_evidence_key: string | null
+  entitlement_excess?: boolean
+  unpaid_sick_day?: boolean
 }
 
 export type DecideWrite = {
@@ -82,13 +86,17 @@ export type DecideWrite = {
   days: string
   tierApplied: AppliedDay[]
   cappedAtBalance: boolean
+  entitlementDaysTaken: string
+  unpaidDays: string
   countsTowardRestWeek: boolean
   documentKey: string | null
 }
 
 const LEAVE_REQUEST_READ_COLUMNS = `
   lr.id, lr.legal_entity_id, lr.person_id, lr.employment_contract_id, lr.leave_type_id,
-  lr.from_date, lr.to_date, lr.days::text AS days, lr.status, lr.document_key, lr.approved_by,
+  lr.from_date, lr.to_date, lr.days::text AS days,
+  lr.entitlement_days_taken::text AS entitlement_days_taken, lr.unpaid_days::text AS unpaid_days,
+  lr.status, lr.document_key, lr.approved_by,
   lr.capped_at_balance, lr.tier_applied, lr.requested_at, lr.decided_at,
   lr.counts_toward_rest_week, p.name_ar AS person_name_ar, p.master_job_number,
   jt.name_ar AS job_title_ar, s.name_ar AS site_name_ar, d.name_ar AS department_name_ar,
@@ -142,10 +150,11 @@ class LeaveRequestRepository extends Repository<Record<string, unknown>> {
         await inner.query(
           `UPDATE leave_request
               SET status = $2, decided_at = now(), days = $3::numeric, tier_applied = $4::jsonb,
-                  capped_at_balance = $5, counts_toward_rest_week = $6,
-                  document_key = COALESCE($7, document_key),
+                  capped_at_balance = $5, entitlement_days_taken = $6::numeric,
+                  unpaid_days = $7::numeric, counts_toward_rest_week = $8,
+                  document_key = COALESCE($9, document_key),
                   approved_by = CASE WHEN $2 IN ('approved', 'rejected')
-                                     THEN (SELECT id FROM user_account WHERE id = $8)
+                                     THEN (SELECT id FROM user_account WHERE id = $10)
                                      ELSE approved_by END
             WHERE id = $1`,
           [
@@ -154,6 +163,8 @@ class LeaveRequestRepository extends Repository<Record<string, unknown>> {
             write.days,
             JSON.stringify(write.tierApplied),
             write.cappedAtBalance,
+            write.entitlementDaysTaken,
+            write.unpaidDays,
             write.countsTowardRestWeek,
             write.documentKey,
             actorId,
@@ -323,9 +334,9 @@ async function currentAvailable(
   const row = rows[0]
   const hasLedger = Number(row?.rows ?? '0') > 0
   const hasEntitlementMovement = row?.has_entitlement_movement ?? false
-  const projectAnnual = type.kind === 'annual' && !hasEntitlementMovement
-  const anchor = row?.anchor ?? (projectAnnual ? await currentContractAnchor(tx, personId, asOf) : asOf)
-  const projected = projectAnnual ? projectedAccrualDays(type, anchor, asOf) : null
+  const projectEntitlement = !hasEntitlementMovement
+  const anchor = row?.anchor ?? (projectEntitlement ? await currentContractAnchor(tx, personId, asOf) : asOf)
+  const projected = projectEntitlement ? projectedAccrualDays(type, anchor, asOf) : null
   let available = new Dec(row?.available ?? '0')
   if (projected !== null) available = available.plus(projected)
   if (hasLedger && type.expires_with_contract_year && isPreviousContractYear(anchor, asOf)) {
@@ -493,6 +504,8 @@ export function createLeaveRequestService(): LeaveRequestService {
               days: request.days,
               tierApplied: [],
               cappedAtBalance: false,
+              entitlementDaysTaken: '0',
+              unpaidDays: '0',
               countsTowardRestWeek: request.counts_toward_rest_week ?? false,
               documentKey: input.document_key,
             },
@@ -514,6 +527,7 @@ export function createLeaveRequestService(): LeaveRequestService {
         }
         const condition = input.condition_kind ?? 'none'
         const tiers = await loadTiers(tx, type.id, condition)
+        const ordinaryTiers = condition === 'none' ? tiers : await loadTiers(tx, type.id, 'none')
         if (tiers.some((tier) => tier.condition_evidence_required) && input.document_key === null) {
           throw new DomainError({
             code: DOMAIN_ERROR_CODES.ValidationFailed,
@@ -529,11 +543,12 @@ export function createLeaveRequestService(): LeaveRequestService {
         const prior = await approvedDaysBefore(tx, request.person_id, type.id, request.from_date, kind, anchor)
 
         const dates = dateRange(request.from_date, request.to_date)
+        const tierForDay = (schedule: Tier[], counter: number): Tier | undefined => schedule.find(
+          (candidate) => counter >= candidate.from_day && (candidate.to_day === null || counter <= candidate.to_day),
+        )
         const entries: AppliedDay[] = dates.map((date, index) => {
           const counter = prior + index + 1
-          const tier = tiers.find(
-            (candidate) => counter >= candidate.from_day && (candidate.to_day === null || counter <= candidate.to_day),
-          )
+          const tier = tierForDay(tiers, counter)
           return {
             date,
             day_index: index + 1,
@@ -577,8 +592,12 @@ export function createLeaveRequestService(): LeaveRequestService {
           decidedOn,
         )
         const requested = new Dec(request.days)
-        const capped = !type.direct_grant && hasBalance && requested.greaterThan(available)
+        const sickAbsence = type.kind === 'sick'
+        const capped = !sickAbsence && !type.direct_grant && hasBalance && requested.greaterThan(available)
         const credited = capped ? available : requested
+        const entitlementTaken = sickAbsence
+          ? (available.isNegative() ? new Dec(0) : (available.greaterThan(requested) ? requested : available))
+          : (credited.isNegative() ? new Dec(0) : credited)
         // P5-FIX-13 (PD-422): an exhausted balance credits nothing — `days > 0` (0506:130)
         // forbids a zero-day approval and a silent one would hide the decision. 409, the
         // available figure in the details; the request stays `requested`.
@@ -601,6 +620,29 @@ export function createLeaveRequestService(): LeaveRequestService {
           }
         }
 
+        let unpaidDays = new Dec(0)
+        if (sickAbsence) {
+          const excessDays = requested.greaterThan(entitlementTaken)
+            ? requested.minus(entitlementTaken)
+            : new Dec(0)
+          for (const entry of entries) {
+            if (!new Dec(entry.day_index).greaterThan(entitlementTaken)) continue
+            entry.entitlement_excess = true
+            const ordinaryTier = tierForDay(ordinaryTiers, entry.day_counter)
+            const qualifyingTierPaysMore = condition !== 'none' &&
+              new Dec(entry.pct).greaterThan(ordinaryTier?.pay_percentage ?? '0')
+            if (!qualifyingTierPaysMore) {
+              entry.pct = '0.00'
+              entry.pay_percentage = '0.00'
+              entry.unpaid_sick_day = true
+              entry.reason_ar =
+                `تجاوز الرصيد المستحق؛ الإجازة المرضية خارج الجزء المدفوع وفق الرصيد والشرائح للشرط «${leaveConditionLabelAr(condition)}» — غير مدفوعة بنسبة 0٪`
+            }
+          }
+          const unpaidCount = new Dec(entries.filter((entry) => entry.unpaid_sick_day === true).length)
+          unpaidDays = unpaidCount.greaterThan(excessDays) ? excessDays : unpaidCount
+        }
+
         const countsTowardRestWeek = await resolveCountsTowardRestWeek(
           tx,
           type,
@@ -613,9 +655,11 @@ export function createLeaveRequestService(): LeaveRequestService {
           request,
           {
             status: 'approved',
-            days: daysText(credited.isNegative() ? new Dec(0) : credited),
+            days: daysText(sickAbsence ? requested : entitlementTaken),
             tierApplied: entries,
             cappedAtBalance: capped,
+            entitlementDaysTaken: daysText(entitlementTaken),
+            unpaidDays: daysText(unpaidDays),
             countsTowardRestWeek,
             documentKey: input.document_key ?? request.document_key,
           },
@@ -630,8 +674,9 @@ export function createLeaveRequestService(): LeaveRequestService {
           asOf: decidedOn,
           anchor,
           accrued: '0',
-          taken: daysText(credited.isNegative() ? new Dec(0) : credited),
+          taken: daysText(entitlementTaken),
           adjusted: '0',
+          unpaidDays: daysText(unpaidDays),
           source: 'request',
           reasonCodeId: null,
         })

@@ -96,7 +96,13 @@ function LineRow({
             {leaveTypeName && <span className="font-normal text-slate-500">— {leaveTypeName}</span>}
             {displayOnly && <Badge tone="slate">معلوماتي — لا تُخصم من الصافي</Badge>}
             {line.is_override && <Badge tone="amber">تجاوز</Badge>}
+            {line.unpaid_days !== '0.00' && (
+              <span data-testid={TESTIDS.p4.unpaidDays}>
+                <Badge tone="red">{line.unpaid_days} يوم مرضي غير مدفوع · 0٪</Badge>
+              </span>
+            )}
           </div>
+          {line.description_ar && <div className="text-[10px] text-red-700 mt-0.5">{line.description_ar}</div>}
           {(hourTwin || line.unit_rate) && (
             <div className="text-[10px] text-slate-400 mt-0.5">
               {hourTwin && (
@@ -561,7 +567,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <tbody>
               {lines.map((l) => (
                 <tr key={`pr-${l.id}`} className="border-b border-slate-100">
-                  <td className="py-1">{PAYSLIP_LINE_TYPE_AR[l.line_type]}</td>
+                  <td className="py-1">
+                    {PAYSLIP_LINE_TYPE_AR[l.line_type]}
+                    {l.description_ar && <div className="text-[9px] text-slate-500">{l.description_ar}</div>}
+                  </td>
                   <td className="py-1 text-left"><Num value={l.amount} kind="money" /></td>
                 </tr>
               ))}

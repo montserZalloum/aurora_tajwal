@@ -51,6 +51,7 @@ type Movement = {
   opening: DecimalValue
   accrued: DecimalValue
   taken: DecimalValue
+  unpaidDays: DecimalValue
   adjusted: DecimalValue
   anchor: string
   latestId: string | null
@@ -59,7 +60,7 @@ type Movement = {
 
 function zeroMovement(): Movement {
   return {
-    opening: new Dec(0), accrued: new Dec(0), taken: new Dec(0), adjusted: new Dec(0),
+    opening: new Dec(0), accrued: new Dec(0), taken: new Dec(0), unpaidDays: new Dec(0), adjusted: new Dec(0),
     anchor: '', latestId: null, hasEntitlementMovement: false,
   }
 }
@@ -80,6 +81,7 @@ function balanceRow(
     opening_days: daysText(movement.opening),
     accrued: daysText(movement.accrued),
     taken: daysText(movement.taken),
+    unpaid_days: daysText(movement.unpaidDays),
     adjusted: daysText(movement.adjusted),
     available: daysText(available),
     contract_year_anchor: movement.anchor === '' ? asOf : movement.anchor,
@@ -150,6 +152,7 @@ async function loadMovements(
     opening: string
     accrued: string
     taken: string
+    unpaid_days: string
     adjusted: string
     anchor: string | null
     id: string | null
@@ -158,6 +161,7 @@ async function loadMovements(
     `SELECT COALESCE(SUM(opening_days), 0)::text AS opening,
             COALESCE(SUM(accrued), 0)::text AS accrued,
             COALESCE(SUM(taken), 0)::text AS taken,
+            COALESCE(SUM(unpaid_days), 0)::text AS unpaid_days,
             COALESCE(SUM(adjusted), 0)::text AS adjusted,
             (ARRAY_AGG(contract_year_anchor::text ORDER BY as_of DESC, created_at DESC))[1] AS anchor,
             (ARRAY_AGG(id ORDER BY as_of DESC, created_at DESC))[1] AS id,
@@ -173,6 +177,7 @@ async function loadMovements(
     opening: new Dec(row.opening),
     accrued: new Dec(row.accrued),
     taken: new Dec(row.taken),
+    unpaidDays: new Dec(row.unpaid_days),
     adjusted: new Dec(row.adjusted),
     anchor: row.anchor ?? asOf,
     latestId: row.id,
@@ -199,7 +204,7 @@ export function createLeaveBalanceService(): LeaveBalanceService {
             if (lapsed) {
               rows.push(balanceRow(query.person, rowType, query.as_of, zeroMovement()))
             } else {
-              if (!movement.hasEntitlementMovement && type.kind === 'annual') {
+              if (!movement.hasEntitlementMovement) {
                 const projected = projectedAccrualDays(type, movement.anchor, query.as_of)
                 if (projected !== null) movement.accrued = movement.accrued.plus(projected)
               }
@@ -277,7 +282,8 @@ export function createLeaveBalanceService(): LeaveBalanceService {
         const { rows: balanceRows } = await tx.query<LeaveBalanceDbRow>(
           `SELECT id, legal_entity_id, person_id, leave_type_id, as_of,
                   opening_days::text AS opening_days, accrued::text AS accrued,
-                  taken::text AS taken, adjusted::text AS adjusted, available::text AS available,
+                  taken::text AS taken, unpaid_days::text AS unpaid_days,
+                  adjusted::text AS adjusted, available::text AS available,
                   contract_year_anchor, source, reason_code_id, created_at
              FROM leave_balance WHERE id = $1`,
           [id],

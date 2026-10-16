@@ -46,8 +46,8 @@ const CTX: WriteContext = {
 // No condition is stated: the cap is on the unconditional tier ladder (PD-372).
 const DECIDE: DecideLeaveRequestInput = { note: null, document_key: null, condition_kind: null }
 
-describe('gate p5 · leave-cap-symmetric: the cap at balance applies to every leave type', () => {
-  it('ANNUAL and SICK are both capped: a 10-day request against a 5-day balance credits 5.00', async () => {
+describe('gate p5 · leave caps: annual is shortened; sick keeps the full absence', () => {
+  it('annual caps at the balance while sick records its 0% excess without consuming extra balance', async () => {
     const leaveTypes = await seedLeaveTypesFixture()
     const month = await seedPayrollMonthFixture({
       period: '2026-05',
@@ -79,17 +79,19 @@ describe('gate p5 · leave-cap-symmetric: the cap at balance applies to every le
 
       // RED HERE: `LeaveRequestService is not implemented yet — P5-T08 owes it`.
       const approved = await createLeaveRequestService().decide(request.id, DECIDE, CTX)
-      expect(approved.capped_at_balance, 'every type is capped — the file’s asymmetry is not reproduced').toBe(true)
-      expect(approved.request.days, 'the credited days are the balance').toBe('5.00')
+      if (type === leaveTypes.ANNUAL) {
+        expect(approved.capped_at_balance, 'annual leave keeps the balance cap').toBe(true)
+        expect(approved.request.days).toBe('5.00')
+      } else {
+        expect(approved.capped_at_balance, 'sick requests retain their full absence duration').toBe(false)
+        expect(approved.request.days).toBe('10.00')
+        expect((approved.request as unknown as Record<string, unknown>).unpaid_days).toBe('5.00')
+      }
     }
   })
 
-  // P5-FIX-13 (gate walk, item 4): a request whose available balance is ZERO cannot be
-  // credited — `leave_request.days` has `CHECK (days > 0)` (0506:130) and the approve
-  // wrote 0.00, so the route answered 500. The decision is the operator's (reject, or an
-  // unpaid type), never a silent zero-day approval: 409 `LeaveBalanceExhausted` naming
-  // the available figure (PD-422).
-  it('a request on an EXHAUSTED balance is refused 409 with the available figure, never approved at zero days', async () => {
+  // Sick leave records the full absence even when no paid entitlement remains.
+  it('approves an exhausted sick request as 0% unpaid without driving the balance negative', async () => {
     const leaveTypes = await seedLeaveTypesFixture()
     const sick = leaveTypes.SICK
     if (sick === undefined) throw new Error('seedLeaveTypesFixture returned no SICK id')
@@ -117,15 +119,20 @@ describe('gate p5 · leave-cap-symmetric: the cap at balance applies to every le
       days: '10.00',
       status: 'requested',
     })
-    await expect(createLeaveRequestService().decide(request.id, DECIDE, CTX)).rejects.toMatchObject({
-      status: 409,
-      code: 'LeaveBalanceExhausted',
-    })
-    const { rows } = await ownerPool().query<{ status: string; days: string }>(
-      `SELECT status, days::text AS days FROM leave_request WHERE id = $1`,
+    const approved = await createLeaveRequestService().decide(request.id, DECIDE, CTX)
+    expect(approved.request.status).toBe('approved')
+    expect(approved.request.days).toBe('10.00')
+    expect((approved.request as unknown as Record<string, unknown>).entitlement_days_taken).toBe('0.00')
+    expect((approved.request as unknown as Record<string, unknown>).unpaid_days).toBe('10.00')
+    const { rows } = await ownerPool().query<{ status: string; days: string; available: string }>(
+      `SELECT lr.status, lr.days::text AS days, lb.available::text AS available
+         FROM leave_request lr
+         JOIN leave_balance lb ON lb.person_id = lr.person_id AND lb.leave_type_id = lr.leave_type_id
+        WHERE lr.id = $1`,
       [request.id],
     )
-    expect(rows[0]?.status, 'the request stays requested').toBe('requested')
+    expect(rows[0]?.status).toBe('approved')
     expect(rows[0]?.days).toBe('10.00')
+    expect(rows[0]?.available).toBe('0.00')
   })
 })

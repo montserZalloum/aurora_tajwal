@@ -35,14 +35,18 @@ const CONDITION_LABEL: Record<string, string> = Object.fromEntries(
 const ACCRUAL_LABEL: Record<LeaveAccrualRule, string> = {
   monthly_pro_rata: 'شهري',
   annual_grant: 'سنوي',
+  annual_grant_prorated_first_year: 'سنوي مع تناسب السنة الأولى',
   none: 'منحة مباشرة',
 }
 
-const ACCRUAL_TONE: Record<LeaveAccrualRule, 'blue' | 'purple' | 'slate'> = {
+const ACCRUAL_TONE: Record<LeaveAccrualRule, 'blue' | 'purple' | 'slate' | 'cyan'> = {
   monthly_pro_rata: 'blue',
   annual_grant: 'purple',
+  annual_grant_prorated_first_year: 'cyan',
   none: 'slate',
 }
+
+const FIRST_YEAR_PRORATION_HINT = 'تُحتسب أشهر الخدمة الكاملة في سنة الالتحاق، ويُمنح الاستحقاق السنوي كاملاً من بداية السنة التقويمية التالية.'
 
 const WINDOW_LABEL: Record<LeaveAccrualWindow, string> = {
   per_contract_year: 'سنة العقد',
@@ -157,6 +161,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [tiers, setTiers] = useState<TierDraft[]>([])
   const [createTiers, setCreateTiers] = useState<TierDraft[]>([initialTier()])
   const [windowKind, setWindowKind] = useState<LeaveAccrualWindow>('per_contract_year')
+  const [accrualRule, setAccrualRule] = useState<LeaveAccrualRule>('monthly_pro_rata')
   const [modalOpen, setModalOpen] = useState(false)
   const [draft, setDraft] = useState<CreateDraft>(EMPTY_DRAFT)
 
@@ -167,6 +172,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (!data) return
     setTiers(data.tiers.map(toDraft))
     setWindowKind(data.window_kind)
+    setAccrualRule(data.leave_type.accrual_rule)
   }, [detailQuery.data])
 
   const error = update.error ?? undefined
@@ -181,7 +187,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       body: {
         name_ar: current.name_ar,
         annual_entitlement_days: current.annual_entitlement_days,
-        accrual_rule: current.accrual_rule,
+        accrual_rule: accrualRule,
         carries_over: current.carries_over,
         expires_with_contract_year: current.expires_with_contract_year,
         balance_cap_days: current.balance_cap_days,
@@ -431,6 +437,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       <option value="lifetime">مدى الخدمة</option>
                     </Select>
                   </Field>
+                  <Field
+                    label="طريقة التراكم"
+                    hint={<span data-testid={TESTIDS.a7.accrualRuleHint}>{FIRST_YEAR_PRORATION_HINT}</span>}
+                  >
+                    <Select
+                      data-testid={TESTIDS.a7.accrualRule}
+                      value={accrualRule}
+                      onChange={(e) => setAccrualRule(e.target.value as LeaveAccrualRule)}
+                    >
+                      <option value="monthly_pro_rata">شهري</option>
+                      <option value="annual_grant">سنوي</option>
+                      <option value="annual_grant_prorated_first_year">سنوي مع تناسب السنة الأولى</option>
+                      <option value="none">منحة مباشرة</option>
+                    </Select>
+                  </Field>
                   {update.isPending && <span className="text-[11px] text-slate-500">جارٍ الحفظ…</span>}
                 </div>
 
@@ -532,14 +553,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               onChange={(e) => setDraft((d) => ({ ...d, annualEntitlement: e.target.value }))}
             />
           </Field>
-          <Field label="طريقة التراكم">
+          <Field
+            label="طريقة التراكم"
+            hint={<span data-testid={TESTIDS.a7.createAccrualRuleHint}>{FIRST_YEAR_PRORATION_HINT}</span>}
+          >
             <Select
-              data-testid={TESTIDS.a7.accrualRule}
+              data-testid={TESTIDS.a7.createAccrualRule}
               value={draft.accrualRule}
               onChange={(e) => setDraft((d) => ({ ...d, accrualRule: e.target.value as LeaveAccrualRule }))}
             >
               <option value="monthly_pro_rata">شهري</option>
               <option value="annual_grant">سنوي</option>
+              <option value="annual_grant_prorated_first_year">سنوي مع تناسب السنة الأولى</option>
               <option value="none">منحة مباشرة</option>
             </Select>
           </Field>
