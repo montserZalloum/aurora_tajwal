@@ -237,7 +237,7 @@ export const LEAVE_ACCRUAL_WINDOWS = ['per_contract_year', 'per_request', 'lifet
 export type LeaveAccrualWindow = (typeof LEAVE_ACCRUAL_WINDOWS)[number]
 
 /** Spec §1.4 — `leave_type.accrual_rule`. */
-export const LEAVE_ACCRUAL_RULES = ['monthly_pro_rata', 'annual_grant', 'none'] as const
+export const LEAVE_ACCRUAL_RULES = ['monthly_pro_rata', 'annual_grant', 'annual_grant_prorated_first_year', 'none'] as const
 export type LeaveAccrualRule = (typeof LEAVE_ACCRUAL_RULES)[number]
 
 // ------------------------------------------------------------------ advances

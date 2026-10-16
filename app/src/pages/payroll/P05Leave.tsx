@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { TESTIDS } from '../../testids'
 import { CalendarOff, Check, X, Plus, FileWarning, FileCheck2, Upload, Download, AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
@@ -373,6 +374,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <span className="flex items-center gap-1.5 justify-end">
           <Num value={r.days} />
           {r.capped_at_balance && <Badge tone="amber">مسقوف عند الرصيد</Badge>}
+          {r.unpaid_days !== '0.00' && (
+            <span data-testid={TESTIDS.p5.unpaidDays}>
+              <Badge tone="red">{r.unpaid_days} يوم غير مدفوع · 0٪</Badge>
+            </span>
+          )}
         </span>
       ),
     },
@@ -432,6 +438,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     { key: 'opening', header: 'رصيد افتتاحي', numeric: true, render: (b) => <Num value={b.opening_days} /> },
     { key: 'accrued', header: 'المستحق', numeric: true, render: (b) => <Num value={b.accrued} /> },
     { key: 'taken', header: 'المستخدم', numeric: true, render: (b) => <Num value={b.taken} tone={b.taken.startsWith('-') ? 'bad' : 'plain'} /> },
+    { key: 'unpaid', header: 'أيام مرضية غير مدفوعة', numeric: true, render: (b) => <Num value={b.unpaid_days} tone={b.unpaid_days === '0.00' ? 'plain' : 'bad'} /> },
     { key: 'adjusted', header: 'تسوية', numeric: true, render: (b) => <Num value={b.adjusted} /> },
     {
       key: 'available',

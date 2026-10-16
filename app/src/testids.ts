@@ -106,7 +106,8 @@ export const TESTIDS = {
   },
   a7: {
     create: 'a7-create', createDialog: 'dialog-a7-create', detailType: 'a7-detail-type', kind: 'a7-kind', createKind: 'a7-create-kind', name: 'a7-name',
-    annualEntitlement: 'a7-annual-entitlement', accrualRule: 'a7-accrual-rule', createWindowKind: 'a7-create-window-kind',
+    annualEntitlement: 'a7-annual-entitlement', accrualRule: 'a7-accrual-rule', accrualRuleHint: 'a7-accrual-rule-hint',
+    createAccrualRule: 'a7-create-accrual-rule', createAccrualRuleHint: 'a7-create-accrual-rule-hint', createWindowKind: 'a7-create-window-kind',
     balanceCap: 'a7-balance-cap', carriesOver: 'a7-carries-over', expiresWithContractYear: 'a7-expires-with-contract-year',
     requiresDocument: 'a7-requires-document', countsTowardRest: 'a7-counts-toward-rest', directGrant: 'a7-direct-grant',
     saveType: 'a7-save-type', saveTiers: 'a7-save-tiers', addTier: 'a7-add-tier', tierFrom: 'a7-tier-from',
@@ -611,7 +612,7 @@ export const TESTIDS = {
     negativeNetApplyReason: 'p4-negative-net-apply-reason',
     negativeNetDecisionButton: 'p4-negative-net-decision-button', negativeNetDecisionDialog: 'dialog-p4-negative-net-decision',
     negativeNetOverrideRow: 'p4-negative-net-override-row',
-    negativeNetDecisionStale: 'p4-negative-net-decision-stale',
+    negativeNetDecisionStale: 'p4-negative-net-decision-stale', unpaidDays: 'p4-unpaid-days',
   },
   p6: {
     statusFilter: 'p6-status-filter', row: 'p6-row', request: 'p6-request',
@@ -675,9 +676,10 @@ export const TESTIDS = {
     person: 'p12-person', month: 'p12-month', cycle: 'p12-cycle', assemble: 'p12-assemble',
     settle: 'p12-settle', slipRow: 'p12-slip-row', error: 'p12-error', runReadiness: 'p12-run-readiness',
   },
+  p5: { unpaidDays: 'p5-unpaid-days' },
   s1: {
     tabs: 's1-tabs', requestLeave: 's1-request-leave', leaveType: 's1-leave-type', leaveStart: 's1-leave-start',
-    leaveEnd: 's1-leave-end', leaveReason: 's1-leave-reason', submitLeave: 's1-submit-leave', row: 's1-row',
+    leaveEnd: 's1-leave-end', leaveReason: 's1-leave-reason', submitLeave: 's1-submit-leave', leaveUnpaidDays: 's1-leave-unpaid-days', row: 's1-row',
     previousMonth: 's1-previous-month', nextMonth: 's1-next-month', requestAdvance: 's1-request-advance', pager: 's1-pager',
     advanceDialog: 'dialog-s1-advance-request', advanceAmount: 's1-advance-amount', submitAdvance: 's1-submit-advance', error: 's1-error',
     identityTab: 's1-identity-tab', attendanceTab: 's1-attendance-tab', slipTab: 's1-slip-tab', advanceTab: 's1-advance-tab', leaveTab: 's1-leave-tab',

@@ -16,7 +16,7 @@ export type LeaveTypeDraft = {
   kind: 'annual' | 'sick' | 'bereavement' | 'unpaid' | 'other'
   name: string
   annualEntitlement?: string
-  accrualRule?: 'monthly_pro_rata' | 'annual_grant' | 'none'
+  accrualRule?: 'monthly_pro_rata' | 'annual_grant' | 'annual_grant_prorated_first_year' | 'none'
   windowKind?: 'per_contract_year' | 'per_request' | 'lifetime'
   carriesOver?: boolean
   expiresWithContractYear?: boolean
@@ -212,7 +212,7 @@ export async function createType(page: ActionPage, input: LeaveTypeDraft, opts: 
     await (await field(dialog, 'a7-create-kind', 'النوع')).selectOption(input.kind)
     await (await field(dialog, 'a7-name', 'اسم الإجازة')).fill(input.name)
     if (input.annualEntitlement !== undefined) await (await field(dialog, 'a7-annual-entitlement', 'الاستحقاق السنوي (يوم)')).fill(input.annualEntitlement)
-    if (input.accrualRule) await (await field(dialog, 'a7-accrual-rule', 'طريقة التراكم')).selectOption(input.accrualRule)
+    if (input.accrualRule) await (await field(dialog, 'a7-create-accrual-rule', 'طريقة التراكم')).selectOption(input.accrualRule)
     if (input.windowKind) await (await field(dialog, 'a7-create-window-kind', 'نافذة الاستحقاق')).selectOption(input.windowKind)
     if (input.balanceCap !== undefined) await (await field(dialog, 'a7-balance-cap', 'سقف الرصيد (يوم)')).fill(input.balanceCap ?? '')
     await setBoolean(dialog, 'a7-carries-over', input.carriesOver)
@@ -290,6 +290,42 @@ export async function saveTypeTiers(page: ActionPage, input: { typeName: string;
     }
     const response = await saveTiers(page, id, input.tiers, input.replaceExisting, opts.config?.timeoutMs)
     return { status: response.status, typeName: input.typeName, tierCount: input.tiers.length }
+  })
+}
+
+/** Sets the accrual policy on one existing A-7 leave type through its editor. */
+export async function setAccrualRule(page: ActionPage, input: {
+  typeName: string
+  typeId?: string
+  accrualRule: NonNullable<LeaveTypeDraft['accrualRule']>
+}, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-7', 'setAccrualRule', opts, async () => {
+    const row = await typeRow(page, input.typeName)
+    const id = input.typeId ?? await row.getAttribute('data-row-key')
+    if (!id) throw new HarnessError('SELECTOR_NOT_FOUND', `A-7 has no stable row key for ${input.typeName}.`)
+    const selectedId = await selectedTypeId(page)
+    if (selectedId !== id) {
+      const detailResponse = page.waitForResponse((response) => response.request().method() === 'GET' && new URL(response.url()).pathname === `/api/leave-types/${id}`, {
+        timeout: opts.config?.timeoutMs ?? 30_000,
+      })
+      await row.click()
+      const detail = await detailResponse
+      if (!detail.ok()) throw new ProductError('API_NON_2XX', `A-7 leave type detail returned HTTP ${detail.status()}.`, { status: detail.status() })
+      await page.waitForLoadState('networkidle', { timeout: opts.config?.timeoutMs ?? 30_000 })
+    }
+    const control = await field(page.locator('main'), 'a7-accrual-rule', 'طريقة التراكم')
+    await control.selectOption(input.accrualRule)
+    const saveButton = await uniqueControl(page.getByTestId('a7-save-tiers'), page.getByRole('button', { name: 'حفظ الجدول', exact: true }), 'A-7 save accrual policy')
+    const response = await clickAndWaitForApi(saveButton, {
+      page,
+      method: 'PUT',
+      urlPattern: new RegExp(`/api/leave-types/${id}(?:\\?.*)?$`),
+      timeoutMs: opts.config?.timeoutMs,
+    })
+    if (response.status < 200 || response.status >= 300) {
+      throw new ProductError('API_NON_2XX', `A-7 accrual-policy save returned HTTP ${response.status}.`, { status: response.status })
+    }
+    return { status: response.status, typeName: input.typeName, typeId: id, accrualRule: input.accrualRule }
   })
 }
 

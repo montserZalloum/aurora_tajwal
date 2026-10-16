@@ -52,6 +52,7 @@ type RequestRow = {
   from_date: string
   to_date: string
   days: string
+  unpaid_days: string
   status: string
   tier_applied: Array<Record<string, unknown>> | null
 }
@@ -175,7 +176,8 @@ export function createLeavePayCalculator(): LeavePayCalculator {
     ): Promise<EvaluatedLine[]> {
       const { rows: requestRows } = await appPool().query<RequestRow>(
         `SELECT id, person_id, employment_contract_id, leave_type_id, from_date::text AS from_date,
-                to_date::text AS to_date, days::text AS days, status, tier_applied
+                to_date::text AS to_date, days::text AS days, unpaid_days::text AS unpaid_days,
+                status, tier_applied
            FROM leave_request WHERE id = $1`,
         [input.leaveRequestId],
       )
@@ -283,6 +285,7 @@ export function createLeavePayCalculator(): LeavePayCalculator {
 
       let weightedSeconds = new Dec(0) // Σ seconds × pct
       let paidSeconds = 0
+      let unpaidDays = 0
       let index = 0
       for (let cursor = from; cursor <= to; cursor += 86_400_000) {
         index += 1
@@ -292,6 +295,8 @@ export function createLeavePayCalculator(): LeavePayCalculator {
         if (date < windowStart || date > windowEnd) continue
         const seconds = roster.get(date)?.rosterSeconds ?? 0
         const pct = new Dec(await tierPctFor(request, type, policy, index))
+        const appliedEntry = request.tier_applied?.find((entry) => entry.date === date)
+        if (appliedEntry?.['unpaid_sick_day'] === true) unpaidDays += 1
         if (!pct.isZero() && seconds > 0 && !hourlyDenominator.isZero()) {
           weightedSeconds = weightedSeconds.add(pct.mul(seconds))
           paidSeconds += seconds
@@ -300,6 +305,11 @@ export function createLeavePayCalculator(): LeavePayCalculator {
       const exact = hourlyDenominator.isZero()
         ? new Dec(0)
         : weightedSeconds.mul(numerator).div(hourlyDenominator.mul(100).mul(3600))
+      const unpaidDaysText = unpaidDays > 0
+        ? `${unpaidDays}.00`
+        : request.unpaid_days !== '0.00' && request.from_date >= windowStart && request.to_date <= windowEnd
+          ? request.unpaid_days
+          : '0.00'
 
       return [
         line({
@@ -310,6 +320,11 @@ export function createLeavePayCalculator(): LeavePayCalculator {
           exactAmount: exact.toString(),
           ruleId: policy.ruleId,
           leaveTypeId: request.leave_type_id,
+          unpaidDays: unpaidDaysText,
+          descriptionAr: new Dec(unpaidDaysText).isZero()
+            ? 'أجر إجازة حسب الشرائح المعتمدة'
+            : `أجر إجازة؛ ${unpaidDaysText} يوم مرضي غير مدفوع بسبب تجاوز الاستحقاق بنسبة 0٪`,
+          leaveRequestId: request.id,
         }),
       ]
     },

@@ -639,7 +639,16 @@ function LeaveTab({ contractId }: { contractId: string | null }) {
               <Stat
                 key={b.id}
                 label={<span className="text-[10px]">{leaveTypeNames.byId.get(b.leave_type_id) ?? '—'}</span>}
-                value={<Num value={b.available} kind="hours" suffix=" يوم" tone={Number(b.available) <= 0 ? 'bad' : 'good'} />}
+                value={(
+                  <span className="inline-flex items-center gap-2">
+                    <Num value={b.available} kind="hours" suffix=" يوم" tone={Number(b.available) <= 0 ? 'bad' : 'good'} />
+                    {b.unpaid_days !== '0.00' && (
+                      <span data-testid={TESTIDS.s1.leaveUnpaidDays} className="text-[10px] font-normal text-red-700">
+                        {b.unpaid_days} يوم مرضي غير مدفوع · 0٪
+                      </span>
+                    )}
+                  </span>
+                )}
               />
             ))}
           </div>

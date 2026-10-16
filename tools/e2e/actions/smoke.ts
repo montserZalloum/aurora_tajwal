@@ -317,7 +317,7 @@ if (only && approvalRoutingTokens.has(only)) {
 
 const needsLegacyFixture = !only || ![
   'a1', 'a1-code-refactor', 'a1-successor', 'a2', 'a2-site-name-scope', 'a3-work-package', 'a4', 'a4-grade-picker', 'a5',
-  'a6', 'a6-reserved-reason', 'a6-negative-category', 'a7', 'a7-kind-inspection', 'a7-create', 'a7-create-scheduled-type',
+  'a6', 'a6-reserved-reason', 'a6-negative-category', 'a7', 'a7-kind-inspection', 'a7-create', 'a7-create-scheduled-type', 'a7-set-accrual-rule',
   'a8', 'a9', 'a9-fork', 'a9-activation-preview', 'a10-code-refactor', 'a10-targeting-conjunction', 'a10-array-parameters', 'a10-scalar-array-roundtrip',
   'a11', 'a12', 'a13', 'a13-deactivate-user', 'a15', 'a16', 'a17-department-period', 'a18-invite', 'a18-offboard-client-representative', 'a18-offboard-same-day', 'a21',
   'b1-e12-jul29', 'b2-template-default', 'b2-e20-unpaired', 'b3', 'b4', 'b5-c16-p7',
@@ -1301,6 +1301,37 @@ const cases: Record<string, () => Promise<void>> = {
         throw new Error(`A-7 kind options or read-only detail did not match expectations: ${JSON.stringify({ inspection, liveKinds })}`)
       }
       if (inspection.fieldLabels.some(label => /رمز|كود/i.test(label))) throw new Error('A-7 create form still exposes a code field.')
+    } finally { await closeContext(hr) }
+  },
+  'a7-set-accrual-rule': async () => {
+    const hr = await createContext(browser, { config, userId: 'U-133' })
+    try {
+      const page = await loginAs(hr, 'U-133', config)
+      const type = JSON.parse(readonlyQuery(
+        `SELECT json_build_object('id', id, 'name', name_ar, 'rule', accrual_rule)
+           FROM leave_type WHERE kind='annual' AND archived_at IS NULL ORDER BY id LIMIT 1`,
+        { name: 'smoke-a7-annual-accrual-type', config },
+      ).result.trim()) as { id?: string; name?: string; rule?: string }
+      if (!type.id || !type.name || !type.rule) throw new HarnessError('CONFIGURATION', 'A-7 policy smoke needs an existing annual leave type.')
+      const originalRule = type.rule as NonNullable<a7.LeaveTypeDraft['accrualRule']>
+      try {
+        const changed = await a7.setAccrualRule(page, {
+          typeName: type.name,
+          typeId: type.id,
+          accrualRule: 'annual_grant_prorated_first_year',
+        }, { config, evidence: 'shot', evidenceKey: 'g84-a7-first-year-proration-policy' })
+        if (changed.status < 200 || changed.status >= 300) throw new Error(`A-7 accrual-policy save returned HTTP ${changed.status}.`)
+        const saved = readonlyQuery(
+          `SELECT accrual_rule FROM leave_type WHERE id='${type.id}' AND archived_at IS NULL`,
+          { name: 'smoke-a7-first-year-policy-readback', config },
+        ).result.trim()
+        if (saved !== 'annual_grant_prorated_first_year') throw new Error(`A-7 did not persist the selected annual proration policy: ${saved}`)
+        process.stdout.write(`PASS a7.setAccrualRule ${JSON.stringify({ actor: 'U-133', typeName: type.name, accrualRule: saved })}\n`)
+      } finally {
+        if (originalRule !== 'annual_grant_prorated_first_year') {
+          await a7.setAccrualRule(page, { typeName: type.name, typeId: type.id, accrualRule: originalRule }, { config })
+        }
+      }
     } finally { await closeContext(hr) }
   },
   'a7-create': async () => {
