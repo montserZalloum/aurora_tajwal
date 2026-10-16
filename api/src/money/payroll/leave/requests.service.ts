@@ -343,7 +343,9 @@ async function currentAvailable(
     available = new Dec(0)
   }
   return {
-    available,
+    // Days are held at two places (0506 NUMERIC(6,2)) and the balance list shows them rounded
+    // down (`daysText`): a projection's 0.0033-day tail is not an available day (PD-757).
+    available: available.toDecimalPlaces(2, Dec.ROUND_DOWN),
     hasBalance: hasLedger || projected !== null,
   }
 }
