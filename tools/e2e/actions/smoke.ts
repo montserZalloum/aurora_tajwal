@@ -3197,10 +3197,34 @@ FROM person WHERE id='${C1.id}'`
       date: requiredSmokeEnv('TAJWAL_E2E_T2_SUGGESTION_DATE', /^\d{4}-\d{2}-\d{2}$/),
       site: requiredSmokeEnv('TAJWAL_E2E_T2_SUGGESTION_SITE'),
       department: requiredSmokeEnv('TAJWAL_E2E_T2_SUGGESTION_DEPARTMENT'),
+      ...(process.env.TAJWAL_E2E_T2_SUGGESTION_CONTRACT_ID ? { contractId: requiredSmokeEnv('TAJWAL_E2E_T2_SUGGESTION_CONTRACT_ID') } : {}),
     }
     const owner = await createContext(browser, { config, userId: actorLogin })
     try {
       const ownerPage = await loginAs(owner, actorLogin, config)
+      const expectedRefusalCode = process.env.TAJWAL_E2E_T2_SUGGESTION_EXPECT_REFUSAL?.trim()
+      if (expectedRefusalCode) {
+        let refusal: { status: number; code: string } | null = null
+        try {
+          await t2.acceptRosterSuggestion(ownerPage, fixture, { config, evidence: 'full', evidenceKey: 'delta2-g60-e04-t2-overlap-refusal' })
+        } catch (error) {
+          const candidate = error as { status?: unknown; payload?: { code?: unknown } }
+          if (candidate.status !== 409 || candidate.payload?.code !== expectedRefusalCode) throw error
+          refusal = { status: 409, code: expectedRefusalCode }
+        }
+        if (!refusal) throw new Error('T-2 suggestion smoke expected a refusal, but the suggestion was accepted.')
+        const acceptedCount = readonlyQuery(
+          `SELECT count(*)::int FROM attendance_record ar JOIN person p ON p.id=ar.person_id JOIN punch_pair pp ON pp.id=ar.punch_pair_id
+           WHERE p.master_job_number='${fixture.worker}' AND ar.entry_date=DATE '${fixture.date}' AND pp.origin='roster_suggestion_accepted'
+             AND pp.superseded_by_pair_id IS NULL AND pp.held_by_item_id IS NULL`,
+          { name: 'delta2-g60-t2-refusal-no-acceptance-readback', config },
+        ).result.trim()
+        if (acceptedCount !== '0') throw new Error('T-2 refused a conflicting suggestion but an accepted roster-suggestion row was found.')
+        const safe = { actor: actorLogin, expectedRefusal: refusal, acceptedSuggestionRows: Number(acceptedCount), contractDisambiguation: Boolean(fixture.contractId) }
+        writeFileSync(path.join(config.runDir, 'data', 'action-smoke-t2-roster-suggestion-refusal.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
+        process.stdout.write(`${JSON.stringify(safe)}\n`)
+        return
+      }
       const result = await t2.acceptRosterSuggestion(ownerPage, fixture, { config, evidence: 'shot', evidenceKey: 'R04-T2-roster-suggestion-accepted' })
       const readbackRaw = readonlyQuery(
         `SELECT json_build_object('database',current_database(),'recordId',ar.id,'sourceFlag',ar.source_flag,'origin',pp.origin,'inAt',pp.in_at,'outAt',pp.out_at,'acceptedAt',pp.accepted_at)

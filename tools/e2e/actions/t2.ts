@@ -663,10 +663,12 @@ export async function createManualWorkerDay(page: ActionPage, input: DailySheetS
  * acceptance act: an untouched proposal must reach the API with `accepted_suggestion: true`
  * and become a segment whose origin is `roster_suggestion_accepted`.
  */
-export async function acceptRosterSuggestion(page: ActionPage, input: DailySheetScope & { worker: string }, opts: ActionOptions = {}) {
+export async function acceptRosterSuggestion(page: ActionPage, input: DailySheetScope & { worker: string; contractId?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'T-2', 'acceptRosterSuggestion', opts, async () => {
     await selectDailySheet(page, input)
-    const rows = page.getByTestId('t2-row').filter({ hasText: input.worker })
+    const rows = input.contractId
+      ? page.getByTestId('t2-row').and(page.locator(`[data-row-key$=":${input.contractId}"]`)).filter({ hasText: input.worker })
+      : page.getByTestId('t2-row').filter({ hasText: input.worker })
     const rowCount = await rows.count()
     if (rowCount !== 1) throw new HarnessError(rowCount ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one T-2 row for ${input.worker}.`)
     const row = rows.first()

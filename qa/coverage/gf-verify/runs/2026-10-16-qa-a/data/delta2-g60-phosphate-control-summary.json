@@ -1,0 +1,18 @@
+{
+  "database": "tajwal_qa_gfva_d1_g60_phosphate_imported_control",
+  "alias": "E04",
+  "mode": "control",
+  "basic": {
+    "exact": "952.11538461538461538461",
+    "stored4dp": "952.1153"
+  },
+  "gross": "952.11538461538461538461",
+  "net": "952.11538461538461538461",
+  "p4Status": "محجوبة",
+  "p4NetDisplay": "صافي الشخص (المُجمَّع) 952.1153",
+  "run": {
+    "sequence": 3,
+    "status": "halted"
+  },
+  "approvals": null
+}

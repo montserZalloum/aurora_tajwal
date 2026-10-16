@@ -46,7 +46,7 @@ let payslip: Record<string, unknown> | null = null
 let amendmentTrace = ''
 const browser = await launchBrowser(config)
 try {
-  if (mode === 'amended') {
+  if (mode === 'amended' && config.expectedDb !== 'tajwal_qa_gfva_d1_g60_phosphate_imported_amended') {
     const hrContext = await createContext(browser, { config, userId: actor.hr })
     try {
       const hr = await loginAs(hrContext, actor.hr, config)
@@ -61,6 +61,15 @@ try {
           newRate: '990.2000', effectiveFrom: '2026-07-02', reason: 'DERIVED G-60: same-rate July 2 amendment to check exact monthly proration.', asOf: '2026-07-31' }, { config })
         return { alias: 'E04', status: result.status, effectiveFrom: '2026-07-02', rate: '990.2000' }
       }, config, { evidence: 'full', evidenceKey: amendmentTrace }) as Record<string, unknown>
+    } finally { await closeContext(hrContext) }
+  } else if (mode === 'amended') {
+    const hrContext = await createContext(browser, { config, userId: actor.hr })
+    try {
+      const hr = await loginAs(hrContext, actor.hr, config)
+      const existing = await e3.readContracts(hr, { person: target.jobNumber, asOf: '2026-07-31' }, { config })
+      const successors = existing.contracts.filter(row => String(row.att ?? '').includes('شهري') && String(row.rate ?? '').includes('990.2000'))
+      if (successors.length !== 1) throw new HarnessError('CONFIGURATION', `The imported amended clone has ${successors.length} visible active 990.2000 monthly contract version(s); expected one successor.`)
+      amendment = { alias: 'E04', status: 'prebuilt-DERIVED', effectiveFrom: '2026-07-02', rate: '990.2000' }
     } finally { await closeContext(hrContext) }
   }
   const pmContext = await createContext(browser, { config, userId: 'U-140' })
@@ -106,24 +115,37 @@ const sql = readonlyQuery(`
 `, { name: `delta1-g60-phosphate-${mode}-payslip-readback`, config })
 const readback = JSON.parse(sql.result.trim()) as Record<string, any>
 const basic = readback.basic as { exact: string; display: string }
-const controlPath = path.join(config.runDir, 'data/delta1-g60-phosphate-control.json')
+const controlPath = path.join(config.runDir, 'data/delta2-g60-phosphate-control-summary.json')
 let comparison: Record<string, unknown> | null = null
 if (mode === 'control') {
   writeFileSync(controlPath, `${JSON.stringify({ database: config.expectedDb, alias: 'E04', mode, basic, gross: readback.gross, net: readback.net,
-    run: readback.run, approvals: readback.approvals ?? null }, null, 2)}\n`, { mode: 0o600 })
+    p4Status: payslip?.status ?? null, p4NetDisplay: payslip?.net ?? null, run: readback.run, approvals: readback.approvals ?? null }, null, 2)}\n`, { mode: 0o600 })
 } else {
-  const control = JSON.parse(readFileSync(controlPath, 'utf8')) as { basic: { exact: string; stored4dp: string }; gross: string; net: string }
+  const control = JSON.parse(readFileSync(controlPath, 'utf8')) as { basic: { exact: string; stored4dp: string }; gross: string; net: string; p4Status?: string | null; p4NetDisplay?: string | null }
+  const parseNet = (value: string | null | undefined) => {
+    const match = String(value ?? '').replaceAll(',', '').match(/-?\d+\.\d{4}/)
+    return match ? Number(match[0]) : null
+  }
+  const controlP4Net = parseNet(control.p4NetDisplay)
+  const amendedP4Net = parseNet(payslip?.net)
   comparison = { controlBasicExact: control.basic.exact, amendedBasicExact: basic.exact,
     controlBasicStored4dp: control.basic.stored4dp, amendedBasicStored4dp: basic.stored4dp,
-    sameMonthlyBase: Number(basic.exact) === 990.2 && Number(control.basic.exact) === 990.2
-      && Number(basic.stored4dp) === 990.2 && Number(control.basic.stored4dp) === 990.2 }
+    sameSegmentBasicAcrossPair: control.basic.exact === basic.exact && control.basic.stored4dp === basic.stored4dp,
+    matchesFullMonthlyBase: Number(basic.exact) === 990.2 && Number(control.basic.exact) === 990.2
+      && Number(basic.stored4dp) === 990.2 && Number(control.basic.stored4dp) === 990.2,
+    controlP4Status: control.p4Status ?? null, amendedP4Status: payslip?.status ?? null,
+    controlP4NetDisplay: control.p4NetDisplay ?? null, amendedP4NetDisplay: payslip?.net ?? null,
+    p4NetDisplayDifference: controlP4Net !== null && amendedP4Net !== null ? Number((amendedP4Net - controlP4Net).toFixed(4)) : null,
+    paidNetComparable: control.p4Status === 'محسوبة' && payslip?.status === 'محسوبة' }
 }
 const passed = readback.run?.status === 'completed' && Number(basic.exact) === 990.2 && Number(basic.stored4dp) === 990.2
-  && (mode === 'control' || (amendment !== null && comparison && (comparison as any).sameMonthlyBase === true))
+  && (mode === 'control' || (amendment !== null && comparison && (comparison as any).matchesFullMonthlyBase === true && (comparison as any).paidNetComparable === true))
+const blocked = readback.run?.status === 'halted'
+const pairMismatch = mode === 'amended' && comparison !== null && (comparison as any).sameSegmentBasicAcrossPair === false
 const output = { gap: 'G-60', mode, label: 'DERIVED one-variable July 2 same-rate amendment; identical unamended Phosphate July twin', database: config.expectedDb,
   actors: { hr: actor.hr, payroll: actor.payroll }, alias: 'E04', sourceMonthlySalary: '990.2000',
   amendment: mode === 'amended' ? amendment : null, browser: { classification: classificationOutcome, payroll, payslip }, readback, sqlEvidence: path.relative(config.runDir, sql.path).split(path.sep).join('/'),
-  comparison, verdict: passed ? 'PASS' : 'PENDING/FAIL', classification: passed ? null : 'product' }
+  comparison, verdict: passed ? 'PASS' : pairMismatch ? 'FAIL' : blocked ? 'BLOCKED' : 'FAIL', classification: passed ? null : pairMismatch || !blocked ? 'product' : 'environment' }
 const outputPath = path.join(config.runDir, `data/delta1-g60-phosphate-${mode}.json`)
 mkdirSync(path.dirname(outputPath), { recursive: true, mode: 0o700 })
 writeFileSync(outputPath, `${JSON.stringify(output, null, 2)}\n`, { mode: 0o600 })

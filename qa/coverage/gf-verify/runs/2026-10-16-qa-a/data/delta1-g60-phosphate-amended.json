@@ -1,0 +1,150 @@
+{
+  "gap": "G-60",
+  "mode": "amended",
+  "label": "DERIVED one-variable July 2 same-rate amendment; identical unamended Phosphate July twin",
+  "database": "tajwal_qa_gfva_d1_g60_phosphate_imported_amended",
+  "actors": {
+    "hr": "U-133",
+    "payroll": "U-104"
+  },
+  "alias": "E04",
+  "sourceMonthlySalary": "990.2000",
+  "amendment": {
+    "alias": "E04",
+    "status": "prebuilt-DERIVED",
+    "effectiveFrom": "2026-07-02",
+    "rate": "990.2000"
+  },
+  "browser": {
+    "classification": {
+      "scope": "department",
+      "period": "2026-07",
+      "permissionVerified": true,
+      "runStatus": "complete",
+      "recordCount": 161,
+      "changedCount": 0,
+      "unchangedCount": 161,
+      "haltedCount": 0,
+      "lockedSkipped": 0,
+      "clientFinalSkipped": 0,
+      "queueItemsOpened": 0,
+      "queueItemsClosed": 0,
+      "coverageStatus": "complete",
+      "coverageRecords": 161,
+      "coverageClassified": 161,
+      "coverageMissing": 0,
+      "coverageStale": 0,
+      "coverageHalted": 0
+    },
+    "payroll": {
+      "alias": "E04",
+      "runStatus": "محجوب",
+      "halts": 15,
+      "payslip": {
+        "status": "محجوبة",
+        "net": "صافي الشخص (المُجمَّع) 951.8696",
+        "lines": [
+          {
+            "type": "الأجر الأساسيعدد: 691,200 ثانية",
+            "quantity": "691,200",
+            "rate": "3.99274193548387096774919.9277",
+            "amount": "919.9277"
+          },
+          {
+            "type": "استحقاق يوم الراحةعدد: 138,240 ثانية",
+            "quantity": "138,240",
+            "rate": "3.992741935483870967740.0000",
+            "amount": "0.0000"
+          },
+          {
+            "type": "بدل العطلة الرسميةعدد: 0 ثانية",
+            "quantity": "0",
+            "rate": "3.992741935483870967740.0000",
+            "amount": "0.0000"
+          },
+          {
+            "type": "العمل الإضافيعدد: 849,480 ثانية",
+            "quantity": "849,480",
+            "rate": null,
+            "amount": "0.0000"
+          }
+        ]
+      }
+    },
+    "payslip": {
+      "status": "محجوبة",
+      "net": "صافي الشخص (المُجمَّع) 951.8696",
+      "lines": [
+        {
+          "type": "الأجر الأساسيعدد: 691,200 ثانية",
+          "quantity": "691,200",
+          "rate": "3.99274193548387096774919.9277",
+          "amount": "919.9277"
+        },
+        {
+          "type": "استحقاق يوم الراحةعدد: 138,240 ثانية",
+          "quantity": "138,240",
+          "rate": "3.992741935483870967740.0000",
+          "amount": "0.0000"
+        },
+        {
+          "type": "بدل العطلة الرسميةعدد: 0 ثانية",
+          "quantity": "0",
+          "rate": "3.992741935483870967740.0000",
+          "amount": "0.0000"
+        },
+        {
+          "type": "العمل الإضافيعدد: 849,480 ثانية",
+          "quantity": "849,480",
+          "rate": null,
+          "amount": "0.0000"
+        }
+      ]
+    }
+  },
+  "readback": {
+    "database": "tajwal_qa_gfva_d1_g60_phosphate_imported_amended",
+    "alias": "E04",
+    "run": {
+      "sequence": 3,
+      "status": "halted"
+    },
+    "versions": [
+      {
+        "segment": "predecessor",
+        "from": "2026-07-01",
+        "to": "2026-07-02",
+        "rate": "990.2000"
+      },
+      {
+        "segment": "successor",
+        "from": "2026-07-02",
+        "to": null,
+        "rate": "990.2000"
+      }
+    ],
+    "basic": {
+      "exact": "951.86971290322580645160",
+      "stored4dp": "951.8696"
+    },
+    "gross": "951.86971290322580645160",
+    "net": "951.86971290322580645160"
+  },
+  "sqlEvidence": "sql/1792147567780-delta1-g60-phosphate-amended-payslip-readback.txt",
+  "comparison": {
+    "controlBasicExact": "952.11538461538461538461",
+    "amendedBasicExact": "951.86971290322580645160",
+    "controlBasicStored4dp": "952.1153",
+    "amendedBasicStored4dp": "951.8696",
+    "sameSegmentBasicAcrossPair": false,
+    "matchesFullMonthlyBase": false,
+    "controlP4Status": "محجوبة",
+    "amendedP4Status": "محجوبة",
+    "controlP4NetDisplay": "صافي الشخص (المُجمَّع) 952.1153",
+    "amendedP4NetDisplay": "صافي الشخص (المُجمَّع) 951.8696",
+    "p4NetDisplayDifference": -0.2457,
+    "paidNetComparable": false
+  },
+  "verdict": "FAIL",
+  "classification": "product"
+}

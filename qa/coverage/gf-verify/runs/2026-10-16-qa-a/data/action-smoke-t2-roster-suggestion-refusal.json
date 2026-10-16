@@ -1,0 +1,9 @@
+{
+  "actor": "U-121",
+  "expectedRefusal": {
+    "status": 409,
+    "code": "DeviceSegmentExists"
+  },
+  "acceptedSuggestionRows": 0,
+  "contractDisambiguation": true
+}

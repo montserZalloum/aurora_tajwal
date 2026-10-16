@@ -1,0 +1,26 @@
+{
+  "gap": "G-60",
+  "database": "tajwal_qa_gfva_d1_g60_phosphate_imported_control",
+  "alias": "E04",
+  "screen": "T-6 readPunchesForPersonDay",
+  "inspections": [
+    {
+      "date": "2026-07-26",
+      "keptPunchCount": 2,
+      "pairCount": 1,
+      "crossesMidnight": true,
+      "durationSeconds": 57120,
+      "entryDate": "2026-07-26",
+      "unpairedCount": 0
+    },
+    {
+      "date": "2026-07-27",
+      "keptPunchCount": 0,
+      "pairCount": 0,
+      "crossesMidnight": false,
+      "durationSeconds": null,
+      "entryDate": null,
+      "unpairedCount": 0
+    }
+  ]
+}
