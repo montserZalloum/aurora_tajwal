@@ -1,0 +1,71 @@
+{
+  "gap": "G-82 locked-state refusal preflight",
+  "database": "tajwal_qa_gfva_maint05_settled",
+  "payment": {
+    "status": "refused",
+    "httpStatus": 409,
+    "code": "BlockingItems",
+    "messageAr": "لا يمكن إقفال الفترة — 1 بنداً حاجباً مفتوحاً"
+  },
+  "p11": {
+    "status": "مفتوح",
+    "blockers": 0,
+    "approvalBlockers": 2,
+    "proposeEnabled": false,
+    "approveEnabled": false
+  },
+  "p12": {
+    "readinessVisible": true,
+    "assembleEnabled": false,
+    "settleEnabled": false,
+    "showsFreezeGate": true
+  },
+  "sheets": [
+    {
+      "date": "2026-05-01",
+      "ready": false,
+      "blockerCount": 1,
+      "blockerKinds": [
+        "over_20h_span"
+      ],
+      "signDisabled": true
+    },
+    {
+      "date": "2026-05-02",
+      "ready": false,
+      "blockerCount": 1,
+      "blockerKinds": [
+        "over_20h_span"
+      ],
+      "signDisabled": true
+    }
+  ],
+  "sqlEvidence": "sql/1792135687311-g82-payment-settlement-alias-readback.txt",
+  "readback": {
+    "database": "tajwal_qa_gfva_maint05_settled",
+    "periodStatus": "open",
+    "runs": [
+      {
+        "sequence": 1,
+        "kind": "audit",
+        "status": "completed"
+      },
+      {
+        "sequence": 2,
+        "kind": "audit",
+        "status": "completed"
+      },
+      {
+        "sequence": 3,
+        "kind": "audit",
+        "status": "completed"
+      },
+      {
+        "sequence": 4,
+        "kind": "audit",
+        "status": "completed"
+      }
+    ],
+    "targetSettlementCount": 0
+  }
+}

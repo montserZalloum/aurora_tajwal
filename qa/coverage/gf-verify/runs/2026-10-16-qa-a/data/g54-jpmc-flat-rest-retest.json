@@ -1,0 +1,174 @@
+{
+  "gap": "G-54",
+  "verdict": "BLOCKED",
+  "classification": "environment",
+  "database": "tajwal_qa_gfva_g54_jpmc07",
+  "case": "JPMC July K daily-wage rest rule edited through A-10 to flat 1.00 JOD/hour, then P-2 recomputed both approved site periods.",
+  "departments": [
+    {
+      "id": "01M4R2PRP6WY1881PFJSMCN04R",
+      "siteId": "01M4R2PQRQYHQAXSMKVE8G76EH",
+      "name": "Belt JPMC"
+    },
+    {
+      "id": "01M4R2PTAAFZ555YG1C3K7YMPV",
+      "siteId": "01M4R2PSEDS4BNQMMK8DM24CG7",
+      "name": "Belt JPMC"
+    }
+  ],
+  "runs": [
+    {
+      "id": "01M51Z43RDDM1N6MRBD9VSZFWV",
+      "sequence": 2,
+      "status": "completed",
+      "departmentId": "01M4R2PRP6WY1881PFJSMCN04R",
+      "month": "2026-07",
+      "approvalBasisRows": 0
+    },
+    {
+      "id": "01M51Z48GCM7VRS7A8BNYGWTHX",
+      "sequence": 2,
+      "status": "completed",
+      "departmentId": "01M4R2PTAAFZ555YG1C3K7YMPV",
+      "month": "2026-07",
+      "approvalBasisRows": 0
+    }
+  ],
+  "rules": [
+    {
+      "site": "الأبيض",
+      "siteId": "01M4R2PQRQYHQAXSMKVE8G76EH",
+      "ruleSetId": "01M4R541AXF1RD6PTDJTFHH40J",
+      "ruleSetStatus": "draft",
+      "ruleId": "01M4R541B219J133KCQ1TJM23H",
+      "parameters": {
+        "enabled": true,
+        "multiplier": "1.5000"
+      },
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "شهري"
+          }
+        ]
+      },
+      "templateVersion": 1
+    },
+    {
+      "site": "الأبيض",
+      "siteId": "01M4R2PQRQYHQAXSMKVE8G76EH",
+      "ruleSetId": "01M4R541AXF1RD6PTDJTFHH40J",
+      "ruleSetStatus": "draft",
+      "ruleId": "01M4R5FKSX2PG0YB6PBR1K61C8",
+      "parameters": {
+        "enabled": true,
+        "variant": "flat_per_hour",
+        "multiplier": "0.5714",
+        "flat_hourly": "1.0000"
+      },
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4R2PQRQYHQAXSMKVE8G76EH"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "templateVersion": 2
+    },
+    {
+      "site": "الشيدية",
+      "siteId": "01M4R2PSEDS4BNQMMK8DM24CG7",
+      "ruleSetId": "01M4R5FSVJPF7EX3M537C1P5KJ",
+      "ruleSetStatus": "draft",
+      "ruleId": "01M4R5FSVNYGVR6C3M6YA9D9D3",
+      "parameters": {
+        "enabled": true,
+        "multiplier": "1.5000"
+      },
+      "targeting": {
+        "all": [
+          {
+            "op": "not_in",
+            "attr": "site",
+            "value": [
+              "$PROFILE"
+            ]
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "شهري"
+          }
+        ]
+      },
+      "templateVersion": 1
+    },
+    {
+      "site": "الشيدية",
+      "siteId": "01M4R2PSEDS4BNQMMK8DM24CG7",
+      "ruleSetId": "01M4R5FSVJPF7EX3M537C1P5KJ",
+      "ruleSetStatus": "draft",
+      "ruleId": "01M4R5G1Z001X7TBA9VFB4QRM0",
+      "parameters": {
+        "enabled": true,
+        "variant": "flat_per_hour",
+        "multiplier": "0.5714",
+        "flat_hourly": "1.0000"
+      },
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "01M4R2PSEDS4BNQMMK8DM24CG7"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "templateVersion": 2
+    }
+  ],
+  "dailyRestLines": [],
+  "approvals": [
+    {
+      "departmentId": "01M4R2PRP6WY1881PFJSMCN04R",
+      "sheets": 31,
+      "completedInstances": 31,
+      "incompleteInstances": 0
+    },
+    {
+      "departmentId": "01M4R2PTAAFZ555YG1C3K7YMPV",
+      "sheets": 31,
+      "completedInstances": 31,
+      "incompleteInstances": 0
+    }
+  ],
+  "blocker": "A-10 stored flat_per_hour=1.0000 in the site profile draft; the approved July fixture has no daily-wage rest_day_work lines, so P-2 produced no line to verify the hourly price.",
+  "sqlEvidence": [
+    "sql/1792141708258-g54-flat-rest-departments.txt",
+    "sql/1792141708280-g54-flat-rest-target-runs.txt",
+    "sql/1792141708304-g54-flat-rest-daily-lines.txt",
+    "sql/1792141708326-g54-flat-rest-approval-readback.txt",
+    "sql/1792141708349-g54-flat-rest-profile-rule-readback.txt"
+  ]
+}

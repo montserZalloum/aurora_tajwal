@@ -1,0 +1,26 @@
+{
+  "gap": "G-82",
+  "verdict": "BLOCKED",
+  "classification": "environment",
+  "voidSubcase": {
+    "verdict": "VERIFIED",
+    "database": "tajwal_qa_gfva_maint05_settled",
+    "alias": "N16",
+    "result": "E-3 voided the 100 JOD personal allowance from 2026-05-01 with a saved reason; P-2 sequence 4 has no personal allowance line, while the 50 JOD general allowance remains."
+  },
+  "closedOrSettledRefusal": {
+    "verdict": "BLOCKED",
+    "database": "tajwal_qa_gfva_maint05_settled",
+    "result": "Could not reach the requested closed/settled E-3 refusal: May remains open, has two open sheets, no P-2 payment run and zero settlement rows. P-2 close attempt returned HTTP 409 BlockItems with Arabic blocker text: لا يمكن إقفال الفترة — 1 بنداً حاجباً مفتوحاً."
+  },
+  "approvalRouting": "29 of 31 May sheets have complete approval instances and all three approval decisions; two open sheets prevent closure.",
+  "additionalProbe": "tajwal_qa_gfva_g82_comp05 also remains open with no target settlement.",
+  "evidence": [
+    "data/g82-maint-allowance-void.json",
+    "data/g82-payment-settlement-preflight.json",
+    "data/g82-settled-refusal.json",
+    "data/g82-computed-snapshot-readiness.json",
+    "traces/1792134904509-1-g-82-maint-allowance-void-from-its-start-date.zip",
+    "traces/1792135680740-1-g-82-settled-run-refusal-readiness.zip"
+  ]
+}

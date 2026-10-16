@@ -1,0 +1,80 @@
+{
+  "gap": "G-84 annual part",
+  "database": "tajwal_qa_gfva_maint05_world3",
+  "alias": "N22",
+  "baseline": {
+    "database": "tajwal_qa_gfva_maint05_world3",
+    "alias": "N22",
+    "annualLedgerRows": 0,
+    "annualOpeningOrAccrualRows": 0,
+    "annualRequestRows": 0
+  },
+  "oracle": {
+    "annualEntitlementDays": 14,
+    "asOf": "2026-10-16",
+    "firstRequestDays": 2,
+    "secondRequestDays": 5
+  },
+  "observed": {
+    "alias": "N22",
+    "anchor": "01/05/2026",
+    "completedMonths": 5,
+    "exactProjection": 5.833333333333333,
+    "displayedProjection": 5.83,
+    "initialAvailable": 5.83,
+    "first": {
+      "requestedDays": 2,
+      "status": 200,
+      "cappedAtBalance": false,
+      "taken": "2.00",
+      "remaining": "3.83",
+      "expectedRemaining": "3.83"
+    },
+    "second": {
+      "requestedDays": 5,
+      "status": 200,
+      "cappedAtBalance": true,
+      "appliedDays": "3.83",
+      "expectedRemainder": "3.83",
+      "finalAvailable": "0.00"
+    }
+  },
+  "actualError": null,
+  "readback": {
+    "database": "tajwal_qa_gfva_maint05_world3",
+    "alias": "N22",
+    "annualRequests": [
+      {
+        "from": "2026-10-12",
+        "to": "2026-10-13",
+        "days": "2.00",
+        "status": "approved",
+        "cappedAtBalance": false
+      },
+      {
+        "from": "2026-10-14",
+        "to": "2026-10-18",
+        "days": "3.83",
+        "status": "approved",
+        "cappedAtBalance": true
+      }
+    ],
+    "annualRequestMovement": [
+      {
+        "source": "request",
+        "opening": "0.00",
+        "accrued": "0.00",
+        "taken": "2.00",
+        "available": "-2.00"
+      },
+      {
+        "source": "request",
+        "opening": "0.00",
+        "accrued": "0.00",
+        "taken": "3.83",
+        "available": "-3.83"
+      }
+    ]
+  },
+  "sqlEvidence": "sql/1792136616494-g84-annual-remainder-readback.txt"
+}

@@ -1,0 +1,275 @@
+{
+  "database": "tajwal_qa_gfva_jpmc07_jul",
+  "contracts": [
+    {
+      "alias": "J01",
+      "attendanceType": "يوميات",
+      "rateKind": "daily",
+      "rate": "14.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    },
+    {
+      "alias": "J02",
+      "attendanceType": "شهري",
+      "rateKind": "monthly",
+      "rate": "600.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    },
+    {
+      "alias": "J03",
+      "attendanceType": "يوميات",
+      "rateKind": "daily",
+      "rate": "14.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    },
+    {
+      "alias": "J04",
+      "attendanceType": "يوميات",
+      "rateKind": "daily",
+      "rate": "14.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    },
+    {
+      "alias": "J05",
+      "attendanceType": "يوميات",
+      "rateKind": "daily",
+      "rate": "14.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    },
+    {
+      "alias": "J06",
+      "attendanceType": "يوميات",
+      "rateKind": "daily",
+      "rate": "14.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    },
+    {
+      "alias": "J07",
+      "attendanceType": "شهري",
+      "rateKind": "monthly",
+      "rate": "600.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    },
+    {
+      "alias": "J08",
+      "attendanceType": "شهري",
+      "rateKind": "monthly",
+      "rate": "710.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    },
+    {
+      "alias": "J09",
+      "attendanceType": "شهري",
+      "rateKind": "monthly",
+      "rate": "700.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    },
+    {
+      "alias": "J10",
+      "attendanceType": "شهري",
+      "rateKind": "monthly",
+      "rate": "600.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    },
+    {
+      "alias": "J11",
+      "attendanceType": "يوميات",
+      "rateKind": "daily",
+      "rate": "14.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    },
+    {
+      "alias": "J12",
+      "attendanceType": "يوميات",
+      "rateKind": "daily",
+      "rate": "14.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    },
+    {
+      "alias": "J13",
+      "attendanceType": "يوميات",
+      "rateKind": "daily",
+      "rate": "14.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    },
+    {
+      "alias": "J14",
+      "attendanceType": "شهري",
+      "rateKind": "monthly",
+      "rate": "400.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    },
+    {
+      "alias": "J15",
+      "attendanceType": "يوميات",
+      "rateKind": "daily",
+      "rate": "14.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    },
+    {
+      "alias": "J16",
+      "attendanceType": "يوميات",
+      "rateKind": "daily",
+      "rate": "14.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    },
+    {
+      "alias": "J17",
+      "attendanceType": "يوميات",
+      "rateKind": "daily",
+      "rate": "14.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    },
+    {
+      "alias": "J18",
+      "attendanceType": "يوميات",
+      "rateKind": "daily",
+      "rate": "14.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    },
+    {
+      "alias": "J19",
+      "attendanceType": "يوميات",
+      "rateKind": "daily",
+      "rate": "14.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    },
+    {
+      "alias": "J20",
+      "attendanceType": "شهري",
+      "rateKind": "monthly",
+      "rate": "400.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    },
+    {
+      "alias": "J21",
+      "attendanceType": "شهري",
+      "rateKind": "monthly",
+      "rate": "600.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    },
+    {
+      "alias": "J22",
+      "attendanceType": "يوميات",
+      "rateKind": "daily",
+      "rate": "14.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    },
+    {
+      "alias": "J23",
+      "attendanceType": "يوميات",
+      "rateKind": "daily",
+      "rate": "14.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    },
+    {
+      "alias": "J24",
+      "attendanceType": "يوميات",
+      "rateKind": "daily",
+      "rate": "14.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    },
+    {
+      "alias": "J25",
+      "attendanceType": "يوميات",
+      "rateKind": "daily",
+      "rate": "14.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    },
+    {
+      "alias": "J26",
+      "attendanceType": "يوميات",
+      "rateKind": "daily",
+      "rate": "14.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    },
+    {
+      "alias": "J27",
+      "attendanceType": "شهري",
+      "rateKind": "monthly",
+      "rate": "600.0000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "status": "active",
+      "primary": true
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gfva_g60_imported05", "alias" : "D01", "contractVersions" : 2, "rates" : ["500.0000", "500.0000"], "effectiveFroms" : ["2026-05-01", "2026-05-02"], "sameRate" : true}

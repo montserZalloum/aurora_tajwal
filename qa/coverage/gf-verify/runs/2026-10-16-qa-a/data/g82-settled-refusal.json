@@ -1,0 +1,63 @@
+{
+  "gap": "G-82 locked-state refusal",
+  "database": "tajwal_qa_gfva_maint05_settled",
+  "actors": [
+    "QA-MAINT05-HR",
+    "QA-MAINT05-PAYROLL",
+    "QA-MAINT05-SUPERVISOR",
+    "QA-MAINT05-DEPARTMENT-HEAD",
+    "QA-MAINT05-CLIENT"
+  ],
+  "routedApprovalEvidence": [],
+  "payrollOutcomes": [],
+  "closeOutcome": null,
+  "settlementOutcome": null,
+  "lockedState": false,
+  "refusalOutcome": null,
+  "failures": [
+    {
+      "stage": "workflow",
+      "classification": "harness",
+      "kind": "TIMEOUT",
+      "message": "The step failed in the automation harness."
+    }
+  ],
+  "sqlEvidence": "sql/1792135390508-g82-settled-refusal-alias-readback.txt",
+  "readback": {
+    "database": "tajwal_qa_gfva_maint05_settled",
+    "alias": "N16",
+    "period": {
+      "status": "open"
+    },
+    "allowances": [
+      {
+        "scope": "general",
+        "amount": "50.0000",
+        "validFrom": "2026-05-01",
+        "voided": false,
+        "reasonSaved": false
+      },
+      {
+        "scope": "personal",
+        "amount": "100.0000",
+        "validFrom": "2026-05-01",
+        "voided": true,
+        "reasonSaved": true
+      },
+      {
+        "scope": "personal",
+        "amount": "100.0000",
+        "validFrom": "2026-05-01",
+        "voided": false,
+        "reasonSaved": false
+      }
+    ],
+    "approvals": {
+      "sheets": 31,
+      "routedSheets": 29,
+      "completedInstances": 29,
+      "incompleteInstances": 0,
+      "openSheets": 2
+    }
+  }
+}

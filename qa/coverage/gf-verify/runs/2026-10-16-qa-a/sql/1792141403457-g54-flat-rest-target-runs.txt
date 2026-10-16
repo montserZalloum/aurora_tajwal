@@ -1,0 +1,1 @@
+[{"id" : "01M51Z43RDDM1N6MRBD9VSZFWV", "sequence" : 2, "status" : "completed", "departmentId" : "01M4R2PRP6WY1881PFJSMCN04R", "month" : "2026-07", "approvalBasisRows" : 0}, {"id" : "01M51Z48GCM7VRS7A8BNYGWTHX", "sequence" : 2, "status" : "completed", "departmentId" : "01M4R2PTAAFZ555YG1C3K7YMPV", "month" : "2026-07", "approvalBasisRows" : 0}]

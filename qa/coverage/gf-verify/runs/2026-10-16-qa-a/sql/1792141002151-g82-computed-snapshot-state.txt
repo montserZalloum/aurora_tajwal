@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gfva_g82_comp05", "periods" : [{"month" : "2026-05", "status" : "open", "department" : "Maintenance"}], "runs" : [{"kind" : "audit", "status" : "completed", "sequence" : 1}, {"kind" : "audit", "status" : "completed", "sequence" : 2}], "targetSettlementCount" : 0}

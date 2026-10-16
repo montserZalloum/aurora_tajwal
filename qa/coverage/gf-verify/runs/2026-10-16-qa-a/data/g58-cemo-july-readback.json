@@ -1,0 +1,88 @@
+{
+  "gap": "G58",
+  "database": "tajwal_qa_gfva_cemo07",
+  "alias": "C01",
+  "actual": {
+    "database": "tajwal_qa_gfva_cemo07",
+    "run": {
+      "versionKind": "audit",
+      "sequence": 2,
+      "status": "completed"
+    },
+    "c01AllowanceByContractCode": [
+      {
+        "contractCode": "CEMO-P",
+        "versions": 2,
+        "lineType": "allowance_general",
+        "exactAmount": "25.00003846153846153846",
+        "displayAmount": "25.0000"
+      },
+      {
+        "contractCode": "CEMO-S",
+        "versions": 2,
+        "lineType": "allowance_general",
+        "exactAmount": "25.00003846153846153846",
+        "displayAmount": "25.0000"
+      }
+    ],
+    "approvals": {
+      "periodSheets": 31,
+      "sheetStatusCounts": [
+        {
+          "status": "supervisor_signed",
+          "count": 31
+        }
+      ],
+      "completedApprovalInstances": 31,
+      "incompleteApprovalInstances": 0,
+      "routeSteps": [
+        {
+          "ordinal": 1,
+          "stationKind": "preparer",
+          "roleCode": "site_supervisor",
+          "routedSheets": 31,
+          "actionedSheets": 31,
+          "decisions": [
+            "submit"
+          ]
+        },
+        {
+          "ordinal": 2,
+          "stationKind": "supervisor",
+          "roleCode": "department_head",
+          "routedSheets": 31,
+          "actionedSheets": 31,
+          "decisions": [
+            "approve"
+          ]
+        },
+        {
+          "ordinal": 3,
+          "stationKind": "hr",
+          "roleCode": "hr",
+          "routedSheets": 31,
+          "actionedSheets": 31,
+          "decisions": [
+            "approve"
+          ]
+        },
+        {
+          "ordinal": 4,
+          "stationKind": "client_rep",
+          "roleCode": "external_client_rep",
+          "routedSheets": 31,
+          "actionedSheets": 31,
+          "decisions": [
+            "approve"
+          ]
+        }
+      ]
+    }
+  },
+  "matches": true,
+  "expected": {
+    "perLogicalContract": "25.0000",
+    "approvalRoute": "31 signed sheets; 31 completed instances; four routed stages (submit + 3 approvals)"
+  },
+  "sqlEvidence": "sql/1792141141608-g58-cemo-july-allowance-final-readback.txt"
+}

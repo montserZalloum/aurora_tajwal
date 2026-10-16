@@ -27,7 +27,7 @@ function asOfInput(page: ActionPage): Locator {
   return page.getByTestId('p5-as-of').or(page.locator('input[type="date"]')).first()
 }
 
-async function requestRow(page: ActionPage, input: { requestId?: string; leaveType?: string }, timeoutMs = 30_000): Promise<{ row: Locator; requestId: string }> {
+async function requestRow(page: ActionPage, input: { requestId?: string; leaveType?: string; status?: 'requested' | 'approved' | 'rejected' | 'cancelled' }, timeoutMs = 30_000): Promise<{ row: Locator; requestId: string }> {
   let row: Locator
   if (input.requestId) {
     const escaped = input.requestId.replaceAll('\\', '\\\\').replaceAll('"', '\\"')
@@ -37,8 +37,17 @@ async function requestRow(page: ActionPage, input: { requestId?: string; leaveTy
   } else if (input.leaveType) {
     const preferred = page.getByTestId('p5-request-row')
     const fallback = page.locator('main table tbody tr')
-    const preferredRows = preferred.filter({ hasText: input.leaveType })
-    const fallbackRows = fallback.filter({ hasText: input.leaveType })
+    const statusText = input.status === 'requested' ? 'بانتظار الموافقة'
+      : input.status === 'approved' ? 'معتمدة'
+        : input.status === 'rejected' ? 'مرفوضة'
+          : input.status === 'cancelled' ? 'ملغاة' : undefined
+    const filterRows = (rows: Locator) => {
+      let selected = rows.filter({ hasText: input.leaveType! })
+      if (statusText) selected = selected.filter({ hasText: statusText })
+      return selected
+    }
+    const preferredRows = filterRows(preferred)
+    const fallbackRows = filterRows(fallback)
     const rows = await preferredRows.count() ? preferredRows : fallbackRows
     await rows.first().waitFor({ state: 'visible', timeout: timeoutMs })
     const count = await rows.count()
@@ -72,16 +81,36 @@ async function chooseLeavePerson(page: ActionPage, person: string, timeoutMs = 3
   await page.waitForLoadState('networkidle', { timeout: timeoutMs })
 }
 
-export async function readSummary(page: ActionPage, input: { person?: string; asOf?: string } = {}, opts: ActionOptions = {}) {
+export async function readSummary(page: ActionPage, input: { person?: string; asOf?: string; leaveType?: string } = {}, opts: ActionOptions = {}) {
   return onScreen(page, 'P-5', 'readSummary', opts, async () => {
     await page.getByTestId('p5-status').or(page.getByText('طلبات الإجازات', { exact: true })).first().waitFor({ state: 'visible' })
     if (input.person) await chooseLeavePerson(page, input.person, opts.config?.timeoutMs)
     if (input.asOf) await asOfInput(page).fill(input.asOf)
     await page.waitForLoadState('networkidle', { timeout: opts.config?.timeoutMs ?? 30_000 })
     await page.getByTestId('p5-new-request').or(page.getByRole('button', { name: 'طلب إجازة جديد', exact: true })).first().waitFor({ state: 'visible' })
+    const balanceRows = page.getByTestId('p5-balance-row')
+    const selectedBalanceRows = input.leaveType ? balanceRows.filter({ hasText: input.leaveType }) : balanceRows
+    const balances = await selectedBalanceRows.evaluateAll(function (items) {
+      const rows: { leaveType: string; asOf: string; contractYearAnchor: string; opening: string; accrued: string; taken: string; adjusted: string; available: string; source: string }[] = []
+      for (const item of items) {
+        rows.push({
+          leaveType: item.querySelector('[data-col-key="type"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+          asOf: item.querySelector('[data-col-key="asOf"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+          contractYearAnchor: item.querySelector('[data-col-key="anchor"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+          opening: item.querySelector('[data-col-key="opening"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+          accrued: item.querySelector('[data-col-key="accrued"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+          taken: item.querySelector('[data-col-key="taken"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+          adjusted: item.querySelector('[data-col-key="adjusted"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+          available: item.querySelector('[data-col-key="available"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+          source: item.querySelector('[data-col-key="source"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+        })
+      }
+      return rows
+    })
     return {
       requestRows: await page.getByTestId('p5-request-row').count().then(async (count) => count || page.locator('main table').first().locator('tbody tr').count()),
-      balanceRows: await page.locator('main table').nth(1).locator('tbody tr').count().catch(() => 0),
+      balanceRows: balances.length,
+      balances,
     }
   })
 }
@@ -176,6 +205,7 @@ export async function approveRequest(page: ActionPage, input: {
   person: string
   requestId?: string
   leaveType?: string
+  status?: 'requested' | 'approved' | 'rejected' | 'cancelled'
   asOf?: string
   conditionKind?: '' | 'hospitalised' | 'medical_committee'
   note?: string

@@ -1,0 +1,125 @@
+{
+  "gap": "G58",
+  "database": "tajwal_qa_gfva_cemo07",
+  "alias": "C01",
+  "actorRole": "payroll accountant",
+  "actionError": null,
+  "p2Run": {
+    "status": "مكتمل",
+    "haltCount": 0
+  },
+  "p4": [
+    {
+      "slip": "primary",
+      "status": "محسوبة",
+      "generalAllowance": [
+        {
+          "quantity": null,
+          "rate": "25.0000000000000000000024.0385",
+          "amount": "24.0385"
+        }
+      ]
+    },
+    {
+      "slip": "sibling",
+      "status": "محسوبة",
+      "generalAllowance": [
+        {
+          "quantity": null,
+          "rate": "25.000000000000000000000.9615",
+          "amount": "0.9615"
+        }
+      ]
+    }
+  ],
+  "expected": {
+    "CEMO_P": "25.0000",
+    "CEMO_S": "25.0000",
+    "p4SplitTotal": "25.0000",
+    "sheets": "31 July sheets; 31 complete instances; 3 approval decisions per sheet after the signed-sheet stage"
+  },
+  "actual": {
+    "database": "tajwal_qa_gfva_cemo07",
+    "run": {
+      "versionKind": "audit",
+      "sequence": 3,
+      "status": "completed"
+    },
+    "c01AllowanceByContractCode": [
+      {
+        "contractCode": "CEMO-P",
+        "versions": 2,
+        "lineType": "allowance_general",
+        "exactAmount": "25.00003846153846153846",
+        "displayAmount": "25.0000"
+      },
+      {
+        "contractCode": "CEMO-S",
+        "versions": 2,
+        "lineType": "allowance_general",
+        "exactAmount": "25.00003846153846153846",
+        "displayAmount": "25.0000"
+      }
+    ],
+    "approvals": {
+      "periodSheets": 31,
+      "sheetStatusCounts": [
+        {
+          "status": "supervisor_signed",
+          "count": 31
+        }
+      ],
+      "completedApprovalInstances": 31,
+      "incompleteApprovalInstances": 0,
+      "routeSteps": [
+        {
+          "ordinal": 1,
+          "stationKind": "preparer",
+          "roleCode": "site_supervisor",
+          "routedSheets": 31,
+          "actionedSheets": 31,
+          "decisions": [
+            "submit"
+          ]
+        },
+        {
+          "ordinal": 2,
+          "stationKind": "supervisor",
+          "roleCode": "department_head",
+          "routedSheets": 31,
+          "actionedSheets": 31,
+          "decisions": [
+            "approve"
+          ]
+        },
+        {
+          "ordinal": 3,
+          "stationKind": "hr",
+          "roleCode": "hr",
+          "routedSheets": 31,
+          "actionedSheets": 31,
+          "decisions": [
+            "approve"
+          ]
+        },
+        {
+          "ordinal": 4,
+          "stationKind": "client_rep",
+          "roleCode": "external_client_rep",
+          "routedSheets": 31,
+          "actionedSheets": 31,
+          "decisions": [
+            "approve"
+          ]
+        }
+      ]
+    }
+  },
+  "matches": {
+    "allowance": true,
+    "p4SplitTotal": true,
+    "approvalInstances": true
+  },
+  "verdict": "VERIFIED",
+  "sqlEvidence": "sql/1792141176323-g58-cemo-july-allowance-readback.txt"
+}

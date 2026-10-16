@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gfva_maint05_open", "account" : {"status" : "active", "activeRoles" : ["hr"], "scopeKinds" : [{"kind" : "legal_entity", "active" : true}]}, "target" : {"exists" : true, "entityMatchesActor" : true, "matchesLegalEntityScope" : true}}

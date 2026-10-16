@@ -1,0 +1,1 @@
+{"personAlias" : "N16", "jobNumber" : "90015", "contractCount" : 1, "allowances" : [{"scope" : "general", "amount" : "50.0000", "validFrom" : "2026-05-01", "validTo" : null, "voided" : false, "reasonSaved" : false}], "periods" : [], "runs" : []}

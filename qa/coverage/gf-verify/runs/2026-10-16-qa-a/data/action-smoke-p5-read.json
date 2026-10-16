@@ -1,0 +1,24 @@
+{
+  "buildCommit": "9ac541a487afcec990ea87e1713b245956e55879",
+  "database": "tajwal_qa_gfva_maint05_open",
+  "actorRole": "HR",
+  "token": "p5-read",
+  "status": "PASS",
+  "result": {
+    "requestRows": 1,
+    "balanceRows": 1,
+    "balances": [
+      {
+        "leaveType": "إجازة سنوية",
+        "asOf": "16/10/2026",
+        "contractYearAnchor": "01/05/2026",
+        "opening": "0.00",
+        "accrued": "5.83",
+        "taken": "0.00",
+        "adjusted": "0.00",
+        "available": "5.83",
+        "source": "تراكم"
+      }
+    ]
+  }
+}

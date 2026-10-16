@@ -413,6 +413,25 @@ async function allowances(page: ActionPage, input: PersonKey & { contract: strin
   await dialog.waitFor({ state: 'visible' })
   return dialog
 }
+export async function readAllowances(page: ActionPage, input: PersonKey & { contract: string; asOf?: string }, opts: ActionOptions = {}) {
+  return action(page, 'readAllowances', opts, async () => {
+    const dialog = await allowances(page, input, opts)
+    const rows = dialog.getByTestId('e3-allowance-row')
+    const result: Array<{ id: string; scope: string; amount: string; validity: string; note: string }> = []
+    for (let index = 0; index < await rows.count(); index += 1) {
+      const row = rows.nth(index)
+      const cells = row.locator('td')
+      result.push({
+        id: await row.getAttribute('data-row-key') ?? '',
+        scope: (await cells.nth(0).innerText()).trim(),
+        amount: (await cells.nth(1).innerText()).trim(),
+        validity: (await cells.nth(2).innerText()).trim(),
+        note: (await cells.nth(3).innerText()).trim(),
+      })
+    }
+    return { person: input.person, asOf: input.asOf ?? await page.getByTestId('e3-as-of').inputValue(), allowances: result }
+  })
+}
 export async function addAllowance(page: ActionPage, input: PersonKey & { contract: string; scope: string; amount: string; validFrom: string; validTo?: string; reason: string; note?: string }, opts: ActionOptions = {}) {
   return action(page, 'addAllowance', opts, async () => {
     const form = await allowances(page, input, opts)

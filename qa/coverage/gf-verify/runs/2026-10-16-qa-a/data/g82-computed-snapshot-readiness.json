@@ -1,0 +1,29 @@
+{
+  "gap": "G-82 closed or settled refusal preflight",
+  "database": "tajwal_qa_gfva_g82_comp05",
+  "readback": {
+    "database": "tajwal_qa_gfva_g82_comp05",
+    "periods": [
+      {
+        "month": "2026-05",
+        "status": "open",
+        "department": "Maintenance"
+      }
+    ],
+    "runs": [
+      {
+        "kind": "audit",
+        "status": "completed",
+        "sequence": 1
+      },
+      {
+        "kind": "audit",
+        "status": "completed",
+        "sequence": 2
+      }
+    ],
+    "targetSettlementCount": 0
+  },
+  "note": "Read-only probe of the allowlisted computed snapshot clone; it did not create a payment run or settlement.",
+  "sqlEvidence": "sql/1792141002151-g82-computed-snapshot-state.txt"
+}

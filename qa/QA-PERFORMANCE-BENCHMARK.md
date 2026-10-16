@@ -404,3 +404,11 @@ Metrics: `data/stage{1,2}-lane-metrics.json` in [the run folder](coverage/2026-0
 | SHUT0405-UI delta 3: OT authorization, sheets, cycle recompute, payment freeze, P-12 settlement | interactive; shared actions + read-only API/DB evidence | unavailable (primary Codex session; no model telemetry) | unavailable | 355 | 47 | 16 created; 17 in run folder (+0 SQL); 3 edited after creation | 0 | 13 named actions | 27 / 0 / 24 | 20 | 18 | 31 OT dates/136.5 h authorized and 35 sheets completed; seq 3 priced 85 slips and 41 settlements frozen/settled; G-86 successor UI gap, G-87 historic A-17 person picker, G-88 missing P-9 advance batch, proposed G-89 BR-18 route and G-90 exchange-house route; Q-59 counters remain 0 |
 
 Metrics: [`stage3-lane-metrics.json`](coverage/2026-04_05/shutdown/runs/2026-10-15-run-01/data/stage3-lane-metrics.json); final report: [`REPORT.md`](coverage/2026-04_05/shutdown/runs/2026-10-15-run-01/REPORT.md). Model and wall time are unavailable because this was an interactive primary Codex session. The 47 non-zero command events include diagnostic probes and business refusals; the delta-3 run scripts contain no direct Playwright selector calls.
+
+### GF verification lane A — money/payroll retests (16 Oct 2026)
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (shots / traces / data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---:|---:|---:|---|---:|---:|---|---:|---:|---|
+| gf-qa-a | Isolated browser retests; shared actions + read-only SQL | unavailable | unavailable | 1,063 | 139 | 38 (+0) | 7 | 28 | 46 / 19 / 35 | 8 | 133 | 4 environment blocks (fixture/readiness), 1 product failure (G-84 annual follow-up); G-58 independently verified within the G-60/G-58 journey |
+
+Metrics: [`lane-metrics.json`](coverage/gf-verify/runs/2026-10-16-qa-a/data/lane-metrics.json); detailed findings: [`REPORT.md`](coverage/gf-verify/runs/2026-10-16-qa-a/REPORT.md). The relay has no `result.json`, so model and wall time are unavailable. The 139 non-zero exits include harness retries and diagnostics; they are not failed business cases. The seven static selector lines are evidence/readback only. The lane recorded 59 script reruns and 28 distinct shared action names.
