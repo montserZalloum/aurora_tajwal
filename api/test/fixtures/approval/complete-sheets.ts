@@ -194,15 +194,14 @@ async function approveSheet(
   options: { stopAtStationKind?: Station['station_kind'] } = {},
 ): Promise<void> {
   await ensureClientChain(day)
-  const { rows: chainRows } = await ownerPool().query<{ id: string }>(
-    `SELECT id FROM approval_chain
-      WHERE legal_entity_id = $1 AND scope_kind = 'client' AND scope_ref = $2
-        AND valid_from <= $3::date AND (valid_to IS NULL OR valid_to > $3::date)
-      ORDER BY valid_from DESC LIMIT 1`,
-    [day.legal_entity_id, day.client_id, day.sheet_date],
+  // Drive the chain the engine resolves (department → site → client, PD-720), not the client
+  // chain alone: a world that seeds a department chain signs through that one.
+  const { rows: chainRows } = await ownerPool().query<{ id: string | null }>(
+    `SELECT attendance_effective_chain_id($1, $2, $3::date) AS id`,
+    [day.legal_entity_id, day.department_id, day.sheet_date],
   )
   const chainId = chainRows[0]?.id
-  if (!chainId) throw new Error(`completeDepartmentDaysFixture: no client chain for ${day.client_id} on ${day.sheet_date}`)
+  if (!chainId) throw new Error(`completeDepartmentDaysFixture: no effective chain for ${day.department_id} on ${day.sheet_date}`)
   const stations = await stationsForSheet(day, chainId)
   const approval = createApprovalService()
   let instance = await latestInstance(sheetId)
