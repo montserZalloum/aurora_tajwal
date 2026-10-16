@@ -84,6 +84,30 @@ export const payCyclesResponseSchema = z.strictObject({
 })
 export type PayCyclesResponse = z.infer<typeof payCyclesResponseSchema>
 
+/** P-9's optional advance-window picker, restricted to windows overlapping its cycle dates. */
+export const payCycleAdvanceWindowsQuerySchema = z.strictObject({
+  period_start: dateString,
+  period_end: dateString.nullable().optional(),
+}).superRefine((query, ctx) => {
+  if (query.period_end !== undefined && query.period_end !== null && query.period_end < query.period_start) {
+    ctx.addIssue({ code: 'custom', message: 'period_end must not precede period_start', path: ['period_end'] })
+  }
+})
+export type PayCycleAdvanceWindowsQuery = z.infer<typeof payCycleAdvanceWindowsQuerySchema>
+
+export const payCycleAdvanceWindowSchema = z.strictObject({
+  id,
+  scope_ref: z.string(),
+  opens_at: instantString,
+  closes_at: instantString,
+})
+export type PayCycleAdvanceWindow = z.infer<typeof payCycleAdvanceWindowSchema>
+
+export const payCycleAdvanceWindowsResponseSchema = z.strictObject({
+  rows: z.array(payCycleAdvanceWindowSchema),
+})
+export type PayCycleAdvanceWindowsResponse = z.infer<typeof payCycleAdvanceWindowsResponseSchema>
+
 export const payCycleResponseSchema = z.strictObject({ cycle: payCycleRowSchema })
 export type PayCycleResponse = z.infer<typeof payCycleResponseSchema>
 

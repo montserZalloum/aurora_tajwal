@@ -1514,8 +1514,8 @@ async function runPersonLevelPass(
       slips: personSlips.map((slip) => ({
         payslipId: slip.payslipId,
         employmentContractId: slip.contractId,
-        accountingPeriodId: null,
-        payCycleId: null,
+        accountingPeriodId: scope.accountingPeriodId,
+        payCycleId: scope.payCycleId,
         netSoFar: slip.net,
         isPersonPrimary: primary !== null && slip.payslipId === primary.payslipId,
       })),
@@ -1586,7 +1586,7 @@ async function runPersonLevelPass(
         if (slip.payslipId === primary.payslipId) slip.netSoFar = totals.net
       }
     }
-    const advanceContext = { ...ctx, legalEntityId }
+    const advanceContext = { ...ctx, legalEntityId, payrollRunId: runId }
     const advanceLines = await createAdvanceService().repaymentLines(passInput, advanceContext)
     if (advanceLines.length > 0) {
       await appendLines(
@@ -2022,7 +2022,7 @@ export async function runComputeInline(
     // (runbook 1), so the old row is never recomputed in place.
     if (row.status === 'completed' || row.status === 'halted' || row.status === 'frozen') return
     const legalEntityId = row.legal_entity_id
-    await releaseProvisionalAdvancePostings(tx, runId, legalEntityId)
+    await releaseProvisionalAdvancePostings(tx, runId, legalEntityId, ctx.actorId, ctx.realm)
     await ensureActor(tx, ctx.actorId, ctx.realm)
     await tx.query(`UPDATE payroll_run SET status = 'running' WHERE id = $1`, [runId])
 

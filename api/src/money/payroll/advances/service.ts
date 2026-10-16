@@ -7,6 +7,7 @@ import {
   buildAdvanceSchedule,
   voucherAdvanceSchema,
   type AdvanceInstallmentInput,
+  type AdvanceInstallmentRow,
   type AdvanceInstallmentsQuery,
   type AdvanceInstallmentsResponse,
   type AdvanceListQuery,
@@ -89,24 +90,62 @@ export async function releaseAdvanceRepaymentPostingsForRun(
   payrollRunId: string,
   successorRunId: string,
   legalEntityId: string,
+  actorId: string,
+  realm: 'staff' | 'external',
 ): Promise<void> {
-  const { rows: released } = await tx.query<{ advance_id: string }>(
-    `UPDATE advance_installment ai
-        SET posted_payslip_line_id = NULL
+  await ensureActor(tx, actorId, realm)
+  const { rows: oldRun } = await tx.query<{ period_ref: string | null; pay_cycle_id: string | null }>(
+    `SELECT COALESCE(trim(ap.year_month), trim(p.period_ref)) AS period_ref,
+            r.pay_cycle_id
+       FROM payroll_run r
+       LEFT JOIN accounting_period ap ON ap.id = r.accounting_period_id
+       LEFT JOIN payslip p ON p.payroll_run_id = r.id
+      WHERE r.id = $1
+      LIMIT 1`,
+    [payrollRunId],
+  )
+  const { rows: released } = await tx.query<{
+    advance_id: string
+    sequence: number
+    amount: string
+    period_ref: string | null
+    pay_cycle_id: string | null
+  }>(
+    `SELECT ai.advance_id, ai.sequence, ai.amount::text AS amount,
+            COALESCE(ai.allocation_period_ref, trim(p.period_ref)) AS period_ref,
+            COALESCE(ai.allocation_pay_cycle_id, r.pay_cycle_id) AS pay_cycle_id
+       FROM advance_installment ai
+       LEFT JOIN payslip_line pl ON pl.id = ai.posted_payslip_line_id
+       LEFT JOIN payslip p ON p.id = pl.payslip_id
+       LEFT JOIN payroll_run r ON r.id = p.payroll_run_id
       WHERE ai.legal_entity_id = $2
-        AND ai.posted_payslip_line_id IS NOT NULL
-        AND EXISTS (
-          SELECT 1
-            FROM payslip_line pl
-            JOIN payslip p ON p.id = pl.payslip_id
-           WHERE pl.id = ai.posted_payslip_line_id
-             AND pl.line_type = 'advance_repayment'
-             AND p.payroll_run_id = $1
-             AND p.legal_entity_id = $2
-        )
-      RETURNING ai.advance_id`,
+        AND (ai.allocation_payroll_run_id = $1 OR p.payroll_run_id = $1)
+      FOR UPDATE OF ai`,
     [payrollRunId, legalEntityId],
   )
+  for (const installment of released) {
+    await tx.query(
+      `UPDATE advance_installment
+          SET posted_payslip_line_id = NULL,
+              allocation_payroll_run_id = NULL,
+              allocation_period_ref = NULL,
+              allocation_pay_cycle_id = NULL
+        WHERE advance_id = $1 AND sequence = $2 AND legal_entity_id = $3`,
+      [installment.advance_id, installment.sequence, legalEntityId],
+    )
+    const periodRef = installment.period_ref ?? oldRun[0]?.period_ref
+    if (periodRef) {
+      await tx.query(
+        `INSERT INTO advance_instalment_allocation_event
+           (id, legal_entity_id, advance_id, sequence, event_type, payroll_run_id,
+            related_run_id, pay_cycle_id, period_ref, amount, actor_id)
+         VALUES ($1, $2, $3, $4, 'released', $5, $6, $7, $8, $9::numeric, $10)`,
+        [ulid(), legalEntityId, installment.advance_id, installment.sequence, payrollRunId,
+          successorRunId, installment.pay_cycle_id ?? oldRun[0]?.pay_cycle_id ?? null,
+          periodRef, installment.amount, actorId],
+      )
+    }
+  }
   const advanceIds = [...new Set(released.map((row) => row.advance_id))]
   if (advanceIds.length > 0) {
     await tx.query(
@@ -148,6 +187,8 @@ export async function releaseProvisionalAdvancePostings(
   tx: Pick<Tx, 'query'>,
   successorRunId: string,
   legalEntityId: string,
+  actorId = 'payroll-system',
+  realm: 'staff' | 'external' = 'staff',
 ): Promise<void> {
   const { rows: provisional } = await tx.query<{ id: string }>(
     `SELECT r.id FROM payroll_run r
@@ -170,7 +211,14 @@ export async function releaseProvisionalAdvancePostings(
     [successorRunId, legalEntityId],
   )
   for (const owner of provisional) {
-    await releaseAdvanceRepaymentPostingsForRun(tx, owner.id, successorRunId, legalEntityId)
+    await releaseAdvanceRepaymentPostingsForRun(
+      tx,
+      owner.id,
+      successorRunId,
+      legalEntityId,
+      actorId,
+      realm,
+    )
   }
 }
 
@@ -710,8 +758,26 @@ export function createAdvanceService(): AdvanceService {
           // NOTE: no ORDER BY — `scoped()` appends its predicate at the END of the text, so
           // an ORDER BY here would swallow the scope clause into its expression. The outer
           // paged query applies the deterministic sequence order after the scope predicate.
-          text: `SELECT ai.advance_id, ai.legal_entity_id, ai.sequence, ai.due_period,
-                        ai.amount::text AS amount, ai.posted_payslip_line_id, ai.migration_posted
+          text: `SELECT ai.advance_id, ai.legal_entity_id, ai.sequence, trim(ai.due_period) AS due_period,
+                        ai.amount::text AS amount, ai.posted_payslip_line_id, ai.migration_posted,
+                        COALESCE((
+                          SELECT jsonb_agg(jsonb_build_object(
+                            'event_type', e.event_type,
+                            'payroll_run_id', e.payroll_run_id,
+                            'run_sequence', r.sequence,
+                            'related_run_id', e.related_run_id,
+                            'pay_cycle_id', e.pay_cycle_id,
+                            'period_ref', trim(e.period_ref),
+                            'target_period_ref', trim(e.target_period_ref),
+                            'amount', e.amount::text,
+                            'payslip_line_id', e.payslip_line_id,
+                            'actor_id', e.actor_id,
+                            'occurred_at', e.occurred_at
+                          ) ORDER BY e.occurred_at, e.id)
+                            FROM advance_instalment_allocation_event e
+                            LEFT JOIN payroll_run r ON r.id = e.payroll_run_id
+                           WHERE e.advance_id = ai.advance_id AND e.sequence = ai.sequence
+                        ), '[]'::jsonb) AS recovery_events
                    FROM advance_installment ai
                   WHERE ai.advance_id = $1 AND ai.cancelled_at IS NULL`,
           values: [advanceId],
@@ -734,6 +800,7 @@ export function createAdvanceService(): AdvanceService {
             amount: string
             posted_payslip_line_id: string | null
             migration_posted: boolean
+            recovery_events: AdvanceInstallmentRow['recovery_events']
           }),
           mapTotals: () => ({}),
           page: pageOf(query),
@@ -804,6 +871,10 @@ export function createAdvanceService(): AdvanceService {
       const legalEntityId = (ctx as WriteContext & { legalEntityId?: string }).legalEntityId
       if (!legalEntityId) throw new Error('repaymentLines requires the payroll run legal entity')
       return inTransaction(async (tx) => {
+        const runId = input.payrollRunId
+        const payCycleId = input.slips.find((slip) => slip.payCycleId)?.payCycleId ?? null
+        const primaryContractId = input.slips.find((slip) => slip.payslipId === input.primaryPayslipId)?.employmentContractId ?? null
+        await ensureActor(tx, ctx.actorId, ctx.realm)
         const { rows: due } = await tx.query<{
           advance_id: string
           sequence: number
@@ -811,11 +882,53 @@ export function createAdvanceService(): AdvanceService {
           amount: string
           legal_entity_id: string
           recovery_status: string
+          allocation_payroll_run_id: string | null
         }>(
-          `SELECT ai.advance_id, ai.sequence, ai.due_period, ai.amount::text AS amount,
-                  a.legal_entity_id, a.recovery_status
+          `SELECT ai.advance_id, ai.sequence, trim(ai.due_period) AS due_period,
+                  ai.amount::text AS amount, a.legal_entity_id, a.recovery_status,
+                  ai.allocation_payroll_run_id
              FROM advance_installment ai
              JOIN advance a ON a.id = ai.advance_id
+             LEFT JOIN LATERAL (
+               SELECT c.id
+                 FROM pay_cycle c
+                WHERE c.legal_entity_id = $3
+                  AND c.period_start <= (($2 || '-01')::date + interval '1 month - 1 day')::date
+                  AND COALESCE(c.period_end,
+                    (date_trunc('month', c.period_start)::date + interval '1 month - 1 day')::date
+                  ) >= ($2 || '-01')::date
+                  AND EXISTS (
+                    WITH RECURSIVE participant_contracts AS (
+                      SELECT ec.id, ARRAY[ec.id] AS path
+                        FROM pay_cycle_participation pp
+                        JOIN employment_contract ec
+                          ON ec.id = pp.employment_contract_id
+                         AND ec.legal_entity_id = pp.legal_entity_id
+                       WHERE pp.pay_cycle_id = c.id
+                         AND pp.legal_entity_id = c.legal_entity_id
+                         AND pp.person_id = $1
+                      UNION ALL
+                      SELECT successor.id, participant_contracts.path || successor.id
+                        FROM participant_contracts
+                        JOIN employment_contract successor
+                          ON successor.supersedes_contract_id = participant_contracts.id
+                         AND successor.person_id = $1
+                         AND successor.legal_entity_id = c.legal_entity_id
+                         AND successor.effective_from <= COALESCE(c.period_end,
+                           (date_trunc('month', c.period_start)::date + interval '1 month - 1 day')::date
+                         )
+                       WHERE NOT successor.id = ANY(participant_contracts.path)
+                    )
+                    SELECT 1
+                      FROM participant_contracts pc
+                      JOIN employment_contract ec ON ec.id = pc.id
+                     WHERE pc.id = $6
+                       AND ec.effective_from <= (($2 || '-01')::date + interval '1 month - 1 day')::date
+                       AND (ec.effective_to IS NULL OR ec.effective_to > ($2 || '-01')::date)
+                  )
+                ORDER BY c.period_start ASC, c.id ASC
+                LIMIT 1
+              ) owner ON TRUE
             WHERE a.person_id = $1
               AND a.legal_entity_id = $3
               AND ai.legal_entity_id = $3
@@ -824,10 +937,50 @@ export function createAdvanceService(): AdvanceService {
               AND NOT ai.migration_posted
               AND ai.cancelled_at IS NULL
               AND ai.due_period <= $2
-            ORDER BY ai.due_period, ai.advance_id, ai.sequence`,
-          [input.personId, input.yearMonth, legalEntityId],
+              AND (ai.allocation_payroll_run_id IS NULL OR (
+                ai.allocation_payroll_run_id = $4
+                AND ai.allocation_period_ref = $2
+              ))
+              AND ((owner.id IS NULL AND $5::text IS NULL) OR owner.id = $5)
+            ORDER BY ai.due_period, ai.advance_id, ai.sequence
+            FOR UPDATE OF ai SKIP LOCKED`,
+          [input.personId, input.yearMonth, legalEntityId, runId, payCycleId, primaryContractId],
         )
         if (due.length === 0) return []
+
+        // A non-primary pass reserves the person-month ledger for the primary slip's run,
+        // but cannot own this allocation: that later pass is the one that can persist a line.
+        if (input.primaryPayslipId === null) {
+          await reserveAdvanceRepayment(tx, input, legalEntityId)
+          return []
+        }
+
+        // Allocation is a persistent claim. It is written before pricing so a concurrent
+        // monthly/cycle run cannot observe the same installment as available.
+        for (const installment of due) {
+          if (installment.allocation_payroll_run_id !== null) continue
+          const { rows: claimed } = await tx.query<{ advance_id: string }>(
+            `UPDATE advance_installment
+                SET allocation_payroll_run_id = $4,
+                    allocation_period_ref = $5,
+                    allocation_pay_cycle_id = $6
+              WHERE advance_id = $1 AND sequence = $2 AND legal_entity_id = $3
+                AND allocation_payroll_run_id IS NULL
+                AND posted_payslip_line_id IS NULL AND NOT migration_posted
+              RETURNING advance_id`,
+            [installment.advance_id, installment.sequence, legalEntityId, runId, input.yearMonth, payCycleId],
+          )
+          if (claimed.length === 1) {
+            await tx.query(
+              `INSERT INTO advance_instalment_allocation_event
+                 (id, legal_entity_id, advance_id, sequence, event_type, payroll_run_id,
+                  pay_cycle_id, period_ref, amount, actor_id)
+               VALUES ($1, $2, $3, $4, 'allocation', $5, $6, $7, $8::numeric, $9)`,
+              [ulid(), legalEntityId, installment.advance_id, installment.sequence, runId,
+                payCycleId, input.yearMonth, installment.amount, ctx.actorId],
+            )
+          }
+        }
 
         const net = netSoFarOf(input.slips)
         const sumDue = Money.sum(
@@ -851,15 +1004,45 @@ export function createAdvanceService(): AdvanceService {
         // slip is not in this run the deduction is RESERVED and nothing posts here; the
         // primary's run posts it. When it is, the row is this run's (a later version of the
         // primary's period re-owns and re-posts) and the line may post.
+        const deferred = sumDue.sub(repayment)
+        if (deferred.cmp(Money.zero(4)) > 0) {
+          const targetPeriod = nextYearMonth(input.yearMonth)
+          for (const installment of due.slice(selected.length)) {
+            await tx.query(
+              `UPDATE advance_installment
+                  SET due_period = $4,
+                      allocation_payroll_run_id = NULL,
+                      allocation_period_ref = NULL,
+                      allocation_pay_cycle_id = NULL
+                WHERE advance_id = $1 AND sequence = $2 AND legal_entity_id = $3
+                  AND allocation_payroll_run_id = $5 AND posted_payslip_line_id IS NULL`,
+              [installment.advance_id, installment.sequence, legalEntityId, targetPeriod, runId],
+            )
+            await tx.query(
+              `INSERT INTO advance_instalment_allocation_event
+                 (id, legal_entity_id, advance_id, sequence, event_type, payroll_run_id,
+                  pay_cycle_id, period_ref, target_period_ref, amount, actor_id)
+               VALUES ($1, $2, $3, $4, 'carried_forward', $5, $6, $7, $8, $9::numeric, $10)`,
+              [ulid(), legalEntityId, installment.advance_id, installment.sequence, runId,
+                payCycleId, input.yearMonth, targetPeriod, installment.amount, ctx.actorId],
+            )
+            await tx.query(
+              `INSERT INTO advance_instalment_allocation_event
+                 (id, legal_entity_id, advance_id, sequence, event_type, payroll_run_id,
+                  pay_cycle_id, period_ref, amount, actor_id)
+               VALUES ($1, $2, $3, $4, 'released', $5, $6, $7, $8::numeric, $9)`,
+              [ulid(), legalEntityId, installment.advance_id, installment.sequence, runId,
+                payCycleId, input.yearMonth, installment.amount, ctx.actorId],
+            )
+          }
+        }
         if (selected.length === 0) return []
         await reserveAdvanceRepayment(tx, input, legalEntityId)
-        if (input.primaryPayslipId === null) return []
 
         if (due.some((instalment) => instalment.recovery_status === 'in_recovery')) {
           await closeRecoveriesOnReentry(tx, input.personId, ctx)
         }
 
-        const deferred = sumDue.sub(repayment)
         const steps: ResolutionTraceStep[] = [
           {
             kind: 'input',
@@ -940,19 +1123,55 @@ export function createAdvanceService(): AdvanceService {
       if (rows.length === 0) return
       const legalEntityId = (ctx as WriteContext & { legalEntityId?: string }).legalEntityId
       if (!legalEntityId) throw new Error('markPosted requires the payroll run legal entity')
+      const contextPayrollRunId = (ctx as WriteContext & { payrollRunId?: string }).payrollRunId
       await inTransaction(async (tx) => {
+        await ensureActor(tx, ctx.actorId, ctx.realm)
         const advanceIds = new Set<string>()
         for (const row of rows) {
+          const { rows: lineRuns } = await tx.query<{ payroll_run_id: string }>(
+            `SELECT p.payroll_run_id
+               FROM payslip_line pl JOIN payslip p ON p.id = pl.payslip_id
+              WHERE pl.id = $1 AND p.legal_entity_id = $2`,
+            [row.payslipLineId, legalEntityId],
+          )
+          const payrollRunId = lineRuns[0]?.payroll_run_id
+          if (!payrollRunId || (contextPayrollRunId && contextPayrollRunId !== payrollRunId)) {
+            throw new Error('markPosted payslip line does not belong to the payroll run legal entity/context')
+          }
           for (const encoded of row.advanceInstallmentIds) {
             const { advanceId, sequence } = decodeInstalmentId(encoded)
             advanceIds.add(advanceId)
-            await tx.query(
+            const { rows: posted } = await tx.query<{
+              allocation_period_ref: string
+              allocation_pay_cycle_id: string | null
+              amount: string
+            }>(
               `UPDATE advance_installment
                   SET posted_payslip_line_id = $3
                 WHERE advance_id = $1 AND sequence = $2
                   AND legal_entity_id = $4
-                  AND posted_payslip_line_id IS NULL AND NOT migration_posted`,
-              [advanceId, sequence, row.payslipLineId, legalEntityId],
+                  AND allocation_payroll_run_id = $5
+                  AND posted_payslip_line_id IS NULL AND NOT migration_posted
+                RETURNING allocation_period_ref, allocation_pay_cycle_id, amount::text AS amount`,
+              [advanceId, sequence, row.payslipLineId, legalEntityId, payrollRunId],
+            )
+            if (!posted[0]) {
+              const { rows: migrationMarker } = await tx.query<{ migration_posted: boolean }>(
+                `SELECT migration_posted FROM advance_installment
+                  WHERE advance_id = $1 AND sequence = $2 AND legal_entity_id = $3`,
+                [advanceId, sequence, legalEntityId],
+              )
+              if (migrationMarker[0]?.migration_posted) continue
+              throw new Error(`advance installment ${advanceId}/${sequence} is not allocated to payroll run ${payrollRunId}`)
+            }
+            await tx.query(
+              `INSERT INTO advance_instalment_allocation_event
+                 (id, legal_entity_id, advance_id, sequence, event_type, payroll_run_id,
+                  pay_cycle_id, period_ref, amount, payslip_line_id, actor_id)
+               VALUES ($1, $2, $3, $4, 'recovered', $5, $6, $7, $8::numeric, $9, $10)`,
+              [ulid(), legalEntityId, advanceId, sequence, payrollRunId,
+                posted[0].allocation_pay_cycle_id, posted[0].allocation_period_ref,
+                posted[0].amount, row.payslipLineId, ctx.actorId],
             )
           }
         }
@@ -974,6 +1193,18 @@ export function createAdvanceService(): AdvanceService {
       })
     },
   }
+}
+
+function nextYearMonth(value: string): string {
+  const [rawYear, rawMonth] = value.split('-')
+  const year = Number(rawYear)
+  const month = Number(rawMonth)
+  if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
+    throw new Error(`invalid advance allocation period ${value}`)
+  }
+  return month === 12
+    ? `${String(year + 1).padStart(4, '0')}-01`
+    : `${String(year).padStart(4, '0')}-${String(month + 1).padStart(2, '0')}`
 }
 
 /** The INV-20 ledger row, mirroring `tax/calculator.ts`'s `reserveIncomeTax` (PD-388). */

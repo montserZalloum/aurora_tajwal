@@ -494,6 +494,35 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           ? <Badge tone="emerald">مُرحّل</Badge>
           : <Badge tone="slate">غير مُرحّل</Badge>),
     },
+    {
+      key: 'recovery',
+      header: 'مسار الاسترداد',
+      render: (r) => {
+        const events = r.recovery_events ?? []
+        if (events.length === 0) return <span className="text-slate-400">—</span>
+        const labels = {
+          allocation: 'تخصيص',
+          recovered: 'استرداد',
+          released: 'تحرير',
+          carried_forward: 'ترحيل',
+        } as const
+        return (
+          <div className="space-y-1 min-w-48">
+            {events.map((event, index) => (
+              <div key={`${event.payroll_run_id}-${event.event_type}-${index}`} className="text-[10px] leading-snug">
+                <span className="font-semibold">{labels[event.event_type]}</span>
+                {' · '}
+                <span>{event.pay_cycle_id ? 'نصف الدورة' : 'مسير شهري'} {event.period_ref}</span>
+                {event.run_sequence !== null && event.run_sequence !== undefined && <span> · الإصدار {event.run_sequence}</span>}
+                {event.target_period_ref && <span> · إلى {event.target_period_ref}</span>}
+                {' · '}
+                <Num value={event.amount} kind="money" />
+              </div>
+            ))}
+          </div>
+        )
+      },
+    },
   ]
 
   // E2E-R02-007: the proposed schedule, rendered before submit. The total cell renders the

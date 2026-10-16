@@ -880,7 +880,7 @@ export function createPayrollRunService() {
           // G-49 / PD-670: an empty failed successor may sit between the posting owner
           // and this recompute. Release all preceding provisional owners, of any version kind,
           // stopping at a frozen payment boundary; historical slip lines stay intact.
-          await releaseProvisionalAdvancePostings(tx, runId, scope.legalEntityId)
+          await releaseProvisionalAdvancePostings(tx, runId, scope.legalEntityId, ctx.actorId, ctx.realm)
 
           inputs = await readPayrollInputs(runId, ctx)
           const contentHash = computeInputsHash(inputs)

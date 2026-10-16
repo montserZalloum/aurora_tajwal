@@ -485,6 +485,19 @@ export const advanceInstallmentRowSchema = z.strictObject({
   amount: moneyString,
   posted_payslip_line_id: id.nullable(),
   migration_posted: z.boolean(),
+  recovery_events: z.array(z.strictObject({
+    event_type: z.enum(['allocation', 'recovered', 'released', 'carried_forward']),
+    payroll_run_id: id,
+    run_sequence: int.nullable().optional(),
+    related_run_id: id.nullable(),
+    pay_cycle_id: id.nullable(),
+    period_ref: periodString,
+    target_period_ref: periodString.nullable(),
+    amount: moneyString,
+    payslip_line_id: id.nullable(),
+    actor_id: id,
+    occurred_at: instantString,
+  })).optional(),
 })
 export type AdvanceInstallmentRow = z.infer<typeof advanceInstallmentRowSchema>
 
