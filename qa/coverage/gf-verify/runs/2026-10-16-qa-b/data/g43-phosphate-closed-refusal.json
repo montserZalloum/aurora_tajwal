@@ -1,0 +1,458 @@
+{
+  "database": "tajwal_qa_gfvb_phos_closed",
+  "gap": "G-43",
+  "actor": "QA HR / E-3",
+  "contractAlias": "PHOS-C01",
+  "sourcePeriod": "2026-07 closed through P-11",
+  "fieldAttempted": "first-day pay rate",
+  "requestedRate": "991.2000",
+  "reasonEntered": true,
+  "responseStatus": 409,
+  "responsePayload": {
+    "messageAr": "الفترة المحاسبية 2026-07 مقفلة — بعد الإقفال المسار هو الفروقات، لا تعديل"
+  },
+  "arabicRefusal": "الفترة المحاسبية 2026-07 مقفلة — بعد الإقفال المسار هو الفروقات، لا تعديل",
+  "checks": {
+    "closedMonthArabic": true,
+    "arabicVisible": true,
+    "refusalReceived": true,
+    "stateUnchanged": true
+  },
+  "contractAndAttendanceReadback": {
+    "before": {
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "payRate": "990.2000",
+      "workPackageAssigned": false,
+      "gradeAssigned": false,
+      "attendanceType": "شهري",
+      "julyAttendance": [
+        {
+          "entryDate": "2026-07-01",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-02",
+          "deviceSeconds": 36000,
+          "payableSeconds": 36000,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-03",
+          "deviceSeconds": 39600,
+          "payableSeconds": 0,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-04",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-05",
+          "deviceSeconds": 36000,
+          "payableSeconds": 36000,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-06",
+          "deviceSeconds": 36000,
+          "payableSeconds": 36000,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-07",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-08",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-09",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-10",
+          "deviceSeconds": 28800,
+          "payableSeconds": 0,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-11",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-12",
+          "deviceSeconds": 36000,
+          "payableSeconds": 36000,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-13",
+          "deviceSeconds": 36000,
+          "payableSeconds": 36000,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-14",
+          "deviceSeconds": 36000,
+          "payableSeconds": 36000,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-15",
+          "deviceSeconds": 36000,
+          "payableSeconds": 36000,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-16",
+          "deviceSeconds": 35340,
+          "payableSeconds": 35100,
+          "sourceFlag": "آلي",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-17",
+          "deviceSeconds": 39600,
+          "payableSeconds": 0,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-18",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-19",
+          "deviceSeconds": 36000,
+          "payableSeconds": 36000,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-20",
+          "deviceSeconds": 28800,
+          "payableSeconds": 28800,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-21",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-22",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-23",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-24",
+          "deviceSeconds": 39600,
+          "payableSeconds": 0,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-25",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-26",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-28",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-29",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-30",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        }
+      ]
+    },
+    "after": {
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "payRate": "990.2000",
+      "workPackageAssigned": false,
+      "gradeAssigned": false,
+      "attendanceType": "شهري",
+      "julyAttendance": [
+        {
+          "entryDate": "2026-07-01",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-02",
+          "deviceSeconds": 36000,
+          "payableSeconds": 36000,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-03",
+          "deviceSeconds": 39600,
+          "payableSeconds": 0,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-04",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-05",
+          "deviceSeconds": 36000,
+          "payableSeconds": 36000,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-06",
+          "deviceSeconds": 36000,
+          "payableSeconds": 36000,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-07",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-08",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-09",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-10",
+          "deviceSeconds": 28800,
+          "payableSeconds": 0,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-11",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-12",
+          "deviceSeconds": 36000,
+          "payableSeconds": 36000,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-13",
+          "deviceSeconds": 36000,
+          "payableSeconds": 36000,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-14",
+          "deviceSeconds": 36000,
+          "payableSeconds": 36000,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-15",
+          "deviceSeconds": 36000,
+          "payableSeconds": 36000,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-16",
+          "deviceSeconds": 35340,
+          "payableSeconds": 35100,
+          "sourceFlag": "آلي",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-17",
+          "deviceSeconds": 39600,
+          "payableSeconds": 0,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-18",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-19",
+          "deviceSeconds": 36000,
+          "payableSeconds": 36000,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-20",
+          "deviceSeconds": 28800,
+          "payableSeconds": 28800,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-21",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-22",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-23",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-24",
+          "deviceSeconds": 39600,
+          "payableSeconds": 0,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-25",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-26",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-28",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-29",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        },
+        {
+          "entryDate": "2026-07-30",
+          "deviceSeconds": 39600,
+          "payableSeconds": 39600,
+          "sourceFlag": "مصلح",
+          "billable": true
+        }
+      ]
+    },
+    "equal": true
+  },
+  "evidence": {
+    "screenshot": "screenshots/g43-phosphate-e3-closed-month-refusal.png",
+    "trace": "traces/g43-phosphate-e3-closed-month-refusal.zip",
+    "migrationReadback": "sql/g43-phosphate-migration-and-closed-period-readback.txt",
+    "beforeSql": "sql/1792141113240-g43-phosphate-before-contract-and-july-attendanc.txt",
+    "afterSql": "sql/1792141115739-g43-phosphate-after-contract-and-july-attendance.txt"
+  },
+  "verdict": "PASS"
+}
