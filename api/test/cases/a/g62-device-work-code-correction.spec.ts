@@ -469,7 +469,7 @@ describe('G-62 · audited device work-code correction', () => {
       .send({ device_work_code: NEW_CODE, reason: REASON })
 
     expect(response.status).toBe(422)
-    expect(response.text).toContain('رمز العمل')
+    expect(response.text).toContain('مستخدم في عقد آخر ساري لنفس الشخص')
     const stored = await ownerPool().query<{ device_work_code: string | null }>(
       'SELECT device_work_code FROM employment_contract WHERE id = $1',
       [world.target.id],
@@ -493,7 +493,7 @@ describe('G-62 · audited device work-code correction', () => {
       })
 
     expect(response.status).toBe(422)
-    expect(response.text).toContain('رمز العمل')
+    expect(response.text).toContain('مستخدم في عقد آخر ساري لنفس الشخص')
     const contracts = await ownerPool().query<{ id: string; device_work_code: string | null }>(
       'SELECT id, device_work_code FROM employment_contract WHERE person_id = $1 ORDER BY effective_from',
       [world.person.id],
@@ -524,7 +524,7 @@ describe('G-62 · audited device work-code correction', () => {
     expect(stored.rows[0]?.device_work_code).toBeNull()
   })
 
-  it('refuses a duplicate work code when another contract is created at the same site', async () => {
+  it('allows a work code already used by another person at the same site on contract creation', async () => {
     const org = await seedOrgFixture()
     const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
     const existingPerson = await seedPersonFixture({ n: 91 })
@@ -552,7 +552,117 @@ describe('G-62 · audited device work-code correction', () => {
       device_work_code: NEW_CODE,
     })
 
+    expect(response.status, response.text).toBe(201)
+    const created = await ownerPool().query<{ device_work_code: string | null }>(
+      'SELECT device_work_code FROM employment_contract WHERE person_id = $1',
+      [newPerson.id],
+    )
+    expect(created.rows[0]?.device_work_code).toBe(NEW_CODE)
+  })
+
+  it('refuses the same work code on overlapping contracts for the same person at creation', async () => {
+    const org = await seedOrgFixture()
+    const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
+    const person = await seedPersonFixture({ n: 93 })
+    await seedContractFixture({
+      personId: person.id,
+      siteId: org.siteId,
+      departmentId: org.openDepartmentId,
+      jobTitleId: lookups.jobTitleIds[0],
+      deviceWorkCode: NEW_CODE,
+    })
+    const { agent } = await app.asStaff()
+    const response = await agent.post(`/api/persons/${person.id}/contracts`).send({
+      site_id: org.siteId,
+      department_id: org.openDepartmentId,
+      work_package_id: org.workPackageId,
+      job_title_id: lookups.jobTitleIds[1],
+      grade_id: lookups.gradeIds[1],
+      attendance_type: 'يوميات',
+      effective_from: '2026-01-01',
+      pay_rate_kind: 'daily',
+      pay_rate: '25.0000',
+      overtime_eligible: true,
+      is_primary: false,
+      device_work_code: NEW_CODE,
+    })
+
     expect(response.status).toBe(422)
-    expect(response.text).toContain('رمز العمل')
+    expect(response.text).toContain('مستخدم في عقد آخر ساري لنفس الشخص')
+  })
+
+  it('allows correction when another person at the same site already has that code', async () => {
+    const org = await seedOrgFixture()
+    const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
+    const targetPerson = await seedPersonFixture({ n: 94 })
+    const target = await seedContractFixture({
+      n: 98,
+      personId: targetPerson.id,
+      siteId: org.siteId,
+      departmentId: org.openDepartmentId,
+      jobTitleId: lookups.jobTitleIds[0],
+      effectiveFrom: '2026-01-01',
+    })
+    const crewPerson = await seedPersonFixture({ n: 95 })
+    await seedContractFixture({
+      n: 99,
+      personId: crewPerson.id,
+      siteId: org.siteId,
+      departmentId: null,
+      jobTitleId: lookups.jobTitleIds[1],
+      effectiveFrom: '2026-01-01',
+      deviceWorkCode: NEW_CODE,
+    })
+
+    const { agent } = await app.asStaff()
+    const response = await agent
+      .post(`/api/contracts/${target.id}/device-work-code/correct`)
+      .send({ device_work_code: NEW_CODE, reason: REASON })
+
+    expect(response.status, response.text).toBe(201)
+    const stored = await ownerPool().query<{ device_work_code: string | null }>(
+      'SELECT device_work_code FROM employment_contract WHERE id = $1',
+      [target.id],
+    )
+    expect(stored.rows[0]?.device_work_code).toBe(NEW_CODE)
+  })
+
+  it('allows a dated amendment to use a code already held by another person at the same site', async () => {
+    const org = await seedOrgFixture()
+    const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
+    const targetPerson = await seedPersonFixture({ n: 96 })
+    const target = await seedContractFixture({
+      n: 100,
+      personId: targetPerson.id,
+      siteId: org.siteId,
+      departmentId: org.openDepartmentId,
+      jobTitleId: lookups.jobTitleIds[0],
+      effectiveFrom: '2026-01-01',
+    })
+    const crewPerson = await seedPersonFixture({ n: 97 })
+    await seedContractFixture({
+      n: 101,
+      personId: crewPerson.id,
+      siteId: org.siteId,
+      departmentId: null,
+      jobTitleId: lookups.jobTitleIds[1],
+      effectiveFrom: '2026-01-01',
+      deviceWorkCode: NEW_CODE,
+    })
+
+    const { agent } = await app.asStaff()
+    const response = await agent.post(`/api/contracts/${target.id}/amend`).send({
+      effective_from: '2026-07-01',
+      changes: { device_work_code: NEW_CODE },
+      reason: REASON,
+    })
+
+    expect(response.status, response.text).toBe(201)
+    const successor = await ownerPool().query<{ device_work_code: string | null }>(
+      `SELECT device_work_code FROM employment_contract
+        WHERE person_id = $1 AND effective_from = '2026-07-01'::date`,
+      [targetPerson.id],
+    )
+    expect(successor.rows[0]?.device_work_code).toBe(NEW_CODE)
   })
 })

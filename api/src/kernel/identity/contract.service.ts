@@ -129,19 +129,13 @@ async function assertDeviceWorkCodeAvailable(
     contractId: string | null
     legalEntityId: string
     personId: string
-    siteId: string
     effectiveFrom: string
     effectiveTo: string | null
     deviceWorkCode: string
   },
 ): Promise<void> {
-  const lockKeys = [
-    `device-work-code:person:${input.legalEntityId}:${input.personId}:${input.deviceWorkCode}`,
-    `device-work-code:site:${input.legalEntityId}:${input.siteId}:${input.deviceWorkCode}`,
-  ].toSorted()
-  for (const key of lockKeys) {
-    await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [key])
-  }
+  const lockKey = `device-work-code:person:${input.legalEntityId}:${input.personId}:${input.deviceWorkCode}`
+  await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [lockKey])
 
   const { rows } = await tx.query<{ id: string }>(
     `SELECT id
@@ -149,9 +143,9 @@ async function assertDeviceWorkCodeAvailable(
       WHERE legal_entity_id = $1
         AND id IS DISTINCT FROM $2
         AND device_work_code = $3
-        AND (person_id = $4 OR site_id = $5)
-        AND effective_from < COALESCE($7::date, 'infinity'::date)
-        AND (effective_to IS NULL OR effective_to > $6::date)
+        AND person_id = $4
+        AND effective_from < COALESCE($6::date, 'infinity'::date)
+        AND (effective_to IS NULL OR effective_to > $5::date)
       ORDER BY id
       LIMIT 1`,
     [
@@ -159,7 +153,6 @@ async function assertDeviceWorkCodeAvailable(
       input.contractId,
       input.deviceWorkCode,
       input.personId,
-      input.siteId,
       input.effectiveFrom,
       input.effectiveTo,
     ],
@@ -169,8 +162,8 @@ async function assertDeviceWorkCodeAvailable(
       [field(
         'device_work_code',
         'device_work_code_conflict',
-        'رمز العمل على الجهاز مستخدم في عقد آخر ساري للشخص أو الموقع',
-        `device work code ${input.deviceWorkCode} conflicts with another overlapping contract for this person or site`,
+        'رمز العمل على الجهاز مستخدم في عقد آخر ساري لنفس الشخص',
+        `device work code ${input.deviceWorkCode} conflicts with another overlapping contract for this person`,
       )],
       'device work code conflicts with another active contract',
     )
@@ -705,7 +698,6 @@ export class PgContractService implements ContractService {
           contractId: null,
           legalEntityId: ctx.principal.legalEntityId,
           personId,
-          siteId: input.site_id,
           effectiveFrom: input.effective_from,
           effectiveTo: input.effective_to,
           deviceWorkCode: input.device_work_code,
@@ -913,7 +905,6 @@ export class PgContractService implements ContractService {
         contractId,
         legalEntityId: ctx.principal.legalEntityId,
         personId: before.person_id,
-        siteId: before.site_id,
         effectiveFrom: before.effective_from,
         effectiveTo: before.effective_to,
         deviceWorkCode,
@@ -1140,7 +1131,6 @@ export class PgContractService implements ContractService {
           contractId,
           legalEntityId: ctx.principal.legalEntityId,
           personId: fields.personId,
-          siteId: fields.siteId,
           effectiveFrom: input.effective_from,
           effectiveTo: fields.effectiveTo,
           deviceWorkCode: fields.deviceWorkCode,
