@@ -1,0 +1,294 @@
+{
+  "gap": "G-64",
+  "database": "tajwal_qa_gfva_d1_g64_gas05",
+  "actor": "QA-GAS05-SUPERVISOR",
+  "source": "GAS05 verified T-2 acceptance sidecar",
+  "expectedRows": 39,
+  "acceptedThisRun": 39,
+  "actionError": null,
+  "accepted": [
+    {
+      "alias": "G07",
+      "date": "2026-05-21",
+      "acceptanceKind": "rest_day_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G14",
+      "date": "2026-05-22",
+      "acceptanceKind": "rest_day_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G17",
+      "date": "2026-05-01",
+      "acceptanceKind": "rest_day_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G17",
+      "date": "2026-05-09",
+      "acceptanceKind": "rest_day_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G17",
+      "date": "2026-05-16",
+      "acceptanceKind": "rest_day_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G17",
+      "date": "2026-05-17",
+      "acceptanceKind": "rest_day_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G17",
+      "date": "2026-05-31",
+      "acceptanceKind": "rest_day_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G01",
+      "date": "2026-05-25",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G01",
+      "date": "2026-05-30",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G03",
+      "date": "2026-05-25",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G03",
+      "date": "2026-05-30",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G04",
+      "date": "2026-05-26",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G04",
+      "date": "2026-05-28",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G04",
+      "date": "2026-05-29",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G07",
+      "date": "2026-05-25",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G07",
+      "date": "2026-05-30",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G08",
+      "date": "2026-05-26",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G08",
+      "date": "2026-05-27",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G08",
+      "date": "2026-05-28",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G08",
+      "date": "2026-05-29",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G10",
+      "date": "2026-05-25",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G11",
+      "date": "2026-05-27",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G15",
+      "date": "2026-05-26",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G15",
+      "date": "2026-05-28",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G15",
+      "date": "2026-05-29",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G16",
+      "date": "2026-05-25",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G16",
+      "date": "2026-05-30",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G02",
+      "date": "2026-05-26",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G02",
+      "date": "2026-05-27",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G02",
+      "date": "2026-05-28",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G02",
+      "date": "2026-05-29",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G02",
+      "date": "2026-05-30",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G05",
+      "date": "2026-05-29",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G06",
+      "date": "2026-05-26",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G06",
+      "date": "2026-05-27",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G06",
+      "date": "2026-05-28",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G06",
+      "date": "2026-05-29",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G12",
+      "date": "2026-05-25",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    },
+    {
+      "alias": "G13",
+      "date": "2026-05-27",
+      "acceptanceKind": "public_holiday_work",
+      "status": 200,
+      "acceptedVisible": true
+    }
+  ],
+  "readback": {
+    "database": "tajwal_qa_gfva_d1_g64_gas05",
+    "acceptedTargets": 39,
+    "payableMatches": 39,
+    "recordCount": 39,
+    "targetDates": 13
+  },
+  "verdict": "PASS",
+  "classification": null,
+  "sqlEvidence": "sql/1792144771286-delta1-g64-t2-acceptance-readback.txt"
+}

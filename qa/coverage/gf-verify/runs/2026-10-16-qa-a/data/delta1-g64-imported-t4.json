@@ -1,0 +1,4080 @@
+{
+  "gap": "G-64",
+  "database": "tajwal_qa_gfva_d1_g64_gas05",
+  "source": "GAS May imported snapshot, migrated 1292",
+  "classifier": {
+    "scope": "department",
+    "period": "2026-05",
+    "permissionVerified": true,
+    "runStatus": "complete",
+    "recordCount": 138,
+    "changedCount": 0,
+    "unchangedCount": 138,
+    "haltedCount": 0,
+    "lockedSkipped": 0,
+    "clientFinalSkipped": 0,
+    "queueItemsOpened": 0,
+    "queueItemsClosed": 0,
+    "coverageStatus": "complete",
+    "coverageRecords": 138,
+    "coverageClassified": 138,
+    "coverageMissing": 0,
+    "coverageStale": 0,
+    "coverageHalted": 0
+  },
+  "t4": [
+    {
+      "alias": "G02",
+      "totals": {
+        "device": {
+          "seconds": 254952
+        },
+        "payable": {
+          "seconds": 254952
+        },
+        "required": {
+          "seconds": 720000
+        },
+        "basic": {
+          "seconds": 172800
+        },
+        "ot_authorised": {
+          "seconds": 0
+        },
+        "ot_unauthorised": {
+          "seconds": 82152
+        },
+        "rest": {
+          "seconds": 0
+        },
+        "holiday": {
+          "seconds": 0
+        },
+        "recorded_days": 6,
+        "zero_days": 0,
+        "out_of_roster_days": 5,
+        "unaccepted_out_of_roster_days": 0,
+        "adjusted_days": 0
+      },
+      "rows": [
+        {
+          "classification_coverage": {
+            "status": "complete",
+            "records": 6,
+            "classified": 6,
+            "missing": 0,
+            "stale": 0,
+            "halted": 0,
+            "in_flight": null,
+            "in_flight_error": null,
+            "last_run_at": "2026-10-16T09:59:24.399Z",
+            "refresh_state": "current",
+            "refresh_reason": null,
+            "refresh_reason_code": null,
+            "period_closed": false,
+            "period_frozen": false
+          },
+          "attendance_type": "يوميات",
+          "employed_days": 31,
+          "cells": [
+            {
+              "day": 1,
+              "date": "2026-05-01",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-01",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 2,
+              "date": "2026-05-02",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-02",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 3,
+              "date": "2026-05-03",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-03",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 4,
+              "date": "2026-05-04",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-04",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 5,
+              "date": "2026-05-05",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-05",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 6,
+              "date": "2026-05-06",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-06",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 7,
+              "date": "2026-05-07",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-07",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 8,
+              "date": "2026-05-08",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-08",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 9,
+              "date": "2026-05-09",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-09",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 10,
+              "date": "2026-05-10",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-10",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 11,
+              "date": "2026-05-11",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-11",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 12,
+              "date": "2026-05-12",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-12",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 13,
+              "date": "2026-05-13",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-13",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 14,
+              "date": "2026-05-14",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-14",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 15,
+              "date": "2026-05-15",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-15",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 16,
+              "date": "2026-05-16",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-16",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 17,
+              "date": "2026-05-17",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-17",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 18,
+              "date": "2026-05-18",
+              "payable_seconds": {
+                "seconds": 38952
+              },
+              "hours": "10.8",
+              "day_kind": "عمل",
+              "source": "آلي",
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-18",
+                "status": "present",
+                "pending_reasons": [],
+                "lateness": {
+                  "expected_start": "08:00",
+                  "first_in_at": "2026-05-18T05:00:00.000Z",
+                  "late_seconds": 0,
+                  "counted_seconds": 0,
+                  "within_grace": false,
+                  "grace_minutes": 15,
+                  "count_mode": "from_shift_start"
+                },
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [
+                {
+                  "in_at": "2026-05-18T05:00:00.000Z",
+                  "out_at": "2026-05-18T15:49:12.000Z",
+                  "origin": "device",
+                  "crosses_midnight": false
+                }
+              ],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 19,
+              "date": "2026-05-19",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-19",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 20,
+              "date": "2026-05-20",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-20",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 21,
+              "date": "2026-05-21",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-21",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 22,
+              "date": "2026-05-22",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-22",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 23,
+              "date": "2026-05-23",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-23",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 24,
+              "date": "2026-05-24",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-24",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 25,
+              "date": "2026-05-25",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عطلة رسمية",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-25",
+                "status": "public_holiday",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 26,
+              "date": "2026-05-26",
+              "payable_seconds": {
+                "seconds": 43200
+              },
+              "hours": "12",
+              "day_kind": "خارج الروستر",
+              "source": "آلي",
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": true,
+              "out_of_roster_accepted": true,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-26",
+                "status": "public_holiday",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [
+                {
+                  "in_at": "2026-05-26T05:00:00.000Z",
+                  "out_at": "2026-05-26T17:00:00.000Z",
+                  "origin": "device",
+                  "crosses_midnight": false
+                }
+              ],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 27,
+              "date": "2026-05-27",
+              "payable_seconds": {
+                "seconds": 43200
+              },
+              "hours": "12",
+              "day_kind": "خارج الروستر",
+              "source": "آلي",
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": true,
+              "out_of_roster_accepted": true,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-27",
+                "status": "public_holiday",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [
+                {
+                  "in_at": "2026-05-27T05:00:00.000Z",
+                  "out_at": "2026-05-27T17:00:00.000Z",
+                  "origin": "device",
+                  "crosses_midnight": false
+                }
+              ],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 28,
+              "date": "2026-05-28",
+              "payable_seconds": {
+                "seconds": 43200
+              },
+              "hours": "12",
+              "day_kind": "خارج الروستر",
+              "source": "آلي",
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": true,
+              "out_of_roster_accepted": true,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-28",
+                "status": "public_holiday",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [
+                {
+                  "in_at": "2026-05-28T05:00:00.000Z",
+                  "out_at": "2026-05-28T17:00:00.000Z",
+                  "origin": "device",
+                  "crosses_midnight": false
+                }
+              ],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 29,
+              "date": "2026-05-29",
+              "payable_seconds": {
+                "seconds": 43200
+              },
+              "hours": "12",
+              "day_kind": "خارج الروستر",
+              "source": "آلي",
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": true,
+              "out_of_roster_accepted": true,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-29",
+                "status": "public_holiday",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [
+                {
+                  "in_at": "2026-05-29T05:00:00.000Z",
+                  "out_at": "2026-05-29T17:00:00.000Z",
+                  "origin": "device",
+                  "crosses_midnight": false
+                }
+              ],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 30,
+              "date": "2026-05-30",
+              "payable_seconds": {
+                "seconds": 43200
+              },
+              "hours": "12",
+              "day_kind": "خارج الروستر",
+              "source": "آلي",
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": true,
+              "out_of_roster_accepted": true,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-30",
+                "status": "public_holiday",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [
+                {
+                  "in_at": "2026-05-30T05:00:00.000Z",
+                  "out_at": "2026-05-30T17:00:00.000Z",
+                  "origin": "device",
+                  "crosses_midnight": false
+                }
+              ],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 31,
+              "date": "2026-05-31",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-31",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            }
+          ],
+          "totals": {
+            "device": {
+              "seconds": 254952
+            },
+            "payable": {
+              "seconds": 254952
+            },
+            "required": {
+              "seconds": 720000
+            },
+            "basic": {
+              "seconds": 172800
+            },
+            "ot_authorised": {
+              "seconds": 0
+            },
+            "ot_unauthorised": {
+              "seconds": 82152
+            },
+            "rest": {
+              "seconds": 0
+            },
+            "holiday": {
+              "seconds": 0
+            },
+            "recorded_days": 6,
+            "zero_days": 0,
+            "out_of_roster_days": 5,
+            "unaccepted_out_of_roster_days": 0,
+            "adjusted_days": 0
+          },
+          "attendance": {
+            "present_days": 1,
+            "absent_days": 24,
+            "pending_days": 0,
+            "not_assessed_days": 0,
+            "late_days": 0,
+            "late_seconds": 0,
+            "lateness_not_assessed_days": 0,
+            "absent_dates": [
+              "2026-05-01",
+              "2026-05-02",
+              "2026-05-03",
+              "2026-05-04",
+              "2026-05-05",
+              "2026-05-06",
+              "2026-05-07",
+              "2026-05-08",
+              "2026-05-09",
+              "2026-05-10",
+              "2026-05-11",
+              "2026-05-12",
+              "2026-05-13",
+              "2026-05-14",
+              "2026-05-15",
+              "2026-05-16",
+              "2026-05-17",
+              "2026-05-19",
+              "2026-05-20",
+              "2026-05-21",
+              "2026-05-22",
+              "2026-05-23",
+              "2026-05-24",
+              "2026-05-31"
+            ],
+            "pending_dates": []
+          }
+        }
+      ]
+    },
+    {
+      "alias": "G06",
+      "totals": {
+        "device": {
+          "seconds": 170928
+        },
+        "payable": {
+          "seconds": 170928
+        },
+        "required": {
+          "seconds": 720000
+        },
+        "basic": {
+          "seconds": 115200
+        },
+        "ot_authorised": {
+          "seconds": 0
+        },
+        "ot_unauthorised": {
+          "seconds": 55728
+        },
+        "rest": {
+          "seconds": 0
+        },
+        "holiday": {
+          "seconds": 0
+        },
+        "recorded_days": 4,
+        "zero_days": 0,
+        "out_of_roster_days": 4,
+        "unaccepted_out_of_roster_days": 0,
+        "adjusted_days": 0
+      },
+      "rows": [
+        {
+          "classification_coverage": {
+            "status": "complete",
+            "records": 4,
+            "classified": 4,
+            "missing": 0,
+            "stale": 0,
+            "halted": 0,
+            "in_flight": null,
+            "in_flight_error": null,
+            "last_run_at": "2026-10-16T09:59:29.033Z",
+            "refresh_state": "current",
+            "refresh_reason": null,
+            "refresh_reason_code": null,
+            "period_closed": false,
+            "period_frozen": false
+          },
+          "attendance_type": "يوميات",
+          "employed_days": 31,
+          "cells": [
+            {
+              "day": 1,
+              "date": "2026-05-01",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-01",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 2,
+              "date": "2026-05-02",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-02",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 3,
+              "date": "2026-05-03",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-03",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 4,
+              "date": "2026-05-04",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-04",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 5,
+              "date": "2026-05-05",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-05",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 6,
+              "date": "2026-05-06",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-06",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 7,
+              "date": "2026-05-07",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-07",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 8,
+              "date": "2026-05-08",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-08",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 9,
+              "date": "2026-05-09",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-09",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 10,
+              "date": "2026-05-10",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-10",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 11,
+              "date": "2026-05-11",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-11",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 12,
+              "date": "2026-05-12",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-12",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 13,
+              "date": "2026-05-13",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-13",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 14,
+              "date": "2026-05-14",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-14",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 15,
+              "date": "2026-05-15",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-15",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 16,
+              "date": "2026-05-16",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-16",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 17,
+              "date": "2026-05-17",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-17",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 18,
+              "date": "2026-05-18",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-18",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 19,
+              "date": "2026-05-19",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-19",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 20,
+              "date": "2026-05-20",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-20",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 21,
+              "date": "2026-05-21",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-21",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 22,
+              "date": "2026-05-22",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-22",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 23,
+              "date": "2026-05-23",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-23",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 24,
+              "date": "2026-05-24",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-24",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 25,
+              "date": "2026-05-25",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عطلة رسمية",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-25",
+                "status": "public_holiday",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 26,
+              "date": "2026-05-26",
+              "payable_seconds": {
+                "seconds": 41328
+              },
+              "hours": "11.5",
+              "day_kind": "خارج الروستر",
+              "source": "آلي",
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": true,
+              "out_of_roster_accepted": true,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-26",
+                "status": "public_holiday",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [
+                {
+                  "in_at": "2026-05-26T05:00:00.000Z",
+                  "out_at": "2026-05-26T16:28:48.000Z",
+                  "origin": "device",
+                  "crosses_midnight": false
+                }
+              ],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 27,
+              "date": "2026-05-27",
+              "payable_seconds": {
+                "seconds": 43200
+              },
+              "hours": "12",
+              "day_kind": "خارج الروستر",
+              "source": "آلي",
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": true,
+              "out_of_roster_accepted": true,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-27",
+                "status": "public_holiday",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [
+                {
+                  "in_at": "2026-05-27T05:00:00.000Z",
+                  "out_at": "2026-05-27T17:00:00.000Z",
+                  "origin": "device",
+                  "crosses_midnight": false
+                }
+              ],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 28,
+              "date": "2026-05-28",
+              "payable_seconds": {
+                "seconds": 43200
+              },
+              "hours": "12",
+              "day_kind": "خارج الروستر",
+              "source": "آلي",
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": true,
+              "out_of_roster_accepted": true,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-28",
+                "status": "public_holiday",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [
+                {
+                  "in_at": "2026-05-28T05:00:00.000Z",
+                  "out_at": "2026-05-28T17:00:00.000Z",
+                  "origin": "device",
+                  "crosses_midnight": false
+                }
+              ],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 29,
+              "date": "2026-05-29",
+              "payable_seconds": {
+                "seconds": 43200
+              },
+              "hours": "12",
+              "day_kind": "خارج الروستر",
+              "source": "آلي",
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": true,
+              "out_of_roster_accepted": true,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-29",
+                "status": "public_holiday",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [
+                {
+                  "in_at": "2026-05-29T05:00:00.000Z",
+                  "out_at": "2026-05-29T17:00:00.000Z",
+                  "origin": "device",
+                  "crosses_midnight": false
+                }
+              ],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 30,
+              "date": "2026-05-30",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عطلة رسمية",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-30",
+                "status": "public_holiday",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 31,
+              "date": "2026-05-31",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-31",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            }
+          ],
+          "totals": {
+            "device": {
+              "seconds": 170928
+            },
+            "payable": {
+              "seconds": 170928
+            },
+            "required": {
+              "seconds": 720000
+            },
+            "basic": {
+              "seconds": 115200
+            },
+            "ot_authorised": {
+              "seconds": 0
+            },
+            "ot_unauthorised": {
+              "seconds": 55728
+            },
+            "rest": {
+              "seconds": 0
+            },
+            "holiday": {
+              "seconds": 0
+            },
+            "recorded_days": 4,
+            "zero_days": 0,
+            "out_of_roster_days": 4,
+            "unaccepted_out_of_roster_days": 0,
+            "adjusted_days": 0
+          },
+          "attendance": {
+            "present_days": 0,
+            "absent_days": 25,
+            "pending_days": 0,
+            "not_assessed_days": 0,
+            "late_days": 0,
+            "late_seconds": 0,
+            "lateness_not_assessed_days": 0,
+            "absent_dates": [
+              "2026-05-01",
+              "2026-05-02",
+              "2026-05-03",
+              "2026-05-04",
+              "2026-05-05",
+              "2026-05-06",
+              "2026-05-07",
+              "2026-05-08",
+              "2026-05-09",
+              "2026-05-10",
+              "2026-05-11",
+              "2026-05-12",
+              "2026-05-13",
+              "2026-05-14",
+              "2026-05-15",
+              "2026-05-16",
+              "2026-05-17",
+              "2026-05-18",
+              "2026-05-19",
+              "2026-05-20",
+              "2026-05-21",
+              "2026-05-22",
+              "2026-05-23",
+              "2026-05-24",
+              "2026-05-31"
+            ],
+            "pending_dates": []
+          }
+        }
+      ]
+    },
+    {
+      "alias": "G13",
+      "totals": {
+        "device": {
+          "seconds": 43200
+        },
+        "payable": {
+          "seconds": 43200
+        },
+        "required": {
+          "seconds": 720000
+        },
+        "basic": {
+          "seconds": 28800
+        },
+        "ot_authorised": {
+          "seconds": 0
+        },
+        "ot_unauthorised": {
+          "seconds": 14400
+        },
+        "rest": {
+          "seconds": 0
+        },
+        "holiday": {
+          "seconds": 0
+        },
+        "recorded_days": 1,
+        "zero_days": 0,
+        "out_of_roster_days": 1,
+        "unaccepted_out_of_roster_days": 0,
+        "adjusted_days": 0
+      },
+      "rows": [
+        {
+          "classification_coverage": {
+            "status": "complete",
+            "records": 1,
+            "classified": 1,
+            "missing": 0,
+            "stale": 0,
+            "halted": 0,
+            "in_flight": null,
+            "in_flight_error": null,
+            "last_run_at": "2026-10-16T09:59:30.950Z",
+            "refresh_state": "current",
+            "refresh_reason": null,
+            "refresh_reason_code": null,
+            "period_closed": false,
+            "period_frozen": false
+          },
+          "attendance_type": "يوميات",
+          "employed_days": 31,
+          "cells": [
+            {
+              "day": 1,
+              "date": "2026-05-01",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-01",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 2,
+              "date": "2026-05-02",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-02",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 3,
+              "date": "2026-05-03",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-03",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 4,
+              "date": "2026-05-04",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-04",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 5,
+              "date": "2026-05-05",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-05",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 6,
+              "date": "2026-05-06",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-06",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 7,
+              "date": "2026-05-07",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-07",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 8,
+              "date": "2026-05-08",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-08",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 9,
+              "date": "2026-05-09",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-09",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 10,
+              "date": "2026-05-10",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-10",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 11,
+              "date": "2026-05-11",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-11",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 12,
+              "date": "2026-05-12",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-12",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 13,
+              "date": "2026-05-13",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-13",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 14,
+              "date": "2026-05-14",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-14",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 15,
+              "date": "2026-05-15",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-15",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 16,
+              "date": "2026-05-16",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-16",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 17,
+              "date": "2026-05-17",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-17",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 18,
+              "date": "2026-05-18",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-18",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 19,
+              "date": "2026-05-19",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-19",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 20,
+              "date": "2026-05-20",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-20",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 21,
+              "date": "2026-05-21",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-21",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 22,
+              "date": "2026-05-22",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-22",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 23,
+              "date": "2026-05-23",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-23",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 24,
+              "date": "2026-05-24",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-24",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 25,
+              "date": "2026-05-25",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عطلة رسمية",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-25",
+                "status": "public_holiday",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 26,
+              "date": "2026-05-26",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عطلة رسمية",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-26",
+                "status": "public_holiday",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 27,
+              "date": "2026-05-27",
+              "payable_seconds": {
+                "seconds": 43200
+              },
+              "hours": "12",
+              "day_kind": "خارج الروستر",
+              "source": "آلي",
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": true,
+              "out_of_roster_accepted": true,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-27",
+                "status": "public_holiday",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [
+                {
+                  "in_at": "2026-05-27T05:00:00.000Z",
+                  "out_at": "2026-05-27T17:00:00.000Z",
+                  "origin": "device",
+                  "crosses_midnight": false
+                }
+              ],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 28,
+              "date": "2026-05-28",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عطلة رسمية",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-28",
+                "status": "public_holiday",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 29,
+              "date": "2026-05-29",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عطلة رسمية",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-29",
+                "status": "public_holiday",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 30,
+              "date": "2026-05-30",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عطلة رسمية",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-30",
+                "status": "public_holiday",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 31,
+              "date": "2026-05-31",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-31",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            }
+          ],
+          "totals": {
+            "device": {
+              "seconds": 43200
+            },
+            "payable": {
+              "seconds": 43200
+            },
+            "required": {
+              "seconds": 720000
+            },
+            "basic": {
+              "seconds": 28800
+            },
+            "ot_authorised": {
+              "seconds": 0
+            },
+            "ot_unauthorised": {
+              "seconds": 14400
+            },
+            "rest": {
+              "seconds": 0
+            },
+            "holiday": {
+              "seconds": 0
+            },
+            "recorded_days": 1,
+            "zero_days": 0,
+            "out_of_roster_days": 1,
+            "unaccepted_out_of_roster_days": 0,
+            "adjusted_days": 0
+          },
+          "attendance": {
+            "present_days": 0,
+            "absent_days": 25,
+            "pending_days": 0,
+            "not_assessed_days": 0,
+            "late_days": 0,
+            "late_seconds": 0,
+            "lateness_not_assessed_days": 0,
+            "absent_dates": [
+              "2026-05-01",
+              "2026-05-02",
+              "2026-05-03",
+              "2026-05-04",
+              "2026-05-05",
+              "2026-05-06",
+              "2026-05-07",
+              "2026-05-08",
+              "2026-05-09",
+              "2026-05-10",
+              "2026-05-11",
+              "2026-05-12",
+              "2026-05-13",
+              "2026-05-14",
+              "2026-05-15",
+              "2026-05-16",
+              "2026-05-17",
+              "2026-05-18",
+              "2026-05-19",
+              "2026-05-20",
+              "2026-05-21",
+              "2026-05-22",
+              "2026-05-23",
+              "2026-05-24",
+              "2026-05-31"
+            ],
+            "pending_dates": []
+          }
+        }
+      ]
+    },
+    {
+      "alias": "G04",
+      "totals": {
+        "device": {
+          "seconds": 603000
+        },
+        "payable": {
+          "seconds": 603000
+        },
+        "required": {
+          "seconds": 518400
+        },
+        "basic": {
+          "seconds": 502200
+        },
+        "ot_authorised": {
+          "seconds": 0
+        },
+        "ot_unauthorised": {
+          "seconds": 0
+        },
+        "rest": {
+          "seconds": 0
+        },
+        "holiday": {
+          "seconds": 100800
+        },
+        "recorded_days": 14,
+        "zero_days": 0,
+        "out_of_roster_days": 3,
+        "unaccepted_out_of_roster_days": 0,
+        "adjusted_days": 0
+      },
+      "rows": [
+        {
+          "classification_coverage": {
+            "status": "complete",
+            "records": 14,
+            "classified": 14,
+            "missing": 0,
+            "stale": 0,
+            "halted": 0,
+            "in_flight": null,
+            "in_flight_error": null,
+            "last_run_at": "2026-10-16T09:59:07.249Z",
+            "refresh_state": "current",
+            "refresh_reason": null,
+            "refresh_reason_code": null,
+            "period_closed": false,
+            "period_frozen": false
+          },
+          "attendance_type": "شفتات",
+          "employed_days": 31,
+          "cells": [
+            {
+              "day": 1,
+              "date": "2026-05-01",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "جمعة",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-01",
+                "status": "rest",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 2,
+              "date": "2026-05-02",
+              "payable_seconds": {
+                "seconds": 42480
+              },
+              "hours": "11.8",
+              "day_kind": "عمل",
+              "source": "آلي",
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": true,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-02",
+                "status": "present",
+                "pending_reasons": [],
+                "lateness": {
+                  "expected_start": "20:00",
+                  "first_in_at": "2026-05-02T17:00:00.000Z",
+                  "late_seconds": 0,
+                  "counted_seconds": 0,
+                  "within_grace": false,
+                  "grace_minutes": 15,
+                  "count_mode": "from_shift_start"
+                },
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [
+                {
+                  "in_at": "2026-05-02T17:00:00.000Z",
+                  "out_at": "2026-05-03T04:48:00.000Z",
+                  "origin": "device",
+                  "crosses_midnight": true
+                }
+              ],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 3,
+              "date": "2026-05-03",
+              "payable_seconds": {
+                "seconds": 42120
+              },
+              "hours": "11.7",
+              "day_kind": "عمل",
+              "source": "آلي",
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": true,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-03",
+                "status": "present",
+                "pending_reasons": [],
+                "lateness": {
+                  "expected_start": "20:00",
+                  "first_in_at": "2026-05-03T17:00:00.000Z",
+                  "late_seconds": 0,
+                  "counted_seconds": 0,
+                  "within_grace": false,
+                  "grace_minutes": 15,
+                  "count_mode": "from_shift_start"
+                },
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [
+                {
+                  "in_at": "2026-05-03T17:00:00.000Z",
+                  "out_at": "2026-05-04T04:42:00.000Z",
+                  "origin": "device",
+                  "crosses_midnight": true
+                }
+              ],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 4,
+              "date": "2026-05-04",
+              "payable_seconds": {
+                "seconds": 43200
+              },
+              "hours": "12",
+              "day_kind": "عمل",
+              "source": "آلي",
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": true,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-04",
+                "status": "present",
+                "pending_reasons": [],
+                "lateness": {
+                  "expected_start": "20:00",
+                  "first_in_at": "2026-05-04T17:00:00.000Z",
+                  "late_seconds": 0,
+                  "counted_seconds": 0,
+                  "within_grace": false,
+                  "grace_minutes": 15,
+                  "count_mode": "from_shift_start"
+                },
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [
+                {
+                  "in_at": "2026-05-04T17:00:00.000Z",
+                  "out_at": "2026-05-05T05:00:00.000Z",
+                  "origin": "device",
+                  "crosses_midnight": true
+                }
+              ],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 5,
+              "date": "2026-05-05",
+              "payable_seconds": {
+                "seconds": 43200
+              },
+              "hours": "12",
+              "day_kind": "عمل",
+              "source": "آلي",
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": true,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-05",
+                "status": "present",
+                "pending_reasons": [],
+                "lateness": {
+                  "expected_start": "20:00",
+                  "first_in_at": "2026-05-05T17:00:00.000Z",
+                  "late_seconds": 0,
+                  "counted_seconds": 0,
+                  "within_grace": false,
+                  "grace_minutes": 15,
+                  "count_mode": "from_shift_start"
+                },
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [
+                {
+                  "in_at": "2026-05-05T17:00:00.000Z",
+                  "out_at": "2026-05-06T05:00:00.000Z",
+                  "origin": "device",
+                  "crosses_midnight": true
+                }
+              ],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 6,
+              "date": "2026-05-06",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "راحة",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-06",
+                "status": "rest",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 7,
+              "date": "2026-05-07",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "راحة",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-07",
+                "status": "rest",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 8,
+              "date": "2026-05-08",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "جمعة",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-08",
+                "status": "rest",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 9,
+              "date": "2026-05-09",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "راحة",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-09",
+                "status": "rest",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 10,
+              "date": "2026-05-10",
+              "payable_seconds": {
+                "seconds": 43200
+              },
+              "hours": "12",
+              "day_kind": "عمل",
+              "source": "آلي",
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": true,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-10",
+                "status": "present",
+                "pending_reasons": [],
+                "lateness": {
+                  "expected_start": "20:00",
+                  "first_in_at": "2026-05-10T17:00:00.000Z",
+                  "late_seconds": 0,
+                  "counted_seconds": 0,
+                  "within_grace": false,
+                  "grace_minutes": 15,
+                  "count_mode": "from_shift_start"
+                },
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [
+                {
+                  "in_at": "2026-05-10T17:00:00.000Z",
+                  "out_at": "2026-05-11T05:00:00.000Z",
+                  "origin": "device",
+                  "crosses_midnight": true
+                }
+              ],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 11,
+              "date": "2026-05-11",
+              "payable_seconds": {
+                "seconds": 43200
+              },
+              "hours": "12",
+              "day_kind": "عمل",
+              "source": "آلي",
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": true,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-11",
+                "status": "present",
+                "pending_reasons": [],
+                "lateness": {
+                  "expected_start": "20:00",
+                  "first_in_at": "2026-05-11T17:00:00.000Z",
+                  "late_seconds": 0,
+                  "counted_seconds": 0,
+                  "within_grace": false,
+                  "grace_minutes": 15,
+                  "count_mode": "from_shift_start"
+                },
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [
+                {
+                  "in_at": "2026-05-11T17:00:00.000Z",
+                  "out_at": "2026-05-12T05:00:00.000Z",
+                  "origin": "device",
+                  "crosses_midnight": true
+                }
+              ],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 12,
+              "date": "2026-05-12",
+              "payable_seconds": {
+                "seconds": 43200
+              },
+              "hours": "12",
+              "day_kind": "عمل",
+              "source": "آلي",
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": true,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-12",
+                "status": "present",
+                "pending_reasons": [],
+                "lateness": {
+                  "expected_start": "20:00",
+                  "first_in_at": "2026-05-12T17:00:00.000Z",
+                  "late_seconds": 0,
+                  "counted_seconds": 0,
+                  "within_grace": false,
+                  "grace_minutes": 15,
+                  "count_mode": "from_shift_start"
+                },
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [
+                {
+                  "in_at": "2026-05-12T17:00:00.000Z",
+                  "out_at": "2026-05-13T05:00:00.000Z",
+                  "origin": "device",
+                  "crosses_midnight": true
+                }
+              ],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 13,
+              "date": "2026-05-13",
+              "payable_seconds": {
+                "seconds": 43200
+              },
+              "hours": "12",
+              "day_kind": "عمل",
+              "source": "آلي",
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": true,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-13",
+                "status": "present",
+                "pending_reasons": [],
+                "lateness": {
+                  "expected_start": "20:00",
+                  "first_in_at": "2026-05-13T17:00:00.000Z",
+                  "late_seconds": 0,
+                  "counted_seconds": 0,
+                  "within_grace": false,
+                  "grace_minutes": 15,
+                  "count_mode": "from_shift_start"
+                },
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [
+                {
+                  "in_at": "2026-05-13T17:00:00.000Z",
+                  "out_at": "2026-05-14T05:00:00.000Z",
+                  "origin": "device",
+                  "crosses_midnight": true
+                }
+              ],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 14,
+              "date": "2026-05-14",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "راحة",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-14",
+                "status": "rest",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 15,
+              "date": "2026-05-15",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "جمعة",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-15",
+                "status": "rest",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 16,
+              "date": "2026-05-16",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "راحة",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-16",
+                "status": "rest",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 17,
+              "date": "2026-05-17",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "راحة",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-17",
+                "status": "rest",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 18,
+              "date": "2026-05-18",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عمل",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-18",
+                "status": "absent",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 19,
+              "date": "2026-05-19",
+              "payable_seconds": {
+                "seconds": 43200
+              },
+              "hours": "12",
+              "day_kind": "عمل",
+              "source": "آلي",
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": true,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-19",
+                "status": "present",
+                "pending_reasons": [],
+                "lateness": {
+                  "expected_start": "20:00",
+                  "first_in_at": "2026-05-19T17:00:00.000Z",
+                  "late_seconds": 0,
+                  "counted_seconds": 0,
+                  "within_grace": false,
+                  "grace_minutes": 15,
+                  "count_mode": "from_shift_start"
+                },
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [
+                {
+                  "in_at": "2026-05-19T17:00:00.000Z",
+                  "out_at": "2026-05-20T05:00:00.000Z",
+                  "origin": "device",
+                  "crosses_midnight": true
+                }
+              ],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 20,
+              "date": "2026-05-20",
+              "payable_seconds": {
+                "seconds": 43200
+              },
+              "hours": "12",
+              "day_kind": "عمل",
+              "source": "آلي",
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": true,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-20",
+                "status": "present",
+                "pending_reasons": [],
+                "lateness": {
+                  "expected_start": "20:00",
+                  "first_in_at": "2026-05-20T17:00:00.000Z",
+                  "late_seconds": 0,
+                  "counted_seconds": 0,
+                  "within_grace": false,
+                  "grace_minutes": 15,
+                  "count_mode": "from_shift_start"
+                },
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [
+                {
+                  "in_at": "2026-05-20T17:00:00.000Z",
+                  "out_at": "2026-05-21T05:00:00.000Z",
+                  "origin": "device",
+                  "crosses_midnight": true
+                }
+              ],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 21,
+              "date": "2026-05-21",
+              "payable_seconds": {
+                "seconds": 43200
+              },
+              "hours": "12",
+              "day_kind": "عمل",
+              "source": "آلي",
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": true,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-21",
+                "status": "present",
+                "pending_reasons": [],
+                "lateness": {
+                  "expected_start": "20:00",
+                  "first_in_at": "2026-05-21T17:00:00.000Z",
+                  "late_seconds": 0,
+                  "counted_seconds": 0,
+                  "within_grace": false,
+                  "grace_minutes": 15,
+                  "count_mode": "from_shift_start"
+                },
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [
+                {
+                  "in_at": "2026-05-21T17:00:00.000Z",
+                  "out_at": "2026-05-22T05:00:00.000Z",
+                  "origin": "device",
+                  "crosses_midnight": true
+                }
+              ],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 22,
+              "date": "2026-05-22",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "جمعة",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-22",
+                "status": "rest",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 23,
+              "date": "2026-05-23",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "راحة",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-23",
+                "status": "rest",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 24,
+              "date": "2026-05-24",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "راحة",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-24",
+                "status": "rest",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 25,
+              "date": "2026-05-25",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "راحة",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-25",
+                "status": "rest",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 26,
+              "date": "2026-05-26",
+              "payable_seconds": {
+                "seconds": 43200
+              },
+              "hours": "12",
+              "day_kind": "خارج الروستر",
+              "source": "آلي",
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": true,
+              "out_of_roster": true,
+              "out_of_roster_accepted": true,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-26",
+                "status": "public_holiday",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [
+                {
+                  "in_at": "2026-05-26T17:00:00.000Z",
+                  "out_at": "2026-05-27T05:00:00.000Z",
+                  "origin": "device",
+                  "crosses_midnight": true
+                }
+              ],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 27,
+              "date": "2026-05-27",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "عطلة رسمية",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-27",
+                "status": "public_holiday",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 28,
+              "date": "2026-05-28",
+              "payable_seconds": {
+                "seconds": 43200
+              },
+              "hours": "12",
+              "day_kind": "خارج الروستر",
+              "source": "آلي",
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": true,
+              "out_of_roster": true,
+              "out_of_roster_accepted": true,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-28",
+                "status": "public_holiday",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [
+                {
+                  "in_at": "2026-05-28T17:00:00.000Z",
+                  "out_at": "2026-05-29T05:00:00.000Z",
+                  "origin": "device",
+                  "crosses_midnight": true
+                }
+              ],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 29,
+              "date": "2026-05-29",
+              "payable_seconds": {
+                "seconds": 43200
+              },
+              "hours": "12",
+              "day_kind": "خارج الروستر",
+              "source": "آلي",
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": true,
+              "out_of_roster": true,
+              "out_of_roster_accepted": true,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-29",
+                "status": "public_holiday",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [
+                {
+                  "in_at": "2026-05-29T17:00:00.000Z",
+                  "out_at": "2026-05-30T05:00:00.000Z",
+                  "origin": "device",
+                  "crosses_midnight": true
+                }
+              ],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 30,
+              "date": "2026-05-30",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "راحة",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-30",
+                "status": "rest",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            },
+            {
+              "day": 31,
+              "date": "2026-05-31",
+              "payable_seconds": null,
+              "hours": null,
+              "day_kind": "راحة",
+              "source": null,
+              "corrected": false,
+              "adjusted": false,
+              "crosses_midnight": false,
+              "out_of_roster": false,
+              "out_of_roster_accepted": false,
+              "locked": false,
+              "attendance": {
+                "date": "2026-05-31",
+                "status": "rest",
+                "pending_reasons": [],
+                "lateness": null,
+                "lateness_not_assessed": null,
+                "leave_paid": null
+              },
+              "segments": [],
+              "superseded_segments": [],
+              "has_open_evidence": false
+            }
+          ],
+          "totals": {
+            "device": {
+              "seconds": 603000
+            },
+            "payable": {
+              "seconds": 603000
+            },
+            "required": {
+              "seconds": 518400
+            },
+            "basic": {
+              "seconds": 502200
+            },
+            "ot_authorised": {
+              "seconds": 0
+            },
+            "ot_unauthorised": {
+              "seconds": 0
+            },
+            "rest": {
+              "seconds": 0
+            },
+            "holiday": {
+              "seconds": 100800
+            },
+            "recorded_days": 14,
+            "zero_days": 0,
+            "out_of_roster_days": 3,
+            "unaccepted_out_of_roster_days": 0,
+            "adjusted_days": 0
+          },
+          "attendance": {
+            "present_days": 11,
+            "absent_days": 1,
+            "pending_days": 0,
+            "not_assessed_days": 0,
+            "late_days": 0,
+            "late_seconds": 0,
+            "lateness_not_assessed_days": 0,
+            "absent_dates": [
+              "2026-05-18"
+            ],
+            "pending_dates": []
+          }
+        }
+      ]
+    }
+  ],
+  "p2": null,
+  "readback": {
+    "database": "tajwal_qa_gfva_d1_g64_gas05",
+    "classes": [
+      {
+        "alias": "G02",
+        "date": "2026-05-26",
+        "rosterDayKind": "work",
+        "actualSeconds": 43200,
+        "basicSeconds": 28800,
+        "overtimeSeconds": 14400,
+        "restDaySeconds": 0,
+        "holidaySeconds": 0
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-27",
+        "rosterDayKind": "work",
+        "actualSeconds": 43200,
+        "basicSeconds": 28800,
+        "overtimeSeconds": 14400,
+        "restDaySeconds": 0,
+        "holidaySeconds": 0
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-28",
+        "rosterDayKind": "work",
+        "actualSeconds": 43200,
+        "basicSeconds": 28800,
+        "overtimeSeconds": 14400,
+        "restDaySeconds": 0,
+        "holidaySeconds": 0
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-29",
+        "rosterDayKind": "work",
+        "actualSeconds": 43200,
+        "basicSeconds": 28800,
+        "overtimeSeconds": 14400,
+        "restDaySeconds": 0,
+        "holidaySeconds": 0
+      },
+      {
+        "alias": "G02",
+        "date": "2026-05-30",
+        "rosterDayKind": "work",
+        "actualSeconds": 43200,
+        "basicSeconds": 28800,
+        "overtimeSeconds": 14400,
+        "restDaySeconds": 0,
+        "holidaySeconds": 0
+      },
+      {
+        "alias": "G04",
+        "date": "2026-05-26",
+        "rosterDayKind": "public_holiday",
+        "actualSeconds": 43200,
+        "basicSeconds": 0,
+        "overtimeSeconds": 0,
+        "restDaySeconds": 0,
+        "holidaySeconds": 43200
+      },
+      {
+        "alias": "G04",
+        "date": "2026-05-28",
+        "rosterDayKind": "public_holiday",
+        "actualSeconds": 43200,
+        "basicSeconds": 0,
+        "overtimeSeconds": 0,
+        "restDaySeconds": 0,
+        "holidaySeconds": 43200
+      },
+      {
+        "alias": "G04",
+        "date": "2026-05-29",
+        "rosterDayKind": "public_holiday",
+        "actualSeconds": 43200,
+        "basicSeconds": 28800,
+        "overtimeSeconds": 0,
+        "restDaySeconds": 0,
+        "holidaySeconds": 14400
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-26",
+        "rosterDayKind": "work",
+        "actualSeconds": 41328,
+        "basicSeconds": 28800,
+        "overtimeSeconds": 12528,
+        "restDaySeconds": 0,
+        "holidaySeconds": 0
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-27",
+        "rosterDayKind": "work",
+        "actualSeconds": 43200,
+        "basicSeconds": 28800,
+        "overtimeSeconds": 14400,
+        "restDaySeconds": 0,
+        "holidaySeconds": 0
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-28",
+        "rosterDayKind": "work",
+        "actualSeconds": 43200,
+        "basicSeconds": 28800,
+        "overtimeSeconds": 14400,
+        "restDaySeconds": 0,
+        "holidaySeconds": 0
+      },
+      {
+        "alias": "G06",
+        "date": "2026-05-29",
+        "rosterDayKind": "work",
+        "actualSeconds": 43200,
+        "basicSeconds": 28800,
+        "overtimeSeconds": 14400,
+        "restDaySeconds": 0,
+        "holidaySeconds": 0
+      },
+      {
+        "alias": "G13",
+        "date": "2026-05-27",
+        "rosterDayKind": "work",
+        "actualSeconds": 43200,
+        "basicSeconds": 28800,
+        "overtimeSeconds": 14400,
+        "restDaySeconds": 0,
+        "holidaySeconds": 0
+      }
+    ],
+    "sheets": 13,
+    "completedApprovalInstances": 0
+  },
+  "expectedDeltaRemovedJod": "29.61",
+  "expectedByAlias": {
+    "G02": "15.00",
+    "G06": "11.61",
+    "G13": "3.00"
+  },
+  "checks": {
+    "noDailyWageHolidaySeconds": true,
+    "shiftCrewKeepsHolidaySeconds": true,
+    "beforeApprovalChain": false
+  },
+  "verdict": "CLASSIFICATION VERIFIED; payroll/approval pending",
+  "classificationVerdict": null,
+  "payrollVerdict": null,
+  "sqlEvidence": "sql/1792144795384-delta1-g64-imported-t4-classification-readback.txt"
+}

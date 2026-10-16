@@ -1,0 +1,1 @@
+{"database": "tajwal_qa_gfva_d1_g60_phosphate_imported_amended", "alias": "E04", "monthlyRate": "990.2000", "uniqueCandidate": true}

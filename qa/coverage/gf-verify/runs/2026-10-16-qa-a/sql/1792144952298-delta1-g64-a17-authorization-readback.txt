@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gfva_d1_g64_gas05", "count" : 13, "authorised" : 13, "withDocument" : 13, "totalHours" : "50.12", "requester" : "QA-GAS05-SUPERVISOR", "authoriser" : "U-140"}

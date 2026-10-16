@@ -37,4 +37,16 @@ All writes and UI journeys targeted lane-prefixed QA clones. Source coverage sna
 - No sick-leave behavior was tested while another lane changes it.
 - No live database, `tajwal_dev`, shared QA environment or other lane’s process was used.
 - API and app processes started by this lane were stopped. Databases are intentionally retained for the orchestrator.
-- No push or merge was performed.
+- The integration merge was committed on this branch as `951c632a`; no push was performed.
+
+## Delta 1 environments
+
+The integrated build was migrated through schema head 1292. These additional lane-owned clones remain available for orchestrator cleanup; their source snapshots were read-only:
+
+- G-84 Maint annual: `tajwal_qa_gfva_d1_g84_maint05`, `tajwal_qa_gfva_d1_g84_retry1`, `tajwal_qa_gfva_d1_g84_retry2`, `tajwal_qa_gfva_d1_g84_retry3`.
+- G-60 Phosphate/Golden: `tajwal_qa_gfva_d1_g60_phosphate_jul`, `tajwal_qa_gfva_d1_g60_phosphate_control`, `tajwal_qa_gfva_d1_g60_phosphate_imported_control`, `tajwal_qa_gfva_d1_g60_phosphate_imported_amended`, `tajwal_qa_gfva_d1_g60_golden_control`, `tajwal_qa_gfva_d1_g60_golden_amended`, `tajwal_qa_gfva_d1_g60_golden_sheets_control`, `tajwal_qa_gfva_d1_g60_golden_sheets_amended`.
+- G-54 rule and fixture checks: `tajwal_qa_gfva_d1_g54_gas05`, `tajwal_qa_gfva_d1_g54_gas05_approved`, `tajwal_qa_gfva_d1_g54_jpmc_imported`.
+- G-64 GAS May: `tajwal_qa_gfva_d1_g64_gas05`.
+- G-82 closed-month refusal: `tajwal_qa_gfva_d1_g82_phosphate_closed`.
+
+The final G-64 API and app processes were stopped with the lane helper; ports 3741/4941 are clear. No lane-owned database was dropped.

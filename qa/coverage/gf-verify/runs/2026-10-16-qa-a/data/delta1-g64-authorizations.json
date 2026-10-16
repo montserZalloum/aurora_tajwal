@@ -1,0 +1,22 @@
+{
+  "gap": "G-64",
+  "database": "tajwal_qa_gfva_d1_g64_gas05",
+  "actor": {
+    "requester": "QA-GAS05-SUPERVISOR",
+    "authoriser": "U-140"
+  },
+  "authorizationRows": 13,
+  "totalHours": "50.12",
+  "readback": {
+    "database": "tajwal_qa_gfva_d1_g64_gas05",
+    "count": 13,
+    "authorised": 13,
+    "withDocument": 13,
+    "totalHours": "50.12",
+    "requester": "QA-GAS05-SUPERVISOR",
+    "authoriser": "U-140"
+  },
+  "verdict": "PASS",
+  "classification": null,
+  "sqlEvidence": "sql/1792144952298-delta1-g64-a17-authorization-readback.txt"
+}

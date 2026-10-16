@@ -410,8 +410,11 @@ Metrics: [`stage3-lane-metrics.json`](coverage/2026-04_05/shutdown/runs/2026-10-
 | Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (shots / traces / data) | Cases | Cmds/case | Harness / product |
 |---|---|---|---:|---:|---:|---|---:|---:|---|---:|---:|---|
 | gf-qa-a | Isolated browser retests; shared actions + read-only SQL | unavailable | unavailable | 1,063 | 139 | 38 (+0) | 7 | 28 | 46 / 19 / 35 | 8 | 133 | 4 environment blocks (fixture/readiness), 1 product failure (G-84 annual follow-up); G-58 independently verified within the G-60/G-58 journey |
+| gf-qa-a Delta 1 | Integrated-build retests; shared actions + read-only SQL | unavailable | unavailable | 384 | 51 | 13 (+0 SQL; 10 edited after creation) | 2 evidence-only refusal selectors | 19 names; 0 action files touched | 35 / 8 / 11 | 5 | 77 | G-64/G-82/G-84 verified; G-54 blocked by fixture; G-60 control shortfall is product, paired amendment journey blocked by readiness |
 
 Metrics: [`lane-metrics.json`](coverage/gf-verify/runs/2026-10-16-qa-a/data/lane-metrics.json); detailed findings: [`REPORT.md`](coverage/gf-verify/runs/2026-10-16-qa-a/REPORT.md). The relay has no `result.json`, so model and wall time are unavailable. The 139 non-zero exits include harness retries and diagnostics; they are not failed business cases. The seven static selector lines are evidence/readback only. The lane recorded 59 script reruns and 28 distinct shared action names.
+
+Delta 1 metrics: [`delta1-lane-metrics.json`](coverage/gf-verify/runs/2026-10-16-qa-a/data/delta1-lane-metrics.json). The relay has no `result.json`, so model and wall time remain unavailable. Its 51 non-zero command events include probes, expected refusals and corrected harness attempts; the report keeps those separate from business verdicts. All Delta 1 business mutations used the shared action library.
 
 ### GF-VERIFY-B — configuration, attendance and workflow retests (16 Oct 2026)
 

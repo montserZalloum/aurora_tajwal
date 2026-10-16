@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gfva_d1_g64_gas05", "acceptedTargets" : 39, "payableMatches" : 39, "recordCount" : 39, "targetDates" : 13}

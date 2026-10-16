@@ -1,0 +1,1 @@
+{"periodStatus" : "closed", "allowances" : [{"scope" : "personal", "amount" : "50.0000", "validFrom" : "2026-07-01", "validTo" : null, "voided" : false, "reasonSaved" : false}]}

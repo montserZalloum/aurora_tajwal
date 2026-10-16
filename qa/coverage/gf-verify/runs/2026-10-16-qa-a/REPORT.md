@@ -2,7 +2,39 @@
 
 Date: 16 Oct 2026 · Branch: `qa/gf-verify-a` · Worktree: `wt-gf-qa-a`
 
-## Outcome
+## Delta 1 — integrated-build retests
+
+Merged `issues/gf-integration` at merge commit `951c632a`; the frozen install, contracts build, workspace TypeScript build and E2E typecheck passed. Rebuilt the API distribution after the first annual-leave retry exposed a stale `api/dist`. Every Delta 1 QA clone used for a business run was migrated to schema head 1292. No product logic was edited in this lane.
+
+| Gap | Delta 1 result | Evidence and notes |
+|---|---|---|
+| G-79 / PD-748 | **VERIFIED** · accepted in orchestrator review | Carry forward the Golden May D05/D08/D09 bracket checks and approval evidence from the original run. |
+| G-80 / PD-749 | **VERIFIED** · accepted in orchestrator review | Carry forward the Golden May D11–D13 rest-rate checks and approval evidence from the original run. |
+| G-58 | **VERIFIED** · accepted in orchestrator review | The original Cementra Other July split allowance result remains accepted. |
+| G-60 / PD-747 | **FAILED · product** on the exact monthly-base amount; the amended-vs-control journey remains **BLOCKED · environment** | Golden May’s 500 JOD unamended control produced 499.9999 stored basic-plus-leave-pay (exact sum 499.99999999999999999999), short of the 500.0000 target. A DERIVED same-rate 990.2000 JOD E-3 amendment succeeded on the Phosphate July imported clone, but P-2 was blocked by six unassessed workdays; Golden May E-3 was refused because the selected sheets were client-final. The observed 0.0001 shortfall is real, but this run does not attribute it to the dated-segment carry. See [control read-back](data/delta1-g60-golden-control.json), [SQL](sql/1792144223092-delta1-g60-golden-control-payslip-readback.txt), [masked control contract screen](screenshots/delta1-g60-phosphate-control-contracts.png), [masked amended contract screen](screenshots/delta1-g60-phosphate-amended-contracts.png), and sanitized [Phosphate E-3/P-2 trace](traces/delta1-g60-phosphate-e3-amendment.zip). |
+| G-54 / PD-745 | **BLOCKED · environment** | A-10 saved `flat_per_hour=1.0000` on the JPMC K rest rule and P-2 recomputed both July departments. The GAS May and JPMC July daily-wage K fixtures have no roster rest day with work, so no `rest_day_work` line exists to price. No synthetic rest day was invented. Existing evidence: [A-10 and P-2 read-back](data/g54-jpmc-flat-rest-retest.json), [rule SQL](sql/1792141708349-g54-flat-rest-profile-rule-readback.txt), [line SQL](sql/1792141708304-g54-flat-rest-daily-lines.txt). |
+| G-64 / PD-750 | **VERIFIED** | Retested the pre-approval GAS May imported snapshot. T-2 accepted 39/39 out-of-roster records; 13/13 OT authorizations and all three 29 May midnight choices resolved; all 31 daily sheets completed the four-stage route. P-2 audit sequence 3 completed. For K aliases, 25–30 May had zero holiday seconds; the shift control retained PH seconds and its 84.5833 JOD holiday-work line. Gross fell by exactly 15.00 (G02), 11.61 (G06) and 3.00 (G13), matching the requested 29.61 JOD removal and the written-rule oracle. No other difference appeared in these four controls. Audit runs have zero `payroll_run_approval_basis` rows; the completed sheet and approval route was read back separately. See [final payroll read-back](data/delta1-g64-final-payroll.json), [approval route](data/delta1-g64-approval-route.json), [classification SQL](sql/1792144795384-delta1-g64-imported-t4-classification-readback.txt), [payroll SQL](sql/1792145450344-delta1-g64-final-payroll-readback.txt), [P-2 screenshot](screenshots/delta1-g64-final-p2-recompute.png), and [shift-control P-4 screenshot](screenshots/delta1-g64-final-p4-g04.png). |
+| G-82 / PD-753 | **VERIFIED** | The previously accepted Maint May void subcase remains valid. On the migrated closed Phosphate July clone, E-3 refused voiding an active allowance from 1 July with HTTP 409 and Arabic closed-month text; before/after reads show the allowance unchanged. See [refusal result](data/delta1-g82-closed-refusal.json), [Arabic screenshot](screenshots/delta1-g82-closed-refusal-arabic.png), and [state SQL](sql/1792144360326-delta1-g82-closed-allowance-state.txt). |
+| G-84 annual / PD-757 | **VERIFIED** | On a fresh Maint source clone, N21’s first oversized request was capped to the displayed 5.83 days. The next 3-day request returned HTTP 409 `LeaveBalanceExhausted` with «رصيد هذا النوع مستنفد», stayed `requested`, and left the balance list unchanged; no 500 occurred. N22’s two-request remainder control passed. Sick leave was not tested. See [annual result](data/delta1-g84-annual.json), [N21 SQL](sql/1792143624230-delta1-g84-n21-final-annual-only-readback.txt), [N21 refusal screenshot](screenshots/delta1-g84-n21-after-refusal.png), and [N22 control screenshot](screenshots/delta1-g84-n22-control.png). |
+| G-86 / PD-756 | **VERIFIED** · accepted in orchestrator review | Carry forward the Shutdown free-date predecessor/successor pricing and unsigned-successor-day blocker from the original run. |
+
+### Approval routing
+
+The final G-64 recompute followed the same approval route: 31/31 sheets, 31/31 completed instances, and 31/31 completions at each of the site-supervisor, department-head, HR and external-client stages. G-60’s Golden control also had 31 completed sheets and its audit run completed; the Phosphate pair could not reach P-2 because of six unassessed workdays. G-54 retained 62/62 completed sheet instances and all four 62/62 route stages. G-84 leave requests were approved or refused by the owning HR role as expected; N21’s second request remained requested. The G-82 closed-month refusal made no data change. Earlier accepted routing evidence for G-79/G-80/G-58/G-86 remains in the original case table below.
+
+### Proposed register text
+
+These are proposals only. `qa/coverage/GAPS.md` and `docs/phases/DECISIONS.md` were not edited.
+
+- **G-60 follow-up:** `Golden May's unamended 500 JOD monthly control stored basic plus leave pay as 499.9999 JOD (exact sum 499.99999999999999999999), short of 500.0000 JOD. The requested same-rate amended/control pair remains unverified: Golden May E-3 was refused on client-final sheets; the Phosphate July E-3 amendment succeeded, but P-2 was blocked by six unassessed workdays. Retest the pair on payroll-ready open sheets before attributing the observed residual to segment carry.`
+- **G-54 status note:** `A-10 saved the flat 1.0000 JOD/hour rest rule and P-2 recomputed, but the available JPMC July and GAS May K fixtures contain no daily-wage roster rest day with work; exact line pricing remains unverified pending a valid rest-day fixture.`
+- **G-64 status note:** `Verified on the migrated GAS May imported snapshot after T-2 acceptance and the full four-stage approval route: daily-wage K has no PH seconds on 25–30 May, shift control retains PH, and the three daily-wage totals fall by 15.00, 11.61 and 3.00 JOD (29.61 total).`
+
+### Delta 1 metrics and actions
+
+The requested `delta1-` lane metrics used five business journeys (G-60, G-54, G-64, G-82, G-84): 384 shell commands, 51 non-zero commands, 27 script reruns, 13 run scripts, 19 shared actions, 35 screenshots, 8 sanitized traces and 11 data files; 77 commands per case. Two selector call sites in run scripts were evidence-only G-82 refusal checks. No shared action file changed in Delta 1. Full output: [delta1 lane metrics](data/delta1-lane-metrics.json). The non-zero shell count includes probes, expected blockers and corrected harness attempts; it is not a business-failure count. The stale-build retry was corrected by rebuilding API dist. Business verdicts and their classes are in the table above.
+
+## Original outcome before Delta 1
 
 Eight consolidated business journeys cover the assigned retests. Three are **VERIFIED**, four are **BLOCKED** by fixture/readiness limits, and one is a **FAILED product behavior**. The combined allowance/pay-model journey has a verified G-58 subcheck and a blocked G-60 subcheck.
 
@@ -27,7 +59,9 @@ Eight consolidated business journeys cover the assigned retests. Three are **VER
 - **G-86:** 35 sheets total; 23 completed instances and 12 open sheets without approval instances. All four stages covered the 23 routed sheets. The payment refusal correctly named unsigned successor-day work.
 - **G-60:** no P-2 run followed the E-3 overlap refusal. The separate G-58 recompute and approval route passed.
 
-## Proposed G-84 register text
+## Original proposed G-84 register text — superseded by Delta 1
+
+The following proposal was written before the integrated fix retest and is now withdrawn because N21 and N22 passed on the integrated build:
 
 `G-84 annual follow-up: after an annual request is capped to projected entitlement, a later decision can return HTTP 500 and leave the request pending when the remaining projected entitlement is a fractional-day residual (observed ~0.0033 day); handle the remainder without violating leave_request_days_check.`
 
@@ -35,17 +69,17 @@ This is a proposed retest finding only. `qa/coverage/GAPS.md` and `docs/phases/D
 
 ## Evidence and run artifacts
 
-The consolidated one-row-per-case ledger is [journey-log.md](journey-log.md); workspace and isolated database details are [scope-and-environment.md](scope-and-environment.md). Per-case SQL, screenshots, traces and machine-readable read-backs are linked there. All 19 retained Playwright traces were sanitized with the fixture job-number set; standalone screenshots remain separate.
+The [journey log](journey-log.md) contains the one-row-per-case Delta 1 verdict ledger, the original case ledger and the detailed action chronology; workspace and isolated database details are in [scope-and-environment.md](scope-and-environment.md). Per-case SQL, screenshots, traces and machine-readable read-backs are linked there. All 27 retained Playwright traces were sanitized with the fixture job-number set; standalone screenshots remain separate.
 
 The first JPMC all-in-one read-back failed in the guarded psql helper. Independent read-only run, line, approval and rule queries completed and established the environment block; this was a harness issue, not a payroll result. The CEMO split query’s initial grouping by nullable device work code was also corrected to aggregate by the contract chain before recording G-58 as verified.
 
-## Shared actions and app hook
+## Original run shared actions and app hook
 
 - Added `e3.readAllowances` and its catalogue row so E-3 allowance rows can be read through the shared UI action.
 - Extended `p5.readSummary` to return structured balance rows and optionally filter by leave type; extended P-5 pending-request selection to filter by leave type and status.
 - Added the missing P-05 balance-row `data-testid` and guarded E-3 allowance / annual-only P-5 smoke cases. Both new read smokes passed on this worktree.
 
-No payroll or leave product logic was changed. No sick-leave behavior was tested. No push or merge was performed. The lane-owned API and app processes have been stopped; isolated databases are left for the orchestrator to drop.
+No payroll or leave product logic was changed by this lane. No sick-leave behavior was tested. The integration merge is described in Delta 1; this lane did not push. Lane-owned API/app processes are stopped and isolated databases are retained for orchestrator cleanup.
 
 ## Lane metrics
 
@@ -55,3 +89,7 @@ Metrics are generated from the real lane relay and this run folder by `tools/e2e
 ## Graph change review
 
 The pre-commit GitNexus `detect_changes --scope all` result found 18 changed symbols and 13 affected execution flows, with `risk_level: high`. The graph groups the P-5 page into its whole `Screen` function; the app diff only adds a row test ID to the existing balance table, and the symbol context had no incoming callers. The dynamic route registration is visible in `app/src/nav/screens.ts`. The E-3/P-5 action changes are covered by the two passing guarded read smokes and the E2E typecheck. The high graph risk is recorded; no payroll or leave calculation logic changed.
+
+### Delta 1 graph review
+
+Delta 1 changed no product source. The staged GitNexus `detect-changes --scope all` check saw 106 changed files but no indexed-symbol overlap; this is not a clean-tree signal because the run-folder evidence/scripts and QA documentation are outside indexed product symbols. Manual review of the changed paths confirms that they are QA documentation, evidence and run scripts. The recorded upstream impact checks for `runPayroll` (LOW; 3 impacted references/processes) and `readPayslip` (MEDIUM; 7 impacted references, including P-7 flows) were context checks; neither function was edited. No Delta 1 payroll or leave product code changed.
