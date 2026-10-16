@@ -21,7 +21,8 @@ import { ownerPool } from '../../setup.js'
  *
  * `docs/requirements.md:540` (case F2): «Phosphate: sick/annual at **full** rate ÷240; annual
  * capped at balance, sick NOT; «تم إضافة 24 بدل وفاه» bereavement credit». The spec keeps the
- * corpus's full rate but NOT the cap asymmetry: `spec.md:496` («Cap at balance for **all**
+ * corpus's full rate; the owner's G-84 ruling (16 Oct 2026) restores the corpus asymmetry —
+ * annual capped, sick kept in full with the excess at 0% — superseding `spec.md:496` («Cap at balance for **all**
  * types symmetrically (`capped_at_balance = true` on the request, F2's asymmetry is not
  * reproduced)») and `leave_policy.cap_at_balance` defaults `true`
  * (`packages/contracts/src/rules/templates/leave_policy.ts:85`). `spec.md:496` also names the
@@ -109,7 +110,7 @@ describe('F2 · Phosphate: full rate on both types, symmetric cap, bereavement a
     }
   })
 
-  it('the cap applies to SICK as well as ANNUAL — the file’s asymmetry is not reproduced', async () => {
+  it('annual is capped at the balance; sick keeps its duration with the excess at 0% (G-84)', async () => {
     const leaveTypes = await seedLeaveTypesFixture()
     const month = await seedPayrollMonthFixture({
       period: '2026-07',
@@ -142,8 +143,18 @@ describe('F2 · Phosphate: full rate on both types, symmetric cap, bereavement a
 
       // RED HERE: `LeaveRequestService is not implemented yet — P5-T08 owes it`.
       const approved = await createLeaveRequestService().decide(seeded.id, DECIDE, CTX)
-      expect(approved.capped_at_balance, '3 days against a 1-day balance is capped').toBe(true)
-      expect(approved.request.days, 'the credited days are the balance, not the request').toBe('1.00')
+      if (type === leaveTypes.ANNUAL) {
+        expect(approved.capped_at_balance, '3 annual days against a 1-day balance are capped').toBe(true)
+        expect(approved.request.days, 'the credited days are the balance, not the request').toBe('1.00')
+      } else {
+        // Owner ruling 16 Oct 2026 (G-84) supersedes spec §2.7's symmetric cap for sick leave and
+        // matches the corpus: the absence keeps its 3 days, 1 consumes the balance, 2 are 0%.
+        const request = approved.request as unknown as Record<string, unknown>
+        expect(approved.capped_at_balance, 'sick leave is never truncated at the balance').toBe(false)
+        expect(approved.request.days).toBe('3.00')
+        expect(request['entitlement_days_taken']).toBe('1.00')
+        expect(request['unpaid_days']).toBe('2.00')
+      }
     }
   })
 
