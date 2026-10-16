@@ -1,0 +1,2674 @@
+{
+  "database": "tajwal_qa_gfvb_rules",
+  "actor": "U-140 / project_manager",
+  "draftRuleSet": {
+    "id": "01M51R3Y5DB9CZ4HBVJDKKM464",
+    "name": "Tajwal — system rule set v1",
+    "status": "draft",
+    "forkedFromId": "01M4V05DGECDXDJS5HPRJ2S4YS"
+  },
+  "effectiveFrom": "2026-05-01",
+  "setup": {
+    "manualEntries": [
+      {
+        "date": "2026-05-07",
+        "status": 201,
+        "json": {
+          "record": {
+            "id": "01M51RF4E5GKMZ6REGF1TP7V7S",
+            "legal_entity_id": "00000000000000000000000000",
+            "person_id": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+            "employment_contract_id": "01M4TYDH4F8Q21FYSYHX67VE5W",
+            "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+            "department_id": "01M4TX2NJE15M57C4RX7N0Z44Q",
+            "work_package_id": null,
+            "entry_date": "2026-05-07",
+            "device_seconds": {
+              "seconds": 28800
+            },
+            "payable_seconds": {
+              "seconds": 28800
+            },
+            "source_flag": "يدوي",
+            "corrected": false,
+            "billable": true,
+            "cost_charged_to_department_id": null,
+            "out_of_roster": false,
+            "out_of_roster_accepted_by": null,
+            "out_of_roster_accepted_at": null,
+            "punch_pair_id": "01M51RF4E3CFXKXJP8FY28S07G",
+            "captured_at": "2026-10-16T07:05:20.574Z",
+            "synced_at": "2026-10-16T07:05:20.574Z",
+            "captured_offline": false,
+            "reference_slice_id": null,
+            "stale_reference": false,
+            "version": 1,
+            "trace_id": null,
+            "created_by": "448284bbf1f8548bca5a137e9c",
+            "created_at": "2026-10-16T07:05:20.564Z",
+            "updated_at": "2026-10-16T07:05:20.564Z"
+          },
+          "adjustment": null,
+          "payable": {
+            "attendance_record_id": "01M51RF4E5GKMZ6REGF1TP7V7S",
+            "person_id": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+            "employment_contract_id": "01M4TYDH4F8Q21FYSYHX67VE5W",
+            "entry_date": "2026-05-07",
+            "device_seconds": {
+              "seconds": 28800
+            },
+            "rounding": {
+              "rule_id": "01M4V05DKEJ365EZE2HQJBE0AH",
+              "rule_set_version_id": "01M4V05DGECDXDJS5HPRJ2S4YS",
+              "granularity": "exact_minutes",
+              "applied_at": "per_day",
+              "applied": true,
+              "from": {
+                "seconds": 28800
+              },
+              "to": {
+                "seconds": 28800
+              },
+              "delta": {
+                "seconds": 0
+              }
+            },
+            "adjustments": [],
+            "out_of_roster_gate": {
+              "out_of_roster": false,
+              "accepted_by": null,
+              "accepted_at": null,
+              "withheld_seconds": {
+                "seconds": 0
+              }
+            },
+            "payable_seconds": {
+              "seconds": 28800
+            },
+            "rule_set_version_id": "01M4V05DGECDXDJS5HPRJ2S4YS",
+            "provisional": true,
+            "computed_at": "2026-10-16T07:05:20.606Z",
+            "trace_id": "01M51RF4EY811YWTJ94JFSSTC4"
+          },
+          "trace_id": "01M51RF4EY811YWTJ94JFSSTC4"
+        },
+        "cellText": "8"
+      },
+      {
+        "date": "2026-05-08",
+        "status": 201,
+        "json": {
+          "record": {
+            "id": "01M51RF5WRMEE97KM410FJCV6N",
+            "legal_entity_id": "00000000000000000000000000",
+            "person_id": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+            "employment_contract_id": "01M4TYDH4F8Q21FYSYHX67VE5W",
+            "site_id": "01M4TX2MJD269GN9CPC659WD1Y",
+            "department_id": "01M4TX2NJE15M57C4RX7N0Z44Q",
+            "work_package_id": null,
+            "entry_date": "2026-05-08",
+            "device_seconds": {
+              "seconds": 28800
+            },
+            "payable_seconds": {
+              "seconds": 28800
+            },
+            "source_flag": "يدوي",
+            "corrected": false,
+            "billable": true,
+            "cost_charged_to_department_id": null,
+            "out_of_roster": false,
+            "out_of_roster_accepted_by": null,
+            "out_of_roster_accepted_at": null,
+            "punch_pair_id": "01M51RF5WP2XSA2RW5K724DC6H",
+            "captured_at": "2026-10-16T07:05:22.067Z",
+            "synced_at": "2026-10-16T07:05:22.067Z",
+            "captured_offline": false,
+            "reference_slice_id": null,
+            "stale_reference": false,
+            "version": 1,
+            "trace_id": null,
+            "created_by": "448284bbf1f8548bca5a137e9c",
+            "created_at": "2026-10-16T07:05:22.058Z",
+            "updated_at": "2026-10-16T07:05:22.058Z"
+          },
+          "adjustment": null,
+          "payable": {
+            "attendance_record_id": "01M51RF5WRMEE97KM410FJCV6N",
+            "person_id": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+            "employment_contract_id": "01M4TYDH4F8Q21FYSYHX67VE5W",
+            "entry_date": "2026-05-08",
+            "device_seconds": {
+              "seconds": 28800
+            },
+            "rounding": {
+              "rule_id": "01M4V05DKEJ365EZE2HQJBE0AH",
+              "rule_set_version_id": "01M4V05DGECDXDJS5HPRJ2S4YS",
+              "granularity": "exact_minutes",
+              "applied_at": "per_day",
+              "applied": true,
+              "from": {
+                "seconds": 28800
+              },
+              "to": {
+                "seconds": 28800
+              },
+              "delta": {
+                "seconds": 0
+              }
+            },
+            "adjustments": [],
+            "out_of_roster_gate": {
+              "out_of_roster": false,
+              "accepted_by": null,
+              "accepted_at": null,
+              "withheld_seconds": {
+                "seconds": 0
+              }
+            },
+            "payable_seconds": {
+              "seconds": 28800
+            },
+            "rule_set_version_id": "01M4V05DGECDXDJS5HPRJ2S4YS",
+            "provisional": true,
+            "computed_at": "2026-10-16T07:05:22.094Z",
+            "trace_id": "01M51RF5XESF6CJ6W7Q794R6J2"
+          },
+          "trace_id": "01M51RF5XESF6CJ6W7Q794R6J2"
+        },
+        "cellText": ""
+      }
+    ],
+    "p2AuditRun": {
+      "id": "01M51RF6VYZB1E5PDFPZCKJ3MD",
+      "status": "محجوب",
+      "halts": [
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "موظف سمنترا M0490003سجّل القرار",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "موظف سمنترا M1290011سجّل القرار",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "موظف سمنترا M1490013سجّل القرار",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "موظف سمنترا M1690015سجّل القرار",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "موظف سمنترا M2490023سجّل القرار",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "موظف سمنترا M3390032سجّل القرار",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "موظف سمنترا M3590034سجّل القرار",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "موظف سمنترا M5390052سجّل القرار",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "موظف سمنترا M5590054سجّل القرار",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "موظف سمنترا M5990058سجّل القرار",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "موظف سمنترا M6090059سجّل القرار",
+          "queue": "فتح العنصر"
+        }
+      ],
+      "response": {
+        "run_id": "01M51RF6VYZB1E5PDFPZCKJ3MD",
+        "job_id": "01M51RF6VYZB1E5PDFPZCKJ3MD"
+      }
+    },
+    "periods": [
+      {
+        "id": "01M51RF6W0F0QXFFS74FVF6QJ0",
+        "yearMonth": "2026-05",
+        "departmentId": "01M4TX2NJE15M57C4RX7N0Z44Q",
+        "status": "open"
+      }
+    ],
+    "m01Attendance": [
+      {
+        "id": "01M51RF4E5GKMZ6REGF1TP7V7S",
+        "date": "2026-05-07",
+        "recordSeconds": 28800,
+        "classification": {
+          "basic": 28800,
+          "rest": 0,
+          "holiday": 0
+        },
+        "contractRate": "9.0000",
+        "payRateKind": "daily"
+      },
+      {
+        "id": "01M51RF5WRMEE97KM410FJCV6N",
+        "date": "2026-05-08",
+        "recordSeconds": 28800,
+        "classification": {
+          "basic": 28800,
+          "rest": 0,
+          "holiday": 0
+        },
+        "contractRate": "9.0000",
+        "payRateKind": "daily"
+      }
+    ]
+  },
+  "contractOracle": {
+    "personId": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+    "personName": "موظف سمنترا M01",
+    "contractId": "01M4TYDH4F8Q21FYSYHX67VE5W",
+    "contractRate": "9.0000",
+    "rateKind": "daily",
+    "expectedForEightHours": "9.0000"
+  },
+  "completenessStatus": 201,
+  "dryRunHttpStatus": 202,
+  "report": {
+    "jobStatus": "complete",
+    "error": null,
+    "reportId": "01M51RFB66E73XKJZGWC06VDA4",
+    "reportStatus": "complete",
+    "rowCount": 60,
+    "summary": {
+      "reprocessing": {
+        "recordsRepaid": 2,
+        "openPeriodsAffected": 1,
+        "recordsReclassified": 2,
+        "closedPeriodsSkipped": 0,
+        "clientFinalDaysSkipped": 0,
+        "proposedPeriodsSkipped": 0
+      },
+      "skipped_kinds": 25,
+      "effective_from": "2026-05-01",
+      "employee_deltas": [
+        {
+          "after": "18.0000",
+          "delta": "0.0000",
+          "before": "18.0000",
+          "personNameAr": "موظف سمنترا M01",
+          "employmentContractId": "01M4TYDH4F8Q21FYSYHX67VE5W"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M02",
+          "employmentContractId": "01M4TYDJCD15JANS47NXBV9CVV"
+        },
+        {
+          "after": "60.0000",
+          "delta": "0.0000",
+          "before": "60.0000",
+          "personNameAr": "موظف سمنترا M03",
+          "employmentContractId": "01M4TYDKFWK2SAFFEZ1167QWJB"
+        },
+        {
+          "after": "-21.7500",
+          "delta": "0.0000",
+          "before": "-21.7500",
+          "personNameAr": "موظف سمنترا M04",
+          "employmentContractId": "01M4TYDMNB9HCW0B6YXY9VTN47"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M05",
+          "employmentContractId": "01M4TYDNVAVD0WHP94QHJPE3FV"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M06",
+          "employmentContractId": "01M4TYDQ1B0JD1F8F8KE4HTJMT"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M07",
+          "employmentContractId": "01M4TYDR6V0W6DK0P6FR92QBC7"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M08",
+          "employmentContractId": "01M4TYDSCY9DMCHWM43P4V3SX4"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M09",
+          "employmentContractId": "01M4TYDTHBTGW5Z778E4MPB610"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M10",
+          "employmentContractId": "01M4TYDVNSMTZRTBZ0D4XW4MQB"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M11",
+          "employmentContractId": "01M4TYDWWCPVR9W2FE7SNA8ZQQ"
+        },
+        {
+          "after": "-21.7500",
+          "delta": "0.0000",
+          "before": "-21.7500",
+          "personNameAr": "موظف سمنترا M12",
+          "employmentContractId": "01M4TYDY2CYXJ99N9YASSDCAVZ"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M13",
+          "employmentContractId": "01M4TYDZ8E64M9PCGJN7JQ54QW"
+        },
+        {
+          "after": "-21.7500",
+          "delta": "0.0000",
+          "before": "-21.7500",
+          "personNameAr": "موظف سمنترا M14",
+          "employmentContractId": "01M4TYE0FF7T3SXY20WQVGGHP9"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M15",
+          "employmentContractId": "01M4TYE1P0VVR1YV232SJ66C6P"
+        },
+        {
+          "after": "-21.7500",
+          "delta": "0.0000",
+          "before": "-21.7500",
+          "personNameAr": "موظف سمنترا M16",
+          "employmentContractId": "01M4TYE2WHKWQDS207MRNNBJGZ"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M17",
+          "employmentContractId": "01M4TYE434H4P5FSGJ24DJ7YD7"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M18",
+          "employmentContractId": "01M4TYE59MTBWBAJABCEM6YCR8"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M19",
+          "employmentContractId": "01M4TYE6FPMREW5JK6CVDBZHG9"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M20",
+          "employmentContractId": "01M4TYE7NP4MNNREKHYEY7JMJC"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M21",
+          "employmentContractId": "01M4TYE8WQNK32VD4QX8WYVCP1"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M22",
+          "employmentContractId": "01M4TYEA06T3P3BQATA0BDMN2M"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M23",
+          "employmentContractId": "01M4TYEB6N402R880D86Z2ZSQ0"
+        },
+        {
+          "after": "-21.7500",
+          "delta": "0.0000",
+          "before": "-21.7500",
+          "personNameAr": "موظف سمنترا M24",
+          "employmentContractId": "01M4TYECCPXZ2J820DCXG04EJT"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M25",
+          "employmentContractId": "01M4TYEDK87DSQDT8TN3A201CE"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M26",
+          "employmentContractId": "01M4TYEESSHHC3A8CNVK3FPAZP"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M27",
+          "employmentContractId": "01M4TYEG0CDP6VXHX9VSJQ7GBX"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M28",
+          "employmentContractId": "01M4TYEH3Q5AW51SZ5SK9K7WV0"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M29",
+          "employmentContractId": "01M4TYEJ6CJFW5R1R96J1CX5JK"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M30",
+          "employmentContractId": "01M4TYEKA3QTBGDKX27N0HXFGQ"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M31",
+          "employmentContractId": "01M4TYEMDJTBPR7W9MNPFXCVAS"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M32",
+          "employmentContractId": "01M4TYENK6ZCB5A5Q12RF4WQ8V"
+        },
+        {
+          "after": "-21.7500",
+          "delta": "0.0000",
+          "before": "-21.7500",
+          "personNameAr": "موظف سمنترا M33",
+          "employmentContractId": "01M4TYEPNK16SFSFAGYY24H71N"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M34",
+          "employmentContractId": "01M4TYEQTBN19C5B4RX3VNKRK3"
+        },
+        {
+          "after": "-21.7500",
+          "delta": "0.0000",
+          "before": "-21.7500",
+          "personNameAr": "موظف سمنترا M35",
+          "employmentContractId": "01M4TYERYAJTRVEMT78MEK9TM2"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M36",
+          "employmentContractId": "01M4TYET2R7XMHFJ3TVXEGPJA1"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M37",
+          "employmentContractId": "01M4TYEV3A3W85Y4F6VTEN9VNW"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M38",
+          "employmentContractId": "01M4TYEW318B20CVSRKVGEWHDC"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M39",
+          "employmentContractId": "01M4TYEXADFFXZ1AMA1TJKF8H3"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M40",
+          "employmentContractId": "01M4TYEYJGKGNH97KTJZFDYRJ7"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M41",
+          "employmentContractId": "01M4TYEZTKWW85MAY3VVPMAQ8V"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M42",
+          "employmentContractId": "01M4TYF0W4DM14CT7P58WHZ88C"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M43",
+          "employmentContractId": "01M4TYF1ZX0C64HCCATCMNNZJP"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M44",
+          "employmentContractId": "01M4TYF34CXDPCMF8JZ688RWCN"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M45",
+          "employmentContractId": "01M4TYF46122P299FVAJCN67V3"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M46",
+          "employmentContractId": "01M4TYF55PSW6WYXWYV5AA74FT"
+        },
+        {
+          "after": "40.0000",
+          "delta": "0.0000",
+          "before": "40.0000",
+          "personNameAr": "موظف سمنترا M47",
+          "employmentContractId": "01M4TYF660M7BMZXTPSXHM4T1J"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M48",
+          "employmentContractId": "01M4TYF76A4SKPYD567J7CBWEE"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M49",
+          "employmentContractId": "01M4TYF86K0HGMXCAFHDDTYCY0"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M50",
+          "employmentContractId": "01M4TYF96AA1M7CS2CGY7P37KK"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M51",
+          "employmentContractId": "01M4TYFA7HMF45V224DB37W519"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M52",
+          "employmentContractId": "01M4TYFB8FH2CQYK9T9GJN37CP"
+        },
+        {
+          "after": "-21.7500",
+          "delta": "0.0000",
+          "before": "-21.7500",
+          "personNameAr": "موظف سمنترا M53",
+          "employmentContractId": "01M4TYFC98Y378RT7BF601CFK7"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M54",
+          "employmentContractId": "01M4TYFD92MTHKDFEXWGRB1RNK"
+        },
+        {
+          "after": "-21.7500",
+          "delta": "0.0000",
+          "before": "-21.7500",
+          "personNameAr": "موظف سمنترا M55",
+          "employmentContractId": "01M4TYFE9SRJ9SWT48S1H10X0N"
+        },
+        {
+          "after": "32.0000",
+          "delta": "0.0000",
+          "before": "32.0000",
+          "personNameAr": "موظف سمنترا M56",
+          "employmentContractId": "01M4TYFFCAKJR9SRDVPNAXQWYQ"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M57",
+          "employmentContractId": "01M4TYFGDG7NWK6J4301T1TY9R"
+        },
+        {
+          "after": "0.0000",
+          "delta": "0.0000",
+          "before": "0.0000",
+          "personNameAr": "موظف سمنترا M58",
+          "employmentContractId": "01M4TYFHDCBTB3QF07C754JNT5"
+        },
+        {
+          "after": "-21.7500",
+          "delta": "0.0000",
+          "before": "-21.7500",
+          "personNameAr": "موظف سمنترا M59",
+          "employmentContractId": "01M4TYFJK4ZV1KQZE9GMMRGCTY"
+        },
+        {
+          "after": "-21.7500",
+          "delta": "0.0000",
+          "before": "-21.7500",
+          "personNameAr": "موظف سمنترا M60",
+          "employmentContractId": "01M4TYFKP76Y1HDD4GPQSMG979"
+        }
+      ],
+      "not_previewable": [],
+      "changed_subjects": 0,
+      "skipped_subjects": [],
+      "net_payroll_delta": "0.0000",
+      "affected_contracts": 0,
+      "evaluated_subjects": 60,
+      "evaluated_contracts": 60,
+      "unaffected_contracts": 60,
+      "period_before_effective": false,
+      "period_before_effective_message": null
+    },
+    "rows": [
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX3WFDJ56QPBE1329AQ365",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG5CZZEFZ96C7R1HZM5Q",
+        "traceBeforeId": "01M51RFG5C3X69PBW6HWG0RBEJ",
+        "person_name_ar": "موظف سمنترا M04"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX41260TJE7TZ8BWQVQRX3",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG5DTSAGW72J4PJ2CHNF",
+        "traceBeforeId": "01M51RFG5DKN9APHRTEN0V8VQD",
+        "person_name_ar": "موظف سمنترا M05"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-18",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX45M4BX26P9GZPH4A0548",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG5ES3R661TGWPRHC2Z3",
+        "traceBeforeId": "01M51RFG5EDNQH8X4D3S0SB96E",
+        "person_name_ar": "موظف سمنترا M06"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-11",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX4KAJN79V9D9E6TA5Z8SV",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG5F30SKDDBHRKSGVWWF",
+        "traceBeforeId": "01M51RFG5GB3PZMVN1QV2MFYDY",
+        "person_name_ar": "موظف سمنترا M09"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-11",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX4WF4CZCF5XP7149H5NMF",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG5G9D6CKC697PC5MSQ8",
+        "traceBeforeId": "01M51RFG5HJJ2WFTTSGMP8S3FA",
+        "person_name_ar": "موظف سمنترا M11"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX511S5M8H70P1GZ1W0A8T",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG5HWECPWXPMT1NQMZAS",
+        "traceBeforeId": "01M51RFG5J2F41SF6VKSDHCMTC",
+        "person_name_ar": "موظف سمنترا M12"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX55JCYQJWDWXHTJMY53HF",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG5J1GSS6EE1M72ZMVYR",
+        "traceBeforeId": "01M51RFG5JYRHN3FD656ME9REJ",
+        "person_name_ar": "موظف سمنترا M13"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX5A2QHDMVYS9C0YEW1ZJV",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG5KASHM8ESXVZHRNYDT",
+        "traceBeforeId": "01M51RFG5KCK42WKQ0AVHG4249",
+        "person_name_ar": "موظف سمنترا M14"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-18",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX5EN1TR4Y74MTK3WSD340",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG5KYV4CZJKXM0V8CFQG",
+        "traceBeforeId": "01M51RFG5MHQ3Y1BBG45AYPQ3J",
+        "person_name_ar": "موظف سمنترا M15"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX5K89BC7F06P9RFAH9622",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG5MZ3QAW8E8HW4H8GP9",
+        "traceBeforeId": "01M51RFG5NPQFEWJYKKW4WR0FC",
+        "person_name_ar": "موظف سمنترا M16"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2RKP1ZBZ03E6FH10D3MZ",
+          "person_id": "01M4TX5QPGMX94C72A40WR83B5",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG5NBSJVH02CZRNS2S8T",
+        "traceBeforeId": "01M51RFG5NW18ME7BD9QCH3GXJ",
+        "person_name_ar": "موظف سمنترا M17"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-19",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2SC7ZDNCDRTAC802X512",
+          "person_id": "01M4TX60SDX7APZCKKTWTB98FQ",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG5PSJN88MSJ4GNCFQ0X",
+        "traceBeforeId": "01M51RFG5P9EYP9ZE9P31EHDY9",
+        "person_name_ar": "موظف سمنترا M19"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX659NA4ZHCFB0XJTHK5BW",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG5QJKQZZHEE8K2AZKW0",
+        "traceBeforeId": "01M51RFG5QZ48S7N6NX85VCFDB",
+        "person_name_ar": "موظف سمنترا M20"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX6K15ZPJNCFFYHESNXKJZ",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG5RA5VSWJ1H2GPPGRYC",
+        "traceBeforeId": "01M51RFG5RG62Z3JRGZHCGV52C",
+        "person_name_ar": "موظف سمنترا M23"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX6QMFV1CEB8J209AXXJSK",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG5RKYWS4P7ARV3544H0",
+        "traceBeforeId": "01M51RFG5S7DKGB1EAF1BQHEHW",
+        "person_name_ar": "موظف سمنترا M24"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX6W5ZB3M3GVKSAD7AQYAG",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG5SAESNTWJS96Y27W4R",
+        "traceBeforeId": "01M51RFG5TE693QDHQN8TAZH3X",
+        "person_name_ar": "موظف سمنترا M25"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX70QPXM3CGMK68YJ0XMQ2",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG5T9H2MWAP73QWC6QDK",
+        "traceBeforeId": "01M51RFG5T9D301EKVJD470P1Y",
+        "person_name_ar": "موظف سمنترا M26"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-18",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX79TMF3EHJCNXX60VHMTK",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG5VG5336GEC64YECW0Z",
+        "traceBeforeId": "01M51RFG5VHVVBTYB15QG9CKAX",
+        "person_name_ar": "موظف سمنترا M28"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX7JYV0GK1A2KXJ2Z6GT6H",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG5VJ919GHP0R2GS77YR",
+        "traceBeforeId": "01M51RFG5WMT76T82TVQ2JMB0F",
+        "person_name_ar": "موظف سمنترا M30"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX7QDR9V7WG0WPQVVH550Z",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG5W36P6VZXMHSJH662A",
+        "traceBeforeId": "01M51RFG5X3ABAFM1ZR7101TEA",
+        "person_name_ar": "موظف سمنترا M31"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2PCCQH7GRHPGWB93QF6Q",
+          "person_id": "01M4TX7W09WRX697SDD6H90669",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG5XCZ5P0TEV2NAXKY7E",
+        "traceBeforeId": "01M51RFG5XD1EX7ZQ702RKZHAP",
+        "person_name_ar": "موظف سمنترا M32"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX80H8014W232NQGNQSPM9",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG5YGY0YMBHFDRQ1FCHW",
+        "traceBeforeId": "01M51RFG5YJTP65EGEMDS3CMS1",
+        "person_name_ar": "موظف سمنترا M33"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX851GFHQRT7KBS0MMFKR5",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG5YVPK8K35SP2GS0Y4G",
+        "traceBeforeId": "01M51RFG5ZHBBVFXYFRB4TN3YJ",
+        "person_name_ar": "موظف سمنترا M34"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX89MEVPXP6Y6H8PE3RDGB",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG5ZP5JHXH448S0JYVAN",
+        "traceBeforeId": "01M51RFG604ZCXGYDWJ6VQEFRE",
+        "person_name_ar": "موظف سمنترا M35"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-18",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2SC7ZDNCDRTAC802X512",
+          "person_id": "01M4TX8E7DFXDW5PX7Q51G003N",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG60XNX241QW1RGYDDG8",
+        "traceBeforeId": "01M51RFG60Y8JSWKV0Q0T1Q0WN",
+        "person_name_ar": "موظف سمنترا M36"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX8QCXCJVC8Z90CJGWXMBV",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG61A2ENQ9XA5D3CE22N",
+        "traceBeforeId": "01M51RFG617XNNDAJGPH966XKZ",
+        "person_name_ar": "موظف سمنترا M38"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX951KNHXFGJH7Z2B7PF4P",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG62WJP30QTCX6H1K2ZA",
+        "traceBeforeId": "01M51RFG62VT7YTP3DW3K67V19",
+        "person_name_ar": "موظف سمنترا M41"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-10",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX99K0G1WSBKJDA277KZSH",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG63G9FXWKZKB3VJB585",
+        "traceBeforeId": "01M51RFG630FNKA5H4FFP5BKX3",
+        "person_name_ar": "موظف سمنترا M42"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX9E5TA6SF1FPH8TAK1DNN",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG63JXXFB4G0J17T5AXD",
+        "traceBeforeId": "01M51RFG649213P8D1PG0KYKGZ",
+        "person_name_ar": "موظف سمنترا M43"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX9JNP271VDF38ZQ1Y80PV",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG6423M0KSRK4CCH5F09",
+        "traceBeforeId": "01M51RFG64JQJTTM5379M80NN6",
+        "person_name_ar": "موظف سمنترا M44"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TXA0C5XBRMBDFDH037REDK",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG65VQMANGG8ZGQNNNC1",
+        "traceBeforeId": "01M51RFG65NFDF2ZTNBK26QMDK",
+        "person_name_ar": "موظف سمنترا M47"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-12",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TXAJQ39KW3DRMYYS3BJETK",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG66G6QN1SX0PH9TTZ4T",
+        "traceBeforeId": "01M51RFG66Y0GCAKY1NEJ2H9SZ",
+        "person_name_ar": "موظف سمنترا M51"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TXAQ9Y87BXA67HHNXNVV2A",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG66RCZWRQ9MV3P554WR",
+        "traceBeforeId": "01M51RFG67FZHSWPBQ5GQR4VJQ",
+        "person_name_ar": "موظف سمنترا M52"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2QW98AGDXD3VRXY2FE9N",
+          "person_id": "01M4TXAVW79FV5EW8Z46VZ1CK2",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG67PSCNS48BCS8HPQ3R",
+        "traceBeforeId": "01M51RFG67VXERA0ZMVAH8GVB3",
+        "person_name_ar": "موظف سمنترا M53"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TXB52AX9F4WGQRJMGCQG2H",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG688R0Z42YWK3AYDWVQ",
+        "traceBeforeId": "01M51RFG6805Z8S7HCTX433C6S",
+        "person_name_ar": "موظف سمنترا M55"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TXBE8116AQ91S2M4M9PM1M",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG69VX3JGEE54JNF4ASA",
+        "traceBeforeId": "01M51RFG69X47FJH904K3JBG2D",
+        "person_name_ar": "موظف سمنترا M57"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2RKP1ZBZ03E6FH10D3MZ",
+          "person_id": "01M4TXBQBPGBHMYCVSC753K978",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG69NAZ51SYAWKBAKE3P",
+        "traceBeforeId": "01M51RFG6ABV1NQ6H9PY10TTXM",
+        "person_name_ar": "موظف سمنترا M59"
+      },
+      {
+        "after": "290.0000",
+        "delta": "0.0000",
+        "before": "290.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2QW98AGDXD3VRXY2FE9N",
+          "person_id": "01M4TXBVW471S02B9AK26N93DD",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "شهري",
+          "fingerprint_exempt": false
+        },
+        "traceAfterId": "01M51RFG6ACES5P4D2QSCSFJSQ",
+        "traceBeforeId": "01M51RFG6BKYHR7X2D6ZK4BXNS",
+        "person_name_ar": "موظف سمنترا M60"
+      },
+      {
+        "after": "18.0000",
+        "delta": "0.0000",
+        "before": "18.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX3EQ45SHTA4M26GKYNMXZ",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "يوميات",
+          "fingerprint_exempt": false
+        },
+        "person_name_ar": "موظف سمنترا M01",
+        "employment_contract_id": "01M4TYDH4F8Q21FYSYHX67VE5W"
+      },
+      {
+        "after": "0.0000",
+        "delta": "0.0000",
+        "before": "0.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX3KB2YMEM23J561CG7K9Y",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "يوميات",
+          "fingerprint_exempt": false
+        },
+        "person_name_ar": "موظف سمنترا M02",
+        "employment_contract_id": "01M4TYDJCD15JANS47NXBV9CVV"
+      },
+      {
+        "after": "60.0000",
+        "delta": "0.0000",
+        "before": "60.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX3QWWAMTM09F9W6BBRRJB",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "يوميات",
+          "fingerprint_exempt": false
+        },
+        "person_name_ar": "موظف سمنترا M03",
+        "employment_contract_id": "01M4TYDKFWK2SAFFEZ1167QWJB"
+      },
+      {
+        "after": "0.0000",
+        "delta": "0.0000",
+        "before": "0.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX4A6ASRD99W3QZZM994Q1",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "يوميات",
+          "fingerprint_exempt": false
+        },
+        "person_name_ar": "موظف سمنترا M07",
+        "employment_contract_id": "01M4TYDR6V0W6DK0P6FR92QBC7"
+      },
+      {
+        "after": "0.0000",
+        "delta": "0.0000",
+        "before": "0.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX4ERGMRVCYDAQQ8VZBX15",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "يوميات",
+          "fingerprint_exempt": false
+        },
+        "person_name_ar": "موظف سمنترا M08",
+        "employment_contract_id": "01M4TYDSCY9DMCHWM43P4V3SX4"
+      },
+      {
+        "after": "0.0000",
+        "delta": "0.0000",
+        "before": "0.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX4QWWY6ZM04PW0SCWYJA3",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "يوميات",
+          "fingerprint_exempt": false
+        },
+        "person_name_ar": "موظف سمنترا M10",
+        "employment_contract_id": "01M4TYDVNSMTZRTBZ0D4XW4MQB"
+      },
+      {
+        "after": "0.0000",
+        "delta": "0.0000",
+        "before": "0.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX5W9326YP21MN1P8C7T3C",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "يوميات",
+          "fingerprint_exempt": false
+        },
+        "person_name_ar": "موظف سمنترا M18",
+        "employment_contract_id": "01M4TYE59MTBWBAJABCEM6YCR8"
+      },
+      {
+        "after": "0.0000",
+        "delta": "0.0000",
+        "before": "0.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX69VQQTB32KB0VAW7MBD2",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "يوميات",
+          "fingerprint_exempt": false
+        },
+        "person_name_ar": "موظف سمنترا M21",
+        "employment_contract_id": "01M4TYE8WQNK32VD4QX8WYVCP1"
+      },
+      {
+        "after": "0.0000",
+        "delta": "0.0000",
+        "before": "0.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX6EERAVHD0GMZ4EM70FPH",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "يوميات",
+          "fingerprint_exempt": false
+        },
+        "person_name_ar": "موظف سمنترا M22",
+        "employment_contract_id": "01M4TYEA06T3P3BQATA0BDMN2M"
+      },
+      {
+        "after": "0.0000",
+        "delta": "0.0000",
+        "before": "0.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX75BVD0RXQ5J35DCAADT2",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "يوميات",
+          "fingerprint_exempt": false
+        },
+        "person_name_ar": "موظف سمنترا M27",
+        "employment_contract_id": "01M4TYEG0CDP6VXHX9VSJQ7GBX"
+      },
+      {
+        "after": "0.0000",
+        "delta": "0.0000",
+        "before": "0.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX7EBZB3S1CSFNBF4DNG89",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "يوميات",
+          "fingerprint_exempt": false
+        },
+        "person_name_ar": "موظف سمنترا M29",
+        "employment_contract_id": "01M4TYEJ6CJFW5R1R96J1CX5JK"
+      },
+      {
+        "after": "0.0000",
+        "delta": "0.0000",
+        "before": "0.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX8JT9W1YWED5KJC2X3DVJ",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "يوميات",
+          "fingerprint_exempt": false
+        },
+        "person_name_ar": "موظف سمنترا M37",
+        "employment_contract_id": "01M4TYEV3A3W85Y4F6VTEN9VNW"
+      },
+      {
+        "after": "0.0000",
+        "delta": "0.0000",
+        "before": "0.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX8VWYVZFZA6EBTENPS1JT",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "يوميات",
+          "fingerprint_exempt": false
+        },
+        "person_name_ar": "موظف سمنترا M39",
+        "employment_contract_id": "01M4TYEXADFFXZ1AMA1TJKF8H3"
+      },
+      {
+        "after": "0.0000",
+        "delta": "0.0000",
+        "before": "0.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX90FB33PXN55HN7K65W7G",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "يوميات",
+          "fingerprint_exempt": false
+        },
+        "person_name_ar": "موظف سمنترا M40",
+        "employment_contract_id": "01M4TYEYJGKGNH97KTJZFDYRJ7"
+      },
+      {
+        "after": "0.0000",
+        "delta": "0.0000",
+        "before": "0.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX9Q9C65Q9A6QG0XF8XR6Q",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "يوميات",
+          "fingerprint_exempt": false
+        },
+        "person_name_ar": "موظف سمنترا M45",
+        "employment_contract_id": "01M4TYF46122P299FVAJCN67V3"
+      },
+      {
+        "after": "0.0000",
+        "delta": "0.0000",
+        "before": "0.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TX9VVWYT01609ZF338F8MC",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "يوميات",
+          "fingerprint_exempt": false
+        },
+        "person_name_ar": "موظف سمنترا M46",
+        "employment_contract_id": "01M4TYF55PSW6WYXWYV5AA74FT"
+      },
+      {
+        "after": "0.0000",
+        "delta": "0.0000",
+        "before": "0.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TXA4YVY12QWRRR265RMHN1",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "يوميات",
+          "fingerprint_exempt": false
+        },
+        "person_name_ar": "موظف سمنترا M48",
+        "employment_contract_id": "01M4TYF76A4SKPYD567J7CBWEE"
+      },
+      {
+        "after": "0.0000",
+        "delta": "0.0000",
+        "before": "0.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TXA9HCD8CAAQ6N0XCCCHNQ",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "يوميات",
+          "fingerprint_exempt": false
+        },
+        "person_name_ar": "موظف سمنترا M49",
+        "employment_contract_id": "01M4TYF86K0HGMXCAFHDDTYCY0"
+      },
+      {
+        "after": "0.0000",
+        "delta": "0.0000",
+        "before": "0.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TXAE4BW4ZZTJ8KXBH51ANP",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "يوميات",
+          "fingerprint_exempt": false
+        },
+        "person_name_ar": "موظف سمنترا M50",
+        "employment_contract_id": "01M4TYF96AA1M7CS2CGY7P37KK"
+      },
+      {
+        "after": "0.0000",
+        "delta": "0.0000",
+        "before": "0.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TXB0FWRFRSM3BYMXEW62HA",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "يوميات",
+          "fingerprint_exempt": false
+        },
+        "person_name_ar": "موظف سمنترا M54",
+        "employment_contract_id": "01M4TYFD92MTHKDFEXWGRB1RNK"
+      },
+      {
+        "after": "32.0000",
+        "delta": "0.0000",
+        "before": "32.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TXB9MRH859ZWHA6P90HAHD",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "يوميات",
+          "fingerprint_exempt": false
+        },
+        "person_name_ar": "موظف سمنترا M56",
+        "employment_contract_id": "01M4TYFFCAKJR9SRDVPNAXQWYQ"
+      },
+      {
+        "after": "0.0000",
+        "delta": "0.0000",
+        "before": "0.0000",
+        "subject": {
+          "date": "2026-05-01",
+          "site": "01M4TX2MJD269GN9CPC659WD1Y",
+          "tags": [],
+          "client": "01M4TX2KRX8XVS3DRF353ZWY74",
+          "job_title": "01M4TX2Q5B1G50CXJQRH5HYJ2B",
+          "person_id": "01M4TXBJRMZ8SWPBHMMY3278GP",
+          "department": "01M4TX2NJE15M57C4RX7N0Z44Q",
+          "legal_entity": "TAJWAL",
+          "attendance_type": "يوميات",
+          "fingerprint_exempt": false
+        },
+        "person_name_ar": "موظف سمنترا M58",
+        "employment_contract_id": "01M4TYFHDCBTB3QF07C754JNT5"
+      }
+    ],
+    "skipped": [
+      {
+        "kind": "absence_policy",
+        "reason": "no evaluator in phase 0 — this kind was NOT computed, and \"not computed\" is not \"no change\"; the dry run reports it as skipped, never as a zero difference"
+      },
+      {
+        "kind": "allowance_proration",
+        "reason": "no evaluator in phase 0 — this kind was NOT computed, and \"not computed\" is not \"no change\"; the dry run reports it as skipped, never as a zero difference"
+      },
+      {
+        "kind": "billing_ot",
+        "reason": "no evaluator in phase 0 — this kind was NOT computed, and \"not computed\" is not \"no change\"; the dry run reports it as skipped, never as a zero difference"
+      },
+      {
+        "kind": "billing_recognition",
+        "reason": "no evaluator in phase 0 — this kind was NOT computed, and \"not computed\" is not \"no change\"; the dry run reports it as skipped, never as a zero difference"
+      },
+      {
+        "kind": "classification_source",
+        "reason": "no evaluator in phase 0 — this kind was NOT computed, and \"not computed\" is not \"no change\"; the dry run reports it as skipped, never as a zero difference"
+      },
+      {
+        "kind": "correction_policy",
+        "reason": "no evaluator in phase 0 — this kind was NOT computed, and \"not computed\" is not \"no change\"; the dry run reports it as skipped, never as a zero difference"
+      },
+      {
+        "kind": "eos",
+        "reason": "no evaluator in phase 0 — this kind was NOT computed, and \"not computed\" is not \"no change\"; the dry run reports it as skipped, never as a zero difference"
+      },
+      {
+        "kind": "fingerprint_exempt_policy",
+        "reason": "no evaluator in phase 0 — this kind was NOT computed, and \"not computed\" is not \"no change\"; the dry run reports it as skipped, never as a zero difference"
+      },
+      {
+        "kind": "grace_policy",
+        "reason": "no evaluator in phase 0 — this kind was NOT computed, and \"not computed\" is not \"no change\"; the dry run reports it as skipped, never as a zero difference"
+      },
+      {
+        "kind": "holiday_allowance",
+        "reason": "no evaluator in phase 0 — this kind was NOT computed, and \"not computed\" is not \"no change\"; the dry run reports it as skipped, never as a zero difference"
+      },
+      {
+        "kind": "income_tax",
+        "reason": "no evaluator in phase 0 — this kind was NOT computed, and \"not computed\" is not \"no change\"; the dry run reports it as skipped, never as a zero difference"
+      },
+      {
+        "kind": "lateness_policy",
+        "reason": "no evaluator in phase 0 — this kind was NOT computed, and \"not computed\" is not \"no change\"; the dry run reports it as skipped, never as a zero difference"
+      },
+      {
+        "kind": "leave_policy",
+        "reason": "no evaluator in phase 0 — this kind was NOT computed, and \"not computed\" is not \"no change\"; the dry run reports it as skipped, never as a zero difference"
+      },
+      {
+        "kind": "midnight_ph",
+        "reason": "no evaluator in phase 0 — this kind was NOT computed, and \"not computed\" is not \"no change\"; the dry run reports it as skipped, never as a zero difference"
+      },
+      {
+        "kind": "ot_authorization",
+        "reason": "no evaluator in phase 0 — this kind was NOT computed, and \"not computed\" is not \"no change\"; the dry run reports it as skipped, never as a zero difference"
+      },
+      {
+        "kind": "ot_rule",
+        "reason": "no evaluator in phase 0 — this kind was NOT computed, and \"not computed\" is not \"no change\"; the dry run reports it as skipped, never as a zero difference"
+      },
+      {
+        "kind": "ph_multiplier",
+        "reason": "no evaluator in phase 0 — this kind was NOT computed, and \"not computed\" is not \"no change\"; the dry run reports it as skipped, never as a zero difference"
+      },
+      {
+        "kind": "qualifying_day",
+        "reason": "no evaluator in phase 0 — this kind was NOT computed, and \"not computed\" is not \"no change\"; the dry run reports it as skipped, never as a zero difference"
+      },
+      {
+        "kind": "queue_sla",
+        "reason": "no evaluator in phase 0 — this kind was NOT computed, and \"not computed\" is not \"no change\"; the dry run reports it as skipped, never as a zero difference"
+      },
+      {
+        "kind": "rest_day_multiplier",
+        "reason": "no evaluator in phase 0 — this kind was NOT computed, and \"not computed\" is not \"no change\"; the dry run reports it as skipped, never as a zero difference"
+      },
+      {
+        "kind": "rest_proration",
+        "reason": "no evaluator in phase 0 — this kind was NOT computed, and \"not computed\" is not \"no change\"; the dry run reports it as skipped, never as a zero difference"
+      },
+      {
+        "kind": "rounding",
+        "reason": "no evaluator in phase 0 — this kind was NOT computed, and \"not computed\" is not \"no change\"; the dry run reports it as skipped, never as a zero difference"
+      },
+      {
+        "kind": "ss_allocation",
+        "reason": "no evaluator in phase 0 — this kind was NOT computed, and \"not computed\" is not \"no change\"; the dry run reports it as skipped, never as a zero difference"
+      },
+      {
+        "kind": "ss_policy",
+        "reason": "no evaluator in phase 0 — this kind was NOT computed, and \"not computed\" is not \"no change\"; the dry run reports it as skipped, never as a zero difference"
+      },
+      {
+        "kind": "transition_day",
+        "reason": "no evaluator in phase 0 — this kind was NOT computed, and \"not computed\" is not \"no change\"; the dry run reports it as skipped, never as a zero difference"
+      }
+    ],
+    "kindOutcomes": [
+      {
+        "kind": "pay_model",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير"
+        }
+      },
+      {
+        "kind": "rest_proration",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير"
+        }
+      },
+      {
+        "kind": "ph_multiplier",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير"
+        }
+      },
+      {
+        "kind": "rest_day_multiplier",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير"
+        }
+      },
+      {
+        "kind": "holiday_allowance",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير"
+        }
+      },
+      {
+        "kind": "ot_rule",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير"
+        }
+      },
+      {
+        "kind": "ot_authorization",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا سجلات أعيد حسابها — لا تغيير"
+        }
+      },
+      {
+        "kind": "rounding",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا سجلات أعيد حسابها — لا تغيير"
+        }
+      },
+      {
+        "kind": "allowance_proration",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير"
+        }
+      },
+      {
+        "kind": "ss_policy",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير"
+        }
+      },
+      {
+        "kind": "ss_allocation",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير"
+        }
+      },
+      {
+        "kind": "leave_policy",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير"
+        }
+      },
+      {
+        "kind": "qualifying_day",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا سجلات أعيد حسابها — لا تغيير"
+        }
+      },
+      {
+        "kind": "grace_policy",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا سجلات أعيد حسابها — لا تغيير"
+        }
+      },
+      {
+        "kind": "transition_day",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا سجلات أعيد حسابها — لا تغيير"
+        }
+      },
+      {
+        "kind": "midnight_ph",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا سجلات أعيد حسابها — لا تغيير"
+        }
+      },
+      {
+        "kind": "billing_recognition",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع في المجموعة النشطة وهذه المسودة — لا أثر"
+        }
+      },
+      {
+        "kind": "billing_ot",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع في المجموعة النشطة وهذه المسودة — لا أثر"
+        }
+      },
+      {
+        "kind": "fingerprint_exempt_policy",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير"
+        }
+      },
+      {
+        "kind": "queue_sla",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع في المجموعة النشطة وهذه المسودة — لا أثر"
+        }
+      },
+      {
+        "kind": "correction_policy",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع في المجموعة النشطة وهذه المسودة — لا أثر"
+        }
+      },
+      {
+        "kind": "income_tax",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير"
+        }
+      },
+      {
+        "kind": "eos",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير"
+        }
+      },
+      {
+        "kind": "classification_source",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "أيام تصنيف أعيد حسابها (تبديل التبويب بين أساسي/إضافي/راحة/عطلة) — نفس محرك التفعيل الحقيقي",
+          "window": "2026-05-01..2026-05-31",
+          "rule_changed": true,
+          "changed_records": 0
+        }
+      },
+      {
+        "kind": "lateness_policy",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا يوم تغيّرت حالته أو تأخيره — لا تغيير"
+        }
+      },
+      {
+        "kind": "absence_policy",
+        "status": "computed",
+        "changed": false,
+        "outcome": {
+          "note": "لا فرق بين قواعد هذا النوع، ولا يوم تغيّرت حالته أو تأخيره — لا تغيير"
+        }
+      }
+    ],
+    "truncated": false
+  },
+  "dailyWageSkipCount": 0,
+  "periodBeforeEffective": false,
+  "dailyWageEmployeeDeltas": [
+    {
+      "after": "18.0000",
+      "delta": "0.0000",
+      "before": "18.0000",
+      "personNameAr": "موظف سمنترا M01",
+      "employmentContractId": "01M4TYDH4F8Q21FYSYHX67VE5W"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M02",
+      "employmentContractId": "01M4TYDJCD15JANS47NXBV9CVV"
+    },
+    {
+      "after": "60.0000",
+      "delta": "0.0000",
+      "before": "60.0000",
+      "personNameAr": "موظف سمنترا M03",
+      "employmentContractId": "01M4TYDKFWK2SAFFEZ1167QWJB"
+    },
+    {
+      "after": "-21.7500",
+      "delta": "0.0000",
+      "before": "-21.7500",
+      "personNameAr": "موظف سمنترا M04",
+      "employmentContractId": "01M4TYDMNB9HCW0B6YXY9VTN47"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M05",
+      "employmentContractId": "01M4TYDNVAVD0WHP94QHJPE3FV"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M06",
+      "employmentContractId": "01M4TYDQ1B0JD1F8F8KE4HTJMT"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M07",
+      "employmentContractId": "01M4TYDR6V0W6DK0P6FR92QBC7"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M08",
+      "employmentContractId": "01M4TYDSCY9DMCHWM43P4V3SX4"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M09",
+      "employmentContractId": "01M4TYDTHBTGW5Z778E4MPB610"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M10",
+      "employmentContractId": "01M4TYDVNSMTZRTBZ0D4XW4MQB"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M11",
+      "employmentContractId": "01M4TYDWWCPVR9W2FE7SNA8ZQQ"
+    },
+    {
+      "after": "-21.7500",
+      "delta": "0.0000",
+      "before": "-21.7500",
+      "personNameAr": "موظف سمنترا M12",
+      "employmentContractId": "01M4TYDY2CYXJ99N9YASSDCAVZ"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M13",
+      "employmentContractId": "01M4TYDZ8E64M9PCGJN7JQ54QW"
+    },
+    {
+      "after": "-21.7500",
+      "delta": "0.0000",
+      "before": "-21.7500",
+      "personNameAr": "موظف سمنترا M14",
+      "employmentContractId": "01M4TYE0FF7T3SXY20WQVGGHP9"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M15",
+      "employmentContractId": "01M4TYE1P0VVR1YV232SJ66C6P"
+    },
+    {
+      "after": "-21.7500",
+      "delta": "0.0000",
+      "before": "-21.7500",
+      "personNameAr": "موظف سمنترا M16",
+      "employmentContractId": "01M4TYE2WHKWQDS207MRNNBJGZ"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M17",
+      "employmentContractId": "01M4TYE434H4P5FSGJ24DJ7YD7"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M18",
+      "employmentContractId": "01M4TYE59MTBWBAJABCEM6YCR8"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M19",
+      "employmentContractId": "01M4TYE6FPMREW5JK6CVDBZHG9"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M20",
+      "employmentContractId": "01M4TYE7NP4MNNREKHYEY7JMJC"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M21",
+      "employmentContractId": "01M4TYE8WQNK32VD4QX8WYVCP1"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M22",
+      "employmentContractId": "01M4TYEA06T3P3BQATA0BDMN2M"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M23",
+      "employmentContractId": "01M4TYEB6N402R880D86Z2ZSQ0"
+    },
+    {
+      "after": "-21.7500",
+      "delta": "0.0000",
+      "before": "-21.7500",
+      "personNameAr": "موظف سمنترا M24",
+      "employmentContractId": "01M4TYECCPXZ2J820DCXG04EJT"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M25",
+      "employmentContractId": "01M4TYEDK87DSQDT8TN3A201CE"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M26",
+      "employmentContractId": "01M4TYEESSHHC3A8CNVK3FPAZP"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M27",
+      "employmentContractId": "01M4TYEG0CDP6VXHX9VSJQ7GBX"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M28",
+      "employmentContractId": "01M4TYEH3Q5AW51SZ5SK9K7WV0"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M29",
+      "employmentContractId": "01M4TYEJ6CJFW5R1R96J1CX5JK"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M30",
+      "employmentContractId": "01M4TYEKA3QTBGDKX27N0HXFGQ"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M31",
+      "employmentContractId": "01M4TYEMDJTBPR7W9MNPFXCVAS"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M32",
+      "employmentContractId": "01M4TYENK6ZCB5A5Q12RF4WQ8V"
+    },
+    {
+      "after": "-21.7500",
+      "delta": "0.0000",
+      "before": "-21.7500",
+      "personNameAr": "موظف سمنترا M33",
+      "employmentContractId": "01M4TYEPNK16SFSFAGYY24H71N"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M34",
+      "employmentContractId": "01M4TYEQTBN19C5B4RX3VNKRK3"
+    },
+    {
+      "after": "-21.7500",
+      "delta": "0.0000",
+      "before": "-21.7500",
+      "personNameAr": "موظف سمنترا M35",
+      "employmentContractId": "01M4TYERYAJTRVEMT78MEK9TM2"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M36",
+      "employmentContractId": "01M4TYET2R7XMHFJ3TVXEGPJA1"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M37",
+      "employmentContractId": "01M4TYEV3A3W85Y4F6VTEN9VNW"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M38",
+      "employmentContractId": "01M4TYEW318B20CVSRKVGEWHDC"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M39",
+      "employmentContractId": "01M4TYEXADFFXZ1AMA1TJKF8H3"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M40",
+      "employmentContractId": "01M4TYEYJGKGNH97KTJZFDYRJ7"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M41",
+      "employmentContractId": "01M4TYEZTKWW85MAY3VVPMAQ8V"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M42",
+      "employmentContractId": "01M4TYF0W4DM14CT7P58WHZ88C"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M43",
+      "employmentContractId": "01M4TYF1ZX0C64HCCATCMNNZJP"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M44",
+      "employmentContractId": "01M4TYF34CXDPCMF8JZ688RWCN"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M45",
+      "employmentContractId": "01M4TYF46122P299FVAJCN67V3"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M46",
+      "employmentContractId": "01M4TYF55PSW6WYXWYV5AA74FT"
+    },
+    {
+      "after": "40.0000",
+      "delta": "0.0000",
+      "before": "40.0000",
+      "personNameAr": "موظف سمنترا M47",
+      "employmentContractId": "01M4TYF660M7BMZXTPSXHM4T1J"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M48",
+      "employmentContractId": "01M4TYF76A4SKPYD567J7CBWEE"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M49",
+      "employmentContractId": "01M4TYF86K0HGMXCAFHDDTYCY0"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M50",
+      "employmentContractId": "01M4TYF96AA1M7CS2CGY7P37KK"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M51",
+      "employmentContractId": "01M4TYFA7HMF45V224DB37W519"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M52",
+      "employmentContractId": "01M4TYFB8FH2CQYK9T9GJN37CP"
+    },
+    {
+      "after": "-21.7500",
+      "delta": "0.0000",
+      "before": "-21.7500",
+      "personNameAr": "موظف سمنترا M53",
+      "employmentContractId": "01M4TYFC98Y378RT7BF601CFK7"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M54",
+      "employmentContractId": "01M4TYFD92MTHKDFEXWGRB1RNK"
+    },
+    {
+      "after": "-21.7500",
+      "delta": "0.0000",
+      "before": "-21.7500",
+      "personNameAr": "موظف سمنترا M55",
+      "employmentContractId": "01M4TYFE9SRJ9SWT48S1H10X0N"
+    },
+    {
+      "after": "32.0000",
+      "delta": "0.0000",
+      "before": "32.0000",
+      "personNameAr": "موظف سمنترا M56",
+      "employmentContractId": "01M4TYFFCAKJR9SRDVPNAXQWYQ"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M57",
+      "employmentContractId": "01M4TYFGDG7NWK6J4301T1TY9R"
+    },
+    {
+      "after": "0.0000",
+      "delta": "0.0000",
+      "before": "0.0000",
+      "personNameAr": "موظف سمنترا M58",
+      "employmentContractId": "01M4TYFHDCBTB3QF07C754JNT5"
+    },
+    {
+      "after": "-21.7500",
+      "delta": "0.0000",
+      "before": "-21.7500",
+      "personNameAr": "موظف سمنترا M59",
+      "employmentContractId": "01M4TYFJK4ZV1KQZE9GMMRGCTY"
+    },
+    {
+      "after": "-21.7500",
+      "delta": "0.0000",
+      "before": "-21.7500",
+      "personNameAr": "موظف سمنترا M60",
+      "employmentContractId": "01M4TYFKP76Y1HDD4GPQSMG979"
+    }
+  ]
+}

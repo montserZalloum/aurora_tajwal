@@ -1,0 +1,1 @@
+{"id" : "01M51SNNCH25QN26G7N7DEATQS", "domain" : "overtime_authorization", "nameAr" : "تفويض G-75 QA — Cementra Other May 2026", "nameEn" : "Cementra Other May 2026 synthetic G-75", "requiresNote" : true, "requiresApproval" : false}

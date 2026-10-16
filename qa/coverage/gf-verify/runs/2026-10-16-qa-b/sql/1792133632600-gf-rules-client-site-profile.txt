@@ -1,0 +1,1 @@
+[{"client" : "شركة سمنترا (Cementra)", "clientId" : "01M4TX2KRX8XVS3DRF353ZWY74", "site" : "سمنترا — الراجحي", "siteId" : "01M4TX2MJD269GN9CPC659WD1Y", "profileId" : "01M4TZQ6J1RJMKTB50GAGN1QXZ", "profile" : "Cementra payroll — May 2026", "profileRuleSetId" : "01M4TZQ6J1VMW8NPGG56J2CBM4"}]

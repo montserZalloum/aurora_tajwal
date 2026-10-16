@@ -1,0 +1,11 @@
+{
+  "database": "tajwal_qa_gfvb_g61",
+  "manifest": {
+    "legalEntityId": "00000000000000000000000000",
+    "clientId": "01M4T0F7CH0TS2438VVE4NB168",
+    "siteId": "01M4T0F87N2160BGS7HJHT908X",
+    "departmentId": "01M4T0F98MD8Y4A56QQR1TNARG",
+    "prefix": "QA-GFVB-G61"
+  },
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gf-qa-b/qa/coverage/gf-verify/runs/2026-10-16-qa-b/sql/1792136245360-g74-seed-qa-org-readback.txt"
+}

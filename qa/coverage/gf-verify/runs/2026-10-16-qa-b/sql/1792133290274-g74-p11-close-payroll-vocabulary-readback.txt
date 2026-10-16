@@ -1,0 +1,1 @@
+[{"domain" : "close", "name" : "إعادة فتح شهر مقفل", "requiresNote" : true, "requiresApproval" : true}, {"domain" : "payroll", "name" : "إعادة فتح شهر مقفل", "requiresNote" : true, "requiresApproval" : true}]

@@ -1,0 +1,21 @@
+     table_name      |      column_name
+---------------------+------------------------
+ attendance_record   | id
+ attendance_record   | employment_contract_id
+ attendance_record   | entry_date
+ attendance_record   | created_at
+ attendance_record   | updated_at
+ employment_contract | id
+ employment_contract | effective_from
+ employment_contract | effective_to
+ employment_contract | status
+ employment_contract | created_at
+ review_queue_item   | id
+ review_queue_item   | kind
+ review_queue_item   | subject_ref
+ review_queue_item   | evidence
+ review_queue_item   | period
+ review_queue_item   | status
+ review_queue_item   | created_at
+ review_queue_item   | updated_at
+(18 rows)

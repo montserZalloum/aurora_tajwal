@@ -1,0 +1,1 @@
+{"personId" : "01M4TX3EQ45SHTA4M26GKYNMXZ", "personName" : "موظف سمنترا M01", "contractId" : "01M4TYDH4F8Q21FYSYHX67VE5W", "contractRate" : "9.0000", "siteId" : "01M4TX2MJD269GN9CPC659WD1Y", "site" : "سمنترا — الراجحي", "departmentId" : "01M4TX2NJE15M57C4RX7N0Z44Q", "department" : "الراجحي"}

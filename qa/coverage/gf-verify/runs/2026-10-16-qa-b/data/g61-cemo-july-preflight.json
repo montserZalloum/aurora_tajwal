@@ -1,0 +1,26 @@
+{
+  "database": "tajwal_qa_gfvb_g61",
+  "gap": "G-61",
+  "source": "Cementra Other July WC predecessor snapshot; open item was created before the 2026-07-02 contract end.",
+  "target": {
+    "alias": "C01:P predecessor",
+    "itemId": "01M4T351Y5BWHRTE0TPNWCK5E7",
+    "kind": "roster_mismatch",
+    "status": "open",
+    "period": "2026-09",
+    "jobNumber": "90000",
+    "contractId": "01M4T10Q6SJQWKD66WD9Y888CC",
+    "effectiveFrom": "2026-07-01",
+    "effectiveTo": "2026-07-02",
+    "itemCreatedAt": "2026-10-13 07:38:09.21795+00",
+    "actualSeconds": 0,
+    "rosterSeconds": 748800,
+    "attendanceRowsInPeriod": 0
+  },
+  "expected": {
+    "outcome": "boot sweep closes the orphaned September item as condition_cleared",
+    "orphanOpenCount": 19,
+    "liveSuccessorCount": 19
+  },
+  "preflightSql": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gf-qa-b/qa/coverage/gf-verify/runs/2026-10-16-qa-b/sql/1792136245033-g61-cemo-july-orphan-preflight.txt"
+}

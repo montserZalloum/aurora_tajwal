@@ -1,0 +1,1 @@
+[{"count": 9, "domain": "attendance_correction"}, {"count": 2, "domain": "billing"}, {"count": 1, "domain": "close"}, {"count": 1, "domain": "closure"}, {"count": 1, "domain": "deduction"}, {"count": 8, "domain": "migration"}, {"count": 4, "domain": "payroll"}, {"count": 1, "domain": "settlement"}]

@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gfvb_cemo05", "contractId" : "01M51PRZTWVDQA6GZBPTCZXJT9", "deviceWorkCode" : "QA-E8-132544759", "effectiveFrom" : "2026-10-16", "payRate" : "42.2500", "attendanceType" : "يوميات"}

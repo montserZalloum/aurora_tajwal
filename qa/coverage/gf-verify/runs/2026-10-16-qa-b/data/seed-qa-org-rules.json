@@ -1,0 +1,14 @@
+{
+  "database": "tajwal_qa_gfvb_rules",
+  "manifest": {
+    "legalEntityId": "00000000000000000000000000",
+    "clientId": "01M4TX2KRX8XVS3DRF353ZWY74",
+    "siteId": "01M4TX2MJD269GN9CPC659WD1Y",
+    "departmentId": "01M4TX2NJE15M57C4RX7N0Z44Q",
+    "prefix": "QA-GFVB-RULES",
+    "compositePersonas": [
+      "department_head"
+    ]
+  },
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gf-qa-b/qa/coverage/gf-verify/runs/2026-10-16-qa-b/sql/1792133680622-g74-seed-qa-org-readback.txt"
+}

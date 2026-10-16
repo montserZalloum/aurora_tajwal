@@ -1,0 +1,38 @@
+{
+  "database": "tajwal_qa_gfvb_rules",
+  "actor": "QA-GFVB-RULES-PAYROLL",
+  "screen": "A-10",
+  "sourceRuleSetId": "01M4V05DGECDXDJS5HPRJ2S4YS",
+  "ruleSetId": "01M51R3Y5DB9CZ4HBVJDKKM464",
+  "ruleId": "01M51R3Y5DCBH8KANVQR22R5BC",
+  "before": {
+    "source": "roster_comparison",
+    "enabled": true,
+    "night_bands": [],
+    "time_parsing": "hh:mm",
+    "calendar_base": "roster_comparison",
+    "regular_hours": null,
+    "checkout_bands": [],
+    "date_overrides": [],
+    "partial_hour_unit": "0.1",
+    "standard_day_hours": null,
+    "weekday_as_holiday": []
+  },
+  "after": {
+    "source": "roster_comparison",
+    "enabled": true,
+    "night_bands": [],
+    "time_parsing": "hh:mm",
+    "calendar_base": "roster_comparison",
+    "regular_hours": null,
+    "checkout_bands": [],
+    "date_overrides": [],
+    "partial_hour_unit": "0.1",
+    "standard_day_hours": null,
+    "weekday_as_holiday": [
+      5
+    ]
+  },
+  "arrayElementType": "number",
+  "httpStatus": 201
+}
