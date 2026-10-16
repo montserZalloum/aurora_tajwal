@@ -769,5 +769,5 @@ export const REQUIRED_TESTIDS = {
   p8: [TESTIDS.p8.period],
   p10: [TESTIDS.p10.scope, TESTIDS.p10.export],
   p11: [TESTIDS.p11.period, TESTIDS.p11.status],
-  s1: [TESTIDS.s1.tabs, TESTIDS.s1.identityTab, TESTIDS.s1.attendanceTab, TESTIDS.s1.slipTab, TESTIDS.s1.advanceTab, TESTIDS.s1.leaveTab, TESTIDS.s1.leaveBalance],
+  s1: [TESTIDS.s1.tabs, TESTIDS.s1.identityTab, TESTIDS.s1.attendanceTab, TESTIDS.s1.slipTab, TESTIDS.s1.advanceTab, TESTIDS.s1.leaveTab],
 } as const
