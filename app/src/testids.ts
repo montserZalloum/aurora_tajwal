@@ -647,6 +647,7 @@ export const TESTIDS = {
     boundFrom: 'p8-bound-from', boundCeiling: 'p8-bound-ceiling', boundFloor: 'p8-bound-floor', boundEmployeeRate: 'p8-bound-employee-rate',
     boundEmployerRate: 'p8-bound-employer-rate', saveBounds: 'p8-save-bounds',
   },
+  p9: { advanceBatch: 'p9-advance-batch' },
   p10: {
     scope: 'p10-scope', channelTabs: 'p10-channel-tabs', export: 'p10-export', row: 'p10-row',
     exportFormat: 'p10-export-format', release: 'p10-release', hold: 'p10-hold', holdReason: 'p10-hold-reason',

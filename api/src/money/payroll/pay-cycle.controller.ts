@@ -14,12 +14,15 @@ import {
   addPayCycleParticipantSchema,
   closePayCycleByDecisionSchema,
   createPayCycleSchema,
+  payCycleAdvanceWindowsQuerySchema,
   payCyclesQuerySchema,
   updatePayCycleSchema,
   type AddPayCycleParticipantInput,
   type ClosePayCycleByDecisionInput,
   type CreatePayCycleInput,
   type PayCycleHalvesResponse,
+  type PayCycleAdvanceWindowsQuery,
+  type PayCycleAdvanceWindowsResponse,
   type PayCycleParticipantsResponse,
   type PayCycleResponse,
   type PayCyclesQuery,
@@ -101,6 +104,15 @@ export class PayCycleController {
     @Req() request: HttpRequest,
   ): Promise<PayCyclesResponse> {
     return createPayCycleService().list(requestScope(request), query)
+  }
+
+  @RequirePermission('payroll.cycle.read')
+  @Get('pay-cycles/advance-windows')
+  async advanceWindows(
+    @Query(zodBody(payCycleAdvanceWindowsQuerySchema)) query: PayCycleAdvanceWindowsQuery,
+    @Req() request: HttpRequest,
+  ): Promise<PayCycleAdvanceWindowsResponse> {
+    return createPayCycleService().advanceWindows(requestScope(request), query)
   }
 
   @RequirePermission('payroll.cycle.read')

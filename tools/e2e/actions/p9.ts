@@ -57,7 +57,12 @@ export async function createFreeDateCycle(page: ActionPage, input: FreeDateCycle
     }
     await field(page, 'p9-day-hours', 'ساعات اليوم المعيارية').fill(String(input.declaredStandardDayHours))
     await field(page, 'p9-pay-model-rule', 'قاعدة نموذج الأجر').fill(input.payModelRuleId ?? '')
-    await field(page, 'p9-advance-batch', 'دفعة السلف عند المباشرة').fill(input.advanceBatchId ?? '')
+    const advanceBatch = page.getByTestId('p9-advance-batch')
+      .or(page.getByLabel('نافذة طلب السلف المرتبطة', { exact: true })).first()
+    if (input.advanceBatchId) {
+      await advanceBatch.locator(`option[value="${input.advanceBatchId}"]`).waitFor({ state: 'attached', timeout: opts.config?.timeoutMs ?? 30_000 })
+    }
+    await advanceBatch.selectOption(input.advanceBatchId ?? '')
     return clickAndWaitForApi(
       page.getByTestId('p9-save-cycle').or(page.getByRole('button', { name: 'إنشاء الدورة', exact: true })).first(),
       { page, method: 'POST', urlPattern: /\/api\/pay-cycles(?:\?|$)/ },

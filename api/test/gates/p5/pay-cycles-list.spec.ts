@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { payCyclesResponseSchema } from '@tajwal/contracts'
-import { seedPayCycleFixture } from '../../fixtures/p5/index.js'
+import { payCycleAdvanceWindowsResponseSchema, payCyclesResponseSchema } from '@tajwal/contracts'
+import { seedAdvanceRequestWindowFixture, seedPayCycleFixture } from '../../fixtures/p5/index.js'
 import {
   createTestApp,
   seedSecondLegalEntity,
@@ -154,6 +154,32 @@ describe('gate p5 · pay-cycles-list: GET /pay-cycles is scoped, filtered and co
     const { agent } = await app.asStaff()
     const response = await agent.get('/api/pay-cycles?bogus=1')
     expect(response.status, response.text).toBe(422)
+  })
+
+  it('lists same-entity P-6 windows overlapping P-9 dates and refuses a disjoint batch link', async () => {
+    const overlapping = await seedAdvanceRequestWindowFixture({
+      scopeRef: 'كل العاملين',
+      opensAt: '2026-04-01T00:00:00.000Z',
+      closesAt: '2026-05-31T23:59:59.000Z',
+    })
+    const disjoint = await seedAdvanceRequestWindowFixture({
+      scopeRef: 'كل العاملين',
+      opensAt: '2026-06-01T00:00:00.000Z',
+      closesAt: '2026-06-30T23:59:59.000Z',
+    })
+    const { agent } = await app.asStaff()
+    const response = await agent.get('/api/pay-cycles/advance-windows?period_start=2026-04-15&period_end=2026-05-15')
+    expect(response.status, response.text).toBe(200)
+    expect(payCycleAdvanceWindowsResponseSchema.parse(response.body).rows.map((row) => row.id)).toEqual([overlapping.id])
+
+    const rejected = await agent.post('/api/pay-cycles').send({
+      kind: 'free_date',
+      period_start: '2026-04-15',
+      period_end: '2026-05-15',
+      end_mode: 'planned_editable',
+      advance_batch_id: disjoint.id,
+    })
+    expect(rejected.status, rejected.text).toBe(422)
   })
 
   it('TENANCY — a second-entity caller sees an empty list, never the first entity’s cycles', async () => {

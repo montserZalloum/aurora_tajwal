@@ -50,6 +50,8 @@ import type {
   OverridePreviewResponse,
   OverrideSsAssessmentInput,
   PayCycleHalvesResponse,
+  PayCycleAdvanceWindowsQuery,
+  PayCycleAdvanceWindowsResponse,
   PayCycleParticipantsResponse,
   PayCycleResponse,
   PayCyclesQuery,
@@ -1033,6 +1035,7 @@ export interface PayCycleService {
   create(input: CreatePayCycleInput, ctx: WriteContext): Promise<PayCycleResponse>
   /** PD-421: `GET /pay-cycles?status=&from=&to=` — the scoped cycle list (PD-94). */
   list(ctx: ScopeContext, query: PayCyclesQuery): Promise<PayCyclesResponse>
+  advanceWindows(ctx: ScopeContext, query: PayCycleAdvanceWindowsQuery): Promise<PayCycleAdvanceWindowsResponse>
   update(id: string, input: UpdatePayCycleInput, ctx: WriteContext): Promise<PayCycleResponse>
   addParticipant(
     id: string,

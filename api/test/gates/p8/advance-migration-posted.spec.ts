@@ -87,9 +87,11 @@ it('treats a pre-cutover installment as posted across balance, repayment, markPo
   )
   expect(writeOffOverride.rows[0]).toEqual({ computed_value: '666.6667', applied_value: '0.0000', money_effect: '-666.6667' })
 
-  await service.markPosted([{ advanceInstallmentIds: [`${advanceId}:2`, `${advanceId}:3`], payslipLineId: payslip.basicLineId }], migrationWriteContext(actors.posterId))
+  // Only the September-due installment may be recovered by this run. The following
+  // installment is not yet due and must stay scheduled for its owning month.
+  await service.markPosted([{ advanceInstallmentIds: [`${advanceId}:2`], payslipLineId: payslip.basicLineId }], migrationWriteContext(actors.posterId))
   const completedAfterPayroll = await ownerPool().query<{ status: string }>('SELECT status FROM advance WHERE id = $1', [advanceId])
-  expect(completedAfterPayroll.rows[0]?.status).toBe('completed')
+  expect(completedAfterPayroll.rows[0]?.status).toBe('disbursed')
 
   const reconciliation = await createAdvanceReconciliationService().reconcile(readContext, 'SYNTHETIC-ENTITY-WIDE')
   const allPostedSubject = world.batchPlanSubjects[1]

@@ -147,6 +147,7 @@ export function mapInstallmentRow(row: {
   amount: string
   posted_payslip_line_id: string | null
   migration_posted: boolean
+  recovery_events?: AdvanceInstallmentRow['recovery_events']
 }): AdvanceInstallmentRow {
   return {
     advance_id: row.advance_id,
@@ -156,6 +157,12 @@ export function mapInstallmentRow(row: {
     amount: moneyStr(row.amount),
     posted_payslip_line_id: row.posted_payslip_line_id,
     migration_posted: row.migration_posted,
+    recovery_events: (row.recovery_events ?? []).map((event) => ({
+      ...event,
+      period_ref: event.period_ref.trim(),
+      target_period_ref: event.target_period_ref?.trim() ?? null,
+      occurred_at: String(event.occurred_at),
+    })),
   }
 }
 
