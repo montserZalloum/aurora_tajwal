@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { launchBrowser } from '../browser.js'
 import { loadConfig } from '../config.js'
 import { screenToken } from '../ids.js'
-import { raiseReconciliation } from './p6.js'
+import { raiseReconciliation, readReconciliation } from './p6.js'
 
 const RESPONSE = {
   pay_cycle_id: null,
@@ -17,11 +17,14 @@ function markup(withTestId: boolean): string {
   return `<!doctype html><html><body>
     <main data-testid="screen-${screenToken('P-6')}">
       <label>فترة المطابقة
-        <select data-testid="p6-reconciliation-period-month"><option value="2026-05">أيار</option></select>
+        <select data-testid="p6-reconciliation-period-month"><option value="2026-04">نيسان</option><option value="2026-05">أيار</option></select>
       </label>
       <button type="button" ${withTestId ? 'data-testid="p6-reconcile-now"' : ''}>مطابقة الآن</button>
     </main>
     <script>
+      document.querySelector('select').addEventListener('change', async (event) => {
+        await fetch('/api/advances/reconciliation?cycle=' + encodeURIComponent(event.target.value));
+      });
       document.querySelector('button').addEventListener('click', async () => {
         const period = document.querySelector('[data-testid="p6-reconciliation-period-month"]').value;
         await fetch('/api/advances/reconciliation?cycle=' + encodeURIComponent(period), {
@@ -52,6 +55,10 @@ export async function runP6ReconciliationSmoke(): Promise<void> {
         await route.fulfill({ contentType: 'text/html; charset=utf-8', body: markup(navigationCount === 1) })
         return
       }
+      if (request.method() === 'GET' && url.pathname === '/api/advances/reconciliation') {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(RESPONSE) })
+        return
+      }
       if (request.method() === 'POST' && url.pathname === '/api/advances/reconciliation') {
         postCount += 1
         postedUrl = request.url()
@@ -62,6 +69,10 @@ export async function runP6ReconciliationSmoke(): Promise<void> {
       await route.fulfill({ status: 204, body: '' })
     })
 
+    const read = await readReconciliation(page, { period: '2026-05' }, { config })
+    assert.equal(read.status, 200)
+    assert.deepEqual(read.json, RESPONSE)
+    assert.equal(read.reconcileButtonVisible, true)
     const byTestId = await raiseReconciliation(page, { period: '2026-05' }, { config })
     assert.equal(byTestId.status, 201)
     assert.deepEqual(byTestId.json, RESPONSE)

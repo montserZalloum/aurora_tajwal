@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gdv2_shut_g88", "alias" : "S002", "voucherNo" : "QA-GFVC-G88-CYCLE-S002", "status" : "disbursed", "requestedAmount" : "20.0000", "approvedAmount" : "20.0000", "duePeriod" : "2026-05", "installmentAmount" : "20.0000", "posted" : false, "cycleParticipatesOnPrimary" : true}

@@ -1,0 +1,7 @@
+import { closeContext, createContext, launchBrowser } from '../../../../../../tools/e2e/browser.js'
+import { loadConfig, assertGuardedDatabase } from '../../../../../../tools/e2e/config.js'
+import { loginAs } from '../../../../../../tools/e2e/auth.js'
+import { readonlyQuery } from '../../../../../../tools/e2e/sql.js'
+const config=loadConfig();assertGuardedDatabase(config)
+const ref=JSON.parse(readonlyQuery(`SELECT json_build_object('personId',p.id,'runId',ai.allocation_payroll_run_id)::text FROM advance a JOIN advance_installment ai ON ai.advance_id=a.id JOIN person p ON p.id=a.person_id WHERE a.voucher_no='QA-GFVC-G88-CYCLE-S002' AND ai.due_period='2026-05'`,{name:'g88-p4-version-probe',config}).result.trim())
+const browser=await launchBrowser(config);const context=await createContext(browser,{config,userId:'QA-SHUT0405-PAYROLL'});try{const page=await loginAs(context,'QA-SHUT0405-PAYROLL',config);const result=await page.evaluate(async({personId,runId})=>{const response=await fetch(`/api/persons/${personId}/payslip?period=2026-05&run_id=${runId}`);return{status:response.status,json:await response.json().catch(()=>null)}},ref);console.log(JSON.stringify({ref,status:result.status,runId:result.json?.run_id,versions:result.json?.versions?.map((v:any)=>({runId:v.run_id,seq:v.sequence,kind:v.version_kind,current:v.is_current})),slips:result.json?.slips?.map((s:any)=>({period:s.period_ref,id:s.id,contract:s.employment_contract_id}))}))}finally{await closeContext(context);await browser.close()}

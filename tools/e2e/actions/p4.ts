@@ -1,5 +1,5 @@
 import { clickAndWaitForApi } from '../act.js'
-import { HarnessError } from '../errors.js'
+import { HarnessError, ProductError } from '../errors.js'
 import { loadConfig } from '../config.js'
 import { businessRow, chooseMonth, choosePerson, onScreen, readLineTrace as trace, withEvidence } from './_ui.js'
 import { gotoScreen } from '../nav.js'
@@ -11,7 +11,18 @@ async function enter(page: ActionPage, input: SlipKey) {
   await page.getByTestId('p4-person-search-input').or(page.getByTestId('person-picker-input')).first().waitFor({ state: 'visible' })
   await choosePerson(page, input.person, 'p4-person-search-input', 'p4-person-search-option')
   await chooseMonth(page.getByTestId('p4-period'), input.month)
-  if (input.version) await page.getByTestId('p4-version').selectOption(input.version)
+  if (input.version) {
+    try {
+      await page.waitForFunction((wanted) => {
+        const select = document.querySelector('[data-testid="p4-version"]') as HTMLSelectElement | null
+        return !!select && [...select.options].some((option) => option.value === wanted)
+      }, input.version, { timeout: 30_000 })
+    } catch (cause) {
+      throw new HarnessError('SELECTOR_NOT_FOUND', `P-4 did not render run version ${input.version} for ${input.person} ${input.month}.`, { cause })
+    }
+    await page.getByTestId('p4-version').selectOption(input.version)
+    await page.waitForLoadState('networkidle')
+  }
   await page.getByTestId('p4-tabs').or(page.getByTestId('p4-status')).first().waitFor({ state: 'visible' })
   await page.getByTestId('p4-row').first().waitFor({ state: 'visible' })
 }
@@ -58,7 +69,12 @@ export async function readPayslip(page: ActionPage, input: SlipKey, opts: Action
       return { id: item.getAttribute('data-row-key') ?? '', type: text.split(' · ')[0] ?? '', quantity: text.match(/عدد:\s*([\d.,]+)/)?.[1] ?? null, rate: text.match(/السعر:\s*([\d.,]+)/)?.[1] ?? null, amount, text }
     }))
     const net = (await page.getByText('صافي الشخص (المُجمَّع)').locator('xpath=..').innerText().catch(() => '')).replace(/\s+/g, ' ').trim()
-    return { person: input.person, month: input.month, slip: input.slip ?? 'current', version: await page.getByTestId('p4-version').inputValue().catch(() => ''), status: (await page.getByTestId('p4-status').innerText().catch(() => '')).trim(), net, lines }
+    const versionControl = page.getByTestId('p4-version')
+    const versionOptions = await versionControl.locator('option').evaluateAll((options) => options.map((option) => ({
+      value: (option as HTMLOptionElement).value,
+      label: (option.textContent ?? '').trim(),
+    }))).catch(() => [])
+    return { person: input.person, month: input.month, slip: input.slip ?? 'current', version: await versionControl.inputValue().catch(() => ''), versionOptions, status: (await page.getByTestId('p4-status').innerText().catch(() => '')).trim(), net, lines }
   })
 }
 export async function readLineTrace(page: ActionPage, input: SlipKey & { line: string }, opts: ActionOptions = {}) {
@@ -96,7 +112,12 @@ export async function proposeOverride(page: ActionPage, input: SlipKey & { line:
   return onScreen(page, 'P-4', 'proposeOverride', opts, async () => {
     await enter(page, input)
     const line = await businessRow(page, 'p4-row', input.line)
-    await line.getByTestId('p4-override').click()
+    const override = line.getByTestId('p4-override')
+    if (await override.isDisabled()) {
+      const message = await override.getAttribute('title') || 'لا يمكن تجاوز هذا البند.'
+      throw new ProductError('VISIBLE_ERROR', message, { status: 409, payload: { message, controlDisabled: true } })
+    }
+    await override.click()
     const dialog = page.getByTestId('dialog-p4-override')
     await dialog.getByTestId('p4-applied-value').fill(input.appliedValue)
     await dialog.getByTestId('p4-override-reason').selectOption({ label: input.reason })

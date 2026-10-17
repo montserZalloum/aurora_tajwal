@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gdv2_shut_g88_r3", "target" : {"amount" : "20.0000", "postedLineId" : "01M54M3CYHM7X1WQ4BTNXFFYPH", "ownerRunId" : "01M54M3B4EA0AANX57TJ6B497Y", "ownerPeriodRef" : "2026-05", "ownerCycleId" : "01M4ZPK1FYCNXTTF8GR5YWX4G0"}, "activeOwnerRecoveryEvents" : 1, "activeOwnerLines" : 1, "monthlyS002Lines" : 0, "overrideRows" : 0}

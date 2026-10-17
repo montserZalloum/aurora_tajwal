@@ -41,6 +41,7 @@ export async function runPayCycleActionsSmoke(): Promise<void> {
       contentType: 'text/html; charset=utf-8',
       body: `<html><body><main data-testid="screen-p12">
         <input data-testid="p12-person-input"><button type="button" data-testid="p12-person-option">S001</button>
+        <select data-testid="p12-month"><option value="2026-05">2026-05</option></select>
         <select data-testid="p12-cycle" aria-label="الدورة"><option value="">— حسب الفترة —</option><option value="${CYCLE_ID}">دورة اختبار</option></select>
         <div data-testid="p12-run-readiness">${frozen ? 'أحدث نسخة دفع مجمّدة' : 'أكمل أحدث تشغيل دفع في P-2 ثم جمّده قبل تجميع التسويات.'}</div>
         <button data-testid="p12-assemble" ${frozen ? '' : 'disabled'}>تجميع</button><button data-testid="p12-settle" ${frozen ? '' : 'disabled'}>اعتماد</button>
@@ -63,17 +64,19 @@ export async function runPayCycleActionsSmoke(): Promise<void> {
       contentType: 'application/json',
       body: JSON.stringify({ settlement: { status: 'settled' }, payment_instruction_id: 'instruction-shut0405-smoke' }),
     }))
-    const settlement = await p12.settlePersonCycle(page, { person: 'S001', cycleId: CYCLE_ID }, { config, evidence: 'none' })
+    const settlement = await p12.settlePersonCycle(page, { person: 'S001', cycleId: CYCLE_ID, month: '2026-05' }, { config, evidence: 'none' })
     assert.deepEqual(assemblyRequest, { person_id: 'person-shut0405-smoke', pay_cycle_id: CYCLE_ID })
+    assert.equal(await page.getByTestId('p12-month').inputValue(), '2026-05')
     assert.equal(settlement.assembly.settlementStatus, 'assembled')
     assert.equal(settlement.settlement.settlementStatus, 'settled')
     assert.equal(settlement.settlement.paymentInstructionCreated, true)
-    const readiness = await p12.readCycleReadiness(page, { person: 'S001', cycleId: CYCLE_ID }, { config, evidence: 'none' })
+    const readiness = await p12.readCycleReadiness(page, { person: 'S001', cycleId: CYCLE_ID, month: '2026-05' }, { config, evidence: 'none' })
     assert.equal(readiness.readinessVisible, true)
+    assert.equal(await page.getByTestId('p12-month').inputValue(), '2026-05')
     assert.equal(readiness.assembleEnabled, false)
     assert.equal(readiness.settleEnabled, false)
     assert.match(readiness.readinessText, /أكمل أحدث تشغيل دفع في P-2 ثم جمّده/)
-    process.stdout.write('PASS pay-cycle-actions: P-2 posts pay_cycle_id; P-12 assembles and settles by pay_cycle_id.\n')
+    process.stdout.write('PASS pay-cycle-actions: P-2 posts pay_cycle_id; P-12 selects the month, assembles and settles by pay_cycle_id.\n')
   } finally {
     await page.close()
     await browser.close()

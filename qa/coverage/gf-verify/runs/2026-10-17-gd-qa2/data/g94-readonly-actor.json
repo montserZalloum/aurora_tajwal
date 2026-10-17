@@ -1,0 +1,10 @@
+{
+  "database": "tajwal_qa_gdv2_shut",
+  "login": "QA-GDV2-READONLY",
+  "role": "internal_auditor",
+  "legalEntityScoped": true,
+  "passwordSaved": false,
+  "invitationTokenSaved": false,
+  "grants": 2,
+  "result": "PASS"
+}

@@ -179,7 +179,7 @@ export async function settlePerson(page: ActionPage, input: { person: string; mo
 }
 
 /** Assemble and settle one person's slips for an exact P-9 free-date cycle. */
-export async function settlePersonCycle(page: ActionPage, input: { person: string; cycleId: string }, opts: ActionOptions = {}) {
+export async function settlePersonCycle(page: ActionPage, input: { person: string; cycleId: string; month?: string }, opts: ActionOptions = {}) {
   return p12Evidence(page, opts, {
     name: 'settlePersonCycle', screen: 'P-12', expected: 'the selected cycle slips are assembled into one settled payment instruction',
   }, async () => {
@@ -188,6 +188,7 @@ export async function settlePersonCycle(page: ActionPage, input: { person: strin
     }
     await gotoScreen(page, 'P-12', {}, { config: opts.config })
     await choosePerson(page, input.person, 'p12-person-input', 'p12-person-option')
+    if (input.month) await chooseMonth(await monthPicker(page, 'p12-month'), input.month)
     const cycle = page.getByTestId('p12-cycle').or(page.getByLabel('الدورة')).first()
     await cycle.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
     try {
@@ -229,13 +230,14 @@ export async function readRunReadiness(page: ActionPage, input: { person: string
 }
 
 /** Read P-12's freeze gate for one free-date cycle without assembling or settling. */
-export async function readCycleReadiness(page: ActionPage, input: { person: string; cycleId: string }, opts: ActionOptions = {}) {
+export async function readCycleReadiness(page: ActionPage, input: { person: string; cycleId: string; month?: string }, opts: ActionOptions = {}) {
   return p12Evidence(page, opts, { name: 'readCycleReadiness', screen: 'P-12', expected: 'the selected free-date cycle freeze gate and settlement control state' }, async () => {
     if (!/^[A-Za-z0-9_-]{8,64}$/.test(input.cycleId)) {
       throw new HarnessError('CONFIGURATION', 'P-12 cycle readiness needs a valid cycle id.')
     }
     await gotoScreen(page, 'P-12', {}, { config: opts.config })
     await choosePerson(page, input.person, 'p12-person-input', 'p12-person-option')
+    if (input.month) await chooseMonth(await monthPicker(page, 'p12-month'), input.month)
     const cycle = page.getByTestId('p12-cycle').or(page.getByLabel('الدورة')).first()
     await cycle.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
     try {

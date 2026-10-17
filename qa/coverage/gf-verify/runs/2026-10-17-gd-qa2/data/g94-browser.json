@@ -1,0 +1,535 @@
+{
+  "database": "tajwal_qa_gdv2_shut",
+  "case": "G-94",
+  "actors": {
+    "payroll": "QA-SHUT0405-PAYROLL",
+    "readOnly": "QA-GDV2-READONLY"
+  },
+  "period": "2026-05",
+  "readOnly": {
+    "p6Loads": 7,
+    "responseStatuses": [
+      {
+        "status": 200,
+        "cycle": "2026-10"
+      },
+      {
+        "status": 200,
+        "cycle": "2026-05"
+      },
+      {
+        "status": 200,
+        "cycle": "2026-10"
+      },
+      {
+        "status": 200,
+        "cycle": "2026-05"
+      },
+      {
+        "status": 200,
+        "cycle": "2026-10"
+      },
+      {
+        "status": 200,
+        "cycle": "2026-05"
+      },
+      {
+        "status": 200,
+        "cycle": "2026-10"
+      },
+      {
+        "status": 200,
+        "cycle": "2026-05"
+      },
+      {
+        "status": 200,
+        "cycle": "2026-10"
+      },
+      {
+        "status": 200,
+        "cycle": "2026-05"
+      },
+      {
+        "status": 200,
+        "cycle": "2026-10"
+      },
+      {
+        "status": 200,
+        "cycle": "2026-05"
+      },
+      {
+        "status": 200,
+        "cycle": "2026-10"
+      },
+      {
+        "status": 200,
+        "cycle": "2026-05"
+      },
+      {
+        "status": 200,
+        "cycle": "2026-10"
+      },
+      {
+        "status": 200,
+        "cycle": "2026-05"
+      },
+      {
+        "status": 200,
+        "cycle": "2026-05"
+      },
+      {
+        "status": 200,
+        "cycle": "2026-10"
+      },
+      {
+        "status": 200,
+        "cycle": "2026-05"
+      },
+      {
+        "status": 200,
+        "cycle": "2026-05"
+      }
+    ],
+    "countsBefore": {
+      "database": "tajwal_qa_gdv2_shut",
+      "review_queue_item": 2,
+      "audit_event": 768,
+      "advance": 30,
+      "advance_installment": 30,
+      "advance_instalment_allocation_event": 0,
+      "payroll_run": 0,
+      "payslip": 0,
+      "payslip_line": 0
+    },
+    "countsAfterReads": {
+      "database": "tajwal_qa_gdv2_shut",
+      "review_queue_item": 2,
+      "audit_event": 768,
+      "advance": 30,
+      "advance_installment": 30,
+      "advance_instalment_allocation_event": 0,
+      "payroll_run": 0,
+      "payslip": 0,
+      "payslip_line": 0
+    },
+    "countsUnchanged": true,
+    "gapPresent": true,
+    "gap": "-3540.0000"
+  },
+  "explicitPost": {
+    "statuses": [
+      201,
+      201
+    ],
+    "readOnlyRoleButtonHidden": true,
+    "readOnlyPostStatus": 403,
+    "itemCount": 2,
+    "matchingItemCount": 1,
+    "subjectRef": {
+      "pay_cycle_id": "2026-05"
+    },
+    "exactlyOneGapItem": true
+  },
+  "loadMutations": [],
+  "pageLoadRequests": [
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "path": "/api/notifications?unread=true&page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/events"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances?page=1&limit=50"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances/reconciliation?cycle=2026-10"
+    },
+    {
+      "method": "GET",
+      "path": "/api/persons?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/users?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/lookups/advance-reasons?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances/reconciliation?cycle=2026-05"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "path": "/api/notifications?unread=true&page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/events"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances?page=1&limit=50"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances/reconciliation?cycle=2026-10"
+    },
+    {
+      "method": "GET",
+      "path": "/api/persons?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/users?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/lookups/advance-reasons?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances/reconciliation?cycle=2026-05"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "path": "/api/notifications?unread=true&page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/events"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances?page=1&limit=50"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances/reconciliation?cycle=2026-10"
+    },
+    {
+      "method": "GET",
+      "path": "/api/persons?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/users?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/lookups/advance-reasons?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances/reconciliation?cycle=2026-05"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "path": "/api/notifications?unread=true&page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/events"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances?page=1&limit=50"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances/reconciliation?cycle=2026-10"
+    },
+    {
+      "method": "GET",
+      "path": "/api/persons?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/users?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/lookups/advance-reasons?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances/reconciliation?cycle=2026-05"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "path": "/api/notifications?unread=true&page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/events"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances?page=1&limit=50"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances/reconciliation?cycle=2026-10"
+    },
+    {
+      "method": "GET",
+      "path": "/api/persons?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/users?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/lookups/advance-reasons?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances/reconciliation?cycle=2026-05"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "path": "/api/notifications?unread=true&page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/events"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances?page=1&limit=50"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances/reconciliation?cycle=2026-10"
+    },
+    {
+      "method": "GET",
+      "path": "/api/persons?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/users?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/lookups/advance-reasons?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances/reconciliation?cycle=2026-05"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "path": "/api/notifications?unread=true&page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/events"
+    },
+    {
+      "method": "GET",
+      "path": "/api/reason-codes?domain=payroll&page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/payroll/periods?from=2026-10&to=2026-10&page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sites?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/pay-cycles?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/payroll/runs?page=1&limit=50"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sites/01M4ZNEXMTWPNAVC5Q1CX89F3X/departments?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "path": "/api/notifications?unread=true&page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/events"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances?page=1&limit=50"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances/reconciliation?cycle=2026-10"
+    },
+    {
+      "method": "GET",
+      "path": "/api/persons?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/users?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/lookups/advance-reasons?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances/reconciliation?cycle=2026-05"
+    }
+  ],
+  "postRequests": [
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "path": "/api/notifications?unread=true&page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/events"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances?page=1&limit=50"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances/reconciliation?cycle=2026-10"
+    },
+    {
+      "method": "GET",
+      "path": "/api/persons?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/users?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/lookups/advance-reasons?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances/reconciliation?cycle=2026-05"
+    },
+    {
+      "method": "POST",
+      "path": "/api/advances/reconciliation?cycle=2026-05"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances/reconciliation?cycle=2026-05"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "path": "/api/notifications?unread=true&page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/events"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances?page=1&limit=50"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances/reconciliation?cycle=2026-10"
+    },
+    {
+      "method": "GET",
+      "path": "/api/persons?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/users?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/lookups/advance-reasons?page=1&limit=500"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances/reconciliation?cycle=2026-05"
+    },
+    {
+      "method": "POST",
+      "path": "/api/advances/reconciliation?cycle=2026-05"
+    },
+    {
+      "method": "GET",
+      "path": "/api/advances/reconciliation?cycle=2026-05"
+    },
+    {
+      "method": "GET",
+      "path": "/api/users?page=1&limit=500"
+    }
+  ],
+  "p2": {
+    "consoleWarnings": [
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "spanInsideOptionCount": 0,
+    "spanOptionWarning": false
+  },
+  "result": "PASS"
+}

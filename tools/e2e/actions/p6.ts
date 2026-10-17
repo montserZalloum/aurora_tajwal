@@ -123,6 +123,42 @@ export async function raiseReconciliation(page: ActionPage, input: { period: str
   })
 }
 
+/** Read the selected P-6 reconciliation period without raising queue items. */
+export async function readReconciliation(page: ActionPage, input: { period: string }, opts: ActionOptions = {}) {
+  if (!/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(input.period)) {
+    throw new HarnessError('CONFIGURATION', 'P-6 reconciliation requires a valid YYYY-MM period.')
+  }
+  return onScreen(page, 'P-6', 'readReconciliation', opts, async () => {
+    const period = page.getByTestId('p6-reconciliation-period-month')
+    await period.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    const matches = (response: import('playwright-core').Response) => {
+      const url = new URL(response.url())
+      return response.request().method() === 'GET'
+        && url.pathname === '/api/advances/reconciliation'
+        && url.searchParams.get('cycle') === input.period
+    }
+    const responsePromise = page.waitForResponse(matches, { timeout: opts.config?.timeoutMs ?? 30_000 })
+    const current = await period.inputValue()
+    if (current === input.period) {
+      const other = await period.locator('option').evaluateAll((options, desired) =>
+        options.map((option) => (option as HTMLOptionElement).value).find((value) => value && value !== desired) ?? '', input.period)
+      if (other) await period.selectOption(other)
+      else await page.reload()
+    }
+    await period.selectOption(input.period)
+    const response = await responsePromise
+    let json: unknown
+    try { json = await response.json() } catch (cause) {
+      throw new HarnessError('AUTOMATION', 'P-6 reconciliation read returned invalid JSON.', { cause })
+    }
+    return {
+      status: response.status(),
+      json,
+      reconcileButtonVisible: await page.getByTestId('p6-reconcile-now').isVisible().catch(() => false),
+    }
+  })
+}
+
 /** Read the chosen advance's rendered instalment rows from P-6. Keep the details dialog open when the caller needs visible evidence. */
 export async function readInstallments(page: ActionPage, input: P6RowInput & { keepOpen?: boolean }, opts: ActionOptions = {}) {
   return onScreen(page, 'P-6', 'readInstallments', opts, async () => {
