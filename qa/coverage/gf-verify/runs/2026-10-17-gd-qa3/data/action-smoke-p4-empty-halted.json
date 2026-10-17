@@ -1,0 +1,10 @@
+{
+  "database": "tajwal_qa_gdv3_attfirst",
+  "actor": "QA-GD3-PAYROLL",
+  "action": "p4.readPayslip",
+  "alias": "N25",
+  "month": "2026-05",
+  "status": "محجوبة",
+  "lineCount": 0,
+  "smoke": "PASS"
+}

@@ -1,0 +1,1 @@
+{"payable_seconds" : 0, "adjustment_kind" : "approved_reduction", "adjustment_to_seconds" : 0}

@@ -1,0 +1,97 @@
+{
+  "case": "G-93-3 payroll rerun and resolution",
+  "alias": "N25",
+  "postCorrectionCompute": {
+    "sequence": 2,
+    "status": "محجوب",
+    "screenshot": "screenshots/g93-case3-post-correction-compute.png"
+  },
+  "postCorrectionP4": {
+    "status": "محسوبة",
+    "lines": [
+      {
+        "type": "الأجر الأساسيعدد: 0 ثانية",
+        "quantity": "0",
+        "rate": "1.6129032258064516129011.0599",
+        "amount": "11.0599"
+      },
+      {
+        "type": "استحقاق يوم الراحةعدد: 24,685 ثانية",
+        "quantity": "24,685",
+        "rate": "1.612903225806451612900.0000",
+        "amount": "0.0000"
+      },
+      {
+        "type": "بدل العطلة الرسميةعدد: 0 ثانية",
+        "quantity": "0",
+        "rate": "1.612903225806451612900.0000",
+        "amount": "0.0000"
+      },
+      {
+        "type": "أجر إجازة— إجازة مرضيةأجر إجازة حسب الشرائح المعتمدةعدد: 86,400 ثانية",
+        "quantity": "86,400",
+        "rate": "1.6129032258064516129038.7096",
+        "amount": "38.7096"
+      },
+      {
+        "type": "بدل عام",
+        "quantity": null,
+        "rate": "50.000000000000000000000.0000",
+        "amount": "0.0000"
+      },
+      {
+        "type": "بدل غايات",
+        "quantity": null,
+        "rate": "50.0000000000000000000050.0000",
+        "amount": "50.0000"
+      },
+      {
+        "type": "الضمان الاجتماعي — حصة العامل30.0000تجاوز",
+        "quantity": null,
+        "rate": null,
+        "amount": "30.0000"
+      },
+      {
+        "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي57.0000تجاوز",
+        "quantity": null,
+        "rate": null,
+        "amount": "57.0000"
+      },
+      {
+        "type": "ضريبة الدخل0.0000تجاوز",
+        "quantity": null,
+        "rate": null,
+        "amount": "0.0000"
+      }
+    ],
+    "screenshot": "screenshots/g93-case3-post-correction-clean-p4.png"
+  },
+  "oracle": {
+    "source": "BR-10b + PD-760; monthly salary / 248 × roster hours × first-tier 100%",
+    "monthlySalary": "400.0000",
+    "rosterHoursOnSickDays": 24,
+    "expectedSickPay": 38.71,
+    "actualSickPay": 38.71
+  },
+  "paymentStartAfterCorrection": {
+    "result": "refused",
+    "status": 409,
+    "code": "BlockingItems",
+    "messageAr": "لا يمكن إقفال الفترة — 1 بنداً حاجباً مفتوحاً",
+    "detailsKeys": [
+      "items"
+    ],
+    "screenshot": "screenshots/g93-case3-post-correction-payment-guard.png"
+  },
+  "checks": {
+    "allPreResolutionVersionsHaltedAtZeroWithNoLines": true,
+    "conflictAutoClosedWithAudit": true,
+    "p4CleanAfterCorrection": true
+  },
+  "sqlReadback": {
+    "path": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gd-qa3/qa/coverage/gf-verify/runs/2026-10-17-gd-qa3/sql/1792236195368-g93-case3-rerun-readback.txt",
+    "conflictItemCount": 1,
+    "runCount": 4
+  },
+  "verdict": "VERIFIED"
+}

@@ -51,6 +51,7 @@ FROM import_batch WHERE source_file_name='QP1-batch-1-july.xlsx' ORDER BY import
 const batchText = needsCohort ? readonlyQuery(batchSql, { name: 'attendance-smoke-import-batch', config }).result.trim() : ''
 if (needsCohort && !batchText) throw new HarnessError('CONFIGURATION', 'The QP-1 July import batch is missing from the attendance clone.')
 const batch = batchText ? JSON.parse(batchText) as { id: string; status: string } : { id: '', status: '' }
+if (needsCohort && !['completed', 'completed_with_warnings'].includes(batch.status)) throw new HarnessError('CONFIGURATION', 'The QP-1 July import batch is not in a completed state.')
 
 const browser = await launchBrowser(config)
 const contexts = new Map<string, Awaited<ReturnType<typeof createContext>>>()
@@ -93,7 +94,7 @@ FROM day_classification WHERE person_id='${E02.id}' AND entry_date=DATE '2026-06
     if (!list.matchingVisibleRows || !list.visibleRowTexts.some(text => /مكتمل/.test(text))) {
       throw new Error(`T-5 July batch list missing completed batch: ${JSON.stringify(list)}`)
     }
-    const report = await t5.readCleaningReport(page, { sourceFileName: 'QP1-batch-1-july.xlsx', batchId: batch.id }, { config })
+    const report = await t5.readCleaningReport(page, { sourceFileName: 'QP1-batch-1-july.xlsx' }, { config })
     if (report.status !== 'completed' || !Object.keys(report.totals).length || report.totals.parsed_rows !== 250) {
       throw new Error(`T-5 July cleaning report expected 250 parsed rows: ${JSON.stringify(report)}`)
     }

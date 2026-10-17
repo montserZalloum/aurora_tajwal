@@ -242,8 +242,18 @@ if (only === 'gd-sick-conflict-copy') {
   await runGdSickConflictCopySmoke()
   process.exit(0)
 }
+if (only === 't1-adjust-hours') {
+  const { runT1AdjustHoursSmoke } = await import('./smoke-t1-adjust-hours.js')
+  await runT1AdjustHoursSmoke()
+  process.exit(0)
+}
 const health = await fetch(`${config.appUrl}/api/health`)
 if (!health.ok || health.headers.get('x-qa-upstream-port') !== String(config.apiPort)) throw new HarnessError('CONFIGURATION', 'QA app proxy is not connected to the configured API.')
+if (only === 'p4-empty-halted') {
+  const { runP4EmptyHaltedSmoke } = await import('./smoke-p4-empty-halted.js')
+  await runP4EmptyHaltedSmoke()
+  process.exit(0)
+}
 if (only === 'p7-adjustment') {
   const { runP7AdjustmentSmoke } = await import('./smoke-p7-adjustment.js')
   await runP7AdjustmentSmoke()
@@ -1663,7 +1673,7 @@ const cases: Record<string, () => Promise<void>> = {
 
       let frozenRefusal: { status: number; code: string | null } | null = null
       if (runLine.runStatus === 'completed') {
-        await p2.freezeRun(page, { runId, sequence: Number(runLine.sequence), reason: 'Run-02 frozen settlement refusal check' }, { config, evidence: 'none' })
+        await p2.freezeRun(page, { runId, sequence: Number(runLine.sequence), month: targetPeriod, scope: subject.scope, reason: 'Run-02 frozen settlement refusal check' }, { config, evidence: 'none' })
         try {
           await p7.addComponent(page, {
           personSearch: sourceName, categoryLabel, sign: -1, amount: '1.0000',
@@ -2342,7 +2352,8 @@ const cases: Record<string, () => Promise<void>> = {
   },
   'p2-freeze': async () => {
     const candidateRaw = readonlyQuery(
-      `SELECT json_build_object('run_id', r.id, 'sequence', r.sequence)::text FROM payroll_run r
+      `SELECT json_build_object('run_id', r.id, 'sequence', r.sequence, 'month', ap.year_month, 'scope', ap.department_id)::text
+         FROM payroll_run r JOIN accounting_period ap ON ap.id=r.accounting_period_id
         WHERE r.version_kind='payment' AND r.status='completed' AND r.frozen=false
           AND NOT EXISTS (
             SELECT 1 FROM payroll_run newer
@@ -2359,10 +2370,12 @@ const cases: Record<string, () => Promise<void>> = {
       process.stdout.write('SKIP p2.freezeRun reason=no-latest-completed-unfrozen-payment-run\n')
       return
     }
-    const candidate = JSON.parse(candidateRaw) as { run_id: string; sequence: number }
+    const candidate = JSON.parse(candidateRaw) as { run_id: string; sequence: number; month: string; scope: string }
     const result = await p2.freezeRun(page, {
       runId: candidate.run_id,
       sequence: candidate.sequence,
+      month: candidate.month,
+      scope: candidate.scope,
       reason: 'فحص إجراء التجميد من شاشة تشغيل الرواتب',
     }, { config, evidence: 'shot', evidenceKey: 'smoke-p2-freeze' })
     if (result.status !== 'frozen') throw new Error('P-2 freeze action did not read back frozen status')

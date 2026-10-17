@@ -11,8 +11,8 @@ const orgSchema = z.object({
   siteId: z.string().trim().min(1),
   departmentId: z.string().trim().min(1),
   prefix: z.string().regex(/^QA(?:-[A-Z0-9]+)*$/).optional(),
-  compositePersonas: z.array(z.enum(['hr_site_supervisor', 'department_head']))
-    .max(2).refine((values) => new Set(values).size === values.length, 'compositePersonas must not contain duplicates').optional(),
+  compositePersonas: z.array(z.enum(['hr_site_supervisor', 'department_head', 'attendance_manager']))
+    .max(3).refine((values) => new Set(values).size === values.length, 'compositePersonas must not contain duplicates').optional(),
   compositeEntityScope: z.boolean().optional(),
 }).strict().superRefine((org, context) => {
   if (org.compositeEntityScope && !org.compositePersonas?.includes('hr_site_supervisor')) {

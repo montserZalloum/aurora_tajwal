@@ -12,8 +12,9 @@ async function enter(page: ActionPage, input: SlipKey) {
   await choosePerson(page, input.person, 'p4-person-search-input', 'p4-person-search-option')
   await chooseMonth(page.getByTestId('p4-period'), input.month)
   if (input.version) await page.getByTestId('p4-version').selectOption(input.version)
-  await page.getByTestId('p4-tabs').or(page.getByTestId('p4-status')).first().waitFor({ state: 'visible' })
-  await page.getByTestId('p4-row').first().waitFor({ state: 'visible' })
+  // A valid halted payslip can have zero lines. The status badge is the stable
+  // readiness signal; waiting for a p4-row would time out on exactly that case.
+  await page.getByTestId('p4-status').first().waitFor({ state: 'visible' })
 }
 export async function openPayslip(page: ActionPage, input: SlipKey, opts: ActionOptions = {}) {
   return onScreen(page, 'P-4', 'openPayslip', opts, async () => {
@@ -50,7 +51,7 @@ export async function readPayslip(page: ActionPage, input: SlipKey, opts: Action
       if (!await tab.count()) throw new HarnessError('SELECTOR_NOT_FOUND', `P-4 ${input.slip} slip tab is not available for ${input.person} ${input.month}.`)
       await tab.click()
       await page.waitForLoadState('networkidle')
-      await page.getByTestId('p4-row').first().waitFor({ state: 'visible' })
+      await page.getByTestId('p4-status').first().waitFor({ state: 'visible' })
     }
     const lines = await page.getByTestId('p4-row').evaluateAll((items) => items.filter((item) => item.querySelector('button[title="لماذا هذا الرقم؟"]')).map((item) => {
       const text = (item.textContent ?? '').replace(/\s+/g, ' ').trim()
@@ -75,7 +76,7 @@ export async function readLineTrace(page: ActionPage, input: SlipKey & { line: s
         if (!await tab.count()) throw new HarnessError('SELECTOR_NOT_FOUND', `P-4 ${input.slip} slip tab is not available for ${input.person} ${input.month}.`)
         await tab.click()
         await page.waitForLoadState('networkidle')
-        await page.getByTestId('p4-row').first().waitFor({ state: 'visible' })
+        await page.getByTestId('p4-status').first().waitFor({ state: 'visible' })
       }
     }
     const line = await businessRow(page, 'p4-row', input.line)

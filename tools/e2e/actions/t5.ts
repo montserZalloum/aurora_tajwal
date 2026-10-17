@@ -55,6 +55,7 @@ export interface CleaningReportResult {
   batchId: string | null
   status: string
   totals: Record<string, number>
+  warningCodes: string[]
   ruleGroups: Array<{ rule: string; action: string; actionCount: number; punchCount: number }>
   visibleTiles: Record<string, string>
   quarantineRowsVisible: number
@@ -448,10 +449,30 @@ export async function readCleaningReport(
   opts: ActionOptions = {},
 ): Promise<CleaningReportResult> {
   return withEvidence(page, opts, 'Read the cleaning report', 'The selected batch exposes terminal cleaning counts.', async () => {
-    const responsePromise = page.waitForResponse((response) =>
-      response.request().method() === 'GET' && /\/api\/imports\/[^/]+\/cleaning-report$/.test(new URL(response.url()).pathname),
-    { timeout: 25_000 })
-    await gotoScreen(page, SCREEN, input.batchId ? { batch: input.batchId } : {}, { config: opts.config })
+    const isCleaningReport = (response: { request(): { method(): string }; url(): string }) =>
+      response.request().method() === 'GET'
+      && /\/api\/imports\/[^/]+\/cleaning-report$/.test(new URL(response.url()).pathname)
+    let responsePromise: ReturnType<typeof page.waitForResponse>
+    if (input.batchId) {
+      responsePromise = page.waitForResponse(isCleaningReport, { timeout: 25_000 })
+      await gotoScreen(page, SCREEN, { batch: input.batchId }, { config: opts.config })
+    } else {
+      await gotoScreen(page, SCREEN, {}, { config: opts.config })
+      const toggle = page.getByRole('button', { name: 'دفعات الاستيراد', exact: false }).first()
+      await toggle.waitFor({ state: 'visible' })
+      if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
+      const matchingRows = page.locator('main table tbody tr').filter({ hasText: input.sourceFileName })
+      await matchingRows.first().waitFor({ state: 'visible', timeout: 15_000 })
+      const matchingCount = await matchingRows.count()
+      if (matchingCount !== 1) {
+        throw new HarnessError(
+          matchingCount === 0 ? 'SELECTOR_NOT_FOUND' : 'SELECTOR_AMBIGUOUS',
+          `T-5 source file ${input.sourceFileName} matched ${matchingCount} visible batches; pass batchId when it is not unique.`,
+        )
+      }
+      responsePromise = page.waitForResponse(isCleaningReport, { timeout: 25_000 })
+      await matchingRows.first().click()
+    }
     let response = await responsePromise
     let payload = object(await response.json())
     const deadline = Date.now() + 90_000
@@ -476,6 +497,9 @@ export async function readCleaningReport(
     }
     const totals = Object.fromEntries(Object.entries(object(payload.totals))
       .filter((entry): entry is [string, number] => typeof entry[1] === 'number'))
+    const warningCodes = Array.isArray(payload.warnings)
+      ? payload.warnings.map((value) => String(object(value).code ?? '')).filter(Boolean)
+      : []
     const groups = Array.isArray(payload.rows) ? payload.rows : []
     const ruleGroups = groups.map((value) => {
       const row = object(value)
@@ -490,7 +514,7 @@ export async function readCleaningReport(
     return {
       sourceFileName: input.sourceFileName,
       batchId: input.batchId ?? null,
-      status: String(payload.status), totals, ruleGroups, visibleTiles,
+      status: String(payload.status), totals, warningCodes, ruleGroups, visibleTiles,
       quarantineRowsVisible: await page.locator('main table tbody tr').count(),
       downloadControlVisible: await download.isVisible().catch(() => false),
       classificationStatusText: await classification.isVisible().catch(() => false) ? (await classification.innerText()).trim() : null,
