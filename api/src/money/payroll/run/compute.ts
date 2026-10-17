@@ -54,6 +54,10 @@ import type {
   PersonLevelPassInput,
 } from '../index.js'
 import { readPayrollInputs, type PayrollInputs } from './inputs.js'
+import {
+  reconcileSickLeaveAttendanceConflicts,
+  type SickLeaveAttendanceConflict,
+} from '../sick-leave-attendance-conflict.js'
 import { runFinishedHooks } from './run-hooks.js'
 import { readSlipTotals, rederiveSlipTotals, slipTotalsOf } from '../slip-totals.js'
 import {
@@ -133,6 +137,8 @@ type RunHalt = {
   /** PD-673 §15.4 — EVERY open `segment_conflict` that halted this person, not just the one
    * `queue_item_id` can name. Absent for every other reason, which has at most one ticket. */
   conflict_item_ids?: string[]
+  /** G-93 dates measured for the person-window sick-leave halt. */
+  conflict_dates?: string[]
   rule_ids?: string[]
   summed_net?: string
   payslip_id?: string
@@ -1091,11 +1097,14 @@ async function evaluateAndPersist(
       // `conflict_item_ids`. Both ids are in the halt row; choosing only one and dropping the
       // rest would leave the second conflict with no way back from the run, and a supervisor
       // reading the halt would see one ticket and assume it was the whole story.
-      ...(input.halt.reason === 'segment_conflict'
+      ...(input.halt.reason === 'segment_conflict' || input.halt.reason === 'sick_leave_attendance_conflict'
         ? {
             queue_item_id: input.halt.conflictItemIds[0] ?? null,
             conflict_item_ids: input.halt.conflictItemIds,
           }
+        : {}),
+      ...(input.halt.reason === 'sick_leave_attendance_conflict'
+        ? { conflict_dates: input.halt.conflictDates }
         : {}),
     })
     return { slip, halts }
@@ -2032,7 +2041,35 @@ export async function runComputeInline(
     await ensureActor(tx, ctx.actorId, ctx.realm)
     await tx.query(`UPDATE payroll_run SET status = 'running' WHERE id = $1`, [runId])
 
-    const inputs = prefetched ?? (await readPayrollInputs(runId, ctx))
+    const fetchedInputs = prefetched ?? (await readPayrollInputs(runId, ctx))
+    const personIds = [...new Set(fetchedInputs.map((input) => input.person.id))].sort()
+    const fromDate = fetchedInputs.map((input) => input.periodStart).sort()[0]
+    const toDate = fetchedInputs.map((input) => input.periodEnd).sort().at(-1)
+    const conflicts: Map<string, SickLeaveAttendanceConflict[]> = fetchedInputs.length > 0
+      ? await reconcileSickLeaveAttendanceConflicts(tx, {
+          legalEntityId,
+          personIds,
+          ...(fromDate ? { fromDate } : {}),
+          ...(toDate ? { toDate } : {}),
+        })
+      : new Map<string, SickLeaveAttendanceConflict[]>()
+    const inputs = fetchedInputs.map((input) => {
+      const personConflicts = conflicts.get(input.person.id)
+      if (!personConflicts?.length) return input
+      const existingConflictIds = input.halt?.reason === 'segment_conflict'
+        || input.halt?.reason === 'sick_leave_attendance_conflict'
+        ? input.halt.conflictItemIds
+        : []
+      return {
+        ...input,
+        halt: {
+          reason: 'sick_leave_attendance_conflict' as const,
+          ruleIds: input.halt?.ruleIds ?? [],
+          conflictItemIds: [...new Set([...existingConflictIds, ...personConflicts.flatMap((conflict) => conflict.queueItemIds)])].sort(),
+          conflictDates: [...new Set(personConflicts.map((conflict) => conflict.entryDate))].sort(),
+        },
+      }
+    })
     await tx.query(`UPDATE payroll_run SET progress_total = $2, progress_done = 0 WHERE id = $1`, [
       runId,
       inputs.length,

@@ -497,25 +497,29 @@ export async function overrideBlocker(
   //
   // It is refused here as a per-kind guard rather than by relying on the general overridable
   // set: a new kind inherits nothing. This is the route wall for the R7 held-evidence state.
-  const conflictItem = await appPool().query<{ id: string }>(
-    `SELECT id
+  const conflictItem = await appPool().query<{ id: string; kind: string }>(
+    `SELECT id, kind
        FROM review_queue_item
-      WHERE id = $1 AND legal_entity_id = $2 AND kind = 'segment_conflict'
+      WHERE id = $1 AND legal_entity_id = $2
+        AND kind IN ('segment_conflict', 'sick_leave_attendance_conflict')
         AND status <> 'resolved' AND period = $3`,
     [input.queue_item_id, period.legal_entity_id, period.year_month],
   )
   if (conflictItem.rows[0]) {
+    const sickConflict = conflictItem.rows[0].kind === 'sick_leave_attendance_conflict'
     throw new DomainError({
       code: DOMAIN_ERROR_CODES.ValidationFailed,
       status: 409,
-      messageAr:
-        'لا يمكن تجاوز تعارض الفترات — يُحل التعارض في سجل المراجعة ثم يُعاد الإقفال',
-      messageEn:
-        'a segment conflict cannot be overridden; resolve it on the review queue and re-run the close (PD-673 §15.4)',
+      messageAr: sickConflict
+        ? 'لا يمكن تجاوز تعارض الحضور مع الإجازة المرضية — صحّح الحضور من المسار المعتمد ثم أعد الإقفال'
+        : 'لا يمكن تجاوز تعارض الفترات — يُحل التعارض في سجل المراجعة ثم يُعاد الإقفال',
+      messageEn: sickConflict
+        ? 'an attendance/approved sick-leave conflict cannot be overridden; correct attendance and re-run the close (G-93)'
+        : 'a segment conflict cannot be overridden; resolve it on the review queue and re-run the close (PD-673 §15.4)',
       details: {
         period_id: period.id,
         queue_item_id: input.queue_item_id,
-        kind: 'segment_conflict',
+        kind: conflictItem.rows[0].kind,
       },
     })
   }

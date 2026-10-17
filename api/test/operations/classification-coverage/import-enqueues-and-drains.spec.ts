@@ -17,6 +17,7 @@ import { ownerPool, truncateAll } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 import { enqueueClassificationRequests } from '../../../src/operations/attendance/ingestion/classification-requests.js'
 import { drainClassificationRequests } from '../../../src/operations/classification/request-drain.js'
+import { seedLeaveRequestFixture, seedLeaveTypesFixture } from '../../fixtures/p5/index.js'
 
 /**
  * PD-542 — a real device import writes requests only after its stations have
@@ -182,6 +183,72 @@ describe('queued classification after attendance import', () => {
       counts: { pending: 0, running: 0, complete: 1, failed: 0 },
       first_error: null,
     })
+  })
+
+  it('late T-5 import after approved sick leave retains attendance and raises the measured T-7 conflict after durable classification drain', async () => {
+    const world = await seedWorld({ claimBadge: true })
+    const leaveTypes = await seedLeaveTypesFixture()
+    const sickTypeId = leaveTypes.SICK
+    if (!sickTypeId) throw new Error('seedLeaveTypesFixture returned no SICK type')
+    const leave = await seedLeaveRequestFixture({
+      personId: world.person.id,
+      contractId: world.contract.id,
+      leaveTypeId: sickTypeId,
+      from: ENTRY_DATE,
+      to: ENTRY_DATE,
+      days: '1.00',
+      status: 'approved',
+    })
+    const { agent } = await app.asStaff()
+    const batchId = await upload(agent, world.device.id)
+
+    const { rows: beforeDrain } = await ownerPool().query<{ id: string; entry_date: string; retained: boolean }>(
+      `SELECT id, entry_date::text, NOT voided_by_reattribution AS retained FROM attendance_record WHERE employment_contract_id = $1 AND entry_date = $2::date`,
+      [world.contract.id, ENTRY_DATE],
+    )
+    expect(beforeDrain.length, 'the real T-5 importer must retain both imported attendance records').toBeGreaterThan(0)
+    expect(beforeDrain.every((record) => record.retained)).toBe(true)
+    expect(await requestsForBatch(batchId)).toMatchObject([{ status: 'pending', source_kind: 'import', source_ref: batchId }])
+
+    await drainClassificationRequests()
+
+    const { rows: classified } = await ownerPool().query<{ id: string; basic_seconds: string }>(
+      `SELECT ar.id, dc.basic_seconds::text
+         FROM attendance_record ar
+         JOIN day_classification dc ON dc.attendance_record_id = ar.id
+        WHERE ar.employment_contract_id = $1 AND ar.entry_date = $2::date AND NOT ar.voided_by_reattribution
+        ORDER BY ar.id`,
+      [world.contract.id, ENTRY_DATE],
+    )
+    expect(classified.length).toBeGreaterThan(0)
+    expect(classified.some((record) => Number(record.basic_seconds) > 0), 'the import must classify to payroll basic hours').toBe(true)
+    expect((await requestsForBatch(batchId))[0]?.status).toBe('complete')
+
+    const { rows: conflicts } = await ownerPool().query<{
+      id: string
+      kind: string
+      status: string
+      blocks_close: boolean
+      subject_ref: { person_id?: string; entry_date?: string }
+      evidence: Record<string, unknown>
+    }>(
+      `SELECT id, kind, status, blocks_close, subject_ref, evidence
+         FROM review_queue_item
+        WHERE kind = 'sick_leave_attendance_conflict'
+          AND person_id = $1 AND subject_ref->>'entry_date' = $2
+          AND status <> 'resolved'`,
+      [world.person.id, ENTRY_DATE],
+    )
+    expect(conflicts).toHaveLength(1)
+    expect(conflicts[0]).toMatchObject({
+      kind: 'sick_leave_attendance_conflict',
+      status: 'open',
+      blocks_close: true,
+      subject_ref: { person_id: world.person.id, entry_date: ENTRY_DATE },
+    })
+    expect(conflicts[0]?.evidence['leave_request_ids']).toEqual([leave.id])
+    expect(conflicts[0]?.evidence['attendance_record_ids']).toEqual(expect.arrayContaining(classified.map((record) => record.id)))
+    expect(beforeDrain.map((record) => record.id).sort()).toEqual(classified.map((record) => record.id).sort())
   })
 
   it('badge mapping and import rerun enqueue with their own source kinds', async () => {

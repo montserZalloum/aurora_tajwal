@@ -179,6 +179,7 @@ const HALT_QUEUE_KIND: Record<string, QueueKind> = {
   // supervisor actually has to clear. Falling back to `negative_net` would point the accountant
   // at an unrelated queue and leave the conflict with no owner on T-7.
   segment_conflict: 'segment_conflict',
+  sick_leave_attendance_conflict: 'sick_leave_attendance_conflict',
 }
 
 /**
@@ -671,7 +672,18 @@ export async function collectBlockers(
         AND conflict_pair.id = rqi.subject_ref->>'punch_pair_id'
       WHERE rqi.status <> 'resolved'
         AND rqi.legal_entity_id = $1
-        AND rqi.department_id = $2
+        AND (
+          rqi.department_id = $2
+          OR (rqi.kind = 'sick_leave_attendance_conflict' AND EXISTS (
+                SELECT 1 FROM employment_contract affected_contract
+                 WHERE affected_contract.legal_entity_id = rqi.legal_entity_id
+                   AND affected_contract.person_id = rqi.person_id
+                   AND affected_contract.department_id = $2
+                   AND affected_contract.effective_from <= (rqi.subject_ref->>'entry_date')::date
+                   AND (affected_contract.effective_to IS NULL
+                        OR (rqi.subject_ref->>'entry_date')::date < affected_contract.effective_to)
+              ))
+        )
         AND rqi.period = $3`,
     [period.legal_entity_id, period.department_id, period.year_month],
   )
@@ -705,7 +717,8 @@ export async function collectBlockers(
     // for this one — the same asymmetry as `unapprovedDaysBlocker`, which never consults it at
     // all. The route that ACCEPTS such a request refuses it there (§ `overrideBlocker`), so this
     // is the second of two walls, not the only one.
-    if (item.kind !== 'segment_conflict' && overridden.has(item.id)) continue
+    const forcedSickConflict = item.kind === 'sick_leave_attendance_conflict'
+    if (item.kind !== 'segment_conflict' && !forcedSickConflict && overridden.has(item.id)) continue
     const resolved = await sla.for(item.kind, item.site_id)
     // PD-673 §15.4 — `segment_conflict` is forced, NOT resolved from `queue_sla`, and this is the
     // loop that has to say so. The item is INSERTED with `blocks_close = true` precisely because a
@@ -714,7 +727,7 @@ export async function collectBlockers(
     // SLA resolver, and a brand-new kind has no SLA rule yet, so the resolver answered
     // `blocks_close = false` and every real conflict was silently dropped from the close. Reading
     // the flag off the rule would have made §15.4's guarantee depend on a site adding a row.
-    if (item.kind !== 'segment_conflict' && !resolved.blocks_close) continue
+    if (item.kind !== 'segment_conflict' && !forcedSickConflict && !resolved.blocks_close) continue
     // PD-470: the item's OWN escalation role — written at detection from the rule that
     // applied then (P3-FIX-05) — is its owner; the active rule set is the fallback for an
     // item detected before that column was written.
@@ -820,7 +833,7 @@ export async function collectBlockers(
       if (seen.has(queueItemId)) continue
       // PD-673 §15.4 — not overridable here either, for the same reason as loop (a): an
       // approved override on a `segment_conflict` must not unblock the close.
-      if (kind !== 'segment_conflict' && overridden.has(queueItemId)) continue
+      if (kind !== 'segment_conflict' && kind !== 'sick_leave_attendance_conflict' && overridden.has(queueItemId)) continue
       // No exempt check on this branch, and that is deliberate rather than an oversight: the
       // R7 carve-out is enforced at the SOURCE (`readSegmentConflictHalt` in
       // `payroll/run/inputs.ts`, which asks `isFixedPayExempt` per conflicted day), so a

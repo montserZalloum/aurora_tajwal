@@ -114,6 +114,8 @@ export type SubjectRefByQueueKind = {
    * about ONE thing and the pair is read together on the conflict screen.
    */
   segment_conflict: { punch_pair_id: string; person_id: string; entry_date: string }
+  /** G-93: approved sick leave overlaps a payroll-effective attendance day. */
+  sick_leave_attendance_conflict: { person_id: string; entry_date: string }
   /** §2.4. The badge is the subject, not each punch behind it — E-4 sorts a badge queue by
    *  `punch_count`, and 40 punches from one unknown badge are ONE mapping decision.
    *
@@ -244,6 +246,7 @@ export const SUBJECT_REF_KEYS = {
   // The held segment is the subject; the person and the day are what the conflict is ABOUT
   // and what the halt, the hold and the close block are all scoped by (§15.4).
   segment_conflict: ['punch_pair_id', 'person_id', 'entry_date'],
+  sick_leave_attendance_conflict: ['person_id', 'entry_date'],
   unknown_badge: ['raw_badge', 'device_serial', 'period'],
   ambiguous_badge: ['raw_badge', 'device_serial', 'period'],
   foreign_candidate: ['raw_badge', 'device_serial', 'period'],

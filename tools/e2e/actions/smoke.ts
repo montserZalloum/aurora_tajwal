@@ -231,6 +231,11 @@ function segmentActionActor(): string {
 
 const config = loadConfig()
 if (!config.expectedDb?.startsWith('tajwal_qa_')) throw new HarnessError('CONFIGURATION', 'Action smoke requires a guarded tajwal_qa_* database.')
+if (only === 'gd-sick-conflict-copy') {
+  const { runGdSickConflictCopySmoke } = await import('./smoke-gd-sick-conflict-copy.js')
+  await runGdSickConflictCopySmoke()
+  process.exit(0)
+}
 const health = await fetch(`${config.appUrl}/api/health`)
 if (!health.ok || health.headers.get('x-qa-upstream-port') !== String(config.apiPort)) throw new HarnessError('CONFIGURATION', 'QA app proxy is not connected to the configured API.')
 if (only === 'p7-adjustment') {

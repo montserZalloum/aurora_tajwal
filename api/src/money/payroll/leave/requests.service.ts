@@ -38,6 +38,7 @@ import {
 } from './leave-support.js'
 import type { LeaveRequestService } from '../index.js'
 import { approvedLeaveIsFinalError, missingLeaveTierScheduleError } from './errors.js'
+import { refuseSickLeaveApprovalForAttendance } from '../sick-leave-attendance-conflict.js'
 
 /**
  * Leave requests and their approval (spec §1.4, §2.7; FR-PAY-15; PD-372).
@@ -517,6 +518,14 @@ export function createLeaveRequestService(): LeaveRequestService {
         }
 
         const type = await readTypeScoped(tx, request.leave_type_id, entityId)
+        if (type.kind === 'sick') {
+          await refuseSickLeaveApprovalForAttendance(tx, {
+            legalEntityId: entityId ?? request.legal_entity_id,
+            personId: request.person_id,
+            fromDate: request.from_date,
+            toDate: request.to_date,
+          })
+        }
         const { rows: scheduleRows } = await tx.query<{ has_live_tiers: boolean }>(
           `SELECT EXISTS (
              SELECT 1 FROM leave_tier

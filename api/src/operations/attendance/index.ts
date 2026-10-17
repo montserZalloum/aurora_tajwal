@@ -653,6 +653,7 @@ export type { OfflineCaptureContext } from './offline/offline-capture.js'
  * (spec §2.9).
  */
 export { attendanceRecordWriteHooks } from './records/write-hooks.js'
+export { lockPersonSegments } from './segments/segment-arrival.js'
 export type { AttendanceRecordWriteEvent } from './records/write-hooks.js'
 export { attendanceSheetChangeHooks, publishAttendanceSheetChange, setAttendanceSheetChangeCause, withAttendanceSheetChangeBatch } from './records/sheet-change-hooks.js'
 export type { AttendanceSheetChangeEvent, AttendanceSheetChangeCause, AttendanceSheetKey, WorkflowEditAudit } from './records/sheet-change-hooks.js'

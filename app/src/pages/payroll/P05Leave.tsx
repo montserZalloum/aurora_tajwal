@@ -706,7 +706,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </p>
             )}
             {decide.isError && (
-              <div className="space-y-1">
+              <div data-testid={TESTIDS.p5.approvalError} className="space-y-1">
                 <div className="flex items-start gap-1.5 text-[11px] text-red-700 bg-red-50 border border-red-300 rounded p-2">
                   <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                   <span className="font-bold">{decide.error.messageAr || decide.error.messageEn}</span>

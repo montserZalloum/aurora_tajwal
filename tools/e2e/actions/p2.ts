@@ -482,6 +482,28 @@ export async function readBlockers(page: ActionPage, _input: object = {}, opts: 
   return readTable(card.locator('table').first())
 }
 
+/** Read the owner-defined P-2 person hold guidance and its T-7 queue link. */
+export async function readSickLeaveAttendanceConflict(page: ActionPage, _input: Record<string, never> = {}, opts: ActionOptions = {}) {
+  return withEvidence(page, opts, { name: 'readSickLeaveAttendanceConflict', screen: 'P-2', expected: 'the conflicted person hold lists dates, states the zero-pay result, explains attendance correction, and links to T-7' }, async () => {
+    const message = page.getByTestId('p2-sick-leave-attendance-conflict')
+    await message.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 15_000 })
+    const text = (await message.innerText()).replace(/\s+/g, ' ').trim()
+    const row = message.locator('xpath=ancestor::tr[1]')
+    const details = row.getByTestId('p2-sick-leave-attendance-conflict-details')
+    await details.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 15_000 })
+    const detailsText = (await details.innerText()).replace(/\s+/g, ' ').trim()
+    const queueLink = row.getByTestId('p2-queue-item')
+    return {
+      text,
+      conflictDates: [...detailsText.matchAll(/\b\d{4}-\d{2}-\d{2}\b/g)].map((match) => match[0]),
+      zeroPay: detailsText.includes('المبلغ الموقوف لهذا الشخص صفر')
+        && detailsText.includes('لا يُحتسب الأساسي ولا أجر الإجازة المرضية'),
+      queueHref: await queueLink.count() ? await queueLink.getAttribute('href') : null,
+      actionable: text.includes('تصحيح الدوام') && text.includes('المسؤول المخوّل'),
+    }
+  })
+}
+
 export async function proposeNegativeNetDecision(page: ActionPage, input: { rowKey: string; choice: string; note: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'P-2', 'proposeNegativeNetDecision', opts, async () => {
     const row = await businessRow(page, 'p2-row', input.rowKey)

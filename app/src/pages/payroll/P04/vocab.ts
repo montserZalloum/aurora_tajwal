@@ -27,6 +27,8 @@ export const PAYSLIP_HALT_REASON_AR: Record<PayslipHaltReason, string> = {
   // not the run — one conflict must never stop a whole department the way the PD-661 gate
   // would, and it carries no override.
   segment_conflict: 'تعارض بين الحضور المعتمد وبصمة الجهاز — الكشوف موقوفة حتى الحسم',
+  sick_leave_attendance_conflict:
+    'تعارض الحضور مع الإجازة المرضية — صحّح الحضور من شاشة تصحيح الدوام، وإذا كان الحضور صحيحاً فتواصل مع المسؤول المخوّل لمراجعة الحالة',
   continuity: 'خرق استمرارية التصنيف',
   no_rule: 'قاعدة احتساب مفقودة',
   ambiguous_rule: 'قاعدة احتساب ملتبسة',

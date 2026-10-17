@@ -2,6 +2,42 @@ import { Module } from '@nestjs/common'
 import { registerPayrollDryRunEvaluator, registerPayrollPreviewer } from './pay-model.factories.js'
 import { PayrollRunController } from './payroll-run.controller.js'
 import { registerPayrollQueueRechecks } from './queue-rechecks/index.js'
+import { attendanceRecordWriteHooks, recheckQueueItems } from '../../operations/attendance/index.js'
+import { classificationCompletionHooks } from '../../operations/classification/index.js'
+import {
+  reconcileSickLeaveAttendanceConflicts,
+  runSickLeaveAttendanceConflictWriteCheck,
+  SICK_LEAVE_ATTENDANCE_CONFLICT,
+} from './sick-leave-attendance-conflict.js'
+import type { Tx } from '../../platform/db/tx.js'
+
+async function recheckSickConflictPeople(tx: Tx, legalEntityId: string, attendanceRecordIds: readonly string[]): Promise<void> {
+  const { rows } = await tx.query<{ person_id: string }>(
+    `SELECT affected.person_id
+       FROM (
+         SELECT ar.person_id
+           FROM attendance_record ar
+          WHERE ar.legal_entity_id = $1 AND ar.id = ANY($2::text[])
+            AND ar.person_id IS NOT NULL
+         UNION
+         SELECT q.person_id
+           FROM review_queue_item q
+          WHERE q.legal_entity_id = $1
+            AND q.kind = $3
+            AND q.status <> 'resolved'
+            AND q.person_id IS NOT NULL
+            AND (q.evidence->'attendance_record_ids') ?| $2::text[]
+       ) affected
+      ORDER BY affected.person_id`,
+    [legalEntityId, [...attendanceRecordIds], SICK_LEAVE_ATTENDANCE_CONFLICT],
+  )
+  if (rows.length === 0) return
+  await recheckQueueItems({
+    kinds: [SICK_LEAVE_ATTENDANCE_CONFLICT],
+    legalEntityId,
+    personIds: rows.map((row) => row.person_id),
+  })
+}
 
 /**
  * P5-T05 — the payroll run HTTP surface (`money/payroll`).
@@ -37,5 +73,16 @@ export class PayrollRunModule {
     registerPayrollDryRunEvaluator()
     registerPayrollPreviewer()
     registerPayrollQueueRechecks()
+    attendanceRecordWriteHooks.register('payroll_sick_leave_attendance_conflict', async (event) => {
+      await runSickLeaveAttendanceConflictWriteCheck(event)
+      await recheckSickConflictPeople(event.tx, event.legalEntityId, event.attendanceRecordIds)
+    })
+    classificationCompletionHooks.register('payroll_sick_leave_attendance_conflict', async (event) => {
+      await reconcileSickLeaveAttendanceConflicts(event.tx, {
+        legalEntityId: event.legalEntityId,
+        attendanceRecordIds: event.attendanceRecordIds,
+      })
+      await recheckSickConflictPeople(event.tx, event.legalEntityId, event.attendanceRecordIds)
+    })
   }
 }

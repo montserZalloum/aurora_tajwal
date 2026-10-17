@@ -3,7 +3,7 @@ import { clickAndWaitForApi } from '../act.js'
 import { loadConfig } from '../config.js'
 import { HarnessError, ProductError } from '../errors.js'
 import type { Locator } from 'playwright-core'
-import { byTestIdOrText, choosePerson, onScreen } from './_ui.js'
+import { byTestIdOrText, choosePerson, onScreen, withEvidence } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
 
 type LeaveRequestResponse = { id?: string; request?: { id?: string }; leave_request?: { id?: string } }
@@ -211,6 +211,8 @@ export async function approveRequest(page: ActionPage, input: {
   conditionKind?: '' | 'hospitalised' | 'medical_committee'
   note?: string
   document?: string
+  /** Accept the owner-defined 409 response for an approved sick leave/attendance overlap. */
+  expectSickAttendanceConflict?: boolean
 }, opts: ActionOptions = {}) {
   return onScreen(page, 'P-5', 'approveRequest', opts, async () => {
     await chooseLeavePerson(page, input.person, opts.config?.timeoutMs)
@@ -233,7 +235,11 @@ export async function approveRequest(page: ActionPage, input: {
       if (!uploaded.ok()) throw new ProductError('API_NON_2XX', `Leave approval document returned HTTP ${uploaded.status()}.`, { status: uploaded.status(), payload: body })
       await dialog.getByText('مستند مرفوع', { exact: false }).waitFor({ state: 'visible' })
     }
-    const result = await clickAndWaitForApi(byTestIdOrText(page, 'p5-confirm-approve', 'button', 'اعتماد الطلب'), {
+    const approveButton = byTestIdOrText(page, 'p5-confirm-approve', 'button', 'اعتماد الطلب')
+    if (input.expectSickAttendanceConflict) {
+      return submitSickAttendanceConflictApproval(page, requestId, { ...opts, evidence: 'none' })
+    }
+    const result = await clickAndWaitForApi(approveButton, {
       page, method: 'POST', urlPattern: new RegExp(`/api/leave-requests/${requestId}/approve(?:\\?|$)`),
     })
     const payload = result.json as Record<string, unknown>
@@ -248,6 +254,41 @@ export async function approveRequest(page: ActionPage, input: {
       entitlementDaysTaken: typeof request['entitlement_days_taken'] === 'string' ? request['entitlement_days_taken'] : null,
       unpaidDays: typeof request['unpaid_days'] === 'string' ? request['unpaid_days'] : null,
     }
+  })
+}
+
+/** Submit the approval confirmation and require the stable sick attendance 409 response. */
+export async function submitSickAttendanceConflictApproval(page: ActionPage, requestId: string, opts: ActionOptions = {}) {
+  return withEvidence(page, opts, { name: 'submitSickAttendanceConflictApproval', screen: 'P-5', expected: 'the server refuses the sick approval with its stable attendance-conflict code' }, async () => {
+    const urlPattern = new RegExp(`/api/leave-requests/${requestId}/approve(?:\\?|$)`)
+    const responsePromise = page.waitForResponse((response) => response.request().method() === 'POST' && urlPattern.test(response.url()), { timeout: opts.config?.timeoutMs ?? 30_000 })
+    void responsePromise.catch(() => undefined)
+    await byTestIdOrText(page, 'p5-confirm-approve', 'button', 'اعتماد الطلب').click()
+    const response = await responsePromise
+    const payload = await response.json().catch(() => ({})) as Record<string, unknown>
+    if (response.status() !== 409 || payload['code'] !== 'SickLeaveAttendanceConflict') {
+      throw new ProductError('API_NON_2XX', `Expected sick attendance conflict refusal, received HTTP ${response.status()}.`, { status: response.status(), payload })
+    }
+    await page.getByTestId('p5-approval-error').or(page.getByText('لا يمكن اعتماد الإجازة المرضية', { exact: false })).first().waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 15_000 })
+    return {
+      status: response.status(),
+      requestId,
+      conflict: true,
+      errorCode: String(payload['code']),
+      messageAr: typeof payload['message_ar'] === 'string' ? payload['message_ar'] : '',
+      details: payload['details'] ?? null,
+    }
+  })
+}
+
+/** Read the P-5 approval refusal after the server has rejected a sick overlap. */
+export async function readSickAttendanceRefusal(page: ActionPage, _input: Record<string, never> = {}, opts: ActionOptions = {}) {
+  return withEvidence(page, opts, { name: 'readSickAttendanceRefusal', screen: 'P-5', expected: 'the sick attendance refusal and Arabic guidance are visible' }, async () => {
+    const alert = page.getByTestId('p5-approval-error').or(page.getByText('لا يمكن اعتماد الإجازة المرضية', { exact: false })).first()
+    await alert.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 15_000 })
+    const messageAr = (await alert.innerText()).replace(/\s+/g, ' ').trim()
+    const dates = [...messageAr.matchAll(/\b\d{4}-\d{2}-\d{2}\b/g)].map((match) => match[0])
+    return { messageAr, dates, actionable: /صحّح الحضور|تواصل مع المسؤول المخوّل/.test(messageAr) }
   })
 }
 

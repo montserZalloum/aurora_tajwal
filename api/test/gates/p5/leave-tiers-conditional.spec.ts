@@ -232,6 +232,7 @@ describe('gate p5 · leave-tiers-conditional: sick day 20 is conditional, never 
       payRateKind: 'monthly',
       payRate: '600.0000',
       hoursPerDay: 8,
+      workedDays: [],
       classify: false,
     })
     const request = await seedLeaveRequestFixture({
@@ -277,6 +278,7 @@ describe('gate p5 · leave-tiers-conditional: sick day 20 is conditional, never 
       payRateKind: 'monthly',
       payRate: '600.0000',
       hoursPerDay: 8,
+      workedDays: [],
       classify: false,
     })
     const request = await seedLeaveRequestFixture({
@@ -309,6 +311,7 @@ describe('gate p5 · leave-tiers-conditional: sick day 20 is conditional, never 
       payRateKind: 'monthly',
       payRate: '600.0000',
       hoursPerDay: 8,
+      workedDays: [],
       classify: false,
     })
     const request = await seedLeaveRequestFixture({
@@ -340,6 +343,7 @@ describe('gate p5 · leave-tiers-conditional: sick day 20 is conditional, never 
       payRateKind: 'monthly',
       payRate: '600.0000',
       hoursPerDay: 8,
+      workedDays: [],
       classify: false,
     })
     const priorSnapshot = [{ date: '2026-05-04', pct: '0.00', sequence: null }]
@@ -386,6 +390,7 @@ describe('gate p5 · leave-tiers-conditional: sick day 20 is conditional, never 
       payRateKind: 'monthly',
       payRate: '600.0000',
       hoursPerDay: 8,
+      workedDays: [],
       classify: false,
     })
     // 19 days earlier in the contract year, so the new request starts at sick day 20.
@@ -426,6 +431,7 @@ describe('gate p5 · leave-tiers-conditional: sick day 20 is conditional, never 
       payRateKind: 'monthly',
       payRate: '600.0000',
       hoursPerDay: 8,
+      workedDays: [],
       classify: false,
     })
     await seedLeaveRequestFixture({
@@ -468,6 +474,7 @@ describe('gate p5 · leave-tiers-conditional: sick day 20 is conditional, never 
       payRateKind: 'monthly',
       payRate: '600.0000',
       hoursPerDay: 8,
+      workedDays: [],
       classify: false,
     })
     await seedLeaveRequestFixture({
@@ -510,6 +517,7 @@ describe('gate p5 · leave-tiers-conditional: sick day 20 is conditional, never 
       payRateKind: 'monthly',
       payRate: '600.0000',
       hoursPerDay: 8,
+      workedDays: [],
       classify: false,
     })
     const request = await seedLeaveRequestFixture({

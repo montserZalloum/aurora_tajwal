@@ -228,6 +228,7 @@ export type PayrollInputs = {
   halt:
     | { reason: 'no_rule' | 'ambiguous_rule'; ruleIds: string[]; conflictItemIds?: never }
     | { reason: 'segment_conflict'; ruleIds: string[]; conflictItemIds: string[] }
+    | { reason: 'sick_leave_attendance_conflict'; ruleIds: string[]; conflictItemIds: string[]; conflictDates: string[] }
     | null
   /**
    * PD-562 — populated ONLY when this contract's days resolve MORE THAN ONE rule set
