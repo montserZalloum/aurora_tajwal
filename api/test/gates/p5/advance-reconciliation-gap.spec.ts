@@ -200,7 +200,7 @@ describe('G-94 · reconciliation reads are pure; only the explicit recovery oper
         payslip_lines: number
       }>(
         `SELECT
-           (SELECT count(*)::int FROM review_queue_item WHERE legal_entity_id = $1 AND kind = 'advance_reconciliation_gap' AND subject_ref->>'pay_cycle_id' = $2) AS queue_items,
+           (SELECT count(*)::int FROM review_queue_item WHERE legal_entity_id = $1 AND kind = 'advance_reconciliation_gap') AS queue_items,
            (SELECT count(*)::int FROM audit_event) AS audit_events,
            (SELECT count(*)::int FROM advance) AS advances,
            (SELECT count(*)::int FROM advance_installment) AS installments,
@@ -208,7 +208,7 @@ describe('G-94 · reconciliation reads are pure; only the explicit recovery oper
            (SELECT count(*)::int FROM payroll_run) AS payroll_runs,
            (SELECT count(*)::int FROM payslip) AS payslips,
            (SELECT count(*)::int FROM payslip_line) AS payslip_lines`,
-        [month.org.legalEntityId, cycle.id],
+        [month.org.legalEntityId],
       )
       return rows[0]!
     }
@@ -226,6 +226,12 @@ describe('G-94 · reconciliation reads are pure; only the explicit recovery oper
     expect(forbiddenRaise.status, forbiddenRaise.text).toBe(403)
 
     const raiser = await app.asStaffWith(['payroll.advance.recovery'])
+    const missingScope = await raiser.agent.post('/api/advances/reconciliation').send({})
+    expect(missingScope.status, missingScope.text).toBe(422)
+    const unknownScope = await raiser.agent.post('/api/advances/reconciliation?cycle=not-a-cycle-or-period').send({})
+    expect(unknownScope.status, unknownScope.text).toBe(422)
+    expect(await rowCounts(), 'invalid explicit reconciliation scopes must not write queue, audit, or business rows').toEqual(before)
+
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const response = await raiser.agent.post(`/api/advances/reconciliation?cycle=${cycle.id}`).send({})
       expect(response.status, response.text).toBe(201)

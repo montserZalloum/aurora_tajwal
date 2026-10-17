@@ -516,6 +516,7 @@ describe('payroll queue re-checks — a measured payroll item closes when its co
       status: 'disbursed',
       voucherNo: 'RECHECK-GAP-1',
       channel: 'bank',
+      installments: [{ sequence: 1, duePeriod: P5_PERIOD_MAY, amount: '1000.0000' }],
     })
     await seedPayslipFixture({
       payrollRunId: run.id,
@@ -527,7 +528,7 @@ describe('payroll queue re-checks — a measured payroll item closes when its co
       net: '-600.0000',
       lines: [{ lineType: 'advance_repayment', quantity: '1.00', exactAmount: '1200.0000' }],
     })
-    const first = await createAdvanceReconciliationService().reconcile(await readerContext(), 'RECHECK-CYCLE')
+    const first = await createAdvanceReconciliationService().reconcile(await readerContext(), P5_PERIOD_MAY, { raiseQueueItems: true })
     expect(first.gap).toBe('200.0000')
     const item = await soleItem('advance_reconciliation_gap')
 

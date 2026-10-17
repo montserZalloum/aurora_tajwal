@@ -73,8 +73,8 @@ describe('reprice · an hours override is priced in hours on the per-hour unit_r
     expect(out.exact).toBe('0')
   })
 
-  it('refuses a manual override that would turn a whole advance instalment into a partial deduction', () => {
-    expect(() => reprice(
+  it('keeps line re-pricing pure; proposal/application policy is checked outside the shared writer so void can restore a legacy line', () => {
+    expect(reprice(
       {
         line_type: 'advance_repayment',
         hour_class: null,
@@ -85,6 +85,6 @@ describe('reprice · an hours override is priced in hours on the per-hour unit_r
         amount: '50.0000',
       },
       '30.0000',
-    )).toThrow(/advance instalments must be recovered in full/)
+    ).exact).toBe('30')
   })
 })

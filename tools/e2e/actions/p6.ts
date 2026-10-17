@@ -109,12 +109,18 @@ export async function disburseAdvance(page: ActionPage, input: P6RowInput, opts:
   })
 }
 
-/** Explicitly reconcile advance rows and let the server raise any matching review item. */
-export async function raiseReconciliation(page: ActionPage, _input: Record<never, never> = {}, opts: ActionOptions = {}) {
-  return onScreen(page, 'P-6', 'raiseReconciliation', opts, async () => clickAndWaitForApi<AdvanceReconciliationResponse>(
-    byTestIdOrText(page, 'p6-reconcile-now', 'button', 'مطابقة الآن'),
-    { page, method: 'POST', urlPattern: /\/api\/advances\/reconciliation(?:\?.*)?$/ },
-  ))
+/** Explicitly reconcile the selected P-6 month and let the server raise any matching review item. */
+export async function raiseReconciliation(page: ActionPage, input: { period: string }, opts: ActionOptions = {}) {
+  if (!/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(input.period)) {
+    throw new HarnessError('CONFIGURATION', 'P-6 reconciliation requires a valid YYYY-MM period.')
+  }
+  return onScreen(page, 'P-6', 'raiseReconciliation', opts, async () => {
+    await page.getByTestId('p6-reconciliation-period-month').selectOption(input.period)
+    return clickAndWaitForApi<AdvanceReconciliationResponse>(
+      byTestIdOrText(page, 'p6-reconcile-now', 'button', 'مطابقة الآن'),
+      { page, method: 'POST', urlPattern: /\/api\/advances\/reconciliation(?:\?.*)?$/ },
+    )
+  })
 }
 
 /** Read the chosen advance's rendered instalment rows from P-6. Keep the details dialog open when the caller needs visible evidence. */

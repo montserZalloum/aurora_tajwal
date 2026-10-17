@@ -16,11 +16,15 @@ const RESPONSE = {
 function markup(withTestId: boolean): string {
   return `<!doctype html><html><body>
     <main data-testid="screen-${screenToken('P-6')}">
+      <label>فترة المطابقة
+        <select data-testid="p6-reconciliation-period-month"><option value="2026-05">أيار</option></select>
+      </label>
       <button type="button" ${withTestId ? 'data-testid="p6-reconcile-now"' : ''}>مطابقة الآن</button>
     </main>
     <script>
       document.querySelector('button').addEventListener('click', async () => {
-        await fetch('/api/advances/reconciliation', {
+        const period = document.querySelector('[data-testid="p6-reconciliation-period-month"]').value;
+        await fetch('/api/advances/reconciliation?cycle=' + encodeURIComponent(period), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({}),
@@ -38,6 +42,7 @@ export async function runP6ReconciliationSmoke(): Promise<void> {
     const page = await browser.newPage()
     let navigationCount = 0
     let postedBody: unknown
+    let postedUrl = ''
     let postCount = 0
     await page.route('**/*', async (route) => {
       const request = route.request()
@@ -49,6 +54,7 @@ export async function runP6ReconciliationSmoke(): Promise<void> {
       }
       if (request.method() === 'POST' && url.pathname === '/api/advances/reconciliation') {
         postCount += 1
+        postedUrl = request.url()
         postedBody = request.postDataJSON()
         await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(RESPONSE) })
         return
@@ -56,16 +62,17 @@ export async function runP6ReconciliationSmoke(): Promise<void> {
       await route.fulfill({ status: 204, body: '' })
     })
 
-    const byTestId = await raiseReconciliation(page, {}, { config })
+    const byTestId = await raiseReconciliation(page, { period: '2026-05' }, { config })
     assert.equal(byTestId.status, 201)
     assert.deepEqual(byTestId.json, RESPONSE)
-    const byArabicFallback = await raiseReconciliation(page, {}, { config })
+    const byArabicFallback = await raiseReconciliation(page, { period: '2026-05' }, { config })
     assert.equal(byArabicFallback.status, 201)
     assert.deepEqual(byArabicFallback.json, RESPONSE)
+    assert.match(postedUrl, /\/api\/advances\/reconciliation\?cycle=2026-05$/)
     assert.deepEqual(postedBody, {})
     assert.equal(postCount, 2)
     await page.close()
-    console.log('PASS: P-6 reconciliation action uses the test ID and Arabic fallback and sends the explicit empty-body POST.')
+    console.log('PASS: P-6 reconciliation action uses the test ID and Arabic fallback and sends the selected period with the explicit empty-body POST.')
   } finally {
     await browser.close()
   }

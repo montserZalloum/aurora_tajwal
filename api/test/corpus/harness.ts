@@ -1266,6 +1266,8 @@ export type CorpusRunLine = {
    * (e.g. the engine's `income_tax` line, which no workbook column states).
    */
   accepted_reason?: string
+  /** The exact system-minus-file delta that the accepted reason explains. */
+  accepted_delta?: string
   /** A synthetic row's line_type when its `column_code` is not a workbook column. */
   line_type?: string
   /**
@@ -1285,6 +1287,40 @@ export type CorpusRun = {
   negativeNetCarryForwards?: Array<{ personKey: string; amount: string }>
   /** Set when `start` itself threw (an ENGINE failure): kept across the override re-collection. */
   failure?: string
+}
+
+/** Record a manual customer-file repayment value that the whole-instalment model cannot apply. */
+function recordAdvanceRepaymentFileDelta(
+  run: CorpusRun,
+  personKey: string,
+  columns: string[],
+  scheduledAmount: DecValue,
+  fileAmount: DecValue,
+  repaymentDelta: DecValue,
+): string | null {
+  const reason =
+    'declared customer-file advance repayment differs from whole instalment allocation; the engine keeps the scheduled amount and PD-394 carries any amount it cannot recover'
+  const repaymentLine = run.lines.find(
+    (line) =>
+      line.person_key === personKey &&
+      line.column_code === columns.join('+') &&
+      line.line_type === 'advance_repayment',
+  )
+  const acceptedLine: CorpusRunLine = repaymentLine ?? {
+    person_key: personKey,
+    column_code: columns.join('+'),
+    exact_amount: scheduledAmount.toString(),
+    measure: 'money',
+    line_type: 'advance_repayment',
+    expected: fileAmount.toString(),
+  }
+  acceptedLine.exact_amount = scheduledAmount.toString()
+  acceptedLine.expected = fileAmount.toString()
+  acceptedLine.line_type = 'advance_repayment'
+  acceptedLine.accepted_reason = reason
+  acceptedLine.accepted_delta = repaymentDelta.toString()
+  if (!repaymentLine) run.lines.push(acceptedLine)
+  return reason
 }
 
 /** Corpus column keys use the uppercased semantic leave kind (PD-433). */
@@ -1792,6 +1828,8 @@ async function applyCorpusNegativeNetCarryForwards(
  *     `accepted` and is reported — never used to overwrite a line with one slot's hours;
  *   · a `خاصة`/declared-region hour cell with no line (an unproduced leave column) stays
  *     `accepted` — no money line can be invented for an hours column.
+ *   · a manual `advance_repayment` cell that differs from whole scheduled instalments is
+ *     recorded as a declared delta; the harness never applies a partial ledger override.
  *
  * The payment run remains completed but unfrozen while these inputs are applied. After the
  * override pass, this function freezes that run, assembles/settles every person from the
@@ -1818,6 +1856,7 @@ export async function loadExceptions(
   const proposer: HarnessWriteContext = { ...HARNESS_CTX, legalEntityId: entity.id }
   const approver: HarnessWriteContext = { ...HARNESS_APPROVER_CTX, legalEntityId: entity.id }
   const loaded: LoadedException[] = []
+  const advanceRepaymentFileDeltas = new Map<string, { delta: string; reason: string }>()
 
   for (const exception of unit.exceptions.exceptions) {
     // A `Friday!…` cell is one of the six weekly component slots, not the salary column's
@@ -1867,6 +1906,51 @@ export async function loadExceptions(
     // PD-414 ruling 1 had it.
     const sharedType = !lineTypeIsUnique(unit, lineType)
     const line = month ? await findLine(run.runId, month.person.id, lineType) : null
+    if (
+      line?.lineType === 'advance_repayment' &&
+      line.hourClass === null &&
+      columnMeasure(unit.ref, exception.column) !== 'hours'
+    ) {
+      const siblings = await sumLinesOfType(run.runId, month!.person.id, lineType)
+      const sharedColumns = sharedMoneyColumns(unit, lineType)
+      const repaymentColumns = sharedColumns.includes(exception.column) ? sharedColumns : [exception.column]
+      const fileRepayment = repaymentColumns.reduce(
+        (total, column) => {
+          const fileException = unit.exceptions.exceptions.find(
+            (candidate) =>
+              candidate.person_key === exception.person_key &&
+              candidate.column === column &&
+              candidate.file_value !== null &&
+              candidate.file_value !== undefined,
+          )
+          const value =
+            fileException?.file_value ?? unit.expected.cells[`${exception.person_key}:${column}`]
+          return value === undefined || value === '' ? total : total.add(value)
+        },
+        new Dec(0),
+      )
+      const repaymentDelta = siblings.total.sub(fileRepayment)
+      if (repaymentDelta.abs().gt(Dec.max('1', siblings.total.abs(), fileRepayment.abs()).mul('1e-9'))) {
+        const reason = recordAdvanceRepaymentFileDelta(
+          run,
+          exception.person_key,
+          repaymentColumns,
+          siblings.total,
+          fileRepayment,
+          repaymentDelta,
+        )
+        if (reason !== null) advanceRepaymentFileDeltas.set(exception.person_key, { delta: repaymentDelta.toString(), reason })
+        loaded.push({
+          exception,
+          outcome: 'accepted',
+          overrideId: null,
+          message:
+            `manual repayment ${fileRepayment} differs from scheduled whole instalments ${siblings.total}; ` +
+            'the engine keeps the scheduled amount and PD-394 carries any amount it cannot recover',
+        })
+        continue
+      }
+    }
     if (sharedType && line !== null) {
       loaded.push({
         exception,
@@ -1990,6 +2074,15 @@ export async function loadExceptions(
     }
   }
 
+  const acceptedDeltas = new Map(
+    run.lines
+      .filter((line) => line.accepted_reason !== undefined && line.accepted_delta !== undefined)
+      .map((line) => [`${line.person_key}|${line.column_code}`, {
+        accepted_reason: line.accepted_reason!,
+        accepted_delta: line.accepted_delta!,
+      }] as const),
+  )
+
   // PD-656: apply all corpus inputs before freezing; settlement selectors now accept only
   // frozen payment versions. No settlement exists yet, so assemble every person once from
   // the final post-override slips instead of trying to reopen one after it was settled.
@@ -2024,7 +2117,37 @@ export async function loadExceptions(
   }
 
   const collected = await collectRunLines(unit, context, run.runId)
-  run.lines = collected.lines
+  const collectedKeys = new Set(collected.lines.map((line) => `${line.person_key}|${line.column_code}`))
+  const collectedLines = collected.lines.map((line) => {
+    const accepted = acceptedDeltas.get(`${line.person_key}|${line.column_code}`)
+    if (accepted !== undefined) return { ...line, ...accepted }
+    const repayment = advanceRepaymentFileDeltas.get(line.person_key)
+    if (
+      repayment === undefined ||
+      line.no_slip === true ||
+      line.halt_reason !== undefined ||
+      lineTypeOfColumn(unit, line.column_code) !== 'net_payable'
+    ) return line
+    const fileNet = line.expected ?? unit.expected.cells[`${line.person_key}:${line.column_code}`]
+    if (fileNet === undefined) return line
+    const systemNet = new Dec(line.exact_amount)
+    const expectedNet = new Dec(fileNet)
+    const netDelta = systemNet.sub(expectedNet)
+    const tolerance = Dec.max('1', systemNet.abs(), expectedNet.abs()).mul('1e-9')
+    // Settlement stores net payable at 2 dp; match the repayment delta within that known
+    // display cut so an unrelated net defect remains in bucket (d).
+    if (netDelta.add(repayment.delta).abs().gt(new Dec('0.01').add(tolerance))) return line
+    return { ...line, accepted_reason: repayment.reason, accepted_delta: netDelta.toString() }
+  })
+  for (const line of run.lines) {
+    if (
+      line.line_type === 'advance_repayment' &&
+      line.accepted_reason !== undefined &&
+      line.accepted_delta !== undefined &&
+      !collectedKeys.has(`${line.person_key}|${line.column_code}`)
+    ) collectedLines.push(line)
+  }
+  run.lines = collectedLines
   // KEEP `runUnit`'s notes (settle failures, run failures): the re-collection replaces the
   // LINES (post-override), not the bookkeeping — a dropped settle failure hides the reason
   // a `net_payable` cell reads 0.
@@ -2431,13 +2554,15 @@ export function diffUnit(unit: CorpusUnit, run: CorpusRun): DiffResult {
     // PD-431: a person the run gave no slip is (d) UNLESS an accepted entry names the
     // cell — then (c) with its reason. Never (b). PD-403 ruling 4 still wins otherwise.
     const acceptedEntry = acceptedDifferenceFor(unit, line.person_key, line.column_code)
+    const acceptedDeltaMatches =
+      line.accepted_delta === undefined || delta.sub(line.accepted_delta).abs().lte(threshold)
     const matched: {
       bucket: DiffBucket
       matched_row?: number
       claimed_row?: number
       derived_figure?: string | null
       reason?: string
-    } = line.accepted_reason !== undefined
+    } = line.accepted_reason !== undefined && acceptedDeltaMatches
       ? { bucket: 'c', reason: line.accepted_reason }
       : line.no_slip
         ? acceptedEntry

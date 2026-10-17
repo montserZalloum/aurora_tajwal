@@ -202,3 +202,18 @@ export function createAdvanceReconciliationService(): AdvanceReconciliationServi
     },
   }
 }
+
+/** HTTP reconciliation is scoped to a real, in-entity cycle or a canonical month label. */
+export async function hasAdvanceReconciliationScope(ctx: ScopeContext, cycle?: string): Promise<boolean> {
+  if (!cycle || cycle.trim() !== cycle) return false
+  if (/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(cycle)) return true
+  return inTransaction(async (tx) => {
+    const cycleQuery = scoped(
+      { text: `SELECT id FROM pay_cycle WHERE id = $1`, values: [cycle] },
+      ctx,
+      { legal_entity: 'legal_entity_id' },
+    )
+    const { rows } = await tx.query<{ id: string }>(cycleQuery.text, cycleQuery.values)
+    return rows.length > 0
+  })
+}

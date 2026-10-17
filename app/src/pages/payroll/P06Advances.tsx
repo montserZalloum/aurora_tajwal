@@ -154,9 +154,10 @@ function fieldMessages(details: Record<string, unknown> | undefined): { path: st
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const { page, limit, setPage, resetPage } = usePage()
   const [statusFilter, setStatusFilter] = useState<'all' | AdvanceStatus>('all')
+  const [reconciliationPeriod, setReconciliationPeriod] = useState(currentPeriod())
   const advancesQuery = useAdvances({ status: statusFilter === 'all' ? undefined : statusFilter, page, limit })
-  const reconciliationQuery = useAdvanceReconciliation()
-  const raiseReconciliation = useRaiseAdvanceReconciliation()
+  const reconciliationQuery = useAdvanceReconciliation(reconciliationPeriod)
+  const raiseReconciliation = useRaiseAdvanceReconciliation(reconciliationPeriod)
   const personsQuery = usePersons(OPTION_PAGE)
   const usersQuery = useUsers()
   // PD-571: advance reasons are A-6's «أسباب السلف» list (archived rows excluded).
@@ -579,6 +580,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               ))}
             </ControlSelect>
           </Control>
+          <Control label="فترة المطابقة">
+            <MonthPicker
+              data-testid={TESTIDS.p6.reconciliationPeriod}
+              value={reconciliationPeriod}
+              onChange={setReconciliationPeriod}
+            />
+          </Control>
           {toast && <Badge data-testid={TESTIDS.toast} tone="emerald" dot>{toast}</Badge>}
         </>
       }
@@ -631,6 +639,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         dense
         footer={<RowCount n={reconciliationQuery.data?.total_row_count ?? 0} label="حالة" />}
       >
+        <p className="px-2 pt-2 text-[10px] text-slate-500">
+          تُخصّص الدفعة المستحقة للدورة المؤهلة ذات تاريخ البدء الأسبق؛ وعند تساوي تاريخ البدء يُحسم الترتيب بمعرّف الدورة الثابت.
+        </p>
         {reconciliationQuery.isError && (
           <div className="p-2">
             <Callout tone="red" title="تعذّر جلب المطابقة">{messageOf(reconciliationQuery.error)}</Callout>
