@@ -40,7 +40,6 @@ import {
 } from '../../api/payroll'
 import { usePayCycleHalves, usePayCycles } from '../../api/cycles'
 import { useDepartmentsOfSites, useSites } from '../../api/org'
-import { Name } from '../../ui/Name'
 import { fmtDate, MONTHS_AR } from '../../lib/format'
 import { currentPeriod, periodParts, shiftPeriod } from '../../lib/business-date'
 import {
@@ -629,7 +628,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <option value="">— اختر —</option>
               {cells.map((cell) => (
                 <option key={`${cell.department_id}|${cell.year_month}`} value={`${cell.department_id}|${cell.year_month}`}>
-                  <Name byId={departmentName} id={cell.department_id} isPending={departments.isPending} /> · {cell.year_month}
+                  {departments.isPending ? '…' : departmentName.get(cell.department_id) ?? `غير معروف ${cell.department_id}`} · {cell.year_month}
                 </option>
               ))}
               {cycles.length > 0 && (

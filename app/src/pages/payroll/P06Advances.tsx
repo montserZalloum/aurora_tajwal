@@ -24,6 +24,7 @@ import {
   useAdvances,
   useAdvanceInstallments,
   useAdvanceReconciliation,
+  useRaiseAdvanceReconciliation,
   useAdvanceRecoveryStage,
   useApproveAdvance,
   useDisburseAdvance,
@@ -38,6 +39,7 @@ import {
 } from '../../api/advances'
 import type {
   AdvanceInstallmentRow,
+  AdvanceListRow,
   AdvanceReconciliationRow,
   AdvanceRecoveryRow,
   AdvanceRecoveryStage,
@@ -154,6 +156,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [statusFilter, setStatusFilter] = useState<'all' | AdvanceStatus>('all')
   const advancesQuery = useAdvances({ status: statusFilter === 'all' ? undefined : statusFilter, page, limit })
   const reconciliationQuery = useAdvanceReconciliation()
+  const raiseReconciliation = useRaiseAdvanceReconciliation()
   const personsQuery = usePersons(OPTION_PAGE)
   const usersQuery = useUsers()
   // PD-571: advance reasons are A-6's «أسباب السلف» list (archived rows excluded).
@@ -174,6 +177,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // stops the screen drawing a button that would 403.
   const meQuery = useMe()
   const canReschedule = meQuery.data?.permissions.includes('payroll.advance.approve') === true
+  const canReconcile = meQuery.data?.permissions.includes('payroll.advance.recovery') === true
 
   const request = useRequestAdvance()
   const review = useReviewAdvance()
@@ -446,7 +450,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     return <span className="text-[10px] text-slate-400">—</span>
   }
 
-  const cols: Col<AdvanceRow>[] = [
+  const cols: Col<AdvanceListRow>[] = [
     {
       key: 'emp',
       header: 'الموظف',
@@ -466,6 +470,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         ? <Num value={r.approved_amount} kind="money" />
         : <span className="text-slate-300">—</span>),
     },
+    { key: 'recovered', header: 'المسترد', numeric: true, render: (r) => <Num value={r.recovered_amount} kind="money" /> },
+    { key: 'outstanding', header: 'المتبقي', numeric: true, render: (r) => <Num value={r.outstanding_amount} kind="money" bold /> },
     { key: 'voucher', header: 'رقم السند', render: (r) => (r.voucher_no ? <Code>{r.voucher_no}</Code> : <Badge tone="red">بدون سند</Badge>) },
     { key: 'status', header: 'الحالة', render: (r) => <Badge tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Badge> },
     { key: 'at', header: 'تاريخ الطلب', render: (r) => <Code className="text-slate-500">{fmtDate(r.requested_at)}</Code> },
@@ -513,10 +519,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <span className="font-semibold">{labels[event.event_type]}</span>
                 {' · '}
                 <span>{event.pay_cycle_id ? 'نصف الدورة' : 'مسير شهري'} {event.period_ref}</span>
+                {event.pay_cycle_id && <><span> · الدورة </span><Code>{event.pay_cycle_id}</Code></>}
                 {event.run_sequence !== null && event.run_sequence !== undefined && <span> · الإصدار {event.run_sequence}</span>}
                 {event.target_period_ref && <span> · إلى {event.target_period_ref}</span>}
                 {' · '}
                 <Num value={event.amount} kind="money" />
+                {event.payslip_line_id && <><span> · سطر القسيمة </span><Code>{event.payslip_line_id}</Code></>}
               </div>
             ))}
           </div>
@@ -626,6 +634,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         {reconciliationQuery.isError && (
           <div className="p-2">
             <Callout tone="red" title="تعذّر جلب المطابقة">{messageOf(reconciliationQuery.error)}</Callout>
+          </div>
+        )}
+        {canReconcile && (
+          <div className="flex items-center justify-end gap-2 p-2">
+            {raiseReconciliation.isError && (
+              <Callout tone="red" title="تعذّر تنفيذ المطابقة">{messageOf(raiseReconciliation.error)}</Callout>
+            )}
+            <Button
+              data-testid={TESTIDS.p6.reconcileNow}
+              variant="secondary"
+              onClick={() => raiseReconciliation.mutate()}
+              disabled={raiseReconciliation.isPending}
+            >
+              {raiseReconciliation.isPending ? 'جارٍ تنفيذ المطابقة…' : 'مطابقة الآن'}
+            </Button>
           </div>
         )}
         {reconciliationQuery.data && (

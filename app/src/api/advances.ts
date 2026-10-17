@@ -67,6 +67,7 @@ export type {
   AdvanceInstallmentRow,
   AdvanceInstallmentsResponse,
   AdvanceListQuery,
+  AdvanceListRow,
   AdvanceRecoveryEventRow,
   AdvanceRecoveryResponse,
   AdvanceRecoveryRow,
@@ -157,6 +158,23 @@ export function useAdvanceReconciliation(
       queryKey: KEYS.reconciliation(cycle),
       queryFn: () => api.get<AdvanceReconciliationResponse>(`/advances/reconciliation${query ? `?${query}` : ''}`),
       enabled: hasProvider,
+    },
+    client,
+  )
+}
+
+/** Explicit, permissioned reconciliation action. Loading the P-6 GET never invokes this write. */
+export function useRaiseAdvanceReconciliation(
+  cycle?: string,
+): UseMutationResult<AdvanceReconciliationResponse, ApiError, void> {
+  const { client } = useAmbientClient()
+  const query = cycle ? `?cycle=${encodeURIComponent(cycle)}` : ''
+  return useMutation(
+    {
+      mutationFn: () => api.post<AdvanceReconciliationResponse>(`/advances/reconciliation${query}`, {}),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.reconciliation(cycle) })
+      },
     },
     client,
   )

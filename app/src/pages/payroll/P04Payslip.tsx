@@ -123,8 +123,12 @@ function LineRow({
             variant="ghost"
             icon={<Pencil className="w-3 h-3" />}
             onClick={() => onOverride(line)}
-            title={locked ? 'القسيمة مقفلة — لا تعديل' : 'تعديل يدوي / تجاوز على البند'}
-            disabled={locked}
+            title={locked
+              ? 'القسيمة مقفلة — لا تعديل'
+              : line.line_type === 'advance_repayment'
+                ? 'قسط السلفة يُسترد كاملاً أو يُرحّل إلى الشهر التالي'
+                : 'تعديل يدوي / تجاوز على البند'}
+            disabled={locked || line.line_type === 'advance_repayment'}
           >
             تجاوز
           </Button>

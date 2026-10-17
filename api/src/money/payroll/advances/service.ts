@@ -34,7 +34,7 @@ import type { WriteContext } from '../../../platform/db/repository.js'
 import type { AdvanceService, EvaluatedLine, PersonLevelPassInput } from '../index.js'
 import {
   ADVANCE_COLUMNS,
-  ADVANCE_READ_COLUMNS,
+  ADVANCE_LIST_READ_COLUMNS,
   advanceAmountOf,
   ammanMonthOf,
   closeRecoveriesOnReentry,
@@ -831,7 +831,7 @@ export function createAdvanceService(): AdvanceService {
       if (personScope) conditions.push(personScope)
       const scopedQuery = scoped(
         {
-          text: `SELECT ${ADVANCE_READ_COLUMNS}
+          text: `SELECT ${ADVANCE_LIST_READ_COLUMNS}
                    FROM advance a
                    JOIN person p ON p.id = a.person_id
                    LEFT JOIN user_account reviewed ON reviewed.id = a.reviewed_by
@@ -852,7 +852,14 @@ export function createAdvanceService(): AdvanceService {
           by_status: "COALESCE((SELECT jsonb_object_agg(status, status_count) FROM (SELECT status, count(*)::int AS status_count FROM filtered GROUP BY status) status_totals), '{}'::jsonb)",
           outstanding_total: "to_char(COALESCE(sum(CASE WHEN status = 'disbursed' AND recovery_status NOT IN ('written_off', 'recovered') THEN COALESCE(approved_amount::numeric, requested_amount::numeric) - COALESCE((SELECT sum(ai.amount) FROM advance_installment ai WHERE ai.advance_id = filtered.id AND ai.legal_entity_id = filtered.legal_entity_id AND (ai.posted_payslip_line_id IS NOT NULL OR ai.migration_posted)), 0) ELSE 0 END), 0)::numeric(18,4), 'FM99999999999990.0000')",
         },
-        mapRow: (raw) => mapAdvanceRow(raw as AdvanceDbRow),
+        mapRow: (raw) => {
+          const row = raw as AdvanceDbRow & { recovered_amount: string; outstanding_amount: string }
+          return {
+            ...mapAdvanceRow(row),
+            recovered_amount: Money.of(row.recovered_amount, 4).toString(),
+            outstanding_amount: Money.of(row.outstanding_amount, 4).toString(),
+          }
+        },
         mapTotals: (raw) => ({
           by_status: raw.by_status && typeof raw.by_status === 'object'
             ? raw.by_status as AdvanceListTotals['by_status']

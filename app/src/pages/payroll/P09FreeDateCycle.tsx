@@ -316,6 +316,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         )}
       >
         <div className="p-3 border-b border-slate-100">
+          <p className="mb-3 text-[11px] leading-relaxed text-slate-500">
+            عند تداخل دورات التواريخ الحرة المؤهلة للمشترك، تُنسب أقساط السلفة إلى الدورة ذات تاريخ البدء الأسبق. إذا تساوى تاريخ البدء، يحسم الترتيب معرّف الدورة الثابت (ULID).
+          </p>
           <Field label="اختيار دورة">
             <Select data-testid="p9-cycle-select" value={cycle?.id ?? ''} onChange={(e) => selectCycle(e.target.value)} aria-label="اختيار دورة">
               <option value="">— دورة جديدة —</option>

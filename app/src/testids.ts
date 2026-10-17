@@ -628,6 +628,7 @@ export const TESTIDS = {
   },
   p6: {
     statusFilter: 'p6-status-filter', row: 'p6-row', request: 'p6-request',
+    reconcileNow: 'p6-reconcile-now',
     personSearch: 'p6-person-search', amount: 'p6-amount', submitRequest: 'p6-submit-request',
     approve: 'p6-approve', disburse: 'p6-disburse', error: 'p6-error',
     windowState: 'p6-window-state', windowOpen: 'p6-window-open', windowClosed: 'p6-window-closed', openWindow: 'p6-open-window', pager: 'p6-pager', review: 'p6-review', voucher: 'p6-voucher',

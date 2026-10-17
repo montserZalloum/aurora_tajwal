@@ -48,6 +48,8 @@ const advanceRows = advanceListResponseSchema.parse({
     instalment_mode: null,
     instalment_count: null,
     instalment_amount: null,
+    recovered_amount: '333.3333',
+    outstanding_amount: '666.6667',
     person_name_ar: 'مستفيد اصطناعي لاختبار قسط مرحّل قبل التشغيل',
     master_job_number: 'SYN-BR12-001',
   }],

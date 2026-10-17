@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Money } from '@tajwal/contracts'
 import type { ScopeContext } from '../../../src/kernel/iam/index.js'
 import { createAdvanceReconciliationService } from '../../../src/money/payroll/index.js'
@@ -11,7 +11,10 @@ import {
   seedPayrollRuleLayer,
   seedPayrollRunFixture,
   seedPayslipFixture,
+  seedPayCycleFixture,
 } from '../../fixtures/p5/index.js'
+import { ownerPool } from '../../setup.js'
+import { createTestApp, type TestApp } from '../../support/app.js'
 
 /**
  * `gates/p5/advance-reconciliation-gap.spec.ts` — `gate.md:103` (§2.3):
@@ -132,5 +135,107 @@ describe('gate p5 · advance-reconciliation-gap: the 6,470 gap listed BY ROW', (
       Money.sum(reconciliation.unmatched_rows.map((row) => Money.of(row.gap))).toString(),
       '3,000.0000 + 3,470.0000 = 6,470.0000 (requirements.md:565)',
     ).toBe('6470.0000')
+  })
+})
+
+describe('G-94 · reconciliation reads are pure; only the explicit recovery operation raises a queue item', () => {
+  let app: TestApp
+
+  beforeAll(async () => {
+    app = await createTestApp()
+  })
+
+  afterAll(async () => {
+    await app?.close()
+  })
+
+  it('repeated GETs leave queue, audit and business row counts unchanged; the permissioned POST raises once', async () => {
+    await seedPayrollRuleLayer()
+    const month = await seedPayrollMonthFixture({
+      period: P5_PERIOD_MAY,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      classify: false,
+    })
+    const cycle = await seedPayCycleFixture({
+      kind: 'free_date',
+      periodStart: '2026-05-01',
+      periodEnd: '2026-05-31',
+      endMode: 'planned_editable',
+      status: 'open',
+      participants: [],
+    })
+    const run = await seedPayrollRunFixture({ versionKind: 'payment', payCycleId: cycle.id })
+    const advance = await seedAdvanceFixture({
+      personId: month.person.id,
+      requestedAmount: '100.0000',
+      approvedAmount: '100.0000',
+      status: 'disbursed',
+      voucherNo: 'G94-READ-PURITY',
+      channel: 'bank',
+      installments: [{ sequence: 1, duePeriod: P5_PERIOD_MAY, amount: '100.0000' }],
+    })
+    await ownerPool().query(`UPDATE advance SET pay_cycle_id = $2 WHERE id = $1`, [advance.id, cycle.id])
+    await seedPayslipFixture({
+      payrollRunId: run.id,
+      personId: month.person.id,
+      contractId: month.contract.id,
+      periodRef: P5_PERIOD_MAY,
+      gross: '600.0000',
+      deductions: '50.0000',
+      net: '550.0000',
+      lines: [{ lineType: 'advance_repayment', exactAmount: '50.0000' }],
+    })
+
+    async function rowCounts() {
+      const { rows } = await ownerPool().query<{
+        queue_items: number
+        audit_events: number
+        advances: number
+        installments: number
+        allocation_events: number
+        payroll_runs: number
+        payslips: number
+        payslip_lines: number
+      }>(
+        `SELECT
+           (SELECT count(*)::int FROM review_queue_item WHERE legal_entity_id = $1 AND kind = 'advance_reconciliation_gap' AND subject_ref->>'pay_cycle_id' = $2) AS queue_items,
+           (SELECT count(*)::int FROM audit_event) AS audit_events,
+           (SELECT count(*)::int FROM advance) AS advances,
+           (SELECT count(*)::int FROM advance_installment) AS installments,
+           (SELECT count(*)::int FROM advance_instalment_allocation_event) AS allocation_events,
+           (SELECT count(*)::int FROM payroll_run) AS payroll_runs,
+           (SELECT count(*)::int FROM payslip) AS payslips,
+           (SELECT count(*)::int FROM payslip_line) AS payslip_lines`,
+        [month.org.legalEntityId, cycle.id],
+      )
+      return rows[0]!
+    }
+
+    const readOnly = await app.asStaffWith(['payroll.advance.read'])
+    const before = await rowCounts()
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const response = await readOnly.agent.get(`/api/advances/reconciliation?cycle=${cycle.id}`)
+      expect(response.status, response.text).toBe(200)
+      expect(response.body.gap).toBe('-50.0000')
+    }
+    expect(await rowCounts(), 'GET /advances/reconciliation must be a read-only operation').toEqual(before)
+
+    const forbiddenRaise = await readOnly.agent.post(`/api/advances/reconciliation?cycle=${cycle.id}`).send({})
+    expect(forbiddenRaise.status, forbiddenRaise.text).toBe(403)
+
+    const raiser = await app.asStaffWith(['payroll.advance.recovery'])
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const response = await raiser.agent.post(`/api/advances/reconciliation?cycle=${cycle.id}`).send({})
+      expect(response.status, response.text).toBe(201)
+    }
+    const { rows: queueRows } = await ownerPool().query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM review_queue_item
+        WHERE legal_entity_id = $1 AND kind = 'advance_reconciliation_gap'
+          AND subject_ref->>'pay_cycle_id' = $2 AND status <> 'resolved'`,
+      [month.org.legalEntityId, cycle.id],
+    )
+    expect(queueRows[0]?.count, 'repeated explicit reconciliation is idempotent').toBe(1)
   })
 })
