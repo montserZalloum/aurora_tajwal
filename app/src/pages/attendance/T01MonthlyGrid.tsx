@@ -1343,14 +1343,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </div>
           <div className="p-2.5 space-y-2">
             {/*
-              R7: a DEVICE segment is corrected on T-6, never from the grid. The rows are
-              shown — the supervisor must SEE what the machine said — and every control that
-              would rewrite them is gone rather than disabled-and-hope.
+              R7: a DEVICE segment's clock times are corrected on T-6, never from the grid.
+              The rows stay visible, and their clock controls stay absent; R8's separate
+              payable-hours adjustment remains available below without rewriting those times.
             */}
             {editor.segmentsReadOnly ? (
               <div data-testid={TESTIDS.t1.segmentReadOnly} className="text-[10px] text-amber-700 space-y-1">
-                <div>فترات اليوم سجّلها جهاز البصمة — تعديلها يتم في شاشة البصمات (T-6).</div>
-                <a href="#/t6" className="underline font-semibold">افتح شاشة البصمات لهذا اليوم</a>
+                <div>فترات اليوم سجّلها جهاز البصمة؛ تعديل أوقاتها يتم في «فاحص البصمات». ويمكن تصحيح الساعات المعتمدة من شبكة الدوام الشهرية مع ذكر السبب، مع بقاء البصمات محفوظة.</div>
+                <a href="#/t6" className="underline font-semibold">افتح «فاحص البصمات» لهذا اليوم</a>
               </div>
             ) : (
               <div data-testid={TESTIDS.t1.segmentList} className="space-y-1.5">
@@ -1415,7 +1415,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               only offered where an adjustment can exist at all — a day with no record has no
               id to post to — and it posts to `POST /attendance/{id}/adjustments`.
             */}
-            {editor.recordId !== null && !editor.segmentsReadOnly && (
+            {editor.recordId !== null && (
               <Field label="تعديل الساعات فقط" hint="لا يغيّر أوقات الدخول والخروج — يعدّل الساعات المعتمدة لهذا اليوم">
                 <Input
                   data-testid={TESTIDS.t1.editHours}

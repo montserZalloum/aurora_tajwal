@@ -206,6 +206,43 @@ export async function readDayDetail(page:ActionPage,input:{contractId:string;dat
   return{text,whyText}
 }
 
+/** Post an audited payable-hours adjustment while leaving the day's clock evidence untouched. */
+export async function adjustHours(page:ActionPage,input:{alias:string;date:string;siteName:string;departmentName:string;contractId?:string;toHours:string;reasonCode:string;note:string;kind?:'discretion'|'approved_reduction';requireDeviceEvidence?:boolean},opts:ActionOptions={}):Promise<{status:number;json:unknown;cellText:string;deviceEvidenceReadOnly:boolean}> {
+  const run=async()=>{
+    const opened=await openPersonDay(page,input,opts)
+    if(!opened.recordId)throw new HarnessError('CONFIGURATION','T-1 hours adjustment requires an existing attendance day')
+    const cell=page.getByTestId('t1-cell').and(page.locator(`[data-row-key="${opened.contractId}"][data-col-key="${input.date}"]`))
+    await cell.dblclick()
+    const editor=page.getByTestId('t1-edit-popover')
+    await editor.waitFor({state:'visible'})
+    const deviceGuidance=editor.getByTestId('t1-segment-read-only')
+      .or(editor.getByText('فترات اليوم سجّلها جهاز البصمة',{exact:false})).first()
+    const deviceEvidenceReadOnly=await deviceGuidance.isVisible().catch(()=>false)
+    if(input.requireDeviceEvidence&&!deviceEvidenceReadOnly){
+      throw new HarnessError('CONFIGURATION','The configured T-1 adjustment target is not a device-origin day.')
+    }
+    const hours=editor.getByTestId('t1-edit-hours').or(editor.getByLabel('تعديل الساعات فقط')).first()
+    await hours.fill(input.toHours)
+    const kind=editor.getByTestId('t1-edit-kind').or(editor.getByLabel('نوع التعديل')).first()
+    if(await kind.count())await kind.selectOption(input.kind??'approved_reduction')
+    const reason=editor.getByTestId('t1-edit-reason').or(editor.getByLabel('السبب')).first()
+    const value=await reason.locator('option').evaluateAll((xs,code)=>xs.find(option=>option.textContent?.includes(code as string))?.getAttribute('value')??null,input.reasonCode)
+    if(!value)throw new HarnessError('SELECTOR_NOT_FOUND',`T-1 reason ${input.reasonCode} absent`)
+    await reason.selectOption(value)
+    await editor.getByTestId('t1-edit-note').or(editor.getByLabel('ملاحظة')).first().fill(input.note)
+    const recordId=opened.recordId
+    const response=await clickAndWaitForApi(editor.getByTestId('t1-save-edit').or(editor.getByRole('button',{name:'حفظ',exact:true})).first(),{
+      page,method:'POST',urlPattern:new RegExp(`/api/attendance/${recordId}/adjustments(?:\\?|$)`),timeoutMs:30_000,
+    })
+    await editor.waitFor({state:'hidden'})
+    return{status:response.status,json:response.json,cellText:(await cell.innerText()).trim(),deviceEvidenceReadOnly}
+  }
+  if(!opts.evidence||opts.evidence==='none')return run()
+  if(!opts.evidenceKey)throw new HarnessError('CONFIGURATION','evidenceKey required')
+  if(opts.evidence==='full')return step(page,{name:'T-1 hours correction',actor:'current',screen:'T-1',action:'post a reasoned payable-hours adjustment',expected:'audited hours correction with clock evidence retained'},run,opts.config??loadConfig(),{evidence:'full',evidenceKey:opts.evidenceKey})
+  const result=await run();await page.screenshot({path:`${(opts.config??loadConfig()).runDir}/screenshots/${opts.evidenceKey}.png`,fullPage:true});return result
+}
+
 export async function correctManualEntry(page:ActionPage,input:ManualDayInput,opts:ActionOptions={}):Promise<{status:number;json:unknown;cellText:string}> {
   const run=async()=>{
     const opened=await openPersonDay(page,input,opts)

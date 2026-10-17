@@ -1429,17 +1429,37 @@ describe('PD-673 §14 — the F2 segment editor: 1..n periods, a split day is or
     expect(after[1]!.checked, 'the flag is per period — the second one is untouched').toBe(false)
   })
 
-  it('a DEVICE segment makes the editor read-only and points at T-6 (R7)', async () => {
+  it('keeps device times read-only but permits an audited R8 zero-hour reduction in T-1', async () => {
     serve('GET', /^\/api\/attendance\/grid/, { body: segmentGridResponse() })
+    let adjustmentBody: Record<string, unknown> | null = null
+    serve('POST', /^\/api\/attendance\/RECORD-DAY-16\/adjustments$/, (_match, init) => {
+      adjustmentBody = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>
+      return { body: {} }
+    })
     mount()
     await chooseOption(DEPARTMENT_NAME)
     const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
     fireEvent.keyDown(dayCellEl(row, DAY_DEVICE), { key: 'F2' })
     const readOnly = await waitFor(() => screen.getByTestId(TESTIDS.t1.segmentReadOnly), { timeout: 500 })
-    expect(readOnly.textContent).toContain('شاشة البصمات')
-    // The hour override is ALSO gone: both are ways to rewrite what the machine recorded.
+    expect(readOnly.textContent).toContain('فاحص البصمات')
+    expect(readOnly.textContent).toContain('شبكة الدوام الشهرية')
     expect(screen.queryByTestId(TESTIDS.t1.segmentIn), 'no period control on a device day').toBeNull()
-    expect(screen.queryByTestId(TESTIDS.t1.editHours), 'no hour override on a device day').toBeNull()
+    const hours = screen.getByTestId(TESTIDS.t1.editHours) as HTMLInputElement
+    fireEvent.change(hours, { target: { value: '0' } })
+    fireEvent.change(screen.getByTestId(TESTIDS.t1.editKind), { target: { value: 'approved_reduction' } })
+    fireEvent.change(screen.getByTestId(TESTIDS.t1.editReason), { target: { value: REASON_CODE_ID } })
+    fireEvent.change(screen.getByTestId(TESTIDS.t1.editNote), { target: { value: 'تصحيح الساعات مع إبقاء البصمات محفوظة' } })
+    fireEvent.keyDown(hours, { key: 'Enter' })
+
+    await waitFor(() => expect(adjustmentBody).not.toBeNull(), { timeout: 500 })
+    expect(adjustmentBody).toMatchObject({
+      kind: 'approved_reduction',
+      to_seconds: { seconds: 0 },
+      expected_version: 1,
+      reason_code_id: REASON_CODE_ID,
+      note: 'تصحيح الساعات مع إبقاء البصمات محفوظة',
+    })
+    expect(adjustmentBody!.segments, 'a payable reduction leaves device segments as evidence').toBeUndefined()
   })
 
   it('a 409 DeviceSegmentExists is answered in Arabic and keeps the editor open', async () => {
