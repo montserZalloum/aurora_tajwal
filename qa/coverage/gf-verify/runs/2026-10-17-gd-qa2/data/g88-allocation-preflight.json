@@ -1,0 +1,51 @@
+{
+  "database": "tajwal_qa_gdv2_shut_g88_r3",
+  "cycle": {
+    "id": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+    "legal_entity_id": "00000000000000000000000000",
+    "kind": "free_date",
+    "status": "open",
+    "period_start": "2026-04-13",
+    "period_end": "2026-05-17",
+    "advance_batch_id": null,
+    "advanceBatchId": null
+  },
+  "windowCounts": {
+    "allEntities": 1,
+    "cycleEntity": 1,
+    "foreignEntities": 0,
+    "cycleDateOverlap": 0
+  },
+  "expected": {
+    "S002": {
+      "duePeriod": "2026-05",
+      "amount": 20,
+      "owner": "P-9 cycle half"
+    },
+    "S014": {
+      "duePeriod": "2026-05",
+      "amount": 70,
+      "owner": "P-9 cycle half"
+    }
+  },
+  "actualCandidates": [
+    {
+      "alias": "S002",
+      "duePeriod": "2026-05",
+      "amount": "20.0000",
+      "posted": false,
+      "cycleParticipant": true,
+      "secondaryCycleParticipation": false,
+      "priorEvents": 0
+    },
+    {
+      "alias": "S014",
+      "duePeriod": "2026-05",
+      "amount": "70.0000",
+      "posted": false,
+      "cycleParticipant": true,
+      "secondaryCycleParticipation": true,
+      "priorEvents": 0
+    }
+  ]
+}

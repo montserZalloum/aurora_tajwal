@@ -1,0 +1,8 @@
+# GD QA lane 2 journey log — 17 Oct 2026
+
+One row per assigned case; subcase outcomes and evidence are summarized in the run report.
+
+| Case | Actors / route | Oracle and outcome | Evidence | Verdict / class |
+|---|---|---|---|---|
+| G-94 | Payroll `QA-SHUT0405-PAYROLL`; read-only `QA-GDV2-READONLY`; P-6 repeated reads, away/back, explicit reconcile and restricted POST; P-2 warning check | Seven reads: all eight table counts unchanged and page loads GET-only. Authorized POST twice: 201/201, one May gap item with non-empty subject ref. Auditor: button hidden, POST 403. P-2 nested option spans 0, React warning absent. One pre-existing legacy gap row has empty subject ref | `data/g94-browser.json`; SQL before/after counts; `screenshots/g94-*`; `traces/g94-explicit-reconcile.zip` | **VERIFIED** |
+| G-88 | Payroll `QA-SHUT0405-PAYROLL`, HR requester and entity-scoped project manager for derived advance; P-6 → P-9/P-2 runs → P-6/P-4/P-12 | Cycle owns S002 JOD 20 and S014 JOD 70; monthly S002 deduction 0. Replacement releases prior reservation and leaves one current posted line per instalment; P-4 selected exact cycle run shows one combined JOD 80 line. JOD 400 exceeds JOD 398.3333 pre-advance net, zero recovered and carried to June in P-6. No June sheets; P-4 override control disabled by frozen slip; override table empty; no equal-start pair; P-12 Assemble disabled | `data/g88-final-allocation-readback.json`, `data/g88-zero-recovery.json`, `data/g88-p4-version-refusal.json`; `screenshots/g88-*`; full traces in `traces/g88-*` | **BLOCKED** for June run, editable partial-override probe and P-12 assembly; class **environment/setup**. Verified subcases are detailed in REPORT.md |

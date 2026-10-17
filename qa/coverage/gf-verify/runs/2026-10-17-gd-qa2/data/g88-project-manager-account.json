@@ -1,0 +1,10 @@
+{
+  "database": "tajwal_qa_gdv2_shut_g88_r3",
+  "login": "QA-GFVC-G88-PM",
+  "role": "project_manager",
+  "scope": "current QA legal entity",
+  "status": "active",
+  "passwordSaved": false,
+  "invitationTokenSaved": false,
+  "result": "PASS"
+}

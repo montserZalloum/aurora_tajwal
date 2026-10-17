@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gdv2_shut", "review_queue_item" : 2, "audit_event" : 768, "advance" : 30, "advance_installment" : 30, "advance_instalment_allocation_event" : 0, "payroll_run" : 0, "payslip" : 0, "payslip_line" : 0}

@@ -1,0 +1,82 @@
+{
+  "database": "tajwal_qa_gdv2_shut_g88_r3",
+  "actor": "QA-SHUT0405-PAYROLL",
+  "before": {
+    "cycleRuns": 5,
+    "target": {
+      "amount": "400.0000",
+      "due": "2026-06",
+      "posted": null,
+      "owner": null
+    }
+  },
+  "run": {
+    "id": "01M54MH47T4PEGEKTRX57S952G",
+    "cycleId": "01M4ZPK1FYCNXTTF8GR5YWX4G0",
+    "sequence": 4,
+    "status": "مكتمل",
+    "halts": [],
+    "response": {
+      "run_id": "01M54MH47T4PEGEKTRX57S952G",
+      "job_id": "01M54MH47T4PEGEKTRX57S952G"
+    }
+  },
+  "freeze": "frozen",
+  "readback": {
+    "database": "tajwal_qa_gdv2_shut_g88_r3",
+    "run": {
+      "id": "01M54MH47T4PEGEKTRX57S952G",
+      "sequence": 4,
+      "status": "frozen",
+      "frozen": true
+    },
+    "target": {
+      "advanceId": "01M54MFMVGZT0V4GK2F52JBEQJ",
+      "amount": "400.0000",
+      "due": "2026-06",
+      "posted": null,
+      "ownerRun": null,
+      "ownerPeriod": null,
+      "ownerCycle": null
+    },
+    "events": [
+      {
+        "type": "allocation",
+        "period": "2026-05",
+        "target": null,
+        "amount": "400.0000"
+      },
+      {
+        "type": "carried_forward",
+        "period": "2026-05",
+        "target": "2026-06",
+        "amount": "400.0000"
+      },
+      {
+        "type": "released",
+        "period": "2026-05",
+        "target": null,
+        "amount": "400.0000"
+      }
+    ],
+    "netBeforeAdvance": "398.3333",
+    "advanceLines": [],
+    "nextMonthFixture": 0
+  },
+  "p6History": {
+    "advanceId": "01M54MFMVGZT0V4GK2F52JBEQJ",
+    "rows": [
+      {
+        "key": "1",
+        "text": "12026-06400.0000غير مُرحّلتخصيص · نصف الدورة 2026-05 · الدورة 01M4ZPK1FYCNXTTF8GR5YWX4G0 · الإصدار 3 · 400.0000ترحيل · نصف الدورة 2026-05 · الدورة 01M4ZPK1FYCNXTTF8GR5YWX4G0 · الإصدار 3 · إلى 2026-06 · 400.0000تحرير · نصف الدورة 2026-05 · الدورة 01M4ZPK1FYCNXTTF8GR5YWX4G0 · الإصدار 3 · 400.0000"
+      }
+    ]
+  },
+  "expected": "PD-394 allows only whole instalments covered by net after SS and tax. This JOD 400 instalment exceeds S002 cycle net, so recovery is zero and the amount remains outstanding, carried to June.",
+  "verdict": {
+    "zeroRecovery": true,
+    "preservedOutstanding": true,
+    "carryStep": "BLOCKED: no June daily-sheet fixture for this person"
+  },
+  "result": "PASS"
+}

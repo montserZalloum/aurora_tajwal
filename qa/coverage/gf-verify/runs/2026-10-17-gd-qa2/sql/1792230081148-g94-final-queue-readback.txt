@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gdv2_shut", "rows" : [{"id" : "01M4ZW54FR45R2T5Z3SFCT2RY9", "subject_ref" : {}, "status" : "open"}, {"id" : "01M54KSEJVK6NR8M9ADHRQEXGF", "subject_ref" : {"pay_cycle_id": "2026-05"}, "status" : "open"}], "count" : 2}
