@@ -1,0 +1,1 @@
+{"case" : "G-93-5 closed-month protection control", "periods" : []}

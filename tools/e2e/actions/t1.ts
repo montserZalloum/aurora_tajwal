@@ -225,6 +225,43 @@ export async function correctManualEntry(page:ActionPage,input:ManualDayInput,op
   const result=await run();await page.screenshot({path:`${(opts.config??loadConfig()).runDir}/screenshots/${opts.evidenceKey}.png`,fullPage:true});return result
 }
 
+/** Adjust payable hours on a typed T-1 day without changing its clock segments. */
+export async function adjustHours(page:ActionPage,input:{
+  alias:string;date:string;siteName:string;departmentName:string;contractId?:string
+  hours:string;kind:'discretion'|'approved_reduction';reasonText:string;note:string
+},opts:ActionOptions={}):Promise<{status:number;json:unknown;cellText:string}> {
+  return withEvidence(page,opts,{name:'Adjust T-1 payable hours',screen:'T-1',expected:`the selected day reflects ${input.hours} payable hours with an audit reason`},async()=>{
+    const numericHours=Number(input.hours)
+    if(!Number.isFinite(numericHours)||numericHours<0||numericHours>24)throw new HarnessError('CONFIGURATION','T-1 adjusted hours must be a number from 0 through 24.')
+    if(!input.reasonText.trim()||!input.note.trim())throw new HarnessError('CONFIGURATION','T-1 hours adjustment requires a visible reason and an audit note.')
+    const opened=await openPersonDay(page,input,opts)
+    if(!opened.recordId)throw new HarnessError('CONFIGURATION','T-1 hours adjustment requires an existing attendance record.')
+    const cell=page.getByTestId('t1-cell').and(page.locator(`[data-row-key="${opened.contractId}"][data-col-key="${input.date}"]`))
+    await cell.dblclick()
+    const editor=page.getByTestId('t1-edit-popover')
+    await editor.waitFor({state:'visible'})
+    const hours=editor.getByTestId('t1-edit-hours')
+    if(!await hours.isVisible().catch(()=>false))throw new HarnessError('SELECTOR_NOT_FOUND','T-1 hours-only adjustment is unavailable for device evidence; correct that day in T-6.')
+    await hours.fill(input.hours)
+    const kind=editor.getByTestId('t1-edit-kind')
+    await kind.waitFor({state:'visible'})
+    await kind.selectOption(input.kind)
+    const reason=editor.getByTestId('t1-edit-reason')
+    const reasonValue=await reason.locator('option').evaluateAll((options,text)=>options.find(option=>option.textContent?.trim()===text||option.textContent?.includes(text as string))?.getAttribute('value')??null,input.reasonText)
+    if(!reasonValue)throw new HarnessError('SELECTOR_NOT_FOUND',`T-1 reason ${input.reasonText} is absent.`)
+    await reason.selectOption(reasonValue)
+    await editor.getByTestId('t1-edit-note').fill(input.note)
+    const result=await pressAndWaitForApi<Record<string,unknown>>(editor.getByTestId('t1-edit-note'),'Enter',{
+      page,method:'POST',urlPattern:new RegExp(`/api/attendance/${opened.recordId}/adjustments(?:\\?|$)`),
+      timeoutMs:opts.config?.timeoutMs??30_000,
+    })
+    if(result.status<200||result.status>=300)throw new ProductError('API_NON_2XX',`T-1 hours adjustment HTTP ${result.status}`)
+    await editor.waitFor({state:'hidden'})
+    const after=await openPersonDay(page,input,opts)
+    return{status:result.status,json:result.json,cellText:after.cellText}
+  })
+}
+
 async function selectDailySheetDepartment(page:ActionPage,name:string):Promise<void>{
   const select=page.getByTestId('t2-department')
   await select.waitFor({state:'visible'})

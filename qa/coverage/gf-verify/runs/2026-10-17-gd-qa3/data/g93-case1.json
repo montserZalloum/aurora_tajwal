@@ -1,0 +1,86 @@
+{
+  "case": "G-93-1 attendance first",
+  "alias": "N25",
+  "refusalEvidence": {
+    "firstRefusal": {
+      "dates": [
+        "2026-05-03",
+        "2026-05-04"
+      ],
+      "sorted": true,
+      "actionableArabic": true,
+      "noInternalCode": true,
+      "requestRemainedRequested": true,
+      "balanceAfterRefusalShownAsOf": "2026-05-31"
+    },
+    "retryAfterFirstCorrection": {
+      "remainingDates": [
+        "2026-05-04"
+      ],
+      "sorted": true,
+      "actionableArabic": true,
+      "noInternalCode": true,
+      "requestRemainedRequested": true,
+      "balanceAfterRefusalShownAsOf": "2026-05-31"
+    }
+  },
+  "permission": {
+    "actor": "QA-GD3-SUPERVISOR",
+    "result": "approval refused for lack of permission",
+    "screenshot": "screenshots/g93-case1-no-decision-permission.png"
+  },
+  "attendanceCorrections": [
+    {
+      "date": "2026-05-03",
+      "payableSeconds": 0,
+      "source": "يدوي",
+      "adjustments": [
+        {
+          "kind": "grace",
+          "toSeconds": 0
+        },
+        {
+          "kind": "approved_reduction",
+          "toSeconds": 0
+        }
+      ]
+    },
+    {
+      "date": "2026-05-04",
+      "payableSeconds": 0,
+      "source": "يدوي",
+      "adjustments": [
+        {
+          "kind": "grace",
+          "toSeconds": 0
+        },
+        {
+          "kind": "approved_reduction",
+          "toSeconds": 0
+        }
+      ]
+    }
+  ],
+  "approval": {
+    "requestStatus": "approved",
+    "days": "3.00",
+    "entitlementDaysTaken": "3.00",
+    "unpaidDays": "0.00",
+    "balanceTakenAtCurrentDate": "3.00",
+    "balanceAvailableAtCurrentDate": "11.00",
+    "expectedAvailableFromAnnualEntitlement": 11
+  },
+  "sqlReadback": {
+    "path": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gd-qa3/qa/coverage/gf-verify/runs/2026-10-17-gd-qa3/sql/1792235523222-g93-case1-attendance-first-readback.txt",
+    "database": "tajwal_qa_gdv3_attfirst"
+  },
+  "screenshots": [
+    "screenshots/g93-case1-first-refusal.png",
+    "screenshots/g93-case1-first-day-zero.png",
+    "screenshots/g93-case1-second-refusal.png",
+    "screenshots/g93-case1-second-day-zero.png",
+    "screenshots/g93-case1-approved-and-balance.png",
+    "screenshots/g93-case1-approved-current-balance.png"
+  ],
+  "verdict": "VERIFIED"
+}

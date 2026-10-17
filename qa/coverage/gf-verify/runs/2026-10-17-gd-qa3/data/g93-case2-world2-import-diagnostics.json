@@ -1,0 +1,82 @@
+{
+  "alias": "N12",
+  "import": {
+    "status": "completed",
+    "classificationStatusText": "التصنيف: مكتمل",
+    "warningCodes": [],
+    "importedPunches": 4,
+    "keptPunches": 4,
+    "pairsCreated": 2,
+    "screenshot": "screenshots/g93-case2-world2-import-classification-status.png"
+  },
+  "t6": [
+    {
+      "date": "2026-05-20",
+      "punchCount": 2,
+      "assignedPunchCount": 2,
+      "pairCount": 1,
+      "assignedPairCount": 1
+    },
+    {
+      "date": "2026-05-21",
+      "punchCount": 2,
+      "assignedPunchCount": 2,
+      "pairCount": 1,
+      "assignedPairCount": 1
+    }
+  ],
+  "t1": [
+    {
+      "date": "2026-05-20",
+      "attendanceRecordPresent": true,
+      "cellKeys": [
+        "adjusted",
+        "contract_exempt",
+        "corrected",
+        "date",
+        "day",
+        "hours",
+        "kind",
+        "locked",
+        "note",
+        "out_of_roster",
+        "out_of_roster_accepted_at",
+        "segment_count",
+        "segments",
+        "source",
+        "version"
+      ],
+      "sourceFlag": null,
+      "payableSeconds": null,
+      "clientFinal": null,
+      "status": null,
+      "cellText": "8"
+    },
+    {
+      "date": "2026-05-21",
+      "attendanceRecordPresent": true,
+      "cellKeys": [
+        "adjusted",
+        "contract_exempt",
+        "corrected",
+        "date",
+        "day",
+        "hours",
+        "kind",
+        "locked",
+        "note",
+        "out_of_roster",
+        "out_of_roster_accepted_at",
+        "segment_count",
+        "segments",
+        "source",
+        "version"
+      ],
+      "sourceFlag": null,
+      "payableSeconds": null,
+      "clientFinal": null,
+      "status": null,
+      "cellText": "8"
+    }
+  ]
+}

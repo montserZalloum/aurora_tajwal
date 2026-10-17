@@ -67,8 +67,7 @@ export async function runPayCycle(page: ActionPage, input: PayCycleScope & { sta
   })
 }
 
-export async function selectPeriod(page: ActionPage, input: PayrollScope, opts: ActionOptions = {}) {
-  return onScreen(page, 'P-2', 'selectPeriod', opts, async () => {
+async function selectPeriodOnPage(page: ActionPage, input: PayrollScope, opts: ActionOptions = {}) {
     const monthPicker = page.getByTestId('p2-month')
     await monthPicker.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
     await page.waitForLoadState('networkidle', { timeout: opts.config?.timeoutMs ?? 30_000 })
@@ -96,7 +95,10 @@ export async function selectPeriod(page: ActionPage, input: PayrollScope, opts: 
     await period.selectOption(value)
     await page.waitForLoadState('networkidle')
     return { month: input.month, scope: input.scope, value }
-  })
+}
+
+export async function selectPeriod(page: ActionPage, input: PayrollScope, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-2', 'selectPeriod', opts, async () => selectPeriodOnPage(page, input, opts))
 }
 
 export async function runPayroll(page: ActionPage, input: PayrollScope & { stage: 'audit' | 'post_audit' | 'payment' }, opts: ActionOptions = {}) {
@@ -268,12 +270,18 @@ export async function freezeRun(page: ActionPage, input: {
   runId?: string
   sequence: number
   reason: string
+  month?: string
+  scope?: string
   expectRefusal?: { status: number; reason: string; messageArIncludes?: string }
 }, opts: ActionOptions = {}) {
   return onScreen(page, 'P-2', 'freezeRun', opts, async () => {
     if (!Number.isSafeInteger(input.sequence) || input.sequence < 1) {
       throw new HarnessError('CONFIGURATION', 'A positive payment-run sequence is required.')
     }
+    if (Boolean(input.month) !== Boolean(input.scope)) {
+      throw new HarnessError('CONFIGURATION', 'P-2 freeze period selection requires both month and scope.')
+    }
+    if (input.month && input.scope) await selectPeriodOnPage(page, { month: input.month, scope: input.scope }, opts)
     const row = input.runId
       ? await businessRow(page, 'p2-row', input.runId)
       : await runRowBySequence(page, input.sequence)
@@ -425,12 +433,14 @@ export async function readRuns(page: ActionPage, _input: object = {}, opts: Acti
     const visibleRows = table.getByTestId('p2-row')
     return Promise.all(rows.map(async (row, index) => {
       const visible = visibleRows.nth(index)
+      const runId = await visible.getAttribute('data-row-key')
       const staleBadge = visible.getByTestId('p2-allowance-stale-row')
       const stale = await staleBadge.count() > 0
         || /تغيّرت البدلات\s*[—-]\s*أعد احتساب الرواتب/.test(await visible.innerText())
-      if (!stale) return row
+      if (!stale) return { ...row, runId }
       return {
         ...row,
+        runId,
         ...(row['status'] ? { status: row['status'].replace(/\s*تغيّرت البدلات\s*[—-]\s*أعد احتساب الرواتب/, '').trim() } : {}),
         allowance_stale: true,
       }
@@ -715,12 +725,15 @@ export async function readSickLeaveAttendanceConflict(page: ActionPage, _input: 
     await details.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 15_000 })
     const detailsText = (await details.innerText()).replace(/\s+/g, ' ').trim()
     const queueLink = row.getByTestId('p2-queue-item')
+    const queueHrefs = (await queueLink.evaluateAll((links) => links.map((link) => link.getAttribute('href'))))
+      .filter((href): href is string => typeof href === 'string' && href.length > 0)
     return {
       text,
       conflictDates: [...detailsText.matchAll(/\b\d{4}-\d{2}-\d{2}\b/g)].map((match) => match[0]),
       zeroPay: detailsText.includes('المبلغ الموقوف لهذا الشخص صفر')
         && detailsText.includes('لا يُحتسب الأساسي ولا أجر الإجازة المرضية'),
-      queueHref: await queueLink.count() ? await queueLink.getAttribute('href') : null,
+      queueHref: queueHrefs[0] ?? null,
+      queueHrefs,
       actionable: text.includes('شبكة الدوام الشهرية') && text.includes('المسؤول المخوّل'),
       monthlyGridHref: await message.getByTestId('p2-sick-leave-attendance-conflict-t1').count()
         ? await message.getByTestId('p2-sick-leave-attendance-conflict-t1').getAttribute('href')

@@ -1,0 +1,13 @@
+{
+  "database": "tajwal_qa_gdv3_t1_smoke",
+  "actor": "QA-GD3-ATTENDANCE-MANAGER",
+  "setupActor": "QA-GD3-SUPERVISOR",
+  "action": "t1.adjustHours",
+  "alias": "N25",
+  "date": "2026-05-08",
+  "status": 200,
+  "payableSeconds": 0,
+  "adjustmentKind": "approved_reduction",
+  "adjustmentToSeconds": 0,
+  "smoke": "PASS"
+}

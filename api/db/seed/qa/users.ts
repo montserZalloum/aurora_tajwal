@@ -11,7 +11,7 @@ export interface QaOrgScope {
   siteId: string
   departmentId: string
   prefix?: string
-  compositePersonas?: readonly ('hr_site_supervisor' | 'department_head')[]
+  compositePersonas?: readonly ('hr_site_supervisor' | 'department_head' | 'attendance_manager')[]
   compositeEntityScope?: boolean
 }
 
@@ -49,6 +49,27 @@ async function withdrawOptionalDepartmentHead(tx: pg.PoolClient, login: string):
     throw new Error(`QA account collision for ${login}; refusing to modify another account`)
   }
   const reason = 'Optional QA composite persona omitted from seed manifest'
+  await tx.query(
+    `UPDATE user_account SET status='deactivated', deactivated_at=now(), deactivated_by=$2, deactivation_reason=$3
+     WHERE id=$1 AND created_by=$2`, [id, QA_ACTOR, reason],
+  )
+  await tx.query(
+    'UPDATE session SET revoked_at=now(), revoked_reason=$2 WHERE user_account_id=$1 AND revoked_at IS NULL', [id, reason],
+  )
+  await tx.query('UPDATE user_role SET withdrawn_at=now() WHERE user_account_id=$1 AND withdrawn_at IS NULL', [id])
+  await tx.query('UPDATE data_scope SET withdrawn_at=now() WHERE user_account_id=$1 AND withdrawn_at IS NULL', [id])
+}
+
+async function withdrawOptionalAttendanceManager(tx: pg.PoolClient, login: string): Promise<void> {
+  const id = seedId('qa_user_account', login)
+  const { rows } = await tx.query<{ id: string; created_by: string }>(
+    'SELECT id, created_by FROM user_account WHERE id = $1 OR login = $2', [id, login],
+  )
+  if (!rows.length) return
+  if (rows.length !== 1 || rows[0]!.id !== id || rows[0]!.created_by !== QA_ACTOR) {
+    throw new Error(`QA account collision for ${login}; refusing to modify another account`)
+  }
+  const reason = 'Optional QA attendance manager omitted from seed manifest'
   await tx.query(
     `UPDATE user_account SET status='deactivated', deactivated_at=now(), deactivated_by=$2, deactivation_reason=$3
      WHERE id=$1 AND created_by=$2`, [id, QA_ACTOR, reason],
@@ -112,6 +133,12 @@ export async function seedQaUsers(org: QaOrgScope): Promise<Record<string, strin
     if (compositePersonas.has('department_head')) {
       personas.push({ key: 'department-head', role: 'department_head', scopeKind: 'department', scopeRef: org.departmentId, includeLegalEntityScope: false })
     }
+    if (compositePersonas.has('attendance_manager')) {
+      // T-1 hour reductions require attendance.adjustment.create, which the site-supervisor
+      // role deliberately lacks. Keep this distinct, entity-scoped QA actor for audited
+      // corrections; do not broaden the supervisor persona.
+      personas.push({ key: 'attendance-manager', role: 'project_manager', scopeKind: 'legal_entity', scopeRef: org.legalEntityId, includeLegalEntityScope: false })
+    }
     const accounts: Record<string, string> = {}
     for (const persona of personas) {
       const login = persona.key === 'hr-supervisor' ? `${prefix}-HR-SUPERVISOR` : `${prefix}-${persona.key.toUpperCase()}`
@@ -171,6 +198,7 @@ export async function seedQaUsers(org: QaOrgScope): Promise<Record<string, strin
     }
     if (!compositePersonas.has('hr_site_supervisor')) await withdrawOptionalHrSupervisor(tx, `${prefix}-HR-SUPERVISOR`)
     if (!compositePersonas.has('department_head')) await withdrawOptionalDepartmentHead(tx, `${prefix}-DEPARTMENT-HEAD`)
+    if (!compositePersonas.has('attendance_manager')) await withdrawOptionalAttendanceManager(tx, `${prefix}-ATTENDANCE-MANAGER`)
     await tx.query('COMMIT')
     return accounts
   } catch (error) {

@@ -1,0 +1,11 @@
+{
+  "result": "refused",
+  "status": 409,
+  "code": "BlockingItems",
+  "messageAr": "لا يمكن إقفال الفترة — 1 بنداً حاجباً مفتوحاً",
+  "detailsKeys": [
+    "items"
+  ],
+  "screenshot": "screenshots/g93-case3-payment-probe.png",
+  "verdict": "BLOCKED"
+}

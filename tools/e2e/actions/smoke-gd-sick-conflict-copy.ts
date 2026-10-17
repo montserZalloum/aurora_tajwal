@@ -51,12 +51,17 @@ export async function runGdSickConflictCopySmoke(): Promise<void> {
       <td><p data-testid="p2-sick-leave-attendance-conflict">صحّح الحضور من <a data-testid="p2-sick-leave-attendance-conflict-t1" href="/attendance/monthly-grid">شبكة الدوام الشهرية</a> ثم أعد تشغيل الرواتب. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.</p>
         <p data-testid="p2-sick-leave-attendance-conflict-details">الأيام المتعارضة: 2026-05-12، 2026-05-13. المبلغ الموقوف لهذا الشخص صفر؛ لا يُحتسب الأساسي ولا أجر الإجازة المرضية.</p>
       </td>
-      <td><a data-testid="p2-queue-item" href="/attendance/queues?item=RQ-SICK-SMOKE-1">فتح العنصر</a></td>
+      <td><a data-testid="p2-queue-item" href="/attendance/queues?item=RQ-SICK-SMOKE-1">فتح تعارض 1</a>
+        <a data-testid="p2-queue-item" href="/attendance/queues?item=RQ-SICK-SMOKE-2">فتح تعارض 2</a></td>
     </tr></tbody></table>`)
     const p2Copy = await p2.readSickLeaveAttendanceConflict(page, {}, { config })
     assert.deepEqual(p2Copy.conflictDates, [DATE, '2026-05-13'])
     assert.equal(p2Copy.zeroPay, true)
     assert.equal(p2Copy.queueHref, '/attendance/queues?item=RQ-SICK-SMOKE-1')
+    assert.deepEqual(p2Copy.queueHrefs, [
+      '/attendance/queues?item=RQ-SICK-SMOKE-1',
+      '/attendance/queues?item=RQ-SICK-SMOKE-2',
+    ])
     assert.equal(p2Copy.actionable, true)
     assert.equal(p2Copy.monthlyGridHref, '/attendance/monthly-grid')
     assert.doesNotMatch(p2Copy.text, /(?:T|P)-\d/)
