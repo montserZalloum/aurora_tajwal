@@ -54,7 +54,11 @@ import type {
   PersonLevelPassInput,
 } from '../index.js'
 import { readPayrollInputs, type PayrollInputs } from './inputs.js'
-import { assertPayrollRunAllowanceFresh, lockPayrollAllowanceContracts } from './freshness.js'
+import {
+  assertPayrollRunAllowanceFresh,
+  lockPayrollAllowanceContracts,
+  lockPayrollRunSubject,
+} from './freshness.js'
 import { runFinishedHooks } from './run-hooks.js'
 import { readSlipTotals, rederiveSlipTotals, slipTotalsOf } from '../slip-totals.js'
 import {
@@ -2008,15 +2012,9 @@ export async function runComputeInline(
   const subject = subjects[0]
   if (!subject) throw new Error(`computeRun: no payroll_run ${runId}`)
   if (subject.frozen || subject.status === 'frozen') return
+  await lockPayrollRunSubject(tx, runId)
   const inputs = prefetched ?? (await readPayrollInputs(runId, ctx))
   await lockPayrollAllowanceContracts(tx, inputs.map((input) => input.contract.id))
-
-  if (subject.pay_cycle_id) {
-    await tx.query('SELECT id FROM pay_cycle WHERE id = $1 FOR UPDATE', [subject.pay_cycle_id])
-  }
-  if (subject.accounting_period_id) {
-    await tx.query('SELECT id FROM accounting_period WHERE id = $1 FOR UPDATE', [subject.accounting_period_id])
-  }
   const run = await tx.query<{
     legal_entity_id: string
     status: string

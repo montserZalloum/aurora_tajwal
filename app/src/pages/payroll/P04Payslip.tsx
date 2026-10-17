@@ -437,7 +437,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {shownVersion && shownVersion.allowance_stale_at !== null && shownVersion.run_status !== 'frozen' && (
         <Callout data-testid={TESTIDS.p4.allowanceStale} tone="red" title="هذه القسيمة احتُسبت قبل تغيير البدلات">
-          قيم هذه النسخة محفوظة كما اعتُمدت وقتها. أعد احتساب الرواتب في <Link className="font-semibold underline" to="/payroll/run">P-2</Link> قبل الاعتماد على الأرقام الحالية.
+          قيم هذه النسخة محفوظة كما اعتُمدت وقتها. أعد احتساب الرواتب في <Link className="font-semibold underline" to="/payroll/run">تشغيل الرواتب</Link> قبل الاعتماد على الأرقام الحالية.
         </Callout>
       )}
 

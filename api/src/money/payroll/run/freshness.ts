@@ -13,19 +13,46 @@ export type PayrollRunAllowanceFreshness = {
   allowance_stale_at: string | null
 }
 
-/** Use the same per-contract transaction lock as migration 1295's allowance trigger. */
+/** Lock the run's period/cycle row before taking any contract allowance locks. */
+export async function lockPayrollRunSubject(tx: Queryable, runId: string): Promise<void> {
+  const { rows } = await tx.query<{
+    accounting_period_id: string | null
+    pay_cycle_id: string | null
+  }>(
+    'SELECT accounting_period_id, pay_cycle_id FROM payroll_run WHERE id = $1',
+    [runId],
+  )
+  const subject = rows[0]
+  if (!subject) throw new Error(`payroll run ${runId} does not exist`)
+  if (subject.pay_cycle_id) {
+    await tx.query('SELECT id FROM pay_cycle WHERE id = $1 FOR UPDATE', [subject.pay_cycle_id])
+    return
+  }
+  if (subject.accounting_period_id) {
+    await tx.query('SELECT id FROM accounting_period WHERE id = $1 FOR UPDATE', [subject.accounting_period_id])
+    return
+  }
+  throw new Error(`payroll run ${runId} has no accounting period or pay cycle`)
+}
+
+/** Use the same ordered per-contract transaction locks as migration 1295's trigger. */
 export async function lockPayrollAllowanceContracts(
   tx: Queryable,
   contractIds: readonly string[],
 ): Promise<void> {
   const ids = [...new Set(contractIds)].toSorted()
   if (ids.length === 0) return
-  for (const contractId of ids) {
-    await tx.query(
-      `SELECT pg_advisory_xact_lock(hashtextextended('payroll:allowance:' || $1, 0))`,
-      [contractId],
-    )
-  }
+  await tx.query(
+    `WITH ordered_contracts AS MATERIALIZED (
+       SELECT DISTINCT contract_id
+         FROM unnest($1::text[]) AS candidates(contract_id)
+        ORDER BY contract_id
+     )
+     SELECT pg_advisory_xact_lock(hashtextextended('payroll:allowance:' || contract_id, 0))
+       FROM ordered_contracts
+      ORDER BY contract_id`,
+    [ids],
+  )
 }
 
 export async function payrollRunAllowanceFreshness(

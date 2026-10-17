@@ -10,7 +10,7 @@ import {
   serializePayrollInputs,
   type PayrollInputs,
 } from './inputs.js'
-import { lockPayrollAllowanceContracts } from './freshness.js'
+import { lockPayrollAllowanceContracts, lockPayrollRunSubject } from './freshness.js'
 
 /**
  * P5-T05 — the input snapshot writer (AD-2, spec §1.1): the inputs a run read are
@@ -121,8 +121,10 @@ export function createPayrollInputSnapshotWriter() {
   return {
     async write(runId: string, ctx: WriteContext) {
       const write = async () => {
+        const tx = queryable()
+        await lockPayrollRunSubject(tx, runId)
         const inputs = await readPayrollInputs(runId, ctx)
-        await lockPayrollAllowanceContracts(queryable(), inputs.map((input) => input.contract.id))
+        await lockPayrollAllowanceContracts(tx, inputs.map((input) => input.contract.id))
         const allowance = await readPayrollAllowanceFingerprint(inputs)
         return writePayrollInputSnapshot(runId, inputs, {
           ...ctx,

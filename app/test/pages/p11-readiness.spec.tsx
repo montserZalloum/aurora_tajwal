@@ -482,7 +482,7 @@ describe('P-11 names the halt and the payment-run precondition (E2E-008)', () =>
     await waitFor(() => expect(document.body.textContent).toContain('قسيمة محجوبة — وعاء الضمان مفقود'))
     expect(document.body.textContent).not.toContain('صافي سالب')
     expect(document.body.textContent).toContain('البنود الحاجبة للإقفال — 1 بند')
-    const rerun = Array.from(document.querySelectorAll('a')).find((link) => link.textContent?.includes('أعد التشغيل في P-2'))
+    const rerun = Array.from(document.querySelectorAll('a')).find((link) => link.textContent?.includes('أعد تشغيل الرواتب'))
     expect(rerun?.getAttribute('href')).toBe('/payroll/run')
   })
 
@@ -560,7 +560,7 @@ describe('P-11 names the halt and the payment-run precondition (E2E-008)', () =>
     mount()
 
     const gate = await waitFor(() => screen.getByTestId(TESTIDS.p11.workflowGate))
-    expect(gate.textContent).toContain('أكمل P-12')
+    expect(gate.textContent).toContain('أكمل التسوية')
     expect((screen.getByRole('button', { name: 'اقتراح الإقفال' }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: 'اعتماد الإقفال' }) as HTMLButtonElement).disabled).toBe(true)
   })
@@ -572,6 +572,7 @@ describe('P-11 names the halt and the payment-run precondition (E2E-008)', () =>
 
     const gate = await waitFor(() => screen.getByTestId(TESTIDS.p11.allowanceStale))
     expect(gate.textContent).toContain('أعد احتساب الرواتب')
+    expect(gate.textContent).not.toContain('P-2')
     expect(gate.querySelector('a')?.getAttribute('href')).toBe('/payroll/run')
     expect((screen.getByTestId(TESTIDS.p11.propose) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByTestId(TESTIDS.p11.approve) as HTMLButtonElement).disabled).toBe(true)
@@ -584,7 +585,7 @@ describe('P-11 names the halt and the payment-run precondition (E2E-008)', () =>
     await waitFor(() => expect(document.body.textContent).toContain('البنود الحاجبة للإقفال — 0 بند'))
     const line = screen.getByTestId(TESTIDS.p11.paymentRunReadiness)
     expect(line.textContent).toContain('غير مجمّدة (محجوب)')
-    expect(line.textContent).toContain('جمّدها من P-2 قبل P-12')
+    expect(line.textContent).toContain('جمّدها قبل اعتماد التسوية')
   })
 
   it.each([
@@ -629,7 +630,7 @@ describe('P-11 withdraws a proposed close (E2E-009)', () => {
     const open = await waitFor(() => screen.getByRole('button', { name: 'سحب الاقتراح' }))
     await waitFor(() => expect((open as HTMLButtonElement).disabled).toBe(false))
     open.click()
-    await waitFor(() => expect(document.body.textContent).toContain('فيمكن تشغيل الرواتب في P-2 من جديد'))
+    await waitFor(() => expect(document.body.textContent).toContain('فيمكن تشغيل الرواتب من جديد'))
     const confirm = screen.getByRole('button', { name: 'تأكيد السحب' }) as HTMLButtonElement
     expect(confirm.disabled, 'the reason is mandatory').toBe(true)
 

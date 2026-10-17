@@ -1018,6 +1018,7 @@ describe('P-4 lists the month\'s run versions and opens an earlier one read-only
 
     const notice = await waitFor(() => screen.getByTestId(TESTIDS.p4.allowanceStale))
     expect(notice.textContent).toContain('هذه القسيمة احتُسبت قبل تغيير البدلات')
+    expect(notice.textContent).not.toContain('P-2')
     expect(notice.querySelector('a')?.getAttribute('href')).toBe('/payroll/run')
   })
 

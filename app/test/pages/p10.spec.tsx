@@ -303,7 +303,28 @@ describe('P-10 channel tabs come from the served instructions (spec §6.5 P-10)'
     const labels = Array.from(document.querySelectorAll('button, [role="tab"]')).map((el) => el.textContent ?? '')
     expect(labels.some((l) => l.includes(PAYMENT_CHANNEL_LABEL_AR.wallet)), 'the served wallet channel has no tab').toBe(true)
     expect(PAYMENT_CHANNELS, 'PAYMENT_CHANNELS moved').toContain('wallet')
-    await waitFor(() => expect(screen.getByTestId(TESTIDS.p10.workflowGate).textContent).toContain('لا يصبح P-11 جاهزاً حتى تغطي الملفات الحالية كل تعليمات التسوية الموجبة'))
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.p10.workflowGate).textContent).toContain('لا يصبح الإقفال جاهزاً حتى تغطي الملفات الحالية كل تعليمات التسوية الموجبة'))
+  })
+
+  it('uses end-user payroll wording when file generation is refused for stale allowance data', async () => {
+    serveBase()
+    serve('POST', /^\/api\/payments\/files$/, {
+      status: 409,
+      body: {
+        code: 'ValidationFailed',
+        message_ar: 'تغيّرت بيانات البدلات بعد آخر احتساب. أعد احتساب الرواتب قبل المتابعة.',
+        message_en: 'recurring allowances changed after this payroll calculation',
+        details: { reason: 'payroll_run_stale_allowance', run_id: '01RUNSTALE00000000000001' },
+        trace_id: '01TRACE0000000000000103',
+      },
+    })
+    mount()
+    await settle()
+
+    if (!clickIf(/تصدير ملف الدفع|توليد ملف/)) throw new Error('P-10 exposes no payment-file control')
+    const notice = await waitFor(() => screen.getByTestId(TESTIDS.p10.staleFile))
+    expect(notice.textContent).toContain('تشغيل الرواتب')
+    expect(notice.textContent).not.toMatch(/P-\d+/)
   })
 
   it('points the clerk back to P-12 when the month has no settlement instructions yet', async () => {
@@ -314,7 +335,7 @@ describe('P-10 channel tabs come from the served instructions (spec §6.5 P-10)'
     mount()
     await settle()
 
-    await waitFor(() => expect(screen.getByTestId(TESTIDS.p10.workflowGate).textContent).toContain('ارجع إلى P-12 واعتمد التسوية من نسخة دفع مجمّدة'))
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.p10.workflowGate).textContent).toContain('ارجع إلى التسوية واعتمدها من نسخة دفع مجمّدة'))
     expect(screen.getByTestId(TESTIDS.p10.workflowGate).textContent).toContain('ستظهر تعليمات الصرف هنا بعد اعتماد التسوية')
   })
 

@@ -56,6 +56,7 @@ import { writePayrollInputSnapshot } from './snapshot.js'
 import {
   assertPayrollRunAllowanceFresh,
   lockPayrollAllowanceContracts,
+  lockPayrollRunSubject,
 } from './freshness.js'
 import { cycleParticipantContracts } from '../cycles/participant-contracts.js'
 import {
@@ -681,8 +682,8 @@ export function createPayrollRunService() {
           await lockPayrollStartSubject(tx, input)
           const scope = await resolveSubjectScope(input, tx)
           const ruleSet = await resolveRuleSnapshot(scope, tx)
-          // The subject lock serializes sequence allocation. Keep this as a plain read:
-          // allowance writes take the contract lock before updating prior run markers.
+          // The subject row serializes sequence allocation. Allowance writes and every
+          // compute/freeze path take this subject lock before any contract lock.
           const slot = await tx.query<{
             sequence: number
             id: string
@@ -725,8 +726,8 @@ export function createPayrollRunService() {
             ],
           )
 
-          // Hold allowance locks before freezing a preceding version or capturing this
-          // run's fingerprint. The trigger takes the same lock before changing a row.
+          // Hold the subject-first allowance locks before freezing a preceding version or
+          // capturing this run's fingerprint. The trigger uses the same order.
           const inputScope = await readPayrollClassificationScope(runId)
           await lockPayrollAllowanceContracts(tx, inputScope.contractIds)
 
@@ -734,16 +735,17 @@ export function createPayrollRunService() {
           // predecessor must first be recomputed into a fresh sequence.
           const preceding = PRECEDING_VERSION_KIND[input.version_kind]
           if (preceding) {
-            const priorCompleted = await tx.query<{ id: string }>(
-              `SELECT id FROM payroll_run
+            const priorRun = await tx.query<{ id: string; status: string; frozen: boolean }>(
+              `SELECT id, status, frozen FROM payroll_run
                 WHERE accounting_period_id IS NOT DISTINCT FROM $1
                   AND pay_cycle_id IS NOT DISTINCT FROM $2
-                  AND version_kind = $3 AND status = 'completed'
+                  AND version_kind = $3 AND status IN ('completed', 'frozen')
                 ORDER BY ${payrollVersionOrder()} LIMIT 1 FOR UPDATE`,
               [scope.accountingPeriodId, scope.payCycleId, preceding],
             )
-            if (priorCompleted.rows[0]) {
-              await assertPayrollRunAllowanceFresh(tx, priorCompleted.rows[0].id)
+            const predecessor = priorRun.rows[0]
+            if (predecessor && !predecessor.frozen) {
+              await assertPayrollRunAllowanceFresh(tx, predecessor.id)
             }
             await tx.query(
               `UPDATE payroll_run SET frozen = true, status = 'frozen'
@@ -1087,6 +1089,7 @@ export function createPayrollRunService() {
       }
       await withTransaction(async (tx) => {
         const freshnessScope = await readPayrollClassificationScope(runId)
+        await lockPayrollRunSubject(tx, runId)
         await lockPayrollAllowanceContracts(tx, freshnessScope.contractIds)
         const runQuery = scoped(
           {

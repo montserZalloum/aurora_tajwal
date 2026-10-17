@@ -156,20 +156,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (!previous || previous.sequence < run.sequence) latestPaymentByScope.set(scope, run)
   }
   const latestPaymentRuns = [...latestPaymentByScope.values()]
-  const runById = new Map((runReadinessQuery.data?.rows ?? []).map((run) => [run.id, run] as const))
-  // The month may contain many departments. Gate this person only on the latest payment
-  // runs for the accounting periods that actually produced their current slips.
-  const personPeriodIds = new Set(
-    (assembled?.slips ?? [])
-      .map((slip) => runById.get(slip.payroll_run_id)?.accounting_period_id)
-      .filter((id): id is string => !!id),
-  )
-  const relevantLatestPaymentRuns = cycleId
-    ? latestPaymentRuns.filter((run) => run.pay_cycle_id === cycleId)
-    : latestPaymentRuns.filter((run) => !!run.accounting_period_id && personPeriodIds.has(run.accounting_period_id))
-  const allowanceStaleRun = relevantLatestPaymentRuns.find(
-    (run) => run.allowance_stale_at !== null && run.status !== 'frozen',
-  )
+  // Settlement reads only the selected person's slips from the latest frozen runs. A
+  // stale sibling-department run can contain other slips from this person, but it is not
+  // a settlement source while that run remains unfrozen.
+  const personSlipRunIds = new Set((assembled?.slips ?? []).map((slip) => slip.payroll_run_id))
+  const personLatestPaymentRuns = latestPaymentRuns.filter((run) => personSlipRunIds.has(run.id))
+  const relevantLatestPaymentRuns = personLatestPaymentRuns.filter((run) => run.status === 'frozen')
+  const allowanceStaleRun = relevantLatestPaymentRuns.length === 0
+    ? personLatestPaymentRuns.find((run) => run.allowance_stale_at !== null && run.status !== 'frozen')
+    : undefined
   const runReadinessReady = runReadinessQuery.isSuccess
     && !runReadinessQuery.truncated
     && relevantLatestPaymentRuns.length > 0
@@ -180,16 +175,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     : runReadinessQuery.isError
       ? 'تعذّر التحقق من حالة نسخة الدفع. أعد تحميل الصفحة قبل التسوية.'
       : runReadinessQuery.truncated
-        ? 'تعذّر التحقق من جميع نسخ الدفع. راجع تشغيل الرواتب في P-2 قبل التسوية.'
+        ? 'تعذّر التحقق من جميع نسخ الدفع. راجع تشغيل الرواتب قبل التسوية.'
       : allowanceStaleRun
         ? 'تغيّرت بيانات البدلات بعد آخر احتساب. أعد احتساب الرواتب قبل متابعة التسوية.'
-      : (assembled?.slips.length ?? 0) === 0
+          : (assembled?.slips.length ?? 0) === 0
           ? 'لا توجد قسائم للشخص المختار في هذه الفترة.'
           : relevantLatestPaymentRuns.length === 0
-            ? 'لا توجد نسخة دفع حديثة لقسائم الشخص المختار. راجع P-2 قبل التسوية.'
+            ? 'لا توجد نسخة دفع مجمّدة لقسائم الشخص المختار. راجع تشغيل الرواتب قبل التسوية.'
           : runReadinessReady
-            ? 'أحدث نسخة دفع مجمّدة. اعتمد التسويات هنا، ثم جهّز ملفات الدفع في P-10، وبعدها اقترح الإقفال في P-11.'
-            : 'أكمل أحدث تشغيل دفع في P-2 ثم جمّده قبل تجميع التسويات.'
+            ? 'أحدث نسخة دفع مجمّدة. اعتمد التسويات هنا، ثم جهّز ملفات الدفع، وبعدها اقترح الإقفال.'
+            : 'أكمل أحدث تشغيل دفع ثم جمّده قبل تجميع التسويات.'
   // The halves the chosen cycle aggregates (BR-19, §2.14) — shown on the settlement card.
   const cycleHalvesQuery = usePayCycleHalves(cycleId || null)
   const assemble = useAssembleSettlement()
@@ -283,9 +278,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Button>
       }
     >
-      <Callout className="shrink-0" tone="blue" icon={<Split className="w-4 h-4" />} title="P-12 ≠ P-7" right={<RefTag>§5.5.8</RefTag>}>
-        <b>P-7 «التسويات»</b> يدير بنود التسوية الفردية (فروقات، تصحيحات، مكافآت) على مستوى القسيمة الواحدة.
-        <b> P-12 «تجميع التسوية»</b> يجمّع <i>كل</i> قسائم الشخص — أنصاف دورة التواريخ الحرة والعقود المتزامنة معاً — في كيان تسوية واحد، بتعليمة صرف واحدة وقطع واحد. الشاشتان مختلفتان بالتصميم، لا بالتسمية فقط.
+      <Callout className="shrink-0" tone="blue" icon={<Split className="w-4 h-4" />} title="تجميع التسوية وبنودها" right={<RefTag>§5.5.8</RefTag>}>
+        <b>بنود التسوية</b> تدير الفروقات والتصحيحات والمكافآت على مستوى القسيمة الواحدة.
+        <b> تجميع التسوية</b> يضم <i>كل</i> قسائم الشخص — أنصاف دورة التواريخ الحرة والعقود المتزامنة معاً — في كيان تسوية واحد، بتعليمة صرف واحدة وقطع واحد.
       </Callout>
       <Callout
         data-testid={TESTIDS.p12.runReadiness}

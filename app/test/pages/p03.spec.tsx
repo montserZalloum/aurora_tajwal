@@ -229,6 +229,7 @@ it('labels a selected stale run as historical and links to recompute before rely
   mount()
   const notice = await waitFor(() => screen.getByTestId('p3-allowance-stale'))
   expect(notice.textContent).toContain('هذه مقارنة تاريخية')
+  expect(notice.textContent).not.toContain('P-2')
   expect(notice.querySelector('a')?.getAttribute('href')).toBe('/payroll/run')
 })
 

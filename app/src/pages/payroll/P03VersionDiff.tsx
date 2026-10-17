@@ -204,7 +204,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       )}
       {staleSelectedRun && (
         <Callout data-testid={TESTIDS.p3.allowanceStale} tone="red" title="المقارنة تتضمن نسخة احتُسبت قبل تغيير البدلات">
-          هذه مقارنة تاريخية ولا تمثل الرواتب الحالية. أعد احتساب الرواتب في <Link className="font-semibold underline" to="/payroll/run">P-2</Link> قبل الاعتماد على النتائج الحالية.
+          هذه مقارنة تاريخية ولا تمثل الرواتب الحالية. أعد احتساب الرواتب في <Link className="font-semibold underline" to="/payroll/run">تشغيل الرواتب</Link> قبل الاعتماد على النتائج الحالية.
         </Callout>
       )}
 
