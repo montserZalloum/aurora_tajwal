@@ -246,7 +246,9 @@ describe('G-93 · audited resolution of late device attendance', () => {
     )
     const sickLines = pricedLines.filter((line) => line.line_type === 'leave_pay' && line.leave_type_id === sickTypeId)
     expect(sickLines).toHaveLength(1)
-    expect(sickLines[0]?.amount).toBe('25.8064')
+    // 2 × 8 h × 400 ÷ 248 = 25.806451…; as the final line of the person-month's basic+leave
+    // entitlement it also carries the basic line's 4-dp truncation remainder (PD-767, G-91).
+    expect(sickLines[0]?.amount).toBe('25.8065')
     const overlappingBasic = await ownerPool().query(
       `SELECT id FROM payslip_line
         WHERE payslip_id = (SELECT id FROM payslip WHERE payroll_run_id = $1 AND person_id = $2)
