@@ -1,0 +1,10 @@
+{
+  "requestStatus": 202,
+  "jobStatus": "failed",
+  "code": "NoRuleResolves",
+  "kind": "pay_model",
+  "subjectDate": "2026-07-01",
+  "attendanceType": "يوميات",
+  "messageAr": "لا توجد قاعدة من نوع pay_model تنطبق على هذه الفئة",
+  "messageEn": "no rule of kind pay_model matches the subject"
+}
