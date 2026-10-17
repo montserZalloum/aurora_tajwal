@@ -434,3 +434,11 @@ Metrics JSON: [`lane-metrics.json`](coverage/gf-verify/runs/2026-10-16-qa-b/data
 | GFVC-C: G-84 sick/proration, G-88 cycle recovery, G-62 correction, integrated July smoke | interactive; shared actions + browser and read-only SQL oracle | unavailable (primary Codex session; no relay telemetry) | unavailable | unavailable | unavailable | 52 in run folder; 0 SQL scripts | 59 named actions | 149 / 43 / 48 | 5 | unavailable | G-84 sick balance/wage withholding and S-1 labels (product); G-88 true nonparticipant monthly recovery blocked by fixture; G-62 verified; integrated C07 JOD 8.40 matches existing G-28 |
 
 Metrics: [lane-metrics.json](coverage/gf-verify/runs/2026-10-16-qa-c/data/lane-metrics.json); final report: [REPORT.md](coverage/gf-verify/runs/2026-10-16-qa-c/REPORT.md). The lane-metrics script ran with an empty events file because this was interactive; unmeasured relay counters are reported as unavailable, not zero.
+
+### G-54 browser verification — DERIVED JPMC July rest-day case (17 Oct 2026)
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (screenshots / traces / data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---|---:|---:|---|---:|---:|---|---:|---:|---|
+| gd-g54: R-3/R-5 rest day → T-1/T-2 → classification/sheet approvals → A-10/A-9 → P-2/P-4 | interactive; shared actions; isolated migrated JPMC clone | unavailable (primary session; no relay `result.json`) | unavailable | 403 | 45 | 3 `g54` scripts (+0 SQL scripts; 5 created in lane events) | 0 | 19; `a9.ts::dryRun` changed | 8 / 1 / 9 | 1 | 403 | 1 environment block: A-9 `NoRuleResolves` for daily-wage `pay_model`; 0 confirmed product defects |
+
+The metric command was `node tools/e2e/bench/lane-metrics.mjs --lane /Users/montaser/projects/corex-customers/tajwal-qa-work/lanes-gd/g54 --run qa/coverage/gf-verify/runs/2026-10-17-gd-g54 --prefix g54 --cases 1 --label 'gd-g54 browser verification' --json`. The 45 non-zero command events include setup, diagnostics and expected blocker probes; they are not business-failure counts. Raw output: [g54-lane-metrics.json](coverage/gf-verify/runs/2026-10-17-gd-g54/data/g54-lane-metrics.json); run report: [REPORT.md](coverage/gf-verify/runs/2026-10-17-gd-g54/REPORT.md).

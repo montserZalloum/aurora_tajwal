@@ -39,7 +39,11 @@ export async function dryRun(page: ActionPage, input: { ruleSet: string; ruleSet
   return onScreen(page, 'A-9', 'dryRun', opts, async () => {
     const row = await ruleSetRow(page, input.ruleSetId ?? input.ruleSet)
     await row.click()
-    await chooseMonth(page.getByTestId('a9-dry-run-period'), input.period)
+    const monthPicker = page.getByTestId('a9-dry-run-period')
+    await monthPicker.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    const monthSelect = monthPicker.locator('select').first()
+    await monthSelect.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    await chooseMonth(monthSelect, input.period)
     await page.getByTestId('a9-dry-run-effective-from').fill(input.effectiveFrom ?? `${input.period}-01`)
     return clickAndWaitForApi(page.getByTestId('a9-dry-run'), { page, method: 'POST', urlPattern: /\/api\/rule-sets\/[^/]+\/dry-run$/ })
   })
