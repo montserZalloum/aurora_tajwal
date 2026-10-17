@@ -9,6 +9,7 @@ import {
   Req,
 } from '@nestjs/common'
 import {
+  DOMAIN_ERROR_CODES,
   DomainError,
   advanceListQuerySchema,
   advanceInstallmentsQuerySchema,
@@ -50,6 +51,7 @@ import {
   createAdvanceRecoveryService,
   createAdvanceService,
 } from './index.js'
+import { hasAdvanceReconciliationScope } from './advances/reconciliation.js'
 
 /**
  * P5-T11 — the advances HTTP surface (spec §4; FR-PAY-10, BR-12, INV-17).
@@ -166,10 +168,20 @@ export class PayrollAdvanceController {
   @RequirePermission('payroll.advance.recovery')
   @Post('advances/reconciliation')
   async reconcileNow(
-    @Query('cycle') cycle: string,
+    @Query('cycle') cycle: string | undefined,
     @Req() request: HttpRequest,
   ): Promise<AdvanceReconciliationResponse> {
-    return createAdvanceReconciliationService().reconcile(requestScope(request), cycle, { raiseQueueItems: true })
+    const scope = requestScope(request)
+    if (!(await hasAdvanceReconciliationScope(scope, cycle))) {
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.ValidationFailed,
+        status: 422,
+        messageAr: 'اختر دورة رواتب أو فترة شهرية صحيحة للمطابقة',
+        messageEn: 'a valid pay cycle or YYYY-MM period is required for explicit reconciliation',
+        details: { cycle: cycle ?? null },
+      })
+    }
+    return createAdvanceReconciliationService().reconcile(scope, cycle!, { raiseQueueItems: true })
   }
 
   @RequirePermission('payroll.advance.read')

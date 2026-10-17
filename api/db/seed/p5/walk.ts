@@ -793,7 +793,7 @@ async function ensureReconciliationGap(): Promise<void> {
   }
   await ensureDisbursedAdvance(personId('80562'), '12000.0000', WALK_VOUCHER.reconciliationA, PERIOD)
   await ensureDisbursedAdvance(personId('80728'), '7280.0000', WALK_VOUCHER.reconciliationB, PERIOD)
-  await createAdvanceReconciliationService().reconcile(await scopeCtx(PERIOD, await defaultEntityId()), PERIOD)
+  await createAdvanceReconciliationService().reconcile(await scopeCtx(PERIOD, await defaultEntityId()), PERIOD, { raiseQueueItems: true })
 }
 
 async function ensureRecovery(): Promise<void> {

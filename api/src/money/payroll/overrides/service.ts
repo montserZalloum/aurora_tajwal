@@ -589,15 +589,6 @@ export function reprice(
   line: Pick<LineRow, 'line_type' | 'hour_class' | 'quantity_seconds' | 'quantity' | 'unit_rate' | 'exact_amount' | 'amount'>,
   appliedValue: string,
 ): { exact: string; quantitySeconds: number | null; quantity: string | null } {
-  if (line.line_type === 'advance_repayment' && Money.of(appliedValue, 4).cmp(Money.of(line.amount, 4)) !== 0) {
-    throw new DomainError({
-      code: DOMAIN_ERROR_CODES.ValidationFailed,
-      status: 422,
-      messageAr: 'قسط السلفة يُسترد كاملاً أو يُرحّل؛ لا يمكن تعديل اقتطاعه جزئياً',
-      messageEn: 'advance instalments must be recovered in full or carried forward; partial deductions are not allowed',
-      details: { installment_amount: line.amount, applied_value: Money.of(appliedValue, 4).toString() },
-    })
-  }
   if (line.hour_class !== null && line.quantity_seconds !== null) {
     const newSeconds = Hours.fromDecimalHours(appliedValue).seconds
     const oldExact = new Dec(line.exact_amount)
@@ -621,6 +612,27 @@ export function reprice(
   // rewrites — treating the value as a quantity priced 25 × 25 = 625 on the corpus's
   // manual allowance cells.
   return { exact: new Dec(appliedValue).toString(), quantitySeconds: null, quantity: line.quantity }
+}
+
+/**
+ * PD-394 keeps an instalment whole-or-carried-forward. This policy belongs at proposal and
+ * application boundaries, not in `reprice()`: `void()` must be able to restore a legacy
+ * applied line to its computed value even when that legacy override was partial.
+ */
+function assertAdvanceRepaymentOverrideAllowed(
+  line: Pick<LineRow, 'line_type' | 'amount'>,
+  appliedValue: string,
+): void {
+  if (line.line_type !== 'advance_repayment' || Money.of(appliedValue, 4).cmp(Money.of(line.amount, 4)) === 0) {
+    return
+  }
+  throw new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 422,
+    messageAr: 'قسط السلفة يُسترد كاملاً أو يُرحّل؛ لا يمكن تعديل اقتطاعه جزئياً',
+    messageEn: 'advance instalments must be recovered in full or carried forward; partial deductions are not allowed',
+    details: { installment_amount: line.amount, applied_value: Money.of(appliedValue, 4).toString() },
+  })
 }
 
 /** Re-uses the line builder (INV-6's declared 4-dp site) to cut the NEW exact figure. */
@@ -1276,6 +1288,16 @@ export function createPayrollOverrideService(): PayrollOverrideService {
           })
         }
         await assertSlipSubjectOpen(tx, subject)
+        const lineRef = subject['payslip_line']
+        if (typeof lineRef === 'string') {
+          const legalEntityId = await callerEntity(tx, writeCtx)
+          const { rows } = await tx.query<Pick<LineRow, 'line_type' | 'amount'>>(
+            `SELECT line_type, amount::text AS amount
+               FROM payslip_line WHERE id = $1 AND legal_entity_id = $2`,
+            [lineRef, legalEntityId],
+          )
+          if (rows[0]) assertAdvanceRepaymentOverrideAllowed(rows[0], input.applied_value)
+        }
         let effect: Effect | null = null
         if (negativeRef) {
           effect = await computeEffect(tx, subject, input.applied_value, writeCtx)
@@ -1389,6 +1411,7 @@ export function createPayrollOverrideService(): PayrollOverrideService {
                 details: { override_id: override.id, payslip_line: lineRef },
               })
             }
+            assertAdvanceRepaymentOverrideAllowed(line, String(override.applied_value))
             await writeLineOverride(tx, override, line, String(override.applied_value), ctx.actorId)
             affectedSlip = await loadSlip(tx, line.payslip_id)
           } else if (newLine && typeof newLine === 'object') {

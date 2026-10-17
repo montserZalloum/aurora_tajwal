@@ -1,7 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { advanceListResponseSchema } from '@tajwal/contracts'
+import { createAdvanceService, type PersonLevelPassInput } from '../../../src/money/payroll/index.js'
+import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { seedPersonFixture } from '../../fixtures/p1/index.js'
-import { seedAdvanceFixture } from '../../fixtures/p5/index.js'
+import {
+  P5_PERIOD_MAY,
+  seedAccountingPeriodFixture,
+  seedAdvanceFixture,
+  seedPayrollMonthFixture,
+  seedPayrollRuleLayer,
+  seedPayrollRunFixture,
+  seedPayslipFixture,
+} from '../../fixtures/p5/index.js'
 import {
   createTestApp,
   seedSecondLegalEntity,
@@ -9,6 +19,40 @@ import {
   type TestApp,
 } from '../../support/app.js'
 import { expectPagedList } from '../../support/paging.js'
+import { ownerPool } from '../../setup.js'
+
+const RECOVERY_CTX: WriteContext = {
+  actorId: 'p5-advance-list-recovered',
+  actorRole: 'system',
+  realm: 'staff',
+  requestId: 'p5-advance-list-recovered',
+}
+
+function repaymentPass(options: {
+  personId: string
+  contractId: string
+  runId: string
+  periodId: string
+}): PersonLevelPassInput {
+  const payslipId = `P5-ADV-LIST-${options.runId}`
+  return {
+    personId: options.personId,
+    yearMonth: P5_PERIOD_MAY,
+    payrollRunId: options.runId,
+    slips: [{
+      payslipId,
+      employmentContractId: options.contractId,
+      accountingPeriodId: options.periodId,
+      payCycleId: null,
+      netSoFar: '600.0000',
+      isPersonPrimary: true,
+    }],
+    primaryPayslipId: payslipId,
+    resolved: {},
+    taxableBase: '0.0000',
+    resolvedRuleIds: {},
+  } as PersonLevelPassInput
+}
 
 /**
  * `gates/p5/advances-list.spec.ts` — P5-FIX-01.
@@ -71,6 +115,66 @@ describe('gate p5 · advances-list: GET /advances is scoped, filtered and counte
 
     const times = envelope.rows.map((row) => Date.parse(row.created_at))
     expect(times, 'rows are not ordered created_at DESC').toEqual([...times].toSorted((a, b) => b - a))
+  })
+
+  it('projects one real recovered instalment as approved minus recovered through GET /advances', async () => {
+    await seedPayrollRuleLayer()
+    const month = await seedPayrollMonthFixture({
+      period: P5_PERIOD_MAY,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      classify: false,
+    })
+    const period = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: P5_PERIOD_MAY })
+    const run = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, status: 'running' })
+    const advance = await seedAdvanceFixture({
+      personId: month.person.id,
+      requestedAmount: '100.0000',
+      approvedAmount: '100.0000',
+      status: 'disbursed',
+      voucherNo: 'P5-ADV-LIST-ONE-RECOVERED',
+      channel: 'bank',
+      installments: [
+        { sequence: 1, duePeriod: P5_PERIOD_MAY, amount: '40.0000' },
+        { sequence: 2, duePeriod: '2026-06', amount: '60.0000' },
+      ],
+    })
+    const [repayment] = await createAdvanceService().repaymentLines(
+      repaymentPass({ personId: month.person.id, contractId: month.contract.id, runId: run.id, periodId: period.id }),
+      { ...RECOVERY_CTX, legalEntityId: month.org.legalEntityId },
+    )
+    expect(repayment?.exactAmount).toBe('40.0000')
+    const slip = await seedPayslipFixture({
+      payrollRunId: run.id,
+      personId: month.person.id,
+      contractId: month.contract.id,
+      periodRef: P5_PERIOD_MAY,
+      gross: '600.0000',
+      deductions: '40.0000',
+      net: '560.0000',
+      lines: [{ lineType: 'advance_repayment', quantity: '1.00', exactAmount: '40.0000' }],
+    })
+    await createAdvanceService().markPosted(
+      [{ advanceInstallmentIds: repayment!.advanceInstallmentIds, payslipLineId: slip.lineIds[0]! }],
+      { ...RECOVERY_CTX, legalEntityId: month.org.legalEntityId, payrollRunId: run.id } as WriteContext,
+    )
+    const { rows: installmentRows } = await ownerPool().query<{ sequence: number; posted: boolean }>(
+      `SELECT sequence, posted_payslip_line_id IS NOT NULL AS posted
+         FROM advance_installment WHERE advance_id = $1 ORDER BY sequence`,
+      [advance.id],
+    )
+    expect(installmentRows).toEqual([{ sequence: 1, posted: true }, { sequence: 2, posted: false }])
+
+    const { agent } = await app.asStaffWith(['payroll.advance.read'])
+    const response = await agent.get(`/api/advances?person=${encodeURIComponent(month.person.id)}`)
+    expect(response.status, response.text).toBe(200)
+    const listed = advanceListResponseSchema.parse(response.body).rows.find((row) => row.id === advance.id)
+    expect(listed).toMatchObject({
+      approved_amount: '100.0000',
+      recovered_amount: '40.0000',
+      outstanding_amount: '60.0000',
+    })
   })
 
   it('accepts canonical paging and keeps advance totals over the full set (CONVENTIONS §4)', async () => {

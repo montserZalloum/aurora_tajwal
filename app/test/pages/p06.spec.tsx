@@ -531,11 +531,16 @@ describe('the instalments and the reconciliation come from the served payloads (
     await settle()
 
     expect(callsTo('POST', /^\/api\/advances\/reconciliation(\?.*)?$/)).toHaveLength(0)
+    fireEvent.change(screen.getByTestId(`${TESTIDS.p6.reconciliationPeriod}-month`), { target: { value: '2026-05' } })
+    await waitFor(() => {
+      expect(callsTo('GET', /^\/api\/advances\/reconciliation\?cycle=2026-05$/).length).toBe(1)
+    })
     const reconcileButton = screen.getByRole('button', { name: /مطابقة الآن/ })
     fireEvent.click(reconcileButton)
     await waitFor(() => {
       expect(callsTo('POST', /^\/api\/advances\/reconciliation(\?.*)?$/).length).toBe(1)
     })
+    expect(callsTo('POST', /^\/api\/advances\/reconciliation\?cycle=2026-05$/)).toHaveLength(1)
     expect(JSON.parse(String(callsTo('POST', /^\/api\/advances\/reconciliation(\?.*)?$/)[0]?.init.body ?? '{}'))).toEqual({})
   })
 
