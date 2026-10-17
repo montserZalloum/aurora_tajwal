@@ -1,0 +1,1 @@
+{"request" : {"status" : "requested", "from" : "2026-05-03", "to" : "2026-05-05", "days" : "3.00"}, "attendance" : [{"date" : "2026-05-03", "payableSeconds" : 28800}, {"date" : "2026-05-04", "payableSeconds" : 28800}]}

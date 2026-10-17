@@ -1,0 +1,394 @@
+{
+  "case": "G-93-2 continuation: sick first, late fingerprint import",
+  "alias": "N12",
+  "earlierEvidence": {
+    "approvedRequest": "screenshots/g93-case2-fixed-r3-sick-approved.png",
+    "importPreview": "screenshots/g93-case2-fixed-r3-fingerprint-preview.png",
+    "importResult": "screenshots/g93-case2-fixed-r3-fingerprint-imported.png",
+    "t6DeviceImport": "T-6 device-origin punch and assigned-pair screenshots are in the fixed-r3 import evidence set."
+  },
+  "t7BeforeCorrection": {
+    "visibleTargetItems": 2,
+    "sortedDates": [
+      "2026-05-20",
+      "2026-05-21"
+    ],
+    "items": [
+      {
+        "dates": [
+          "2026-05-20"
+        ],
+        "status": "open",
+        "actionableArabic": true,
+        "guidanceNamesScreen": true,
+        "t1LinkPresent": true,
+        "resolveControlCount": 0,
+        "deferControlCount": 0,
+        "escalationControlCount": 0,
+        "visibleResolutionControlCount": 0,
+        "screenshot": "screenshots/g93-case2-fixed-r3-t7-conflict-1.png"
+      },
+      {
+        "dates": [
+          "2026-05-21"
+        ],
+        "status": "open",
+        "actionableArabic": true,
+        "guidanceNamesScreen": true,
+        "t1LinkPresent": true,
+        "resolveControlCount": 0,
+        "deferControlCount": 0,
+        "escalationControlCount": 0,
+        "visibleResolutionControlCount": 0,
+        "screenshot": "screenshots/g93-case2-fixed-r3-t7-conflict-2.png"
+      }
+    ]
+  },
+  "payrollBeforeCorrection": {
+    "sequence": 2,
+    "runStatus": "محجوب",
+    "p2RunDetail": {
+      "statusText": "محجوب",
+      "visibleSlipCount": 42,
+      "haltedSlipCount": 23,
+      "computedSlipCount": 0
+    },
+    "p2": {
+      "conflictDates": [
+        "2026-05-20",
+        "2026-05-21"
+      ],
+      "zeroPay": true,
+      "actionable": true,
+      "t1LinkPresent": false,
+      "queueLinkCount": 2
+    },
+    "p4": {
+      "status": "محجوبة",
+      "net": "صافي الشخص (المُجمَّع) 0.0000",
+      "lineCount": 0
+    },
+    "screenshots": [
+      "screenshots/g93-case2-fixed-r3-p2-audit-run-detail.png",
+      "screenshots/g93-case2-fixed-r3-p2-audit-conflict-halt.png",
+      "screenshots/g93-case2-fixed-r3-p4-audit-halted.png"
+    ]
+  },
+  "paymentAfterConflict": {
+    "result": "refused",
+    "status": 409,
+    "code": "BlockingItems",
+    "messageAr": "لا يمكن إقفال الفترة — 1 بنداً حاجباً مفتوحاً",
+    "blockerCount": 1,
+    "blockers": [
+      {
+        "kind": "unapproved_days",
+        "dayCount": 2,
+        "days": [
+          {
+            "date": "2026-05-20",
+            "reason": "no_sheet"
+          },
+          {
+            "date": "2026-05-21",
+            "reason": "no_sheet"
+          }
+        ],
+        "reasonCounts": {
+          "no_sheet": 2
+        },
+        "reasonOwners": {
+          "no_sheet": "payroll_accountant"
+        },
+        "ownerRole": "محاسب رواتب"
+      }
+    ],
+    "screenshot": "screenshots/g93-case2-fixed-r3-payment-start-after-conflict.png"
+  },
+  "paymentRunsBeforeCorrection": [],
+  "freezeBeforeCorrection": {
+    "result": "unavailable",
+    "reason": "No unfrozen payment run exists; the payment start was refused or no prior payment run was present.",
+    "screenshot": "screenshots/g93-case2-fixed-r3-freeze-before-correction.png"
+  },
+  "closeReadiness": {
+    "status": "مفتوح",
+    "closeBlockerCount": 0,
+    "approvalBlockerCount": 2,
+    "sickLeaveConflictVisible": false,
+    "proposalEnabled": false,
+    "approvalEnabled": false,
+    "paymentRun": "لا توجد نسخة دفع لهذه الفترة — شغّل الرواتب ثم جمّد نسختها النهائية\n§2.17",
+    "workflow": "الإقفال ينتظر اكتمال الصرف\nابدأ نسخة الدفع النهائية من تشغيل الرواتب ثم جمّدها بسبب موثّق.",
+    "screenshot": "screenshots/g93-case2-fixed-r3-p11-close-readiness.png"
+  },
+  "closeProposalAttempt": {
+    "result": "disabled-by-readiness",
+    "reason": "مفتوح"
+  },
+  "attendanceCorrections": [
+    {
+      "date": "2026-05-20",
+      "result": "accepted",
+      "path": "T-1 audited device-origin hours-only reduction",
+      "status": 200,
+      "cellText": "0",
+      "deviceEvidenceReadOnly": true,
+      "screenshot": "screenshots/g93-case2-fixed-r3-t1-zero-hour-20.png"
+    },
+    {
+      "date": "2026-05-21",
+      "result": "accepted",
+      "path": "T-1 audited device-origin hours-only reduction",
+      "status": 200,
+      "cellText": "0",
+      "deviceEvidenceReadOnly": true,
+      "screenshot": "screenshots/g93-case2-fixed-r3-t1-zero-hour-21.png"
+    }
+  ],
+  "afterCorrection": {
+    "remainingTargetConflicts": 0,
+    "sequence": 1,
+    "runStatus": "محجوب",
+    "payslipStatus": "محسوبة",
+    "net": "صافي الشخص (المُجمَّع) 30.4985",
+    "lineCount": 6,
+    "lines": [
+      {
+        "type": "الأجر الأساسيعدد: 0 ثانية",
+        "quantity": "0",
+        "amount": "4.6920"
+      },
+      {
+        "type": "استحقاق يوم الراحةعدد: 10,472 ثانية",
+        "quantity": "10,472",
+        "amount": "0.0000"
+      },
+      {
+        "type": "بدل العطلة الرسميةعدد: 0 ثانية",
+        "quantity": "0",
+        "amount": "0.0000"
+      },
+      {
+        "type": "أجر إجازة— إجازة مرضيةأجر إجازة حسب الشرائح المعتمدةعدد: 57,600 ثانية",
+        "quantity": "57,600",
+        "amount": "25.8065"
+      },
+      {
+        "type": "بدل عام",
+        "quantity": null,
+        "amount": "0.0000"
+      },
+      {
+        "type": "ضريبة الدخل0.0000تجاوز",
+        "quantity": null,
+        "amount": "0.0000"
+      }
+    ],
+    "screenshots": [
+      "screenshots/g93-case2-fixed-r3-t1-zero-hour-21.png",
+      "screenshots/g93-case2-fixed-r3-t7-after-correction.png",
+      "screenshots/g93-case2-fixed-r3-post-correction-compute.png",
+      "screenshots/g93-case2-fixed-r3-post-correction-p4.png"
+    ],
+    "completelyResolved": true
+  },
+  "paymentAfterCorrection": {
+    "result": "refused",
+    "status": 409,
+    "code": "BlockingItems",
+    "messageAr": "لا يمكن إقفال الفترة — 1 بنداً حاجباً مفتوحاً",
+    "blockerCount": 1,
+    "blockers": [
+      {
+        "kind": "unapproved_days",
+        "dayCount": 2,
+        "days": [
+          {
+            "date": "2026-05-20",
+            "reason": "no_sheet"
+          },
+          {
+            "date": "2026-05-21",
+            "reason": "no_sheet"
+          }
+        ],
+        "reasonCounts": {
+          "no_sheet": 2
+        },
+        "reasonOwners": {
+          "no_sheet": "payroll_accountant"
+        },
+        "ownerRole": "محاسب رواتب"
+      }
+    ],
+    "screenshot": "screenshots/g93-case2-fixed-r3-payment-after-correction.png"
+  },
+  "freezeAfterCorrection": {
+    "result": "unavailable",
+    "reason": "No new unfrozen payment run exists after correction.",
+    "screenshot": "screenshots/g93-case2-fixed-r3-freeze-after-correction.png"
+  },
+  "sqlReadback": {
+    "path": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gd-qa3/qa/coverage/gf-verify/runs/2026-10-17-gd-qa3/sql/1792248371435-g93-case2-world2-late-import-readback.txt",
+    "conflictDates": [
+      "2026-05-20",
+      "2026-05-21"
+    ],
+    "initialRun": {
+      "sequence": 2,
+      "status": "halted",
+      "statusCounts": {
+        "computed": 19,
+        "halted": 23
+      },
+      "otherComputedCount": 19,
+      "targetSlip": {
+        "status": "halted",
+        "gross": "0.0000",
+        "net": "0.0000",
+        "lines": null
+      }
+    },
+    "postRun": {
+      "sequence": 1,
+      "status": "halted",
+      "targetSlip": {
+        "status": "computed",
+        "gross": "30.4985",
+        "net": "30.4985",
+        "lines": [
+          {
+            "type": "allowance_general",
+            "quantity": "0.0000",
+            "amount": "0.0000"
+          },
+          {
+            "type": "basic",
+            "quantity": null,
+            "amount": "4.6920"
+          },
+          {
+            "type": "holiday_allowance",
+            "quantity": null,
+            "amount": "0.0000"
+          },
+          {
+            "type": "income_tax",
+            "quantity": null,
+            "amount": "0.0000"
+          },
+          {
+            "type": "leave_pay",
+            "quantity": null,
+            "amount": "25.8065"
+          },
+          {
+            "type": "rest_entitlement",
+            "quantity": null,
+            "amount": "0.0000"
+          }
+        ]
+      }
+    },
+    "attendance": [
+      {
+        "date": "2026-05-20",
+        "source": "آلي",
+        "deviceSeconds": 28800,
+        "payableSeconds": 0,
+        "voided": false
+      },
+      {
+        "date": "2026-05-21",
+        "source": "آلي",
+        "deviceSeconds": 28800,
+        "payableSeconds": 0,
+        "voided": false
+      }
+    ],
+    "classifications": [
+      {
+        "date": "2026-05-20",
+        "basicSeconds": 0,
+        "actualSeconds": 0,
+        "rosterSeconds": 28800
+      },
+      {
+        "date": "2026-05-21",
+        "basicSeconds": 0,
+        "actualSeconds": 0,
+        "rosterSeconds": 28800
+      }
+    ],
+    "roster": {
+      "monthRequiredSeconds": 633600,
+      "monthDays": 31,
+      "sickDates": [
+        {
+          "date": "2026-05-20",
+          "requiredSeconds": 28800
+        },
+        {
+          "date": "2026-05-21",
+          "requiredSeconds": 28800
+        }
+      ]
+    },
+    "expectedLeavePay": 25.806451612903224,
+    "actualLeavePay": 25.8065,
+    "autoCloseAuditRows": [
+      {
+        "date": "2026-05-20",
+        "status": "resolved",
+        "resolutionKind": "condition_cleared",
+        "resolved": true,
+        "auditRows": 1
+      },
+      {
+        "date": "2026-05-21",
+        "status": "resolved",
+        "resolutionKind": "condition_cleared",
+        "resolved": true,
+        "auditRows": 1
+      }
+    ],
+    "environment": {
+      "activeEntities": 1,
+      "fixedPayExemptAliases": [],
+      "closedOrProposedPeriods": [],
+      "periodStatus": "open"
+    }
+  },
+  "checks": {
+    "t7OneConflictPerDate": true,
+    "t7HasNoManualResolution": true,
+    "p2HaltedAtZeroWithNoLines": true,
+    "p2ConflictGuidanceVisible": true,
+    "otherEmployeesComputed": true,
+    "p11ReadinessAvailable": true,
+    "zeroHourCorrectionAvailable": true,
+    "conflictAutoClosedWithAudit": true,
+    "postCorrectionRunAvailable": true,
+    "postCorrectionCleanSlip": true,
+    "freezeRefusedBeforeCorrection": false,
+    "freezeAvailableAfterCorrection": false
+  },
+  "oracle": {
+    "holdBeforeCorrection": "N12 must have zero net and zero payslip lines while the two attended sick dates conflict; other eligible employees continue to compute.",
+    "postCorrection": "After both human zero-hour corrections, each sick date has no basic attendance seconds and sick leave is paid once for its roster hours at the applied tier.",
+    "independentExpectedFormula": "For this monthly 8-hour contract: sum(roster hours on 20–21 May × (contract monthly salary ÷ (31 × 8)) × each request tier percentage).",
+    "source": "Requirements BR-10b and PRD PD-760; monthly contract salary, date-specific May roster hours, and approved request tier percentages from the SQL read-back."
+  },
+  "g93BehaviorVerdict": "core conflict, hold, correction, and auto-close behavior verified; full acceptance blocked",
+  "verdict": "BLOCKED",
+  "classifications": {
+    "correctionPath": null,
+    "initialClientFinalAttempt": "environment: computed-r2 clone had client-final attendance on both dates; world2 clone carries the actual import attempt.",
+    "freezeAttribution": "environment: P-2 payment start was refused after attendance correction; the exact blocker details are retained in paymentAfterCorrection. No payment run was available for a freeze acceptance.",
+    "closeAttribution": "environment: P-11 had no payment run and showed no G-93 close-blocker row; its proposal was disabled while the run/payment prerequisite remained unmet."
+  },
+  "proposedGap": "G-93 | BLOCKED — environment; price precision UNCERTAIN | Core conflict, zero-pay hold, audited T-1 correction and auto-close pass. Standalone sick-pay truncation is 25.8064; P-4 stores 25.8065 with PD-767 remainder carry. Freeze API returns 409 ValidationFailed while 22 unrelated negative-net slips keep the payment run halted.",
+  "stage": "Post-correction checkpoint before T-2 daily-sheet gates were cleared; final payment/freeze state is in g93-case2-fixed-r3-final-summary.json.",
+  "pricePrecision": "uncertain: independent standalone sick-pay truncation is 25.8064; P-4 shows 25.8065 under PD-767 remainder carry."
+}

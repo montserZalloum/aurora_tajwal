@@ -1,0 +1,46 @@
+{
+  "case": "G-93-1 fixed-build refusal-copy spot check",
+  "alias": "N25",
+  "requestStatus": "requested",
+  "attendanceSetup": [
+    {
+      "date": "2026-05-03",
+      "result": "created positive attendance",
+      "status": 201,
+      "cellText": "8"
+    },
+    {
+      "date": "2026-05-04",
+      "result": "created positive attendance",
+      "status": 201,
+      "cellText": "8"
+    }
+  ],
+  "refusal": {
+    "status": 409,
+    "code": "SickLeaveAttendanceConflict",
+    "dates": [
+      "2026-05-03",
+      "2026-05-04"
+    ],
+    "actionableArabic": true,
+    "containsInternalScreenCode": false,
+    "messageAr": "لا يمكن اعتماد الإجازة المرضية: يوجد حضور مسجّل في الأيام 2026-05-03، 2026-05-04. صحّح الحضور من شبكة الدوام الشهرية ثم أعد المحاولة. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة."
+  },
+  "screenshot": "screenshots/g93-case1-fixed-r3-refusal-copy.png",
+  "sqlReadback": {
+    "path": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gd-qa3/qa/coverage/gf-verify/runs/2026-10-17-gd-qa3/sql/1792248458036-g93-case1-fixed-r3-refusal-readback.txt",
+    "requestStatus": "requested",
+    "attendance": [
+      {
+        "date": "2026-05-03",
+        "payableSeconds": 28800
+      },
+      {
+        "date": "2026-05-04",
+        "payableSeconds": 28800
+      }
+    ]
+  },
+  "verdict": "VERIFIED"
+}
