@@ -1,0 +1,266 @@
+{
+  "case": "G-93-2 fixed-build baseline blocker probe",
+  "build": "89a1557f",
+  "alias": "N12",
+  "period": "2026-05",
+  "periodSelection": {
+    "month": "2026-05",
+    "scope": "01M4Z3E5KEMSQCFGQ36JEB1ESX",
+    "value": "01M4Z3E5KEMSQCFGQ36JEB1ESX|2026-05"
+  },
+  "paymentStart": {
+    "result": "refused",
+    "status": 409,
+    "code": "BlockingItems",
+    "messageAr": "لا يمكن إقفال الفترة — 1 بنداً حاجباً مفتوحاً",
+    "blockerItems": [
+      {
+        "keys": [
+          "day_count",
+          "days",
+          "halt_reason",
+          "kind",
+          "owner_permission",
+          "owner_role",
+          "owner_role_name_ar",
+          "queue_item_id",
+          "reason_counts",
+          "reason_owners",
+          "reason_permissions",
+          "subject"
+        ],
+        "kind": "unapproved_days",
+        "haltReason": null,
+        "code": null,
+        "status": null,
+        "date": null,
+        "dayCount": 2,
+        "days": [
+          {
+            "date": "2026-05-20",
+            "reason": "no_sheet",
+            "alias": null
+          },
+          {
+            "date": "2026-05-21",
+            "reason": "no_sheet",
+            "alias": null
+          }
+        ],
+        "reasonCounts": {
+          "no_sheet": 2
+        },
+        "reasonOwners": {
+          "no_sheet": "payroll_accountant"
+        },
+        "ownerRole": "محاسب رواتب",
+        "subjectAlias": null,
+        "subjectKind": null
+      }
+    ]
+  },
+  "p2VisibleBlockers": [],
+  "p2BlockerFailure": null,
+  "p11Readiness": {
+    "status": "مفتوح",
+    "approvalBlockerCount": 2,
+    "approvalBlockers": [
+      {
+        "state": "no_sheet",
+        "entryDate": "2026-05-20",
+        "structuralReason": "no_sheet",
+        "station": null,
+        "workerCount": 1
+      },
+      {
+        "state": "no_sheet",
+        "entryDate": "2026-05-21",
+        "structuralReason": "no_sheet",
+        "station": null,
+        "workerCount": 1
+      }
+    ],
+    "proposeEnabled": false
+  },
+  "t7Overview": {
+    "totalRows": 0,
+    "totals": {
+      "open": 0,
+      "overdue": 0,
+      "deferred": 0,
+      "escalated": 0,
+      "blocks_close": 0,
+      "unassigned": 0
+    },
+    "kinds": [
+      {
+        "kind": "unpaired_punch",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "orphan_out",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "over_20h_span",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "over_16h_person_day",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "over_24h_person_day",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "attribution_ambiguous",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "unknown_badge",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "ambiguous_badge",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "foreign_candidate",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "department_string_mismatch",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "roster_mismatch",
+        "openCount": 83,
+        "overdueCount": 41
+      },
+      {
+        "kind": "punch_state_breach",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "geographic_implausibility",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "sync_conflict",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "stale_reference_disagreement",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "cross_statement_duplicate",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "negative_rest_gap",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "advance_recovery",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "negative_net",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "tax_brackets_missing",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "roster_exceeds_nominal",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "cycle_window_breach",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "ss_pot_divergence",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "advance_reconciliation_gap",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "billing_no_rate",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "billing_correction_choice",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "classification_missing",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "cross_contract_overlap",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "segment_conflict",
+        "openCount": 0,
+        "overdueCount": 0
+      },
+      {
+        "kind": "sick_leave_attendance_conflict",
+        "openCount": 2,
+        "overdueCount": 0
+      }
+    ],
+    "rows": []
+  },
+  "screenshots": [
+    "screenshots/g93-case2-r3-baseline-payment-refusal.png",
+    "screenshots/g93-case2-r3-baseline-p11-readiness.png",
+    "screenshots/g93-case2-r3-baseline-t7-overview.png"
+  ],
+  "startedAt": "2026-10-17 17:41:30",
+  "finishedAt": "2026-10-17 17:41:36"
+}

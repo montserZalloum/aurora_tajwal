@@ -1,0 +1,172 @@
+{
+  "case": "G-93 case 2 fixed-build final summary",
+  "build": "89a1557fadd9cc82f1b59e5a3612d67f6d5e0898",
+  "database": "tajwal_qa_gdv3_g93_r3",
+  "verdict": "BLOCKED",
+  "classification": "environment; price precision uncertain",
+  "behaviorVerdict": "core conflict, hold, correction, and auto-close behavior verified",
+  "targetAlias": "N12",
+  "preCorrection": {
+    "requestApprovedBeforeImport": true,
+    "importedPunches": 4,
+    "pairsCreated": 2,
+    "conflicts": [
+      "2026-05-20",
+      "2026-05-21"
+    ],
+    "payrollHalt": "N12 zero gross/net and no lines; 19 others computed",
+    "evidence": [
+      "screenshots/g93-case2-fixed-r3-sick-approved.png",
+      "screenshots/g93-case2-fixed-r3-fingerprint-imported.png",
+      "screenshots/g93-case2-fixed-r3-p2-audit-conflict-halt.png",
+      "screenshots/g93-case2-fixed-r3-p4-audit-halted.png"
+    ],
+    "auditVersions": [
+      {
+        "sequence": 1,
+        "status": "halted",
+        "targetSlip": "zero gross/net, no lines"
+      },
+      {
+        "sequence": 2,
+        "status": "halted",
+        "targetSlip": "zero gross/net, no lines"
+      }
+    ],
+    "otherComputedCount": 19
+  },
+  "correction": {
+    "role": "QA-GD3-ATTENDANCE-MANAGER",
+    "path": "T-1 reasoned payable-hours reduction (requireDeviceEvidence=true)",
+    "dates": [
+      "2026-05-20",
+      "2026-05-21"
+    ],
+    "payableSecondsAfter": [
+      0,
+      0
+    ],
+    "deviceSecondsRetained": [
+      28800,
+      28800
+    ],
+    "deviceEvidenceReadOnly": true,
+    "conflictsAutoClosed": true,
+    "autoCloseAuditRowsPerDate": [
+      1,
+      1
+    ]
+  },
+  "independentOracle": {
+    "exactSickPay": "2 × 8h × (400 ÷ 248h) = 25.8064516129",
+    "standaloneFourDecimalTruncation": "25.8064",
+    "source": "BR-10b, PD-760, PRD-INV-6; contract salary 400.0000, roster 28,800 seconds per date, approved 100% tier.",
+    "precisionNote": "PD-767 monthly remainder carry affects the final basic/paid-leave line; exact amount and line value below therefore do not equal the standalone sick-only truncation."
+  },
+  "postCorrectionPayment": {
+    "runSequence": 1,
+    "runStatus": "halted",
+    "totalSlips": 42,
+    "computed": 20,
+    "halted": 22,
+    "negativeNetAliases": [
+      "N03",
+      "N05",
+      "N08",
+      "N09",
+      "N13",
+      "N17",
+      "N19",
+      "N22",
+      "N24",
+      "N26",
+      "N27",
+      "N28",
+      "N30",
+      "N31",
+      "N33",
+      "N34",
+      "N35",
+      "N36",
+      "N37",
+      "N38",
+      "N40",
+      "N42"
+    ],
+    "targetSlipStatus": "computed",
+    "targetGross": "30.4985",
+    "targetNet": "30.4985",
+    "sickLineAmount": "25.8065",
+    "sickLineExactAmount": "25.80653372434017595307",
+    "basicSecondsOnSickDates": [
+      0,
+      0
+    ],
+    "priorPostAuditSlip": {
+      "sequence": 1,
+      "status": "computed",
+      "leaveLineAmount": "25.8065",
+      "source": "sql/1792248371435-g93-case2-world2-late-import-readback.txt"
+    }
+  },
+  "dailySheetBlockersCleared": {
+    "dates": [
+      {
+        "date": "2026-05-03",
+        "status": "supervisor_signed",
+        "approvalState": "completed",
+        "actionCount": 4
+      },
+      {
+        "date": "2026-05-04",
+        "status": "supervisor_signed",
+        "approvalState": "completed",
+        "actionCount": 4
+      },
+      {
+        "date": "2026-05-20",
+        "status": "supervisor_signed",
+        "approvalState": "completed",
+        "actionCount": 4
+      },
+      {
+        "date": "2026-05-21",
+        "status": "supervisor_signed",
+        "approvalState": "completed",
+        "actionCount": 4
+      }
+    ],
+    "path": "T-2 UI chain: site supervisor → department head → HR → client representative; four actions per sheet.",
+    "screenshots": [
+      "screenshots/g93-case2-fixed-r3-t2-sheet-approved-03.png",
+      "screenshots/g93-case2-fixed-r3-t2-sheet-approved-04.png",
+      "screenshots/g93-case2-fixed-r3-t2-sheet-approved-20.png",
+      "screenshots/g93-case2-fixed-r3-t2-sheet-approved-21.png"
+    ]
+  },
+  "freeze": {
+    "uiControl": "not available while run status is halted",
+    "apiRefusal": {
+      "runId": "01M55638JXJHMKV1FJE8EVC2M0",
+      "httpStatus": 409,
+      "code": "ValidationFailed",
+      "refusalReason": "",
+      "messageAr": "لا يمكن تجميد إلا نسخة دفع مكتملة",
+      "screenshot": "screenshots/g93-case2-fixed-r3-payment-freeze-api-refusal.png"
+    },
+    "acceptance": "unavailable; the 22 negative-net cases require an authorized financial decision and recompute.",
+    "verdict": "BLOCKED — environment"
+  },
+  "sqlReadback": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gd-qa3/qa/coverage/gf-verify/runs/2026-10-17-gd-qa3/sql/1792250159379-g93-case2-r3-payment-freeze-review-readback.txt",
+  "screenshots": [
+    "screenshots/g93-case2-fixed-r3-payment-run-blockers.png",
+    "screenshots/g93-case2-fixed-r3-p4-payment-run-review.png",
+    "screenshots/g93-case2-fixed-r3-payment-freeze-attempt.png",
+    "screenshots/g93-case2-fixed-r3-payment-freeze-api-refusal.png"
+  ],
+  "fullTraces": [
+    "traces/g93-case2-fixed-r3-import-role-1.zip through role-4.zip",
+    "traces/g93-case2-fixed-r3-resume-role-1.zip through role-3.zip",
+    "traces/g93-case2-fixed-r3-payment-freeze-review-role-payroll.zip"
+  ]
+}

@@ -1,0 +1,333 @@
+{
+  "case": "G-93-2 fixed-build T-2 approval of the two no_sheet day sheets, payment start and freeze",
+  "alias": "N12",
+  "preApprovalBlocker": {
+    "kind": "unapproved_days",
+    "reason": "no_sheet",
+    "dates": [
+      "2026-05-20",
+      "2026-05-21"
+    ],
+    "owner": "payroll_accountant",
+    "source": "P-2 409 BlockingItems before and after the T-1 corrections; see g93-case2-r3-blocker.json and fixed-r3 continuation."
+  },
+  "g93VariablesBeforeSheetApproval": {
+    "sickRequestApproved": true,
+    "importedDeviceAttendanceKept": true,
+    "t1PayableHours": {
+      "2026-05-20": 0,
+      "2026-05-21": 0
+    },
+    "conflictItemsAutoClosed": true
+  },
+  "dailySheetApprovals": [
+    {
+      "date": "2026-05-20",
+      "readinessBlockers": 0,
+      "actionStatuses": [
+        200,
+        200,
+        200,
+        200
+      ],
+      "approvalStatus": "مقفل",
+      "approvalPath": "مشرف الموقع\n←\nرئيس القسم\n←\nالموارد البشرية\n←\nممثل العميل\nمكتمل",
+      "screenshot": "screenshots/g93-case2-fixed-r3-t2-sheet-approved-20.png"
+    },
+    {
+      "date": "2026-05-21",
+      "readinessBlockers": 0,
+      "actionStatuses": [
+        200,
+        200,
+        200,
+        200
+      ],
+      "approvalStatus": "مقفل",
+      "approvalPath": "مشرف الموقع\n←\nرئيس القسم\n←\nالموارد البشرية\n←\nممثل العميل\nمكتمل",
+      "screenshot": "screenshots/g93-case2-fixed-r3-t2-sheet-approved-21.png"
+    }
+  ],
+  "sqlReadback": {
+    "path": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gd-qa3/qa/coverage/gf-verify/runs/2026-10-17-gd-qa3/sql/1792249062492-g93-case2-r3-final-readback.txt",
+    "runRows": [
+      {
+        "sequence": 1,
+        "kind": "audit",
+        "status": "halted",
+        "targetSlip": {
+          "status": "halted",
+          "gross": "0.0000",
+          "net": "0.0000",
+          "lines": null
+        }
+      },
+      {
+        "sequence": 2,
+        "kind": "audit",
+        "status": "halted",
+        "targetSlip": {
+          "status": "halted",
+          "gross": "0.0000",
+          "net": "0.0000",
+          "lines": null
+        }
+      },
+      {
+        "sequence": 1,
+        "kind": "post_audit",
+        "status": "halted",
+        "targetSlip": {
+          "status": "computed",
+          "gross": "30.4985",
+          "net": "30.4985",
+          "lines": [
+            {
+              "type": "allowance_general",
+              "quantity": "0.0000",
+              "amount": "0.0000"
+            },
+            {
+              "type": "basic",
+              "quantity": null,
+              "amount": "4.6920"
+            },
+            {
+              "type": "holiday_allowance",
+              "quantity": null,
+              "amount": "0.0000"
+            },
+            {
+              "type": "income_tax",
+              "quantity": null,
+              "amount": "0.0000"
+            },
+            {
+              "type": "leave_pay",
+              "quantity": null,
+              "amount": "25.8065"
+            },
+            {
+              "type": "rest_entitlement",
+              "quantity": null,
+              "amount": "0.0000"
+            }
+          ]
+        }
+      }
+    ],
+    "dailySheets": [
+      {
+        "date": "2026-05-20",
+        "status": "supervisor_signed",
+        "approvalState": "completed",
+        "actionCount": 4
+      },
+      {
+        "date": "2026-05-21",
+        "status": "supervisor_signed",
+        "approvalState": "completed",
+        "actionCount": 4
+      }
+    ],
+    "request": {
+      "status": "approved",
+      "days": "2.00",
+      "entitlementDaysTaken": "2.00",
+      "unpaidDays": "0.00",
+      "tierApplied": [
+        {
+          "pct": "100.00",
+          "date": "2026-05-20",
+          "sequence": 1,
+          "day_index": 1,
+          "reason_ar": "الشريحة 1 (1–14) بنسبة 100.00٪ — الشرط «بدون شرط»",
+          "day_counter": 1,
+          "evidence_key": null,
+          "tier_sequence": 1,
+          "condition_kind": "none",
+          "pay_percentage": "100.00",
+          "condition_evidence_key": null
+        },
+        {
+          "pct": "100.00",
+          "date": "2026-05-21",
+          "sequence": 1,
+          "day_index": 2,
+          "reason_ar": "الشريحة 1 (1–14) بنسبة 100.00٪ — الشرط «بدون شرط»",
+          "day_counter": 2,
+          "evidence_key": null,
+          "tier_sequence": 1,
+          "condition_kind": "none",
+          "pay_percentage": "100.00",
+          "condition_evidence_key": null
+        }
+      ]
+    },
+    "attendance": [
+      {
+        "date": "2026-05-20",
+        "source": "آلي",
+        "deviceSeconds": 28800,
+        "payableSeconds": 0,
+        "adjustments": [
+          {
+            "kind": "grace",
+            "toSeconds": 0
+          },
+          {
+            "kind": "approved_reduction",
+            "toSeconds": 0
+          }
+        ]
+      },
+      {
+        "date": "2026-05-21",
+        "source": "آلي",
+        "deviceSeconds": 28800,
+        "payableSeconds": 0,
+        "adjustments": [
+          {
+            "kind": "grace",
+            "toSeconds": 0
+          },
+          {
+            "kind": "approved_reduction",
+            "toSeconds": 0
+          }
+        ]
+      }
+    ],
+    "classifications": [
+      {
+        "date": "2026-05-20",
+        "basicSeconds": 0,
+        "actualSeconds": 0,
+        "rosterSeconds": 28800
+      },
+      {
+        "date": "2026-05-21",
+        "basicSeconds": 0,
+        "actualSeconds": 0,
+        "rosterSeconds": 28800
+      }
+    ],
+    "conflicts": [
+      {
+        "date": "2026-05-20",
+        "status": "resolved",
+        "resolutionKind": "condition_cleared",
+        "autoCloseAuditRows": 1
+      },
+      {
+        "date": "2026-05-21",
+        "status": "resolved",
+        "resolutionKind": "condition_cleared",
+        "autoCloseAuditRows": 1
+      }
+    ],
+    "expectedLeavePay": 25.806451612903224,
+    "actualLeavePay": 0,
+    "periodStatus": "open"
+  },
+  "checks": {
+    "approvalSheetsPass": true,
+    "approvedLeavePass": true,
+    "attendancePass": true,
+    "conflictsClosed": true,
+    "noBasicOnSickDates": true,
+    "paymentPricingPass": null,
+    "paymentFrozen": false,
+    "paymentPricingStatus": "uncertain: standalone 25.8064 truncation vs PD-767 month-level remainder carry to 25.8065"
+  },
+  "verdict": "BLOCKED",
+  "classifications": [
+    {
+      "classification": "environment",
+      "reason": "A P-2 BlockingItems response still prevents payment start after full T-2 approval."
+    }
+  ],
+  "freezePair": {
+    "apiRefusal": {
+      "runId": "01M55638JXJHMKV1FJE8EVC2M0",
+      "httpStatus": 409,
+      "code": "ValidationFailed",
+      "refusalReason": "",
+      "messageAr": "لا يمكن تجميد إلا نسخة دفع مكتملة",
+      "screenshot": "screenshots/g93-case2-fixed-r3-payment-freeze-api-refusal.png"
+    },
+    "acceptance": "unavailable: the run remains halted by 22 unrelated negative-net cases that require authorized financial decisions and recompute."
+  },
+  "oracle": {
+    "independentExpectedLeavePay": "2 × 8h × ($400 ÷ 248h) = $25.8064516129; PRD-INV-6 standalone truncation is $25.8064. Observed $25.8065 has PD-767 monthly remainder carry; strict line-price match is uncertain.",
+    "source": "BR-10b and PD-760 with the contract salary, approved 100% tier, and May roster hours read independently from the database."
+  },
+  "stage": "Intermediate attempt after only the 20–21 May daily sheets were approved; the subsequent 3–4 May no_sheet gate was cleared before the final payment run.",
+  "paymentStartAfterPartialSheetApproval": {
+    "result": "refused",
+    "status": 409,
+    "code": "BlockingItems",
+    "messageAr": "لا يمكن إقفال الفترة — 1 بنداً حاجباً مفتوحاً",
+    "blockers": [
+      {
+        "kind": "unapproved_days",
+        "dayCount": 2,
+        "days": [
+          {
+            "date": "2026-05-03",
+            "reason": "no_sheet"
+          },
+          {
+            "date": "2026-05-04",
+            "reason": "no_sheet"
+          }
+        ],
+        "reasonCounts": {
+          "no_sheet": 2
+        },
+        "reasonOwners": {
+          "no_sheet": "payroll_accountant"
+        },
+        "ownerRole": "محاسب رواتب"
+      }
+    ],
+    "screenshot": "screenshots/g93-case2-fixed-r3-payment-start-after-sheets.png"
+  },
+  "paymentStartAfterAllFourSheets": {
+    "result": "started",
+    "sequence": 1,
+    "status": "محجوب",
+    "targetSlipStatus": "computed",
+    "screenshots": [
+      "screenshots/g93-case2-fixed-r3-payment-start-after-sheets.png",
+      "screenshots/g93-case2-fixed-r3-payment-run-blockers.png"
+    ],
+    "sqlReadback": "sql/1792250159379-g93-case2-r3-payment-freeze-review-readback.txt"
+  },
+  "allDailySheets": [
+    {
+      "date": "2026-05-03",
+      "status": "supervisor_signed",
+      "approvalState": "completed",
+      "actionCount": 4
+    },
+    {
+      "date": "2026-05-04",
+      "status": "supervisor_signed",
+      "approvalState": "completed",
+      "actionCount": 4
+    },
+    {
+      "date": "2026-05-20",
+      "status": "supervisor_signed",
+      "approvalState": "completed",
+      "actionCount": 4
+    },
+    {
+      "date": "2026-05-21",
+      "status": "supervisor_signed",
+      "approvalState": "completed",
+      "actionCount": 4
+    }
+  ]
+}

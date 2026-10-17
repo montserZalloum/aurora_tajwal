@@ -12,7 +12,7 @@ if (!process.env.QA_SEED_PASSWORD) throw new HarnessError('CONFIGURATION', 'QA_S
 const scope = JSON.parse(executePsql(config, `
   SELECT json_build_object(
     'legalEntityId',le.id,'clientId',c.id,'siteId',s.id,'departmentId',d.id,
-    'prefix','QA-GD3','compositePersonas',ARRAY['attendance_manager']::text[]
+    'prefix','QA-GD3','compositePersonas',ARRAY['attendance_manager','department_head']::text[]
   )::text
     FROM employment_contract ec
     JOIN legal_entity le ON le.id=ec.legal_entity_id
@@ -38,7 +38,7 @@ try {
     maxBuffer: 2 * 1024 * 1024,
   })
   if (result.error || result.status !== 0) throw new HarnessError('DATABASE', 'db:seed:qa failed for the guarded lane database; detailed identity values were omitted.')
-  process.stdout.write(`${JSON.stringify({ database: config.expectedDb, prefix: 'QA-GD3', roles: ['HR', 'PAYROLL', 'SUPERVISOR', 'ATTENDANCE-MANAGER'] })}\n`)
+  process.stdout.write(`${JSON.stringify({ database: config.expectedDb, prefix: 'QA-GD3', roles: ['HR', 'PAYROLL', 'SUPERVISOR', 'CLIENT', 'DEPARTMENT-HEAD', 'ATTENDANCE-MANAGER'] })}\n`)
 } finally {
   rmSync(manifest, { force: true })
 }

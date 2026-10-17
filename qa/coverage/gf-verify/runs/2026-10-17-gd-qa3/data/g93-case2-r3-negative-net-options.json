@@ -1,0 +1,24 @@
+{
+  "case": "G-93-2 read-only representative negative-net decision options",
+  "alias": "N03",
+  "selectedDecision": "",
+  "decisionOptions": [
+    {
+      "value": "",
+      "text": "اختر القرار…"
+    },
+    {
+      "value": "carry_forward",
+      "text": "ترحيل إلى الشهر التالي"
+    },
+    {
+      "value": "employer_absorbs",
+      "text": "تتحمله الشركة"
+    },
+    {
+      "value": "documented_suspension",
+      "text": "تعليق موثّق"
+    }
+  ],
+  "screenshot": "screenshots/g93-case2-fixed-r3-negative-net-decision-options.png"
+}

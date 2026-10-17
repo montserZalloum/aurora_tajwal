@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { launchBrowser } from '../browser.js'
 import { loadConfig } from '../config.js'
-import { freezeRun, probeStaleFreezeRefusal, readAllowanceStaleState, recomputeAllowance } from './p2.js'
+import { freezeRun, probeFreezeRefusal, readAllowanceStaleState, recomputeAllowance } from './p2.js'
 
 /** Verifies the P-2 stale-state read and recovery control against a local DOM/API fixture. */
 export async function runP2RecomputeAllowanceSmoke(): Promise<void> {
@@ -154,10 +154,11 @@ export async function runP2RecomputeAllowanceSmoke(): Promise<void> {
       if (!address || typeof address === 'string') throw new Error('P-2 refusal fixture server did not bind a TCP port.')
       await page.unrouteAll()
       await page.goto(`http://127.0.0.1:${address.port}/payroll/run`)
-      const directRefusal = await probeStaleFreezeRefusal(page, {
+      const directRefusal = await probeFreezeRefusal(page, {
         month: '2026-05', scope: 'dept-qa', sequence: 1, reason: 'G-82 smoke refusal',
         expectRefusal: {
           status: 409,
+          code: 'ValidationFailed',
           reason: 'payroll_run_stale_allowance',
           messageArIncludes: 'أعد احتساب الرواتب قبل المتابعة.',
         },

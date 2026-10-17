@@ -1,0 +1,328 @@
+{
+  "case": "G-93-2 payment run halt and freeze review after no_sheet chain approval",
+  "alias": "N12",
+  "visiblePaymentRun": {
+    "sequence": 1,
+    "status": "محجوب",
+    "version": "الصرف"
+  },
+  "p2RunSummary": {
+    "visibleSlipCount": 42,
+    "statusText": "محجوب",
+    "statusCounts": {
+      "computed": 20,
+      "halted": 22
+    },
+    "targetRows": []
+  },
+  "blockers": [
+    {
+      "reason": "صافي سالب",
+      "rule": "BR-9e · INV-12",
+      "person": "N03N03سجّل القرار",
+      "queue": "فتح العنصر"
+    },
+    {
+      "reason": "صافي سالب",
+      "rule": "BR-9e · INV-12",
+      "person": "N05N05سجّل القرار",
+      "queue": "فتح العنصر"
+    },
+    {
+      "reason": "صافي سالب",
+      "rule": "BR-9e · INV-12",
+      "person": "N08N08سجّل القرار",
+      "queue": "فتح العنصر"
+    },
+    {
+      "reason": "صافي سالب",
+      "rule": "BR-9e · INV-12",
+      "person": "N09N09سجّل القرار",
+      "queue": "فتح العنصر"
+    },
+    {
+      "reason": "صافي سالب",
+      "rule": "BR-9e · INV-12",
+      "person": "N13N13سجّل القرار",
+      "queue": "فتح العنصر"
+    },
+    {
+      "reason": "صافي سالب",
+      "rule": "BR-9e · INV-12",
+      "person": "N17N17سجّل القرار",
+      "queue": "فتح العنصر"
+    },
+    {
+      "reason": "صافي سالب",
+      "rule": "BR-9e · INV-12",
+      "person": "N19N19سجّل القرار",
+      "queue": "فتح العنصر"
+    },
+    {
+      "reason": "صافي سالب",
+      "rule": "BR-9e · INV-12",
+      "person": "N22N22سجّل القرار",
+      "queue": "فتح العنصر"
+    },
+    {
+      "reason": "صافي سالب",
+      "rule": "BR-9e · INV-12",
+      "person": "N24N24سجّل القرار",
+      "queue": "فتح العنصر"
+    },
+    {
+      "reason": "صافي سالب",
+      "rule": "BR-9e · INV-12",
+      "person": "N26N26سجّل القرار",
+      "queue": "فتح العنصر"
+    },
+    {
+      "reason": "صافي سالب",
+      "rule": "BR-9e · INV-12",
+      "person": "N27N27سجّل القرار",
+      "queue": "فتح العنصر"
+    },
+    {
+      "reason": "صافي سالب",
+      "rule": "BR-9e · INV-12",
+      "person": "N28N28سجّل القرار",
+      "queue": "فتح العنصر"
+    },
+    {
+      "reason": "صافي سالب",
+      "rule": "BR-9e · INV-12",
+      "person": "N30N30سجّل القرار",
+      "queue": "فتح العنصر"
+    },
+    {
+      "reason": "صافي سالب",
+      "rule": "BR-9e · INV-12",
+      "person": "N31N31سجّل القرار",
+      "queue": "فتح العنصر"
+    },
+    {
+      "reason": "صافي سالب",
+      "rule": "BR-9e · INV-12",
+      "person": "N33N33سجّل القرار",
+      "queue": "فتح العنصر"
+    },
+    {
+      "reason": "صافي سالب",
+      "rule": "BR-9e · INV-12",
+      "person": "N34N34سجّل القرار",
+      "queue": "فتح العنصر"
+    },
+    {
+      "reason": "صافي سالب",
+      "rule": "BR-9e · INV-12",
+      "person": "N35N35سجّل القرار",
+      "queue": "فتح العنصر"
+    },
+    {
+      "reason": "صافي سالب",
+      "rule": "BR-9e · INV-12",
+      "person": "N36N36سجّل القرار",
+      "queue": "فتح العنصر"
+    },
+    {
+      "reason": "صافي سالب",
+      "rule": "BR-9e · INV-12",
+      "person": "N37N37سجّل القرار",
+      "queue": "فتح العنصر"
+    },
+    {
+      "reason": "صافي سالب",
+      "rule": "BR-9e · INV-12",
+      "person": "N38N38سجّل القرار",
+      "queue": "فتح العنصر"
+    },
+    {
+      "reason": "صافي سالب",
+      "rule": "BR-9e · INV-12",
+      "person": "N40N40سجّل القرار",
+      "queue": "فتح العنصر"
+    },
+    {
+      "reason": "صافي سالب",
+      "rule": "BR-9e · INV-12",
+      "person": "N42N42سجّل القرار",
+      "queue": "فتح العنصر"
+    }
+  ],
+  "p4Target": {
+    "status": "محسوبة",
+    "net": "صافي الشخص (المُجمَّع) 30.4985",
+    "lineCount": 6,
+    "lines": [
+      {
+        "type": "الأجر الأساسيعدد: 0 ثانية",
+        "quantity": "0",
+        "amount": "4.6920"
+      },
+      {
+        "type": "استحقاق يوم الراحةعدد: 10,472 ثانية",
+        "quantity": "10,472",
+        "amount": "0.0000"
+      },
+      {
+        "type": "بدل العطلة الرسميةعدد: 0 ثانية",
+        "quantity": "0",
+        "amount": "0.0000"
+      },
+      {
+        "type": "أجر إجازة— إجازة مرضيةأجر إجازة حسب الشرائح المعتمدةعدد: 57,600 ثانية",
+        "quantity": "57,600",
+        "amount": "25.8065"
+      },
+      {
+        "type": "بدل عام",
+        "quantity": null,
+        "amount": "0.0000"
+      },
+      {
+        "type": "ضريبة الدخل0.0000تجاوز",
+        "quantity": null,
+        "amount": "0.0000"
+      }
+    ]
+  },
+  "freeze": {
+    "result": "refused-or-control-unavailable",
+    "kind": "TIMEOUT",
+    "status": null,
+    "code": null,
+    "messageAr": null,
+    "message": "Could not complete freezeRun on P-2.",
+    "refusalReason": null,
+    "blockers": [],
+    "screenshot": "screenshots/g93-case2-fixed-r3-payment-freeze-attempt.png"
+  },
+  "apiFreezeRefusal": {
+    "runId": "01M55638JXJHMKV1FJE8EVC2M0",
+    "httpStatus": 409,
+    "code": "ValidationFailed",
+    "refusalReason": "",
+    "messageAr": "لا يمكن تجميد إلا نسخة دفع مكتملة",
+    "screenshot": "screenshots/g93-case2-fixed-r3-payment-freeze-api-refusal.png"
+  },
+  "sqlReadback": {
+    "path": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gd-qa3/qa/coverage/gf-verify/runs/2026-10-17-gd-qa3/sql/1792250159379-g93-case2-r3-payment-freeze-review-readback.txt",
+    "paymentRuns": [
+      {
+        "sequence": 1,
+        "status": "halted",
+        "targetSlip": {
+          "status": "computed",
+          "gross": "30.4985",
+          "net": "30.4985",
+          "lines": [
+            {
+              "type": "allowance_general",
+              "amount": "0.0000",
+              "exactAmount": "0.00000000000000000000",
+              "quantitySeconds": null
+            },
+            {
+              "type": "basic",
+              "amount": "4.6920",
+              "exactAmount": "4.69208211143695014662",
+              "quantitySeconds": 0
+            },
+            {
+              "type": "holiday_allowance",
+              "amount": "0.0000",
+              "exactAmount": "0.00000000000000000000",
+              "quantitySeconds": 0
+            },
+            {
+              "type": "income_tax",
+              "amount": "0.0000",
+              "exactAmount": "0.00000000000000000000",
+              "quantitySeconds": null
+            },
+            {
+              "type": "leave_pay",
+              "amount": "25.8065",
+              "exactAmount": "25.80653372434017595307",
+              "quantitySeconds": 57600
+            },
+            {
+              "type": "rest_entitlement",
+              "amount": "0.0000",
+              "exactAmount": "0.00000000000000000000",
+              "quantitySeconds": 10472
+            }
+          ]
+        }
+      }
+    ],
+    "otherStatusCounts": [
+      {
+        "status": "computed",
+        "count": 19
+      },
+      {
+        "status": "halted",
+        "count": 22
+      }
+    ],
+    "dailySheets": [
+      {
+        "date": "2026-05-03",
+        "status": "supervisor_signed",
+        "approvalState": "completed",
+        "actionCount": 4
+      },
+      {
+        "date": "2026-05-04",
+        "status": "supervisor_signed",
+        "approvalState": "completed",
+        "actionCount": 4
+      },
+      {
+        "date": "2026-05-20",
+        "status": "supervisor_signed",
+        "approvalState": "completed",
+        "actionCount": 4
+      },
+      {
+        "date": "2026-05-21",
+        "status": "supervisor_signed",
+        "approvalState": "completed",
+        "actionCount": 4
+      }
+    ],
+    "targetAttendance": [
+      {
+        "date": "2026-05-20",
+        "deviceSeconds": 28800,
+        "payableSeconds": 0
+      },
+      {
+        "date": "2026-05-21",
+        "deviceSeconds": 28800,
+        "payableSeconds": 0
+      }
+    ],
+    "targetConflicts": [
+      {
+        "date": "2026-05-20",
+        "status": "resolved",
+        "resolutionKind": "condition_cleared"
+      },
+      {
+        "date": "2026-05-21",
+        "status": "resolved",
+        "resolutionKind": "condition_cleared"
+      }
+    ]
+  },
+  "screenshots": [
+    "screenshots/g93-case2-fixed-r3-payment-run-blockers.png",
+    "screenshots/g93-case2-fixed-r3-p4-payment-run-review.png",
+    "screenshots/g93-case2-fixed-r3-payment-freeze-attempt.png",
+    "screenshots/g93-case2-fixed-r3-payment-freeze-api-refusal.png"
+  ],
+  "verdict": "BLOCKED",
+  "classification": "environment"
+}

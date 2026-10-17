@@ -327,19 +327,19 @@ export async function freezeRun(page: ActionPage, input: {
   })
 }
 
-/** Direct negative probe for the service guard when P-2 hides the freeze control on a stale run. */
-export async function probeStaleFreezeRefusal(page: ActionPage, input: {
+/** Direct API probe for a freeze refusal when the selected run does not expose a usable UI control. */
+export async function probeFreezeRefusal(page: ActionPage, input: {
   month: string
   scope: string
   sequence: number
   runId?: string
   reason: string
-  expectRefusal: { status: number; reason: string; messageArIncludes?: string }
+  expectRefusal: { status: number; code: string; reason?: string; messageArIncludes?: string }
 }, opts: ActionOptions = {}) {
   return withEvidence(page, opts, {
-    name: 'probeStaleFreezeRefusal',
+    name: 'probeFreezeRefusal',
     screen: 'P-2',
-    expected: 'the selected stale payment run is refused by the freeze service with its Arabic recovery message',
+    expected: 'the selected payment run is refused by the freeze API with its expected domain reason and Arabic message',
   }, async () => {
     const root = page.getByTestId('screen-p2')
     await root.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
@@ -352,7 +352,7 @@ export async function probeStaleFreezeRefusal(page: ActionPage, input: {
     if (selectedMonth !== input.month
       || !selectedPeriod.endsWith('|' + input.month)
       || (!selectedPeriod.startsWith(input.scope) && !selectedLabel.includes(input.scope))) {
-      throw new HarnessError('AUTOMATION', 'P-2 is not showing the requested month and scope for the stale freeze probe.')
+      throw new HarnessError('AUTOMATION', 'P-2 is not showing the requested month and scope for the freeze probe.')
     }
     const rows = page.locator('table').first().getByTestId('p2-row')
     const matches: Locator[] = []
@@ -370,7 +370,7 @@ export async function probeStaleFreezeRefusal(page: ActionPage, input: {
       matches.splice(0, matches.length, ...byId)
     }
     if (matches.length !== 1) {
-      throw new HarnessError(matches.length ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', 'P-2 did not identify one stale payment run by sequence.')
+      throw new HarnessError(matches.length ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', 'P-2 did not identify one payment run by sequence.')
     }
     const runId = await matches[0]!.getAttribute('data-row-key')
     if (!runId || !/^[A-Za-z0-9_-]{8,64}$/.test(runId)) {
@@ -385,23 +385,41 @@ export async function probeStaleFreezeRefusal(page: ActionPage, input: {
     const body: unknown = await response.json().catch(() => ({}))
     const payload = body && typeof body === 'object' ? body as Record<string, unknown> : {}
     const details = payload.details && typeof payload.details === 'object' ? payload.details as Record<string, unknown> : {}
+    const code = String(payload.code ?? '')
     const refusalReason = String(details.reason ?? payload.reason ?? '')
     const messageAr = String(payload.messageAr ?? payload.message_ar ?? '')
     if (response.status() !== input.expectRefusal.status
-      || refusalReason !== input.expectRefusal.reason
+      || code !== input.expectRefusal.code
+      || (input.expectRefusal.reason !== undefined && refusalReason !== input.expectRefusal.reason)
       || (input.expectRefusal.messageArIncludes && !messageAr.includes(input.expectRefusal.messageArIncludes))) {
-      throw new ProductError('UI_FEEDBACK_MISMATCH', 'P-2 stale freeze API refusal did not match the expected status, domain reason, and Arabic recovery message.', {
+      throw new ProductError('UI_FEEDBACK_MISMATCH', 'P-2 freeze API refusal did not match the expected status, domain reason, and Arabic message.', {
         status: response.status(),
         payload,
       })
     }
     return {
+      runId,
       httpStatus: response.status(),
-      code: String(payload.code ?? ''),
+      code,
       refusalReason,
       messageAr,
     }
   })
+}
+
+/** Backward-compatible name for the original stale-allowance freeze refusal probe. */
+export async function probeStaleFreezeRefusal(page: ActionPage, input: {
+  month: string
+  scope: string
+  sequence: number
+  runId?: string
+  reason: string
+  expectRefusal: { status: number; reason: string; messageArIncludes?: string }
+}, opts: ActionOptions = {}) {
+  return probeFreezeRefusal(page, {
+    ...input,
+    expectRefusal: { ...input.expectRefusal, code: 'ValidationFailed' },
+  }, opts)
 }
 
 /** Start a payment run through P-2, preserving the API's BlockingItems refusal as structured evidence. */

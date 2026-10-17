@@ -1,0 +1,97 @@
+{
+  "case": "G-93-2 read-only T-2 no_sheet blocker inspection",
+  "alias": "N12",
+  "rows": [
+    {
+      "date": "2026-05-20",
+      "visibleRows": 42,
+      "sheetRows": 42,
+      "ready": true,
+      "blockers": [],
+      "signControlPresent": true,
+      "signDisabled": false,
+      "signReason": "",
+      "openSheet": {
+        "date": "2026-05-20",
+        "status": "open",
+        "rowCount": 1,
+        "signEnabled": true
+      },
+      "approvalStatus": "مفتوح",
+      "approvalPath": "لم يبدأ مسار الاعتماد",
+      "screenshot": "screenshots/g93-case2-r3-t2-no-sheet-20.png"
+    },
+    {
+      "date": "2026-05-21",
+      "visibleRows": 42,
+      "sheetRows": 42,
+      "ready": true,
+      "blockers": [],
+      "signControlPresent": true,
+      "signDisabled": false,
+      "signReason": "",
+      "openSheet": {
+        "date": "2026-05-21",
+        "status": "open",
+        "rowCount": 1,
+        "signEnabled": true
+      },
+      "approvalStatus": "مفتوح",
+      "approvalPath": "لم يبدأ مسار الاعتماد",
+      "screenshot": "screenshots/g93-case2-r3-t2-no-sheet-21.png"
+    }
+  ],
+  "approvalStructure": {
+    "dailySheets": [
+      {
+        "date": "2026-05-20",
+        "status": "open",
+        "approvalState": null,
+        "actionCount": 0
+      },
+      {
+        "date": "2026-05-21",
+        "status": "open",
+        "approvalState": null,
+        "actionCount": 0
+      }
+    ],
+    "activeChains": [
+      {
+        "scope": "client",
+        "chain": "Golden May 2026 daily-sheet approval chain",
+        "stations": [
+          {
+            "sequence": 1,
+            "role": "مشرف الموقع",
+            "kind": "preparer",
+            "required": true,
+            "holdsSubject": true
+          },
+          {
+            "sequence": 2,
+            "role": "رئيس القسم",
+            "kind": "supervisor",
+            "required": true,
+            "holdsSubject": true
+          },
+          {
+            "sequence": 3,
+            "role": "الموارد البشرية",
+            "kind": "hr",
+            "required": true,
+            "holdsSubject": true
+          },
+          {
+            "sequence": 4,
+            "role": "ممثل العميل",
+            "kind": "client_rep",
+            "required": true,
+            "holdsSubject": true
+          }
+        ]
+      }
+    ],
+    "readbackPath": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gd-qa3/qa/coverage/gf-verify/runs/2026-10-17-gd-qa3/sql/1792248797449-g93-case2-r3-t2-approval-structure.txt"
+  }
+}

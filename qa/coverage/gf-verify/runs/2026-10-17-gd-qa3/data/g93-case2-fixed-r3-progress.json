@@ -1,0 +1,108 @@
+{
+  "case": "G-93-2 sick first then late fingerprint import",
+  "alias": "N12",
+  "approval": {
+    "status": 200,
+    "requestStatus": "approved",
+    "days": 2,
+    "entitlementDaysTaken": "2.00",
+    "unpaidDays": "0.00",
+    "balanceRowsAtResume": 1,
+    "screenshot": "screenshots/g93-case2-fixed-r3-sick-approved.png"
+  },
+  "preImportPaymentRun": {
+    "result": "not-attempted",
+    "reason": "The fresh clone did not expose May in P-2 before the May fingerprint import."
+  },
+  "importPreview": {
+    "httpStatus": 200,
+    "rows": 4,
+    "valid": 4,
+    "invalid": 0,
+    "canConfirm": true,
+    "duplicateWarning": false,
+    "screenshot": "screenshots/g93-case2-fixed-r3-fingerprint-preview.png"
+  },
+  "import": {
+    "status": "completed",
+    "confirmationStatus": 200,
+    "result": "accepted",
+    "rowCount": 4,
+    "insertedCount": 4,
+    "totals": {
+      "parsed_rows": 4,
+      "physical_rows": 8,
+      "rows_rejected": 0,
+      "punch_events_inserted": 4,
+      "punch_events_already_present": 0,
+      "kept": 4,
+      "duplicates_collapsed": 0,
+      "noise_punches_discarded": 0,
+      "noise_pairs_discarded": 0,
+      "pairs_created": 2,
+      "unpaired_punches_queued": 0,
+      "orphan_outs_queued": 0,
+      "over_20h_spans_flagged": 0,
+      "punch_state_breaches_monitored": 0,
+      "filo_night_repairs": 0,
+      "punches_quarantined": 0,
+      "foreign_candidates": 0,
+      "department_string_mismatches": 0,
+      "parse_warnings": 0
+    },
+    "warningCodes": [],
+    "classificationStatusText": "التصنيف: مكتمل",
+    "screenshot": "screenshots/g93-case2-fixed-r3-fingerprint-imported.png"
+  },
+  "t6Attendance": [
+    {
+      "date": "2026-05-20",
+      "punchCount": 2,
+      "punchStates": [
+        "check_in",
+        "check_out"
+      ],
+      "keptPunches": true,
+      "pairCount": 1,
+      "assignedPunchCount": 2,
+      "assignedPairCount": 1,
+      "pairDurationsSeconds": [
+        28800
+      ],
+      "replaceControls": [
+        "استبدال الزوج"
+      ],
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "screenshot": "screenshots/g93-case2-fixed-r3-t6-20.png"
+    },
+    {
+      "date": "2026-05-21",
+      "punchCount": 2,
+      "punchStates": [
+        "check_in",
+        "check_out"
+      ],
+      "keptPunches": true,
+      "pairCount": 1,
+      "assignedPunchCount": 2,
+      "assignedPairCount": 1,
+      "pairDurationsSeconds": [
+        28800
+      ],
+      "replaceControls": [
+        "استبدال الزوج"
+      ],
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "screenshot": "screenshots/g93-case2-fixed-r3-t6-21.png"
+    }
+  ],
+  "nextStep": "Continue with T-1/T-7/P-2/P-4 using the fixed-build continuation after the T-5 import."
+}

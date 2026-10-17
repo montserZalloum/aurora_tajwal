@@ -7,7 +7,7 @@ WORKTREE="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)"
 EXPECTED_DB="${1:-${QA_EXPECTED_DB:-}}"
 
 case "$EXPECTED_DB" in
-  tajwal_qa_gdv3_attfirst|tajwal_qa_gdv3_late|tajwal_qa_gdv3_t1_smoke|tajwal_qa_gdv3_attfirst_after_setup|tajwal_qa_gdv3_late_after_import|tajwal_qa_gdv3_late_after_rerun|tajwal_qa_gdv3_late_after_correction)
+  tajwal_qa_gdv3_attfirst|tajwal_qa_gdv3_late|tajwal_qa_gdv3_t1_smoke|tajwal_qa_gdv3_attfirst_after_setup|tajwal_qa_gdv3_late_after_import|tajwal_qa_gdv3_late_after_rerun|tajwal_qa_gdv3_late_after_correction|tajwal_qa_gdv3_g93_r3|tajwal_qa_gdv3_g93_r3_after_case2)
     ;;
   *) echo 'gd QA lane 3 refused: database is not allowlisted.' >&2; return 1 2>/dev/null || exit 1 ;;
 esac
