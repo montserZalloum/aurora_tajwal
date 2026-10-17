@@ -664,6 +664,8 @@ export type LeavePayPassContext = {
   /** The day's own roster seconds per `yyyy-MM-dd`. */
   rosterSecondsByDate: Record<string, number>
   leavePolicy: { ruleId: string | null; parameters: Record<string, unknown> }
+  /** Run-local exact paid seconds × tier percent, retained for one person-month cut. */
+  onMonthlyWeightedSeconds?: (leaveRequestId: string, weightedSeconds: string) => void
 }
 
 /* ─────────────────────────────── T09 · allowances, components, rate changes */

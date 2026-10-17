@@ -158,6 +158,8 @@ type PersistedSlip = {
   contractId: string
   input: PayrollInputs
   payModelInput?: PayModelEvaluationInput
+  monthlyBasicGapSeconds?: number
+  monthlyLeaveWeightedSecondsByRequest?: ReadonlyMap<string, string>
   net: string
   status: 'computed' | 'halted' | 'suspended'
 }
@@ -392,6 +394,7 @@ type PayModelCarryLine = {
   ruleSetVersion: number | null
   traceId: string | null
   sequence: number
+  leaveRequestId: string | null
 }
 
 /** Stable JSON for pricing signatures, independent of object insertion order. */
@@ -410,15 +413,41 @@ function monthlyBasicBasis(slip: PersistedSlip): string | null {
     slip.status !== 'computed' || !input || input.fingerprintExempt ||
     input.templateCode !== 'monthly' || input.payRateKind !== 'monthly'
   ) return null
+  const holidayWindows = slip.input.holidayAllowanceWindowParams?.map((window) => [
+    window.ruleSetId,
+    window.ruleSetVersion,
+    window.parameters,
+  ])
   return stableJson({
-    payRate: input.payRate,
     templateCode: input.templateCode,
+    attendanceType: input.attendanceType,
     parameters: input.parameters,
     ruleId: input.ruleId,
     ruleSetId: input.ruleSetId,
     ruleSetVersion: input.ruleSetVersion,
     periodRef: input.periodRef,
     calendarDays: input.calendarDays,
+    restProrationRule: [
+      slip.input.resolved.rest_proration?.ruleId ?? null,
+      slip.input.resolved.rest_proration?.parameters ?? {},
+    ],
+    qualifyingDayRule: [
+      slip.input.resolved.qualifying_day?.ruleId ?? null,
+      slip.input.resolved.qualifying_day?.parameters ?? {},
+    ],
+    leavePolicyRule: [
+      slip.input.resolved.leave_policy?.ruleId ?? null,
+      slip.input.resolved.leave_policy?.parameters ?? {},
+    ],
+    roundingRule: [
+      slip.input.resolved.rounding?.ruleId ?? null,
+      slip.input.resolved.rounding?.parameters ?? {},
+    ],
+    holidayAllowanceRule: [
+      slip.input.resolved.holiday_allowance?.ruleId ?? null,
+      slip.input.resolved.holiday_allowance?.parameters ?? {},
+      holidayWindows ?? null,
+    ],
   })
 }
 
@@ -479,32 +508,315 @@ function gcd(a: bigint, b: bigint): bigint {
   return left === 0n ? 1n : left
 }
 
-/** Sum monthly basic entitlements as an exact rational, then make the template's one division. */
-function monthlyBasicWholeExact(group: readonly PersistedSlip[]): string {
-  const first = group[0]?.payModelInput
-  if (!first) throw new Error('G-60 carry has no monthly pay-model input')
-  let restNumerator = 0n
-  let restDenominator = 1n
-  let basicAndHolidaySeconds = 0n
-  for (const slip of group) {
-    const input = slip.payModelInput
-    if (!input) throw new Error('G-60 carry has a missing monthly pay-model input')
-    const rational = input.restEntitlementRational
-    const partNumerator = rational && rational.availableSum > 0
-      ? BigInt(rational.gapSeconds) * BigInt(rational.workedSum)
-      : BigInt(input.restEntitlementSeconds)
-    const partDenominator = rational && rational.availableSum > 0 ? BigInt(rational.availableSum) : 1n
-    restNumerator = restNumerator * partDenominator + partNumerator * restDenominator
-    restDenominator *= partDenominator
-    const divisor = gcd(restNumerator, restDenominator)
-    restNumerator /= divisor
-    restDenominator /= divisor
-    basicAndHolidaySeconds += BigInt(input.basicSeconds) + BigInt(input.holidayAllowanceSeconds)
+type ExactFraction = { numerator: bigint; denominator: bigint }
+
+type MonthlyRestRatio = {
+  workedSum: number
+  availableSum: number
+  completionRatio: string
+  weeks: Array<{ worked: number; available: number }>
+} | null
+
+function fraction(numerator: bigint, denominator = 1n): ExactFraction {
+  if (denominator === 0n) throw new Error('monthly pay exact fraction has a zero denominator')
+  const sign = denominator < 0n ? -1n : 1n
+  const positiveDenominator = denominator * sign
+  const signedNumerator = numerator * sign
+  const divisor = gcd(signedNumerator, positiveDenominator)
+  return { numerator: signedNumerator / divisor, denominator: positiveDenominator / divisor }
+}
+
+function decimalFraction(value: string | number): ExactFraction {
+  const rendered = String(value).trim()
+  const match = /^([+-]?)(\d+)(?:\.(\d+))?$/.exec(rendered)
+  if (!match) throw new Error(`monthly pay exact fraction cannot parse decimal ${rendered}`)
+  const sign = match[1] === '-' ? -1n : 1n
+  const digits = `${match[2]}${match[3] ?? ''}`
+  const denominator = 10n ** BigInt((match[3] ?? '').length)
+  return fraction(sign * BigInt(digits), denominator)
+}
+
+function addFractions(left: ExactFraction, right: ExactFraction): ExactFraction {
+  return fraction(
+    left.numerator * right.denominator + right.numerator * left.denominator,
+    left.denominator * right.denominator,
+  )
+}
+
+function multiplyFractions(left: ExactFraction, right: ExactFraction): ExactFraction {
+  return fraction(left.numerator * right.numerator, left.denominator * right.denominator)
+}
+
+function divideFractions(left: ExactFraction, right: ExactFraction): ExactFraction {
+  return fraction(left.numerator * right.denominator, left.denominator * right.numerator)
+}
+
+function compareFractions(left: ExactFraction, right: ExactFraction): number {
+  const difference = left.numerator * right.denominator - right.numerator * left.denominator
+  return difference < 0n ? -1 : difference > 0n ? 1 : 0
+}
+
+function fractionDecimal(value: ExactFraction, scale = 20): string {
+  const fourDpNumerator = value.numerator * 10_000n
+  if (fourDpNumerator % value.denominator === 0n) {
+    return scaledIntegerToDecimal(fourDpNumerator / value.denominator, 4)
   }
-  const wholeSecondsNumerator = basicAndHolidaySeconds * restDenominator + restNumerator
-  const denominatorHoursPerDay = new Dec(String(first.parameters['denominator_hours_per_day']))
-  const denominatorSeconds = denominatorHoursPerDay.mul(first.calendarDays).mul(3600).mul(restDenominator.toString())
-  return new Dec(first.payRate).mul(wholeSecondsNumerator.toString()).div(denominatorSeconds).toString()
+  const scaled = value.numerator * (10n ** BigInt(scale)) / value.denominator
+  return scaledIntegerToDecimal(scaled, scale)
+}
+
+function scaledIntegerToDecimal(value: bigint, scale: number): string {
+  const negative = value < 0n
+  const digits = (negative ? -value : value).toString().padStart(scale + 1, '0')
+  return `${negative ? '-' : ''}${digits.slice(0, -scale)}.${digits.slice(-scale)}`
+}
+
+function monthlyBasicExact(slip: PersistedSlip, ratio: MonthlyRestRatio): ExactFraction {
+  const input = slip.payModelInput
+  if (!input) throw new Error('monthly basic carry has a missing pay-model input')
+  const rest = ratio && ratio.availableSum > 0
+    ? fraction(
+        BigInt(slip.monthlyBasicGapSeconds ?? input.restEntitlementRational?.gapSeconds ?? 0) * BigInt(ratio.workedSum),
+        BigInt(ratio.availableSum),
+      )
+    : fraction(BigInt(input.restEntitlementSeconds))
+  const seconds = addFractions(
+    fraction(BigInt(input.basicSeconds) + BigInt(input.holidayAllowanceSeconds)),
+    rest,
+  )
+  const nominalSeconds = multiplyFractions(
+    decimalFraction(String(input.parameters['denominator_hours_per_day'])),
+    fraction(BigInt(input.calendarDays) * 3600n),
+  )
+  return divideFractions(multiplyFractions(decimalFraction(input.payRate), seconds), nominalSeconds)
+}
+
+function monthlyLeaveExact(slip: PersistedSlip, weightedSeconds: string): ExactFraction {
+  const input = slip.payModelInput
+  if (!input) throw new Error('monthly leave carry has a missing pay-model input')
+  const hourlyDenominatorSeconds = monthlyLeaveDenominatorSeconds(slip)
+  if (hourlyDenominatorSeconds.numerator === 0n) return fraction(0n)
+  return divideFractions(
+    multiplyFractions(decimalFraction(input.payRate), decimalFraction(weightedSeconds)),
+    multiplyFractions(hourlyDenominatorSeconds, fraction(100n)),
+  )
+}
+
+function monthlyLeaveDenominatorSeconds(slip: PersistedSlip): ExactFraction {
+  const input = slip.payModelInput
+  if (!input) throw new Error('monthly leave carry has a missing pay-model input')
+  const nominalSeconds = multiplyFractions(
+    decimalFraction(String(input.parameters['denominator_hours_per_day'])),
+    fraction(BigInt(input.calendarDays) * 3600n),
+  )
+  const requiredSeconds = fraction(BigInt(input.requiredSeconds))
+  return compareFractions(nominalSeconds, requiredSeconds) >= 0 ? nominalSeconds : requiredSeconds
+}
+
+function monthlyGroupWholeExact(
+  group: readonly PersistedSlip[],
+  rows: readonly PayModelCarryLine[],
+  ratio: MonthlyRestRatio,
+  slipsById: ReadonlyMap<string, PersistedSlip>,
+): ExactFraction {
+  let whole = fraction(0n)
+  const basicSlipIds = new Set<string>()
+  for (const row of rows) {
+    const slip = slipsById.get(row.payslipId)
+    if (!slip) throw new Error(`monthly pay carry cannot find payslip ${row.payslipId}`)
+    if (row.lineType === 'basic') {
+      if (basicSlipIds.has(slip.payslipId)) {
+        throw new Error(`monthly pay carry found multiple basic lines on ${slip.payslipId}`)
+      }
+      basicSlipIds.add(slip.payslipId)
+      whole = addFractions(whole, monthlyBasicExact(slip, ratio))
+      continue
+    }
+    if (row.lineType !== 'leave_pay') continue
+    const requestId = row.leaveRequestId
+    const weightedSeconds = requestId
+      ? slip.monthlyLeaveWeightedSecondsByRequest?.get(requestId)
+      : undefined
+    if (weightedSeconds === undefined) {
+      throw new Error(`monthly leave carry has no exact weighted seconds for line ${row.id}`)
+    }
+    whole = addFractions(whole, monthlyLeaveExact(slip, weightedSeconds))
+  }
+  // The selected rows are the legitimate basic and paid-leave lines that receive this one
+  // person-month figure. `group` is an explicit guard that the rows belong to the same chain.
+  if (rows.some((row) => !group.some((slip) => slip.payslipId === row.payslipId))) {
+    throw new Error('monthly pay carry rows escaped their contract chain')
+  }
+  return whole
+}
+
+function monthlyRestRatio(group: readonly PersistedSlip[]): MonthlyRestRatio {
+  const first = group[0]
+  if (!first) return null
+  const rest = createRestEntitlementCalculator().compute({
+    employmentContractId: first.contractId,
+    personId: first.personId,
+    periodRef: first.input.periodRef,
+    attendanceType: first.input.contract.attendanceType,
+    calendarDays: first.input.calendarDays,
+    employedDays: group.reduce((sum, slip) => sum + slip.input.employedDays, 0),
+    rosterSeconds: group.reduce((sum, slip) => sum + slip.input.rosterSeconds, 0),
+    days: group.flatMap((slip) => contractDays(slip.input)),
+    parameters: first.input.resolved.rest_proration?.parameters ?? {},
+    ruleId: first.input.resolved.rest_proration?.ruleId ?? null,
+  })
+  const rational = rest.entitledRational
+  if (!rational || rational.availableSum <= 0) return null
+  return {
+    workedSum: rational.workedSum,
+    availableSum: rational.availableSum,
+    completionRatio: rest.completionRatio,
+    weeks: rest.weeks,
+  }
+}
+
+async function persistMonthlyRestRatio(
+  tx: Tx,
+  group: readonly PersistedSlip[],
+  ratio: MonthlyRestRatio,
+): Promise<void> {
+  if (!ratio || group.length === 0) return
+  let wholeEntitlement = fraction(0n)
+  const segmentEntitlements = group.map((slip) => {
+    const gapSeconds = slip.monthlyBasicGapSeconds ?? 0
+    const exact = fraction(BigInt(gapSeconds) * BigInt(ratio.workedSum), BigInt(ratio.availableSum))
+    wholeEntitlement = addFractions(wholeEntitlement, exact)
+    return exact
+  })
+  const wholeStoredSeconds = wholeEntitlement.numerator / wholeEntitlement.denominator
+  let earlierStoredSeconds = 0n
+  for (let index = 0; index < group.length; index += 1) {
+    const slip = group[index]!
+    const exact = segmentEntitlements[index]!
+    const entitledSeconds = index === group.length - 1
+      ? wholeStoredSeconds - earlierStoredSeconds
+      : exact.numerator / exact.denominator
+    earlierStoredSeconds += index === group.length - 1 ? 0n : entitledSeconds
+    await tx.query(
+      `UPDATE rest_entitlement
+          SET completion_ratio = $2::numeric, entitled_seconds = $3
+        WHERE payslip_id = $1`,
+      [slip.payslipId, ratio.completionRatio, entitledSeconds.toString()],
+    )
+  }
+}
+
+async function carryMonthlyEntitlementLineGroup(
+  tx: Tx,
+  rows: readonly PayModelCarryLine[],
+  group: readonly PersistedSlip[],
+  ratio: MonthlyRestRatio,
+  slipsById: ReadonlyMap<string, PersistedSlip>,
+  traceStore: ReturnType<typeof createTraceStore>,
+  stepsBySlip: Map<string, ResolutionTraceStep[]>,
+): Promise<void> {
+  if (rows.length === 0) return
+  const wholeExact = monthlyGroupWholeExact(group, rows, ratio, slipsById)
+  let earlierStored = fraction(0n)
+
+  for (let index = 0; index < rows.length; index += 1) {
+    const row = rows[index]!
+    const slip = slipsById.get(row.payslipId)
+    if (!slip) throw new Error(`monthly pay carry cannot find payslip ${row.payslipId}`)
+    let ownExact: ExactFraction
+    if (row.lineType === 'basic') {
+      ownExact = monthlyBasicExact(slip, ratio)
+    } else {
+      const requestId = row.leaveRequestId
+      const weightedSeconds = requestId
+        ? slip.monthlyLeaveWeightedSecondsByRequest?.get(requestId)
+        : undefined
+      if (weightedSeconds === undefined) {
+        throw new Error(`monthly leave carry has no exact weighted seconds for line ${row.id}`)
+      }
+      ownExact = monthlyLeaveExact(slip, weightedSeconds)
+    }
+    const isLast = index === rows.length - 1
+    const assignedExact = isLast
+      ? addFractions(wholeExact, fraction(-earlierStored.numerator, earlierStored.denominator))
+      : ownExact
+    const built = toPayslipLine({
+      lineType: row.lineType,
+      hourClass: row.hourClass,
+      quantitySeconds: row.quantitySeconds,
+      quantity: row.quantity,
+      unitRate: row.unitRate,
+      exactAmount: fractionDecimal(assignedExact),
+      ruleId: row.ruleId,
+      ruleSetId: row.ruleSetId,
+      ruleSetVersion: row.ruleSetVersion,
+      sequence: row.sequence,
+    })
+
+    const restExpression = ratio && ratio.availableSum > 0
+      ? `${slip.monthlyBasicGapSeconds ?? 0}s × ${ratio.workedSum}/${ratio.availableSum}`
+      : `${slip.payModelInput!.restEntitlementSeconds}s`
+    const restWeeks = ratio?.weeks.length ? `; person-month weeks ${JSON.stringify(ratio.weeks)}` : ''
+    const formula: ResolutionTraceStep = row.lineType === 'basic'
+      ? {
+          kind: 'formula',
+          label: 'person_month_basic_entitlement',
+          expr: `${slip.payModelInput!.payRate} × (basic ${slip.payModelInput!.basicSeconds}s + holiday ${slip.payModelInput!.holidayAllowanceSeconds}s + rest ${restExpression}) ÷ (${String(slip.payModelInput!.parameters['denominator_hours_per_day'])} × ${slip.payModelInput!.calendarDays} × 3600)`,
+          value: isLast ? fractionDecimal(ownExact) : built.exactAmount,
+          from: `G-92: each contract segment uses its own basic and holiday seconds with the person-month rest-completion ratio${restWeeks}; a salary change keeps that segment’s own pay rate`,
+          unit: 'money',
+        }
+      : {
+          kind: 'formula',
+          label: 'person_month_paid_leave_entitlement',
+          expr: `${slip.payModelInput!.payRate} × ${slip.monthlyLeaveWeightedSecondsByRequest?.get(row.leaveRequestId ?? '') ?? '0'} weighted seconds ÷ (${fractionDecimal(monthlyLeaveDenominatorSeconds(slip))} × 100)`,
+          value: isLast ? fractionDecimal(ownExact) : built.exactAmount,
+          from: 'G-91: paid leave is priced from exact weighted seconds and remains a separate leave_pay line within the same monthly entitlement',
+          unit: 'money',
+        }
+    const sourceTrace = row.traceId ? await traceStore.get(row.traceId) : undefined
+    const traceSteps: ResolutionTraceStep[] = [...(sourceTrace?.steps ?? []), formula]
+    if (isLast) {
+      const carry: ResolutionTraceStep = {
+        kind: 'formula',
+        label: 'split_truncation_carry',
+        expr: `${fractionDecimal(ownExact)} + ${fractionDecimal(addFractions(assignedExact, fraction(-ownExact.numerator, ownExact.denominator)))}`,
+        value: built.exactAmount,
+        from: `G-91/G-92: the last existing basic or paid-leave line carries the person-month remainder after earlier stored lines so the entitlement is cut once to 4 dp`,
+        unit: 'money',
+      }
+      traceSteps.push(carry)
+    }
+    const rounding: ResolutionTraceStep = {
+      kind: 'rounding',
+      label: 'line_amount',
+      value: built.amount,
+      from: 'INV-6: the allocated exact amount truncates toward zero to 4 dp at the line builder',
+      unit: 'money',
+    }
+    traceSteps.push(rounding)
+    const lineTraceId = await traceStore.record({
+      subject: {
+        entity: 'payslip_line',
+        payslip_line_id: row.id,
+        employment_contract_id: row.contractId,
+        person_id: row.personId,
+        period_ref: row.periodRef,
+      },
+      producedValue: { line_type: row.lineType, exact_amount: built.exactAmount, amount: built.amount },
+      steps: traceSteps,
+      ruleSetId: sourceTrace?.ruleSetId ?? row.ruleSetId ?? slip.input.ruleSnapshotId,
+      ruleSetVersion: sourceTrace?.ruleSetVersion ?? row.ruleSetVersion ?? slip.input.ruleSetVersion,
+    })
+    await tx.query(
+      `UPDATE payslip_line SET exact_amount = $2::numeric, amount = $3::numeric, trace_id = $4 WHERE id = $1`,
+      [row.id, built.exactAmount, built.amount, lineTraceId],
+    )
+    if (!isLast) earlierStored = addFractions(earlierStored, decimalFraction(built.amount))
+    const steps = stepsBySlip.get(row.payslipId) ?? []
+    steps.push(formula, ...(isLast ? traceSteps.slice(-2, -1) : []), rounding)
+    stepsBySlip.set(row.payslipId, steps)
+  }
 }
 
 function monthlyPremiumWholeExact(
@@ -602,13 +914,15 @@ async function carryPayModelLineGroup(
 }
 
 /**
- * G-60 — carry monthly pay-model line remainders over each uninterrupted contract chain.
- * The price is recomputed from the group once; rate, formula, and premium-rule changes end
- * a group, and concurrent contract roots never join one another.
+ * G-60/G-91/G-92 — reconcile monthly basic and paid-leave lines over each uninterrupted,
+ * same-policy contract chain. Basic and leave are recomputed as one exact person-month
+ * entitlement; each salary segment keeps its own rate and the final existing line receives
+ * the 4-dp remainder. Premium lines retain G-60's same-rate groups. Concurrent roots never
+ * join one another.
  */
 async function carryForwardSplitPayModelLines(tx: Tx, runId: string, slips: PersistedSlip[]): Promise<void> {
   const computed = slips.filter((slip) => slip.status === 'computed' && slip.payModelInput)
-  if (computed.length < 2) return
+  if (computed.length === 0) return
   const contractIds = computed.map((slip) => slip.contractId)
   const { rows: contractRows } = await tx.query<{ id: string; supersedes_contract_id: string | null }>(
     `SELECT id, supersedes_contract_id FROM employment_contract WHERE id = ANY($1::text[])`,
@@ -653,7 +967,6 @@ async function carryForwardSplitPayModelLines(tx: Tx, runId: string, slips: Pers
       if (!visited.has(slip.contractId)) chains.push([slip])
     }
   }
-  if (!chains.some((chain) => chain.length > 1)) return
   const { rows: lineRows } = await tx.query<PayModelCarryLine>(
     `SELECT l.id, p.id AS "payslipId", p.person_id AS "personId",
             p.employment_contract_id AS "contractId", trim(p.period_ref::text) AS "periodRef",
@@ -661,13 +974,14 @@ async function carryForwardSplitPayModelLines(tx: Tx, runId: string, slips: Pers
             l.quantity_seconds AS "quantitySeconds", l.quantity::text AS quantity,
             l.unit_rate::text AS "unitRate", l.exact_amount::text AS "exactAmount",
             l.amount::text AS amount, l.rule_id AS "ruleId", l.rule_set_id AS "ruleSetId",
-            l.rule_set_version AS "ruleSetVersion", l.trace_id AS "traceId", l.sequence
+            l.rule_set_version AS "ruleSetVersion", l.trace_id AS "traceId", l.sequence,
+            l.leave_request_id AS "leaveRequestId"
        FROM payslip_line l
        JOIN payslip p ON p.id = l.payslip_id
       WHERE p.payroll_run_id = $1 AND p.status = 'computed'
         AND l.line_type = ANY($2::text[])
       ORDER BY p.employment_contract_id, l.sequence`,
-    [runId, ['basic', 'overtime', 'rest_day_work']],
+    [runId, ['basic', 'leave_pay', 'overtime', 'rest_day_work']],
   )
   const linesBySlip = new Map<string, PayModelCarryLine[]>()
   for (const row of lineRows) {
@@ -681,9 +995,12 @@ async function carryForwardSplitPayModelLines(tx: Tx, runId: string, slips: Pers
 
   for (const chain of chains) {
     for (const group of adjacentGroups(chain, monthlyBasicBasis)) {
-      if (group.length < 2) continue
-      const rows = group.flatMap((slip) => (linesBySlip.get(slip.payslipId) ?? []).filter((line) => line.lineType === 'basic'))
-      if (rows.length > 1) await carryPayModelLineGroup(tx, rows, monthlyBasicWholeExact(group), slipsById, traceStore, stepsBySlip)
+      const rows = group.flatMap((slip) => (linesBySlip.get(slip.payslipId) ?? [])
+        .filter((line) => line.lineType === 'basic' || line.lineType === 'leave_pay'))
+      if (rows.length < 2) continue
+      const ratio = monthlyRestRatio(group)
+      await persistMonthlyRestRatio(tx, group, ratio)
+      await carryMonthlyEntitlementLineGroup(tx, rows, group, ratio, slipsById, traceStore, stepsBySlip)
     }
 
     for (const lineType of ['overtime', 'rest_day_work'] as const) {
@@ -815,8 +1132,9 @@ async function leavePayLines(
   input: PayrollInputs,
   templateCode: PayModelCode,
   ctx: WriteContext,
-): Promise<EvaluatedLine[]> {
-  if (input.leaveRequests.length === 0) return []
+): Promise<{ lines: EvaluatedLine[]; weightedSecondsByRequest: Map<string, string> }> {
+  const weightedSecondsByRequest = new Map<string, string>()
+  if (input.leaveRequests.length === 0) return { lines: [], weightedSecondsByRequest }
   const rosterSecondsByDate: Record<string, number> = {}
   for (const [date, day] of input.rosterByDate) rosterSecondsByDate[date] = day.rosterSeconds
   const pass = {
@@ -833,6 +1151,9 @@ async function leavePayLines(
       ruleId: input.resolved.leave_policy?.ruleId ?? null,
       parameters: input.resolved.leave_policy?.parameters ?? {},
     },
+    onMonthlyWeightedSeconds: (leaveRequestId: string, weightedSeconds: string) => {
+      weightedSecondsByRequest.set(leaveRequestId, weightedSeconds)
+    },
   }
   const lines: EvaluatedLine[] = []
   for (const request of input.leaveRequests) {
@@ -844,7 +1165,7 @@ async function leavePayLines(
     )
   }
   // A request whose days all fall outside the window prices nothing: no empty line.
-  return lines.filter((entry) => entry.quantitySeconds !== 0)
+  return { lines: lines.filter((entry) => entry.quantitySeconds !== 0), weightedSecondsByRequest }
 }
 
 /** T09's allowance lines under the run's resolved `allowance_proration` rule. */
@@ -1219,7 +1540,11 @@ async function evaluateAndPersist(
   // classified basic seconds, which a paid leave day does not carry, so the monthly path
   // genuinely owes this line on top. UNPAID leave deducts instead, through
   // `fixedPayUnpaidLeaveDays` above.
-  const leaveLines = fingerprintExempt ? [] : await leavePayLines(input, templateCode, ctx)
+  const leavePay = fingerprintExempt
+    ? { lines: [], weightedSecondsByRequest: new Map<string, string>() }
+    : await leavePayLines(input, templateCode, ctx)
+  const leaveLines = leavePay.lines
+  const monthlyLeaveWeightedSecondsByRequest = leavePay.weightedSecondsByRequest
   const allowanceExtras = await allowanceLines(input, fingerprintExempt, exemptUnpaidLeave, ctx)
   let nextSequence = evaluated.lines.length + 1
   const allowanceSequences = new Set<number>()
@@ -1372,6 +1697,8 @@ async function evaluateAndPersist(
       contractId: input.contract.id,
       input,
       payModelInput: evaluatorInput,
+      monthlyBasicGapSeconds: restRow?.gapSeconds ?? 0,
+      monthlyLeaveWeightedSecondsByRequest,
       net: totals.net.toString(),
       status: rosterHalt ? 'halted' : 'computed',
     },
@@ -2060,9 +2387,10 @@ export async function runComputeInline(
       })
     }
 
-    // G-60: store each same-rate contract-chain split at one 4-dp cut before net-dependent
-    // person-level calculations read the slips. P-7 lines also precede tax-base calculation
-    // (G-79); taxableBaseOf applies the active definition and payable flag to these rows.
+    // G-60/G-91/G-92: allocate each monthly basic+paid-leave entitlement across its
+    // same-policy contract chain before net-dependent person-level calculations read the
+    // slips. P-7 lines also precede tax-base calculation (G-79); taxableBaseOf applies the
+    // active definition and payable flag to these rows.
     await carryForwardSplitPayModelLines(tx, runId, slips)
     await carryForwardUnfrozenSettlementComponents(tx, runId, legalEntityId, slips, ctx)
     const personLevel = await runPersonLevelPass(
