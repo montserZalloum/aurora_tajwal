@@ -1,0 +1,40 @@
+{
+  "label": "gd-qa1 G-91/G-92/G-82 browser verification",
+  "models": "unavailable",
+  "wallMinutes": "unavailable",
+  "shellCommands": 823,
+  "failedCommands": 127,
+  "scriptReruns": 39,
+  "runScriptsCreated": 8,
+  "runScriptFilesInFolder": 11,
+  "runSqlFilesInFolder": 0,
+  "runScriptsEditedAfterCreate": 6,
+  "sharedActionFilesTouched": 3,
+  "sharedActionsUsed": 16,
+  "sharedActionNames": [
+    "e3.addAllowance",
+    "e3.amendAllowance",
+    "e3.amendContract",
+    "e3.endAllowance",
+    "e3.readAllowances",
+    "e3.readContracts",
+    "e3.voidAllowance",
+    "p12.readRunReadiness",
+    "p12.settlePerson",
+    "p2.freezeRun",
+    "p2.probeStaleFreezeRefusal",
+    "p2.readAllowanceStaleState",
+    "p2.recomputeAllowance",
+    "p2.runPayroll",
+    "p4.openPayslip",
+    "p4.readPayslip"
+  ],
+  "evidence": {
+    "screenshots": 36,
+    "traces": 10,
+    "dataFiles": 9,
+    "total": 55
+  },
+  "businessCases": 3,
+  "commandsPerCase": 274
+}

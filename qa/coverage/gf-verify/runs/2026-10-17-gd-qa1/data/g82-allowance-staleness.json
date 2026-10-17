@@ -1,0 +1,472 @@
+{
+  "gap": "G-82",
+  "database": "tajwal_qa_gdv1_gold05_202605_g82j",
+  "alias": "D04",
+  "month": "2026-05",
+  "expected": {
+    "scope": "personal",
+    "amount": "80.0000",
+    "rule": "BR-11: personal_allowance = amount; never prorated"
+  },
+  "trackedRuns": [
+    {
+      "sequence": 1,
+      "status": "مكتمل",
+      "checkpoint": "initial_payment"
+    },
+    {
+      "sequence": 2,
+      "status": "مكتمل",
+      "checkpoint": "after-create"
+    },
+    {
+      "sequence": 3,
+      "status": "مكتمل",
+      "checkpoint": "after-amend"
+    },
+    {
+      "sequence": 4,
+      "status": "مكتمل",
+      "checkpoint": "after-end"
+    },
+    {
+      "sequence": 5,
+      "status": "مكتمل",
+      "checkpoint": "after-void"
+    },
+    {
+      "sequence": 6,
+      "status": "مكتمل",
+      "checkpoint": "after-void-predecessor"
+    },
+    {
+      "sequence": 7,
+      "status": "مكتمل",
+      "checkpoint": "final-allowance"
+    }
+  ],
+  "operations": [
+    {
+      "operation": "unrelated_month_control",
+      "month": "2026-06",
+      "sequence": 1,
+      "status": "محجوب",
+      "stale": false
+    },
+    {
+      "operation": "create",
+      "status": 201,
+      "amount": "100.0000",
+      "period": "2026-05",
+      "actor": "HR"
+    },
+    {
+      "operation": "freeze_refusal",
+      "status": 409,
+      "classification": "expected product refusal",
+      "reason": "payroll_run_stale_allowance",
+      "messageAr": "تغيّرت بيانات البدلات بعد آخر احتساب. أعد احتساب الرواتب قبل المتابعة.",
+      "p2FreezeControlHidden": true
+    },
+    {
+      "operation": "recompute",
+      "checkpoint": "after-create",
+      "priorSequence": 1,
+      "sequence": 2,
+      "status": "مكتمل",
+      "oldSequenceStillStale": true,
+      "newSequenceStale": false
+    },
+    {
+      "operation": "amend",
+      "fromAmount": "100.0000",
+      "toAmount": "120.0000",
+      "effectiveFrom": "2026-05-02",
+      "classification": "stale"
+    },
+    {
+      "operation": "recompute",
+      "checkpoint": "after-amend",
+      "priorSequence": 2,
+      "sequence": 3,
+      "status": "مكتمل",
+      "oldSequenceStillStale": true,
+      "newSequenceStale": false
+    },
+    {
+      "operation": "end",
+      "effectiveTo": "2026-05-10",
+      "classification": "stale"
+    },
+    {
+      "operation": "recompute",
+      "checkpoint": "after-end",
+      "priorSequence": 3,
+      "sequence": 4,
+      "status": "مكتمل",
+      "oldSequenceStillStale": true,
+      "newSequenceStale": false
+    },
+    {
+      "operation": "void",
+      "classification": "stale"
+    },
+    {
+      "operation": "recompute",
+      "checkpoint": "after-void",
+      "priorSequence": 4,
+      "sequence": 5,
+      "status": "مكتمل",
+      "oldSequenceStillStale": true,
+      "newSequenceStale": false
+    },
+    {
+      "operation": "void_predecessor",
+      "classification": "stale"
+    },
+    {
+      "operation": "recompute",
+      "checkpoint": "after-void-predecessor",
+      "priorSequence": 5,
+      "sequence": 6,
+      "status": "مكتمل",
+      "oldSequenceStillStale": true,
+      "newSequenceStale": false
+    },
+    {
+      "operation": "create_final",
+      "amount": "80.0000",
+      "effectiveFrom": "2026-05-01",
+      "effectiveTo": "2026-06-01",
+      "classification": "stale"
+    },
+    {
+      "operation": "recompute",
+      "checkpoint": "final-allowance",
+      "priorSequence": 6,
+      "sequence": 7,
+      "status": "مكتمل",
+      "oldSequenceStillStale": true,
+      "newSequenceStale": false
+    },
+    {
+      "operation": "post_freeze_amend",
+      "fromAmount": "80.0000",
+      "liveAmount": "90.0000",
+      "frozenRunStatus": "frozen",
+      "frozenRunStale": false,
+      "frozenSnapshotRetained": true
+    }
+  ],
+  "readback": {
+    "database": "tajwal_qa_gdv1_gold05_202605_g82j",
+    "alias": "D04",
+    "allowanceRows": [
+      {
+        "scope": "personal",
+        "amount": "80.0000",
+        "validFrom": "2026-05-01",
+        "validTo": "2026-05-02",
+        "voided": false
+      },
+      {
+        "scope": "purpose",
+        "amount": "100.0000",
+        "validFrom": "2026-05-01",
+        "validTo": "2026-05-02",
+        "voided": true
+      },
+      {
+        "scope": "personal",
+        "amount": "90.0000",
+        "validFrom": "2026-05-02",
+        "validTo": "2026-06-01",
+        "voided": false
+      },
+      {
+        "scope": "purpose",
+        "amount": "120.0000",
+        "validFrom": "2026-05-02",
+        "validTo": "2026-05-10",
+        "voided": true
+      }
+    ],
+    "trackedRuns": [
+      {
+        "checkpoint": "initial_payment",
+        "sequence": 1,
+        "version": "payment",
+        "status": "completed",
+        "frozen": false,
+        "allowanceStale": true,
+        "month": "2026-05",
+        "targetDepartment": true,
+        "allowanceLines": []
+      },
+      {
+        "checkpoint": "after-create",
+        "sequence": 2,
+        "version": "payment",
+        "status": "completed",
+        "frozen": false,
+        "allowanceStale": true,
+        "month": "2026-05",
+        "targetDepartment": true,
+        "allowanceLines": [
+          {
+            "lineType": "allowance_purpose",
+            "amount": "100.0000",
+            "payable": true
+          }
+        ]
+      },
+      {
+        "checkpoint": "after-amend",
+        "sequence": 3,
+        "version": "payment",
+        "status": "completed",
+        "frozen": false,
+        "allowanceStale": true,
+        "month": "2026-05",
+        "targetDepartment": true,
+        "allowanceLines": [
+          {
+            "lineType": "allowance_purpose",
+            "amount": "3.2258",
+            "payable": true
+          },
+          {
+            "lineType": "allowance_purpose",
+            "amount": "116.1290",
+            "payable": true
+          }
+        ]
+      },
+      {
+        "checkpoint": "after-end",
+        "sequence": 4,
+        "version": "payment",
+        "status": "completed",
+        "frozen": false,
+        "allowanceStale": true,
+        "month": "2026-05",
+        "targetDepartment": true,
+        "allowanceLines": [
+          {
+            "lineType": "allowance_purpose",
+            "amount": "11.1111",
+            "payable": true
+          },
+          {
+            "lineType": "allowance_purpose",
+            "amount": "106.6667",
+            "payable": true
+          }
+        ]
+      },
+      {
+        "checkpoint": "after-void",
+        "sequence": 5,
+        "version": "payment",
+        "status": "completed",
+        "frozen": false,
+        "allowanceStale": true,
+        "month": "2026-05",
+        "targetDepartment": true,
+        "allowanceLines": [
+          {
+            "lineType": "allowance_purpose",
+            "amount": "100.0000",
+            "payable": true
+          }
+        ]
+      },
+      {
+        "checkpoint": "after-void-predecessor",
+        "sequence": 6,
+        "version": "payment",
+        "status": "completed",
+        "frozen": false,
+        "allowanceStale": true,
+        "month": "2026-05",
+        "targetDepartment": true,
+        "allowanceLines": []
+      },
+      {
+        "checkpoint": "final-allowance",
+        "sequence": 7,
+        "version": "payment",
+        "status": "frozen",
+        "frozen": true,
+        "allowanceStale": false,
+        "month": "2026-05",
+        "targetDepartment": true,
+        "allowanceLines": [
+          {
+            "lineType": "allowance_personal",
+            "amount": "80.0000",
+            "payable": true
+          }
+        ]
+      }
+    ],
+    "allMayRuns": [
+      {
+        "sequence": 1,
+        "version": "audit",
+        "status": "completed",
+        "frozen": false,
+        "allowanceStale": true
+      },
+      {
+        "sequence": 1,
+        "version": "payment",
+        "status": "completed",
+        "frozen": false,
+        "allowanceStale": true
+      },
+      {
+        "sequence": 2,
+        "version": "audit",
+        "status": "completed",
+        "frozen": false,
+        "allowanceStale": true
+      },
+      {
+        "sequence": 2,
+        "version": "payment",
+        "status": "completed",
+        "frozen": false,
+        "allowanceStale": true
+      },
+      {
+        "sequence": 3,
+        "version": "payment",
+        "status": "completed",
+        "frozen": false,
+        "allowanceStale": true
+      },
+      {
+        "sequence": 4,
+        "version": "payment",
+        "status": "completed",
+        "frozen": false,
+        "allowanceStale": true
+      },
+      {
+        "sequence": 5,
+        "version": "payment",
+        "status": "completed",
+        "frozen": false,
+        "allowanceStale": true
+      },
+      {
+        "sequence": 6,
+        "version": "payment",
+        "status": "completed",
+        "frozen": false,
+        "allowanceStale": true
+      },
+      {
+        "sequence": 7,
+        "version": "payment",
+        "status": "frozen",
+        "frozen": true,
+        "allowanceStale": false
+      }
+    ],
+    "unrelatedJune": [
+      {
+        "sequence": 1,
+        "status": "halted",
+        "frozen": false,
+        "allowanceStale": false,
+        "month": "2026-06",
+        "targetDepartment": true
+      }
+    ],
+    "unrelatedStaleRunsCreatedDuringCase": 0,
+    "allowanceAudit": [
+      {
+        "action": "create",
+        "actorRole": "hr",
+        "reasonPresent": true,
+        "scope": "personal",
+        "amount": "80.0000",
+        "validFrom": "2026-05-01",
+        "validTo": "2026-06-01",
+        "voidedAtPresent": false
+      },
+      {
+        "action": "create",
+        "actorRole": "hr",
+        "reasonPresent": true,
+        "scope": "purpose",
+        "amount": "100.0000",
+        "validFrom": "2026-05-01",
+        "validTo": "2026-06-01",
+        "voidedAtPresent": false
+      },
+      {
+        "action": "update",
+        "actorRole": "hr",
+        "reasonPresent": true,
+        "scope": "personal",
+        "amount": "90.0000",
+        "validFrom": "2026-05-02",
+        "validTo": "2026-06-01",
+        "voidedAtPresent": false
+      },
+      {
+        "action": "update",
+        "actorRole": "hr",
+        "reasonPresent": true,
+        "scope": "purpose",
+        "amount": "120.0000",
+        "validFrom": "2026-05-02",
+        "validTo": "2026-05-10",
+        "voidedAtPresent": false
+      },
+      {
+        "action": "update",
+        "actorRole": "hr",
+        "reasonPresent": true,
+        "scope": "purpose",
+        "amount": "120.0000",
+        "validFrom": "2026-05-02",
+        "validTo": "2026-06-01",
+        "voidedAtPresent": false
+      },
+      {
+        "action": "update",
+        "actorRole": "hr",
+        "reasonPresent": true,
+        "scope": "purpose",
+        "amount": "120.0000",
+        "validFrom": "2026-05-02",
+        "validTo": "2026-05-10",
+        "voidedAtPresent": true
+      },
+      {
+        "action": "update",
+        "actorRole": "hr",
+        "reasonPresent": true,
+        "scope": "purpose",
+        "amount": "100.0000",
+        "validFrom": "2026-05-01",
+        "validTo": "2026-05-02",
+        "voidedAtPresent": true
+      }
+    ],
+    "settlement": {
+      "status": "settled",
+      "net": "380.7700",
+      "netPayable": "380.7700"
+    }
+  },
+  "sqlEvidence": "sql/1792233112394-g82-allowance-staleness-and-settlement.txt",
+  "finalSequence": 7,
+  "unrelatedJuneSequence": 1,
+  "baselineNet": "300.7700",
+  "finalAllowanceAmount": "80.0000"
+}

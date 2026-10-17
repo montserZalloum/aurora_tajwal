@@ -264,7 +264,12 @@ async function runRowBySequence(page: ActionPage, sequence: number): Promise<Loc
 }
 
 /** Freeze the selected latest payment run through P-2, using its visible sequence as the business key. */
-export async function freezeRun(page: ActionPage, input: { runId?: string; sequence: number; reason: string }, opts: ActionOptions = {}) {
+export async function freezeRun(page: ActionPage, input: {
+  runId?: string
+  sequence: number
+  reason: string
+  expectRefusal?: { status: number; reason: string; messageArIncludes?: string }
+}, opts: ActionOptions = {}) {
   return onScreen(page, 'P-2', 'freezeRun', opts, async () => {
     if (!Number.isSafeInteger(input.sequence) || input.sequence < 1) {
       throw new HarnessError('CONFIGURATION', 'A positive payment-run sequence is required.')
@@ -278,13 +283,116 @@ export async function freezeRun(page: ActionPage, input: { runId?: string; seque
     await button.click()
     const dialog = page.getByTestId('dialog-p2-freeze')
     await dialog.getByTestId('p2-freeze-reason').fill(input.reason)
-    const response = await clickAndWaitForApi<Record<string, unknown>>(
-      dialog.getByTestId('p2-confirm-freeze'),
-      { page, method: 'POST', urlPattern: /\/api\/payroll\/runs\/[^/]+\/freeze$/ },
-    )
+    let response: { status: number; json: Record<string, unknown> }
+    try {
+      response = await clickAndWaitForApi<Record<string, unknown>>(
+        dialog.getByTestId('p2-confirm-freeze'),
+        { page, method: 'POST', urlPattern: /\/api\/payroll\/runs\/[^/]+\/freeze$/ },
+      )
+    } catch (error) {
+      if (!input.expectRefusal || !(error instanceof ProductError) || error.status !== input.expectRefusal.status) throw error
+      const payload = error.payload && typeof error.payload === 'object' ? error.payload as Record<string, unknown> : {}
+      const details = payload.details && typeof payload.details === 'object' ? payload.details as Record<string, unknown> : {}
+      const refusalReason = String(details.reason ?? payload.reason ?? '')
+      const messageAr = String(payload.messageAr ?? payload.message_ar ?? '')
+      if (refusalReason !== input.expectRefusal.reason
+        || (input.expectRefusal.messageArIncludes && !messageAr.includes(input.expectRefusal.messageArIncludes))) throw error
+      return {
+        runId: input.runId,
+        reason: input.reason,
+        status: 'refused' as const,
+        httpStatus: error.status,
+        refusalReason,
+        messageAr,
+        response: payload,
+      }
+    }
+    if (input.expectRefusal) {
+      throw new ProductError('UI_FEEDBACK_MISMATCH', 'P-2 accepted a freeze that was expected to be refused.', {
+        status: response.status,
+        payload: response.json,
+      })
+    }
     await page.getByTestId('p2-freeze-status').waitFor({ state: 'visible' })
     await page.waitForFunction(() => document.querySelector('[data-testid="p2-freeze-status"]')?.textContent?.includes('نسخة الدفع مجمّدة') ?? false)
     return { runId: input.runId, reason: input.reason, status: 'frozen', response: response.json }
+  })
+}
+
+/** Direct negative probe for the service guard when P-2 hides the freeze control on a stale run. */
+export async function probeStaleFreezeRefusal(page: ActionPage, input: {
+  month: string
+  scope: string
+  sequence: number
+  runId?: string
+  reason: string
+  expectRefusal: { status: number; reason: string; messageArIncludes?: string }
+}, opts: ActionOptions = {}) {
+  return withEvidence(page, opts, {
+    name: 'probeStaleFreezeRefusal',
+    screen: 'P-2',
+    expected: 'the selected stale payment run is refused by the freeze service with its Arabic recovery message',
+  }, async () => {
+    const root = page.getByTestId('screen-p2')
+    await root.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    const monthPicker = page.getByTestId('p2-month')
+    const periodPicker = page.getByTestId('p2-period')
+    await monthPicker.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    const selectedMonth = await monthPicker.inputValue()
+    const selectedPeriod = await periodPicker.inputValue()
+    const selectedLabel = (await periodPicker.locator('option:checked').textContent())?.trim() ?? ''
+    if (selectedMonth !== input.month
+      || !selectedPeriod.endsWith('|' + input.month)
+      || (!selectedPeriod.startsWith(input.scope) && !selectedLabel.includes(input.scope))) {
+      throw new HarnessError('AUTOMATION', 'P-2 is not showing the requested month and scope for the stale freeze probe.')
+    }
+    const rows = page.locator('table').first().getByTestId('p2-row')
+    const matches: Locator[] = []
+    for (let index = 0; index < await rows.count(); index += 1) {
+      const row = rows.nth(index)
+      const sequenceText = (await row.locator('[data-col-key="sequence"]').innerText()).trim()
+      const normalized = sequenceText.replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit))).replace(/[^0-9]/g, '')
+      if (Number(normalized) === input.sequence) matches.push(row)
+    }
+    if (input.runId) {
+      const byId: Locator[] = []
+      for (const row of matches) {
+        if (await row.getAttribute('data-row-key') === input.runId) byId.push(row)
+      }
+      matches.splice(0, matches.length, ...byId)
+    }
+    if (matches.length !== 1) {
+      throw new HarnessError(matches.length ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', 'P-2 did not identify one stale payment run by sequence.')
+    }
+    const runId = await matches[0]!.getAttribute('data-row-key')
+    if (!runId || !/^[A-Za-z0-9_-]{8,64}$/.test(runId)) {
+      throw new HarnessError('AUTOMATION', 'P-2 selected row did not expose a usable payment-run reference.')
+    }
+
+    const requestBase = new URL(page.url()).origin
+    const response = await page.request.post(`${requestBase}/api/payroll/runs/${encodeURIComponent(runId)}/freeze`, {
+      data: { reason: input.reason },
+      timeout: opts.config?.timeoutMs ?? 30_000,
+    })
+    const body: unknown = await response.json().catch(() => ({}))
+    const payload = body && typeof body === 'object' ? body as Record<string, unknown> : {}
+    const details = payload.details && typeof payload.details === 'object' ? payload.details as Record<string, unknown> : {}
+    const refusalReason = String(details.reason ?? payload.reason ?? '')
+    const messageAr = String(payload.messageAr ?? payload.message_ar ?? '')
+    if (response.status() !== input.expectRefusal.status
+      || refusalReason !== input.expectRefusal.reason
+      || (input.expectRefusal.messageArIncludes && !messageAr.includes(input.expectRefusal.messageArIncludes))) {
+      throw new ProductError('UI_FEEDBACK_MISMATCH', 'P-2 stale freeze API refusal did not match the expected status, domain reason, and Arabic recovery message.', {
+        status: response.status(),
+        payload,
+      })
+    }
+    return {
+      httpStatus: response.status(),
+      code: String(payload.code ?? ''),
+      refusalReason,
+      messageAr,
+    }
   })
 }
 
@@ -327,6 +435,107 @@ export async function readRuns(page: ActionPage, _input: object = {}, opts: Acti
         allowance_stale: true,
       }
     }))
+  })
+}
+
+/** Select one payment run and read its stale allowance state and visible recovery copy. */
+export async function readAllowanceStaleState(
+  page: ActionPage,
+  input: PayrollScope & { runId: string; sequence: number; expectStale?: boolean },
+  opts: ActionOptions = {},
+) {
+  return withEvidence(page, opts, {
+    name: 'readAllowanceStaleState',
+    screen: 'P-2',
+    expected: 'the selected run retains its lifecycle status and shows the Arabic allowance-stale recovery message',
+  }, async () => {
+    await selectPeriod(page, input, { ...opts, evidence: 'none' })
+    const row = await businessRow(page, 'p2-row', input.runId)
+    await row.click()
+    const staleCallout = page.getByTestId('p2-allowance-stale')
+    if (input.expectStale !== false) {
+      await staleCallout.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    }
+    const calloutVisible = await staleCallout.isVisible().catch(() => false)
+    if (input.expectStale !== false && !calloutVisible) {
+      throw new HarnessError('AUTOMATION', 'P-2 did not show the allowance-stale recovery callout for the selected run.')
+    }
+    const callout = calloutVisible ? (await staleCallout.innerText()).replace(/\s+/g, ' ').trim() : null
+    const runTable = row.locator('xpath=ancestor::table[1]')
+    const visibleRows = runTable.getByTestId('p2-row')
+    const runs = await Promise.all(Array.from({ length: await visibleRows.count() }, async (_, index) => {
+      const visible = visibleRows.nth(index)
+      const sequence = (await visible.locator('[data-col-key="sequence"]').innerText()).trim()
+      const status = (await visible.locator('[data-col-key="status"]').innerText())
+        .replace(/\s*تغيّرت البدلات\s*[—-]\s*أعد احتساب الرواتب/, '')
+        .trim()
+      return {
+        id: await visible.getAttribute('data-row-key') ?? '',
+        sequence,
+        version: (await visible.locator('[data-col-key="version"]').innerText()).trim(),
+        status,
+        allowance_stale: await visible.getByTestId('p2-allowance-stale-row').count() > 0
+          || /تغيّرت البدلات\s*[—-]\s*أعد احتساب الرواتب/.test(await visible.innerText()),
+      }
+    }))
+    const selectedSequence = (await row.locator('[data-col-key="sequence"]').innerText()).trim()
+    const selectedStatus = (await row.locator('[data-col-key="status"]').innerText())
+      .replace(/\s*تغيّرت البدلات\s*[—-]\s*أعد احتساب الرواتب/, '')
+      .trim()
+    const selectedVersion = (await row.locator('[data-col-key="version"]').innerText()).trim()
+    const selectedStale = await row.getByTestId('p2-allowance-stale-row').count() > 0
+      || /تغيّرت البدلات\s*[—-]\s*أعد احتساب الرواتب/.test(await row.innerText())
+    return { month: input.month, sequence: selectedSequence, version: selectedVersion, status: selectedStatus, allowance_stale: selectedStale, callout, runs }
+  })
+}
+
+/** Start the next payment-run sequence from P-2's allowance-stale recovery control. */
+export async function recomputeAllowance(
+  page: ActionPage,
+  input: PayrollScope & { runId: string; sequence: number },
+  opts: ActionOptions = {},
+) {
+  return withEvidence(page, opts, {
+    name: 'recomputeAllowance',
+    screen: 'P-2',
+    expected: 'P-2 creates a fresh payment-run sequence from the selected stale run',
+  }, async () => {
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(input.runId) || !Number.isSafeInteger(input.sequence) || input.sequence < 1) {
+      throw new HarnessError('CONFIGURATION', 'P-2 allowance recompute needs a returned run id and positive sequence.')
+    }
+    await selectPeriod(page, input, { ...opts, evidence: 'none' })
+    const row = await businessRow(page, 'p2-row', input.runId)
+    const visibleSequence = (await row.locator('[data-col-key="sequence"]').innerText()).trim()
+    if (visibleSequence !== String(input.sequence)) {
+      throw new HarnessError('AUTOMATION', `P-2 run ${input.runId} shows sequence ${visibleSequence}; expected ${input.sequence}.`)
+    }
+    await row.click()
+    const staleCallout = page.getByTestId('p2-allowance-stale')
+    await staleCallout.waitFor({ state: 'visible' })
+    const callout = (await staleCallout.innerText()).replace(/\s+/g, ' ').trim()
+    if (!callout.includes('تغيّرت بيانات البدلات')) {
+      throw new HarnessError('AUTOMATION', 'P-2 allowance-stale recovery callout omitted its Arabic stale message.')
+    }
+    const recompute = page.getByTestId('p2-recompute-allowance')
+      .or(page.getByRole('button', { name: 'أعد احتساب الرواتب', exact: true })).first()
+    const response = await clickAndWaitForApi<Record<string, unknown>>(recompute, {
+      page,
+      method: 'POST',
+      urlPattern: '/api/payroll/runs',
+      timeoutMs: 120_000,
+    })
+    const id = String(response.json.run_id ?? response.json.id ?? '')
+    if (!id) throw new HarnessError('AUTOMATION', 'P-2 allowance recompute response omitted its run id.')
+    await page.waitForFunction(() => /مكتمل|محجوب|فشل|مجمَّد/.test(document.querySelector('[data-testid="p2-run-status"]')?.textContent ?? ''), undefined, { timeout: 300_000 })
+    const sequence = await runSequenceFromResponseOrVisibleRow(page, id, response.json, opts.config?.timeoutMs ?? 30_000)
+    return {
+      priorRunId: input.runId,
+      priorSequence: input.sequence,
+      id,
+      sequence,
+      status: (await page.getByTestId('p2-run-status').innerText()).trim(),
+      response: response.json,
+    }
   })
 }
 

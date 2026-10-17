@@ -1,0 +1,300 @@
+{
+  "gap": "G-91",
+  "database": "tajwal_qa_gdv1_gold05_202605_retest",
+  "actors": {
+    "p2p4p12": "Golden May payroll accountant"
+  },
+  "month": "2026-05",
+  "run": {
+    "attempted": true,
+    "sequence": 1,
+    "status": "مكتمل",
+    "persisted": {
+      "sequence": 1,
+      "status": "frozen",
+      "version": "payment"
+    }
+  },
+  "independentOracle": {
+    "source": [
+      "PRD-INV-5",
+      "PRD-INV-6",
+      "BR-10b",
+      "PD-364",
+      "PD-747",
+      "Golden May Delta 1 control"
+    ],
+    "monthlyEntitlements": {
+      "D01": "500.0000",
+      "D02": "840.0000",
+      "D03": "960.0000",
+      "D04": "430.0000"
+    },
+    "settlement": "P-12 payable is independently checked as TRUNC(sum of payable four-decimal P-4 lines, 2) under PRD-INV-6; employee SS and other payable lines remain in the ledger.",
+    "note": "The 500/840/960 figures are gross monthly entitlements, not net settlement amounts. The D01 expected net is 462.5000 from 500.0000 less 37.5000 employee SS, then 462.50 after truncation."
+  },
+  "browser": [
+    {
+      "alias": "D01",
+      "status": "محسوبة",
+      "basic": [
+        "483.8709"
+      ],
+      "leave": [
+        "16.1291"
+      ],
+      "compensationLines": 0,
+      "employeeSs": [
+        "37.5000"
+      ],
+      "incomeTax": [
+        "0.0000"
+      ],
+      "payslipNet": "462.5000",
+      "settlement": {
+        "net": "462.5000",
+        "status": "settled",
+        "instructionCreated": true
+      }
+    },
+    {
+      "alias": "D02",
+      "status": "محسوبة",
+      "basic": [
+        "812.9032"
+      ],
+      "leave": [
+        "27.0968"
+      ],
+      "compensationLines": 0,
+      "employeeSs": [
+        "63.0000"
+      ],
+      "incomeTax": [
+        "29.3622"
+      ],
+      "payslipNet": "1159.5933",
+      "settlement": {
+        "net": "1159.5933",
+        "status": "settled",
+        "instructionCreated": true
+      }
+    },
+    {
+      "alias": "D03",
+      "status": "محسوبة",
+      "basic": [
+        "898.0645"
+      ],
+      "leave": [
+        "30.9677",
+        "30.9678"
+      ],
+      "compensationLines": 0,
+      "employeeSs": [
+        "72.0000"
+      ],
+      "incomeTax": [
+        "37.6666"
+      ],
+      "payslipNet": "1225.3333",
+      "settlement": {
+        "net": "1225.3333",
+        "status": "settled",
+        "instructionCreated": true
+      }
+    },
+    {
+      "alias": "D04",
+      "status": "محسوبة",
+      "basic": [
+        "430.0000"
+      ],
+      "leave": [],
+      "compensationLines": 0,
+      "employeeSs": [
+        "32.2500"
+      ],
+      "incomeTax": [
+        "0.0000"
+      ],
+      "payslipNet": "300.7700",
+      "settlement": {
+        "net": "300.7700",
+        "status": "settled",
+        "instructionCreated": true
+      }
+    }
+  ],
+  "actualVsExpected": [
+    {
+      "alias": "D01",
+      "expected": {
+        "basic": "483.8709",
+        "leave": [
+          "16.1291"
+        ],
+        "grossEntitlement": "500.0000",
+        "employeeSs": "37.5000",
+        "settlementNet": "TRUNC(462.5000, 2) = 462.50",
+        "compensationLines": 0
+      },
+      "actual": {
+        "browser": {
+          "basic": [
+            "483.8709"
+          ],
+          "leave": [
+            "16.1291"
+          ],
+          "payslipNet": "462.5000",
+          "settlement": {
+            "net": "462.5000",
+            "status": "settled",
+            "instructionCreated": true
+          }
+        },
+        "database": {
+          "basic": "483.8709",
+          "leave": [
+            "16.1291"
+          ],
+          "grossEntitlement": "500.0000",
+          "employeeSs": "37.5000",
+          "settlementNet": "462.50",
+          "compensationLines": 0
+        },
+        "browserStatus": "محسوبة",
+        "settlementStatus": "settled"
+      },
+      "matches": true
+    },
+    {
+      "alias": "D02",
+      "expected": {
+        "basic": "812.9032",
+        "leave": [
+          "27.0968"
+        ],
+        "grossEntitlement": "840.0000",
+        "employeeSs": "63.0000",
+        "settlementNet": "TRUNC(1159.5933, 2) = 1159.59",
+        "compensationLines": 0
+      },
+      "actual": {
+        "browser": {
+          "basic": [
+            "812.9032"
+          ],
+          "leave": [
+            "27.0968"
+          ],
+          "payslipNet": "1159.5933",
+          "settlement": {
+            "net": "1159.5933",
+            "status": "settled",
+            "instructionCreated": true
+          }
+        },
+        "database": {
+          "basic": "812.9032",
+          "leave": [
+            "27.0968"
+          ],
+          "grossEntitlement": "840.0000",
+          "employeeSs": "63.0000",
+          "settlementNet": "1159.59",
+          "compensationLines": 0
+        },
+        "browserStatus": "محسوبة",
+        "settlementStatus": "settled"
+      },
+      "matches": true
+    },
+    {
+      "alias": "D03",
+      "expected": {
+        "basic": "898.0645",
+        "leave": [
+          "30.9677",
+          "30.9678"
+        ],
+        "grossEntitlement": "960.0000",
+        "employeeSs": "72.0000",
+        "settlementNet": "TRUNC(1225.3333, 2) = 1225.33",
+        "compensationLines": 0
+      },
+      "actual": {
+        "browser": {
+          "basic": [
+            "898.0645"
+          ],
+          "leave": [
+            "30.9677",
+            "30.9678"
+          ],
+          "payslipNet": "1225.3333",
+          "settlement": {
+            "net": "1225.3333",
+            "status": "settled",
+            "instructionCreated": true
+          }
+        },
+        "database": {
+          "basic": "898.0645",
+          "leave": [
+            "30.9677",
+            "30.9678"
+          ],
+          "grossEntitlement": "960.0000",
+          "employeeSs": "72.0000",
+          "settlementNet": "1225.33",
+          "compensationLines": 0
+        },
+        "browserStatus": "محسوبة",
+        "settlementStatus": "settled"
+      },
+      "matches": true
+    },
+    {
+      "alias": "D04",
+      "expected": {
+        "basic": "430.0000",
+        "leave": [],
+        "grossEntitlement": "430.0000",
+        "employeeSs": "32.2500",
+        "settlementNet": "TRUNC(300.7700, 2) = 300.77",
+        "compensationLines": 0
+      },
+      "actual": {
+        "browser": {
+          "basic": [
+            "430.0000"
+          ],
+          "leave": [],
+          "payslipNet": "300.7700",
+          "settlement": {
+            "net": "300.7700",
+            "status": "settled",
+            "instructionCreated": true
+          }
+        },
+        "database": {
+          "basic": "430.0000",
+          "leave": [],
+          "grossEntitlement": "430.0000",
+          "employeeSs": "32.2500",
+          "settlementNet": "300.77",
+          "compensationLines": 0
+        },
+        "browserStatus": "محسوبة",
+        "settlementStatus": "settled"
+      },
+      "matches": true
+    }
+  ],
+  "sqlEvidence": "sql/1792229639181-g91-golden-may-payslip-and-settlement-readback.txt",
+  "actionError": null,
+  "verdict": "VERIFIED",
+  "classification": null
+}

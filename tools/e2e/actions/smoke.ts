@@ -74,6 +74,12 @@ if (only === 'p2-read-runs') {
   process.exit(0)
 }
 
+if (only === 'p2-recompute-allowance') {
+  const { runP2RecomputeAllowanceSmoke } = await import('./smoke-p2-recompute-allowance.js')
+  await runP2RecomputeAllowanceSmoke()
+  process.exit(0)
+}
+
 if (only === 'pay-cycle-actions') {
   const { runPayCycleActionsSmoke } = await import('./smoke-pay-cycle-actions.js')
   await runPayCycleActionsSmoke()

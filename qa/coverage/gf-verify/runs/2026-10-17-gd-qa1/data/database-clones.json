@@ -1,0 +1,36 @@
+{
+  "lane": "qa1",
+  "createdByLane": [
+    { "database": "tajwal_qa_gdv1_gold05_202605", "source": "tajwal_qa_gold05_202605_snap_computed_r2" },
+    { "database": "tajwal_qa_gdv1_gold05_202605_g82", "source": "tajwal_qa_gold05_202605_snap_computed_r2" },
+    { "database": "tajwal_qa_gdv1_gold05_202605_g82b", "source": "tajwal_qa_gold05_202605_snap_computed_r2" },
+    { "database": "tajwal_qa_gdv1_gold05_202605_g82c", "source": "tajwal_qa_gold05_202605_snap_computed_r2" },
+    { "database": "tajwal_qa_gdv1_gold05_202605_g82d", "source": "tajwal_qa_gold05_202605_snap_computed_r2" },
+    { "database": "tajwal_qa_gdv1_gold05_202605_g82e", "source": "tajwal_qa_gold05_202605_snap_computed_r2" },
+    { "database": "tajwal_qa_gdv1_gold05_202605_g82f", "source": "tajwal_qa_gold05_202605_snap_computed_r2" },
+    { "database": "tajwal_qa_gdv1_gold05_202605_g82g", "source": "tajwal_qa_gold05_202605_snap_computed_r2" },
+    { "database": "tajwal_qa_gdv1_gold05_202605_g82h", "source": "tajwal_qa_gold05_202605_snap_computed_r2" },
+    { "database": "tajwal_qa_gdv1_gold05_202605_g82i", "source": "tajwal_qa_gold05_202605_snap_computed_r2" },
+    { "database": "tajwal_qa_gdv1_gold05_202605_g82j", "source": "tajwal_qa_gold05_202605_snap_computed_r2" },
+    { "database": "tajwal_qa_gdv1_gold05_202605_retest", "source": "tajwal_qa_gold05_202605_snap_computed_r2" },
+    { "database": "tajwal_qa_gdv1_maint05_202605", "source": "tajwal_qa_maint05_202605_snap_world2" },
+    { "database": "tajwal_qa_gdv1_phos_g92_control", "source": "tajwal_qa_phosphate_snap_attendance_imported" },
+    { "database": "tajwal_qa_gdv1_phos_g92_mid", "source": "tajwal_qa_phosphate_snap_attendance_imported" },
+    { "database": "tajwal_qa_gdv1_phos_g92_rate", "source": "tajwal_qa_phosphate_snap_attendance_imported" },
+    { "database": "tajwal_qa_gdv1_phos_g92_same", "source": "tajwal_qa_phosphate_snap_attendance_imported" },
+    { "database": "tajwal_qa_gdv1_phos_g92_same_retest", "source": "tajwal_qa_phosphate_snap_attendance_imported" },
+    { "database": "tajwal_qa_gdv1_phos_g92_control_world", "source": "tajwal_qa_phosphate_snap_payroll_rerun_final" },
+    { "database": "tajwal_qa_gdv1_phos_g92_same_world", "source": "tajwal_qa_phosphate_snap_payroll_rerun_final" },
+    { "database": "tajwal_qa_gdv1_phos_g92_mid_world", "source": "tajwal_qa_phosphate_snap_payroll_rerun_final" },
+    { "database": "tajwal_qa_gdv1_phos_g92_rate_world", "source": "tajwal_qa_phosphate_snap_payroll_rerun_final" }
+  ],
+  "snapshots": [
+    { "database": "tajwal_qa_gdv1_gold05_202605_retest_after_g91", "template": "tajwal_qa_gdv1_gold05_202605_retest", "stage": "g91" },
+    { "database": "tajwal_qa_gdv1_phos_g92_control_world_after_g92", "template": "tajwal_qa_gdv1_phos_g92_control_world", "stage": "g92" },
+    { "database": "tajwal_qa_gdv1_phos_g92_same_world_after_g92", "template": "tajwal_qa_gdv1_phos_g92_same_world", "stage": "g92" },
+    { "database": "tajwal_qa_gdv1_phos_g92_mid_world_after_g92", "template": "tajwal_qa_gdv1_phos_g92_mid_world", "stage": "g92" },
+    { "database": "tajwal_qa_gdv1_phos_g92_rate_world_after_g92", "template": "tajwal_qa_gdv1_phos_g92_rate_world", "stage": "g92" },
+    { "database": "tajwal_qa_gdv1_gold05_202605_g82j_after_g82_frozen", "template": "tajwal_qa_gdv1_gold05_202605_g82j", "stage": "g82_frozen" }
+  ],
+  "disposition": "All QA clones and their retained snapshots are intentionally left for the orchestrator to drop."
+}

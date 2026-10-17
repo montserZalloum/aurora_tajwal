@@ -1,0 +1,128 @@
+{
+  "gap": "G-92",
+  "case": "control",
+  "database": "tajwal_qa_gdv1_phos_g92_control_world",
+  "aliases": {
+    "person": "P990",
+    "department": "Phosphate"
+  },
+  "month": "2026-07",
+  "actors": {
+    "hr": "Phosphate HR owner",
+    "payroll": "Phosphate payroll owner"
+  },
+  "independentOracle": {
+    "formula": "990.2000×(200 + 40×25/26)/248",
+    "monthlyBasic": "952.1153",
+    "paidBasicHours": "25×8=200",
+    "restGapHours": 40,
+    "completionRatio": "25/26",
+    "source": "Money report G-92 independent hand calculation; PRD-INV-5/6, BR-10b, PD-747"
+  },
+  "amendments": 0,
+  "run": {
+    "attempted": true,
+    "sequence": 5,
+    "status": "مكتمل",
+    "persisted": {
+      "sequence": 5,
+      "status": "completed"
+    }
+  },
+  "p4Tabs": [
+    "primary contract",
+    "assembled person"
+  ],
+  "browserSlips": [
+    {
+      "version": "primary contract",
+      "status": "محسوبة",
+      "basic": [
+        "952.1153"
+      ],
+      "lineTypes": [
+        "الأجر الأساسيعدد: 720,000 ثانية",
+        "استحقاق يوم الراحةعدد: 138,461 ثانية",
+        "بدل العطلة الرسميةعدد: 0 ثانية",
+        "العمل الإضافيعدد: 225,900 ثانية",
+        "الضمان الاجتماعي — حصة العامل74.2650تجاوز",
+        "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي141.1035تجاوز"
+      ]
+    }
+  ],
+  "sqlActual": {
+    "contracts": [
+      {
+        "rate": "990.2000",
+        "effectiveFrom": "2026-07-01",
+        "effectiveTo": null
+      }
+    ],
+    "lines": [
+      {
+        "lineType": "basic",
+        "amount": "952.1153",
+        "payable": true,
+        "quantity": null,
+        "rate": "990.2000",
+        "effectiveFrom": "2026-07-01"
+      },
+      {
+        "lineType": "holiday_allowance",
+        "amount": "0.0000",
+        "payable": true,
+        "quantity": null,
+        "rate": "990.2000",
+        "effectiveFrom": "2026-07-01"
+      },
+      {
+        "lineType": "overtime",
+        "amount": "313.1806",
+        "payable": true,
+        "quantity": null,
+        "rate": "990.2000",
+        "effectiveFrom": "2026-07-01"
+      },
+      {
+        "lineType": "rest_entitlement",
+        "amount": "0.0000",
+        "payable": true,
+        "quantity": null,
+        "rate": "990.2000",
+        "effectiveFrom": "2026-07-01"
+      },
+      {
+        "lineType": "ss_employee",
+        "amount": "74.2650",
+        "payable": true,
+        "quantity": null,
+        "rate": "990.2000",
+        "effectiveFrom": "2026-07-01"
+      },
+      {
+        "lineType": "ss_employer_display",
+        "amount": "141.1035",
+        "payable": true,
+        "quantity": null,
+        "rate": "990.2000",
+        "effectiveFrom": "2026-07-01"
+      }
+    ],
+    "basicAmounts": [
+      "952.1153"
+    ],
+    "basicTotal": "952.1153",
+    "visibleVersions": 1
+  },
+  "expected": {
+    "basicTotal": "952.1153",
+    "basicSegments": [
+      "952.1153"
+    ],
+    "visibleVersions": 1
+  },
+  "sqlEvidence": "sql/1792230004132-g92-control-payslip-readback.txt",
+  "actionError": null,
+  "verdict": "VERIFIED",
+  "classification": null
+}
