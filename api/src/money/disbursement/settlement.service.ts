@@ -17,6 +17,9 @@ import { appPool } from '../../platform/db/pool.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import type { SettlementService } from './index.js'
 import { assertBookingMonthOpen } from '../payroll/index.js'
+import {
+  assertPayrollRunsAllowanceFresh,
+} from '../payroll/run/freshness.js'
 import { createPaymentInstructionService } from './instruction.service.js'
 import {
   ensureActor,
@@ -88,6 +91,11 @@ export function createSettlementService(): SettlementService {
           slips = await periodSlips(tx, input.period as string, input.person_id, scope)
           if (slips[0]) legalEntityId = String(slips[0]['legal_entity_id'])
         }
+
+        await assertPayrollRunsAllowanceFresh(
+          tx,
+          slips.map((slip) => String(slip['payroll_run_id'])),
+        )
 
         if (slips.length === 0) {
           throw new DomainError({
@@ -172,6 +180,18 @@ export function createSettlementService(): SettlementService {
       return run(async (tx) => {
         const row = await lockSettlement(tx, settlementId, scope)
         const current = mapSettlementRow(row)
+
+        const { rows: sourceRuns } = await tx.query<{ payroll_run_id: string }>(
+          `SELECT DISTINCT p.payroll_run_id
+             FROM payslip p
+            WHERE p.id = ANY($1::text[])
+            ORDER BY p.payroll_run_id`,
+          [current.payslip_ids],
+        )
+        await assertPayrollRunsAllowanceFresh(
+          tx,
+          sourceRuns.map((source) => source.payroll_run_id),
+        )
 
         // Legacy/dev settlements may have been assembled before PD-656 restricted the
         // source. Recheck every referenced slip here, including the idempotent settled path.

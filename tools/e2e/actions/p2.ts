@@ -313,7 +313,20 @@ export async function readRuns(page: ActionPage, _input: object = {}, opts: Acti
     const table = page.locator('table').first()
     // DataTable's empty-state message is a tbody row, but is not a payroll run.
     if (await table.getByTestId('p2-row').count() === 0) return []
-    return readTable(table)
+    const rows = await readTable(table)
+    const visibleRows = table.getByTestId('p2-row')
+    return Promise.all(rows.map(async (row, index) => {
+      const visible = visibleRows.nth(index)
+      const staleBadge = visible.getByTestId('p2-allowance-stale-row')
+      const stale = await staleBadge.count() > 0
+        || /تغيّرت البدلات\s*[—-]\s*أعد احتساب الرواتب/.test(await visible.innerText())
+      if (!stale) return row
+      return {
+        ...row,
+        ...(row['status'] ? { status: row['status'].replace(/\s*تغيّرت البدلات\s*[—-]\s*أعد احتساب الرواتب/, '').trim() } : {}),
+        allowance_stale: true,
+      }
+    }))
   })
 }
 

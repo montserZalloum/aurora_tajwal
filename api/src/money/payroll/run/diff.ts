@@ -59,6 +59,9 @@ async function loadRunScoped(ctx: ScopeContext, runId: string): Promise<PayrollR
     rule_set_version: Number(row['rule_set_version']),
     input_snapshot_id: (row['input_snapshot_id'] as string | null) ?? null,
     frozen: Boolean(row['frozen']),
+    allowance_stale_at: row['allowance_stale_at'] instanceof Date
+      ? row['allowance_stale_at'].toISOString()
+      : (row['allowance_stale_at'] as string | null) ?? null,
     computed_at: row['computed_at'] instanceof Date ? row['computed_at'].toISOString() : (row['computed_at'] as string | null),
     computed_by: String(row['computed_by']),
     started_at:

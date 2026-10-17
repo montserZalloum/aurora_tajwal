@@ -37,6 +37,7 @@ import {
   type PeriodRow,
 } from './support.js'
 import { closeHooks, type CloseHookEvent } from './close-hooks.js'
+import { staleAllowanceRunError } from '../run/freshness.js'
 
 /**
  * P6-T11b — the department's `close_policy` role check, the `approval_action
@@ -629,8 +630,12 @@ export async function closeWorkflowReadiness(
       ready: false,
     }
   }
-  const { rows: runs } = await tx.query<{ id: string; status: string }>(
-    `SELECT r.id, r.status
+  const { rows: runs } = await tx.query<{
+    id: string
+    status: string
+    allowance_stale_at: Date | string | null
+  }>(
+    `SELECT r.id, r.status, r.allowance_stale_at
        FROM payroll_run r
       WHERE r.accounting_period_id = $1
         AND r.legal_entity_id = $2
@@ -641,6 +646,16 @@ export async function closeWorkflowReadiness(
     [period.id, period.legal_entity_id],
   )
   const latest = runs[0]
+  if (latest && latest.status !== 'frozen' && latest.allowance_stale_at !== null) {
+    return {
+      latest_payment_run_id: latest.id,
+      latest_payment_run_status: latest.status as CloseWorkflowReadiness['latest_payment_run_status'],
+      unsettled_slip_count: 0,
+      unready_instruction_count: 0,
+      state: 'allowance_stale',
+      ready: false,
+    }
+  }
   if (!latest || latest.status !== 'frozen') {
     return {
       latest_payment_run_id: latest?.id ?? null,
@@ -718,6 +733,9 @@ function assertCloseWorkflowReady(
   step: 'propose' | 'approve',
 ): void {
   if (readiness.ready) return
+  if (readiness.state === 'allowance_stale' && readiness.latest_payment_run_id) {
+    throw staleAllowanceRunError(readiness.latest_payment_run_id)
+  }
   const stepLabel = step === 'propose' ? 'proposing' : 'approving'
   const messageAr = readiness.state === 'missing_run'
     ? 'لا توجد نسخة دفع للفترة — شغّل الرواتب ثم جمّد النسخة النهائية من شاشة تشغيل الرواتب'

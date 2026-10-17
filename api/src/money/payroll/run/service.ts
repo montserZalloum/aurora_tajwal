@@ -48,10 +48,16 @@ import { computeRun, ensureActor, markRunFailed, notifyRunFinished } from './com
 import {
   computeInputsHash,
   readPayrollClassificationScope,
+  readPayrollAllowanceFingerprint,
   readPayrollInputs,
   type PayrollInputs,
 } from './inputs.js'
 import { writePayrollInputSnapshot } from './snapshot.js'
+import {
+  assertPayrollRunAllowanceFresh,
+  lockPayrollAllowanceContracts,
+  lockPayrollRunSubject,
+} from './freshness.js'
 import { cycleParticipantContracts } from '../cycles/participant-contracts.js'
 import {
   unapprovedDaysBlockerForCycle,
@@ -676,18 +682,21 @@ export function createPayrollRunService() {
           await lockPayrollStartSubject(tx, input)
           const scope = await resolveSubjectScope(input, tx)
           const ruleSet = await resolveRuleSnapshot(scope, tx)
+          // The subject row serializes sequence allocation. Allowance writes and every
+          // compute/freeze path take this subject lock before any contract lock.
           const slot = await tx.query<{
             sequence: number
             id: string
             status: string
             frozen: boolean
             input_snapshot_id: string | null
+            allowance_stale_at: Date | string | null
           }>(
-            `SELECT sequence, id, status, frozen, input_snapshot_id FROM payroll_run
+            `SELECT sequence, id, status, frozen, input_snapshot_id, allowance_stale_at FROM payroll_run
               WHERE accounting_period_id IS NOT DISTINCT FROM $1
                 AND pay_cycle_id IS NOT DISTINCT FROM $2
                 AND version_kind = $3
-              ORDER BY ${payrollVersionOrder()} LIMIT 1 ${input.version_kind === 'payment' ? 'FOR UPDATE' : ''}`,
+              ORDER BY ${payrollVersionOrder()} LIMIT 1`,
             [scope.accountingPeriodId, scope.payCycleId, input.version_kind],
           )
           const previous = slot.rows[0]
@@ -696,18 +705,6 @@ export function createPayrollRunService() {
             previous && (previous.status === 'failed' || previous.status === 'halted')
               ? previous.id
               : null
-
-          // Each version kind freezes the one before it (spec §2.17).
-          const preceding = PRECEDING_VERSION_KIND[input.version_kind]
-          if (preceding) {
-            await tx.query(
-              `UPDATE payroll_run SET frozen = true, status = 'frozen'
-                WHERE accounting_period_id IS NOT DISTINCT FROM $1
-                  AND pay_cycle_id IS NOT DISTINCT FROM $2
-                  AND version_kind = $3 AND status = 'completed'`,
-              [scope.accountingPeriodId, scope.payCycleId, preceding],
-            )
-          }
 
           await ensureActor(tx, ctx.actorId, ctx.realm)
           await tx.query(
@@ -728,6 +725,37 @@ export function createPayrollRunService() {
               ctx.actorId,
             ],
           )
+
+          // Hold the subject-first allowance locks before freezing a preceding version or
+          // capturing this run's fingerprint. The trigger uses the same order.
+          const inputScope = await readPayrollClassificationScope(runId)
+          await lockPayrollAllowanceContracts(tx, inputScope.contractIds)
+
+          // Each version kind freezes the one before it (spec §2.17), but a marked
+          // predecessor must first be recomputed into a fresh sequence.
+          const preceding = PRECEDING_VERSION_KIND[input.version_kind]
+          if (preceding) {
+            const priorRun = await tx.query<{ id: string; status: string; frozen: boolean }>(
+              `SELECT id, status, frozen FROM payroll_run
+                WHERE accounting_period_id IS NOT DISTINCT FROM $1
+                  AND pay_cycle_id IS NOT DISTINCT FROM $2
+                  AND version_kind = $3 AND status IN ('completed', 'frozen')
+                ORDER BY ${payrollVersionOrder()} LIMIT 1 FOR UPDATE`,
+              [scope.accountingPeriodId, scope.payCycleId, preceding],
+            )
+            const predecessor = priorRun.rows[0]
+            if (predecessor && !predecessor.frozen) {
+              await assertPayrollRunAllowanceFresh(tx, predecessor.id)
+            }
+            await tx.query(
+              `UPDATE payroll_run SET frozen = true, status = 'frozen'
+                WHERE accounting_period_id IS NOT DISTINCT FROM $1
+                  AND pay_cycle_id IS NOT DISTINCT FROM $2
+                  AND version_kind = $3 AND status = 'completed'
+                  AND allowance_stale_at IS NULL`,
+              [scope.accountingPeriodId, scope.payCycleId, preceding],
+            )
+          }
 
           // Reclassify before the approval gate: classification can change fingerprinted
           // sheet content, so payment start must see the post-classification approval state.
@@ -883,15 +911,22 @@ export function createPayrollRunService() {
           await releaseProvisionalAdvancePostings(tx, runId, scope.legalEntityId, ctx.actorId, ctx.realm)
 
           inputs = await readPayrollInputs(runId, ctx)
-          const contentHash = computeInputsHash(inputs)
+          const allowance = await readPayrollAllowanceFingerprint(inputs)
+          const contentHash = computeInputsHash(inputs, allowance.fingerprint)
 
           let snapshotId: string | null = null
           if (resumedFrom && previous?.input_snapshot_id) {
-            const { rows } = await tx.query<{ content_hash: string }>(
-              `SELECT content_hash FROM payroll_input_snapshot WHERE id = $1`,
+            const { rows } = await tx.query<{
+              content_hash: string
+              allowance_fingerprint: string | null
+            }>(
+              `SELECT content_hash, allowance_fingerprint FROM payroll_input_snapshot WHERE id = $1`,
               [previous.input_snapshot_id],
             )
-            if (rows[0]?.content_hash === contentHash) snapshotId = previous.input_snapshot_id
+            if (
+              rows[0]?.content_hash === contentHash &&
+              rows[0]?.allowance_fingerprint === allowance.fingerprint
+            ) snapshotId = previous.input_snapshot_id
           }
           if (!snapshotId) {
             // The writer re-reads inside the same transaction; we hand it the read we already
@@ -899,6 +934,8 @@ export function createPayrollRunService() {
             const written = await writePayrollInputSnapshot(runId, inputs, {
               ...ctx,
               legalEntityId: scope.legalEntityId,
+              allowanceFingerprint: allowance.fingerprint,
+              allowanceRowCount: allowance.rowCount,
             })
             snapshotId = written.snapshotId
           }
@@ -1051,10 +1088,13 @@ export function createPayrollRunService() {
         })
       }
       await withTransaction(async (tx) => {
+        const freshnessScope = await readPayrollClassificationScope(runId)
+        await lockPayrollRunSubject(tx, runId)
+        await lockPayrollAllowanceContracts(tx, freshnessScope.contractIds)
         const runQuery = scoped(
           {
             text: `SELECT id, legal_entity_id, accounting_period_id, pay_cycle_id,
-                          version_kind, sequence, status
+                          version_kind, sequence, status, allowance_stale_at
                      FROM payroll_run WHERE id = $1`,
             values: [runId],
           },
@@ -1069,6 +1109,7 @@ export function createPayrollRunService() {
           version_kind: string
           sequence: number
           status: string
+          allowance_stale_at: Date | string | null
         }>(`${runQuery.text} FOR UPDATE`, runQuery.values)
         const run = runs[0]
         if (!run) throw new Error(`payroll run ${runId} does not exist`)
@@ -1081,6 +1122,7 @@ export function createPayrollRunService() {
             details: { run_id: run.id, version_kind: run.version_kind, status: run.status },
           })
         }
+        await assertPayrollRunAllowanceFresh(tx, run.id)
 
         const { rows: latestRuns } = await tx.query<{ id: string }>(
           `SELECT id FROM payroll_run
@@ -1407,6 +1449,7 @@ function mapRunRow(row: Record<string, unknown>): PayrollRunRow {
     rule_snapshot_id: String(row['rule_snapshot_id']),
     rule_set_version: Number(row['rule_set_version']),
     input_snapshot_id: (row['input_snapshot_id'] as string | null) ?? null,
+    allowance_stale_at: instant(row['allowance_stale_at']),
     frozen: Boolean(row['frozen']),
     computed_at: instant(row['computed_at']),
     computed_by: String(row['computed_by']),

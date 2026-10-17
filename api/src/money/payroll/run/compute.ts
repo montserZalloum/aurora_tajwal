@@ -54,6 +54,11 @@ import type {
   PersonLevelPassInput,
 } from '../index.js'
 import { readPayrollInputs, type PayrollInputs } from './inputs.js'
+import {
+  assertPayrollRunAllowanceFresh,
+  lockPayrollAllowanceContracts,
+  lockPayrollRunSubject,
+} from './freshness.js'
 import { runFinishedHooks } from './run-hooks.js'
 import { readSlipTotals, rederiveSlipTotals, slipTotalsOf } from '../slip-totals.js'
 import {
@@ -2387,31 +2392,39 @@ export async function runComputeInline(
   // compute's FK checks wait for KEY SHARE on the subject held FOR UPDATE by start.
   // Read only the immutable subject IDs, lock the subject, then re-read/lock the run.
   const { rows: subjects } = await tx.query<{
+    status: string
+    frozen: boolean
     accounting_period_id: string | null
     pay_cycle_id: string | null
-  }>('SELECT accounting_period_id, pay_cycle_id FROM payroll_run WHERE id = $1', [runId])
+  }>(
+    'SELECT status, frozen, accounting_period_id, pay_cycle_id FROM payroll_run WHERE id = $1',
+    [runId],
+  )
   const subject = subjects[0]
   if (!subject) throw new Error(`computeRun: no payroll_run ${runId}`)
-  if (subject.pay_cycle_id) {
-    await tx.query('SELECT id FROM pay_cycle WHERE id = $1 FOR UPDATE', [subject.pay_cycle_id])
-  }
-  if (subject.accounting_period_id) {
-    await tx.query('SELECT id FROM accounting_period WHERE id = $1 FOR UPDATE', [subject.accounting_period_id])
-  }
+  if (subject.frozen || subject.status === 'frozen') return
+  await lockPayrollRunSubject(tx, runId)
+  const inputs = prefetched ?? (await readPayrollInputs(runId, ctx))
+  await lockPayrollAllowanceContracts(tx, inputs.map((input) => input.contract.id))
   const run = await tx.query<{
     legal_entity_id: string
     status: string
+    frozen: boolean
+    allowance_stale_at: Date | string | null
     rule_snapshot_id: string
     rule_set_version: number
     accounting_period_id: string | null
     pay_cycle_id: string | null
   }>(
-      `SELECT legal_entity_id, status, rule_snapshot_id, rule_set_version, accounting_period_id, pay_cycle_id
+      `SELECT legal_entity_id, status, frozen, allowance_stale_at, rule_snapshot_id,
+              rule_set_version, accounting_period_id, pay_cycle_id
          FROM payroll_run WHERE id = $1 FOR UPDATE`,
       [runId],
     )
     const row = run.rows[0]
     if (!row) throw new Error(`computeRun: no payroll_run ${runId}`)
+    if (row.frozen || row.status === 'frozen') return
+    await assertPayrollRunAllowanceFresh(tx, runId)
     // P5-T05 computes inline at start (PD-376) AND the queue worker calls the SAME
     // function: a job that arrives for a run already completed/halted/frozen is a
     // stale replay, not a second compute — otherwise every slip hits
@@ -2423,7 +2436,6 @@ export async function runComputeInline(
     await ensureActor(tx, ctx.actorId, ctx.realm)
     await tx.query(`UPDATE payroll_run SET status = 'running' WHERE id = $1`, [runId])
 
-    const inputs = prefetched ?? (await readPayrollInputs(runId, ctx))
     await tx.query(`UPDATE payroll_run SET progress_total = $2, progress_done = 0 WHERE id = $1`, [
       runId,
       inputs.length,

@@ -99,6 +99,7 @@ const SNAPSHOT_RUN: PayrollRunRow = {
   rule_set_version: 4,
   input_snapshot_id: '01INPUTSNAP00000000000001',
   frozen: true,
+  allowance_stale_at: null,
   computed_at: '2026-09-01T06:00:00+03:00',
   computed_by: 'USER-1',
   started_at: '2026-09-01T05:00:00+03:00',

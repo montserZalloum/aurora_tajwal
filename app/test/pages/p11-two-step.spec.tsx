@@ -137,7 +137,7 @@ const SNAPSHOT_RUN: PayrollRunRow = {
   id: SNAPSHOT_RUN_ID, legal_entity_id: 'TAJWAL', accounting_period_id: PERIOD_ID, pay_cycle_id: null,
   version_kind: 'payment', sequence: 1, status: 'frozen', halt_reasons: [], progress_done: 1, progress_total: 1,
   resumed_from_run_id: null, job_id: null, rule_snapshot_id: 'RS-1', rule_set_version: 1, input_snapshot_id: 'IS-1',
-  frozen: true, computed_at: '2026-09-01T06:00:00+03:00', computed_by: 'USER-1',
+  frozen: true, allowance_stale_at: null, computed_at: '2026-09-01T06:00:00+03:00', computed_by: 'USER-1',
   started_at: '2026-09-01T05:00:00+03:00', finished_at: '2026-09-01T06:00:00+03:00',
 }
 

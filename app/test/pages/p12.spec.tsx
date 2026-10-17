@@ -55,6 +55,9 @@ const INSTRUCTION_ID = '01PAYINSTR000000000000001'
 const APR_RUN_ID = '01RUN00000000000000000APR'
 const MAY_RUN_ID = '01RUN00000000000000000MAY'
 const CYCLE_RUN_ID = '01RUN00000000000000000CYC'
+const SIBLING_RUN_ID = '01RUN00000000000000SIB'
+const SIBLING_PERIOD_ID = '01PERIOD00000000000P12SIB'
+const SIBLING_SLIP_ID = '01PAYSLIP00000000000SIB01'
 
 /** 12.5000 + 12.5130 = 25.0130 before the ONE truncation. */
 const NET_APR = '12.5000'
@@ -222,6 +225,7 @@ function paymentRun(
     rule_snapshot_id: '01RULESNAPSHOT000000P12',
     rule_set_version: 1,
     input_snapshot_id: null,
+    allowance_stale_at: null,
     frozen: status === 'frozen',
     computed_at: '2026-08-01T06:00:00Z',
     computed_by: '01USER000000000000000P12',
@@ -233,8 +237,21 @@ function paymentRun(
   }
 }
 
-function serveBase(options: { paymentRunStatus?: PayrollRunRow['status'] } = {}) {
-  serve('GET', /^\/api\/persons\/[^/]+\/payslip(\?.*)?$/, { body: ASSEMBLED_PAYSLIP })
+function serveBase(options: {
+  paymentRunStatus?: PayrollRunRow['status']
+  staleAllowanceRunId?: string
+  siblingDepartmentStale?: boolean
+} = {}) {
+  const assembled = options.siblingDepartmentStale
+    ? {
+        ...ASSEMBLED_PAYSLIP,
+        slips: [
+          ...ASSEMBLED_PAYSLIP.slips,
+          { ...slip(SIBLING_SLIP_ID, '2026-04', '10.0000'), payroll_run_id: SIBLING_RUN_ID },
+        ],
+      }
+    : ASSEMBLED_PAYSLIP
+  serve('GET', /^\/api\/persons\/[^/]+\/payslip(\?.*)?$/, { body: assembled })
   serve('GET', /^\/api\/persons(\?.*)?$/, {
     body: {
       rows: [{ id: PERSON_ID, master_job_number: '80017', name_ar: PERSON_NAME, status: 'active', sites: ['SHD'], attendance_types: ['يوميات'], tags: [], merged: false }],
@@ -245,9 +262,15 @@ function serveBase(options: { paymentRunStatus?: PayrollRunRow['status'] } = {})
   serve('GET', /^\/api\/payroll\/runs(\?.*)?$/, {
     body: {
       rows: [
-        paymentRun(APR_RUN_ID, options.paymentRunStatus ?? 'frozen', { periodId: CYCLE_HALVES[0]!.accounting_period_id ?? undefined, yearMonth: '2026-04' }),
+        { ...paymentRun(APR_RUN_ID, options.paymentRunStatus ?? 'frozen', { periodId: CYCLE_HALVES[0]!.accounting_period_id ?? undefined, yearMonth: '2026-04' }), allowance_stale_at: options.staleAllowanceRunId === APR_RUN_ID ? '2026-08-01T06:00:00Z' : null },
         paymentRun(MAY_RUN_ID, options.paymentRunStatus ?? 'frozen', { periodId: CYCLE_HALVES[1]!.accounting_period_id ?? undefined, yearMonth: '2026-05' }),
         paymentRun(CYCLE_RUN_ID, options.paymentRunStatus ?? 'frozen', { cycleId: CYCLE_ID }),
+        ...(options.siblingDepartmentStale
+          ? [{
+              ...paymentRun(SIBLING_RUN_ID, 'completed', { periodId: SIBLING_PERIOD_ID, yearMonth: '2026-04' }),
+              allowance_stale_at: '2026-08-01T06:00:00Z',
+            }]
+          : []),
       ],
       total_row_count: 3,
     },
@@ -283,12 +306,36 @@ function clickIf(regex: RegExp, root: ParentNode = document): boolean {
 }
 
 describe('P-12 assembles the person\'s slips, then settles once (spec §6.5 P-12; PD-398)', () => {
+  it('refuses a stale latest allowance result and links to recompute in P-2', async () => {
+    serveBase({ paymentRunStatus: 'completed', staleAllowanceRunId: APR_RUN_ID })
+    mount()
+    await settle()
+
+    const notice = await waitFor(() => screen.getByTestId(TESTIDS.p12.allowanceStale))
+    expect(notice.textContent).toContain('أعد احتساب الرواتب')
+    expect(notice.querySelector('a')?.getAttribute('href')).toBe('/payroll/run')
+    expect((screen.getByTestId(TESTIDS.p12.assemble) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('does not let a stale sibling-department run block this person\'s frozen settlement slips', async () => {
+    serveBase({ siblingDepartmentStale: true })
+    serve('POST', /^\/api\/settlements$/, { body: { settlement: ASSEMBLED } })
+    mount()
+    await settle()
+
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.p12.runReadiness).textContent).toContain('أحدث نسخة دفع مجمّدة'))
+    expect(screen.queryByTestId(TESTIDS.p12.allowanceStale)).toBeNull()
+    expect((screen.getByTestId(TESTIDS.p12.assemble) as HTMLButtonElement).disabled).toBe(false)
+    if (!clickIf(/تجميع|تسوية|اعتماد تعليمة الصرف/)) throw new Error('P-12 offers no assemble control')
+    await waitFor(() => expect(callsTo('POST', /^\/api\/settlements$/)).toHaveLength(1))
+  })
+
   it('keeps assemble and settle gated until the latest payment version is frozen', async () => {
     serveBase({ paymentRunStatus: 'completed' })
     mount()
     await settle()
 
-    await waitFor(() => expect(screen.getByTestId(TESTIDS.p12.runReadiness).textContent).toContain('جمّده'))
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.p12.runReadiness).textContent).toContain('لا توجد نسخة دفع مجمّدة'))
     expect((screen.getByTestId(TESTIDS.p12.assemble) as HTMLButtonElement).disabled).toBe(true)
     expect(screen.queryByTestId(TESTIDS.p12.settle)).toBeNull()
   })

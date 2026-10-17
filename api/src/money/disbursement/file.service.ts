@@ -15,6 +15,7 @@ import { createAuditWriter } from '../../kernel/audit/index.js'
 import { scoped } from '../../kernel/iam/index.js'
 import { createLocalVolumeObjectStore } from '../../platform/object-store/index.js'
 import { type Tx } from '../../platform/db/tx.js'
+import { assertPayrollRunsAllowanceFresh } from '../payroll/run/freshness.js'
 import type { PaymentFileDownload, PaymentFileService } from './index.js'
 import {
   ensureActor,
@@ -125,6 +126,18 @@ export function createPaymentFileService(): PaymentFileService {
             details: { channel: input.channel, scope: input.scope },
           })
         }
+        const { rows: sourceRuns } = await tx.query<{ payroll_run_id: string }>(
+          `SELECT DISTINCT p.payroll_run_id
+             FROM settlement s
+             JOIN payslip p ON p.id = ANY(s.payslip_ids)
+            WHERE s.id = ANY($1::text[])
+            ORDER BY p.payroll_run_id`,
+          [instructions.map((row) => String(row['settlement_id']))],
+        )
+        await assertPayrollRunsAllowanceFresh(
+          tx,
+          sourceRuns.map((source) => source.payroll_run_id),
+        )
         const amounts = instructions.map((row) => Money.of(String(row['amount']), 2))
         const total = Money.sum(amounts, 2).toString()
         const id = ulid()
@@ -282,6 +295,26 @@ export function createPaymentFileService(): PaymentFileService {
             details: { status: file['status'] },
           })
         }
+        const sourceRunQuery = scoped(
+          {
+            text: `SELECT DISTINCT p.payroll_run_id
+                     FROM payment_instruction pi
+                     JOIN settlement s ON s.id = pi.settlement_id
+                     JOIN payslip p ON p.id = ANY(s.payslip_ids)
+                    WHERE pi.payment_file_id = $1`,
+            values: [fileId],
+          },
+          scopeFor(writeCtx),
+          { legal_entity: 'pi.legal_entity_id' },
+        )
+        const { rows: sourceRuns } = await tx.query<{ payroll_run_id: string }>(
+          sourceRunQuery.text,
+          sourceRunQuery.values,
+        )
+        await assertPayrollRunsAllowanceFresh(
+          tx,
+          sourceRuns.map((source) => source.payroll_run_id),
+        )
         // E2E-R02-014: a filed instruction is frozen (PD-575) so a newer completed run's
         // refresh never edits its `amount` — it goes stale instead, and `amount <>
         // settlement.net_payable` is exactly that: the file's bytes/hash no longer

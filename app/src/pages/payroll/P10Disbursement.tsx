@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { TESTIDS } from '../../testids'
 import {
   Banknote, Landmark, Smartphone, Coins, Lock, Download, Store,
@@ -575,11 +576,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           tone={scopeInstructionCount === 0 ? 'amber' : 'blue'}
           className="shrink-0"
           icon={scopeInstructionCount === 0 ? <AlertTriangle className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-          title={scopeInstructionCount === 0 ? 'لا توجد تعليمات صرف في هذا الشهر' : 'ملفات الصرف تأتي بعد تسوية P-12'}
+          title={scopeInstructionCount === 0 ? 'لا توجد تعليمات صرف في هذا الشهر' : 'ملفات الصرف تأتي بعد التسوية'}
         >
           {scopeInstructionCount === 0
-            ? 'ارجع إلى P-12 واعتمد التسوية من نسخة دفع مجمّدة. ستظهر تعليمات الصرف هنا بعد اعتماد التسوية.'
-            : 'أكمل بيانات القناة وأنشئ ملفاً لكل قناة مستحقة في هذا النطاق. لا يصبح P-11 جاهزاً حتى تغطي الملفات الحالية كل تعليمات التسوية الموجبة.'}
+            ? 'ارجع إلى التسوية واعتمدها من نسخة دفع مجمّدة. ستظهر تعليمات الصرف هنا بعد اعتماد التسوية.'
+            : 'أكمل بيانات القناة وأنشئ ملفاً لكل قناة مستحقة في هذا النطاق. لا يصبح الإقفال جاهزاً حتى تغطي الملفات الحالية كل تعليمات التسوية الموجبة.'}
         </Callout>
       )}
 
@@ -760,8 +761,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         )}
 
         {generateFile.error && (
-          <Callout tone="red" className="mt-2" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر توليد ملف الدفع">
-            {generateFile.error.messageAr}
+          <Callout data-testid={TESTIDS.p10.error} tone="red" className="mt-2" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر توليد ملف الدفع">
+            {generateFile.error.details.reason === 'payroll_run_stale_allowance' ? (
+              <span data-testid={TESTIDS.p10.staleFile}>تغيّرت بيانات البدلات بعد آخر احتساب. أعد احتساب الرواتب في <Link className="font-semibold underline" to="/payroll/run">تشغيل الرواتب</Link> ثم أعد توليد ملف الدفع.</span>
+            ) : generateFile.error.messageAr}
           </Callout>
         )}
 

@@ -328,6 +328,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // PD-421: a cycle run's two monthly halves are shown beside its progress.
   const cycleHalvesQuery = usePayCycleHalves(runCycleId)
   const run = runQuery.data?.run
+  const allowanceStale = !!run && run.allowance_stale_at !== null && run.status !== 'frozen'
   const freezeScopeQuery = usePayrollRuns(
     run?.pay_cycle_id
       ? { cycle: run.pay_cycle_id, page: 1, limit: 100 }
@@ -397,6 +398,26 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       period: selectedCell.year_month,
       cycleId: null,
     })
+  }
+
+  const recomputeStaleRun = () => {
+    if (!run || run.allowance_stale_at === null || run.status === 'frozen' || start.isPending) return
+    const attempt: PayrollRunStartAttempt | null = run.pay_cycle_id
+      ? {
+          body: { pay_cycle_id: run.pay_cycle_id, version_kind: run.version_kind },
+          departmentId: null,
+          period: null,
+          cycleId: run.pay_cycle_id,
+        }
+      : run.accounting_period_id
+        ? {
+            body: { accounting_period_id: run.accounting_period_id, version_kind: run.version_kind },
+            departmentId: null,
+            period: run.year_month ?? null,
+            cycleId: null,
+          }
+        : null
+    if (attempt) submitStart(attempt)
   }
 
   const classificationRefusal = start.error?.code === 'ClassificationIncomplete'
@@ -483,7 +504,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const runCols: Col<(typeof runRows)[number]>[] = [
     { key: 'sequence', header: 'التسلسل', numeric: true, render: (r) => <Num value={r.sequence} kind="int" /> },
     { key: 'version', header: 'النسخة', render: (r) => <Badge tone="purple">{PAYROLL_VERSION_KIND_AR[r.version_kind]}</Badge> },
-    { key: 'status', header: 'الحالة', render: (r) => <Badge tone={r.status === 'completed' || r.status === 'frozen' ? 'emerald' : r.status === 'halted' || r.status === 'failed' ? 'red' : 'blue'}>{PAYROLL_RUN_STATUS_LABEL_AR[r.status]}</Badge> },
+    { key: 'status', header: 'الحالة', render: (r) => (
+      <div className="flex flex-col items-start gap-1">
+        <Badge tone={r.status === 'completed' || r.status === 'frozen' ? 'emerald' : r.status === 'halted' || r.status === 'failed' ? 'red' : 'blue'}>{PAYROLL_RUN_STATUS_LABEL_AR[r.status]}</Badge>
+        {r.allowance_stale_at !== null && r.status !== 'frozen' && (
+          <Badge data-testid={TESTIDS.p2.allowanceStaleRow} tone="red">تغيّرت البدلات — أعد احتساب الرواتب</Badge>
+        )}
+      </div>
+    ) },
     { key: 'started', header: 'بدأ في', render: (r) => <Code>{r.started_at}</Code> },
   ]
 
@@ -847,6 +875,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
       )}
 
+      {allowanceStale && (
+        <Callout data-testid={TESTIDS.p2.allowanceStale} tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="إعادة احتساب الرواتب مطلوبة">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span>تغيّرت بيانات البدلات بعد آخر احتساب. لا تعتمد على هذه النتائج قبل إعادة الاحتساب.</span>
+            <Button data-testid={TESTIDS.p2.recomputeAllowance} variant="primary" disabled={start.isPending} onClick={recomputeStaleRun}>
+              {start.isPending ? 'جارٍ الاحتساب…' : 'أعد احتساب الرواتب'}
+            </Button>
+          </div>
+        </Callout>
+      )}
+
       {!run && !start.isPending && (
         <Callout tone="blue" icon={<Play className="w-3.5 h-3.5" />} title="بانتظار التشغيل">
           اختر نوع الإصدار («تدقيق» عادةً) ثم اضغط «احتساب الرواتب» — التشغيل ينتج نسخة
@@ -882,6 +921,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         >
           {run.status === 'frozen'
             ? 'هذه النسخة ثابتة للتسوية. لتصحيحها، شغّل نسخة دفع جديدة؛ النسخة المجمّدة لا تتغير.'
+            : run.allowance_stale_at !== null
+              ? 'لا يمكن تجميد هذه النسخة حتى إعادة احتسابها.'
             : run.status === 'completed' && canFreezeRun && selectedRunIsLatest
               ? <Button data-testid={TESTIDS.p2.freeze} variant="success" icon={<Lock className="w-3.5 h-3.5" />} disabled={freeze.isPending} onClick={() => { setFreezeReason(''); freeze.reset(); setFreezeOpen(true) }}>تجميد نسخة الدفع</Button>
               : run.status === 'completed' && canFreezeRun && !selectedRunIsLatest

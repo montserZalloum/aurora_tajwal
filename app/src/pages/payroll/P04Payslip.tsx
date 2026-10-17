@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { TESTIDS } from '../../testids'
 import {
   ReceiptText, Printer, ShieldCheck, Wallet, AlertTriangle, Building2, Users, Pencil, History, Lock,
@@ -439,6 +439,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
       )}
 
+      {shownVersion && shownVersion.allowance_stale_at !== null && shownVersion.run_status !== 'frozen' && (
+        <Callout data-testid={TESTIDS.p4.allowanceStale} tone="red" title="هذه القسيمة احتُسبت قبل تغيير البدلات">
+          قيم هذه النسخة محفوظة كما اعتُمدت وقتها. أعد احتساب الرواتب في <Link className="font-semibold underline" to="/payroll/run">تشغيل الرواتب</Link> قبل الاعتماد على الأرقام الحالية.
+        </Callout>
+      )}
+
       {assembled && slip && (
         <Card className="shrink-0" bodyClass="p-3">
           <div className="flex items-start justify-between gap-3 flex-wrap">
@@ -603,6 +609,7 @@ function versionLabel(v: AssembledPayslipVersion): string {
     `الصافي ${v.net}`,
   ]
   if (v.halted) parts.push('فيه قسيمة محجوبة')
+  if (v.allowance_stale_at !== null && v.run_status !== 'frozen') parts.push('تغيّرت البدلات')
   return `${parts.join(' · ')}${v.is_current ? ' (الحالي)' : ''}`
 }
 

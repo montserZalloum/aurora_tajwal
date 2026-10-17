@@ -353,6 +353,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // a month-close side effect. The server rechecks this workflow before both close steps.
   const paymentRunStatus = closeWorkflow?.latest_payment_run_status ?? null
   const paymentRunReady = paymentRunStatus === 'frozen'
+  const allowanceStale = closeWorkflow?.state === 'allowance_stale'
 
   const propose = useProposeClosePeriod()
   const approve = useApproveClosePeriod()
@@ -445,7 +446,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       header: 'الحل',
       align: 'center',
       render: (item) => item.halt_reason ? (
-        <Link data-testid={TESTIDS.p11.blockerRunLink} to="/payroll/run" className="text-[10px] font-bold text-blue-700 underline">عالج السبب ثم أعد التشغيل في P-2</Link>
+        <Link data-testid={TESTIDS.p11.blockerRunLink} to="/payroll/run" className="text-[10px] font-bold text-blue-700 underline">عالج السبب ثم أعد تشغيل الرواتب</Link>
       ) : (
         <a
           data-testid={TESTIDS.p11.blockerLink}
@@ -552,7 +553,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         }
       >
         <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="ما الذي يفعله السحب">
-          يعود القسم إلى حالة «{STATE_LABEL_AR.open}» (أو «{STATE_LABEL_AR.reopened}» إن كان قد أعيد فتحه)، فيمكن تشغيل الرواتب في P-2 من جديد ثم اقتراح الإقفال مرة أخرى.
+          يعود القسم إلى حالة «{STATE_LABEL_AR.open}» (أو «{STATE_LABEL_AR.reopened}» إن كان قد أعيد فتحه)، فيمكن تشغيل الرواتب من جديد ثم اقتراح الإقفال مرة أخرى.
         </Callout>
         <Field label="سبب السحب" required hint="إلزامي — يُحفظ في سجل التدقيق.">
           <Textarea data-testid={TESTIDS.p11.withdrawReason} value={withdrawNote} onChange={(e) => setWithdrawNote(e.target.value)} placeholder="مثال: إعادة تشغيل الرواتب بعد تسجيل أجر الضمان المسجَّل" />
@@ -720,9 +721,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 {paymentRunReady ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <AlertTriangle className="w-3.5 h-3.5 text-red-500" />}
                 {paymentRunReady
                   ? 'أحدث نسخة دفع مجمّدة — التسوية والصرف يسبقان إقفال الشهر'
+                  : allowanceStale
+                    ? <>تغيّرت بيانات البدلات بعد آخر احتساب — <Link data-testid={TESTIDS.p11.allowanceStalePaymentReadiness} className="font-bold underline" to="/payroll/run">أعد احتساب الرواتب</Link></>
                   : paymentRunStatus === null
-                    ? 'لا توجد نسخة دفع لهذه الفترة — شغّلها ثم جمّد نسختها النهائية من P-2'
-                    : `أحدث نسخة دفع غير مجمّدة (${PAYROLL_RUN_STATUS_LABEL_AR[paymentRunStatus]}) — جمّدها من P-2 قبل P-12`}
+                    ? 'لا توجد نسخة دفع لهذه الفترة — شغّل الرواتب ثم جمّد نسختها النهائية'
+                    : `أحدث نسخة دفع غير مجمّدة (${PAYROLL_RUN_STATUS_LABEL_AR[paymentRunStatus]}) — جمّدها قبل اعتماد التسوية`}
               </span>
               <RefTag>§2.17</RefTag>
             </div>
@@ -875,7 +878,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     <span className="flex items-center gap-2">
                       {item.halt_reason && (
                         <Link data-testid={TESTIDS.p11.payrollRunLink} to="/payroll/run" className="text-[10px] font-bold text-blue-700 underline" title="التجاوز يُخرج البند من القائمة لكنه لا يُكمل نسخة الدفع المتوقفة">
-                          عالج السبب ثم أعد التشغيل في P-2
+                          عالج السبب ثم أعد تشغيل الرواتب
                         </Link>
                       )}
                       {item.kind === 'classification_missing' && (
@@ -936,17 +939,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             icon={closePrerequisitesReady ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}
             title={closePrerequisitesReady ? 'اكتملت خطوات الصرف — يمكن إقفال الشهر' : 'الإقفال ينتظر اكتمال الصرف'}
           >
-            {!closeWorkflow ? 'جارٍ قراءة الجاهزية أو تعذّر تحميلها؛ سيبقى الاقتراح والاعتماد معطّلين حتى تصل قراءة مؤكدة.' : closeWorkflow.state === 'missing_run' ? (
-              <>ابدأ نسخة الدفع النهائية في <Link className="font-semibold underline" to="/payroll/run">P-2</Link> ثم جمّدها بسبب موثّق.</>
+            {!closeWorkflow ? 'جارٍ قراءة الجاهزية أو تعذّر تحميلها؛ سيبقى الاقتراح والاعتماد معطّلين حتى تصل قراءة مؤكدة.' : closeWorkflow.state === 'allowance_stale' ? (
+              <span data-testid={TESTIDS.p11.allowanceStale}>تغيّرت بيانات البدلات بعد آخر احتساب. أعد احتساب الرواتب في <Link className="font-semibold underline" to="/payroll/run">تشغيل الرواتب</Link> ثم أعد مراجعة جاهزية الإقفال.</span>
+            ) : closeWorkflow.state === 'missing_run' ? (
+              <>ابدأ نسخة الدفع النهائية من <Link className="font-semibold underline" to="/payroll/run">تشغيل الرواتب</Link> ثم جمّدها بسبب موثّق.</>
             ) : closeWorkflow.state === 'run_not_frozen' ? (
-              <>جمّد أحدث نسخة دفع بسبب موثّق في <Link className="font-semibold underline" to="/payroll/run">P-2</Link>، ثم اعتمد التسويات في <Link className="font-semibold underline" to="/payroll/settlement-assembly">P-12</Link>.</>
+              <>جمّد أحدث نسخة دفع بسبب موثّق في <Link className="font-semibold underline" to="/payroll/run">تشغيل الرواتب</Link>، ثم اعتمد التسويات في <Link className="font-semibold underline" to="/payroll/settlement-assembly">التسوية</Link>.</>
             ) : closeWorkflow.state === 'settlement_pending' ? (
-              <><Num value={closeWorkflow.unsettled_slip_count} kind="int" /> قسيمة موجبة بانتظار التسوية. أكمل P-12، ثم أنشئ ملفات الصرف في <Link className="font-semibold underline" to="/payroll/disbursement">P-10</Link>.</>
+              <><Num value={closeWorkflow.unsettled_slip_count} kind="int" /> قسيمة موجبة بانتظار التسوية. أكمل التسوية، ثم أنشئ ملفات الصرف في <Link className="font-semibold underline" to="/payroll/disbursement">ملفات الصرف</Link>.</>
             ) : closeWorkflow.state === 'disbursement_pending' ? (
-              <><Num value={closeWorkflow.unready_instruction_count} kind="int" /> تعليمة لا يغطيها ملف صرف حالي. أكمل إنشاء الملفات في <Link className="font-semibold underline" to="/payroll/disbursement">P-10</Link> قبل إقفال الشهر.</>
+              <><Num value={closeWorkflow.unready_instruction_count} kind="int" /> تعليمة لا يغطيها ملف صرف حالي. أكمل إنشاء الملفات في <Link className="font-semibold underline" to="/payroll/disbursement">ملفات الصرف</Link> قبل إقفال الشهر.</>
             ) : closeBlockerItems.length > 0 ? (
               <>الصرف جاهز، لكن بقيت <Num value={closeBlockerItems.length} kind="int" /> بنود حاجبة ظاهرة أدناه؛ عالجها أو استخدم مسار التجاوز المسبَّب قبل الإقفال.</>
-            ) : 'الترتيب: P-2 تجميد النسخة النهائية ← P-12 التسوية ← P-10 ملفات الصرف ← P-11 إقفال الشهر.'}
+            ) : 'الترتيب: تجميد نسخة الدفع ← التسوية ← ملفات الصرف ← إقفال الشهر.'}
           </Callout>
 
           {sameActor && (
@@ -967,7 +972,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <div><div className="micro">إصدار مجموعة القواعد</div><Num value={paymentRun.rule_set_version} kind="int" bold className="text-sm" /></div>
               </div>
             ) : (
-              <p className="text-[11px] text-slate-500">{paymentRunStatus === 'frozen' ? 'النسخة مجمّدة قبل الإقفال؛ الشهر يبقى مفتوحاً حتى اكتمال P-12 وP-10.' : 'لا توجد نسخة دفع نهائية مجمّدة لهذه الفترة بعد.'}</p>
+              <p className="text-[11px] text-slate-500">{paymentRunStatus === 'frozen' ? 'النسخة مجمّدة قبل الإقفال؛ الشهر يبقى مفتوحاً حتى اكتمال التسوية وملفات الصرف.' : 'لا توجد نسخة دفع نهائية مجمّدة لهذه الفترة بعد.'}</p>
             )}
             <p className="text-[10px] text-slate-500 mt-2">التجميد يقفل نسخة الدفع المختارة قبل التسوية، ولا يقفل الشهر. التصحيح يبدأ بنسخة تشغيل جديدة مع بقاء النسخة المجمّدة كما هي؛ إقفال الشهر يأتي بعد التسوية وملفات الصرف (PD-689).</p>
           </Card>
