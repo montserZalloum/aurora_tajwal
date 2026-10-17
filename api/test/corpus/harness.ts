@@ -2577,11 +2577,12 @@ const TOTAL_LINE_TYPES: ReadonlySet<string> = new Set(['gross', 'net', 'net_paya
  * PD-408 ruling 1. For every `gross`/`net`/`net_payable` row still in bucket (d), sum the
  * person's ALREADY-BUCKETED (a)/(b)/(c) component rows — earning rows as `+delta`,
  * deduction rows as `−delta` (a gross total reads earnings only; a net/net_payable reads
- * both). A residual within the total's own cut (0.01 for the 2-dp `net_payable`, the
- * per-line 4-dp truncation budget for `gross`/`net`) buckets the total WITH them, as (b),
- * naming the explaining columns; an unexplained residual is kept beside the sum.
+ * both). A residual within the total's own cut (0.01 plus represented 4-dp component-line
+ * scales for the 2-dp `net_payable`, the per-line 4-dp truncation budget for `gross`/`net`)
+ * buckets the total WITH them, as (b), naming the explaining columns; an unexplained
+ * residual is kept beside the sum.
  */
-function attributeTotals(differences: CellDifference[]): void {
+export function attributeTotals(differences: CellDifference[]): void {
   const byPerson = new Map<string, CellDifference[]>()
   for (const difference of differences) {
     const list = byPerson.get(difference.person_key) ?? []
@@ -2606,12 +2607,17 @@ function attributeTotals(differences: CellDifference[]): void {
         sum = sum.add(DEDUCTION_LINE_TYPES.has(row.line_type) ? delta.neg() : delta)
       }
       const residual = new Dec(total.delta).sub(sum)
-      // PD-408 ruling 1's per-line 4-dp budget: a gross/net total is a Σ of truncated
-      // lines, so its display precision is `0.0001 × the lines the slip carries` (falling
-      // back to the differing components when the count was not collected).
+      // Net payable applies the 2-dp settlement cut after payslip lines have already been
+      // cut at 4 dp. Include the 4-dp precision scales represented by its component rows
+      // alongside the final 0.01 settlement budget, so a G-91 remainder assigned to an
+      // existing leave line is reconciled across both cuts. Gross/net remain sums of 4-dp
+      // lines and use the total's per-line budget.
+      const linePrecisionBudget = relevant
+        .filter((row) => row.precision_scale !== undefined)
+        .reduce((budget, row) => budget.add(row.precision_scale!), new Dec(0))
       const tolerance =
         total.line_type === 'net_payable'
-          ? new Dec('0.01')
+          ? new Dec('0.01').add(linePrecisionBudget)
           : new Dec('0.0001').mul(total.line_count ?? relevant.length + 1)
       total.residual = residual.toString()
       if (residual.abs().lte(tolerance)) {
