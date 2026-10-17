@@ -44,7 +44,9 @@ import { seedId } from './ids.js'
  * PD-546. `grace_policy` v2 adds `roster_mismatch_tolerance_hours` (the §2.13 detector's
  * band) beside the frozen phase-3 v1; every v1 key keeps its name, type and default.
  * `queue_sla` v3 is the exact pre-PD-661 schema; v4 adds the `cross_contract_overlap`
- * entry without changing the answer of rules that still point to v3.
+ * entry without changing the answer of rules that still point to v3. G-93 adds v5 for
+ * `sick_leave_attendance_conflict`; v4 is frozen below and must never be regenerated from
+ * the current contract schema.
  *
  * `code` is `'monthly'` for `pay_model.monthly` (matching `P0_IMPLEMENTED_TEMPLATE`),
  * `'default'` for the other non-pay-model kinds, and each of `PAY_MODEL_CODES` for the
@@ -627,6 +629,81 @@ export const HISTORICAL_TEMPLATE_SCHEMAS: Partial<Record<RuleKind, Record<number
               'billing_no_rate',
               'billing_correction_choice',
               'classification_missing',
+            ],
+          },
+          additionalProperties: {
+            type: 'object',
+            properties: {
+              due_after_hours: { type: 'integer', minimum: 1, maximum: 720 },
+              escalates_to_role: { type: 'string', minLength: 1 },
+              blocks_close: { type: 'boolean' },
+              notify_role: { type: 'string', minLength: 1 },
+            },
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['enabled', 'due_after_hours', 'escalates_to_role', 'blocks_close', 'by_kind'],
+      additionalProperties: false,
+    },
+    4: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        enabled: { default: true, type: 'boolean' },
+        due_after_hours: { default: 48, type: 'integer', minimum: 1, maximum: 720 },
+        escalates_to_role: { default: 'department_head', type: 'string', minLength: 1 },
+        blocks_close: { default: false, type: 'boolean' },
+        by_kind: {
+          default: {
+            unauthorised_overtime: { blocks_close: true },
+            negative_rest_gap: { blocks_close: true },
+            negative_net: { blocks_close: true },
+            tax_brackets_missing: { blocks_close: true },
+            roster_exceeds_nominal: { blocks_close: true },
+            classification_missing: {
+              escalates_to_role: 'payroll_accountant',
+              due_after_hours: 24,
+              blocks_close: true,
+              notify_role: 'project_manager',
+            },
+            cross_contract_overlap: { blocks_close: true },
+          },
+          type: 'object',
+          propertyNames: {
+            type: 'string',
+            enum: [
+              'unpaired_punch',
+              'orphan_out',
+              'over_20h_span',
+              'over_16h_person_day',
+              'over_24h_person_day',
+              'attribution_ambiguous',
+              'unknown_badge',
+              'ambiguous_badge',
+              'foreign_candidate',
+              'department_string_mismatch',
+              'roster_mismatch',
+              'punch_state_breach',
+              'geographic_implausibility',
+              'sync_conflict',
+              'stale_reference_disagreement',
+              'midnight_ph_choice',
+              'unauthorised_overtime',
+              'cross_statement_duplicate',
+              'negative_rest_gap',
+              'advance_recovery',
+              'negative_net',
+              'tax_brackets_missing',
+              'roster_exceeds_nominal',
+              'cycle_window_breach',
+              'ss_pot_divergence',
+              'advance_reconciliation_gap',
+              'billing_no_rate',
+              'billing_correction_choice',
+              'classification_missing',
+              'cross_contract_overlap',
+              'segment_conflict',
             ],
           },
           additionalProperties: {

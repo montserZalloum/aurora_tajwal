@@ -42,9 +42,9 @@ import { templateEnabled } from './common.js'
  * adds `negative_net`, `tax_brackets_missing` and `roster_exceeds_nominal`. Because the
  * GENERATED DEFAULT of `by_kind` changes, `queue_sla` is versioned: v1 (two blocking
  * kinds), v2 (five), and v3 (six, including `classification_missing` with its visibility
- * recipient) are frozen. PD-661 adds `cross_contract_overlap`; G-93 adds the sick-leave
- * attendance conflict, so v4 has eight blocking
- * kinds. A v1, v2 or v3 rule keeps its historical answer (AD-2).
+ * recipient) are frozen. PD-661 adds `cross_contract_overlap` in v4; G-93 adds the
+ * sick-leave attendance conflict in v5. V4 therefore has seven blocking kinds and v5 has
+ * eight. A v1–v4 rule keeps its historical answer (AD-2).
  *
  * The cost is that `by_kind` is REPLACED, not merged, when a site profile overrides it —
  * rule parameters merge as flat JSON, one level deep (spec §2.2). That is stated here and

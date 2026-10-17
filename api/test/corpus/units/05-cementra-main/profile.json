@@ -1,6 +1,20 @@
 {
   "accepted_differences": [
     {
+      "column": "BG",
+      "file_value": "28.06451612903226",
+      "person_key": "عصمت عبدالرحمن محمود المشاقبه",
+      "reason": "G-93 (owner decision 17 Oct 2026): SALARY!BF60 is a hand-entered monthly sick total of 72 h without dates. The attendance grid records 200 h on May 1–3, 7, 9–13, 15–19, 21–24 and 30; only May 4–6, 14, 20 and 31 are attendance-free roster days (48 h). The file pays attendance and sick leave in monthly totals, but gives no sick-day allocation, so it cannot show a same-day overlap or per-day sick amount. The harness places those 48 h only and leaves 24 h unassigned. File BG is 28.064516129 JOD; the harness prices 48 h at 33.3333% for 18.709658710 JOD (delta −9.354857419 JOD). BF60 remains an hours input and is not applied to the monetary leave-pay line.",
+      "rule": "the file's date-less 72 h sick total cannot be allocated to an attended person-day under G-93"
+    },
+    {
+      "column": "BU",
+      "file_value": "331.19",
+      "person_key": "عصمت عبدالرحمن محمود المشاقبه",
+      "reason": "G-93 (owner decision 17 Oct 2026): file BU is 331.19 JOD after it pays both the 200 h attendance grid and the monthly sick total. The harness seeds only the 48 h that can be placed on attendance-free dates; the 24 h remainder has no dates or per-day money in the source, so this accepted net delta does not invent an overlap or reassign attendance.",
+      "rule": "the file's date-less 72 h sick total cannot be allocated to an attended person-day under G-93"
+    },
+    {
       "column": "AP",
       "file_value": "77.326666",
       "person_key": "احمد محمود محمد الملوح",

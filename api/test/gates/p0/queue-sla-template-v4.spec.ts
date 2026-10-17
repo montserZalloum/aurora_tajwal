@@ -100,6 +100,20 @@ const PRE_PD661_QUEUE_SLA_V3_SCHEMA = {
   additionalProperties: false,
 }
 
+const PRE_G93_QUEUE_SLA_V4_SCHEMA = (() => {
+  const schema = structuredClone(PRE_PD661_QUEUE_SLA_V3_SCHEMA) as Record<string, unknown>
+  const properties = schema['properties'] as Record<string, unknown>
+  const byKind = properties['by_kind'] as Record<string, unknown>
+  const defaults = byKind['default'] as Record<string, unknown>
+  defaults['cross_contract_overlap'] = { blocks_close: true }
+  const propertyNames = byKind['propertyNames'] as Record<string, unknown>
+  const enumValues = propertyNames['enum'] as string[]
+  // PD-661 added cross-contract overlap; PD-673 later made segment_conflict available
+  // without changing the v4 SLA default. G-93's sick kind belongs only to v5.
+  enumValues.push('cross_contract_overlap', 'segment_conflict')
+  return schema
+})()
+
 async function insertTemplateVersion(
   version: number,
   parameterSchema: unknown,
@@ -121,23 +135,30 @@ async function insertTemplateVersion(
   )
 }
 
-describe('phase-0 gate · queue_sla template drift after PD-661', () => {
-  it('keeps an existing v3 row and active rule intact while p0 authors profiles on v4', async () => {
+describe('phase-0 gate · queue_sla template drift after PD-661 and G-93', () => {
+  it('keeps existing v3/v4 rows and an active rule intact while p0 authors profiles on v5', async () => {
     const v1Id = templateIdFor('queue_sla', 1)
     const v2Id = templateIdFor('queue_sla', 2)
     const v3Id = templateIdFor('queue_sla', 3)
+    const v4Id = templateIdFor('queue_sla', 4)
     const v1Schema = HISTORICAL_TEMPLATE_SCHEMAS.queue_sla?.[1]
     const v2Schema = HISTORICAL_TEMPLATE_SCHEMAS.queue_sla?.[2]
+    const v4Schema = HISTORICAL_TEMPLATE_SCHEMAS.queue_sla?.[4]
     expect(v1Schema, 'the published v1 shape remains frozen').toBeDefined()
     expect(v2Schema, 'the published v2 shape remains frozen').toBeDefined()
+    expect(v4Schema, 'the published pre-G-93 v4 shape remains frozen').toEqual(PRE_G93_QUEUE_SLA_V4_SCHEMA)
 
     // Model the rows created by the pre-PD-661 seed, using its same immutable insert shape.
     await insertTemplateVersion(1, v1Schema, null)
     await insertTemplateVersion(2, v2Schema, v1Id)
     await insertTemplateVersion(3, PRE_PD661_QUEUE_SLA_V3_SCHEMA, v2Id)
+    await insertTemplateVersion(4, v4Schema, v3Id)
 
     const legacyParameters = structuredClone(queueSlaParameters.parse({}))
     delete legacyParameters.by_kind.cross_contract_overlap
+    delete legacyParameters.by_kind.sick_leave_attendance_conflict
+    const legacyV4Parameters = structuredClone(queueSlaParameters.parse({}))
+    delete legacyV4Parameters.by_kind.sick_leave_attendance_conflict
     const systemRuleSetId = seedId('rule_set', 'system-v1')
     const systemQueueRuleId = seedId('rule', 'system-v1:queue_sla')
     await seedDraftRuleSet({
@@ -174,7 +195,7 @@ describe('phase-0 gate · queue_sla template drift after PD-661', () => {
     const systemRuleBeforeSeed = await readSystemQueueRule()
 
     // Existing active system sets are frozen and skipped; this reaches the exact site-profile
-    // re-authoring path that failed when it tried to put the new default into the old v3 row.
+    // re-authoring path that failed when it tried to put the new default into an old template.
     await seedThrough('p0')
 
     expect(await readSystemQueueRule()).toEqual(systemRuleBeforeSeed)
@@ -184,7 +205,7 @@ describe('phase-0 gate · queue_sla template drift after PD-661', () => {
     })
 
     const currentVersion = TEMPLATE_CURRENT_VERSION.queue_sla
-    expect(currentVersion).toBe(4)
+    expect(currentVersion).toBe(5)
     const { rows: versions } = await ownerPool().query<{
       id: string
       template_version: number
@@ -196,21 +217,30 @@ describe('phase-0 gate · queue_sla template drift after PD-661', () => {
         WHERE kind = 'queue_sla'
         ORDER BY template_version`,
     )
-    expect(versions.map((row) => row.template_version)).toEqual([1, 2, 3, 4])
+    expect(versions.map((row) => row.template_version)).toEqual([1, 2, 3, 4, 5])
     expect(versions[2]?.parameter_schema).toEqual(PRE_PD661_QUEUE_SLA_V3_SCHEMA)
     expect(HISTORICAL_TEMPLATE_SCHEMAS.queue_sla?.[3]).toEqual(PRE_PD661_QUEUE_SLA_V3_SCHEMA)
     expect(versions[3]).toMatchObject({
       id: templateIdFor('queue_sla', 4),
       supersedes_template_id: v3Id,
+      parameter_schema: PRE_G93_QUEUE_SLA_V4_SCHEMA,
     })
-    const currentByKind = (versions[3]?.parameter_schema.properties as Record<string, unknown>)
+    expect(versions[4]).toMatchObject({
+      id: templateIdFor('queue_sla', 5),
+      supersedes_template_id: v4Id,
+    })
+    expect(HISTORICAL_TEMPLATE_SCHEMAS.queue_sla?.[4]).toEqual(PRE_G93_QUEUE_SLA_V4_SCHEMA)
+    const currentByKind = (versions[4]?.parameter_schema.properties as Record<string, unknown>)
       .by_kind as Record<string, unknown>
     expect((currentByKind.default as Record<string, unknown>).cross_contract_overlap).toEqual({
       blocks_close: true,
     })
+    expect((currentByKind.default as Record<string, unknown>).sick_leave_attendance_conflict).toEqual({
+      blocks_close: true,
+    })
 
     // The site-profile seed authors this same generated default through saveRule(), so it
-    // validates against the newly inserted v4 schema while the active system rule stays v3.
+    // validates against the newly inserted v5 schema while the active system rule stays v3.
     const currentParameters = queueSlaParameters.parse({})
     const profileRuleId = seedId('rule', 'PHOSPHATE:queue_sla')
     const { rows: profileRuleRows } = await ownerPool().query<{
@@ -238,9 +268,14 @@ describe('phase-0 gate · queue_sla template drift after PD-661', () => {
     expect(saved.templateId).toBe(templateIdFor('queue_sla', currentVersion))
 
     const registry = createTemplateRegistry()
-    const v3 = (await registry.byKind('queue_sla')).find((row) => row.templateVersion === 3)
+    const queueTemplates = await registry.byKind('queue_sla')
+    const v3 = queueTemplates.find((row) => row.templateVersion === 3)
     expect(v3).toBeDefined()
     if (!v3) throw new Error('queue_sla v3 was not retained')
     assertParametersValid(v3, legacyParameters)
+    const v4 = queueTemplates.find((row) => row.templateVersion === 4)
+    expect(v4).toBeDefined()
+    if (!v4) throw new Error('queue_sla v4 was not retained')
+    assertParametersValid(v4, legacyV4Parameters)
   })
 })

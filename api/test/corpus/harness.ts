@@ -589,15 +589,18 @@ function periodMonthOf(period: string): string {
   return match[1]!
 }
 
-/** A leave ledger's placement: a contiguous request range and the hours actually placed. */
+/** One contiguous request range placed from a leave ledger. */
 type LeavePlacement = { from: string; to: string; days: number; placedHours: number }
 
 /**
  * PD-408 ruling 2: where one ledger's hours land. When the ledger carries its own
  * `hours_by_day` those days are used (walked in calendar order; a gap ends the placement).
  * Otherwise the request starts at the first pattern WORK day the employee's grid leaves
- * empty and consumes the pattern's hours for each subsequent pattern work day until the
- * ledger is exhausted. A pattern with too few eligible days places what it can.
+ * empty and consumes the pattern's hours in calendar order. Sick ledgers have only a monthly
+ * total in these workbooks, not dated cells: their inferred requests are split at every
+ * attended date so an aggregate sick total cannot manufacture a same-day conflict. Other
+ * leave kinds retain the historical contiguous placement. A pattern with too few eligible
+ * days places what it can.
  */
 function leavePlacement(
   ledger: Record<string, unknown>,
@@ -605,7 +608,8 @@ function leavePlacement(
   pattern: CorpusRosterPattern | undefined,
   period: string,
   coverHours: number,
-): LeavePlacement | null {
+  avoidAttendedDates = false,
+): LeavePlacement[] {
   const hours = Number(ledger['hours'] ?? 0)
   const ledgerGrid = ledger['hours_by_day'] as Record<string, number> | undefined
   if (ledgerGrid && Object.keys(ledgerGrid).length > 0) {
@@ -622,34 +626,79 @@ function leavePlacement(
       last = day
       days += 1
     }
-    return { from: `${period}-${pad2(first)}`, to: `${period}-${pad2(last)}`, days, placedHours: placed }
+    return [{ from: `${period}-${pad2(first)}`, to: `${period}-${pad2(last)}`, days, placedHours: placed }]
   }
   const patternHours = pattern?.hours_by_day ?? {}
   const workDays = Object.keys(patternHours)
     .map(Number)
     .toSorted((a, b) => a - b)
   const grid = employee?.hours_by_day ?? {}
-  const firstEmpty = workDays.find((day) => !(day in grid) && (patternHours[String(day)] ?? 0) > 0)
-  if (firstEmpty === undefined || coverHours <= 0) return null
+  const firstEmpty = workDays.find((day) => {
+    const hasAttendedHours = Number(grid[String(day)] ?? 0) > 0
+    const gridCellIsOccupied = avoidAttendedDates ? hasAttendedHours : day in grid
+    return !gridCellIsOccupied && (patternHours[String(day)] ?? 0) > 0
+  })
+  if (firstEmpty === undefined || coverHours <= 0) return []
   // The engine's leave calculator counts the ROSTER seconds of every pattern work day in
   // the request range. Since PD-432 the seeded pattern carries the fixture's own per-day
   // hours (a 6 h transition day stays 6 h), so the ledger is consumed at the PATTERN's
   // hours per eligible day — `coverHours` only where the pattern names no length.
   let remaining = hours
-  let last = firstEmpty
-  let placed = 0
-  let days = 0
+  if (!avoidAttendedDates) {
+    let last = firstEmpty
+    let placed = 0
+    let days = 0
+    for (const day of workDays) {
+      if (day < firstEmpty) continue
+      const dayHours = (patternHours[String(day)] ?? 0) / 3600
+      if (dayHours <= 0) continue
+      remaining -= dayHours
+      placed += dayHours
+      last = day
+      days += 1
+      if (remaining <= 1e-9) break
+    }
+    return [{ from: `${period}-${pad2(firstEmpty)}`, to: `${period}-${pad2(last)}`, days, placedHours: placed }]
+  }
+
+  const attendedDates = Object.keys(grid)
+    .map(Number)
+    .filter((day) => Number(grid[String(day)] ?? 0) > 0)
+  const placements: LeavePlacement[] = []
+  let current: LeavePlacement | null = null
+  let currentLastDay = 0
+  const flush = () => {
+    if (current !== null) placements.push(current)
+    current = null
+    currentLastDay = 0
+  }
+
   for (const day of workDays) {
     if (day < firstEmpty) continue
     const dayHours = (patternHours[String(day)] ?? 0) / 3600
     if (dayHours <= 0) continue
+    if (Number(grid[String(day)] ?? 0) > 0) {
+      flush()
+      continue
+    }
+    if (current !== null && attendedDates.some((attendedDay) => attendedDay > currentLastDay && attendedDay < day)) {
+      flush()
+    }
+    if (current === null) {
+      current = { from: `${period}-${pad2(day)}`, to: `${period}-${pad2(day)}`, days: 0, placedHours: 0 }
+    }
+    current.to = `${period}-${pad2(day)}`
+    current.days += 1
+    current.placedHours += dayHours
+    currentLastDay = day
     remaining -= dayHours
-    placed += dayHours
-    last = day
-    days += 1
-    if (remaining <= 1e-9) break
+    if (remaining <= 1e-9) {
+      flush()
+      break
+    }
   }
-  return { from: `${period}-${pad2(firstEmpty)}`, to: `${period}-${pad2(last)}`, days, placedHours: placed }
+  flush()
+  return placements
 }
 
 /**
@@ -1021,19 +1070,26 @@ export async function loadInputs(unit: CorpusUnit, entity: CorpusEntity): Promis
       const employee = unit.inputs.employees.find((candidate) => candidate.person_key === personKey)
       const pattern = employee?.pattern_code ? patternsByCode.get(employee.pattern_code) : undefined
       const coverHours = legalCoverHoursFor(employee?.hours_by_day ?? {}, employee?.hours_per_day)
-      const placement = leavePlacement(ledger, employee, pattern, period, coverHours)
-      if (placement === null) {
+      const placements = leavePlacement(
+        ledger,
+        employee,
+        pattern,
+        period,
+        coverHours,
+        leaveType.toLowerCase() === 'sick',
+      )
+      if (placements.length === 0) {
         seedNotes.push(
           `leave ledger for ${personKey} (${leaveType} ${hours}h): no pattern work day with an empty grid cell — not placed`,
         )
         continue
       }
-      if (placement.placedHours < hours) {
+      const placedHours = placements.reduce((total, placement) => total + placement.placedHours, 0)
+      if (placedHours < hours) {
         seedNotes.push(
-          `leave ledger for ${personKey} (${leaveType}): placed ${placement.placedHours}h of ${hours}h (fewer eligible days than the hours need)`,
+          `leave ledger for ${personKey} (${leaveType}): placed ${placedHours}h of ${hours}h (fewer eligible days than the hours need)`,
         )
       }
-      leaveSeq += 1
       try {
         await seedLeaveBalanceFixture({
           personId: month.person.id,
@@ -1042,17 +1098,25 @@ export async function loadInputs(unit: CorpusUnit, entity: CorpusEntity): Promis
           openingDays: '0',
           anchor: `${period.slice(0, 4)}-01-01`,
         })
-        await seedLeaveRequestFixture({
-          personId: month.person.id,
-          contractId: month.contract.id,
-          leaveTypeId: typeId,
-          from: placement.from,
-          to: placement.to,
-          days: String(placement.days),
-          status: 'approved',
-        })
       } catch (error) {
-        seedNotes.push(`leave request ${leaveSeq} (${personKey}): ${String(error)}`)
+        seedNotes.push(`leave balance (${personKey}, ${leaveType}): ${String(error)}`)
+        continue
+      }
+      for (const placement of placements) {
+        leaveSeq += 1
+        try {
+          await seedLeaveRequestFixture({
+            personId: month.person.id,
+            contractId: month.contract.id,
+            leaveTypeId: typeId,
+            from: placement.from,
+            to: placement.to,
+            days: String(placement.days),
+            status: 'approved',
+          })
+        } catch (error) {
+          seedNotes.push(`leave request ${leaveSeq} (${personKey}): ${String(error)}`)
+        }
       }
     }
   }
@@ -1950,6 +2014,20 @@ export async function loadExceptions(
         })
         continue
       }
+    }
+    if (
+      declared &&
+      line !== null &&
+      lineType === 'leave_pay' &&
+      columnMeasure(unit.ref, exception.column) === 'hours'
+    ) {
+      loaded.push({
+        exception,
+        outcome: 'accepted',
+        overrideId: null,
+        message: `hours cell ${exception.column} cannot override the monetary leave_pay line`,
+      })
+      continue
     }
     if (sharedType && line !== null) {
       loaded.push({
