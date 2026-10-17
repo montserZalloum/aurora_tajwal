@@ -1828,8 +1828,88 @@ async function readCarriedNegativeNets(
  * Deterministic key order and money/hours as their stored strings/ints, so a re-read of
  * unchanged inputs reproduces the hash. The snapshot writer stores this value.
  */
-export function computeInputsHash(inputs: readonly PayrollInputs[]): string {
-  return createHash('sha256').update(serializePayrollInputs(inputs)).digest('hex')
+export type PayrollAllowanceFingerprint = {
+  fingerprint: string
+  rowCount: number
+}
+
+/**
+ * Hash every contract_allowance row whose effective window intersects an exact payroll
+ * input window. Cycle inputs are per calendar-month half, so a free-date cycle's
+ * fingerprint follows the same half windows as its priced slips.
+ */
+export async function readPayrollAllowanceFingerprint(
+  inputs: readonly PayrollInputs[],
+): Promise<PayrollAllowanceFingerprint> {
+  const windows = [...new Map(
+    inputs.map((input) => [
+      `${input.contract.id}:${input.periodStart}:${input.periodEnd}`,
+      {
+        contract_id: input.contract.id,
+        period_start: input.periodStart,
+        period_end: input.periodEnd,
+      },
+    ]),
+  ).values()]
+  const empty = createHash('sha256').update('[]').digest('hex')
+  if (windows.length === 0) return { fingerprint: empty, rowCount: 0 }
+
+  const { rows } = await queryable().query<{
+    id: string
+    legal_entity_id: string
+    employment_contract_id: string
+    allowance_type_id: string
+    scope: string
+    amount: string
+    valid_from: string
+    valid_to: string | null
+    reason_code_id: string | null
+    voided_at: string | null
+    voided_by: string | null
+    void_reason: string | null
+  }>(
+    `WITH input_windows AS (
+       SELECT *
+         FROM jsonb_to_recordset($2::jsonb) AS w(
+           contract_id text,
+           period_start date,
+           period_end date
+         )
+     )
+     SELECT DISTINCT a.id,
+            a.legal_entity_id,
+            a.employment_contract_id,
+            a.allowance_type_id,
+            a.scope,
+            a.amount::text AS amount,
+            to_char(a.valid_from, 'YYYY-MM-DD') AS valid_from,
+            CASE WHEN a.valid_to IS NULL THEN NULL ELSE to_char(a.valid_to, 'YYYY-MM-DD') END AS valid_to,
+            a.reason_code_id,
+            CASE WHEN a.voided_at IS NULL THEN NULL
+                 ELSE to_char(a.voided_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END AS voided_at,
+            a.voided_by,
+            a.void_reason
+       FROM contract_allowance a
+       JOIN input_windows w ON w.contract_id = a.employment_contract_id
+      WHERE a.legal_entity_id = $1
+        AND a.valid_from <= w.period_end
+        AND (a.valid_to IS NULL OR a.valid_to > w.period_start)
+      ORDER BY employment_contract_id, valid_from, id`,
+    [inputs[0]!.legalEntityId, JSON.stringify(windows)],
+  )
+  return {
+    fingerprint: createHash('sha256').update(JSON.stringify(rows)).digest('hex'),
+    rowCount: rows.length,
+  }
+}
+
+export function computeInputsHash(
+  inputs: readonly PayrollInputs[],
+  allowanceFingerprint = '',
+): string {
+  const hash = createHash('sha256').update(serializePayrollInputs(inputs))
+  if (allowanceFingerprint) hash.update(`\u0000allowance_fingerprint:${allowanceFingerprint}`)
+  return hash.digest('hex')
 }
 
 /** The deterministic JSON payload the snapshot writer persists. */

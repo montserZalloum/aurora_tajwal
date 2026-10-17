@@ -79,6 +79,7 @@ function runRow(id: string, versionKind: PayrollRunRow['version_kind'], sequence
     rule_snapshot_id: '01RULESNAPSHOT0000P03VER01',
     rule_set_version: sequence,
     input_snapshot_id: null,
+    allowance_stale_at: null,
     frozen: versionKind === 'payment',
     computed_at: LEDGER,
     computed_by: '01USER000000000000P03USER1',
@@ -170,8 +171,8 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function serveP3() {
-  serve('GET', /^\/api\/payroll\/runs(\?.*)?$/, { body: RUNS })
+function serveP3(runs: PayrollRunsResponse = RUNS) {
+  serve('GET', /^\/api\/payroll\/runs(\?.*)?$/, { body: runs })
   serve('GET', /^\/api\/payroll\/runs\/[^/]+\/diff\/[^/]+$/, { body: DIFF })
 }
 
@@ -218,6 +219,18 @@ async function awaitDiff() {
 }
 
 // ── the pair pickers and the diff read (spec §5 P-3) ────────────────────────
+
+it('labels a selected stale run as historical and links to recompute before relying on current figures', async () => {
+  const runs: PayrollRunsResponse = {
+    ...RUNS,
+    rows: RUNS.rows.map((run) => run.id === RUN_B ? { ...run, allowance_stale_at: LEDGER } : run),
+  }
+  serveP3(runs)
+  mount()
+  const notice = await waitFor(() => screen.getByTestId('p3-allowance-stale'))
+  expect(notice.textContent).toContain('هذه مقارنة تاريخية')
+  expect(notice.querySelector('a')?.getAttribute('href')).toBe('/payroll/run')
+})
 
 describe('P-3 compares two served runs through /diff/{a}/{b}', () => {
   it('fetches the runs and offers two pickers fed by them', async () => {

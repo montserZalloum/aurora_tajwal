@@ -17,6 +17,10 @@ import { appPool } from '../../platform/db/pool.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import type { SettlementService } from './index.js'
 import { assertBookingMonthOpen } from '../payroll/index.js'
+import {
+  assertPayrollRunAllowanceFresh,
+  assertPayrollRunsAllowanceFresh,
+} from '../payroll/run/freshness.js'
 import { createPaymentInstructionService } from './instruction.service.js'
 import {
   ensureActor,
@@ -82,9 +86,17 @@ export function createSettlementService(): SettlementService {
             ? (cycle['work_package_ids'] as string[])
             : []
           legalEntityId = String(cycle['legal_entity_id'])
+          await assertLatestPersonPaymentRunFresh(tx, scope, {
+            payCycleId: input.pay_cycle_id,
+            personId: input.person_id,
+          })
           slips = await cycleSlips(tx, input.pay_cycle_id, input.person_id, scope)
         } else {
           periodRef = input.period as string
+          await assertLatestPersonPaymentRunFresh(tx, scope, {
+            period: periodRef,
+            personId: input.person_id,
+          })
           slips = await periodSlips(tx, input.period as string, input.person_id, scope)
           if (slips[0]) legalEntityId = String(slips[0]['legal_entity_id'])
         }
@@ -172,6 +184,18 @@ export function createSettlementService(): SettlementService {
       return run(async (tx) => {
         const row = await lockSettlement(tx, settlementId, scope)
         const current = mapSettlementRow(row)
+
+        const { rows: sourceRuns } = await tx.query<{ payroll_run_id: string }>(
+          `SELECT DISTINCT p.payroll_run_id
+             FROM payslip p
+            WHERE p.id = ANY($1::text[])
+            ORDER BY p.payroll_run_id`,
+          [current.payslip_ids],
+        )
+        await assertPayrollRunsAllowanceFresh(
+          tx,
+          sourceRuns.map((source) => source.payroll_run_id),
+        )
 
         // Legacy/dev settlements may have been assembled before PD-656 restricted the
         // source. Recheck every referenced slip here, including the idempotent settled path.
@@ -287,6 +311,53 @@ export function createSettlementService(): SettlementService {
       })
     },
   }
+}
+
+/** Refuse the latest stale payment result before the frozen-run selector hides it. */
+async function assertLatestPersonPaymentRunFresh(
+  tx: Tx,
+  scope: ScopeContext,
+  input: { personId: string; period?: string; payCycleId?: string },
+): Promise<void> {
+  const text = input.payCycleId
+    ? `WITH latest AS (
+         SELECT r.id, r.status, r.allowance_stale_at
+           FROM payroll_run r
+          WHERE r.pay_cycle_id = $1
+            AND r.version_kind = 'payment'
+            AND r.status <> 'failed'
+          ORDER BY ${payrollVersionOrder('r')}
+          LIMIT 1
+       )
+       SELECT latest.id
+         FROM latest
+         JOIN payslip p ON p.payroll_run_id = latest.id
+        WHERE p.person_id = $2
+          AND latest.status <> 'frozen'
+          AND latest.allowance_stale_at IS NOT NULL`
+    : `WITH latest AS (
+         SELECT DISTINCT ON (r.accounting_period_id)
+                r.id, r.accounting_period_id, r.status, r.allowance_stale_at
+           FROM payroll_run r
+           JOIN accounting_period ap ON ap.id = r.accounting_period_id
+          WHERE ap.year_month = $1
+            AND r.pay_cycle_id IS NULL
+            AND r.version_kind = 'payment'
+            AND r.status <> 'failed'
+          ORDER BY r.accounting_period_id, ${payrollVersionOrder('r')}
+       )
+       SELECT latest.id
+         FROM latest
+         JOIN payslip p ON p.payroll_run_id = latest.id
+        WHERE p.person_id = $2
+          AND latest.status <> 'frozen'
+          AND latest.allowance_stale_at IS NOT NULL`
+  const values = input.payCycleId
+    ? [input.payCycleId, input.personId]
+    : [input.period, input.personId]
+  const query = scoped({ text, values }, scope, { legal_entity: 'p.legal_entity_id' })
+  const { rows } = await tx.query<{ id: string }>(query.text, query.values)
+  if (rows[0]) await assertPayrollRunAllowanceFresh(tx, rows[0].id)
 }
 
 async function loadCycle(tx: Tx, cycleId: string, scope: ScopeContext): Promise<Record<string, unknown>> {

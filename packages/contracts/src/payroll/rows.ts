@@ -184,6 +184,7 @@ export const payrollRunRowSchema = z.strictObject({
   rule_snapshot_id: id,
   rule_set_version: int,
   input_snapshot_id: id.nullable(),
+  allowance_stale_at: instantString.nullable(),
   frozen: z.boolean(),
   computed_at: instantString.nullable(),
   computed_by: id,
@@ -205,6 +206,7 @@ export const payrollInputSnapshotRowSchema = z.strictObject({
   payroll_run_id: id,
   taken_at: instantString,
   content_hash: z.string().min(1),
+  allowance_fingerprint: z.string().nullable(),
   storage_key: z.string().min(1),
   row_counts: z.record(z.string(), nonNegativeInt),
 })

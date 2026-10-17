@@ -181,6 +181,9 @@ function runVersionsOf(rows: Record<string, unknown>[]): AssembledPayslipVersion
       version_kind: row['version_kind'] as AssembledPayslipVersion['version_kind'],
       sequence: Number(row['run_sequence']),
       run_status: row['run_status'] as AssembledPayslipVersion['run_status'],
+      allowance_stale_at: row['allowance_stale_at'] instanceof Date
+        ? row['allowance_stale_at'].toISOString()
+        : row['allowance_stale_at'] as string | null,
       started_at: startedAt(row),
       net: Money.sum(nets.map((net) => Money.of(net, 4)), 4).toString(),
       halted,
@@ -229,6 +232,7 @@ export function createPayrollSlipReadService() {
           // in memory below.
           text: `SELECT ${PAYSLIP_READ_COLUMNS},
                         r.version_kind, r.sequence AS run_sequence, r.status AS run_status,
+                        r.allowance_stale_at,
                         r.started_at AS run_started_at,
                         r.accounting_period_id AS run_accounting_period_id,
                         r.pay_cycle_id AS run_pay_cycle_id

@@ -1004,9 +1004,22 @@ describe('P-4 lists the month\'s run versions and opens an earlier one read-only
   const CURRENT_RUN = '01M3E2E010CURRENTRUN000000'
   const OLD_RUN = '01M3E2E010OLDHALTEDRUN0000'
   const VERSIONS: NonNullable<AssembledPayslipResponse['versions']> = [
-    { run_id: CURRENT_RUN, version_kind: 'payment', sequence: 2, run_status: 'frozen', started_at: '2026-08-01T05:00:00.000Z', net: '1238.4860', halted: false, is_current: true },
-    { run_id: OLD_RUN, version_kind: 'payment', sequence: 1, run_status: 'halted', started_at: '2026-08-01T02:00:00.000Z', net: '1003.8228', halted: true, is_current: false },
+    { run_id: CURRENT_RUN, version_kind: 'payment', sequence: 2, run_status: 'frozen', allowance_stale_at: null, started_at: '2026-08-01T05:00:00.000Z', net: '1238.4860', halted: false, is_current: true },
+    { run_id: OLD_RUN, version_kind: 'payment', sequence: 1, run_status: 'halted', allowance_stale_at: null, started_at: '2026-08-01T02:00:00.000Z', net: '1003.8228', halted: true, is_current: false },
   ]
+
+  it('labels the selected stale historical slip and links back to P-2', async () => {
+    const staleVersions = VERSIONS.map((version) => version.run_id === CURRENT_RUN
+      ? { ...version, run_status: 'completed' as const, allowance_stale_at: '2026-08-01T07:00:00.000Z' }
+      : version)
+    serveP4({ ...ASSEMBLED, run_id: CURRENT_RUN, versions: staleVersions })
+    mount()
+    await awaitAssembled()
+
+    const notice = await waitFor(() => screen.getByTestId(TESTIDS.p4.allowanceStale))
+    expect(notice.textContent).toContain('هذه القسيمة احتُسبت قبل تغيير البدلات')
+    expect(notice.querySelector('a')?.getAttribute('href')).toBe('/payroll/run')
+  })
 
   it('offers a «الإصدار» picker, reads run_id= for an earlier version, and locks its lines behind a banner', async () => {
     serveP4({ ...ASSEMBLED, run_id: CURRENT_RUN, versions: VERSIONS })

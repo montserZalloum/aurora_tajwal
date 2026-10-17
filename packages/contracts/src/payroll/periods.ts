@@ -222,7 +222,14 @@ export const closeWorkflowReadinessSchema = z.strictObject({
   latest_payment_run_status: payrollRunStatus.nullable(),
   unsettled_slip_count: z.int().nonnegative(),
   unready_instruction_count: z.int().nonnegative(),
-  state: z.enum(['missing_run', 'run_not_frozen', 'settlement_pending', 'disbursement_pending', 'ready']),
+  state: z.enum([
+    'missing_run',
+    'allowance_stale',
+    'run_not_frozen',
+    'settlement_pending',
+    'disbursement_pending',
+    'ready',
+  ]),
   ready: z.boolean(),
 })
 export type CloseWorkflowReadiness = z.infer<typeof closeWorkflowReadinessSchema>

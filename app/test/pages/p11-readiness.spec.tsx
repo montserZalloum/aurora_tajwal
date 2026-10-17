@@ -97,6 +97,7 @@ function serveBase(options: {
   permissions?: string[]
   classificationBlocker?: boolean
   workflowStatus?: PayrollRunRow['status'] | null
+  workflowState?: 'allowance_stale'
 } = {}) {
   serve('GET', /^\/api\/payroll\/periods(\?.*)?$/, {
     body: {
@@ -166,12 +167,12 @@ function serveBase(options: {
         latest_payment_run_status: options.workflowStatus === undefined ? 'frozen' : options.workflowStatus,
         unsettled_slip_count: 0,
         unready_instruction_count: 0,
-        state: options.workflowStatus === null
+        state: options.workflowState ?? (options.workflowStatus === null
           ? 'missing_run'
           : options.workflowStatus === 'frozen'
             ? 'ready'
-            : 'run_not_frozen',
-        ready: options.workflowStatus === 'frozen' || options.workflowStatus === undefined,
+            : 'run_not_frozen'),
+        ready: !options.workflowState && (options.workflowStatus === 'frozen' || options.workflowStatus === undefined),
       },
     },
   })
@@ -562,6 +563,18 @@ describe('P-11 names the halt and the payment-run precondition (E2E-008)', () =>
     expect(gate.textContent).toContain('أكمل P-12')
     expect((screen.getByRole('button', { name: 'اقتراح الإقفال' }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: 'اعتماد الإقفال' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('marks an allowance-stale payment run and keeps close actions disabled with a P-2 recompute link', async () => {
+    serveBase({ coverage: coverage('complete'), workflowStatus: 'completed', workflowState: 'allowance_stale' })
+    servePeriod('completed')
+    mount()
+
+    const gate = await waitFor(() => screen.getByTestId(TESTIDS.p11.allowanceStale))
+    expect(gate.textContent).toContain('أعد احتساب الرواتب')
+    expect(gate.querySelector('a')?.getAttribute('href')).toBe('/payroll/run')
+    expect((screen.getByTestId(TESTIDS.p11.propose) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByTestId(TESTIDS.p11.approve) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('keeps the checklist red after every blocker is overridden while the payment run is halted', async () => {

@@ -128,6 +128,7 @@ function runRow(status: PayrollRunRow['status'], done: number): PayrollRunRow {
     rule_snapshot_id: '01RULESNAPSHOT0000P02VER01',
     rule_set_version: 7,
     input_snapshot_id: null,
+    allowance_stale_at: null,
     frozen: false,
     computed_at: status === 'completed' ? LEDGER : null,
     computed_by: '01USER000000000000P02USER1',
@@ -210,6 +211,7 @@ let routes: Route[] = []
 let calls: Array<{ method: string; url: string; init: RequestInit }> = []
 let runPolls = 0
 let paymentRunFrozen = false
+let paymentRunAllowanceStale = false
 
 function serve(method: string, path: RegExp, reply: Route['reply']) {
   routes.unshift({ method, path, reply })
@@ -222,6 +224,7 @@ beforeEach(() => {
   calls = []
   runPolls = 0
   paymentRunFrozen = false
+  paymentRunAllowanceStale = false
   fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
     const url = String(input)
     const method = (init.method ?? 'GET').toUpperCase()
@@ -304,6 +307,7 @@ function serveP2PaymentFreeze() {
     version_kind: 'payment',
     status: paymentRunFrozen ? 'frozen' : 'completed',
     frozen: paymentRunFrozen,
+    allowance_stale_at: paymentRunAllowanceStale ? LEDGER : null,
     year_month: '2026-05',
   })
   const paymentResponse = (): PayrollRunResponse => {
@@ -489,6 +493,25 @@ describe('P-2 freezes the final payment run with a reason', () => {
     const body = JSON.parse(String(callsTo('POST', new RegExp(`/api/payroll/runs/${RUN_ID}/freeze$`))[0]?.init.body ?? '{}')) as Record<string, unknown>
     expect(body).toEqual({ reason: 'اعتماد النسخة النهائية قبل التسوية' })
     await waitFor(() => expect(screen.getByTestId(TESTIDS.p2.freezeStatus).textContent).toContain('نسخة الدفع مجمّدة'))
+  })
+})
+
+describe('P-2 blocks stale allowance results and starts a fresh sequence', () => {
+  it('shows the stale badge, hides freeze, and offers recompute for the selected period and kind', async () => {
+    paymentRunAllowanceStale = true
+    serveP2PaymentFreeze()
+    mount()
+    await startRun('payment')
+
+    const stale = await screen.findByTestId(TESTIDS.p2.allowanceStale, {}, { timeout: 5000 })
+    expect(stale.textContent).toContain('أعد احتساب الرواتب')
+    expect(screen.getByTestId(TESTIDS.p2.allowanceStaleRow).textContent).toContain('تغيّرت البدلات')
+    expect(screen.queryByTestId(TESTIDS.p2.freeze)).toBeNull()
+
+    fireEvent.click(screen.getByTestId(TESTIDS.p2.recomputeAllowance))
+    await waitFor(() => expect(callsTo('POST', /^\/api\/payroll\/runs$/)).toHaveLength(2))
+    const recompute = callsTo('POST', /^\/api\/payroll\/runs$/)[1]
+    expect(JSON.parse(String(recompute?.init.body ?? '{}'))).toEqual({ accounting_period_id: PERIOD_ID, version_kind: 'payment' })
   })
 })
 

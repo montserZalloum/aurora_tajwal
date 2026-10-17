@@ -222,6 +222,7 @@ function paymentRun(
     rule_snapshot_id: '01RULESNAPSHOT000000P12',
     rule_set_version: 1,
     input_snapshot_id: null,
+    allowance_stale_at: null,
     frozen: status === 'frozen',
     computed_at: '2026-08-01T06:00:00Z',
     computed_by: '01USER000000000000000P12',
@@ -233,7 +234,7 @@ function paymentRun(
   }
 }
 
-function serveBase(options: { paymentRunStatus?: PayrollRunRow['status'] } = {}) {
+function serveBase(options: { paymentRunStatus?: PayrollRunRow['status']; staleAllowanceRunId?: string } = {}) {
   serve('GET', /^\/api\/persons\/[^/]+\/payslip(\?.*)?$/, { body: ASSEMBLED_PAYSLIP })
   serve('GET', /^\/api\/persons(\?.*)?$/, {
     body: {
@@ -245,7 +246,7 @@ function serveBase(options: { paymentRunStatus?: PayrollRunRow['status'] } = {})
   serve('GET', /^\/api\/payroll\/runs(\?.*)?$/, {
     body: {
       rows: [
-        paymentRun(APR_RUN_ID, options.paymentRunStatus ?? 'frozen', { periodId: CYCLE_HALVES[0]!.accounting_period_id ?? undefined, yearMonth: '2026-04' }),
+        { ...paymentRun(APR_RUN_ID, options.paymentRunStatus ?? 'frozen', { periodId: CYCLE_HALVES[0]!.accounting_period_id ?? undefined, yearMonth: '2026-04' }), allowance_stale_at: options.staleAllowanceRunId === APR_RUN_ID ? '2026-08-01T06:00:00Z' : null },
         paymentRun(MAY_RUN_ID, options.paymentRunStatus ?? 'frozen', { periodId: CYCLE_HALVES[1]!.accounting_period_id ?? undefined, yearMonth: '2026-05' }),
         paymentRun(CYCLE_RUN_ID, options.paymentRunStatus ?? 'frozen', { cycleId: CYCLE_ID }),
       ],
@@ -283,6 +284,17 @@ function clickIf(regex: RegExp, root: ParentNode = document): boolean {
 }
 
 describe('P-12 assembles the person\'s slips, then settles once (spec §6.5 P-12; PD-398)', () => {
+  it('refuses a stale latest allowance result and links to recompute in P-2', async () => {
+    serveBase({ paymentRunStatus: 'completed', staleAllowanceRunId: APR_RUN_ID })
+    mount()
+    await settle()
+
+    const notice = await waitFor(() => screen.getByTestId(TESTIDS.p12.allowanceStale))
+    expect(notice.textContent).toContain('أعد احتساب الرواتب')
+    expect(notice.querySelector('a')?.getAttribute('href')).toBe('/payroll/run')
+    expect((screen.getByTestId(TESTIDS.p12.assemble) as HTMLButtonElement).disabled).toBe(true)
+  })
+
   it('keeps assemble and settle gated until the latest payment version is frozen', async () => {
     serveBase({ paymentRunStatus: 'completed' })
     mount()

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { TESTIDS } from '../../testids'
 import { GitCompare, TrendingUp, TrendingDown, Wallet, Filter } from 'lucide-react'
 import { Page, Control, ControlSelect } from '../../ui/Page'
@@ -48,7 +49,7 @@ const DIFF_REASON_TONE: Record<DiffReason, Tone> = {
 }
 
 function runLabel(run: PayrollRunRow): string {
-  return `${PAYROLL_VERSION_KIND_AR[run.version_kind]} · #${run.sequence}`
+  return `${PAYROLL_VERSION_KIND_AR[run.version_kind]} · #${run.sequence}${run.allowance_stale_at !== null && run.status !== 'frozen' ? ' · تغيّرت البدلات' : ''}`
 }
 
 /** The envelope's row count, declared the way the table footer does (INV-9). */
@@ -82,6 +83,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // run twice (the diff read is disabled while a === b).
   const fromId = fromSel || runs[0]?.id || ''
   const toId = toSel || runs[1]?.id || runs[0]?.id || ''
+  const staleSelectedRun = [fromId, toId]
+    .map((id) => runs.find((run) => run.id === id))
+    .find((run) => !!run && run.allowance_stale_at !== null && run.status !== 'frozen')
 
   const diffQuery = usePayrollRunDiff(fromId, toId)
   const diff = diffQuery.data
@@ -196,6 +200,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {diffQuery.isError && (
         <Callout tone="red" title="تعذّرت المقارنة">
           {diffQuery.error.messageAr || diffQuery.error.messageEn}
+        </Callout>
+      )}
+      {staleSelectedRun && (
+        <Callout data-testid={TESTIDS.p3.allowanceStale} tone="red" title="المقارنة تتضمن نسخة احتُسبت قبل تغيير البدلات">
+          هذه مقارنة تاريخية ولا تمثل الرواتب الحالية. أعد احتساب الرواتب في <Link className="font-semibold underline" to="/payroll/run">P-2</Link> قبل الاعتماد على النتائج الحالية.
         </Callout>
       )}
 

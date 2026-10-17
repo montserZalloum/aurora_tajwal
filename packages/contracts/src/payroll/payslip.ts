@@ -107,6 +107,7 @@ export const assembledPayslipVersionSchema = z.strictObject({
   version_kind: payrollVersionKind,
   sequence: z.int().min(1),
   run_status: payrollRunStatus,
+  allowance_stale_at: instantString.nullable(),
   started_at: instantString,
   net: moneyString,
   halted: z.boolean(),

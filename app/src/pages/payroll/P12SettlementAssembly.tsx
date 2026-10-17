@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { TESTIDS } from '../../testids'
 import { PersonPicker, type PersonRef } from '../../ui/PersonPicker'
 import {
@@ -166,9 +167,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const relevantLatestPaymentRuns = cycleId
     ? latestPaymentRuns.filter((run) => run.pay_cycle_id === cycleId)
     : latestPaymentRuns.filter((run) => !!run.accounting_period_id && personPeriodIds.has(run.accounting_period_id))
+  const allowanceStaleRun = relevantLatestPaymentRuns.find(
+    (run) => run.allowance_stale_at !== null && run.status !== 'frozen',
+  )
   const runReadinessReady = runReadinessQuery.isSuccess
     && !runReadinessQuery.truncated
     && relevantLatestPaymentRuns.length > 0
+    && !allowanceStaleRun
     && relevantLatestPaymentRuns.every((run) => run.status === 'frozen')
   const runReadinessMessage = runReadinessQuery.isPending
     ? 'جارٍ التحقق من نسخة الدفع للفترة.'
@@ -176,6 +181,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       ? 'تعذّر التحقق من حالة نسخة الدفع. أعد تحميل الصفحة قبل التسوية.'
       : runReadinessQuery.truncated
         ? 'تعذّر التحقق من جميع نسخ الدفع. راجع تشغيل الرواتب في P-2 قبل التسوية.'
+      : allowanceStaleRun
+        ? 'تغيّرت بيانات البدلات بعد آخر احتساب. أعد احتساب الرواتب قبل متابعة التسوية.'
       : (assembled?.slips.length ?? 0) === 0
           ? 'لا توجد قسائم للشخص المختار في هذه الفترة.'
           : relevantLatestPaymentRuns.length === 0
@@ -283,11 +290,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Callout
         data-testid={TESTIDS.p12.runReadiness}
         className="shrink-0"
-        tone={runReadinessReady ? 'emerald' : 'amber'}
+        tone={allowanceStaleRun ? 'red' : runReadinessReady ? 'emerald' : 'amber'}
         icon={runReadinessReady ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}
-        title={runReadinessReady ? 'جاهز للتسوية' : 'التسوية بانتظار تجميد نسخة الدفع'}
+        title={allowanceStaleRun ? 'إعادة احتساب الرواتب مطلوبة' : runReadinessReady ? 'جاهز للتسوية' : 'التسوية بانتظار تجميد نسخة الدفع'}
       >
-        {runReadinessMessage}
+        {allowanceStaleRun ? (
+          <div data-testid={TESTIDS.p12.allowanceStale} className="flex items-center gap-1.5 flex-wrap">
+            {runReadinessMessage} <Link className="font-semibold underline" to="/payroll/run">أعد احتساب الرواتب</Link>
+          </div>
+        ) : runReadinessMessage}
       </Callout>
 
       {error && (
