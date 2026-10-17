@@ -305,28 +305,27 @@ export function createLeavePayCalculator(): LeavePayCalculator {
       const exact = hourlyDenominator.isZero()
         ? new Dec(0)
         : weightedSeconds.mul(numerator).div(hourlyDenominator.mul(100).mul(3600))
+      input.pass?.onMonthlyWeightedSeconds?.(request.id, weightedSeconds.toString())
       const unpaidDaysText = unpaidDays > 0
         ? `${unpaidDays}.00`
         : request.unpaid_days !== '0.00' && request.from_date >= windowStart && request.to_date <= windowEnd
           ? request.unpaid_days
           : '0.00'
 
-      return [
-        line({
-          lineType: 'leave_pay',
-          hourClass: 'leave',
-          quantitySeconds: paidSeconds,
-          unitRate: scale20(hourly),
-          exactAmount: exact.toString(),
-          ruleId: policy.ruleId,
-          leaveTypeId: request.leave_type_id,
-          unpaidDays: unpaidDaysText,
-          descriptionAr: new Dec(unpaidDaysText).isZero()
-            ? 'أجر إجازة حسب الشرائح المعتمدة'
-            : `أجر إجازة؛ ${unpaidDaysText} يوم مرضي غير مدفوع بسبب تجاوز الاستحقاق بنسبة 0٪`,
-          leaveRequestId: request.id,
-        }),
-      ]
+      return [line({
+        lineType: 'leave_pay',
+        hourClass: 'leave',
+        quantitySeconds: paidSeconds,
+        unitRate: scale20(hourly),
+        exactAmount: exact.toString(),
+        ruleId: policy.ruleId,
+        leaveTypeId: request.leave_type_id,
+        unpaidDays: unpaidDaysText,
+        descriptionAr: new Dec(unpaidDaysText).isZero()
+          ? 'أجر إجازة حسب الشرائح المعتمدة'
+          : `أجر إجازة؛ ${unpaidDaysText} يوم مرضي غير مدفوع بسبب تجاوز الاستحقاق بنسبة 0٪`,
+        leaveRequestId: request.id,
+      })]
     },
   }
 }

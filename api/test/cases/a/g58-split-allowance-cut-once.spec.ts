@@ -342,7 +342,7 @@ describe('G-58 · a split allowance is cut to 4 dp once, not once per contract v
     expect(sum(parts)).toBe('500.0000')
   }, 120_000)
 
-  it('a mid-month rate change starts a new carry group; each segment keeps its own rate (500 → 600)', async () => {
+  it('a mid-month rate change keeps each segment rate and cuts the month total once (500 → 600)', async () => {
     await seedPayrollRuleLayer()
     const month = await seedPayrollMonthFixture({
       period: PERIOD,
@@ -366,11 +366,11 @@ describe('G-58 · a split allowance is cut to 4 dp once, not once per contract v
 
     const parts = await storedLines(started.run_id, [month.contract.id, successorId], 'basic')
     expect(parts.map((part) => [part.employment_contract_id, part.amount]).sort()).toEqual(
-      [[month.contract.id, '241.9354'], [successorId, '309.6774']].sort(),
+      [[month.contract.id, '241.9354'], [successorId, '309.6775']].sort(),
     )
-    // Carry groups are keyed by the contract chain's uninterrupted pay rate: the 500 and 600
-    // segments are each cut at their own stored 4-dp line, with no remainder crossing the change.
-    expect(sum(parts.map((part) => part.amount))).toBe('551.6128')
+    // Full-month attendance: 500 × 15/31 + 600 × 16/31 = 551.612903… → 551.6129 once;
+    // the final existing segment line receives the 0.0001 stored remainder.
+    expect(sum(parts.map((part) => part.amount))).toBe('551.6129')
   }, 120_000)
 
   it('same-rate hourly OT and rest premiums carry the final 4-dp remainder across versions', async () => {

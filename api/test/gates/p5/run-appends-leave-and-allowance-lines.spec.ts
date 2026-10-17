@@ -263,7 +263,7 @@ describe('p5 gate · the run carries the leave-pay and allowance lines (PD-363)'
     const lines = await payslipLines(slip.id)
     const leave = lines.find((line) => line.line_type === 'leave_pay')
     const allowance = lines.find((line) => line.line_type === 'allowance_personal')
-    expect(leave?.amount, 'PRD §5.5.4: 8 × 600/248 = 19.3548 (PD-393)').toBe('19.3548')
+    expect(leave?.amount, 'the 8 h leave line receives the remainder after the basic line so 580.6451 + 19.3549 = 600.0000').toBe('19.3549')
     expect(leave?.quantity_seconds, 'one leave day = the day’s roster hours').toBe(8 * 3600)
     expect(allowance?.amount, 'spec §2.8: personal is never prorated').toBe('150.0000')
 
