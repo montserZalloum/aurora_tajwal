@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ADVANCE_RECOVERY_STAGES,
   type AdvanceInstallmentRow,
+  type AdvanceListRow,
   type AdvanceRecoveryRow,
   type AdvanceRow,
 } from '@tajwal/contracts'
@@ -223,7 +224,11 @@ function bodyOf(call: { init: RequestInit } | undefined): Record<string, unknown
 /** The row list read the screen needs but spec §4 does not name (PIN-NEEDED, header). */
 function serveList(rows: AdvanceRow[] = [advance()]) {
   serve('GET', /^\/api\/advances(\?.*)?$/, {
-    body: { rows, total_row_count: rows.length, totals: {} },
+    body: {
+      rows: rows.map((row) => ({ recovered_amount: '0.0000', outstanding_amount: '0.0000', ...row })),
+      total_row_count: rows.length,
+      totals: {},
+    },
   })
   serve('GET', /^\/api\/persons(\?.*)?$/, {
     body: {
@@ -504,6 +509,36 @@ describe('the advance lifecycle is five POSTs with the contract bodies (spec §6
 // ── the two reads ───────────────────────────────────────────────────────────
 
 describe('the instalments and the reconciliation come from the served payloads (spec §6.5 P-6)', () => {
+  it('shows each advance’s recovered and outstanding amounts from the list read model', async () => {
+    const row = { ...advance({ status: 'disbursed', approved_amount: '100.0000' }), recovered_amount: '31.0000', outstanding_amount: '69.0000' }
+    serveList([row as AdvanceListRow])
+    serve('GET', /^\/api\/advances\/reconciliation(\?.*)?$/, { body: RECONCILIATION })
+    mount()
+    await settle()
+
+    expect(screen.getByText('المسترد')).toBeTruthy()
+    expect(screen.getByText('المتبقي')).toBeTruthy()
+    expect(screen.getAllByText('31.0000').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('69.0000').length).toBeGreaterThan(0)
+  })
+
+  it('keeps reconciliation read-only on load and raises only after the authorized explicit action', async () => {
+    serveList()
+    serveMe(['payroll.advance.read', 'payroll.advance.recovery'])
+    serve('GET', /^\/api\/advances\/reconciliation(\?.*)?$/, { body: RECONCILIATION })
+    serve('POST', /^\/api\/advances\/reconciliation(\?.*)?$/, { body: RECONCILIATION })
+    mount()
+    await settle()
+
+    expect(callsTo('POST', /^\/api\/advances\/reconciliation(\?.*)?$/)).toHaveLength(0)
+    const reconcileButton = screen.getByRole('button', { name: /مطابقة الآن/ })
+    fireEvent.click(reconcileButton)
+    await waitFor(() => {
+      expect(callsTo('POST', /^\/api\/advances\/reconciliation(\?.*)?$/).length).toBe(1)
+    })
+    expect(JSON.parse(String(callsTo('POST', /^\/api\/advances\/reconciliation(\?.*)?$/)[0]?.init.body ?? '{}'))).toEqual({})
+  })
+
   it('opens the instalments table from GET /advances/{id}/installments', async () => {
     serveList([advance({ status: 'disbursed', approved_amount: APPROVED_AMOUNT, voucher_no: VOUCHER_NO })])
     serve('GET', /^\/api\/advances\/[^/]+\/installments(?:\?.*)?$/, {
@@ -528,7 +563,9 @@ describe('the instalments and the reconciliation come from the served payloads (
     }
     expect(screen.getByText('استرداد')).toBeTruthy()
     expect(screen.getByText(/نصف الدورة 2026-09/)).toBeTruthy()
+    expect(screen.getByText(CYCLE_ID)).toBeTruthy()
     expect(screen.getByText(/الإصدار 2/)).toBeTruthy()
+    expect(screen.getByText('01LINE000000000000000001')).toBeTruthy()
   })
 
   it('draws the reconciliation card with H3\'s rows and the served 6,470 gap (never a local constant)', async () => {

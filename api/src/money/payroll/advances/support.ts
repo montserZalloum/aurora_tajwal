@@ -77,6 +77,26 @@ export const ADVANCE_READ_COLUMNS = `
   reviewed.display_name AS reviewed_by_display_name,
   approved.display_name AS approved_by_display_name`
 
+/** P-6 list-only balance projection; mutation responses keep the advance row schema unchanged. */
+export const ADVANCE_LIST_READ_COLUMNS = `
+  ${ADVANCE_READ_COLUMNS},
+  to_char(COALESCE((
+    SELECT sum(ai.amount)
+      FROM advance_installment ai
+     WHERE ai.advance_id = a.id AND ai.legal_entity_id = a.legal_entity_id
+       AND (ai.posted_payslip_line_id IS NOT NULL OR ai.migration_posted)
+  ), 0)::numeric(18,4), 'FM99999999999990.0000') AS recovered_amount,
+  to_char(CASE
+    WHEN a.status = 'disbursed' AND a.recovery_status NOT IN ('written_off', 'recovered')
+      THEN GREATEST(COALESCE(a.approved_amount, a.requested_amount) - COALESCE((
+        SELECT sum(ai.amount)
+          FROM advance_installment ai
+         WHERE ai.advance_id = a.id AND ai.legal_entity_id = a.legal_entity_id
+           AND (ai.posted_payslip_line_id IS NOT NULL OR ai.migration_posted)
+      ), 0), 0)::numeric(18,4)
+    ELSE 0::numeric(18,4)
+  END, 'FM99999999999990.0000') AS outstanding_amount`
+
 export type AdvanceDbRow = {
   id: string
   legal_entity_id: string

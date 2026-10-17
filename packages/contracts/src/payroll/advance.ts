@@ -144,11 +144,17 @@ export const advanceListQuerySchema = z.strictObject({
 export type AdvanceListQuery = z.infer<typeof advanceListQuerySchema>
 
 export const advanceListResponseSchema = z.strictObject({
-  rows: z.array(advanceRowSchema),
+  rows: z.array(advanceRowSchema.extend({
+    /** Total amount already recovered through posted payslip lines or opening-balance posting. */
+    recovered_amount: moneyString,
+    /** Remaining balance under the existing recovery status rules. */
+    outstanding_amount: moneyString,
+  })),
   total_row_count: z.int().nonnegative(),
   totals: advanceListTotalsSchema,
 })
 export type AdvanceListResponse = z.infer<typeof advanceListResponseSchema>
+export type AdvanceListRow = AdvanceListResponse['rows'][number]
 
 export const advanceInstallmentsResponseSchema = z.strictObject({
   advance_id: id,

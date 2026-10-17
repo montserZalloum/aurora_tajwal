@@ -595,6 +595,21 @@ describe('P-4 takes the held/negative state from the served slip status', () => 
 // ── the override entry point: the money effect BEFORE approval (spec §5 P-4) ─
 
 describe('P-4 previews an override\'s money effect before approval', () => {
+  it('keeps advance repayments whole by disabling the generic partial override action', async () => {
+    serveP4()
+    mount()
+    await awaitAssembled()
+
+    const advanceRow = await waitFor(() => {
+      const found = document.querySelector(`[data-testid="${TESTIDS.p4.row}"][data-row-key="${ADVANCE.id}"]`)
+      if (!found) throw new Error('the advance repayment line has not rendered')
+      return found
+    })
+    const overrideButton = advanceRow.querySelector<HTMLButtonElement>(`[data-testid="${TESTIDS.p4.override}"]`)
+    expect(overrideButton?.disabled, 'a manual partial edit would make a posted full instalment look recovered').toBe(true)
+    expect(overrideButton?.title).toContain('قسط السلفة يُسترد كاملاً')
+  })
+
   it('proposes on a line and calls /overrides/preview?subject=&applied_value=', async () => {
     serveP4()
     mount()

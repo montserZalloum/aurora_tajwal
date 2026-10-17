@@ -111,6 +111,12 @@ if (only === 'p6-recovery-history') {
   process.exit(0)
 }
 
+if (only === 'p6-reconciliation') {
+  const { runP6ReconciliationSmoke } = await import('./smoke-p6-reconciliation.js')
+  await runP6ReconciliationSmoke()
+  process.exit(0)
+}
+
 if (only === 'shut0405-world-entry') {
   const { runShut0405WorldEntrySmoke } = await import('./smoke-shut0405-world-entry.js')
   await runShut0405WorldEntrySmoke()

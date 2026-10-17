@@ -586,9 +586,18 @@ const PREMIUM_LINE_TYPES: ReadonlySet<string> = new Set(['overtime', 'rest_day_w
  * unit witness only.
  */
 export function reprice(
-  line: Pick<LineRow, 'line_type' | 'hour_class' | 'quantity_seconds' | 'quantity' | 'unit_rate' | 'exact_amount'>,
+  line: Pick<LineRow, 'line_type' | 'hour_class' | 'quantity_seconds' | 'quantity' | 'unit_rate' | 'exact_amount' | 'amount'>,
   appliedValue: string,
 ): { exact: string; quantitySeconds: number | null; quantity: string | null } {
+  if (line.line_type === 'advance_repayment' && Money.of(appliedValue, 4).cmp(Money.of(line.amount, 4)) !== 0) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 422,
+      messageAr: 'قسط السلفة يُسترد كاملاً أو يُرحّل؛ لا يمكن تعديل اقتطاعه جزئياً',
+      messageEn: 'advance instalments must be recovered in full or carried forward; partial deductions are not allowed',
+      details: { installment_amount: line.amount, applied_value: Money.of(appliedValue, 4).toString() },
+    })
+  }
   if (line.hour_class !== null && line.quantity_seconds !== null) {
     const newSeconds = Hours.fromDecimalHours(appliedValue).seconds
     const oldExact = new Dec(line.exact_amount)

@@ -1,6 +1,7 @@
+import type { AdvanceReconciliationResponse } from '@tajwal/contracts'
 import { clickAndWaitForApi } from '../act.js'
 import { HarnessError } from '../errors.js'
-import { choosePerson, onScreen } from './_ui.js'
+import { byTestIdOrText, choosePerson, onScreen } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
 
 type P6RowInput = { id: string }
@@ -106,6 +107,14 @@ export async function disburseAdvance(page: ActionPage, input: P6RowInput, opts:
       page, method: 'POST', urlPattern: `/api/advances/${input.id}/disburse`,
     })
   })
+}
+
+/** Explicitly reconcile advance rows and let the server raise any matching review item. */
+export async function raiseReconciliation(page: ActionPage, _input: Record<never, never> = {}, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-6', 'raiseReconciliation', opts, async () => clickAndWaitForApi<AdvanceReconciliationResponse>(
+    byTestIdOrText(page, 'p6-reconcile-now', 'button', 'مطابقة الآن'),
+    { page, method: 'POST', urlPattern: /\/api\/advances\/reconciliation(?:\?.*)?$/ },
+  ))
 }
 
 /** Read the chosen advance's rendered instalment rows from P-6. Keep the details dialog open when the caller needs visible evidence. */

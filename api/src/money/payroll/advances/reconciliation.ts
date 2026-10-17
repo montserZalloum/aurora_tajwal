@@ -18,9 +18,9 @@ import { traceMoney } from './support.js'
  * both amounts and the gap. H3's 25,750 withheld vs 19,280 vouchered ⇒ 6,470 is the
  * FIXTURE's arithmetic, never a constant: the service sums what the rows carry.
  *
- * INV-9: the response states `total_row_count` and the gap over the whole set, and when
- * the gap is non-zero it raises ONE `advance_reconciliation_gap` queue item per cycle
- * whose evidence carries both totals and the row count.
+ * INV-9: the response states `total_row_count` and the gap over the whole set. Queue
+ * creation is opt-in (`raiseQueueItems: true`) for an explicit reconciliation operation;
+ * reads and scheduled rechecks never create review items.
  *
  * FILTERING. A `cycle` that names a real `pay_cycle` in scope filters both sides by it
  * (the advance's `pay_cycle_id`; the withholding slip's run's `pay_cycle_id`). A
@@ -166,7 +166,7 @@ export function createAdvanceReconciliationService(): AdvanceReconciliationServi
           })
         }
 
-        if (!gap.isZero() && options.raiseQueueItems !== false) {
+        if (!gap.isZero() && options.raiseQueueItems === true) {
           await raiseQueueItems(
             tx,
             [

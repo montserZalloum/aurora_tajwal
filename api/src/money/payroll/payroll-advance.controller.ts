@@ -160,7 +160,16 @@ export class PayrollAdvanceController {
     @Query('cycle') cycle: string,
     @Req() request: HttpRequest,
   ): Promise<AdvanceReconciliationResponse> {
-    return createAdvanceReconciliationService().reconcile(requestScope(request), cycle)
+    return createAdvanceReconciliationService().reconcile(requestScope(request), cycle, { raiseQueueItems: false })
+  }
+
+  @RequirePermission('payroll.advance.recovery')
+  @Post('advances/reconciliation')
+  async reconcileNow(
+    @Query('cycle') cycle: string,
+    @Req() request: HttpRequest,
+  ): Promise<AdvanceReconciliationResponse> {
+    return createAdvanceReconciliationService().reconcile(requestScope(request), cycle, { raiseQueueItems: true })
   }
 
   @RequirePermission('payroll.advance.read')

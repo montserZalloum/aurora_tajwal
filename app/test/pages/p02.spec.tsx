@@ -418,6 +418,22 @@ async function startCycleRun() {
 // ── starting the run (spec §5 P-2) ──────────────────────────────────────────
 
 describe('P-2 starts a run and polls its progress', () => {
+  it('renders payroll period options without nested span elements', async () => {
+    serveP2()
+    mount()
+    const periodSelect = await screen.findByTestId(TESTIDS.p2.period)
+    await waitFor(() => {
+      expect(
+        Array.from(periodSelect.querySelectorAll('option')).some((option) => option.value.startsWith('01DEPT0000000000000P02001|')),
+        'the served department × month option is present',
+      ).toBe(true)
+    })
+    const periodOption = Array.from(periodSelect.querySelectorAll('option')).find((option) =>
+      option.value.startsWith('01DEPT0000000000000P02001|'),
+    )
+    expect(periodOption?.querySelector('span'), 'HTML options must contain text, not the Name component span').toBeNull()
+  })
+
   it('POSTs {accounting_period_id, version_kind} and gets {run_id, job_id}', async () => {
     serveP2()
     mount()
