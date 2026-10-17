@@ -1129,7 +1129,7 @@ export function createPayrollRunService() {
             code: DOMAIN_ERROR_CODES.SickLeaveAttendanceConflict,
             status: 409,
             messageAr:
-              'لا يمكن تجميد نسخة ما زالت تتضمن تعارضاً بين الإجازة المرضية والحضور. صحّح الحضور المسجّل من شاشة تصحيح الدوام ثم أعد تشغيل الرواتب. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.',
+              'لا يمكن تجميد نسخة ما زالت تتضمن تعارضاً بين الإجازة المرضية والحضور. صحّح الحضور من شبكة الدوام الشهرية ثم أعد تشغيل الرواتب. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.',
             messageEn:
               'this run still contains a sick-leave/attendance conflict halt; correct attendance and start a fresh run before freezing',
             details: {
@@ -1151,9 +1151,28 @@ export function createPayrollRunService() {
                ON p.payroll_run_id = $1
               AND p.person_id = q.person_id
               AND trim(p.period_ref) = q.period
+              AND q.subject_ref->>'entry_date' = to_char((q.subject_ref->>'entry_date')::date, 'YYYY-MM-DD')
+             JOIN payroll_run matched_run ON matched_run.id = p.payroll_run_id
+             LEFT JOIN accounting_period accounting_period
+               ON accounting_period.id = matched_run.accounting_period_id
+             LEFT JOIN pay_cycle cycle
+               ON cycle.id = matched_run.pay_cycle_id
             WHERE q.legal_entity_id = $2
               AND q.kind = 'sick_leave_attendance_conflict'
               AND q.status <> 'resolved'
+              AND (
+                (accounting_period.id IS NOT NULL
+                  AND (q.subject_ref->>'entry_date')::date >= to_date(trim(accounting_period.year_month::text) || '-01', 'YYYY-MM-DD')
+                  AND (q.subject_ref->>'entry_date')::date < to_date(trim(accounting_period.year_month::text) || '-01', 'YYYY-MM-DD') + interval '1 month')
+                OR
+                (cycle.id IS NOT NULL
+                  AND (q.subject_ref->>'entry_date')::date >= GREATEST(
+                    cycle.period_start,
+                    to_date(trim(p.period_ref) || '-01', 'YYYY-MM-DD'))
+                  AND (q.subject_ref->>'entry_date')::date <= LEAST(
+                    COALESCE(cycle.period_end, date_trunc('month', cycle.period_start)::date + interval '1 month' - interval '1 day'),
+                    to_date(trim(p.period_ref) || '-01', 'YYYY-MM-DD') + interval '1 month' - interval '1 day'))
+              )
             ORDER BY q.person_id, q.subject_ref->>'entry_date', q.id
             LIMIT 1`,
           [run.id, run.legal_entity_id],
@@ -1164,7 +1183,7 @@ export function createPayrollRunService() {
             status: 409,
             messageAr:
               `لا يمكن تجميد النسخة بسبب تعارض الحضور مع الإجازة المرضية في ${unresolvedSickConflicts[0].entry_date}. ` +
-              'صحّح الحضور المسجّل من شاشة تصحيح الدوام ثم أعد تشغيل الرواتب. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.',
+              'صحّح الحضور من شبكة الدوام الشهرية ثم أعد تشغيل الرواتب. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.',
             messageEn:
               `the payroll run has an unresolved sick-leave/attendance conflict on ${unresolvedSickConflicts[0].entry_date}; correct attendance and rerun before freezing`,
             details: {
@@ -1317,6 +1336,7 @@ function parseHalts(haltReasons: unknown): Array<{
   queue_item_id: string | null
   conflict_item_ids?: string[]
   conflict_dates?: string[]
+  rule_ids?: string[]
 }> {
   const valid = new Set([
     'negative_net',
@@ -1343,6 +1363,7 @@ function parseHalts(haltReasons: unknown): Array<{
     queue_item_id: string | null
     conflict_item_ids?: string[]
     conflict_dates?: string[]
+    rule_ids?: string[]
     summed_net?: string
     payslip_id?: string
   }> = []
@@ -1368,6 +1389,9 @@ function parseHalts(haltReasons: unknown): Array<{
               .filter((date): date is string => typeof date === 'string' && dateString.safeParse(date).success)
               .sort(),
           }
+        : {}),
+      ...((entry as { rule_ids?: unknown }).rule_ids instanceof Array
+        ? { rule_ids: ((entry as { rule_ids: unknown[] }).rule_ids).filter((id): id is string => typeof id === 'string') }
         : {}),
       ...(typeof (entry as { summed_net?: unknown }).summed_net === 'string'
         ? { summed_net: String((entry as { summed_net: string }).summed_net) }

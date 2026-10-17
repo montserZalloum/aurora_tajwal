@@ -289,6 +289,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const meQuery = useMe()
   const reasonCodesQuery = useReasonCodes('payroll')
   const reasonCodes = reasonCodesQuery.data?.rows ?? []
+  const canOpenAttendanceGrid = (meQuery.data?.permissions ?? []).includes('attendance.attendance_record.manage')
   const canOverrideClassification = (meQuery.data?.permissions ?? []).includes('payroll.run.override_classification')
   const selectedOverrideReason = reasonCodes.find((reason) => reason.id === classificationOverrideReasonCode)
   const classificationOverrideNoteTrimmed = classificationOverrideNote.trim()
@@ -521,10 +522,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               سجّل القرار
             </Button>
           )}
-          {h.reason === 'sick_leave_attendance_conflict' && (
+          {(h.reason === 'sick_leave_attendance_conflict'
+            || Boolean(h.conflict_dates?.length)
+            || Boolean(h.conflict_item_ids?.length)) && (
             <div className="mt-1 max-w-[34rem] text-[10px] leading-relaxed text-red-700">
               <p data-testid={TESTIDS.p2.sickLeaveAttendanceConflict}>
-                صحّح الحضور المسجّل من شاشة تصحيح الدوام ثم أعد تشغيل الرواتب. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.
+                صحّح الحضور من{' '}{canOpenAttendanceGrid
+                  ? <Link data-testid={TESTIDS.p2.sickLeaveAttendanceConflictT1} className="font-bold underline" to="/attendance/monthly-grid">شبكة الدوام الشهرية</Link>
+                  : <span className="font-bold">شبكة الدوام الشهرية</span>}{' '}ثم أعد تشغيل الرواتب. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.
               </p>
               <p data-testid={TESTIDS.p2.sickLeaveAttendanceConflictDetails} className="mt-1 font-semibold">
                 {h.conflict_dates?.length

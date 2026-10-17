@@ -323,7 +323,7 @@ function serveP2PaymentFreeze() {
   serve('GET', /^\/api\/auth\/me$/, {
     body: {
       user: { id: 'USER-P02', login: 'payroll', display_name: 'محاسب الرواتب' },
-      realm: 'staff', roles: ['payroll_accountant'], permissions: ['payroll.run.freeze'], scopes: [], field_visibility: {},
+      realm: 'staff', roles: ['payroll_accountant'], permissions: ['payroll.run.freeze', 'attendance.attendance_record.manage'], scopes: [], field_visibility: {},
     },
   })
   serve('POST', new RegExp(`^/api/payroll/runs/${RUN_ID}/freeze$`), () => {
@@ -604,6 +604,14 @@ describe('P-2 states the results table\'s total_row_count', () => {
 describe('P-2 lists the halts BY REASON with their queue items', () => {
   it('shows sick-conflict dates and the zero-pay outcome with correction guidance', async () => {
     serveP2()
+    serve('GET', /^\/api\/auth\/me$/, {
+      body: {
+        user: { id: 'USER-P02', login: 'payroll', display_name: 'محاسب الرواتب' },
+        realm: 'staff', roles: ['payroll_accountant'],
+        permissions: ['payroll.run.read', 'attendance.attendance_record.manage'],
+        scopes: [], field_visibility: {},
+      },
+    })
     mount()
     await startRun()
 
@@ -612,6 +620,36 @@ describe('P-2 lists the halts BY REASON with their queue items', () => {
     expect(detail.textContent).toContain('المبلغ الموقوف لهذا الشخص صفر')
     expect(detail.textContent).toContain('لا يُحتسب الأساسي ولا أجر الإجازة المرضية')
     expect(screen.getByTestId(TESTIDS.p2.sickLeaveAttendanceConflict).textContent).toContain('المسؤول المخوّل')
+    expect(screen.getByTestId(TESTIDS.p2.sickLeaveAttendanceConflict).textContent).toContain('شبكة الدوام الشهرية')
+    expect(screen.getByTestId(TESTIDS.p2.sickLeaveAttendanceConflictT1).getAttribute('href')).toBe('/attendance/monthly-grid')
+    expect(screen.getByTestId(TESTIDS.p2.sickLeaveAttendanceConflict).textContent).not.toMatch(/T-\d|P-\d/)
+  })
+
+  it('keeps sick-conflict dates visible when an earlier halt reason remains primary', async () => {
+    serveP2()
+    const earlierHalt = HALTS.find((halt) => halt.reason === 'ss_pot_missing')
+    if (!earlierHalt) throw new Error('the fixture must include the earlier ss_pot_missing halt reason')
+    serve('GET', new RegExp(`^/api/payroll/runs/${RUN_ID}$`), () => {
+      const response = runResponse('completed', 3)
+      return {
+        body: {
+          ...response,
+          halts: [{
+            ...earlierHalt,
+            conflict_item_ids: [queueId('sick_leave_attendance_conflict')],
+            conflict_dates: ['2026-05-12'],
+          }],
+          counts: { ...response.counts, halted: 1 },
+        },
+      }
+    })
+    mount()
+    await startRun()
+
+    const detail = await screen.findByTestId(TESTIDS.p2.sickLeaveAttendanceConflictDetails)
+    expect(detail.textContent).toContain('2026-05-12')
+    expect(detail.textContent).toContain('لا يُحتسب الأساسي ولا أجر الإجازة المرضية')
+    expect(screen.getByTestId(TESTIDS.p2.queueItem).getAttribute('href')).toContain('queues?item=')
   })
 
   it('renders every served halt reason\'s queue_item_id as a link to T-7', async () => {

@@ -776,7 +776,7 @@ describe('T-7 shows an over-20-hours item against its employee and attendance da
   })
 })
 
-describe('T-7 routes sick-leave attendance conflicts to T-6 without manual resolution', () => {
+describe('T-7 routes sick-leave attendance conflicts to the monthly attendance grid without manual resolution', () => {
   it('shows the date and correction guidance, and offers no resolve, discard, defer or escalation controls', async () => {
     const itemId = 'RQ-SICK-ATTENDANCE-1'
     const personId = 'PERSON-SICK-ATTENDANCE-1'
@@ -799,8 +799,10 @@ describe('T-7 routes sick-leave attendance conflicts to T-6 without manual resol
     expect(guidance.textContent).toContain('2026-05-12')
     expect(guidance.textContent).toContain('صحّح الحضور')
     expect(guidance.textContent).toContain('المسؤول المخوّل')
-    expect(screen.getByTestId(TESTIDS.t7.sickLeaveAttendanceConflictT6).getAttribute('href'))
-      .toBe(`/attendance/punch-inspector?person_id=${personId}&date=${entryDate}`)
+    expect(guidance.textContent).toContain('شبكة الدوام الشهرية')
+    expect(screen.getByTestId(TESTIDS.t7.sickLeaveAttendanceConflictT1).getAttribute('href'))
+      .toBe('/attendance/monthly-grid')
+    expect(guidance.textContent).not.toMatch(/T-\d|P-\d/)
     expect(screen.queryByTestId(TESTIDS.t7.resolve)).toBeNull()
     expect(screen.queryByTestId(TESTIDS.t7.discardReason)).toBeNull()
     expect(screen.queryByTestId(TESTIDS.t7.defer)).toBeNull()

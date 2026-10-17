@@ -729,18 +729,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   )}
                   {detail.kind === 'sick_leave_attendance_conflict' && (() => {
                     const subject = detail.subject_ref as unknown as Record<string, unknown>
-                    const personId = typeof subject['person_id'] === 'string' ? subject['person_id'] : detail.person_id
                     const entryDate = typeof subject['entry_date'] === 'string' ? subject['entry_date'] : null
-                    const punchInspectorHref = personId && entryDate
-                      ? `/attendance/punch-inspector?person_id=${encodeURIComponent(personId)}&date=${encodeURIComponent(entryDate)}`
-                      : '/attendance/punch-inspector'
                     return (
                       <Callout data-testid={TESTIDS.t7.sickLeaveAttendanceConflict} tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="حضور مسجّل خلال إجازة مرضية معتمدة">
                         {entryDate && <>التاريخ المتعارض: <Code>{entryDate}</Code>.{' '}</>}
-                        صحّح الحضور من شاشة فاحص البصمات (T-6) ثم أعد تشغيل الرواتب. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.
-                        {' '}{canOpenPunchInspector
-                          ? <Link data-testid={TESTIDS.t7.sickLeaveAttendanceConflictT6} to={punchInspectorHref} className="font-bold underline">فتح T-6 لتصحيح الحضور</Link>
-                          : <span className="font-bold">تصحيح الحضور من T-6 يتطلب صلاحية فاحص البصمات</span>}
+                        صحّح الحضور من شبكة الدوام الشهرية ثم أعد تشغيل الرواتب. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.
+                        {' '}{canOpenGrid
+                          ? <Link data-testid={TESTIDS.t7.sickLeaveAttendanceConflictT1} to="/attendance/monthly-grid" className="font-bold underline">فتح شبكة الدوام الشهرية لتصحيح الحضور</Link>
+                          : <span className="font-bold">تصحيح الحضور من شبكة الدوام الشهرية يتطلب صلاحية تعديل سجل الحضور</span>}
                       </Callout>
                     )
                   })()}

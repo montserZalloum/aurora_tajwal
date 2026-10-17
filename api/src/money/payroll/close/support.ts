@@ -683,6 +683,17 @@ export async function collectBlockers(
                    AND (affected_contract.effective_to IS NULL
                         OR (rqi.subject_ref->>'entry_date')::date < affected_contract.effective_to)
               ))
+          OR (rqi.kind = 'sick_leave_attendance_conflict' AND EXISTS (
+                SELECT 1
+                  FROM jsonb_array_elements_text(rqi.evidence->'attendance_record_ids') AS evidence_record(record_id)
+                  JOIN attendance_record affected_record
+                    ON affected_record.id = evidence_record.record_id
+                   AND affected_record.legal_entity_id = rqi.legal_entity_id
+                   AND affected_record.entry_date = (rqi.subject_ref->>'entry_date')::date
+                   AND affected_record.department_id = $2
+                   AND NOT affected_record.voided_by_reattribution
+                   AND affected_record.payable_seconds > 0
+              ))
         )
         AND rqi.period = $3`,
     [period.legal_entity_id, period.department_id, period.year_month],

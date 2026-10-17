@@ -17,7 +17,7 @@ import { ownerPool, truncateAll } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 import { enqueueClassificationRequests } from '../../../src/operations/attendance/ingestion/classification-requests.js'
 import { drainClassificationRequests } from '../../../src/operations/classification/request-drain.js'
-import { seedLeaveRequestFixture, seedLeaveTypesFixture } from '../../fixtures/p5/index.js'
+import { seedAccountingPeriodFixture, seedLeaveRequestFixture, seedLeaveTypesFixture } from '../../fixtures/p5/index.js'
 
 /**
  * PD-542 — a real device import writes requests only after its stations have
@@ -210,6 +210,19 @@ describe('queued classification after attendance import', () => {
     expect(beforeDrain.every((record) => record.retained)).toBe(true)
     expect(await requestsForBatch(batchId)).toMatchObject([{ status: 'pending', source_kind: 'import', source_ref: batchId }])
 
+    const { rows: measuredBeforeClassification } = await ownerPool().query<{ id: string; status: string }>(
+      `SELECT id, status FROM review_queue_item
+        WHERE kind = 'sick_leave_attendance_conflict'
+          AND person_id = $1 AND subject_ref->>'entry_date' = $2
+          AND status <> 'resolved'`,
+      [world.person.id, ENTRY_DATE],
+    )
+    // The T-5 importer deliberately persists `payable_seconds = 0` until the durable
+    // classification drain performs the pricing station, so this pre-drain evidence is not
+    // yet payroll-effective attendance under the positive-payable predicate.
+    expect(measuredBeforeClassification, 'pending T-5 attribution is not yet positive-payable attendance')
+      .toHaveLength(0)
+
     await drainClassificationRequests()
 
     const { rows: classified } = await ownerPool().query<{ id: string; basic_seconds: string }>(
@@ -253,6 +266,13 @@ describe('queued classification after attendance import', () => {
 
   it('badge mapping and import rerun enqueue with their own source kinds', async () => {
     const world = await seedWorld({ claimBadge: false })
+    const leaveTypes = await seedLeaveTypesFixture()
+    const sickTypeId = leaveTypes.SICK
+    if (!sickTypeId) throw new Error('seedLeaveTypesFixture returned no SICK type')
+    await seedLeaveRequestFixture({
+      personId: world.person.id, contractId: world.contract.id, leaveTypeId: sickTypeId,
+      from: ENTRY_DATE, to: ENTRY_DATE, days: '1.00', status: 'approved',
+    })
     const { agent: importer } = await app.asStaff()
     const batchId = await upload(importer, world.device.id)
     expect(await requestsForBatch(batchId), 'unresolved punches have no attendance records to classify').toEqual([])
@@ -275,11 +295,62 @@ describe('queued classification after attendance import', () => {
     await drainClassificationRequests()
     expect((await requestsForBatch(batchId))[0]?.status).toBe('complete')
 
+    const retained = await ownerPool().query<{ n: string; positive: boolean }>(
+      `SELECT count(*)::text AS n, bool_or(payable_seconds > 0 AND NOT voided_by_reattribution) AS positive
+         FROM attendance_record WHERE employment_contract_id = $1 AND entry_date = $2::date`,
+      [world.contract.id, ENTRY_DATE],
+    )
+    expect(Number(retained.rows[0]?.n)).toBeGreaterThan(0)
+    expect(retained.rows[0]?.positive).toBe(true)
+    const conflict = await ownerPool().query<{ kind: string; status: string }>(
+      `SELECT kind, status FROM review_queue_item WHERE kind = 'sick_leave_attendance_conflict'
+        AND person_id = $1 AND subject_ref->>'entry_date' = $2 AND status <> 'resolved'`,
+      [world.person.id, ENTRY_DATE],
+    )
+    expect(conflict.rows).toEqual([{ kind: 'sick_leave_attendance_conflict', status: 'open' }])
+
     const rerun = await importer.post(`/api/imports/${batchId}/rerun`).send({ reason: 'تحقق من الاستيراد' })
     expect(rerun.status, rerun.text).toBe(200)
     const afterRerun = await requestsForBatch(batchId)
     expect(afterRerun).toHaveLength(2)
     expect(afterRerun[1]).toMatchObject({ source_kind: 'import_rerun', status: 'pending', source_ref: batchId })
+  })
+
+  it.each(['proposed', 'closed'] as const)('keeps late T-5 evidence only for an approved sick day in a %s month', async (periodStatus) => {
+    const world = await seedWorld({ claimBadge: true })
+    const period = await seedAccountingPeriodFixture({
+      departmentId: world.org.openDepartmentId, yearMonth: PERIOD, status: periodStatus,
+    })
+    const leaveTypes = await seedLeaveTypesFixture()
+    const sickTypeId = leaveTypes.SICK
+    if (!sickTypeId) throw new Error('seedLeaveTypesFixture returned no SICK type')
+    await seedLeaveRequestFixture({
+      personId: world.person.id, contractId: world.contract.id, leaveTypeId: sickTypeId,
+      from: ENTRY_DATE, to: ENTRY_DATE, days: '1.00', status: 'approved',
+    })
+    const { agent } = await app.asStaff()
+    const batchId = await upload(agent, world.device.id)
+    await drainClassificationRequests()
+
+    const evidence = await ownerPool().query<{ punch_count: string; attendance_count: string }>(
+      `SELECT
+          (SELECT count(*)::text FROM punch_event pe WHERE pe.import_batch_id = $1) AS punch_count,
+          (SELECT count(*)::text FROM attendance_record ar
+            WHERE ar.employment_contract_id = $2 AND ar.entry_date = $3::date) AS attendance_count`,
+      [batchId, world.contract.id, ENTRY_DATE],
+    )
+    expect(Number(evidence.rows[0]?.punch_count), 'captured punch evidence remains auditable').toBeGreaterThan(0)
+    expect(evidence.rows[0]?.attendance_count, 'protected periods do not materialise payroll attendance').toBe('0')
+    const conflict = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM review_queue_item WHERE kind = 'sick_leave_attendance_conflict'
+        AND person_id = $1 AND subject_ref->>'entry_date' = $2 AND status <> 'resolved'`,
+      [world.person.id, ENTRY_DATE],
+    )
+    expect(conflict.rows, 'evidence-only dates are not payroll-effective conflicts').toHaveLength(0)
+    const periodAfter = await ownerPool().query<{ status: string }>(
+      'SELECT status FROM accounting_period WHERE id = $1', [period.id],
+    )
+    expect(periodAfter.rows[0]?.status).toBe(periodStatus)
   })
 
   it('coalesces pending imports by department-month and sends null-department records to contract scope', async () => {

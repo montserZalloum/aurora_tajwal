@@ -13,6 +13,7 @@ import {
   createPayableService,
   overtimeAuthorisationHooks,
 } from '../attendance/index.js'
+import type { ClassificationRequestScope } from '../attendance/ingestion/classification-requests.js'
 import {
   REFRESH_CONSUMERS,
   holidayRecognitionHooks,
@@ -33,6 +34,7 @@ import {
 } from './request-drain.js'
 import { publishClassificationRunEvent } from './run-events.js'
 import { NoActiveRuleSetError, isLockedPeriodError, isSubjectHalt } from './runner.js'
+import { tryLockClassificationPeople } from './subject-lock.js'
 
 /**
  * P4-T10 — the classification HTTP surface (`operations/classification`).
@@ -84,25 +86,76 @@ export class ClassificationModule {
       // resolving the default entity would make the runner fail to find the row it was just
       // handed (P4-FIX-12a).
       const ctx = { ...event.ctx, legalEntityId: event.legalEntityId }
-      for (const attendanceRecordId of event.attendanceRecordIds) {
-        try {
-          await dispatcher.dispatch({ kind: 'attendance_change', attendanceRecordId }, ctx)
-        } catch (error) {
-          // The three «classification never refuses the write» rules (spec §2.9,
-          // P4-FIX-12a). `NoActiveRuleSetError` is raised before this synchronous runner opens
-          // a run; this writer catches it without claiming persisted run evidence. A queued
-          // request records the failure on both `classification_request` and a linked failed
-          // run (whose `rule_set_id` may be NULL). The other skips are run-row facts: subject
-          // halts live in `halts`, and a locked contract-day lives in `locked_skipped`.
-          // Any OTHER error is a genuine defect and must fail the write.
-          if (
-            error instanceof NoActiveRuleSetError ||
-            isSubjectHalt(error) ||
-            isLockedPeriodError(error)
-          ) {
-            continue
+      const { rows: affected } = await event.tx.query<{
+        person_id: string
+        department_id: string | null
+        employment_contract_id: string
+        period: string
+        period_status: 'open' | 'reopened' | 'proposed' | 'closed' | null
+      }>(
+        `SELECT DISTINCT ar.person_id, ar.department_id, ar.employment_contract_id,
+                to_char(ar.entry_date, 'YYYY-MM') AS period,
+                (SELECT ap.status
+                   FROM accounting_period ap
+                  WHERE ap.legal_entity_id = ar.legal_entity_id
+                    AND ap.year_month = to_char(ar.entry_date, 'YYYY-MM')
+                    AND ap.department_id = ANY(ARRAY[ar.department_id, ec.department_id]::text[])
+                  ORDER BY (ap.department_id = ar.department_id) DESC
+                  LIMIT 1) AS period_status
+           FROM attendance_record ar
+           JOIN employment_contract ec ON ec.id = ar.employment_contract_id
+          WHERE ar.legal_entity_id = $1 AND ar.id = ANY($2::text[])
+          ORDER BY ar.person_id, period, ar.department_id NULLS LAST`,
+        [event.legalEntityId, [...event.attendanceRecordIds]],
+      )
+      const canClassifySynchronously = await tryLockClassificationPeople(
+        event.tx,
+        event.legalEntityId,
+        affected.map((row) => row.person_id),
+      )
+      if (!canClassifySynchronously) {
+        const scopes = new Map<string, ClassificationRequestScope>()
+        for (const row of affected) {
+          if (row.period_status === 'proposed' || row.period_status === 'closed') continue
+          const scopeKind = row.department_id === null ? 'contract' : 'department'
+          const scopeRef = row.department_id ?? row.employment_contract_id
+          const key = `${scopeKind}|${scopeRef}|${row.period}`
+          scopes.set(key, { scopeKind, scopeRef, period: row.period })
+        }
+        if (scopes.size > 0) {
+          const { rows: actorRows } = await event.tx.query<{ id: string }>(
+            'SELECT id FROM user_account WHERE id = $1',
+            [event.ctx.actorId],
+          )
+          await enqueueClassificationRequestScopes(event.tx, [...scopes.values()], {
+            sourceKind: 'manual',
+            sourceRef: event.ctx.requestId,
+            actorId: actorRows[0]?.id ?? null,
+            legalEntityId: event.legalEntityId,
+          })
+          onCommit(event.tx, () => classificationRequestHooks.run({ legalEntityId: event.legalEntityId }))
+        }
+      } else {
+        for (const attendanceRecordId of event.attendanceRecordIds) {
+          try {
+            await dispatcher.dispatch({ kind: 'attendance_change', attendanceRecordId }, ctx)
+          } catch (error) {
+            // The three «classification never refuses the write» rules (spec §2.9,
+            // P4-FIX-12a). `NoActiveRuleSetError` is raised before this synchronous runner opens
+            // a run; this writer catches it without claiming persisted run evidence. A queued
+            // request records the failure on both `classification_request` and a linked failed
+            // run (whose `rule_set_id` may be NULL). The other skips are run-row facts: subject
+            // halts live in `halts`, and a locked contract-day lives in `locked_skipped`.
+            // Any OTHER error is a genuine defect and must fail the write.
+            if (
+              error instanceof NoActiveRuleSetError ||
+              isSubjectHalt(error) ||
+              isLockedPeriodError(error)
+            ) {
+              continue
+            }
+            throw error
           }
-          throw error
         }
       }
     })

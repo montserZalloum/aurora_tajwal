@@ -522,6 +522,7 @@ export function createLeaveRequestService(): LeaveRequestService {
           await refuseSickLeaveApprovalForAttendance(tx, {
             legalEntityId: entityId ?? request.legal_entity_id,
             personId: request.person_id,
+            employmentContractId: request.employment_contract_id,
             fromDate: request.from_date,
             toDate: request.to_date,
           })

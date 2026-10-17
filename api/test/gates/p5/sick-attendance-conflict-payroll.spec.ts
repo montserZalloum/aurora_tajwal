@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { closeBlockers, overrideBlocker } from '../../../src/money/payroll/close/periods.service.js'
 import { PayrollRunModule } from '../../../src/money/payroll/payroll-run.module.js'
-import { createPayrollRunService } from '../../../src/money/payroll/index.js'
+import { ClassificationModule } from '../../../src/operations/classification/classification.module.js'
+import { createLeaveRequestService, createPayrollRunService } from '../../../src/money/payroll/index.js'
 import { reconcileSickLeaveAttendanceConflicts } from '../../../src/money/payroll/sick-leave-attendance-conflict.js'
 import { runComputeInline } from '../../../src/money/payroll/run/compute.js'
 import { readPayrollInputs } from '../../../src/money/payroll/run/inputs.js'
 import type { ScopeContext } from '../../../src/kernel/iam/index.js'
-import { attendanceRecordWriteHooks } from '../../../src/operations/attendance/records/write-hooks.js'
+import { manualPair } from '../../../src/operations/attendance/ingestion/punches.service.js'
+import { postAdjustment } from '../../../src/operations/attendance/segments/conflict-resolution.service.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { withTransaction } from '../../../src/platform/db/tx.js'
 import {
@@ -16,8 +18,13 @@ import {
   seedPayrollMonthFixture,
   seedPayrollRuleLayer,
   seedPayrollRunFixture,
+  seedPayCycleFixture,
   seedPayslipFixture,
 } from '../../fixtures/p5/index.js'
+import { seedReasonCode } from '../../fixtures/p0/index.js'
+import { seedImportBatchFixture, seedPunchEventsFixture } from '../../fixtures/p3/index.js'
+import { seedDepartmentFixture } from '../../fixtures/p2/index.js'
+import { ammanInstant } from '../../fixtures/corpus/index.js'
 import { ownerPool } from '../../setup.js'
 
 const BASE_CTX: WriteContext = {
@@ -27,9 +34,68 @@ const BASE_CTX: WriteContext = {
   requestId: 'G93-PAYROLL-TEST',
 }
 
+async function ensurePayrollTestActor(): Promise<void> {
+  await ownerPool().query(
+    `INSERT INTO user_account (id, realm, login, display_name, status, created_by)
+     VALUES ($1, 'staff', $1, $1, 'active', 'p5-fixture') ON CONFLICT (id) DO NOTHING`,
+    [BASE_CTX.actorId],
+  )
+}
+
+function attendanceCorrectionScope(month: Awaited<ReturnType<typeof seedPayrollMonthFixture>>): ScopeContext {
+  return {
+    principal: {
+      userAccountId: BASE_CTX.actorId, realm: 'staff', roles: ['site_supervisor'],
+      permissions: ['attendance.adjustment.create', 'attendance.punch.manage'], legalEntityId: month.org.legalEntityId,
+    },
+    scopes: [
+      { kind: 'legal_entity', ref: month.org.legalEntityId },
+      { kind: 'department', ref: month.department.id },
+      { kind: 'site', ref: month.org.siteId },
+    ],
+    asOf: '2026-05-31',
+  }
+}
+
+async function reduceAttendanceToZero(month: Awaited<ReturnType<typeof seedPayrollMonthFixture>>, recordId: string) {
+  const { rows } = await ownerPool().query<{ version: number }>(
+    'SELECT version FROM attendance_record WHERE id = $1', [recordId],
+  )
+  if (!rows[0]) throw new Error(`missing attendance record ${recordId}`)
+  return postAdjustment(recordId, {
+    kind: 'approved_reduction', to_seconds: { seconds: 0 },
+    reason_code_id: await seedReasonCode({ domain: 'attendance_correction', code: 'G93_PAYROLL_ZERO' }),
+    note: 'تصحيح الساعات المسجلة إلى صفر', override_id: null, expected_version: rows[0].version,
+  }, { ...BASE_CTX, legalEntityId: month.org.legalEntityId }, attendanceCorrectionScope(month))
+}
+
+async function manualPairFor(month: Awaited<ReturnType<typeof seedPayrollMonthFixture>>, date: string) {
+  const serial = `G93-${month.person.id.slice(-12)}`
+  const batch = await seedImportBatchFixture({ siteId: month.org.siteId, windowStart: date, windowEnd: date })
+  const events = await seedPunchEventsFixture(batch.id, [
+    {
+      sourceRowNo: 1, deviceSerial: serial, rawBadge: serial, punchedAt: ammanInstant(date, '08:00'),
+      punchState: 'check_in', personId: month.person.id, resolutionStatus: 'resolved',
+      resolutionReason: 'matched_identifier', entryDateProvisional: date, cleaningState: 'kept',
+    },
+    {
+      sourceRowNo: 2, deviceSerial: serial, rawBadge: serial, punchedAt: ammanInstant(date, '16:00'),
+      punchState: 'check_out', personId: month.person.id, resolutionStatus: 'resolved',
+      resolutionReason: 'matched_identifier', entryDateProvisional: date, cleaningState: 'kept',
+    },
+  ], { deviceSiteId: month.org.siteId })
+  if (events.events.length !== 2) throw new Error('expected resolved IN and OUT punch evidence')
+  return manualPair({
+    in_event_id: events.events[0]!.id, out_event_id: events.events[1]!.id,
+    reason_code_id: await seedReasonCode({ domain: 'attendance_correction', code: 'G93_PAYROLL_PAIR' }),
+    note: 'اختبار ربط البصمتين',
+  }, { ...BASE_CTX, legalEntityId: month.org.legalEntityId }, attendanceCorrectionScope(month))
+}
+
 describe('G-93 · sick conflict payroll, freeze, and close protections', () => {
   beforeEach(async () => {
     await seedPayrollRuleLayer()
+    await ensurePayrollTestActor()
   })
 
   it('rechecks live attendance after prefetched inputs and halts every contract for that person at zero', async () => {
@@ -134,6 +200,257 @@ describe('G-93 · sick conflict payroll, freeze, and close protections', () => {
     })
   })
 
+  it('keeps an earlier per-contract halt reason while attaching the sick conflict detail', async () => {
+    const types = await seedLeaveTypesFixture()
+    const sickTypeId = types.SICK
+    if (!sickTypeId) throw new Error('seedLeaveTypesFixture returned no SICK type')
+    const month = await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000',
+      workedDays: [12], ssEnrolled: false,
+    })
+    await seedLeaveRequestFixture({
+      personId: month.person.id, contractId: month.contract.id, leaveTypeId: sickTypeId,
+      from: '2026-05-12', to: '2026-05-12', days: '1.00', status: 'approved',
+    })
+    const period = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: '2026-05' })
+    const run = await seedPayrollRunFixture({ versionKind: 'audit', accountingPeriodId: period.id, status: 'queued' })
+    const original = await readPayrollInputs(run.id, BASE_CTX)
+    const prefetched = original.map((input) => input.contract.id === month.contract.id
+      ? { ...input, halt: { reason: 'no_rule' as const, ruleIds: ['earlier-rule-halt'] } }
+      : input)
+
+    await withTransaction((tx) => runComputeInline(tx, run.id, {
+      ...BASE_CTX, legalEntityId: month.org.legalEntityId,
+    }, prefetched))
+
+    const readContext: ScopeContext = {
+      principal: {
+        userAccountId: BASE_CTX.actorId, realm: 'staff', roles: ['payroll_accountant'],
+        permissions: ['payroll.run.read'], legalEntityId: month.org.legalEntityId,
+      },
+      scopes: [{ kind: 'legal_entity', ref: month.org.legalEntityId }], asOf: '2026-05-31',
+    }
+    const result = await createPayrollRunService().get(readContext, run.id)
+    expect(result.halts.find((halt) => halt.employment_contract_id === month.contract.id)).toMatchObject({
+      reason: 'no_rule', rule_ids: ['earlier-rule-halt'], conflict_dates: ['2026-05-12'],
+    })
+  })
+
+  it('does not raise an item or halt when a fixed-pay exempt employee punches during approved sick leave', async () => {
+    await seedPayrollRuleLayer({
+      parameters: { fingerprint_exempt_policy: { policy: 'fixed_salary_no_premiums' } },
+    })
+    const types = await seedLeaveTypesFixture()
+    const sickTypeId = types.SICK
+    if (!sickTypeId) throw new Error('seedLeaveTypesFixture returned no SICK type')
+    const exempt = await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000',
+      workedDays: [12], fingerprintExempt: true, ssEnrolled: false,
+    })
+    const request = await seedLeaveRequestFixture({
+      personId: exempt.person.id, contractId: exempt.contract.id, leaveTypeId: sickTypeId,
+      from: '2026-05-12', to: '2026-05-12', days: '1.00', status: 'requested',
+    })
+    const approval = await createLeaveRequestService().decide(request.id, {
+      note: null, document_key: null, condition_kind: null,
+    }, { ...BASE_CTX, actorRole: 'hr_officer', legalEntityId: exempt.org.legalEntityId })
+    expect(approval.request.status, 'fixed-pay-exempt punches do not refuse sick approval').toBe('approved')
+    const period = await seedAccountingPeriodFixture({ departmentId: exempt.department.id, yearMonth: '2026-05' })
+    const run = await seedPayrollRunFixture({ versionKind: 'audit', accountingPeriodId: period.id, status: 'queued' })
+    new PayrollRunModule()
+
+    const measured = await withTransaction((tx) => reconcileSickLeaveAttendanceConflicts(tx, {
+      legalEntityId: exempt.org.legalEntityId,
+      personIds: [exempt.person.id],
+    }))
+    expect(measured.has(exempt.person.id), 'fixed-pay exemption suppresses the leave line on the date').toBe(false)
+
+    await withTransaction((tx) => runComputeInline(tx, run.id, {
+      ...BASE_CTX, legalEntityId: exempt.org.legalEntityId,
+    }))
+    const slip = await ownerPool().query<{ status: string; halt_reason: string | null }>(
+      'SELECT status, halt_reason FROM payslip WHERE payroll_run_id = $1 AND person_id = $2',
+      [run.id, exempt.person.id],
+    )
+    expect(slip.rows[0]).toEqual({ status: 'computed', halt_reason: null })
+    const queue = await ownerPool().query(
+      `SELECT id FROM review_queue_item WHERE legal_entity_id = $1
+        AND kind = 'sick_leave_attendance_conflict' AND person_id = $2 AND status <> 'resolved'`,
+      [exempt.org.legalEntityId, exempt.person.id],
+    )
+    expect(queue.rows).toHaveLength(0)
+  })
+
+  it('does not measure a cancelled sick request as an active leave conflict', async () => {
+    const types = await seedLeaveTypesFixture()
+    const sickTypeId = types.SICK
+    if (!sickTypeId) throw new Error('seedLeaveTypesFixture returned no SICK type')
+    const month = await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000',
+      workedDays: [12], ssEnrolled: false,
+    })
+    const requested = await seedLeaveRequestFixture({
+      personId: month.person.id, contractId: month.contract.id, leaveTypeId: sickTypeId,
+      from: '2026-05-12', to: '2026-05-12', days: '1.00', status: 'requested',
+    })
+    const cancelled = await createLeaveRequestService().decide(requested.id, {
+      note: null, document_key: null, condition_kind: null,
+    }, { ...BASE_CTX, legalEntityId: month.org.legalEntityId }, 'cancel')
+    const measured = await withTransaction((tx) => reconcileSickLeaveAttendanceConflicts(tx, {
+      legalEntityId: month.org.legalEntityId, personIds: [month.person.id],
+    }))
+    expect(measured.get(month.person.id)).toBeUndefined()
+    const queue = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM review_queue_item WHERE legal_entity_id = $1
+        AND kind = 'sick_leave_attendance_conflict' AND person_id = $2 AND status <> 'resolved'`,
+      [month.org.legalEntityId, month.person.id],
+    )
+    expect(cancelled.request.status).toBe('cancelled')
+    expect(queue.rows, `cancelled request ${requested.id} has no payroll conflict`).toHaveLength(0)
+  })
+
+  it('halts only the free-date cycle half whose own date window contains the conflict', async () => {
+    const types = await seedLeaveTypesFixture()
+    const sickTypeId = types.SICK
+    if (!sickTypeId) throw new Error('seedLeaveTypesFixture returned no SICK type')
+    const month = await seedPayrollMonthFixture({
+      period: '2026-04', attendanceType: 'يوميات', payRateKind: 'daily', payRate: '24.0000',
+      workedDays: [28], ssEnrolled: false,
+    })
+    await seedLeaveRequestFixture({
+      personId: month.person.id, contractId: month.contract.id, leaveTypeId: sickTypeId,
+      from: '2026-04-28', to: '2026-04-28', days: '1.00', status: 'approved',
+    })
+    const cycle = await seedPayCycleFixture({
+      kind: 'free_date', periodStart: '2026-04-13', periodEnd: '2026-05-17',
+      endMode: 'planned_editable', status: 'open', declaredStandardDayHours: 8,
+      participants: [{ contractId: month.contract.id, personId: month.person.id, routing: 'direct' }],
+    })
+    const run = await seedPayrollRunFixture({ versionKind: 'audit', payCycleId: cycle.id, status: 'queued' })
+
+    await withTransaction((tx) => runComputeInline(tx, run.id, {
+      ...BASE_CTX, legalEntityId: month.org.legalEntityId,
+    }))
+
+    const slips = await ownerPool().query<{ period_ref: string; status: string; halt_reason: string | null }>(
+      `SELECT period_ref::text, status, halt_reason FROM payslip
+        WHERE payroll_run_id = $1 AND person_id = $2 ORDER BY period_ref`,
+      [run.id, month.person.id],
+    )
+    expect(slips.rows).toEqual([
+      { period_ref: '2026-04', status: 'halted', halt_reason: 'sick_leave_attendance_conflict' },
+      { period_ref: '2026-05', status: 'computed', halt_reason: null },
+    ])
+  })
+
+  it('does not freeze a cycle for a same-month queue date outside its actual window', async () => {
+    const types = await seedLeaveTypesFixture()
+    const sickTypeId = types.SICK
+    if (!sickTypeId) throw new Error('seedLeaveTypesFixture returned no SICK type')
+    const month = await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000',
+      workedDays: [25], ssEnrolled: false,
+    })
+    await seedLeaveRequestFixture({
+      personId: month.person.id, contractId: month.contract.id, leaveTypeId: sickTypeId,
+      from: '2026-05-25', to: '2026-05-25', days: '1.00', status: 'approved',
+    })
+    const cycle = await seedPayCycleFixture({
+      kind: 'free_date', periodStart: '2026-04-13', periodEnd: '2026-05-17',
+      endMode: 'planned_editable', status: 'open', declaredStandardDayHours: 8,
+      participants: [{ contractId: month.contract.id, personId: month.person.id, routing: 'direct' }],
+    })
+    const run = await seedPayrollRunFixture({ versionKind: 'payment', payCycleId: cycle.id, status: 'completed' })
+    await seedPayslipFixture({
+      payrollRunId: run.id, personId: month.person.id, contractId: month.contract.id,
+      periodRef: '2026-05', gross: '600.0000', deductions: '0.0000', net: '600.0000',
+    })
+    await withTransaction((tx) => reconcileSickLeaveAttendanceConflicts(tx, {
+      legalEntityId: month.org.legalEntityId, personIds: [month.person.id],
+    }))
+
+    await expect(createPayrollRunService().freeze(run.id, { reason: 'تجميد دورة الدفع' }, {
+      ...BASE_CTX, legalEntityId: month.org.legalEntityId,
+    })).resolves.toEqual({ run_id: run.id, frozen: true, status: 'frozen' })
+  })
+
+  it('keeps a frozen payment run and open month unchanged when attendance arrives afterwards', async () => {
+    const types = await seedLeaveTypesFixture()
+    const sickTypeId = types.SICK
+    if (!sickTypeId) throw new Error('seedLeaveTypesFixture returned no SICK type')
+    const month = await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000',
+      workedDays: [], ssEnrolled: false,
+    })
+    await seedLeaveRequestFixture({
+      personId: month.person.id, contractId: month.contract.id, leaveTypeId: sickTypeId,
+      from: '2026-05-12', to: '2026-05-12', days: '1.00', status: 'approved',
+    })
+    const period = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: '2026-05' })
+    const run = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, status: 'completed' })
+    await seedPayslipFixture({
+      payrollRunId: run.id, personId: month.person.id, contractId: month.contract.id,
+      periodRef: '2026-05', gross: '600.0000', deductions: '0.0000', net: '600.0000',
+    })
+    const payroll = createPayrollRunService()
+    await expect(payroll.freeze(run.id, { reason: 'تجميد نسخة الدفع قبل وصول إثبات الدوام' }, {
+      ...BASE_CTX, legalEntityId: month.org.legalEntityId,
+    })).resolves.toEqual({ run_id: run.id, frozen: true, status: 'frozen' })
+
+    // Registration installs the additive attendance writer observer used by T-6 pairing.
+    new PayrollRunModule()
+    const paired = await manualPairFor(month, '2026-05-12')
+    if (!paired.record) throw new Error('real T-6 pairing did not retain an attendance record')
+    const retained = await ownerPool().query<{ payable_seconds: number; voided_by_reattribution: boolean }>(
+      'SELECT payable_seconds, voided_by_reattribution FROM attendance_record WHERE id = $1', [paired.record.id],
+    )
+    expect(retained.rows[0]?.payable_seconds).toBeGreaterThan(0)
+    expect(retained.rows[0]?.voided_by_reattribution).toBe(false)
+    const periodState = await ownerPool().query<{ status: string }>(
+      'SELECT status FROM accounting_period WHERE id = $1', [period.id],
+    )
+    expect(periodState.rows[0]?.status, 'late evidence never reopens the accounting period').toBe('open')
+    const runState = await ownerPool().query<{ status: string; frozen: boolean }>(
+      'SELECT status, frozen FROM payroll_run WHERE id = $1', [run.id],
+    )
+    expect(runState.rows[0]).toMatchObject({ status: 'frozen', frozen: true })
+    const conflict = await ownerPool().query<{ status: string }>(
+      `SELECT status FROM review_queue_item WHERE kind = 'sick_leave_attendance_conflict'
+        AND person_id = $1 AND subject_ref->>'entry_date' = '2026-05-12' AND status <> 'resolved'`,
+      [month.person.id],
+    )
+    expect(conflict.rows).toEqual([{ status: 'open' }])
+  })
+
+  it('finds a sick conflict in a close department from the attendance record department', async () => {
+    const types = await seedLeaveTypesFixture()
+    const sickTypeId = types.SICK
+    if (!sickTypeId) throw new Error('seedLeaveTypesFixture returned no SICK type')
+    const month = await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000',
+      workedDays: [12], ssEnrolled: false,
+    })
+    const attendanceDepartment = await seedDepartmentFixture({ n: 93, siteId: month.org.siteId })
+    await seedLeaveRequestFixture({
+      personId: month.person.id, contractId: month.contract.id, leaveTypeId: sickTypeId,
+      from: '2026-05-12', to: '2026-05-12', days: '1.00', status: 'approved',
+    })
+    await withTransaction((tx) => reconcileSickLeaveAttendanceConflicts(tx, {
+      legalEntityId: month.org.legalEntityId, personIds: [month.person.id],
+    }))
+    await ownerPool().query(
+      `UPDATE attendance_record SET department_id = $2
+        WHERE legal_entity_id = $1 AND person_id = $3 AND entry_date = '2026-05-12'::date`,
+      [month.org.legalEntityId, attendanceDepartment.id, month.person.id],
+    )
+    const period = await seedAccountingPeriodFixture({ departmentId: attendanceDepartment.id, yearMonth: '2026-05' })
+
+    const blockers = await closeBlockers(period.id, { ...BASE_CTX, legalEntityId: month.org.legalEntityId })
+    expect(blockers.items).toContainEqual(expect.objectContaining({
+      kind: 'sick_leave_attendance_conflict',
+    }))
+  })
+
   it('forces close and freeze blockers, then auto-closes only after a live correction measurement', async () => {
     const types = await seedLeaveTypesFixture()
     const sickTypeId = types.SICK
@@ -182,28 +499,17 @@ describe('G-93 · sick conflict payroll, freeze, and close protections', () => {
       details: { queue_item_id: queueItemId, entry_date: '2026-05-12' },
     })
 
-    // T-6 invokes this same attendanceRecordWriteHooks registry after excluding an attendance
-    // record. Keep the original row as correction history; only the human correction marks it
-    // excluded, clearing the positive live measurement without changing approved leave.
+    // Resolve through the real T-1 adjustment service; the original row remains correction
+    // history and the zero payable measurement clears without changing approved leave.
     new PayrollRunModule()
+    new ClassificationModule()
     const records = await ownerPool().query<{ id: string }>(
       `SELECT id FROM attendance_record WHERE legal_entity_id = $1 AND person_id = $2
         AND entry_date = '2026-05-12'::date AND NOT voided_by_reattribution`,
       [month.org.legalEntityId, month.person.id],
     )
     if (!records.rows[0]) throw new Error('expected the retained attendance record for the correction measurement')
-    await withTransaction(async (tx) => {
-      await tx.query(
-        `UPDATE attendance_record SET voided_by_reattribution = true WHERE id = $1`,
-        [records.rows[0]!.id],
-      )
-      await attendanceRecordWriteHooks.run({
-        tx,
-        legalEntityId: month.org.legalEntityId,
-        attendanceRecordIds: [records.rows[0]!.id],
-        ctx,
-      })
-    })
+    await reduceAttendanceToZero(month, records.rows[0]!.id)
     const closed = await ownerPool().query<{
       status: string; resolution_kind: string | null; resolved_by: string | null
     }>(
@@ -224,7 +530,7 @@ describe('G-93 · sick conflict payroll, freeze, and close protections', () => {
     const resolvedInputs = await readPayrollInputs(resolvedRun.id, ctx)
     const correctedInput = resolvedInputs.find((input) => input.contract.id === month.contract.id)
     expect(correctedInput?.rollup.basicSeconds,
-      'after the T-6 exclusion, the conflicted date contributes no payroll basic hours').toBe(0)
+      'after the T-1 zero-hour correction, the conflicted date contributes no payroll basic hours').toBe(0)
     await withTransaction((tx) => runComputeInline(tx, resolvedRun.id, ctx, resolvedInputs))
     const resolvedSlip = await ownerPool().query<{ status: string; halt_reason: string | null }>(
       'SELECT status, halt_reason FROM payslip WHERE payroll_run_id = $1 AND person_id = $2',
@@ -254,7 +560,7 @@ describe('G-93 · sick conflict payroll, freeze, and close protections', () => {
     expect(stillRetained.rows[0]?.status).toBe('approved')
   })
 
-  it('rechecks the prior person when an attendance record is re-paired', async () => {
+  it('resolves through T-1 correction and retains attendance created through T-6 pairing', async () => {
     const types = await seedLeaveTypesFixture()
     const sickTypeId = types.SICK
     if (!sickTypeId) throw new Error('seedLeaveTypesFixture returned no SICK type')
@@ -270,6 +576,7 @@ describe('G-93 · sick conflict payroll, freeze, and close protections', () => {
       from: '2026-05-12', to: '2026-05-12', days: '1.00', status: 'approved',
     })
     new PayrollRunModule()
+    new ClassificationModule()
     const measured = await withTransaction((tx) => reconcileSickLeaveAttendanceConflicts(tx, {
       legalEntityId: priorOwner.org.legalEntityId,
       personIds: [priorOwner.person.id],
@@ -283,39 +590,19 @@ describe('G-93 · sick conflict payroll, freeze, and close protections', () => {
     )
     const attendanceRecordId = record.rows[0]?.id
     if (!attendanceRecordId) throw new Error('expected the original attendance record')
-
-    await withTransaction(async (tx) => {
-      await tx.query(
-        `UPDATE punch_pair SET employment_contract_id = $2
-          WHERE employment_contract_id = $1 AND entry_date = '2026-05-12'::date`,
-        [priorOwner.contract.id, nextOwner.contract.id],
-      )
-      await tx.query(
-        `UPDATE attendance_record SET person_id = $2, employment_contract_id = $3 WHERE id = $1`,
-        [attendanceRecordId, nextOwner.person.id, nextOwner.contract.id],
-      )
-      await attendanceRecordWriteHooks.run({
-        tx,
-        legalEntityId: priorOwner.org.legalEntityId,
-        attendanceRecordIds: [attendanceRecordId],
-        ctx: BASE_CTX,
-      })
-    })
-
-    const retained = await ownerPool().query<{
-      person_id: string; employment_contract_id: string; voided_by_reattribution: boolean
-    }>(
-      'SELECT person_id, employment_contract_id, voided_by_reattribution FROM attendance_record WHERE id = $1',
-      [attendanceRecordId],
-    )
-    expect(retained.rows[0]).toEqual({
-      person_id: nextOwner.person.id,
-      employment_contract_id: nextOwner.contract.id,
-      voided_by_reattribution: false,
-    })
+    await reduceAttendanceToZero(priorOwner, attendanceRecordId)
     const closed = await ownerPool().query<{ status: string; resolution_kind: string | null }>(
       'SELECT status, resolution_kind FROM review_queue_item WHERE id = $1', [oldConflict.queueItemIds[0]],
     )
     expect(closed.rows[0]).toEqual({ status: 'resolved', resolution_kind: 'condition_cleared' })
+    const paired = await manualPairFor(nextOwner, '2026-05-12')
+    expect(paired.pair.id).toEqual(expect.any(String))
+    if (!paired.record) throw new Error('manual T-6 pairing should attribute an attendance record')
+    const retained = await ownerPool().query<{ person_id: string; voided_by_reattribution: boolean; payable_seconds: number }>(
+      'SELECT person_id, voided_by_reattribution, payable_seconds FROM attendance_record WHERE id = $1',
+      [paired.record.id],
+    )
+    expect(retained.rows[0]).toMatchObject({ person_id: nextOwner.person.id, voided_by_reattribution: false })
+    expect(retained.rows[0]!.payable_seconds).toBeGreaterThan(0)
   })
 })

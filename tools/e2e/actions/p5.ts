@@ -288,7 +288,12 @@ export async function readSickAttendanceRefusal(page: ActionPage, _input: Record
     await alert.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 15_000 })
     const messageAr = (await alert.innerText()).replace(/\s+/g, ' ').trim()
     const dates = [...messageAr.matchAll(/\b\d{4}-\d{2}-\d{2}\b/g)].map((match) => match[0])
-    return { messageAr, dates, actionable: /صحّح الحضور|تواصل مع المسؤول المخوّل/.test(messageAr) }
+    return {
+      messageAr,
+      dates,
+      actionable: messageAr.includes('شبكة الدوام الشهرية') && messageAr.includes('المسؤول المخوّل'),
+      containsInternalScreenCode: /(?:T|P)-\d/.test(messageAr),
+    }
   })
 }
 

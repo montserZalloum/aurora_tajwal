@@ -1097,13 +1097,13 @@ async function evaluateAndPersist(
       // `conflict_item_ids`. Both ids are in the halt row; choosing only one and dropping the
       // rest would leave the second conflict with no way back from the run, and a supervisor
       // reading the halt would see one ticket and assume it was the whole story.
-      ...(input.halt.reason === 'segment_conflict' || input.halt.reason === 'sick_leave_attendance_conflict'
+      ...(input.halt.conflictItemIds !== undefined
         ? {
             queue_item_id: input.halt.conflictItemIds[0] ?? null,
             conflict_item_ids: input.halt.conflictItemIds,
           }
         : {}),
-      ...(input.halt.reason === 'sick_leave_attendance_conflict'
+      ...(input.halt.conflictDates !== undefined
         ? { conflict_dates: input.halt.conflictDates }
         : {}),
     })
@@ -2054,19 +2054,22 @@ export async function runComputeInline(
         })
       : new Map<string, SickLeaveAttendanceConflict[]>()
     const inputs = fetchedInputs.map((input) => {
-      const personConflicts = conflicts.get(input.person.id)
+      const personConflicts = conflicts.get(input.person.id)?.filter((conflict) =>
+        conflict.entryDate >= input.periodStart && conflict.entryDate <= input.periodEnd)
       if (!personConflicts?.length) return input
-      const existingConflictIds = input.halt?.reason === 'segment_conflict'
-        || input.halt?.reason === 'sick_leave_attendance_conflict'
-        ? input.halt.conflictItemIds
-        : []
       return {
         ...input,
         halt: {
-          reason: 'sick_leave_attendance_conflict' as const,
+          reason: input.halt?.reason ?? 'sick_leave_attendance_conflict',
           ruleIds: input.halt?.ruleIds ?? [],
-          conflictItemIds: [...new Set([...existingConflictIds, ...personConflicts.flatMap((conflict) => conflict.queueItemIds)])].sort(),
-          conflictDates: [...new Set(personConflicts.map((conflict) => conflict.entryDate))].sort(),
+          conflictItemIds: [...new Set([
+            ...(input.halt?.conflictItemIds ?? []),
+            ...personConflicts.flatMap((conflict) => conflict.queueItemIds),
+          ])].sort(),
+          conflictDates: [...new Set([
+            ...(input.halt?.conflictDates ?? []),
+            ...personConflicts.map((conflict) => conflict.entryDate),
+          ])].sort(),
         },
       }
     })

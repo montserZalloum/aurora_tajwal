@@ -484,7 +484,7 @@ export async function readBlockers(page: ActionPage, _input: object = {}, opts: 
 
 /** Read the owner-defined P-2 person hold guidance and its T-7 queue link. */
 export async function readSickLeaveAttendanceConflict(page: ActionPage, _input: Record<string, never> = {}, opts: ActionOptions = {}) {
-  return withEvidence(page, opts, { name: 'readSickLeaveAttendanceConflict', screen: 'P-2', expected: 'the conflicted person hold lists dates, states the zero-pay result, explains attendance correction, and links to T-7' }, async () => {
+  return withEvidence(page, opts, { name: 'readSickLeaveAttendanceConflict', screen: 'P-2', expected: 'the conflicted person hold lists dates, states the zero-pay result, links to monthly attendance correction, and links to T-7' }, async () => {
     const message = page.getByTestId('p2-sick-leave-attendance-conflict')
     await message.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 15_000 })
     const text = (await message.innerText()).replace(/\s+/g, ' ').trim()
@@ -499,7 +499,10 @@ export async function readSickLeaveAttendanceConflict(page: ActionPage, _input: 
       zeroPay: detailsText.includes('المبلغ الموقوف لهذا الشخص صفر')
         && detailsText.includes('لا يُحتسب الأساسي ولا أجر الإجازة المرضية'),
       queueHref: await queueLink.count() ? await queueLink.getAttribute('href') : null,
-      actionable: text.includes('تصحيح الدوام') && text.includes('المسؤول المخوّل'),
+      actionable: text.includes('شبكة الدوام الشهرية') && text.includes('المسؤول المخوّل'),
+      monthlyGridHref: await message.getByTestId('p2-sick-leave-attendance-conflict-t1').count()
+        ? await message.getByTestId('p2-sick-leave-attendance-conflict-t1').getAttribute('href')
+        : null,
     }
   })
 }

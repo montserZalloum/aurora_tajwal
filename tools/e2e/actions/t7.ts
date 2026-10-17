@@ -322,17 +322,17 @@ export async function readResolutionControls(page: ActionPage, _input: Record<st
   )
 }
 
-/** Read the sick conflict's T-6 guidance and confirm T-7 has no manual settlement controls. */
+/** Read the sick conflict's monthly-grid correction guidance and confirm T-7 has no manual settlement controls. */
 export async function readSickLeaveAttendanceConflict(page: ActionPage, _input: Record<string, never> = {}, opts: ActionOptions = {}) {
   return evidence(page, opts, 'T-7 sick leave attendance conflict guidance', async () => {
     const guidance = page.getByTestId('t7-sick-leave-attendance-conflict')
     await guidance.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 15_000 })
     const text = (await guidance.innerText()).replace(/\s+/g, ' ').trim()
-    const t6 = page.getByTestId('t7-sick-leave-attendance-conflict-t6')
-    const link = await t6.count() ? await t6.getAttribute('href') : null
+    const t1 = page.getByTestId('t7-sick-leave-attendance-conflict-t1')
+    const link = await t1.count() ? await t1.getAttribute('href') : null
     return {
       text,
-      t6Link: link,
+      t1Link: link,
       resolveControlCount: await page.getByTestId('t7-resolve').count(),
       deferControlCount: await page.getByTestId('t7-defer').count(),
       escalationControlCount: await page.getByTestId('t7-escalate').count(),

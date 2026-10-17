@@ -74,7 +74,7 @@ import {
  * | 2 | negative-net subject | `shutdownPersonId(0)` + voucher `WALK-ADV-NEG-NET` | the shutdown cohort's first person |
  * | 2 | second legal entity (empty brackets) | `WALK_SECOND_ENTITY_ID` (`TAJWAL-WALK-2`) | a person on an entity with zero brackets (run unreachable — see the defect below) |
  * | 3 · 7 | CEM-D03 payment run | `walkAccountingPeriodId('CEM-D03','2026-08')` | P-4: إبراهيم علي السعودي (80228), primary CEM-D03 |
- * | 4 | 20-day sick request | person 80000, 2026-08-03→22 | P-5 / A-7 leave requests |
+ * | 4 | 20-day sick request | person 80000, 2026-09-03→22 | P-5 / A-7 leave requests |
  * | 5 | GAS-D02 payment run (sibling only) | `walkAccountingPeriodId('GAS-D02','2026-08')` | P-8: محمد عوض الزعبي (80728) reservation; pot warning on 80228 |
  * | 6 | advance window | scope `2026-08` | P-6 request window |
  * | 6 | approved-undisbursed advance | person 80228, status `approved` | P-6 |
@@ -661,7 +661,7 @@ async function loadSickRequest(): Promise<void> {
   const sick = leaveTypeId('SICK')
   const person = personId('80000')
   const existing = await one<{ id: string }>(
-    `SELECT id FROM leave_request WHERE person_id = $1 AND leave_type_id = $2 AND from_date = '2026-08-03' LIMIT 1`,
+    `SELECT id FROM leave_request WHERE person_id = $1 AND leave_type_id = $2 AND from_date = '2026-09-03' LIMIT 1`,
     [person, sick],
   )
   if (existing) return
@@ -671,8 +671,11 @@ async function loadSickRequest(): Promise<void> {
       person_id: person,
       employment_contract_id: employmentContractId('CNT-80000-1'),
       leave_type_id: sick,
-      from_date: '2026-08-03',
-      to_date: '2026-08-22',
+      // The P3 demo month seeds August attendance for this subject. Keep the walk's 20-day
+      // sick case separate from those worked dates so the owner-approved conflict rule does
+      // not turn the demonstration fixture into an unresolved payroll blocker.
+      from_date: '2026-09-03',
+      to_date: '2026-09-22',
       days: '20.00' as never,
       document_key: null,
     },

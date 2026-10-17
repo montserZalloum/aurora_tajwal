@@ -511,7 +511,7 @@ export async function overrideBlocker(
       code: DOMAIN_ERROR_CODES.ValidationFailed,
       status: 409,
       messageAr: sickConflict
-        ? 'لا يمكن تجاوز تعارض الحضور مع الإجازة المرضية — صحّح الحضور من المسار المعتمد ثم أعد الإقفال'
+        ? 'لا يمكن تجاوز تعارض الحضور مع الإجازة المرضية — صحّح الحضور من شبكة الدوام الشهرية ثم أعد الإقفال'
         : 'لا يمكن تجاوز تعارض الفترات — يُحل التعارض في سجل المراجعة ثم يُعاد الإقفال',
       messageEn: sickConflict
         ? 'an attendance/approved sick-leave conflict cannot be overridden; correct attendance and re-run the close (G-93)'
