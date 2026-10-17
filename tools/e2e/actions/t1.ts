@@ -229,7 +229,9 @@ export async function correctManualEntry(page:ActionPage,input:ManualDayInput,op
 export async function adjustHours(page:ActionPage,input:{
   alias:string;date:string;siteName:string;departmentName:string;contractId?:string
   hours:string;kind:'discretion'|'approved_reduction';reasonText:string;note:string
-},opts:ActionOptions={}):Promise<{status:number;json:unknown;cellText:string}> {
+  /** Refuse unless the day's clock segments came from the fingerprint device (G-93 device-origin correction). */
+  requireDeviceEvidence?:boolean
+},opts:ActionOptions={}):Promise<{status:number;json:unknown;cellText:string;deviceEvidenceReadOnly:boolean}> {
   return withEvidence(page,opts,{name:'Adjust T-1 payable hours',screen:'T-1',expected:`the selected day reflects ${input.hours} payable hours with an audit reason`},async()=>{
     const numericHours=Number(input.hours)
     if(!Number.isFinite(numericHours)||numericHours<0||numericHours>24)throw new HarnessError('CONFIGURATION','T-1 adjusted hours must be a number from 0 through 24.')
@@ -240,8 +242,12 @@ export async function adjustHours(page:ActionPage,input:{
     await cell.dblclick()
     const editor=page.getByTestId('t1-edit-popover')
     await editor.waitFor({state:'visible'})
-    const hours=editor.getByTestId('t1-edit-hours')
-    if(!await hours.isVisible().catch(()=>false))throw new HarnessError('SELECTOR_NOT_FOUND','T-1 hours-only adjustment is unavailable for device evidence; correct that day in T-6.')
+    const deviceGuidance=editor.getByTestId('t1-segment-read-only')
+      .or(editor.getByText('فترات اليوم سجّلها جهاز البصمة',{exact:false})).first()
+    const deviceEvidenceReadOnly=await deviceGuidance.isVisible().catch(()=>false)
+    if(input.requireDeviceEvidence&&!deviceEvidenceReadOnly)throw new HarnessError('CONFIGURATION','The configured T-1 adjustment target is not a device-origin day.')
+    const hours=editor.getByTestId('t1-edit-hours').or(editor.getByLabel('تعديل الساعات فقط')).first()
+    if(!await hours.isVisible().catch(()=>false))throw new HarnessError('SELECTOR_NOT_FOUND','T-1 hours-only adjustment is not offered for this day.')
     await hours.fill(input.hours)
     const kind=editor.getByTestId('t1-edit-kind')
     await kind.waitFor({state:'visible'})
@@ -258,7 +264,7 @@ export async function adjustHours(page:ActionPage,input:{
     if(result.status<200||result.status>=300)throw new ProductError('API_NON_2XX',`T-1 hours adjustment HTTP ${result.status}`)
     await editor.waitFor({state:'hidden'})
     const after=await openPersonDay(page,input,opts)
-    return{status:result.status,json:result.json,cellText:after.cellText}
+    return{status:result.status,json:result.json,cellText:after.cellText,deviceEvidenceReadOnly}
   })
 }
 

@@ -383,7 +383,7 @@ const needsLegacyFixture = !only || ![
   'a13-site-picker', 't7-site-picker', 'e7', 'e7-name', 'e8-device-work-code', 'p2-freeze', 'p3', 'p3-version-ids', 'p4-negative-net', 'p7-add',
   'p7-edit-adjustment', 'p7-same-actor-refusal', 'p7-post-close-refusal', 'p7-adjustment-action-state', 'p8-wage-bounds',
   'p10', 'p11-reopen', 'p2-existing-run-summary', 'p2-concurrent-starts', 'p12-assembly', 'r1', 'r2', 'r03-roster', 'r03-t7-site-filter',
-  'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't1-out-of-roster', 't2-suggestion', 't2-amco-department-name',
+  'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't1-device-hours-adjustment', 't1-out-of-roster', 't2-suggestion', 't2-amco-department-name',
   't2-noholder-warning', 'c1-amco-pending-read', 'c1-duplicate-department-id', 'r5-exact-pattern', 'a11-site-id', 'e4-manual-identifier',
   't7-attribution-assignment', 't3-segments', 't6-conflict-resolution', 't10', 't11', 't5-timesheet-reason-names',
 ].includes(only)
@@ -3128,6 +3128,78 @@ FROM person WHERE id='${C1.id}'`
       if (!readbackRaw) throw new Error('T-1 create smoke did not read back a supervisor-typed segment.')
       const safe = { actor: actorLogin, httpStatus: result.status, readback: JSON.parse(readbackRaw) }
       writeFileSync(path.join(config.runDir, 'data', 'action-smoke-t1-segment-create.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
+      process.stdout.write(`${JSON.stringify(safe)}\n`)
+    } finally { await closeContext(owner) }
+  },
+  't1-device-hours-adjustment': async () => {
+    const actorLogin = segmentActionActor()
+    useInvitedQaPassword(actorLogin)
+    const fixture = {
+      alias: requiredSmokeEnv('TAJWAL_E2E_T1_HOURS_ALIAS', /^[A-Za-z0-9_-]+$/),
+      date: requiredSmokeEnv('TAJWAL_E2E_T1_HOURS_DATE', /^\d{4}-\d{2}-\d{2}$/),
+      siteName: requiredSmokeEnv('TAJWAL_E2E_T1_HOURS_SITE'),
+      departmentName: requiredSmokeEnv('TAJWAL_E2E_T1_HOURS_DEPARTMENT'),
+      reasonCode: requiredSmokeEnv('TAJWAL_E2E_T1_HOURS_REASON'),
+      note: requiredSmokeEnv('TAJWAL_E2E_T1_HOURS_NOTE'),
+    }
+    const targetRaw = readonlyQuery(
+      `SELECT json_build_object('recordId',ar.id,'contractId',ec.id,'payableSeconds',ar.payable_seconds)
+         FROM attendance_record ar JOIN employment_contract ec ON ec.id=ar.employment_contract_id
+         JOIN person p ON p.id=ar.person_id
+        WHERE p.master_job_number='${fixture.alias}' AND ar.entry_date=DATE '${fixture.date}'
+          AND ar.payable_seconds > 0 AND ar.payable_seconds=ar.device_seconds
+          AND NOT EXISTS (SELECT 1 FROM attendance_adjustment aa WHERE aa.attendance_record_id=ar.id)
+          AND EXISTS (SELECT 1 FROM punch_pair pp WHERE pp.person_id=ar.person_id
+            AND pp.employment_contract_id=ar.employment_contract_id AND pp.entry_date=ar.entry_date
+            AND pp.origin='device' AND pp.superseded_by_pair_id IS NULL AND pp.held_by_item_id IS NULL)
+        ORDER BY ec.effective_from DESC LIMIT 1`,
+      { name: 'g93-t1-device-hours-target', config },
+    ).result.trim()
+    if (!targetRaw) throw new HarnessError('CONFIGURATION', 'T-1 device-hours smoke needs an open, positive-payable device-origin record on the configured date.')
+    const target = JSON.parse(targetRaw) as { recordId: string; contractId: string; payableSeconds: number }
+    const owner = await createContext(browser, { config, userId: actorLogin })
+    try {
+      const ownerPage = await loginAs(owner, actorLogin, config)
+      const result = await t1.adjustHours(ownerPage, {
+        ...fixture,
+        contractId: target.contractId,
+        hours: '0',
+        kind: 'approved_reduction',
+        reasonText: fixture.reasonCode,
+        requireDeviceEvidence: true,
+      }, { config, evidence: 'full', evidenceKey: 'G93-T1-device-hours-adjustment' })
+      const readbackRaw = readonlyQuery(
+        `SELECT json_build_object(
+          'deviceSeconds',ar.device_seconds,'payableSeconds',ar.payable_seconds,
+          'devicePairs',(SELECT count(*)::int FROM punch_pair pp WHERE pp.person_id=ar.person_id
+            AND pp.employment_contract_id=ar.employment_contract_id AND pp.entry_date=ar.entry_date
+            AND pp.origin='device' AND pp.superseded_by_pair_id IS NULL),
+          'punchEvents',(SELECT count(*)::int FROM punch_event pe WHERE pe.id IN
+            (SELECT pp.in_event_id FROM punch_pair pp WHERE pp.person_id=ar.person_id
+              AND pp.employment_contract_id=ar.employment_contract_id AND pp.entry_date=ar.entry_date
+              AND pp.origin='device' AND pp.superseded_by_pair_id IS NULL
+             UNION SELECT pp.out_event_id FROM punch_pair pp WHERE pp.person_id=ar.person_id
+              AND pp.employment_contract_id=ar.employment_contract_id AND pp.entry_date=ar.entry_date
+              AND pp.origin='device' AND pp.superseded_by_pair_id IS NULL)),
+          'adjustments',(SELECT count(*)::int FROM attendance_adjustment aa
+            WHERE aa.attendance_record_id=ar.id AND aa.kind='approved_reduction' AND aa.to_seconds=0),
+          'auditRows',(SELECT count(*)::int FROM audit_event ae WHERE ae.entity_type='attendance_adjustment'
+            AND ae.action='create' AND ae.entity_id IN (SELECT aa.id FROM attendance_adjustment aa
+              WHERE aa.attendance_record_id=ar.id AND aa.kind='approved_reduction' AND aa.to_seconds=0)))
+         FROM attendance_record ar WHERE ar.id='${target.recordId}'`,
+        { name: 'g93-t1-device-hours-readback', config },
+      ).result.trim()
+      if (!readbackRaw) throw new Error('T-1 device-hours adjustment produced no record readback.')
+      const readback = JSON.parse(readbackRaw) as {
+        deviceSeconds: number; payableSeconds: number; devicePairs: number; punchEvents: number; adjustments: number; auditRows: number
+      }
+      if (readback.payableSeconds !== 0 || readback.deviceSeconds !== target.payableSeconds
+        || readback.devicePairs !== 1 || readback.punchEvents !== 2 || readback.adjustments !== 1 || readback.auditRows !== 1
+        || !result.deviceEvidenceReadOnly) {
+        throw new Error(`T-1 device-hours adjustment failed its retained-evidence/audit readback: ${JSON.stringify({ readback, deviceEvidenceReadOnly: result.deviceEvidenceReadOnly })}`)
+      }
+      const safe = { actor: actorLogin, httpStatus: result.status, readback, deviceEvidenceReadOnly: result.deviceEvidenceReadOnly }
+      writeFileSync(path.join(config.runDir, 'data', 'action-smoke-t1-device-hours-adjustment.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
       process.stdout.write(`${JSON.stringify(safe)}\n`)
     } finally { await closeContext(owner) }
   },
