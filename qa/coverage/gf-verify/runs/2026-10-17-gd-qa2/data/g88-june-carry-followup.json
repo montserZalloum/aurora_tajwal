@@ -1,0 +1,439 @@
+{
+  "database": "tajwal_qa_gdv2_g88_june_followup",
+  "actorRoles": {
+    "field": "QA-SHUT0405-SUPERVISOR",
+    "payroll": "QA-SHUT0405-PAYROLL",
+    "departmentHead": "QA-SHUT0405-DEPARTMENT-HEAD",
+    "hr": "QA-SHUT0405-HR",
+    "client": "QA-SHUT0405-CLIENT"
+  },
+  "target": {
+    "personId": "01M4ZTMC1WGDS74S4S7QHS6X4G",
+    "contractId": "01M4ZTMH5CVJWE6PAJFKHCEM6J",
+    "date": "2026-06-01",
+    "advanceId": "01M54MFMVGZT0V4GK2F52JBEQJ"
+  },
+  "t1": {
+    "result": "BLOCKED",
+    "errorName": "HarnessError",
+    "errorKind": "SELECTOR_NOT_FOUND",
+    "message": "T-1 contract for 90001 absent",
+    "gridResponse": {
+      "status": 200,
+      "url": "/api/attendance/grid?department=01M4ZNEYGQS6WY0ZJW5T7KT0K3&period=2026-06",
+      "body": {
+        "department_id": "01M4ZNEYGQS6WY0ZJW5T7KT0K3",
+        "department_name_ar": "Shutdown",
+        "period": "2026-06",
+        "classification_coverage": {
+          "status": "empty",
+          "employment_contract_id": "",
+          "records": 0,
+          "classified": 0,
+          "missing": 0,
+          "stale": 0,
+          "halted": 0,
+          "client_final_preserved": 0,
+          "in_flight": null,
+          "in_flight_error": null,
+          "last_run_at": null,
+          "period_closed": false,
+          "period_frozen": false,
+          "refresh_state": "current",
+          "refresh_reason": null,
+          "refresh_reason_code": null
+        },
+        "days_in_month": 30,
+        "locked_days": [],
+        "groups": [],
+        "column_totals": [
+          {
+            "day": 1,
+            "date": "2026-06-01",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 2,
+            "date": "2026-06-02",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 3,
+            "date": "2026-06-03",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 4,
+            "date": "2026-06-04",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 5,
+            "date": "2026-06-05",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 6,
+            "date": "2026-06-06",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 7,
+            "date": "2026-06-07",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 8,
+            "date": "2026-06-08",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 9,
+            "date": "2026-06-09",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 10,
+            "date": "2026-06-10",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 11,
+            "date": "2026-06-11",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 12,
+            "date": "2026-06-12",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 13,
+            "date": "2026-06-13",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 14,
+            "date": "2026-06-14",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 15,
+            "date": "2026-06-15",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 16,
+            "date": "2026-06-16",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 17,
+            "date": "2026-06-17",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 18,
+            "date": "2026-06-18",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 19,
+            "date": "2026-06-19",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 20,
+            "date": "2026-06-20",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 21,
+            "date": "2026-06-21",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 22,
+            "date": "2026-06-22",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 23,
+            "date": "2026-06-23",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 24,
+            "date": "2026-06-24",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 25,
+            "date": "2026-06-25",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 26,
+            "date": "2026-06-26",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 27,
+            "date": "2026-06-27",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 28,
+            "date": "2026-06-28",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 29,
+            "date": "2026-06-29",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          },
+          {
+            "day": 30,
+            "date": "2026-06-30",
+            "hours": "0",
+            "headcount": 0,
+            "locked": false
+          }
+        ],
+        "total_row_count": 0,
+        "total_person_count": 0,
+        "groups_with_alerts": 0,
+        "totals": {
+          "actual": "0",
+          "matloub": null,
+          "basic": null,
+          "ot_authorised": null,
+          "ot_unauthorised": null,
+          "rest": null,
+          "holiday": null
+        },
+        "generated_at": "2026-10-17T10:16:46.935Z",
+        "trace_id": "01M54NTCJQHMF7M16Z4PD0W7N8"
+      }
+    }
+  },
+  "dailySheetApproval": {
+    "result": "BLOCKED",
+    "reason": "T-1 had no June contract row for S002, so no S002 day could enter T-2 approval."
+  },
+  "t2Readiness": {
+    "ready": true,
+    "date": "2026-06-01",
+    "blockers": [],
+    "signControlPresent": true,
+    "signDisabled": false,
+    "signReason": "",
+    "panelBlockerCount": 0
+  },
+  "p2Selection": {
+    "month": "2026-06",
+    "scope": "Shutdown",
+    "value": "01M4ZNEYGQS6WY0ZJW5T7KT0K3|2026-06"
+  },
+  "p2SelectionResult": "PASS",
+  "p2JuneAuditAttempt": {
+    "id": "01M54NTJDFSAZZPN2C3QVZGWCZ",
+    "sequence": 1,
+    "status": "مكتمل",
+    "halts": [],
+    "response": {
+      "run_id": "01M54NTJDFSAZZPN2C3QVZGWCZ",
+      "job_id": "01M54NTJDFSAZZPN2C3QVZGWCZ"
+    }
+  },
+  "juneRun": {
+    "result": "BLOCKED",
+    "reason": "P-2 audit, post_audit and payment versions completed and were frozen. All three contain zero payslips; S002 has no June contract/attendance, so the carried JOD 400 remains due without an owner or posted line. This is a fixture limit, not a net-cap result."
+  },
+  "p6History": {
+    "advanceId": "01M54MFMVGZT0V4GK2F52JBEQJ",
+    "rows": [
+      {
+        "key": "1",
+        "text": "12026-06400.0000غير مُرحّلتخصيص · نصف الدورة 2026-05 · الدورة 01M4ZPK1FYCNXTTF8GR5YWX4G0 · الإصدار 3 · 400.0000ترحيل · نصف الدورة 2026-05 · الدورة 01M4ZPK1FYCNXTTF8GR5YWX4G0 · الإصدار 3 · إلى 2026-06 · 400.0000تحرير · نصف الدورة 2026-05 · الدورة 01M4ZPK1FYCNXTTF8GR5YWX4G0 · الإصدار 3 · 400.0000"
+      }
+    ]
+  },
+  "finalReadback": {
+    "database": "tajwal_qa_gdv2_g88_june_followup",
+    "target": {
+      "advanceId": "01M54MFMVGZT0V4GK2F52JBEQJ",
+      "personId": "01M4ZTMC1WGDS74S4S7QHS6X4G",
+      "jobNumber": "90001",
+      "sequence": 1,
+      "amount": "400.0000",
+      "due": "2026-06",
+      "postedLineId": null,
+      "ownerRunId": null,
+      "ownerPeriod": null,
+      "ownerCycleId": null,
+      "contractId": "01M4ZTMH5CVJWE6PAJFKHCEM6J",
+      "contractFrom": "2026-04-20",
+      "contractTo": "2026-05-18",
+      "contractStatus": "active",
+      "departmentId": "01M4ZNEYGQS6WY0ZJW5T7KT0K3",
+      "siteId": "01M4ZNEXMTWPNAVC5Q1CX89F3X"
+    },
+    "juneAttendance": 0,
+    "juneDepartmentSheets": 1,
+    "juneAccountingPeriods": 1,
+    "juneRunVersions": [
+      {
+        "id": "01M54NTJDFSAZZPN2C3QVZGWCZ",
+        "sequence": 1,
+        "versionKind": "audit",
+        "status": "frozen",
+        "frozen": true,
+        "payslipCount": 0,
+        "s002PayslipCount": 0,
+        "s002AdvanceLineCount": 0
+      },
+      {
+        "id": "01M54NW3T1VR0XEBQ1VC9AAPQN",
+        "sequence": 1,
+        "versionKind": "payment",
+        "status": "frozen",
+        "frozen": true,
+        "payslipCount": 0,
+        "s002PayslipCount": 0,
+        "s002AdvanceLineCount": 0
+      },
+      {
+        "id": "01M54NW2YDSNGJ1S0WEASRNV10",
+        "sequence": 1,
+        "versionKind": "post_audit",
+        "status": "frozen",
+        "frozen": true,
+        "payslipCount": 0,
+        "s002PayslipCount": 0,
+        "s002AdvanceLineCount": 0
+      }
+    ],
+    "junePayCyclesForContract": 0
+  },
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gd-qa2/qa/coverage/gf-verify/runs/2026-10-17-gd-qa2/sql/1792232265864-g88-june-carry-final-readback.txt",
+  "expected": "PD-762/PD-394: a whole JOD 400 instalment posts only from an eligible June payslip whose net covers it; if net cannot cover it, the amount remains outstanding and carries.",
+  "classification": "fixture",
+  "t5Preview": {
+    "evidence": "data/g88-june-t5-preview.json",
+    "actor": "QA-GFVC-G88-PM (project_manager)",
+    "uploadHttpStatus": 201,
+    "previewHttpStatus": 200,
+    "rows": 1,
+    "created": 0,
+    "rejected": 1,
+    "errorCode": "no_effective_contract",
+    "errorMessageAr": "لا يوجد عقد ساري لهذا الموظف في هذا التاريخ",
+    "confirmed": false,
+    "sqlReadback": "sql/1792232815362-g88-june-t5-preview-final-readback.txt"
+  },
+  "result": "BLOCKED",
+  "blockReason": "T-1 has no S002 contract row in June; the primary contract ends 2026-05-18. T-5 preview also rejected S002's June row with no_effective_contract / لا يوجد عقد ساري لهذا الموظف في هذا التاريخ, so it was not confirmed. T-2 shows the June 1 sheet open with zero workers and no matching contracts; P-2 June audit, post-audit and payment versions completed with zero payslips. The JOD 400 remains outstanding for 2026-06 with no owner or posted line, so this fixture cannot prove net-cap carry behavior.",
+  "p2JuneContinuation": [
+    {
+      "stage": "post_audit",
+      "id": "01M54NW2YDSNGJ1S0WEASRNV10",
+      "sequence": 1,
+      "status": "مكتمل",
+      "halts": [],
+      "response": {
+        "run_id": "01M54NW2YDSNGJ1S0WEASRNV10",
+        "job_id": "01M54NW2YDSNGJ1S0WEASRNV10"
+      }
+    },
+    {
+      "stage": "payment",
+      "id": "01M54NW3T1VR0XEBQ1VC9AAPQN",
+      "sequence": 1,
+      "status": "مكتمل",
+      "halts": [],
+      "response": {
+        "run_id": "01M54NW3T1VR0XEBQ1VC9AAPQN",
+        "job_id": "01M54NW3T1VR0XEBQ1VC9AAPQN"
+      }
+    }
+  ],
+  "p2JuneFreeze": {
+    "runId": "01M54NW3T1VR0XEBQ1VC9AAPQN",
+    "reason": "تثبيت نسخة يونيو بعد التحقق من غياب عقد S002 الفعّال",
+    "status": "frozen",
+    "response": {
+      "run_id": "01M54NW3T1VR0XEBQ1VC9AAPQN",
+      "frozen": true,
+      "status": "frozen"
+    }
+  },
+  "junePayrollVersions": "PASS",
+  "p6HistoryAfterJuneRun": {
+    "advanceId": "01M54MFMVGZT0V4GK2F52JBEQJ",
+    "rows": [
+      {
+        "key": "1",
+        "text": "12026-06400.0000غير مُرحّلتخصيص · نصف الدورة 2026-05 · الدورة 01M4ZPK1FYCNXTTF8GR5YWX4G0 · الإصدار 3 · 400.0000ترحيل · نصف الدورة 2026-05 · الدورة 01M4ZPK1FYCNXTTF8GR5YWX4G0 · الإصدار 3 · إلى 2026-06 · 400.0000تحرير · نصف الدورة 2026-05 · الدورة 01M4ZPK1FYCNXTTF8GR5YWX4G0 · الإصدار 3 · 400.0000"
+      }
+    ]
+  }
+}

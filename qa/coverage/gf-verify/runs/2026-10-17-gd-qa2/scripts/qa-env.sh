@@ -4,7 +4,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 RUN_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 WORKTREE="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)"
 EXPECTED_DB="${1:-${QA_EXPECTED_DB:-}}"
-[[ "$EXPECTED_DB" == tajwal_qa_gdv2_shut || "$EXPECTED_DB" == tajwal_qa_gdv2_shut_after_g94 || "$EXPECTED_DB" == tajwal_qa_gdv2_shut_g88 || "$EXPECTED_DB" == tajwal_qa_gdv2_shut_g88_r3 ]] || { echo 'QA2 refused: database is not allowlisted.' >&2; return 1 2>/dev/null || exit 1; }
+[[ "$EXPECTED_DB" == tajwal_qa_gdv2_shut || "$EXPECTED_DB" == tajwal_qa_gdv2_shut_after_g94 || "$EXPECTED_DB" == tajwal_qa_gdv2_shut_g88 || "$EXPECTED_DB" == tajwal_qa_gdv2_shut_g88_r3 || "$EXPECTED_DB" == tajwal_qa_gdv2_g88_override_p12 || "$EXPECTED_DB" == tajwal_qa_gdv2_g88_june_followup || "$EXPECTED_DB" == tajwal_qa_gdv2_g88_june_t5 ]] || { echo 'QA2 refused: database is not allowlisted.' >&2; return 1 2>/dev/null || exit 1; }
 [[ -r "$WORKTREE/.env" ]] || { echo 'QA2 refused: worktree .env missing.' >&2; return 1 2>/dev/null || exit 1; }
 set -a
 . "$WORKTREE/.env"

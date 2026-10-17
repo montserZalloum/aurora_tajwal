@@ -1,16 +1,16 @@
 {
   "label": "/Users/montaser/projects/corex-customers/tajwal-qa-work/lanes-gd/qa2",
-  "models": "unavailable",
-  "wallMinutes": "unavailable",
-  "shellCommands": 153,
-  "failedCommands": 38,
-  "scriptReruns": 9,
+  "models": "gpt-6-luna/high",
+  "wallMinutes": 23,
+  "shellCommands": 160,
+  "failedCommands": 39,
+  "scriptReruns": 10,
   "runScriptsCreated": 3,
-  "runScriptFilesInFolder": 14,
+  "runScriptFilesInFolder": 20,
   "runSqlFilesInFolder": 0,
   "runScriptsEditedAfterCreate": 2,
   "sharedActionFilesTouched": 3,
-  "sharedActionsUsed": 29,
+  "sharedActionsUsed": 33,
   "sharedActionNames": [
     "a13.acceptInvitation",
     "a13.grantRole",
@@ -26,6 +26,7 @@
     "p2.readRuns",
     "p2.runPayCycle",
     "p2.runPayroll",
+    "p2.selectPeriod",
     "p4.proposeOverride",
     "p4.readPayslip",
     "p6.approveAdvance",
@@ -37,17 +38,20 @@
     "p6.reviewAdvance",
     "p6.voucherAdvance",
     "p9.readFreeDateCycles",
+    "t1.createManualEntry",
     "t16.approve",
+    "t2.materialiseDailySheetFromT2",
     "t2.readApprovalStrip",
     "t2.readDailySheetReadiness",
-    "t2.signAndSend"
+    "t2.signAndSend",
+    "t5.uploadTimesheetReasonPreview"
   ],
   "evidence": {
-    "screenshots": 61,
-    "traces": 19,
-    "dataFiles": 11,
-    "total": 91
+    "screenshots": 103,
+    "traces": 34,
+    "dataFiles": 16,
+    "total": 153
   },
   "businessCases": 2,
-  "commandsPerCase": 77
+  "commandsPerCase": 80
 }
