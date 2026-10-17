@@ -993,6 +993,9 @@ function makeBuilders(pools: Pools): Record<QueueKind, (kindIndex: number, i: nu
     segment_conflict: () => {
       throw new Error('review queue seed: segment_conflict has no phase-3 seed builder')
     },
+    sick_leave_attendance_conflict: () => {
+      throw new Error('review queue seed: sick_leave_attendance_conflict has no phase-3 seed builder')
+    },
   }
 }
 

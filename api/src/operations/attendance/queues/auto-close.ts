@@ -190,6 +190,7 @@ export type RecheckFilter = {
   kinds?: readonly MeasuredQueueKind[]
   legalEntityId?: string
   period?: string
+  personIds?: readonly string[]
   /** Items per transaction (default 200). */
   batchSize?: number
 }
@@ -269,11 +270,12 @@ export async function recheckQueueItems(filter: RecheckFilter = {}): Promise<num
                 AND (q.legal_entity_id, COALESCE(q.period, ''), q.id) > ($2, $3, $4)
                 AND ($5::text IS NULL OR q.legal_entity_id = $5)
                 AND ($6::text IS NULL OR q.period = $6)
+                AND ($7::text[] IS NULL OR q.person_id = ANY($7::text[]))
                 AND NOT ${excludedFromRecheckSql('q')}
               ORDER BY q.legal_entity_id, COALESCE(q.period, ''), q.id
-              LIMIT $7
+              LIMIT $8
               FOR UPDATE OF q SKIP LOCKED`,
-            [kind, after.legalEntityId, after.period, after.id, filter.legalEntityId ?? null, filter.period ?? null, batchSize],
+            [kind, after.legalEntityId, after.period, after.id, filter.legalEntityId ?? null, filter.period ?? null, filter.personIds ? [...new Set(filter.personIds)].sort() : null, batchSize],
           )
           const tail = rows.at(-1)
           if (!tail) return 0

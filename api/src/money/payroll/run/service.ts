@@ -7,6 +7,7 @@ import {
   DOMAIN_ERROR_CODES,
   DomainError,
   NoRuleResolves,
+  dateString,
   type ClassificationIncompleteDetails,
 } from '@tajwal/contracts'
 import type {
@@ -1159,6 +1160,83 @@ export function createPayrollRunService() {
           })
         }
 
+        const { rows: staleSickConflictSlips } = await tx.query<{ id: string; person_id: string }>(
+          `SELECT id, person_id FROM payslip
+            WHERE payroll_run_id = $1 AND halt_reason = 'sick_leave_attendance_conflict'
+            ORDER BY person_id, id LIMIT 1`,
+          [run.id],
+        )
+        if (staleSickConflictSlips[0]) {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.SickLeaveAttendanceConflict,
+            status: 409,
+            messageAr:
+              'لا يمكن تجميد نسخة ما زالت تتضمن تعارضاً بين الإجازة المرضية والحضور. صحّح الحضور من شبكة الدوام الشهرية ثم أعد تشغيل الرواتب. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.',
+            messageEn:
+              'this run still contains a sick-leave/attendance conflict halt; correct attendance and start a fresh run before freezing',
+            details: {
+              run_id: run.id,
+              payslip_id: staleSickConflictSlips[0].id,
+              person_id: staleSickConflictSlips[0].person_id,
+            },
+          })
+        }
+
+        const { rows: unresolvedSickConflicts } = await tx.query<{
+          id: string
+          person_id: string
+          entry_date: string
+        }>(
+          `SELECT q.id, q.person_id, q.subject_ref->>'entry_date' AS entry_date
+             FROM review_queue_item q
+             JOIN payslip p
+               ON p.payroll_run_id = $1
+              AND p.person_id = q.person_id
+              AND trim(p.period_ref) = q.period
+              AND q.subject_ref->>'entry_date' = to_char((q.subject_ref->>'entry_date')::date, 'YYYY-MM-DD')
+             JOIN payroll_run matched_run ON matched_run.id = p.payroll_run_id
+             LEFT JOIN accounting_period accounting_period
+               ON accounting_period.id = matched_run.accounting_period_id
+             LEFT JOIN pay_cycle cycle
+               ON cycle.id = matched_run.pay_cycle_id
+            WHERE q.legal_entity_id = $2
+              AND q.kind = 'sick_leave_attendance_conflict'
+              AND q.status <> 'resolved'
+              AND (
+                (accounting_period.id IS NOT NULL
+                  AND (q.subject_ref->>'entry_date')::date >= to_date(trim(accounting_period.year_month::text) || '-01', 'YYYY-MM-DD')
+                  AND (q.subject_ref->>'entry_date')::date < to_date(trim(accounting_period.year_month::text) || '-01', 'YYYY-MM-DD') + interval '1 month')
+                OR
+                (cycle.id IS NOT NULL
+                  AND (q.subject_ref->>'entry_date')::date >= GREATEST(
+                    cycle.period_start,
+                    to_date(trim(p.period_ref) || '-01', 'YYYY-MM-DD'))
+                  AND (q.subject_ref->>'entry_date')::date <= LEAST(
+                    COALESCE(cycle.period_end, date_trunc('month', cycle.period_start)::date + interval '1 month' - interval '1 day'),
+                    to_date(trim(p.period_ref) || '-01', 'YYYY-MM-DD') + interval '1 month' - interval '1 day'))
+              )
+            ORDER BY q.person_id, q.subject_ref->>'entry_date', q.id
+            LIMIT 1`,
+          [run.id, run.legal_entity_id],
+        )
+        if (unresolvedSickConflicts[0]) {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.SickLeaveAttendanceConflict,
+            status: 409,
+            messageAr:
+              `لا يمكن تجميد النسخة بسبب تعارض الحضور مع الإجازة المرضية في ${unresolvedSickConflicts[0].entry_date}. ` +
+              'صحّح الحضور من شبكة الدوام الشهرية ثم أعد تشغيل الرواتب. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.',
+            messageEn:
+              `the payroll run has an unresolved sick-leave/attendance conflict on ${unresolvedSickConflicts[0].entry_date}; correct attendance and rerun before freezing`,
+            details: {
+              run_id: run.id,
+              queue_item_id: unresolvedSickConflicts[0].id,
+              person_id: unresolvedSickConflicts[0].person_id,
+              entry_date: unresolvedSickConflicts[0].entry_date,
+            },
+          })
+        }
+
         let blocker: BlockingItem | null = null
         if (run.accounting_period_id) {
           const { rows: periods } = await tx.query<{
@@ -1298,6 +1376,9 @@ function parseHalts(haltReasons: unknown): Array<{
   employment_contract_id?: string
   reason: PayrollRunResponse['halts'][number]['reason']
   queue_item_id: string | null
+  conflict_item_ids?: string[]
+  conflict_dates?: string[]
+  rule_ids?: string[]
 }> {
   const valid = new Set([
     'negative_net',
@@ -1312,6 +1393,7 @@ function parseHalts(haltReasons: unknown): Array<{
     'override_unmatched',
     'negative_net_suspended',
     'segment_conflict',
+    'sick_leave_attendance_conflict',
     'required_seconds_zero',
     'pay_model_error',
   ])
@@ -1321,6 +1403,9 @@ function parseHalts(haltReasons: unknown): Array<{
     employment_contract_id?: string
     reason: PayrollRunResponse['halts'][number]['reason']
     queue_item_id: string | null
+    conflict_item_ids?: string[]
+    conflict_dates?: string[]
+    rule_ids?: string[]
     summed_net?: string
     payslip_id?: string
   }> = []
@@ -1337,6 +1422,19 @@ function parseHalts(haltReasons: unknown): Array<{
       ...(typeof contractId === 'string' ? { employment_contract_id: contractId } : {}),
       reason: reason as PayrollRunResponse['halts'][number]['reason'],
       queue_item_id: typeof queueItemId === 'string' ? queueItemId : null,
+      ...((entry as { conflict_item_ids?: unknown }).conflict_item_ids instanceof Array
+        ? { conflict_item_ids: ((entry as { conflict_item_ids: unknown[] }).conflict_item_ids).filter((id): id is string => typeof id === 'string') }
+        : {}),
+      ...((entry as { conflict_dates?: unknown }).conflict_dates instanceof Array
+        ? {
+            conflict_dates: ((entry as { conflict_dates: unknown[] }).conflict_dates)
+              .filter((date): date is string => typeof date === 'string' && dateString.safeParse(date).success)
+              .sort(),
+          }
+        : {}),
+      ...((entry as { rule_ids?: unknown }).rule_ids instanceof Array
+        ? { rule_ids: ((entry as { rule_ids: unknown[] }).rule_ids).filter((id): id is string => typeof id === 'string') }
+        : {}),
       ...(typeof (entry as { summed_net?: unknown }).summed_net === 'string'
         ? { summed_net: String((entry as { summed_net: string }).summed_net) }
         : {}),

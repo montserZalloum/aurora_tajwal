@@ -1040,6 +1040,8 @@ async function kindsRail(ctx: ScopeContext): Promise<ReviewQueueKindRailEntry[]>
     // WS-C3 alongside the spec's list — the rail and its witness had to move together, because
     // a rail that greys a kind the code already raises tells the supervisor nothing detects it.
     'segment_conflict',
+    // G-93 — payroll raises the measured sick-leave/attendance conflict after live checks.
+    'sick_leave_attendance_conflict',
   ])
   const rail: ReviewQueueKindRailEntry[] = []
   for (const kind of QUEUE_KINDS) {
@@ -1073,7 +1075,10 @@ async function kindsRail(ctx: ScopeContext): Promise<ReviewQueueKindRailEntry[]>
       // forced here for the same reason the item is INSERTED with `blocks_close = true`: a site
       // that later edits its `queue_sla` must not be able to quietly unblock closing a month that
       // still holds a contested day.
-      blocks_close: kind === 'cross_contract_overlap' || kind === 'segment_conflict' || sla.blocks_close,
+      blocks_close: kind === 'cross_contract_overlap'
+        || kind === 'segment_conflict'
+        || kind === 'sick_leave_attendance_conflict'
+        || sla.blocks_close,
       queue_sla_rule_id: resolved?.ruleId ?? null,
       detector_shipped: shipped.has(kind),
     })

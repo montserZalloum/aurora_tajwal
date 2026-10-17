@@ -108,6 +108,12 @@ const HALT_LEGEND: Record<PayslipHaltReason, { label: string; rule: string; mean
     meaning:
       'وصلت بصمة جهاز تغطّي وقت حضور اعتمده المشرف. الكشف موقوف لهذا الموظف وحده حتى يُحسم التعارض في T-6؛ حضور اليوم المعتمد لم يتغيّر ولم تُزد الساعات.',
   },
+  sick_leave_attendance_conflict: {
+    label: 'حضور يتداخل مع إجازة مرضية معتمدة',
+    rule: 'G-93 · PD-698',
+    meaning:
+      'لا يُحتسب الأساسي ولا أجر الإجازة المرضية لهذا الشخص حتى يُصحّح الحضور المسجّل.',
+  },
   negative_net: {
     label: 'صافي سالب',
     rule: 'BR-9e · INV-12',
@@ -189,6 +195,7 @@ const HALT_TONE: Record<PayslipHaltReason, 'red' | 'orange' | 'purple' | 'amber'
   // Red like `negative_net`: both are «money is on hold until a person decides», and both
   // block the close. `amber` would read as a warning that does not stop anything.
   segment_conflict: 'red',
+  sick_leave_attendance_conflict: 'red',
   negative_net: 'red',
   continuity: 'orange',
   no_rule: 'purple',
@@ -281,6 +288,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const meQuery = useMe()
   const reasonCodesQuery = useReasonCodes('payroll')
   const reasonCodes = reasonCodesQuery.data?.rows ?? []
+  const canOpenAttendanceGrid = (meQuery.data?.permissions ?? []).includes('attendance.attendance_record.manage')
   const canOverrideClassification = (meQuery.data?.permissions ?? []).includes('payroll.run.override_classification')
   const selectedOverrideReason = reasonCodes.find((reason) => reason.id === classificationOverrideReasonCode)
   const classificationOverrideNoteTrimmed = classificationOverrideNote.trim()
@@ -541,25 +549,49 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               سجّل القرار
             </Button>
           )}
+          {(h.reason === 'sick_leave_attendance_conflict'
+            || Boolean(h.conflict_dates?.length)
+            || Boolean(h.conflict_item_ids?.length)) && (
+            <div className="mt-1 max-w-[34rem] text-[10px] leading-relaxed text-red-700">
+              <p data-testid={TESTIDS.p2.sickLeaveAttendanceConflict}>
+                صحّح الحضور من{' '}{canOpenAttendanceGrid
+                  ? <Link data-testid={TESTIDS.p2.sickLeaveAttendanceConflictT1} className="font-bold underline" to="/attendance/monthly-grid">شبكة الدوام الشهرية</Link>
+                  : <span className="font-bold">شبكة الدوام الشهرية</span>}{' '}ثم أعد تشغيل الرواتب. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.
+              </p>
+              <p data-testid={TESTIDS.p2.sickLeaveAttendanceConflictDetails} className="mt-1 font-semibold">
+                {h.conflict_dates?.length
+                  ? `الأيام المتعارضة: ${h.conflict_dates.join('، ')}. `
+                  : 'افتح عناصر المراجعة لمعرفة الأيام المتعارضة. '}
+                المبلغ الموقوف لهذا الشخص صفر؛ لا يُحتسب الأساسي ولا أجر الإجازة المرضية.
+              </p>
+            </div>
+          )}
         </div>
       ),
     },
     {
       key: 'queue',
       header: 'طابور المراجعة',
-      render: (h) =>
-        h.queue_item_id ? (
-          <Link
-            data-testid={TESTIDS.p2.queueItem}
-            to={`/attendance/queues?item=${h.queue_item_id}`}
-            className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 hover:underline"
-          >
-            <ArrowLeft className="w-3 h-3" />
-            فتح العنصر
-          </Link>
+      render: (h) => {
+        const itemIds = h.conflict_item_ids?.length ? h.conflict_item_ids : h.queue_item_id ? [h.queue_item_id] : []
+        return itemIds.length > 0 ? (
+          <div className="flex flex-col items-start gap-1">
+            {itemIds.map((id, index) => (
+              <Link
+                key={id}
+                data-testid={TESTIDS.p2.queueItem}
+                to={`/attendance/queues?item=${id}`}
+                className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 hover:underline"
+              >
+                <ArrowLeft className="w-3 h-3" />
+                {itemIds.length > 1 ? `فتح تعارض ${index + 1}` : 'فتح العنصر'}
+              </Link>
+            ))}
+          </div>
         ) : (
           <span className="text-slate-400 text-[10px]">بلا عنصر طابور</span>
-        ),
+        )
+      },
     },
   ]
 

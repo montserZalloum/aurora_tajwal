@@ -42,7 +42,8 @@ import { templateEnabled } from './common.js'
  * adds `negative_net`, `tax_brackets_missing` and `roster_exceeds_nominal`. Because the
  * GENERATED DEFAULT of `by_kind` changes, `queue_sla` is versioned: v1 (two blocking
  * kinds), v2 (five), and v3 (six, including `classification_missing` with its visibility
- * recipient) are frozen. PD-661 adds `cross_contract_overlap`, so v4 has seven blocking
+ * recipient) are frozen. PD-661 adds `cross_contract_overlap`; G-93 adds the sick-leave
+ * attendance conflict, so v4 has eight blocking
  * kinds. A v1, v2 or v3 rule keeps its historical answer (AD-2).
  *
  * The cost is that `by_kind` is REPLACED, not merged, when a site profile overrides it —
@@ -95,10 +96,11 @@ export const QUEUE_KINDS_BLOCKING_CLOSE = [
   'roster_exceeds_nominal',
   'classification_missing',
   'cross_contract_overlap',
+  'sick_leave_attendance_conflict',
 ] as const satisfies readonly QueueKind[]
 
 /**
- * The shipped table: twenty-three kinds ordinary, seven blocking. Written as a function rather than
+ * The shipped table: twenty-four kinds ordinary, eight blocking. Written as a function rather than
  * a literal so `QUEUE_KINDS_BLOCKING_CLOSE` is the single source of the split — a new blocking
  * kind is one line, in one place, and the default and the assertion cannot disagree.
  */

@@ -141,6 +141,8 @@ const SHIPPED_QUEUE_KINDS = new Set<QueueKind>([
   // It moved here in WS-C3, the lane that gave it its money effects — leaving it out would have
   // made this list a false statement about the product rather than a fixture gap.
   'segment_conflict',
+  // G-93: the payroll live-measurement hook raises this conflict kind.
+  'sick_leave_attendance_conflict',
 ])
 const NOT_YET_SHIPPED_QUEUE_KINDS = QUEUE_KINDS.filter((kind) => !SHIPPED_QUEUE_KINDS.has(kind))
 

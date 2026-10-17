@@ -305,11 +305,10 @@ describe('phase 5 · strict refusal of an unknown parameter', () => {
 })
 
 describe('queue kinds (PD-542)', () => {
-  it('QUEUE_KINDS has 31 entries, including payroll, billing, coverage, and overlap blockers', () => {
-    // PD-673 R7 appended segment_conflict, the thirty-first. It is CRITICAL and blocks close,
-    // and it is deliberately NOT presence-holding: the day stays present on its approved
-    // segments, so the item alone moves no pay.
-    expect(QUEUE_KINDS).toHaveLength(31)
+  it('QUEUE_KINDS has 32 entries, including payroll, billing, coverage, and overlap blockers', () => {
+    // PD-673 R7 appended segment_conflict; G-93 appends the measured sick-leave/attendance
+    // finding. Both are hard close blockers and neither admits a manual resolution.
+    expect(QUEUE_KINDS).toHaveLength(32)
     expect([...PAYROLL_QUEUE_KINDS]).toEqual([
       'negative_net',
       'tax_brackets_missing',
@@ -317,14 +316,16 @@ describe('queue kinds (PD-542)', () => {
       'cycle_window_breach',
       'ss_pot_divergence',
       'advance_reconciliation_gap',
+      'sick_leave_attendance_conflict',
     ])
     // Phase 7 (spec §2.2 step 5, §2.7) appended the billing run's two, both non-blocking.
     expect([...BILLING_QUEUE_KINDS]).toEqual(['billing_no_rate', 'billing_correction_choice'])
-    expect([...QUEUE_KINDS].slice(-5)).toEqual([
+    expect([...QUEUE_KINDS].slice(-6)).toEqual([
       ...BILLING_QUEUE_KINDS,
       'classification_missing',
       'cross_contract_overlap',
       'segment_conflict',
+      'sick_leave_attendance_conflict',
     ])
     expect(RESOLUTION_KINDS_BY_QUEUE_KIND.classification_missing).toEqual(['acknowledged'])
     expect(RESOLUTION_KINDS_BY_QUEUE_KIND.cross_contract_overlap).toEqual(['corrected'])
@@ -335,13 +336,15 @@ describe('queue kinds (PD-542)', () => {
       const resolutions = RESOLUTION_KINDS_BY_QUEUE_KIND[kind]
       if (kind === 'cross_contract_overlap') {
         expect(resolutions, 'corrected requests the live re-check after repair').toEqual(['corrected'])
+      } else if (kind === 'sick_leave_attendance_conflict') {
+        expect(resolutions, 'the measured sick conflict has no manual resolution').toEqual([])
       } else {
         expect(resolutions.length, `${kind} admits no resolution`).toBeGreaterThan(0)
       }
     }
   })
 
-  it('seven kinds block the close, and the generated default agrees', () => {
+  it('eight kinds block the close, and the generated default agrees', () => {
     expect([...QUEUE_KINDS_BLOCKING_CLOSE]).toEqual([
       'unauthorised_overtime',
       'negative_rest_gap',
@@ -350,6 +353,7 @@ describe('queue kinds (PD-542)', () => {
       'roster_exceeds_nominal',
       'classification_missing',
       'cross_contract_overlap',
+      'sick_leave_attendance_conflict',
     ])
     const parsed = queueSlaParameters.parse({})
     const blocking = QUEUE_KINDS.filter((kind) => parsed.by_kind[kind]?.blocks_close === true)

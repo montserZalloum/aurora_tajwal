@@ -55,6 +55,7 @@ describe('gate p5 · leave caps: annual is shortened; sick keeps the full absenc
       payRateKind: 'monthly',
       payRate: '600.0000',
       hoursPerDay: 8,
+      workedDays: [],
       classify: false,
     })
 
@@ -101,6 +102,7 @@ describe('gate p5 · leave caps: annual is shortened; sick keeps the full absenc
       payRateKind: 'monthly',
       payRate: '600.0000',
       hoursPerDay: 8,
+      workedDays: [],
       classify: false,
     })
     await seedLeaveBalanceFixture({

@@ -727,6 +727,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       {' '}زر «تحقق من التصحيح» يعيد فحص الفترات الحية؛ لن يغلق البند ما دام التداخل قائماً.
                     </Callout>
                   )}
+                  {detail.kind === 'sick_leave_attendance_conflict' && (() => {
+                    const subject = detail.subject_ref as unknown as Record<string, unknown>
+                    const entryDate = typeof subject['entry_date'] === 'string' ? subject['entry_date'] : null
+                    return (
+                      <Callout data-testid={TESTIDS.t7.sickLeaveAttendanceConflict} tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="حضور مسجّل خلال إجازة مرضية معتمدة">
+                        {entryDate && <>التاريخ المتعارض: <Code>{entryDate}</Code>.{' '}</>}
+                        صحّح الحضور من شبكة الدوام الشهرية ثم أعد تشغيل الرواتب. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.
+                        {' '}{canOpenGrid
+                          ? <Link data-testid={TESTIDS.t7.sickLeaveAttendanceConflictT1} to="/attendance/monthly-grid" className="font-bold underline">فتح شبكة الدوام الشهرية لتصحيح الحضور</Link>
+                          : <span className="font-bold">تصحيح الحضور من شبكة الدوام الشهرية يتطلب صلاحية تعديل سجل الحضور</span>}
+                      </Callout>
+                    )
+                  })()}
                   {/* PD-504 — an unknown badge is settled on E-4, not here: the mapping makes the
                       identifier, a rerun of the batch attributes the punches and closes this item. */}
                   {detail.kind === 'unknown_badge' && (
@@ -874,7 +887,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     </Callout>
                   )}
 
-                  {detail.kind !== 'negative_net' && (
+                  {detail.kind !== 'negative_net' && detail.kind !== 'sick_leave_attendance_conflict' && (
                   <Card title="الإجراءات" icon={<Users className="w-3.5 h-3.5" />}>
                     <div className="flex flex-wrap items-end gap-2">
                       <Field

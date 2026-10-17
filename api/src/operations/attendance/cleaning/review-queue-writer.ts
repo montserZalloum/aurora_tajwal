@@ -15,6 +15,7 @@ type Queryable = Pick<Tx, 'query'>
 const QUANTITY_REFRESH_KINDS: ReadonlySet<QueueKind> = new Set([
   'roster_mismatch', 'over_20h_span', 'over_16h_person_day', 'over_24h_person_day',
   'geographic_implausibility', 'cross_statement_duplicate', 'negative_rest_gap',
+  'sick_leave_attendance_conflict',
 ])
 
 /** One kind's resolved SLA — or the all-null/false shape a caller uses when no rule set is

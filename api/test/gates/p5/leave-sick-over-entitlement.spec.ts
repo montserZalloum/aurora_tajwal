@@ -81,6 +81,7 @@ describe('gate p5 · sick excess: keep the absence, consume only the paid entitl
       payRateKind: 'monthly',
       payRate: '600.0000',
       hoursPerDay: 8,
+      workedDays: [],
       classify: false,
     })
     const request = await seedLeaveRequestFixture({
@@ -110,6 +111,7 @@ describe('gate p5 · sick excess: keep the absence, consume only the paid entitl
       payRateKind: 'monthly',
       payRate: '600.0000',
       hoursPerDay: 8,
+      workedDays: [],
       classify: false,
     })
     const asOf = today()
@@ -158,6 +160,7 @@ describe('gate p5 · sick excess: keep the absence, consume only the paid entitl
       payRateKind: 'monthly',
       payRate: '600.0000',
       hoursPerDay: 8,
+      workedDays: [],
       classify: false,
     })
     await seedLeaveBalanceFixture({
@@ -197,6 +200,7 @@ describe('gate p5 · sick excess: keep the absence, consume only the paid entitl
       payRateKind: 'monthly',
       payRate: '600.0000',
       hoursPerDay: 8,
+      workedDays: [],
       classify: false,
     })
     await seedLeaveBalanceFixture({
@@ -238,6 +242,7 @@ describe('gate p5 · sick excess: keep the absence, consume only the paid entitl
       payRateKind: 'monthly',
       payRate: '600.0000',
       hoursPerDay: 8,
+      workedDays: [],
       classify: false,
     })
     await seedLeaveBalanceFixture({
@@ -278,6 +283,7 @@ describe('gate p5 · sick excess: keep the absence, consume only the paid entitl
       payRateKind: 'monthly',
       payRate: '600.0000',
       hoursPerDay: 8,
+      workedDays: [],
       classify: false,
     })
     await seedLeaveBalanceFixture({

@@ -75,6 +75,7 @@ describe('F2 · Phosphate: full rate on both types, symmetric cap, bereavement a
       payRateKind: 'monthly',
       payRate: '290.0000',
       hoursPerDay: 8,
+      workedDays: [], // The case isolates leave tiers; incidental attendance would now refuse sick approval.
       classify: false,
     })
 
@@ -118,6 +119,7 @@ describe('F2 · Phosphate: full rate on both types, symmetric cap, bereavement a
       payRateKind: 'monthly',
       payRate: '290.0000',
       hoursPerDay: 8,
+      workedDays: [], // Keep the sick-tier case free of unrelated payroll-effective attendance.
       classify: false,
     })
 

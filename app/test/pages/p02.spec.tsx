@@ -51,10 +51,11 @@ import { TESTIDS } from '../../src/testids'
  *   · `PayrollRunResponse {run, halts, counts, rule_snapshot_id, rule_set_version,
  *     input_snapshot_id}` — `run.ts:56-64`; `PayrollRunHalt {person_id, reason,
  *     queue_item_id}` — `run.ts:39-44`.
- *   · `PAYSLIP_HALT_REASONS` — the fourteen closed values (`enums.ts:95-105`): `negative_net`,
+ *   · `PAYSLIP_HALT_REASONS` — the closed halt vocabulary (`enums.ts:95-105`): `negative_net`,
  *     `continuity`, `no_rule`, `ambiguous_rule`, `tax_brackets_empty`,
  *     `roster_exceeds_nominal`, `ss_reservation_pending`, `denominator_inversion`,
- *     `ss_pot_missing`. spec §2.1 / §5 P-2: the `KIND_LEGEND` maps to these.
+ *     `ss_pot_missing`. The current contract also includes the run-specific and conflict
+ *     reasons added since the original page spec; P-2 maps every member of this set.
  *   · `PayrollRunPayslipsResponse {rows, total_row_count, totals}` — `run.ts:90-99`
  *     (INV-9).
  *   · T-7's path is `/attendance/queues` (`screens.ts:107`); a halt's `queue_item_id`
@@ -62,7 +63,7 @@ import { TESTIDS } from '../../src/testids'
  *
  * The approved page (PD-6) today reads `PAYSLIPS` / `CYCLE_MATRIX` / `EMPLOYEES` and
  * fakes the run with a 900 ms `setTimeout`; its local `BlockKind` legend has four members,
- * not the contract's fourteen. No request leaves the browser.
+ * not the contract's fifteen. No request leaves the browser.
  */
 
 function screenDef(id: string): ScreenDef {
@@ -154,6 +155,7 @@ const HALTS: PayrollRunHalt[] = PAYSLIP_HALT_REASONS.map((reason, index) => ({
       }
     : {}),
   ...(reason === 'negative_net' ? { summed_net: '-59.6200' } : {}),
+  ...(reason === 'sick_leave_attendance_conflict' ? { conflict_dates: ['2026-05-12', '2026-05-13'] } : {}),
 }))
 
 function runResponse(status: 'running' | 'completed', done: number): PayrollRunResponse {
@@ -325,7 +327,7 @@ function serveP2PaymentFreeze() {
   serve('GET', /^\/api\/auth\/me$/, {
     body: {
       user: { id: 'USER-P02', login: 'payroll', display_name: 'محاسب الرواتب' },
-      realm: 'staff', roles: ['payroll_accountant'], permissions: ['payroll.run.freeze'], scopes: [], field_visibility: {},
+      realm: 'staff', roles: ['payroll_accountant'], permissions: ['payroll.run.freeze', 'attendance.attendance_record.manage'], scopes: [], field_visibility: {},
     },
   })
   serve('POST', new RegExp(`^/api/payroll/runs/${RUN_ID}/freeze$`), () => {
@@ -639,6 +641,56 @@ describe('P-2 states the results table\'s total_row_count', () => {
 // ── the halted list by reason with its queue link (spec §5 P-2; gate §3.2) ───
 
 describe('P-2 lists the halts BY REASON with their queue items', () => {
+  it('shows sick-conflict dates and the zero-pay outcome with correction guidance', async () => {
+    serveP2()
+    serve('GET', /^\/api\/auth\/me$/, {
+      body: {
+        user: { id: 'USER-P02', login: 'payroll', display_name: 'محاسب الرواتب' },
+        realm: 'staff', roles: ['payroll_accountant'],
+        permissions: ['payroll.run.read', 'attendance.attendance_record.manage'],
+        scopes: [], field_visibility: {},
+      },
+    })
+    mount()
+    await startRun()
+
+    const detail = await screen.findByTestId('p2-sick-leave-attendance-conflict-details')
+    expect(detail.textContent).toContain('2026-05-12، 2026-05-13')
+    expect(detail.textContent).toContain('المبلغ الموقوف لهذا الشخص صفر')
+    expect(detail.textContent).toContain('لا يُحتسب الأساسي ولا أجر الإجازة المرضية')
+    expect(screen.getByTestId(TESTIDS.p2.sickLeaveAttendanceConflict).textContent).toContain('المسؤول المخوّل')
+    expect(screen.getByTestId(TESTIDS.p2.sickLeaveAttendanceConflict).textContent).toContain('شبكة الدوام الشهرية')
+    expect(screen.getByTestId(TESTIDS.p2.sickLeaveAttendanceConflictT1).getAttribute('href')).toBe('/attendance/monthly-grid')
+    expect(screen.getByTestId(TESTIDS.p2.sickLeaveAttendanceConflict).textContent).not.toMatch(/T-\d|P-\d/)
+  })
+
+  it('keeps sick-conflict dates visible when an earlier halt reason remains primary', async () => {
+    serveP2()
+    const earlierHalt = HALTS.find((halt) => halt.reason === 'ss_pot_missing')
+    if (!earlierHalt) throw new Error('the fixture must include the earlier ss_pot_missing halt reason')
+    serve('GET', new RegExp(`^/api/payroll/runs/${RUN_ID}$`), () => {
+      const response = runResponse('completed', 3)
+      return {
+        body: {
+          ...response,
+          halts: [{
+            ...earlierHalt,
+            conflict_item_ids: [queueId('sick_leave_attendance_conflict')],
+            conflict_dates: ['2026-05-12'],
+          }],
+          counts: { ...response.counts, halted: 1 },
+        },
+      }
+    })
+    mount()
+    await startRun()
+
+    const detail = await screen.findByTestId(TESTIDS.p2.sickLeaveAttendanceConflictDetails)
+    expect(detail.textContent).toContain('2026-05-12')
+    expect(detail.textContent).toContain('لا يُحتسب الأساسي ولا أجر الإجازة المرضية')
+    expect(screen.getByTestId(TESTIDS.p2.queueItem).getAttribute('href')).toContain('queues?item=')
+  })
+
   it('renders every served halt reason\'s queue_item_id as a link to T-7', async () => {
     serveP2()
     mount()
@@ -676,11 +728,13 @@ describe('P-2 lists the halts BY REASON with their queue items', () => {
       ).toHaveLength(0)
     }
     expect(screen.getAllByText('مقام المطلوب صفر لعقد الشفتات').length).toBeGreaterThan(0)
+    expect(screen.getAllByTestId('p2-sick-leave-attendance-conflict').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('حضور يتداخل مع إجازة مرضية معتمدة').length).toBeGreaterThan(0)
     expect(screen.getByText('موظف اختبار QA-E01')).toBeTruthy()
     expect(screen.getByText('01M41G184P8K6SEV1Z0Z0400G1')).toBeTruthy()
   })
 
-  it('the KIND_LEGEND represents every PAYSLIP_HALT_REASONS member — fourteen, not the prototype\'s four', async () => {
+  it('the KIND_LEGEND represents every PAYSLIP_HALT_REASONS member', async () => {
     serveP2()
     mount()
     await startRun()

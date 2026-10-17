@@ -576,6 +576,8 @@ export const TESTIDS = {
     overlapRepairT1: 't7-overlap-repair-t1', overlapRepairT6: 't7-overlap-repair-t6',
     segmentConflict: 't7-segment-conflict', segmentConflictT6: 't7-segment-conflict-t6',
     segmentCorrectionT6: 't7-segment-correction-t6',
+    sickLeaveAttendanceConflict: 't7-sick-leave-attendance-conflict',
+    sickLeaveAttendanceConflictT1: 't7-sick-leave-attendance-conflict-t1',
     geographicRecordSubject: 't7-geographic-record-subject',
     assignee: 't7-assignee', resolve: 't7-resolve', defer: 't7-defer', escalate: 't7-escalate',
     resolutionRef: 't7-resolution-ref', discardReason: 't7-discard-reason', resolutionNote: 't7-resolution-note', confirmResolution: 't7-confirm-resolution', cancelResolution: 't7-cancel-resolution',
@@ -598,6 +600,9 @@ export const TESTIDS = {
     negativeNetPropose: 'p2-negative-net-propose', negativeNetRerun: 'p2-negative-net-rerun',
     overlapRefusal: 'p2-overlap-refusal',
     allowanceStale: 'p2-allowance-stale', recomputeAllowance: 'p2-recompute-allowance', allowanceStaleRow: 'p2-allowance-stale-row',
+    sickLeaveAttendanceConflict: 'p2-sick-leave-attendance-conflict',
+    sickLeaveAttendanceConflictT1: 'p2-sick-leave-attendance-conflict-t1',
+    sickLeaveAttendanceConflictDetails: 'p2-sick-leave-attendance-conflict-details',
     negativeNetDecisionStale: 'p2-negative-net-decision-stale',
     freeze: 'p2-freeze', freezeStatus: 'p2-freeze-status', freezeDialog: 'dialog-p2-freeze',
     freezeReason: 'p2-freeze-reason', confirmFreeze: 'p2-confirm-freeze', cancelFreeze: 'p2-cancel-freeze',
@@ -626,7 +631,7 @@ export const TESTIDS = {
     negativeNetDecisionStale: 'p4-negative-net-decision-stale', unpaidDays: 'p4-unpaid-days',
   },
   p5: {
-    balanceRow: 'p5-balance-row', unpaidDays: 'p5-unpaid-days',
+    balanceRow: 'p5-balance-row', unpaidDays: 'p5-unpaid-days', approvalError: 'p5-approval-error',
   },
   p6: {
     statusFilter: 'p6-status-filter', row: 'p6-row', request: 'p6-request',

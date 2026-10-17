@@ -71,6 +71,8 @@ export const DOMAIN_ERROR_CODES = {
   ClassificationIncomplete: 'ClassificationIncomplete',
   /** PD-661: money or close refused while a cross-contract overlap remains unresolved. 409, no override. */
   CrossContractOverlapUnresolved: 'CrossContractOverlapUnresolved',
+  /** G-93: sick-leave approval refused because payroll-effective attendance already exists. */
+  SickLeaveAttendanceConflict: 'SickLeaveAttendanceConflict',
   /** Same Idempotency-Key, different request body. 422. */
   IdempotencyKeyConflict: 'IdempotencyKeyConflict',
   /** A payload failed its schema — targeting, parameters, scope_level. 422 with per-field details. */

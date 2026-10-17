@@ -1,0 +1,355 @@
+import { DOMAIN_ERROR_CODES, DomainError } from '@tajwal/contracts'
+import {
+  lockPersonSegments,
+  raiseQueueItems,
+  resolveQueueSlaForEntity,
+  type QueueRecheck,
+  type QueueItemSla,
+  type QueueItemWrite,
+} from '../../operations/attendance/index.js'
+import type { WriteContext } from '../../platform/db/repository.js'
+import type { Tx } from '../../platform/db/tx.js'
+import { fixedPayExemptVerdicts } from '../../operations/attendance/facts/fixed-pay-exempt.js'
+
+export const SICK_LEAVE_ATTENDANCE_CONFLICT = 'sick_leave_attendance_conflict' as const
+
+export type SickLeaveAttendanceConflict = {
+  personId: string
+  entryDate: string
+  queueItemIds: string[]
+  leaveRequestIds: string[]
+  attendanceRecordIds: string[]
+}
+
+type ConflictRow = {
+  legal_entity_id: string
+  person_id: string
+  entry_date: string
+  leave_request_ids: string[]
+  attendance_record_ids: string[]
+  attendance_contract_ids: string[]
+  leave_contract_ids: string[]
+  department_id: string | null
+  site_id: string | null
+}
+
+/** Effective, attributed attendance is priceable only with positive payable seconds. */
+const payrollAttendedDayPredicate = (alias: string): string => `${alias}.payable_seconds > 0`
+
+/**
+ * The payroll attendance predicate: a non-voided, complete, attributed attendance record
+ * with positive effective payable seconds on a date the contract is live. Classification may
+ * still be pending after import, so day_classification is deliberately not required. Bare
+ * punches, absent/excluded/rest records without payable time, and client-final sheets do not
+ * independently prove payroll attendance.
+ */
+const LIVE_CONFLICT_MEASURE_SQL = `
+  WITH candidate_dates AS (
+    SELECT DISTINCT ar.legal_entity_id, ar.person_id, ar.entry_date
+      FROM attendance_record ar
+      JOIN employment_contract ec
+        ON ec.id = ar.employment_contract_id
+       AND ec.legal_entity_id = ar.legal_entity_id
+       AND ec.effective_from <= ar.entry_date
+       AND (ec.effective_to IS NULL OR ar.entry_date < ec.effective_to)
+     WHERE ar.legal_entity_id = $1
+       AND ($2::text[] IS NULL OR ar.person_id = ANY($2::text[]))
+       AND ($3::date IS NULL OR ar.entry_date >= $3::date)
+       AND ($4::date IS NULL OR ar.entry_date <= $4::date)
+       AND ($5::text[] IS NULL OR ar.id = ANY($5::text[]))
+       AND NOT ar.voided_by_reattribution
+       AND ${payrollAttendedDayPredicate('ar')}
+  )
+  SELECT cd.legal_entity_id, cd.person_id,
+         to_char(cd.entry_date, 'YYYY-MM-DD') AS entry_date,
+         array_agg(DISTINCT lr.id ORDER BY lr.id) AS leave_request_ids,
+         array_agg(DISTINCT ar.id ORDER BY ar.id) AS attendance_record_ids,
+         array_agg(DISTINCT ar.employment_contract_id ORDER BY ar.employment_contract_id) AS attendance_contract_ids,
+         array_agg(DISTINCT leave_contract.id ORDER BY leave_contract.id) AS leave_contract_ids,
+         min(leave_contract.department_id) AS department_id,
+         min(leave_contract.site_id) AS site_id
+    FROM candidate_dates cd
+    JOIN attendance_record ar
+      ON ar.legal_entity_id = cd.legal_entity_id
+     AND ar.person_id = cd.person_id
+     AND ar.entry_date = cd.entry_date
+     AND NOT ar.voided_by_reattribution
+     AND ${payrollAttendedDayPredicate('ar')}
+    JOIN employment_contract attendance_contract
+      ON attendance_contract.id = ar.employment_contract_id
+     AND attendance_contract.legal_entity_id = ar.legal_entity_id
+     AND attendance_contract.effective_from <= ar.entry_date
+     AND (attendance_contract.effective_to IS NULL OR ar.entry_date < attendance_contract.effective_to)
+    JOIN leave_request lr
+      ON lr.legal_entity_id = cd.legal_entity_id
+     AND lr.person_id = cd.person_id
+     AND lr.status = 'approved'
+     AND lr.from_date <= cd.entry_date
+     AND lr.to_date >= cd.entry_date
+    JOIN leave_type lt
+      ON lt.id = lr.leave_type_id
+     AND lt.legal_entity_id = lr.legal_entity_id
+     AND lt.kind = 'sick'
+    JOIN employment_contract leave_contract
+      ON leave_contract.id = lr.employment_contract_id
+     AND leave_contract.legal_entity_id = lr.legal_entity_id
+     AND leave_contract.effective_from <= cd.entry_date
+     AND (leave_contract.effective_to IS NULL OR cd.entry_date < leave_contract.effective_to)
+   WHERE NOT EXISTS (
+     SELECT 1
+       FROM accounting_period protected_period
+      WHERE protected_period.legal_entity_id = cd.legal_entity_id
+        AND protected_period.year_month = to_char(cd.entry_date, 'YYYY-MM')
+        AND protected_period.status IN ('proposed', 'closed')
+        AND protected_period.department_id = ANY(ARRAY[
+          ar.department_id, attendance_contract.department_id, leave_contract.department_id
+        ]::text[])
+   )
+   GROUP BY cd.legal_entity_id, cd.person_id, cd.entry_date
+   ORDER BY cd.person_id, cd.entry_date`
+
+export async function sickAttendanceConflictDatesForApproval(
+  tx: Tx,
+  input: { legalEntityId: string; personId: string; employmentContractId: string; fromDate: string; toDate: string },
+): Promise<string[]> {
+  const { rows } = await tx.query<{ entry_date: string; attendance_contract_id: string }>(
+    `SELECT DISTINCT to_char(ar.entry_date, 'YYYY-MM-DD') AS entry_date,
+                     ar.employment_contract_id AS attendance_contract_id
+       FROM attendance_record ar
+       JOIN employment_contract ec
+         ON ec.id = ar.employment_contract_id
+        AND ec.legal_entity_id = ar.legal_entity_id
+        AND ec.effective_from <= ar.entry_date
+        AND (ec.effective_to IS NULL OR ar.entry_date < ec.effective_to)
+      WHERE ar.legal_entity_id = $1
+        AND ar.person_id = $2
+        AND ar.entry_date BETWEEN $3::date AND $4::date
+        AND NOT ar.voided_by_reattribution
+        AND ${payrollAttendedDayPredicate('ar')}
+      ORDER BY entry_date`,
+    [input.legalEntityId, input.personId, input.fromDate, input.toDate],
+  )
+  if (rows.length === 0) return []
+  const contractIds = [...new Set([
+    input.employmentContractId,
+    ...rows.map((row) => row.attendance_contract_id),
+  ])]
+  const verdicts = await fixedPayExemptVerdicts(contractIds, input.fromDate, input.toDate)
+  return [...new Set(rows
+    .filter((row) => verdicts.get(`${input.employmentContractId}|${row.entry_date}`)?.exempt !== true)
+    .filter((row) => verdicts.get(`${row.attendance_contract_id}|${row.entry_date}`)?.exempt !== true)
+    .map((row) => row.entry_date))].sort()
+}
+
+export async function refuseSickLeaveApprovalForAttendance(
+  tx: Tx,
+  input: { legalEntityId: string; personId: string; employmentContractId: string; fromDate: string; toDate: string },
+): Promise<void> {
+  // Approval and attendance writers share the person-arrival advisory lock. Payroll and
+  // classification completion only measure live state and never acquire it, preserving the
+  // global writer order (arrival before classification).
+  await lockPersonSegments(tx, input.personId)
+  const conflictingDates = await sickAttendanceConflictDatesForApproval(tx, input)
+  if (conflictingDates.length === 0) return
+  throw new DomainError({
+    code: DOMAIN_ERROR_CODES.SickLeaveAttendanceConflict,
+    status: 409,
+    messageAr:
+      `لا يمكن اعتماد الإجازة المرضية: يوجد حضور مسجّل في الأيام ${conflictingDates.join('، ')}. ` +
+      'صحّح الحضور من شبكة الدوام الشهرية ثم أعد المحاولة. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.',
+    messageEn:
+      `Sick leave cannot be approved because payroll-effective attendance exists on ${conflictingDates.join(', ')}. Correct the attendance before retrying; if the attendance is genuine, contact an authorised administrator to review the case.`,
+    details: { person_id: input.personId, conflicting_dates: conflictingDates },
+  })
+}
+
+export async function reconcileSickLeaveAttendanceConflicts(
+  tx: Tx,
+  input: {
+    legalEntityId: string
+    personIds?: readonly string[]
+    fromDate?: string
+    toDate?: string
+    attendanceRecordIds?: readonly string[]
+  },
+): Promise<Map<string, SickLeaveAttendanceConflict[]>> {
+  const personIds = input.personIds ? [...new Set(input.personIds)].sort() : null
+  const recordIds = input.attendanceRecordIds ? [...new Set(input.attendanceRecordIds)].sort() : null
+  if (recordIds?.length === 0 || personIds?.length === 0) return new Map()
+  // This is intentionally a read-only measurement. Attendance writers already own the
+  // arrival lock and classification may own its own lock; taking the arrival lock here would
+  // reverse the global arrival → classification order and can deadlock re-pair against drain.
+  const { rows } = await tx.query<ConflictRow>(LIVE_CONFLICT_MEASURE_SQL, [
+    input.legalEntityId,
+    personIds,
+    input.fromDate ?? null,
+    input.toDate ?? null,
+    recordIds,
+  ])
+  if (rows.length === 0) return new Map()
+
+  // Both the attendance pay and the leave line are suppressed for fixed-pay exempt dates.
+  // A finding exists only if the same person-day can contribute both lines. Batch contracts
+  // per measured date so the effective exemption is judged with the canonical dated rule.
+  const contractIdsByDate = new Map<string, Set<string>>()
+  for (const row of rows) {
+    const ids = contractIdsByDate.get(row.entry_date) ?? new Set<string>()
+    row.attendance_contract_ids.forEach((id) => ids.add(id))
+    row.leave_contract_ids.forEach((id) => ids.add(id))
+    contractIdsByDate.set(row.entry_date, ids)
+  }
+  const exemptByContractDate = new Map<string, boolean>()
+  for (const [date, ids] of contractIdsByDate) {
+    const verdicts = await fixedPayExemptVerdicts([...ids], date, date)
+    for (const [key, verdict] of verdicts) exemptByContractDate.set(key, verdict.exempt)
+  }
+  const priceableRows = rows.filter((row) =>
+    row.attendance_contract_ids.some((contractId) =>
+      exemptByContractDate.get(`${contractId}|${row.entry_date}`) !== true)
+    && row.leave_contract_ids.some((contractId) =>
+      exemptByContractDate.get(`${contractId}|${row.entry_date}`) !== true))
+  if (priceableRows.length === 0) return new Map()
+
+  const { rows: entities } = await tx.query<{ code: string }>(
+    'SELECT code FROM legal_entity WHERE id = $1',
+    [input.legalEntityId],
+  )
+  const entityCode = entities[0]?.code
+  if (!entityCode) throw new Error(`sick leave attendance conflict: missing legal entity ${input.legalEntityId}`)
+  const resolved = await resolveQueueSlaForEntity(entityCode, SICK_LEAVE_ATTENDANCE_CONFLICT)
+  const roleCode = resolved?.sla.escalates_to_role ?? null
+  const { rows: roles } = roleCode
+    ? await tx.query<{ id: string }>('SELECT id FROM role WHERE code = $1', [roleCode])
+    : { rows: [] as { id: string }[] }
+  const sla: QueueItemSla = {
+    dueAfterHours: resolved?.sla.due_after_hours ?? null,
+    escalatesToRoleId: roles[0]?.id ?? null,
+    blocksClose: false,
+    queueSlaRuleId: resolved?.ruleId ?? null,
+  }
+
+  const items: QueueItemWrite<'sick_leave_attendance_conflict'>[] = priceableRows.map((row) => ({
+    kind: SICK_LEAVE_ATTENDANCE_CONFLICT,
+    legalEntityId: row.legal_entity_id,
+    subjectRef: { person_id: row.person_id, entry_date: row.entry_date },
+    personId: row.person_id,
+    departmentId: row.department_id,
+    siteId: row.site_id,
+    period: row.entry_date.slice(0, 7),
+    severity: 'high',
+    blocksCloseOverride: true,
+    evidence: {
+      entry_date: row.entry_date,
+      leave_request_ids: row.leave_request_ids,
+      attendance_record_ids: row.attendance_record_ids,
+      attendance_contract_ids: row.attendance_contract_ids,
+      resolution_instruction_ar:
+        'صحّح الحضور من شبكة الدوام الشهرية. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.',
+    },
+  }))
+  await raiseQueueItems(tx, items, () => sla)
+
+  const { rows: openItems } = await tx.query<{ id: string; person_id: string; entry_date: string }>(
+    `SELECT q.id, q.person_id, q.subject_ref->>'entry_date' AS entry_date
+       FROM review_queue_item q
+       JOIN jsonb_to_recordset($3::jsonb) AS conflict(person_id text, entry_date text)
+         ON q.person_id = conflict.person_id
+        AND q.subject_ref->>'entry_date' = conflict.entry_date
+      WHERE q.legal_entity_id = $1
+        AND q.kind = $2
+        AND q.status <> 'resolved'
+      ORDER BY q.person_id, q.subject_ref->>'entry_date', q.id`,
+    [input.legalEntityId, SICK_LEAVE_ATTENDANCE_CONFLICT, JSON.stringify(priceableRows.map((row) => ({
+      person_id: row.person_id,
+      entry_date: row.entry_date,
+    })))],
+  )
+  const conflictsByPerson = new Map<string, SickLeaveAttendanceConflict[]>()
+  for (const row of priceableRows) {
+    const queueItemIds = openItems
+      .filter((item) => item.person_id === row.person_id && item.entry_date === row.entry_date)
+      .map((item) => item.id)
+    const conflict: SickLeaveAttendanceConflict = {
+      personId: row.person_id,
+      entryDate: row.entry_date,
+      queueItemIds,
+      leaveRequestIds: row.leave_request_ids,
+      attendanceRecordIds: row.attendance_record_ids,
+    }
+    const list = conflictsByPerson.get(row.person_id) ?? []
+    list.push(conflict)
+    conflictsByPerson.set(row.person_id, list)
+  }
+  return conflictsByPerson
+}
+
+export async function hasSickLeaveAttendanceConflict(
+  tx: Pick<Tx, 'query'>,
+  legalEntityId: string,
+  personId: string,
+  entryDate: string,
+): Promise<boolean> {
+  const { rows } = await tx.query<{ attendance_contract_id: string; leave_contract_id: string }>(
+    `SELECT DISTINCT ar.employment_contract_id AS attendance_contract_id,
+                     leave_contract.id AS leave_contract_id
+       FROM leave_request lr
+       JOIN leave_type lt ON lt.id = lr.leave_type_id AND lt.legal_entity_id = lr.legal_entity_id
+       JOIN attendance_record ar
+         ON ar.legal_entity_id = lr.legal_entity_id
+        AND ar.person_id = lr.person_id
+        AND ar.entry_date = $3::date
+        AND NOT ar.voided_by_reattribution
+        AND ${payrollAttendedDayPredicate('ar')}
+       JOIN employment_contract ec
+         ON ec.id = ar.employment_contract_id
+        AND ec.legal_entity_id = ar.legal_entity_id
+        AND ec.effective_from <= ar.entry_date
+        AND (ec.effective_to IS NULL OR ar.entry_date < ec.effective_to)
+       JOIN employment_contract leave_contract
+         ON leave_contract.id = lr.employment_contract_id
+        AND leave_contract.legal_entity_id = lr.legal_entity_id
+        AND leave_contract.effective_from <= ar.entry_date
+        AND (leave_contract.effective_to IS NULL OR ar.entry_date < leave_contract.effective_to)
+      WHERE lr.legal_entity_id = $1
+        AND lr.person_id = $2
+        AND lr.status = 'approved'
+        AND lt.kind = 'sick'
+        AND lr.from_date <= ar.entry_date
+        AND lr.to_date >= ar.entry_date`,
+    [legalEntityId, personId, entryDate],
+  )
+  if (rows.length === 0) return false
+  const contractIds = [...new Set(rows.flatMap((row) => [row.attendance_contract_id, row.leave_contract_id]))]
+  const verdicts = await fixedPayExemptVerdicts(contractIds, entryDate, entryDate)
+  return rows.some((row) =>
+    verdicts.get(`${row.attendance_contract_id}|${entryDate}`)?.exempt !== true
+    && verdicts.get(`${row.leave_contract_id}|${entryDate}`)?.exempt !== true)
+}
+
+export const sickLeaveAttendanceConflictRecheck: QueueRecheck = async (items, tx) => {
+  const cleared: { id: string; note: string }[] = []
+  for (const item of items) {
+    const personId = typeof item.subject_ref.person_id === 'string' ? item.subject_ref.person_id : item.person_id
+    const entryDate = typeof item.subject_ref.entry_date === 'string' ? item.subject_ref.entry_date : null
+    if (!personId || !entryDate) continue
+    if (await hasSickLeaveAttendanceConflict(tx, item.legal_entity_id, personId, entryDate)) continue
+    cleared.push({
+      id: item.id,
+      note: `أُعيد قياس الحضور والإجازة المرضية في ${entryDate} ولم يعد يوجد أجر حضور متعارض بعد تصحيح الدوام.`,
+    })
+  }
+  return cleared
+}
+
+export async function runSickLeaveAttendanceConflictWriteCheck(input: {
+  tx: Tx
+  legalEntityId: string
+  attendanceRecordIds: readonly string[]
+  ctx: WriteContext
+}): Promise<void> {
+  void input.ctx // kept on the hook contract for audit-ready extension; the measured queue is payroll-owned.
+  await reconcileSickLeaveAttendanceConflicts(input.tx, {
+    legalEntityId: input.legalEntityId,
+    attendanceRecordIds: input.attendanceRecordIds,
+  })
+}

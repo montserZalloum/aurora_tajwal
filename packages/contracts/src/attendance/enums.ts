@@ -315,6 +315,8 @@ export const QUEUE_KINDS = [
   // CRITICAL, and deliberately NOT presence-holding: the day stays present on its
   // approved segments, so the item alone moves no pay (PD-545 amended).
   'segment_conflict',
+  // G-93 — approved sick leave overlaps a payroll-attended person-day.
+  'sick_leave_attendance_conflict',
 ] as const
 export type QueueKind = (typeof QUEUE_KINDS)[number]
 
@@ -351,9 +353,10 @@ export const QUEUE_KIND_LABEL_AR = {
   classification_missing: 'تصنيف الشهر غير مكتمل',
   cross_contract_overlap: 'تداخل حضور بين عقود الشخص',
   segment_conflict: 'تعارض بين الحضور المعتمد وبصمة الجهاز',
+  sick_leave_attendance_conflict: 'تعارض الإجازة المرضية مع الحضور',
 } as const satisfies Record<QueueKind, string>
 
-// `PAYROLL_QUEUE_KINDS` (the six phase-5 kinds) lives in `payroll/enums.ts`, beside
+// `PAYROLL_QUEUE_KINDS` (the payroll-owned kinds) lives in `payroll/enums.ts`, beside
 // `CLASSIFICATION_QUEUE_KINDS` in the classification module — the same convention: the
 // master `QUEUE_KINDS` list here carries every kind, and each phase's module names its
 // own subset. The six values are the last six of the list above.
@@ -554,6 +557,8 @@ export const RESOLUTION_KINDS_BY_QUEUE_KIND = {
   // there. Nothing here assigns or accepts hours; the money moves as a consequence of the
   // recompute the chosen act triggers.
   segment_conflict: ['adopt_device', 'keep_approved', 'edited'],
+  // G-93 — T-6 changes the attendance fact; no manual T-7 action resolves this measure.
+  sick_leave_attendance_conflict: [],
 } as const satisfies Record<QueueKind, readonly ResolutionKind[]>
 
 /**
@@ -630,6 +635,8 @@ export const QUEUE_KIND_LIFECYCLE = {
   classification_missing: { lifecycle: 'measured', owner: 'classification' },
   cross_contract_overlap: { lifecycle: 'measured', owner: 'classification' },
   segment_conflict: { lifecycle: 'decision' },
+  // G-93 — payroll owns the live measure and closes only after attendance correction clears it.
+  sick_leave_attendance_conflict: { lifecycle: 'measured', owner: 'payroll' },
 } as const satisfies Record<QueueKind, QueueKindLifecycle>
 
 /** The `measured` kinds, optionally only those one owner registers. */

@@ -314,6 +314,7 @@ const SHIPPED_NON_PHASE3_QUEUE_KINDS = new Set<string>([
   'negative_net', 'tax_brackets_missing', 'cycle_window_breach', 'advance_reconciliation_gap',
   'advance_recovery', 'negative_rest_gap', 'cross_statement_duplicate',
   'cross_contract_overlap',
+  'sick_leave_attendance_conflict',
   // PD-673 R8 — WS-A's arrival path INSERTS these rows with `severity: 'critical'` and
   // `blocks_close` (`api/src/operations/attendance/segments/segment-arrival.ts:388-400`),
   // so the detector ships and its rail button is NOT greyed.
@@ -333,7 +334,7 @@ function railEntry(kind: (typeof QUEUE_KINDS_CONTRACT)[number], unresolved: read
     escalates_to_role_id: ROLE_ENG,
     escalates_to_role_name_ar: Q1.escalatesTo,
     // queue.ts:50-56 — exactly two of the twenty kinds ever block an accounting close.
-    blocks_close: kind === 'unauthorised_overtime' || kind === 'negative_rest_gap' || kind === 'cross_contract_overlap' || kind === 'segment_conflict',
+    blocks_close: kind === 'unauthorised_overtime' || kind === 'negative_rest_gap' || kind === 'cross_contract_overlap' || kind === 'segment_conflict' || kind === 'sick_leave_attendance_conflict',
     queue_sla_rule_id: SLA_RULE_ID,
     detector_shipped: isDetectorShipped(kind),
   }
@@ -669,8 +670,8 @@ describe('the kind rail draws one button per kind the CONTRACT declares — twen
     // Twenty through phase 4; phase 5 (P5-T02, spec §3) appended six payroll kinds; phase 7
     // (T04s, spec §2.2 step 5 / §2.7) appended the billing run's two; PD-542 adds the
     // department-month classification blocker; PD-661 adds the repair-only overlap blocker;
-    // PD-673 R8 (WS-A) adds the segment conflict the arrival path raises.
-    expect(QUEUE_KINDS_CONTRACT.length, 'enums.ts QUEUE_KINDS moved off thirty-one').toBe(31)
+    // PD-673 R8 (WS-A) adds segment conflict; G-93 adds the measured sick leave conflict.
+    expect(QUEUE_KINDS_CONTRACT.length, 'enums.ts QUEUE_KINDS moved off thirty-two').toBe(32)
 
     expect(
       railKindButtons().length,
@@ -772,6 +773,41 @@ describe('T-7 shows an over-20-hours item against its employee and attendance da
     const row = mainListRows().find((candidate) => candidate.textContent?.includes('عامل امتداد'))
     expect(row?.textContent).toContain('05/08/2026')
     expect(row?.textContent).not.toContain('18/08/2026')
+  })
+})
+
+describe('T-7 routes sick-leave attendance conflicts to the monthly attendance grid without manual resolution', () => {
+  it('shows the date and correction guidance, and offers no resolve, discard, defer or escalation controls', async () => {
+    const itemId = 'RQ-SICK-ATTENDANCE-1'
+    const personId = 'PERSON-SICK-ATTENDANCE-1'
+    const entryDate = '2026-05-12'
+    rows.push(queueRow({
+      id: itemId,
+      kind: 'sick_leave_attendance_conflict',
+      overdue: false,
+      due_at: '2099-01-01T06:10:00+02:00',
+      person_id: personId,
+      person_name_ar: 'موظف تعارض الإجازة المرضية',
+      entry_date_label: entryDate,
+      subject_ref: { person_id: personId, entry_date: entryDate },
+      evidence: { attendance_record_id: 'ATT-SICK-1', leave_request_id: 'LEAVE-SICK-1', entry_date: entryDate },
+      blocks_close: true,
+    }))
+    mount(`/attendance/queues?item=${itemId}`)
+
+    const guidance = await screen.findByTestId(TESTIDS.t7.sickLeaveAttendanceConflict)
+    expect(guidance.textContent).toContain('2026-05-12')
+    expect(guidance.textContent).toContain('صحّح الحضور')
+    expect(guidance.textContent).toContain('المسؤول المخوّل')
+    expect(guidance.textContent).toContain('شبكة الدوام الشهرية')
+    expect(screen.getByTestId(TESTIDS.t7.sickLeaveAttendanceConflictT1).getAttribute('href'))
+      .toBe('/attendance/monthly-grid')
+    expect(guidance.textContent).not.toMatch(/T-\d|P-\d/)
+    expect(screen.queryByTestId(TESTIDS.t7.resolve)).toBeNull()
+    expect(screen.queryByTestId(TESTIDS.t7.discardReason)).toBeNull()
+    expect(screen.queryByTestId(TESTIDS.t7.defer)).toBeNull()
+    expect(screen.queryByTestId(TESTIDS.t7.escalate)).toBeNull()
+    expect(postedBodies).toEqual([])
   })
 })
 

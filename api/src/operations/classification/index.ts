@@ -61,6 +61,10 @@ import { buildClassificationTraceBuilder } from './trace-builder.js'
 import { buildClassificationTriggerDispatcher } from './triggers.js'
 export { classificationCoverageHooks, type ClassificationCoverageOpenedEvent } from './coverage-hooks.js'
 export {
+  classificationCompletionHooks,
+  type ClassificationCompletionEvent,
+} from './completion-hooks.js'
+export {
   CLASSIFICATION_MISSING_DEFAULTS,
   reconcileClassificationCoverage,
   sweepClassificationCoverageGaps,

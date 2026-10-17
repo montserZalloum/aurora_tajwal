@@ -7,6 +7,7 @@ import { cycleWindowBreachRecheck } from './cycle-window-breach.js'
 import { negativeNetRecheck } from './negative-net.js'
 import { negativeRestGapRecheck } from './negative-rest-gap.js'
 import { taxBracketsMissingRecheck } from './tax-brackets-missing.js'
+import { sickLeaveAttendanceConflictRecheck } from '../sick-leave-attendance-conflict.js'
 
 /**
  * The payroll module's re-check per `measured` queue kind it owns (`QUEUE_KIND_LIFECYCLE`).
@@ -20,9 +21,9 @@ const PAYROLL_QUEUE_RECHECKS = {
   advance_reconciliation_gap: advanceReconciliationGapRecheck,
   cross_statement_duplicate: crossStatementDuplicateRecheck,
   cycle_window_breach: cycleWindowBreachRecheck,
+  sick_leave_attendance_conflict: sickLeaveAttendanceConflictRecheck,
 } as const satisfies { readonly [K in MeasuredQueueKind<'payroll'>]: QueueRecheck }
 
 export function registerPayrollQueueRechecks(): void {
   registerQueueRechecks('payroll', PAYROLL_QUEUE_RECHECKS)
 }
-

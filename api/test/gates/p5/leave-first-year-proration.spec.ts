@@ -4,6 +4,7 @@ import { createLeaveBalanceService, createLeaveRequestService, createLeaveTypeSe
 import type { ScopeContext } from '../../../src/kernel/iam/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { daysText, projectedAccrualDays } from '../../../src/money/payroll/leave/leave-support.js'
+import { today } from '../../../src/platform/time.js'
 import {
   seedLeaveRequestFixture,
   seedLeaveTypesFixture,
@@ -123,7 +124,7 @@ describe('gate p5 · annual grant with first leave-year proration', () => {
     }, CTX)
     expect(approval.capped_at_balance).toBe(true)
     expect(approval.request.days, 'approval caps at the balance-list projection').toBe('10.50')
-    expect((await annualBalance(month.person.id, '2026-10-16')).available).toBe('0.00')
+    expect((await annualBalance(month.person.id, today())).available).toBe('0.00')
 
     const nextYear = await seedPayrollMonthFixture({
       period: '2026-05',

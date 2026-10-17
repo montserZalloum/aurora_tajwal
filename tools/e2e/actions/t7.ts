@@ -293,6 +293,7 @@ async function openDeepLinkedItemOnPage(page: ActionPage, id: string, opts: Acti
       page.getByTestId('t7-resolve').first().waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 }),
       page.getByTestId('t7-assigned-contract-confirm').waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 }),
       page.getByTestId('t7-midnight-ph-decide').waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 }),
+      page.getByTestId('t7-sick-leave-attendance-conflict').waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 }),
     ])
   } catch (cause) {
     throw new HarnessError('TIMEOUT', `T-7 deep-linked item ${id} detail and decision controls did not load.`, { cause })
@@ -319,6 +320,24 @@ export async function readResolutionControls(page: ActionPage, _input: Record<st
   return evidence(page, opts, 'T-7 resolution controls', async () =>
     (await page.getByTestId('t7-resolve').allTextContents()).map((label) => label.replace(/\s+/g, ' ').trim()),
   )
+}
+
+/** Read the sick conflict's monthly-grid correction guidance and confirm T-7 has no manual settlement controls. */
+export async function readSickLeaveAttendanceConflict(page: ActionPage, _input: Record<string, never> = {}, opts: ActionOptions = {}) {
+  return evidence(page, opts, 'T-7 sick leave attendance conflict guidance', async () => {
+    const guidance = page.getByTestId('t7-sick-leave-attendance-conflict')
+    await guidance.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 15_000 })
+    const text = (await guidance.innerText()).replace(/\s+/g, ' ').trim()
+    const t1 = page.getByTestId('t7-sick-leave-attendance-conflict-t1')
+    const link = await t1.count() ? await t1.getAttribute('href') : null
+    return {
+      text,
+      t1Link: link,
+      resolveControlCount: await page.getByTestId('t7-resolve').count(),
+      deferControlCount: await page.getByTestId('t7-defer').count(),
+      escalationControlCount: await page.getByTestId('t7-escalate').count(),
+    }
+  })
 }
 
 /** Assigns one explicitly selected active contract to an attribution-ambiguous person-day. */

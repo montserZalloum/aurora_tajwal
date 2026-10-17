@@ -590,6 +590,26 @@ describe('P-4 takes the held/negative state from the served slip status', () => 
       'the raw halt reason enum is shown to the operator',
     ).toHaveLength(0)
   })
+
+  it('renders the sick-leave attendance halt with actionable Arabic guidance', async () => {
+    const halted: AssembledPayslipResponse = {
+      ...ASSEMBLED,
+      status: 'halted',
+      slips: [{ ...SLIPS[0], status: 'halted', halt_reason: 'sick_leave_attendance_conflict' }, SLIPS[1]],
+    }
+    serveP4(halted)
+    mount()
+    await awaitAssembled()
+
+    await waitFor(() => {
+      expect(document.body.textContent).toContain('تعارض الحضور مع الإجازة المرضية')
+      expect(document.body.textContent).toContain('صحّح الحضور')
+      expect(document.body.textContent).toContain('المسؤول المخوّل')
+      expect(document.body.textContent).toContain('شبكة الدوام الشهرية')
+    })
+    expect(screen.queryAllByText(/^sick_leave_attendance_conflict$/)).toHaveLength(0)
+    expect(document.body.textContent).not.toMatch(/(?:T|P)-\d/)
+  })
 })
 
 // ── the override entry point: the money effect BEFORE approval (spec §5 P-4) ─

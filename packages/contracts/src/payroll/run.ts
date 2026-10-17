@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { id, moneyString, periodString } from '../common.js'
+import { dateString, id, moneyString, periodString } from '../common.js'
 import { pageQuerySchema } from '../pagination.js'
 import { payslipHaltReason, payrollRunStatus, payrollVersionKind } from './enums.js'
 import { negativeNetDecisionStaleNoticeSchema, payrollRunRowSchema, payslipRowSchema } from './rows.js'
@@ -68,6 +68,10 @@ export const payrollRunHaltSchema = z.strictObject({
   employment_contract_id: id.optional(),
   reason: payslipHaltReason,
   queue_item_id: id.nullable(),
+  /** All measured day conflicts behind one person-window halt; queue_item_id stays the primary link. */
+  conflict_item_ids: z.array(id).optional(),
+  /** G-93 dates covered by a measured sick-leave/attendance conflict. */
+  conflict_dates: z.array(dateString).optional(),
   summed_net: moneyString.optional(),
   payslip_id: id.optional(),
   person_name_ar: z.string().nullable().optional(),

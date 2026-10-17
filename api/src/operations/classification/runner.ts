@@ -64,6 +64,7 @@ import { buildAuthorisationSplitService } from './third-pass-authorisation.js'
 import { buildClassificationTraceBuilder } from './trace-builder.js'
 import { reconcileClassificationCoverage } from './coverage-reconcile.js'
 import { effectiveSegmentPredicateForDay } from '../attendance/segments/effective-segments.js'
+import { classificationCompletionHooks } from './completion-hooks.js'
 
 /**
  * P4-T09 — the classification runner (spec §2.9, §4). `runner.ts` owns the ORCHESTRATION
@@ -551,6 +552,12 @@ export function buildClassificationRunner(
         )
         counters.clientFinalSkipped = clientFinal.size
         await finishRun(tx, runId, counters, halts)
+        await classificationCompletionHooks.run({
+          tx,
+          legalEntityId,
+          attendanceRecordIds: records.map((record) => record.id),
+          ctx: { ...ctx, legalEntityId },
+        })
         return { run_id: runId }
       })
     }
@@ -580,8 +587,8 @@ export function buildClassificationRunner(
     })
 
     try {
-      const { counters, halts } = await withTransaction((tx) =>
-        processRecords(
+      const { counters, halts } = await withTransaction(async (tx) => {
+        const result = await processRecords(
           tx,
           prep.legalEntityId,
           prep.records,
@@ -589,8 +596,15 @@ export function buildClassificationRunner(
           ctx,
           createSerializedResolver(createCachedLiveResolver()),
           prep.classifierVersion,
-        ),
-      )
+        )
+        await classificationCompletionHooks.run({
+          tx,
+          legalEntityId: prep.legalEntityId,
+          attendanceRecordIds: prep.records.map((record) => record.id),
+          ctx: { ...ctx, legalEntityId: prep.legalEntityId },
+        })
+        return result
+      })
       counters.clientFinalSkipped = prep.clientFinalSkipped
       await withTransaction((tx) => finishRun(tx, prep.runId, counters, halts))
       return { run_id: prep.runId }
@@ -748,6 +762,12 @@ export function buildClassificationRunner(
         }
         await tx.query('RELEASE SAVEPOINT classification_subject')
         await finishRun(tx, runId, countersOf(outcome), [])
+        await classificationCompletionHooks.run({
+          tx,
+          legalEntityId,
+          attendanceRecordIds: [record.id],
+          ctx: { ...ctx, legalEntityId },
+        })
         return { day_classification: outcome.row, trace_id: outcome.traceId }
       })
     }
@@ -781,9 +801,23 @@ export function buildClassificationRunner(
         await withTransaction((tx) => finishRun(tx, prep.runId, lockedCounters(), []))
         throw lockedPeriodError(prep.record)
       }
-      const outcome = await withTransaction((tx) =>
-        classifySingleRecord(tx, prep.legalEntityId, prep.record, prep.runId, prep.classifierVersion, ctx),
-      )
+      const outcome = await withTransaction(async (tx) => {
+        const result = await classifySingleRecord(
+          tx,
+          prep.legalEntityId,
+          prep.record,
+          prep.runId,
+          prep.classifierVersion,
+          ctx,
+        )
+        await classificationCompletionHooks.run({
+          tx,
+          legalEntityId: prep.legalEntityId,
+          attendanceRecordIds: [prep.record.id],
+          ctx: { ...ctx, legalEntityId: prep.legalEntityId },
+        })
+        return result
+      })
       await withTransaction((tx) => finishRun(tx, prep.runId, countersOf(outcome), []))
       return { day_classification: outcome.row, trace_id: outcome.traceId }
     } catch (error) {

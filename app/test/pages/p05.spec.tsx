@@ -192,6 +192,14 @@ const EVIDENCE_REQUIRED_422: ErrorEnvelope = {
   trace_id: '01TRACE000000000P05EVID01',
 }
 
+const SICK_ATTENDANCE_CONFLICT_409: ErrorEnvelope = {
+  code: 'SickLeaveAttendanceConflict',
+  message_ar: 'لا يمكن اعتماد الإجازة المرضية: يوجد حضور مسجّل في الأيام 2026-05-12، 2026-05-13. صحّح الحضور من شبكة الدوام الشهرية ثم أعد المحاولة. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.',
+  message_en: 'Sick leave approval conflicts with worked attendance days.',
+  details: { conflicting_dates: ['2026-05-12', '2026-05-13'] },
+  trace_id: '01TRACE000000000P05SICK01',
+}
+
 // ── the fetch stub (PD-164) ─────────────────────────────────────────────────
 
 type Reply = { status?: number; body: unknown }
@@ -532,5 +540,20 @@ describe('P-5 approves a request and renders the per-day tier applied', () => {
         'the 422 was swallowed — the operator is not told a document is required',
       ).toBeGreaterThan(0),
     )
+  })
+
+  it('shows the sick attendance refusal and its actionable Arabic dates', async () => {
+    serveP5({ status: 409, body: SICK_ATTENDANCE_CONFLICT_409 })
+    mount()
+    await awaitBalances()
+    await approveServedRequest(null)
+
+    await waitFor(() => expect(callsTo('POST', new RegExp(`^/api/leave-requests/${REQUEST_ID}/approve$`))).toHaveLength(1))
+    const approvalError = await screen.findByTestId('p5-approval-error')
+    expect(approvalError.textContent).toContain(SICK_ATTENDANCE_CONFLICT_409.message_ar)
+    expect(approvalError.textContent).toContain('2026-05-12')
+    expect(approvalError.textContent).toContain('2026-05-13')
+    expect(approvalError.textContent).toContain('شبكة الدوام الشهرية')
+    expect(approvalError.textContent).not.toMatch(/(?:T|P)-\d/)
   })
 })
