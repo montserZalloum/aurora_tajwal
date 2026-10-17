@@ -1,0 +1,26 @@
+{
+  "database": "tajwal_qa_gd_g54_jpmc07_browser3",
+  "sourceSnapshot": "tajwal_qa_jpmc_202607_snap_world",
+  "migration": "1292",
+  "site": "الأبيض",
+  "department": "Belt JPMC",
+  "date": "2026-07-31",
+  "target": {
+    "alias": "J01",
+    "attendanceType": "يوميات",
+    "payRateKind": "daily",
+    "rosterDayKindBefore": "work"
+  },
+  "control": {
+    "alias": "J03",
+    "attendanceType": "يوميات",
+    "payRateKind": "daily",
+    "rosterDayKind": "work"
+  },
+  "originalRule": {
+    "kind": "rest_day_multiplier",
+    "templateVersion": 1,
+    "ruleSetStatus": "draft"
+  },
+  "derivedChange": "One J01 roster assignment interval changes on 31 July to a one-day pattern with a rest day; J03 remains unchanged."
+}

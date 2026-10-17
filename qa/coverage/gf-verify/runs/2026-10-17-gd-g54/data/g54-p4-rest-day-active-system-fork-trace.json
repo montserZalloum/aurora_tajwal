@@ -1,0 +1,4 @@
+{
+  "line": "[ID]",
+  "trace": "لماذا هذا الرقم؟\n§4.5 · G1\nقالب\npay_model\nscope=site([REDACTED]) > scope=system\nاستهداف\ncalendar_days\ncomputed(period)\n31.000\nاستهداف\nemployed_days\nemployment_contract#[REDACTED] live for 31 of 31 days\n31.000\nاستهداف\nsalary\nemployment_contract#[REDACTED]\nمدخل\nbasic_hours\nday_classification rollup (phase 4)\n0.000\nمدخل\nrest_entitlement\nBR-6a rest proration (phase 5, per contract)\n0.000\nمدخل\nholiday_allowance\nBR-8 + FR-FRI-11: this contract's holiday calendar recognises no PH inside the period. NOT an assertion that the month has none.\n0.000\nمدخل\nauthorised_overtime_hours\nFR-ATT-6: the authorised out-of-roster hours this period\n0.000\nأولوية\nformula\ndaily_wage: 0 h (+ 0 rest + 0 holiday)\nناتج\nline_amount\nINV-6: the line truncates to its NUMERIC(18,4) scale — toward zero, never rounding\nتجاوز\noverride\nno override applied — none proposed for this subject and period\nالناتج النهائي\n4.0000"
+}

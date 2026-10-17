@@ -1,0 +1,13 @@
+{
+  "runStatus": "complete",
+  "recordCount": 2,
+  "changedCount": 0,
+  "unchangedCount": 2,
+  "haltedCount": 0,
+  "coverageStatus": "complete",
+  "coverageRecords": 2,
+  "coverageClassified": 2,
+  "coverageMissing": 0,
+  "coverageStale": 0,
+  "coverageHalted": 0
+}

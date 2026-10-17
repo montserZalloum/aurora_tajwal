@@ -1,0 +1,48 @@
+{
+  "runStatus": "محجوب",
+  "runSequence": 1,
+  "haltCount": 16,
+  "target": {
+    "alias": "J01",
+    "lines": [
+      {
+        "type": "basic",
+        "label": "الأجر الأساسي",
+        "quantitySeconds": "0",
+        "quantityHours": "0.0000",
+        "unitRate": "1.75000000000000000000",
+        "amount": "0.0000"
+      },
+      {
+        "type": "rest_day_work",
+        "label": "العمل في يوم الراحة",
+        "quantitySeconds": "14400",
+        "quantityHours": "4.0000",
+        "unitRate": "1.75000000000000000000",
+        "amount": "3.9998"
+      }
+    ]
+  },
+  "control": {
+    "alias": "J03",
+    "lines": [
+      {
+        "type": "basic",
+        "label": "الأجر الأساسي",
+        "quantitySeconds": "28800",
+        "quantityHours": "8.0000",
+        "unitRate": "1.75000000000000000000",
+        "amount": "14.0000"
+      }
+    ]
+  },
+  "uiRestLineFound": true,
+  "oracle": {
+    "writtenRule": "PD-745 / A-10 rest_day_multiplier v2 flat_per_hour",
+    "hours": 4,
+    "flatRateJodPerHour": "1.0000",
+    "expectedRestDayWorkJod": "4.0000",
+    "observedFromActiveRule": "3.9998"
+  },
+  "interpretation": "The payslip reflects the prior active multiplier because the flat-per-hour draft did not activate; it is not a verification of the proposed 1.0000 JOD/hour draft."
+}

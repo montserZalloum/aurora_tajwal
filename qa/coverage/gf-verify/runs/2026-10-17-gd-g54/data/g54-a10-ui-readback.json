@@ -1,0 +1,20 @@
+{
+  "uiReadback": {
+    "kind": "rest_day_multiplier",
+    "priority": 0,
+    "targetingAttributes": [
+      "site",
+      "attendance_type"
+    ]
+  },
+  "sqlReadback": {
+    "templateVersion": 2,
+    "variant": "flat_per_hour",
+    "flatHourlyJod": "1.0000",
+    "multiplier": "0.5714",
+    "enabled": true,
+    "ruleSetStatus": "draft"
+  },
+  "uiEvidence": "screenshots/g54-a10-flat-rest-rule.png",
+  "sqlEvidence": "data/g54-final-readback.json"
+}

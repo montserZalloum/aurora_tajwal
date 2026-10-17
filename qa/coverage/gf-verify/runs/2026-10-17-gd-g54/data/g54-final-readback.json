@@ -1,0 +1,783 @@
+{
+  "database": "tajwal_qa_gd_g54_jpmc07_browser3",
+  "ruleSets": {
+    "sourceStatus": "superseded",
+    "active": {
+      "kind": "system",
+      "status": "active",
+      "version": 4,
+      "effectiveFrom": "2026-07-01",
+      "forkedFromId": "[ID]"
+    },
+    "profileDraft": {
+      "kind": "site_profile",
+      "status": "draft",
+      "version": 1,
+      "forkedFromId": null
+    }
+  },
+  "diagnostic": {
+    "oldJobStatus": "failed",
+    "code": "NoRuleResolves",
+    "kind": "pay_model",
+    "subjectDate": "2026-07-01",
+    "attendanceType": "يوميات",
+    "subjectSite": "الشيدية",
+    "editedProfileSite": "الأبيض",
+    "activeSystemRuleForFailingSubject": 1,
+    "editedProfileRuleForFailingSubject": 0
+  },
+  "ruleCountsByKindAndScope": [
+    {
+      "setKind": "site_profile",
+      "setStatus": "draft",
+      "kind": "absence_policy",
+      "scopeLevel": 3,
+      "count": 1
+    },
+    {
+      "setKind": "site_profile",
+      "setStatus": "draft",
+      "kind": "allowance_proration",
+      "scopeLevel": 3,
+      "count": 1
+    },
+    {
+      "setKind": "site_profile",
+      "setStatus": "draft",
+      "kind": "billing_ot",
+      "scopeLevel": 3,
+      "count": 1
+    },
+    {
+      "setKind": "site_profile",
+      "setStatus": "draft",
+      "kind": "billing_recognition",
+      "scopeLevel": 3,
+      "count": 1
+    },
+    {
+      "setKind": "site_profile",
+      "setStatus": "draft",
+      "kind": "classification_source",
+      "scopeLevel": 3,
+      "count": 1
+    },
+    {
+      "setKind": "site_profile",
+      "setStatus": "draft",
+      "kind": "correction_policy",
+      "scopeLevel": 3,
+      "count": 1
+    },
+    {
+      "setKind": "site_profile",
+      "setStatus": "draft",
+      "kind": "eos",
+      "scopeLevel": 3,
+      "count": 1
+    },
+    {
+      "setKind": "site_profile",
+      "setStatus": "draft",
+      "kind": "fingerprint_exempt_policy",
+      "scopeLevel": 3,
+      "count": 1
+    },
+    {
+      "setKind": "site_profile",
+      "setStatus": "draft",
+      "kind": "grace_policy",
+      "scopeLevel": 3,
+      "count": 1
+    },
+    {
+      "setKind": "site_profile",
+      "setStatus": "draft",
+      "kind": "holiday_allowance",
+      "scopeLevel": 3,
+      "count": 1
+    },
+    {
+      "setKind": "site_profile",
+      "setStatus": "draft",
+      "kind": "income_tax",
+      "scopeLevel": 3,
+      "count": 1
+    },
+    {
+      "setKind": "site_profile",
+      "setStatus": "draft",
+      "kind": "lateness_policy",
+      "scopeLevel": 3,
+      "count": 1
+    },
+    {
+      "setKind": "site_profile",
+      "setStatus": "draft",
+      "kind": "leave_policy",
+      "scopeLevel": 3,
+      "count": 1
+    },
+    {
+      "setKind": "site_profile",
+      "setStatus": "draft",
+      "kind": "midnight_ph",
+      "scopeLevel": 3,
+      "count": 1
+    },
+    {
+      "setKind": "site_profile",
+      "setStatus": "draft",
+      "kind": "ot_authorization",
+      "scopeLevel": 3,
+      "count": 1
+    },
+    {
+      "setKind": "site_profile",
+      "setStatus": "draft",
+      "kind": "ot_rule",
+      "scopeLevel": 3,
+      "count": 2
+    },
+    {
+      "setKind": "site_profile",
+      "setStatus": "draft",
+      "kind": "pay_model",
+      "scopeLevel": 3,
+      "count": 2
+    },
+    {
+      "setKind": "site_profile",
+      "setStatus": "draft",
+      "kind": "ph_multiplier",
+      "scopeLevel": 3,
+      "count": 1
+    },
+    {
+      "setKind": "site_profile",
+      "setStatus": "draft",
+      "kind": "qualifying_day",
+      "scopeLevel": 3,
+      "count": 1
+    },
+    {
+      "setKind": "site_profile",
+      "setStatus": "draft",
+      "kind": "queue_sla",
+      "scopeLevel": 3,
+      "count": 1
+    },
+    {
+      "setKind": "site_profile",
+      "setStatus": "draft",
+      "kind": "rest_day_multiplier",
+      "scopeLevel": 3,
+      "count": 2
+    },
+    {
+      "setKind": "site_profile",
+      "setStatus": "draft",
+      "kind": "rest_proration",
+      "scopeLevel": 3,
+      "count": 2
+    },
+    {
+      "setKind": "site_profile",
+      "setStatus": "draft",
+      "kind": "rounding",
+      "scopeLevel": 3,
+      "count": 1
+    },
+    {
+      "setKind": "site_profile",
+      "setStatus": "draft",
+      "kind": "ss_allocation",
+      "scopeLevel": 3,
+      "count": 1
+    },
+    {
+      "setKind": "site_profile",
+      "setStatus": "draft",
+      "kind": "ss_policy",
+      "scopeLevel": 3,
+      "count": 1
+    },
+    {
+      "setKind": "site_profile",
+      "setStatus": "draft",
+      "kind": "transition_day",
+      "scopeLevel": 3,
+      "count": 1
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "absence_policy",
+      "scopeLevel": 0,
+      "count": 1
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "absence_policy",
+      "scopeLevel": 3,
+      "count": 2
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "allowance_proration",
+      "scopeLevel": 0,
+      "count": 1
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "allowance_proration",
+      "scopeLevel": 3,
+      "count": 2
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "billing_ot",
+      "scopeLevel": 0,
+      "count": 1
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "billing_ot",
+      "scopeLevel": 3,
+      "count": 2
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "billing_recognition",
+      "scopeLevel": 0,
+      "count": 1
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "billing_recognition",
+      "scopeLevel": 3,
+      "count": 2
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "classification_source",
+      "scopeLevel": 0,
+      "count": 1
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "classification_source",
+      "scopeLevel": 3,
+      "count": 2
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "correction_policy",
+      "scopeLevel": 0,
+      "count": 1
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "correction_policy",
+      "scopeLevel": 3,
+      "count": 2
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "eos",
+      "scopeLevel": 0,
+      "count": 1
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "eos",
+      "scopeLevel": 3,
+      "count": 2
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "fingerprint_exempt_policy",
+      "scopeLevel": 0,
+      "count": 1
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "fingerprint_exempt_policy",
+      "scopeLevel": 3,
+      "count": 2
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "grace_policy",
+      "scopeLevel": 0,
+      "count": 1
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "grace_policy",
+      "scopeLevel": 3,
+      "count": 2
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "holiday_allowance",
+      "scopeLevel": 0,
+      "count": 1
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "holiday_allowance",
+      "scopeLevel": 3,
+      "count": 2
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "income_tax",
+      "scopeLevel": 0,
+      "count": 1
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "income_tax",
+      "scopeLevel": 3,
+      "count": 2
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "lateness_policy",
+      "scopeLevel": 0,
+      "count": 1
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "lateness_policy",
+      "scopeLevel": 3,
+      "count": 2
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "leave_policy",
+      "scopeLevel": 0,
+      "count": 1
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "leave_policy",
+      "scopeLevel": 3,
+      "count": 2
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "midnight_ph",
+      "scopeLevel": 0,
+      "count": 1
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "midnight_ph",
+      "scopeLevel": 3,
+      "count": 2
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "ot_authorization",
+      "scopeLevel": 0,
+      "count": 1
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "ot_authorization",
+      "scopeLevel": 3,
+      "count": 2
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "ot_rule",
+      "scopeLevel": 0,
+      "count": 1
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "ot_rule",
+      "scopeLevel": 3,
+      "count": 4
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "pay_model",
+      "scopeLevel": 0,
+      "count": 4
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "pay_model",
+      "scopeLevel": 3,
+      "count": 4
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "ph_multiplier",
+      "scopeLevel": 0,
+      "count": 1
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "ph_multiplier",
+      "scopeLevel": 3,
+      "count": 2
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "qualifying_day",
+      "scopeLevel": 0,
+      "count": 1
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "qualifying_day",
+      "scopeLevel": 3,
+      "count": 2
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "queue_sla",
+      "scopeLevel": 0,
+      "count": 1
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "queue_sla",
+      "scopeLevel": 3,
+      "count": 2
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "rest_day_multiplier",
+      "scopeLevel": 0,
+      "count": 1
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "rest_day_multiplier",
+      "scopeLevel": 3,
+      "count": 4
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "rest_proration",
+      "scopeLevel": 0,
+      "count": 1
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "rest_proration",
+      "scopeLevel": 3,
+      "count": 4
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "rounding",
+      "scopeLevel": 0,
+      "count": 1
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "rounding",
+      "scopeLevel": 3,
+      "count": 2
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "ss_allocation",
+      "scopeLevel": 0,
+      "count": 1
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "ss_allocation",
+      "scopeLevel": 3,
+      "count": 2
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "ss_policy",
+      "scopeLevel": 0,
+      "count": 1
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "ss_policy",
+      "scopeLevel": 3,
+      "count": 2
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "transition_day",
+      "scopeLevel": 0,
+      "count": 1
+    },
+    {
+      "setKind": "system",
+      "setStatus": "active",
+      "kind": "transition_day",
+      "scopeLevel": 3,
+      "count": 2
+    }
+  ],
+  "roster": [
+    {
+      "alias": "J01",
+      "dayKind": "work",
+      "rosterHours": 8,
+      "patternCode": "JPMC-2026-07-K",
+      "validFrom": "2026-07-01",
+      "validTo": "2026-07-31"
+    },
+    {
+      "alias": "J01",
+      "dayKind": "rest",
+      "rosterHours": 0,
+      "patternCode": "G54-DERIVED-J01-20260731",
+      "validFrom": "2026-07-31",
+      "validTo": null
+    },
+    {
+      "alias": "J03",
+      "dayKind": "work",
+      "rosterHours": 8,
+      "patternCode": "JPMC-2026-07-K",
+      "validFrom": "2026-07-01",
+      "validTo": null
+    }
+  ],
+  "attendanceAndClassification": [
+    {
+      "alias": "J01",
+      "actualSeconds": 14400,
+      "basicSeconds": 0,
+      "restSeconds": 14400
+    },
+    {
+      "alias": "J03",
+      "actualSeconds": 28800,
+      "basicSeconds": 28800,
+      "restSeconds": 0
+    }
+  ],
+  "approval": {
+    "sheetStatus": "supervisor_signed",
+    "approvalState": "completed",
+    "approvalActionCount": 4
+  },
+  "activeRules": [
+    {
+      "kind": "pay_model",
+      "scopeLevel": 3,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "[ID]"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "templateVersion": 1,
+      "parameters": {
+        "enabled": true,
+        "days_param": 27,
+        "day_divisor": 8,
+        "ot_rule_ref": "[ID]",
+        "rate_source": "fixed_site_rate",
+        "fixed_site_rate": "14.0000",
+        "ratio_numerator": "1.0000",
+        "ratio_denominator": "1.0000"
+      }
+    },
+    {
+      "kind": "rest_day_multiplier",
+      "scopeLevel": 3,
+      "targeting": {
+        "all": [
+          {
+            "op": "eq",
+            "attr": "site",
+            "value": "[ID]"
+          },
+          {
+            "op": "eq",
+            "attr": "attendance_type",
+            "value": "يوميات"
+          }
+        ]
+      },
+      "templateVersion": 2,
+      "parameters": {
+        "enabled": true,
+        "variant": "flat_per_hour",
+        "multiplier": "0.5714",
+        "flat_hourly": "1.0000"
+      }
+    }
+  ],
+  "payrollRun": {
+    "sequence": 2,
+    "status": "halted",
+    "haltCount": 16,
+    "yearMonth": "2026-07",
+    "haltReasonsByCode": {
+      "tax_brackets_empty": 16
+    }
+  },
+  "payslipLines": [
+    {
+      "alias": "J01",
+      "moment": "after",
+      "lineType": "basic",
+      "quantitySeconds": 0,
+      "quantityHours": "0.00000000000000000000",
+      "unitRate": "1.75000000000000000000",
+      "amount": "0.0000",
+      "exactAmount": "0.00000000000000000000"
+    },
+    {
+      "alias": "J01",
+      "moment": "after",
+      "lineType": "rest_day_work",
+      "quantitySeconds": 14400,
+      "quantityHours": "4.0000000000000000",
+      "unitRate": "1.00000000000000000000",
+      "amount": "4.0000",
+      "exactAmount": "4.00000000000000000000"
+    },
+    {
+      "alias": "J01",
+      "moment": "before",
+      "lineType": "basic",
+      "quantitySeconds": 0,
+      "quantityHours": "0.00000000000000000000",
+      "unitRate": "1.75000000000000000000",
+      "amount": "0.0000",
+      "exactAmount": "0.00000000000000000000"
+    },
+    {
+      "alias": "J01",
+      "moment": "before",
+      "lineType": "rest_day_work",
+      "quantitySeconds": 14400,
+      "quantityHours": "4.0000000000000000",
+      "unitRate": "1.75000000000000000000",
+      "amount": "3.9998",
+      "exactAmount": "3.99980000000000000000"
+    },
+    {
+      "alias": "J03",
+      "moment": "after",
+      "lineType": "basic",
+      "quantitySeconds": 28800,
+      "quantityHours": "8.0000000000000000",
+      "unitRate": "1.75000000000000000000",
+      "amount": "14.0000",
+      "exactAmount": "14.00000000000000000000"
+    },
+    {
+      "alias": "J03",
+      "moment": "before",
+      "lineType": "basic",
+      "quantitySeconds": 28800,
+      "quantityHours": "8.0000000000000000",
+      "unitRate": "1.75000000000000000000",
+      "amount": "14.0000",
+      "exactAmount": "14.00000000000000000000"
+    }
+  ],
+  "oracle": {
+    "hours": 4,
+    "flatHourly": "1.0000",
+    "expectedAmount": "4.0000",
+    "actualUnitRate": "1.00000000000000000000",
+    "actualAmount": "4.0000",
+    "passed": true
+  },
+  "previousAndCurrentBasic": [
+    {
+      "alias": "J01",
+      "moment": "after",
+      "amount": "0.0000"
+    },
+    {
+      "alias": "J01",
+      "moment": "before",
+      "amount": "0.0000"
+    },
+    {
+      "alias": "J03",
+      "moment": "after",
+      "amount": "14.0000"
+    },
+    {
+      "alias": "J03",
+      "moment": "before",
+      "amount": "14.0000"
+    }
+  ],
+  "basicsUnchanged": true,
+  "controlRestLines": 0,
+  "sqlEvidence": "sql/g54-final-active-system-fork-readback.txt"
+}
