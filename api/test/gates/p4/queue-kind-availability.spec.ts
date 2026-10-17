@@ -57,6 +57,9 @@ const EXPECTED_SHIPPED: readonly QueueKind[] = [
   // un-shipped half below is unchanged: `roster_exceeds_nominal` (a halt flag that raises
   // nothing) and `ss_pot_divergence` (a kind with no detector) are still detector-less.
   'segment_conflict',
+  // G-93: approval, attendance-write, classification-completion, and payroll rechecks raise
+  // the measured conflict kind, so T-7 must advertise its detector as shipped.
+  'sick_leave_attendance_conflict',
 ]
 
 /** Still drawn, still greyed: a halt flag that never raises an item, and a kind with no detector. */

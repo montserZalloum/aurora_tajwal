@@ -1,6 +1,27 @@
 {
   "accepted_differences": [
     {
+      "column": "BF",
+      "file_value": "24",
+      "person_key": "بهاءالدين محمود عبدربه الزغبي",
+      "reason": "G-93 (owner decision 17 Oct 2026): Sick!row9 is a monthly 24 h total without dates. This employee has attended hours on May 2–7, 11–21, 24–27 and 31; only May 1 and 10 are attendance-free 8 h roster days. The file pays the attendance and sick totals in the month, but does not identify a shared date or per-day sick amount. The harness places those 16 h only and leaves 8 h unassigned.",
+      "rule": "date-less sick aggregate cannot be assigned to an attended person-day under G-93"
+    },
+    {
+      "column": "BG",
+      "file_value": "12.903225806451614",
+      "person_key": "بهاءالدين محمود عبدربه الزغبي",
+      "reason": "G-93 (owner decision 17 Oct 2026): Sick!row9 is a monthly 24 h total without dates. This employee has attended hours on May 2–7, 11–21, 24–27 and 31; only May 1 and 10 are attendance-free 8 h roster days. The file pays the attendance and sick totals in the month, but does not identify a shared date or per-day sick amount. The harness places those 16 h only and leaves 8 h unassigned. File BG is 12.903225806 JOD; harness sick pay for 16 h is 8.602141935 JOD (delta −4.301083871 JOD).",
+      "rule": "date-less sick aggregate cannot be assigned to an attended person-day under G-93"
+    },
+    {
+      "column": "BJ",
+      "file_value": "581.8622887864823",
+      "person_key": "بهاءالدين محمود عبدربه الزغبي",
+      "reason": "G-93 (owner decision 17 Oct 2026): the 0.001711 JOD gross delta follows from placing only 16 h of this date-less 24 h total on May 1 and 10. The workbook records a monthly sick amount of 12.903225806 JOD and monthly attendance, but provides no sick dates or per-day money to support a third request day or a synthetic overlap.",
+      "rule": "date-less sick aggregate cannot be assigned to an attended person-day under G-93"
+    },
+    {
       "column": "AP",
       "file_value": "73.333",
       "person_key": "احمد علي حسن الداوديه",

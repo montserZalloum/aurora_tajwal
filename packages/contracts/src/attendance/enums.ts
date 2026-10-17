@@ -275,7 +275,8 @@ export type AdjustmentKind = (typeof ADJUSTMENT_KINDS)[number]
  * commercial owner); migration 0709 appends the same two, both `blocks_close = false`
  * because the invoice, not the payroll close, is where they bite. PD-542 appends
  * `classification_missing`, the classification coverage gate for one department-month.
- * All reuse this table, this API and this screen.
+ * All reuse this table, this API and this screen. Migration 1293 adds G-93's
+ * `sick_leave_attendance_conflict` after PD-661 and PD-673.
  */
 export const QUEUE_KINDS = [
   'unpaired_punch',

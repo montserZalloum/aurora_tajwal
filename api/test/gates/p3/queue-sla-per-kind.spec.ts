@@ -201,8 +201,8 @@ describe('queue_sla · what the seed actually wrote', () => {
          FROM rule_template t
    CROSS JOIN LATERAL jsonb_each(t.parameter_schema -> 'properties') AS p(key, value)
         WHERE t.kind = 'queue_sla'
-          -- PD-542 / PD-661: queue_sla is versioned (v4 added a by_kind default) and
-          -- the check reads the CURRENT version's row, never the union of both.
+          -- PD-542 / PD-661 / G-93: queue_sla v4 added cross-contract blocking and v5
+          -- added sick-leave attendance blocking. Read the CURRENT version's row, never the union.
           AND t.template_version = (SELECT max(template_version) FROM rule_template WHERE kind = 'queue_sla')`,
     )
     expect(rows[0]?.keys).toEqual([
