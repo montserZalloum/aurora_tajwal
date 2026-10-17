@@ -1,0 +1,42 @@
+{
+  "gap": "G-92",
+  "case": "rate-change",
+  "database": "tajwal_qa_gdv1_phos_g92_rate",
+  "month": "2026-07",
+  "actionError": {
+    "class": "environment",
+    "kind": "API_NON_2XX",
+    "status": 409,
+    "code": "ClassificationIncomplete",
+    "messageAr": null,
+    "coverageCounts": {
+      "missing": 0,
+      "stale": 0,
+      "halted": 0,
+      "unassessed_days": 6,
+      "total_gaps": 6
+    }
+  },
+  "classificationRun": {
+    "scope": "department",
+    "period": "2026-07",
+    "permissionVerified": true,
+    "runStatus": "complete",
+    "recordCount": 155,
+    "changedCount": 0,
+    "unchangedCount": 155,
+    "haltedCount": 0,
+    "lockedSkipped": 0,
+    "clientFinalSkipped": 0,
+    "queueItemsOpened": 0,
+    "queueItemsClosed": 0,
+    "coverageStatus": "complete",
+    "coverageRecords": 155,
+    "coverageClassified": 155,
+    "coverageMissing": 0,
+    "coverageStale": 0,
+    "coverageHalted": 0
+  },
+  "classification": "environment",
+  "verdict": "BLOCKED"
+}

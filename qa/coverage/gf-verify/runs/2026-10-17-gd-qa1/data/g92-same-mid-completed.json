@@ -1,0 +1,228 @@
+{
+  "gap": "G-92",
+  "case": "same-mid",
+  "database": "tajwal_qa_gdv1_phos_g92_mid",
+  "aliases": {
+    "person": "P990",
+    "department": "Phosphate"
+  },
+  "month": "2026-07",
+  "actors": {
+    "t2": "U-121 / preparer",
+    "classification": "U-140 / project manager",
+    "payroll": "U-104 / payroll owner"
+  },
+  "t2": {
+    "decisions": [
+      {
+        "alias": "T2-15-A",
+        "date": "2026-07-15",
+        "decision": "accept_roster_suggestion",
+        "httpStatus": 201,
+        "attendanceOrigin": "roster_suggestion_accepted"
+      },
+      {
+        "alias": "T2-22-A",
+        "date": "2026-07-22",
+        "decision": "accept_roster_suggestion",
+        "httpStatus": 201,
+        "attendanceOrigin": "roster_suggestion_accepted"
+      },
+      {
+        "alias": "T2-27-A",
+        "date": "2026-07-27",
+        "decision": "accept_roster_suggestion",
+        "httpStatus": 201,
+        "attendanceOrigin": "roster_suggestion_accepted"
+      },
+      {
+        "alias": "T2-31-A",
+        "date": "2026-07-31",
+        "decision": "accept_roster_suggestion",
+        "httpStatus": 201,
+        "attendanceOrigin": "roster_suggestion_accepted"
+      },
+      {
+        "alias": "T2-31-B",
+        "date": "2026-07-31",
+        "decision": "accept_roster_suggestion",
+        "httpStatus": 201,
+        "attendanceOrigin": "roster_suggestion_accepted"
+      },
+      {
+        "alias": "T2-31-C",
+        "date": "2026-07-31",
+        "decision": "accept_roster_suggestion",
+        "httpStatus": 201,
+        "attendanceOrigin": "roster_suggestion_accepted"
+      }
+    ],
+    "targetCount": 6,
+    "expectedCountsByDate": [
+      {
+        "date": "2026-07-15",
+        "accepted": 1
+      },
+      {
+        "date": "2026-07-22",
+        "accepted": 1
+      },
+      {
+        "date": "2026-07-27",
+        "accepted": 1
+      },
+      {
+        "date": "2026-07-31",
+        "accepted": 3
+      }
+    ],
+    "sqlCountsByDate": [
+      {
+        "date": "2026-07-15",
+        "accepted": 1
+      },
+      {
+        "date": "2026-07-22",
+        "accepted": 1
+      },
+      {
+        "date": "2026-07-27",
+        "accepted": 1
+      },
+      {
+        "date": "2026-07-31",
+        "accepted": 3
+      }
+    ],
+    "matched": true
+  },
+  "classification": {
+    "ui": {
+      "scope": "department",
+      "period": "2026-07",
+      "permissionVerified": true,
+      "runStatus": "complete",
+      "recordCount": 161,
+      "changedCount": 0,
+      "unchangedCount": 161,
+      "haltedCount": 0,
+      "lockedSkipped": 0,
+      "clientFinalSkipped": 0,
+      "queueItemsOpened": 0,
+      "queueItemsClosed": 0,
+      "coverageStatus": "complete",
+      "coverageRecords": 161,
+      "coverageClassified": 161,
+      "coverageMissing": 0,
+      "coverageStale": 0,
+      "coverageHalted": 0
+    },
+    "sql": {
+      "records": 161,
+      "classified": 161,
+      "unclassified": 0
+    },
+    "matched": true,
+    "error": null
+  },
+  "independentOracle": {
+    "formula": "990.2000×(200 + 40×25/26)/248",
+    "monthlyBasic": "952.1153",
+    "source": "lanes-gd/money/REPORT.md G-92 hand calculation; PRD-INV-5/6, BR-10b, PD-747"
+  },
+  "run": {
+    "browser": {
+      "id": "01M54V980PD1F2X72HKZDF60BQ",
+      "sequence": 1,
+      "status": "محجوب",
+      "blockerCount": 15,
+      "blockerKinds": [
+        "missing_tax_bracket",
+        "social_security_wage_bound"
+      ]
+    },
+    "persisted": {
+      "sequence": 1,
+      "status": "halted"
+    },
+    "error": null,
+    "unrelatedTaxOrSocialSecurityHalt": true,
+    "haltReasonCounts": [
+      {
+        "reason": "ss_pot_missing",
+        "count": 4
+      },
+      {
+        "reason": "tax_brackets_empty",
+        "count": 11
+      }
+    ],
+    "haltBlockerCount": 15,
+    "haltClass": "environment"
+  },
+  "p4": {
+    "browserSlips": [
+      {
+        "version": "primary",
+        "status": "محجوبة",
+        "basic": [
+          "475.4434"
+        ]
+      },
+      {
+        "version": "sibling",
+        "status": "محجوبة",
+        "basic": [
+          "476.6719"
+        ]
+      }
+    ],
+    "browserBasic": [
+      "475.4434",
+      "476.6719"
+    ],
+    "browserTotal": "952.1153",
+    "sqlBasic": [
+      "476.6719",
+      "475.4434"
+    ],
+    "sqlTotal": "952.1153",
+    "contracts": [
+      {
+        "rate": "990.2000",
+        "effectiveFrom": "2026-07-01",
+        "effectiveTo": "2026-07-16"
+      },
+      {
+        "rate": "990.2000",
+        "effectiveFrom": "2026-07-16",
+        "effectiveTo": null
+      }
+    ],
+    "visibleVersions": 2,
+    "expected": {
+      "total": "952.1153",
+      "segments": [],
+      "versions": 2
+    },
+    "matched": true,
+    "error": null
+  },
+  "evidence": {
+    "screenshots": [
+      "screenshots/g92-same-mid-t2-assessment-2026-07-15.png",
+      "screenshots/g92-same-mid-t2-assessment-2026-07-22.png",
+      "screenshots/g92-same-mid-t2-assessment-2026-07-27.png",
+      "screenshots/g92-same-mid-t2-assessment-2026-07-31.png",
+      "screenshots/g92-same-mid-classification.png",
+      "screenshots/g92-same-mid-p2.png",
+      "screenshots/g92-same-mid-p4-primary.png",
+      "screenshots/g92-same-mid-p4-sibling.png"
+    ],
+    "trace": "traces/g92-same-mid-p2-p4-money-path.zip",
+    "sql": "sql/1792238196464-g92-same-mid-final-sql-readback.txt"
+  },
+  "verdict": "VERIFIED",
+  "classificationForNonPass": null,
+  "note": "P-2 halted with 15 unrelated items: 4 ss_pot_missing; 11 tax_brackets_empty. Classification: environment. P-4 and SQL basic-line evidence were collected."
+}
