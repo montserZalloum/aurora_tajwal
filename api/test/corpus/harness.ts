@@ -1340,6 +1340,12 @@ export type CorpusRunLine = {
    * budget is `0.0001 × line_count`; the file keeps the spreadsheet's full binary float.
    */
   line_count?: number
+  /**
+   * G-91/G-92: earlier monthly basic/leave lines in the same carry group that were
+   * actually truncated at 4 dp before this recipient line. The cell precision budget is
+   * bounded by this count × 0.0001.
+   */
+  monthly_carry_prior_truncated_line_count?: number
 }
 export type CorpusRun = {
   runId: string
@@ -1390,6 +1396,173 @@ function recordAdvanceRepaymentFileDelta(
 /** Corpus column keys use the uppercased semantic leave kind (PD-433). */
 const LEAVE_KIND_TO_CODE: Record<'sick' | 'annual', string> = { sick: 'SICK', annual: 'ANNUAL' }
 
+export type MonthlyCarryPrecisionTraceRow = {
+  person_id: string
+  period_ref: string
+  contract_id: string
+  supersedes_contract_id: string | null
+  effective_from: string
+  line_id: string | null
+  line_type: string | null
+  leave_code: string | null
+  sequence: number | null
+  exact_amount: string | null
+  amount: string | null
+  is_monthly_carry: boolean
+  is_carry_recipient: boolean
+}
+
+export type MonthlyCarryPrecisionBudget = {
+  person_id: string
+  line_type: string
+  leave_code: string | null
+  prior_truncated_line_count: number
+}
+
+/**
+ * Preserve the carry evidence collected from the engine's original traces when the corpus
+ * override pass re-collects the frozen run. An override can replace a line trace and remove
+ * its G-91/G-92 formula markers, although the line still carries the already allocated amount.
+ */
+export function preserveMonthlyCarryPrecisionBudgets(
+  originalLines: readonly CorpusRunLine[],
+  recollectedLines: readonly CorpusRunLine[],
+): CorpusRunLine[] {
+  const originalBudgetByCell = new Map(
+    originalLines
+      .filter((line) => line.monthly_carry_prior_truncated_line_count !== undefined)
+      .map((line) => [
+        JSON.stringify([line.person_key, line.column_code]),
+        line.monthly_carry_prior_truncated_line_count!,
+      ] as const),
+  )
+  return recollectedLines.map((line) => {
+    const key = JSON.stringify([line.person_key, line.column_code])
+    const originalBudget = originalBudgetByCell.get(key)
+    if (originalBudget === undefined) return line
+    return {
+      ...line,
+      monthly_carry_prior_truncated_line_count: originalBudget,
+    }
+  })
+}
+
+/**
+ * G-91/G-92: follow the same contract chains as payroll's monthly carry, then count only
+ * earlier lines whose exact amount differs from the stored 4-dp amount. Each final carry
+ * recipient gets a finite display-precision budget of 0.0001 per such line.
+ */
+export function monthlyCarryPrecisionBudgets(
+  rows: readonly MonthlyCarryPrecisionTraceRow[],
+): MonthlyCarryPrecisionBudget[] {
+  const byPersonPeriod = new Map<string, MonthlyCarryPrecisionTraceRow[]>()
+  for (const row of rows) {
+    const key = JSON.stringify([row.person_id, row.period_ref])
+    const group = byPersonPeriod.get(key) ?? []
+    group.push(row)
+    byPersonPeriod.set(key, group)
+  }
+
+  const budgetByRecipient = new Map<string, MonthlyCarryPrecisionBudget>()
+  const recordChainBudgets = (chainRows: readonly MonthlyCarryPrecisionTraceRow[]) => {
+    let pending: MonthlyCarryPrecisionTraceRow[] = []
+    const flush = () => {
+      const recipient = pending.at(-1)
+      if (recipient?.is_carry_recipient && recipient.line_type) {
+        const priorTruncatedLineCount = pending.slice(0, -1).filter((line) =>
+          line.is_monthly_carry &&
+          line.exact_amount !== null &&
+          line.amount !== null &&
+          !new Dec(line.exact_amount).eq(line.amount),
+        ).length
+        if (priorTruncatedLineCount > 0) {
+          const key = JSON.stringify([recipient.person_id, recipient.line_type, recipient.leave_code])
+          const previous = budgetByRecipient.get(key)
+          budgetByRecipient.set(key, {
+            person_id: recipient.person_id,
+            line_type: recipient.line_type,
+            leave_code: recipient.leave_code,
+            prior_truncated_line_count:
+              (previous?.prior_truncated_line_count ?? 0) + priorTruncatedLineCount,
+          })
+        }
+      }
+      pending = []
+    }
+
+    for (const row of chainRows) {
+      if (!row.line_id) continue
+      if (!row.is_monthly_carry) {
+        flush()
+        continue
+      }
+      pending.push(row)
+      if (row.is_carry_recipient) flush()
+    }
+    flush()
+  }
+
+  for (const periodRows of byPersonPeriod.values()) {
+    type ContractRows = {
+      contract_id: string
+      supersedes_contract_id: string | null
+      effective_from: string
+      lines: MonthlyCarryPrecisionTraceRow[]
+    }
+    const contracts = new Map<string, ContractRows>()
+    for (const row of periodRows) {
+      let contract = contracts.get(row.contract_id)
+      if (!contract) {
+        contract = {
+          contract_id: row.contract_id,
+          supersedes_contract_id: row.supersedes_contract_id,
+          effective_from: row.effective_from,
+          lines: [],
+        }
+        contracts.set(row.contract_id, contract)
+      }
+      if (row.line_id) contract.lines.push(row)
+    }
+    for (const contract of contracts.values()) {
+      contract.lines.sort((left, right) => (left.sequence ?? 0) - (right.sequence ?? 0))
+    }
+
+    const children = new Map<string, ContractRows[]>()
+    for (const contract of contracts.values()) {
+      const parent = contract.supersedes_contract_id
+      if (!parent || !contracts.has(parent)) continue
+      const descendants = children.get(parent) ?? []
+      descendants.push(contract)
+      children.set(parent, descendants)
+    }
+    const byEffectiveDate = (left: ContractRows, right: ContractRows) =>
+      left.effective_from.localeCompare(right.effective_from) || left.contract_id.localeCompare(right.contract_id)
+    const roots = [...contracts.values()]
+      .filter((contract) => !contract.supersedes_contract_id || !contracts.has(contract.supersedes_contract_id))
+      .sort(byEffectiveDate)
+    const visited = new Set<string>()
+    for (const root of roots) {
+      const chainRows: MonthlyCarryPrecisionTraceRow[] = []
+      let current: ContractRows | undefined = root
+      while (current && !visited.has(current.contract_id)) {
+        visited.add(current.contract_id)
+        chainRows.push(...current.lines)
+        const descendants: ContractRows[] = children.get(current.contract_id) ?? []
+        current = descendants.length === 1 ? descendants[0] : undefined
+      }
+      recordChainBudgets(chainRows)
+    }
+    // Payroll treats contracts below a branch as separate singleton chains.
+    for (const contract of [...contracts.values()].sort(byEffectiveDate)) {
+      if (visited.has(contract.contract_id)) continue
+      visited.add(contract.contract_id)
+      recordChainBudgets(contract.lines)
+    }
+  }
+
+  return [...budgetByRecipient.values()]
+}
+
 /**
  * PD-401 item 4: for EVERY `expected.cells` key `{person}:{COLUMN}`, the system value is
  * Σ `payslip_line.exact_amount` over the person's slips for the run whose `line_type` is
@@ -1404,7 +1577,7 @@ export async function collectRunLines(
   context: LoadedInputs,
   runId: string,
 ): Promise<{ lines: CorpusRunLine[]; notes: string[] }> {
-  const [{ rows: sums }, { rows: slips }, { rows: nets }, { rows: slipTotals }, { rows: lineCounts }] = await Promise.all([
+  const [{ rows: sums }, { rows: slips }, { rows: nets }, { rows: slipTotals }, { rows: lineCounts }, { rows: monthlyCarryTraceRows }] = await Promise.all([
     ownerPool().query<{ person_id: string; line_type: string; leave_code: string | null; total: string; seconds: string }>(
       // PD-433: a `leave_pay` row's leave_type_id joins to its leave_type.kind (SICK /
       // ANNUAL / …), grouped in ADDITION to (person, line_type) so a person carrying BOTH
@@ -1454,6 +1627,29 @@ export async function collectRunLines(
         GROUP BY p.person_id`,
       [runId],
     ),
+    ownerPool().query<MonthlyCarryPrecisionTraceRow>(
+      `SELECT p.person_id, trim(p.period_ref::text) AS period_ref,
+              c.id AS contract_id, c.supersedes_contract_id,
+              c.effective_from::text AS effective_from,
+              l.id AS line_id, l.line_type, upper(lt.kind) AS leave_code, l.sequence,
+              l.exact_amount::text AS exact_amount, l.amount::text AS amount,
+              COALESCE(
+                rt.steps @> '[{"label":"person_month_basic_entitlement"}]'::jsonb OR
+                rt.steps @> '[{"label":"person_month_paid_leave_entitlement"}]'::jsonb,
+                false
+              ) AS is_monthly_carry,
+              COALESCE(rt.steps @> '[{"label":"split_truncation_carry"}]'::jsonb, false)
+                AS is_carry_recipient
+         FROM payslip p
+         JOIN employment_contract c ON c.id = p.employment_contract_id
+         LEFT JOIN payslip_line l
+           ON l.payslip_id = p.id AND l.line_type = ANY($2::text[])
+         LEFT JOIN leave_type lt ON lt.id = l.leave_type_id
+         LEFT JOIN resolution_trace rt ON rt.id = l.trace_id
+        WHERE p.payroll_run_id = $1 AND p.status = 'computed'
+        ORDER BY p.person_id, p.period_ref, c.effective_from, c.id, l.sequence`,
+      [runId, ['basic', 'leave_pay']],
+    ),
   ])
   const sumByKey = new Map<string, string>()
   const secondsByKey = new Map<string, string>()
@@ -1490,6 +1686,14 @@ export async function collectRunLines(
   const netByPerson = new Map(nets.map((row) => [row.person_id, row.net_payable]))
   const slipTotalsByPerson = new Map(slipTotals.map((row) => [row.person_id, row]))
   const lineCountByPerson = new Map(lineCounts.map((row) => [row.person_id, Number(row.line_count)]))
+  const monthlyCarryPriorCountByPersonLine = new Map<string, number>()
+  for (const budget of monthlyCarryPrecisionBudgets(monthlyCarryTraceRows)) {
+    const key = JSON.stringify([budget.person_id, budget.line_type, budget.leave_code])
+    monthlyCarryPriorCountByPersonLine.set(
+      key,
+      (monthlyCarryPriorCountByPersonLine.get(key) ?? 0) + budget.prior_truncated_line_count,
+    )
+  }
 
   const lines: CorpusRunLine[] = []
   const notes: string[] = []
@@ -1577,12 +1781,21 @@ export async function collectRunLines(
       amount = sumByKey.get(`${month.person.id}|${lineType}`) ?? '0'
     }
     const haltReason = lineType === 'net_payable' ? haltByPerson.get(month.person.id) : undefined
+    const carryLineKind = lineType === 'leave_pay' && leaveKind !== null
+      ? LEAVE_KIND_TO_CODE[leaveKind]
+      : null
+    const monthlyCarryPriorTruncatedLineCount = lineType === 'basic' || carryLineKind !== null
+      ? monthlyCarryPriorCountByPersonLine.get(JSON.stringify([month.person.id, lineType, carryLineKind]))
+      : undefined
     lines.push({
       person_key: personKey,
       column_code: column,
       exact_amount: amount,
       measure,
       line_count: lineCountByPerson.get(month.person.id),
+      ...(monthlyCarryPriorTruncatedLineCount === undefined
+        ? {}
+        : { monthly_carry_prior_truncated_line_count: monthlyCarryPriorTruncatedLineCount }),
       ...(haltReason === undefined ? {} : { halt_reason: haltReason }),
     })
   }
@@ -2195,8 +2408,9 @@ export async function loadExceptions(
   }
 
   const collected = await collectRunLines(unit, context, run.runId)
-  const collectedKeys = new Set(collected.lines.map((line) => `${line.person_key}|${line.column_code}`))
-  const collectedLines = collected.lines.map((line) => {
+  const recollectedLines = preserveMonthlyCarryPrecisionBudgets(run.lines, collected.lines)
+  const collectedKeys = new Set(recollectedLines.map((line) => `${line.person_key}|${line.column_code}`))
+  const collectedLines = recollectedLines.map((line) => {
     const accepted = acceptedDeltas.get(`${line.person_key}|${line.column_code}`)
     if (accepted !== undefined) return { ...line, ...accepted }
     const repayment = advanceRepaymentFileDeltas.get(line.person_key)
@@ -2665,7 +2879,7 @@ export function diffUnit(unit: CorpusUnit, run: CorpusRun): DiffResult {
       const scale =
         (lineType === 'gross' || lineType === 'net') && line.line_count !== undefined
           ? new Dec('0.0001').mul(line.line_count)
-          : new Dec('0.0001')
+          : new Dec('0.0001').mul(Math.max(1, line.monthly_carry_prior_truncated_line_count ?? 0))
       if (delta.abs().lt(scale)) {
         precisionScale = scale.toString()
         differences.push({
@@ -2678,6 +2892,9 @@ export function diffUnit(unit: CorpusUnit, run: CorpusRun): DiffResult {
           delta: delta.toString(),
           bucket: 'c',
           precision_scale: precisionScale,
+          ...(line.monthly_carry_prior_truncated_line_count === undefined
+            ? {}
+            : { monthly_carry_prior_truncated_line_count: line.monthly_carry_prior_truncated_line_count }),
           ...(line.line_count === undefined ? {} : { line_count: line.line_count }),
         })
         continue
