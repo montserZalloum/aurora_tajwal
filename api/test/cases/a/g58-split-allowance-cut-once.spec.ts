@@ -366,11 +366,11 @@ describe('G-58 · a split allowance is cut to 4 dp once, not once per contract v
 
     const parts = await storedLines(started.run_id, [month.contract.id, successorId], 'basic')
     expect(parts.map((part) => [part.employment_contract_id, part.amount]).sort()).toEqual(
-      [[month.contract.id, '241.9354'], [successorId, '309.6775']].sort(),
+      [[month.contract.id, '241.9354'], [successorId, '309.6774']].sort(),
     )
-    // Full-month attendance: 500 × 15/31 + 600 × 16/31 = 551.612903… → 551.6129 once;
-    // the final existing segment line receives the 0.0001 stored remainder.
-    expect(sum(parts.map((part) => part.amount))).toBe('551.6129')
+    // PD-747 starts a new group at a rate change; preserve the two existing segment cuts:
+    // 500 × 15/31 → 241.9354 and 600 × 16/31 → 309.6774, total 551.6128.
+    expect(sum(parts.map((part) => part.amount))).toBe('551.6128')
   }, 120_000)
 
   it('same-rate hourly OT and rest premiums carry the final 4-dp remainder across versions', async () => {

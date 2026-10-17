@@ -4,6 +4,7 @@ import { createContractService } from '../../../src/kernel/identity/index.js'
 import type { ScopeContext } from '../../../src/kernel/iam/index.js'
 import { createSettlementService } from '../../../src/money/disbursement/index.js'
 import { createTraceStore } from '../../../src/kernel/rules/index.js'
+import { createBillingRunService } from '../../../src/money/billing/index.js'
 import { createPayrollRunService } from '../../../src/money/payroll/index.js'
 import { createClassificationRunner } from '../../../src/operations/classification/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
@@ -67,6 +68,7 @@ async function seedMonthly(options: {
   payRate: string
   workedDays?: readonly number[]
   restWeekdays?: readonly number[]
+  acceptOutOfRosterDays?: readonly number[]
   org?: OrgFixture
 }): Promise<PayrollMonthFixture> {
   return seedPayrollMonthFixture({
@@ -81,6 +83,7 @@ async function seedMonthly(options: {
     primary: true,
     classify: false,
     ...(options.workedDays ? { workedDays: options.workedDays } : {}),
+    ...(options.acceptOutOfRosterDays ? { acceptOutOfRosterDays: options.acceptOutOfRosterDays } : {}),
     ...(options.org ? { org: options.org } : {}),
   })
 }
@@ -154,15 +157,41 @@ async function monetaryLines(runId: string, personId: string) {
     line_type: string
     amount: string
     exact_amount: string
+    quantity_seconds: string | null
     trace_id: string | null
   }>(
     `SELECT p.employment_contract_id, l.line_type, l.amount::text AS amount,
+            l.quantity_seconds::text AS quantity_seconds,
             l.exact_amount::text AS exact_amount, l.trace_id
        FROM payslip_line l JOIN payslip p ON p.id = l.payslip_id
        JOIN employment_contract c ON c.id = p.employment_contract_id
       WHERE p.payroll_run_id = $1 AND p.person_id = $2
         AND l.line_type IN ('basic', 'leave_pay')
       ORDER BY c.effective_from, l.sequence`,
+    [runId, personId],
+  )
+  return rows
+}
+
+async function restEntitlementLines(runId: string, personId: string) {
+  const { rows } = await ownerPool().query<{
+    employment_contract_id: string
+    entitled_seconds: string
+    completion_ratio: string
+    quantity_seconds: string | null
+  }>(
+    `SELECT p.employment_contract_id, re.entitled_seconds::text AS entitled_seconds,
+            re.completion_ratio::text AS completion_ratio,
+            rest_line.quantity_seconds::text AS quantity_seconds
+       FROM rest_entitlement re
+       JOIN payslip p ON p.id = re.payslip_id
+       LEFT JOIN LATERAL (
+         SELECT l.quantity_seconds FROM payslip_line l
+          WHERE l.payslip_id = p.id AND l.line_type = 'rest_entitlement'
+          ORDER BY l.sequence LIMIT 1
+       ) rest_line ON true
+      WHERE p.payroll_run_id = $1 AND p.person_id = $2
+      ORDER BY p.employment_contract_id`,
     [runId, personId],
   )
   return rows
@@ -303,8 +332,8 @@ describe('G-91/G-92 · one person-month basic entitlement split across lines and
       }
     }
 
-    // A salary change prices each segment at its own rate while the one absence still uses
-    // the person-month 25/26 completion ratio: 500×8/248 + 600×(192 + 40×25/26)/248.
+    // PD-747: a salary change starts a new group and retains the pre-existing segment-local
+    // completion result: 500×8/248 + 600×(192 + 40×24/25)/248.
     const rateChangeDays = JULY_WORKDAYS.filter((day) => day !== LEAVE_DAY)
     const rateChange = await seedMonthly({
       period: JULY,
@@ -333,11 +362,101 @@ describe('G-91/G-92 · one person-month basic entitlement split across lines and
     const rateLines = await monetaryLines(runId, rateChange.person.id)
     expect(rateLines.filter((line) => line.line_type === 'basic').map((line) => line.amount)).toEqual([
       '16.1290',
-      '557.5682',
+      '557.4193',
     ])
-    expect(storedTotal(rateLines.map((line) => line.amount))).toBe('573.6972')
+    expect(storedTotal(rateLines.map((line) => line.amount))).toBe('573.5483')
     expect(rateLines.map((line) => line.employment_contract_id).toSorted()).toEqual(
       [rateChange.contract.id, rateSuccessorId].toSorted(),
     )
+  }, 180_000)
+
+  it.each([
+    { label: 'unamended month', amended: false },
+    { label: 'same-rate amendment on day 2', amended: true },
+  ])('F1: preserves PD-407 folded rest-day work with paid leave in the $label', async ({ amended }) => {
+    await seedPayrollRuleLayer({ parameters: { rest_day_multiplier: { enabled: false } } })
+    const leaveTypes = await seedLeaveTypesFixture()
+    const annualTypeId = leaveTypes.ANNUAL
+    if (!annualTypeId) throw new Error('seedLeaveTypesFixture returned no ANNUAL id')
+
+    const workedDays = Array.from({ length: 31 }, (_, index) => index + 1).filter((day) => {
+      return new Date(Date.UTC(2026, 4, day)).getUTCDay() !== 5 && day !== 4
+    }).concat(1)
+    const month = await seedMonthly({
+      period: MAY,
+      payRate: '500.0000',
+      workedDays,
+      acceptOutOfRosterDays: [1],
+    })
+    const leaveContractId = amended
+      ? await amend(month.contract.id, month.org, '2026-05-02')
+      : month.contract.id
+    await seedLeave(month, leaveContractId, ['2026-05-04'], annualTypeId)
+    await prepareDepartment(month.org, MAY)
+    const runId = await startPaymentRun(month.org, MAY)
+
+    const lines = await monetaryLines(runId, month.person.id)
+    expect(lines.filter((line) => line.line_type === 'basic').reduce(
+      (sum, line) => sum + BigInt(line.quantity_seconds ?? '0'), 0n,
+    )).toBe(208n * 3600n)
+    expect(storedTotal(lines.map((line) => line.amount))).toBe('516.1290')
+  }, 120_000)
+
+  it('F3: same-rate chain keeps payslip rest lines, entitlement rows, and billed rest aligned', async () => {
+    await seedPayrollRuleLayer()
+    const workedDays = JULY_WORKDAYS.filter((day) => day !== LEAVE_DAY)
+    const control = await seedMonthly({ period: JULY, payRate: '990.2000', workedDays })
+    const amended = await seedMonthly({
+      period: JULY,
+      payRate: '990.2000',
+      workedDays,
+      org: control.org,
+    })
+    const successorId = await amend(amended.contract.id, amended.org, '2026-07-02')
+
+    // The payroll month fixture omits billing work-package links; attach these controls to the
+    // seeded organisation's package so P-7 can read their payroll rest entitlement.
+    await ownerPool().query(
+      'UPDATE employment_contract SET work_package_id = $2 WHERE id = ANY($1::text[])',
+      [[control.contract.id, amended.contract.id, successorId], control.org.workPackageId],
+    )
+    await ownerPool().query(
+      'UPDATE commercial_contract SET bills_rest_pay = true WHERE id = $1',
+      [control.org.commercialContractId],
+    )
+    await prepareDepartment(control.org, JULY)
+    const runId = await startPaymentRun(control.org, JULY)
+
+    const controlRest = await restEntitlementLines(runId, control.person.id)
+    const amendedRest = await restEntitlementLines(runId, amended.person.id)
+    expect(controlRest.every((line) => line.quantity_seconds === line.entitled_seconds)).toBe(true)
+    expect(amendedRest.every((line) => line.quantity_seconds === line.entitled_seconds)).toBe(true)
+    expect(controlRest.reduce((sum, line) => sum + BigInt(line.entitled_seconds), 0n)).toBe(
+      (40n * 3600n * 25n) / 26n,
+    )
+    expect(amendedRest.reduce((sum, line) => sum + BigInt(line.entitled_seconds), 0n)).toBe(
+      controlRest.reduce((sum, line) => sum + BigInt(line.entitled_seconds), 0n),
+    )
+
+    await freezePaymentRunForTest(runId, CTX)
+    await createBillingRunService().start(
+      { scope: { commercial_contract_id: control.org.commercialContractId }, period: JULY },
+      CTX,
+    )
+    const { rows: billed } = await ownerPool().query<{ employment_contract_id: string; quantity_seconds: string }>(
+      `SELECT employment_contract_id, quantity_seconds::text AS quantity_seconds FROM billing_line
+        WHERE commercial_contract_id = $1 AND source_kind = 'rest_pay'
+          AND status <> 'void' AND employment_contract_id = ANY($2::text[])
+        ORDER BY employment_contract_id`,
+      [control.org.commercialContractId, [control.contract.id, amended.contract.id, successorId]],
+    )
+    const controlBilled = billed
+      .filter((line) => line.employment_contract_id === control.contract.id)
+      .reduce((sum, line) => sum + BigInt(line.quantity_seconds), 0n)
+    const amendedBilled = billed
+      .filter((line) => line.employment_contract_id !== control.contract.id)
+      .reduce((sum, line) => sum + BigInt(line.quantity_seconds), 0n)
+    expect(controlBilled).toBe((40n * 3600n * 25n) / 26n)
+    expect(amendedBilled).toBe(controlBilled)
   }, 180_000)
 })
