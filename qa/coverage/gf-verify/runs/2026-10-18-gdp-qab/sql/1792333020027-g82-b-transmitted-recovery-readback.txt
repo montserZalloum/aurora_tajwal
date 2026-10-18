@@ -1,0 +1,1 @@
+{"status" : "open", "signedDelta" : "-51.4600", "notePresent" : false, "reasonPresent" : false, "acknowledgedByPresent" : false, "oldFileHash" : "0dd1f00e7fa7fd7228f30890b3be94c8419e3acf734c1a0f7db6a5061809c931", "oldFileStatus" : "transmitted", "oldFileTotal" : "876.96", "events" : [{"action" : "created", "actorPresent" : true, "reasonPresent" : false, "notePresent" : false}]}

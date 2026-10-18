@@ -30,6 +30,7 @@ export async function readCarriedDifferences(page: ActionPage, opts: ActionOptio
 /** Propose a general one-off adjustment; approval by another user applies its money. */
 export async function addComponent(page: ActionPage, input: {
   personSearch: string
+  transmittedDifferenceId?: string
   categoryLabel: string
   sign: 1 | -1
   amount: string
@@ -37,7 +38,12 @@ export async function addComponent(page: ActionPage, input: {
   reason: string
 }, opts: ActionOptions = {}) {
   return onScreen(page, 'P-7', 'addComponent', opts, async () => {
-    if (input.personSearch.trim().length < 2) throw new HarnessError('CONFIGURATION', 'P-7 needs a unique person name or job-number search.')
+    if (input.personSearch.trim().length < 2) {
+      throw new HarnessError('CONFIGURATION', 'P-7 needs the component owner by name or job number, including when linking a transmitted difference.')
+    }
+    if (input.transmittedDifferenceId && !/^[A-Za-z0-9_-]{8,64}$/.test(input.transmittedDifferenceId)) {
+      throw new HarnessError('CONFIGURATION', 'P-7 transmitted-difference link needs a valid returned row key.')
+    }
     if (!/^\d+(?:\.\d{1,4})?$/.test(input.amount)) throw new HarnessError('CONFIGURATION', 'P-7 amount must be a positive magnitude with up to four decimals.')
     if (!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(input.targetPeriod)) throw new HarnessError('CONFIGURATION', 'P-7 targetPeriod must be yyyy-MM.')
     if (input.reason.trim().length < 3) throw new HarnessError('CONFIGURATION', 'P-7 requires a reason of at least three characters.')
@@ -50,12 +56,24 @@ export async function addComponent(page: ActionPage, input: {
     const person = page.getByTestId('p7-new-person').or(page.getByTestId('person-picker')).last()
     const personSearchField = person.getByTestId('p7-new-person-input').or(person.getByTestId('person-picker-input')).first()
     await personSearchField.fill(input.personSearch)
-    const option = person.getByTestId('p7-new-person-option').or(person.getByTestId('person-picker-option'))
+    const personOption = person.getByTestId('p7-new-person-option').or(person.getByTestId('person-picker-option'))
       .filter({ hasText: input.personSearch })
-    await option.first().waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
-    const count = await option.count()
-    if (count !== 1) throw new HarnessError('SELECTOR_AMBIGUOUS', `P-7 person search matched ${count} rows; narrow the job number.`)
-    await option.first().click()
+    await personOption.first().waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    const personOptionCount = await personOption.count()
+    if (personOptionCount !== 1) throw new HarnessError('SELECTOR_AMBIGUOUS', `P-7 person search matched ${personOptionCount} rows; narrow the job number.`)
+    await personOption.first().click()
+
+    if (input.transmittedDifferenceId) {
+      const difference = page.getByTestId('p7-transmitted-difference-select')
+      await difference.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+      try {
+        await page.waitForFunction((wanted) => [...(document.querySelector('[data-testid="p7-transmitted-difference-select"]') as HTMLSelectElement | null)?.options ?? []]
+          .some((option) => (option as HTMLOptionElement).value === wanted), input.transmittedDifferenceId, { timeout: opts.config?.timeoutMs ?? 30_000 })
+      } catch (cause) {
+        throw new HarnessError('SELECTOR_NOT_FOUND', 'P-7 did not render the selected acknowledged transmitted difference.', { cause })
+      }
+      await difference.selectOption(input.transmittedDifferenceId)
+    }
 
     const category = page.getByTestId('p7-category').or(page.getByLabel('الفئة', { exact: true })).first()
     const categoryOption = category.locator('option').filter({ hasText: input.categoryLabel })
@@ -83,6 +101,27 @@ export async function addComponent(page: ActionPage, input: {
     if (!body.id) throw new HarnessError('AUTOMATION', 'P-7 create response did not include the component id.')
     return { status: response.status, id: body.id, targetPeriod: input.targetPeriod, sign: input.sign, approvalStatus: 'pending' as const }
   })
+}
+
+/** Propose a later-period component linked to one acknowledged transmitted difference. */
+export async function linkTransmittedDifference(page: ActionPage, input: {
+  differenceId: string
+  personSearch: string
+  categoryLabel: string
+  sign: 1 | -1
+  amount: string
+  targetPeriod: string
+  reason: string
+}, opts: ActionOptions = {}) {
+  return addComponent(page, {
+    personSearch: input.personSearch,
+    transmittedDifferenceId: input.differenceId,
+    categoryLabel: input.categoryLabel,
+    sign: input.sign,
+    amount: input.amount,
+    targetPeriod: input.targetPeriod,
+    reason: input.reason,
+  }, opts)
 }
 
 /** Edit a pending or approved adjustment by its returned id or a unique person/period/category business key. Approved money remains effective until a checker re-approves the edit. */

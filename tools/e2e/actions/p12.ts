@@ -209,23 +209,49 @@ export async function settlePersonCycle(page: ActionPage, input: { person: strin
 /** Read P-12's current freeze gate for one person/month without mutating settlement state. */
 export async function readRunReadiness(page: ActionPage, input: { person: string; month: string }, opts: ActionOptions = {}) {
   return p12Evidence(page, opts, { name: 'readRunReadiness', screen: 'P-12', expected: 'visible freeze gate and settlement control state' }, async () => {
+    const timeoutMs = opts.config?.timeoutMs ?? 30_000
+    const runsResponse = page.waitForResponse((response) => {
+      if (response.request().method() !== 'GET') return false
+      const url = new URL(response.url())
+      return url.pathname.endsWith('/api/payroll/runs') && url.searchParams.get('period') === input.month
+    }, { timeout: timeoutMs }).then(() => true, () => false)
     await gotoScreen(page, 'P-12', {}, { config: opts.config })
     await choosePerson(page, input.person, 'p12-person-input', 'p12-person-option')
     await chooseMonth(await monthPicker(page, 'p12-month'), input.month)
     const readiness = page.getByTestId('p12-run-readiness')
-      await readiness.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
-    const outdated = page.getByTestId('p12-outdated-frozen')
-      .or(page.getByText(/تغيّرت بيانات الرواتب بعد تجميد نسخة الدفع/)).first()
-    const outdatedFrozen = await outdated.isVisible().catch(() => false)
+    await readiness.waitFor({ state: 'visible', timeout: timeoutMs })
+    await runsResponse
+    await page.waitForLoadState('networkidle', { timeout: timeoutMs }).catch(() => undefined)
+    await page.waitForFunction(() => {
+      const text = document.querySelector('[data-testid="p12-run-readiness"]')?.textContent ?? ''
+      return text.length > 0 && !text.includes('جارٍ التحقق من نسخة الدفع للفترة')
+    }, undefined, { timeout: timeoutMs })
+    let readinessText = ''
+    let previousText = ''
+    let stableReads = 0
+    const stableDeadline = Date.now() + timeoutMs
+    while (Date.now() < stableDeadline && stableReads < 2) {
+      readinessText = (await readiness.innerText()).replace(/\s+/g, ' ').trim()
+      if (readinessText && readinessText === previousText
+        && !readinessText.includes('جارٍ التحقق من نسخة الدفع للفترة')) {
+        stableReads += 1
+      } else {
+        stableReads = 0
+        previousText = readinessText
+      }
+      if (stableReads < 2) await page.waitForTimeout(200)
+    }
+    if (stableReads < 2) throw new HarnessError('TIMEOUT', 'P-12 readiness did not settle after the payroll-run refresh.')
+    const outdatedFrozen = /تغيّرت بيانات الرواتب بعد تجميد نسخة الدفع/.test(readinessText)
     const assemble = page.getByTestId('p12-assemble')
     const settle = page.getByTestId('p12-settle')
     const assembleControlPresent = (await assemble.count()) > 0
     const settleControlPresent = (await settle.count()) > 0
     return {
       readinessVisible: true,
-      readinessText: (await readiness.innerText()).replace(/\s+/g, ' ').trim(),
+      readinessText,
       outdatedFrozen,
-      outdatedFrozenRemedy: outdatedFrozen ? (await outdated.innerText()).replace(/\s+/g, ' ').trim() : null,
+      outdatedFrozenRemedy: outdatedFrozen ? readinessText : null,
       assembleControlPresent,
       settleControlPresent,
       assembleEnabled: assembleControlPresent && await assemble.isEnabled(),

@@ -1,0 +1,1 @@
+{"periodStatus" : "closed", "run" : {"sequence" : 1, "status" : "frozen", "frozen" : true, "inputChanged" : false}, "payslips" : {"count" : 14, "netSum" : "8936.3553", "hash" : "04ac0de0b7e83284ad8b648269605110"}, "inputChangeEventCount" : 0, "personAllowance" : {"count" : 0, "sum" : "0.0000"}}

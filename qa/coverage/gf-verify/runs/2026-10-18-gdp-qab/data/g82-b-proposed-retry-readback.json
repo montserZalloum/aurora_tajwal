@@ -1,0 +1,43 @@
+{
+  "database": "tajwal_qa_gdpb_proposed_trace",
+  "alias": "D05",
+  "month": "2026-05",
+  "readback": {
+    "period": {
+      "status": "proposed",
+      "proposed": true,
+      "approved": false,
+      "reopened": false
+    },
+    "runs": [
+      {
+        "frozen": false,
+        "status": "completed",
+        "sequence": 1,
+        "version_kind": "audit",
+        "input_changed": false
+      },
+      {
+        "frozen": false,
+        "status": "completed",
+        "sequence": 2,
+        "version_kind": "audit",
+        "input_changed": false
+      },
+      {
+        "frozen": true,
+        "status": "frozen",
+        "sequence": 1,
+        "version_kind": "payment",
+        "input_changed": false
+      }
+    ],
+    "allowanceRows": {
+      "count": 0,
+      "amount": "0.0000"
+    },
+    "inputChangeEvents": [],
+    "allowanceAuditRows": []
+  },
+  "sqlEvidence": "sql/1792333368187-g82-b-proposed-retry-audit-lifecycle.txt"
+}

@@ -1,0 +1,69 @@
+{
+  "case": "not-yet-settled frozen run",
+  "database": "tajwal_qa_gdpb_notyet",
+  "month": "2026-05",
+  "alias": "A",
+  "oracle": {
+    "rule": "docs/requirements.md BR-11; personal allowance never prorated",
+    "proration": "none",
+    "allowance": "80.0000",
+    "baselineNet": "300.7700",
+    "expectedNet": "380.7700",
+    "actualNet": "477.7500",
+    "expectedDelta": "80.0000",
+    "actualDelta": "176.9800",
+    "allowanceLine": "80.0000",
+    "omittedEligiblePayableComponent": "-96.9800"
+  },
+  "frozenRun": {
+    "sequence": 1,
+    "hashBefore": "3249375ea6d2d2c9c4a09b13b4c18fcd",
+    "hashAfter": "3249375ea6d2d2c9c4a09b13b4c18fcd",
+    "unchanged": true,
+    "markedOutdated": true
+  },
+  "detection": {
+    "unrelatedMarkedRuns": 0,
+    "juneRunPresent": true,
+    "juneRunMarked": false,
+    "otherMayDepartmentAvailable": false
+  },
+  "recovery": {
+    "successorSequence": 2,
+    "frozen": true,
+    "p12SettledAliases": 12,
+    "p10Transmitted": true,
+    "closeStatus": "closed",
+    "oldRunStillVisibleAndOutdated": true
+  },
+  "audit": {
+    "allowanceWrites": 1,
+    "actorRole": "hr",
+    "reasonPresent": true,
+    "inputChangeEvents": 1,
+    "source": "contract_allowance INSERT",
+    "month": "2026-05"
+  },
+  "result": {
+    "class": "product",
+    "summary": "successor net differs from independent allowance oracle because payable carry component was omitted"
+  },
+  "evidence": {
+    "trace": "traces/g82-b-primary-post-freeze-recovery.zip",
+    "sql": "sql/1792329409482-g82-primary-audit-and-lifecycle-readback.txt",
+    "screenshots": [
+      "screenshots/g82-b-primary-frozen-before-change.png",
+      "screenshots/g82-b-primary-e3-post-freeze-allowance.png",
+      "screenshots/g82-b-primary-p2-outdated-frozen.png",
+      "screenshots/g82-b-primary-p12-outdated-refusal.png",
+      "screenshots/g82-b-primary-p10-transmit-refused.png",
+      "screenshots/g82-b-primary-p10-generation-refused.png",
+      "screenshots/g82-b-primary-p11-close-block.png",
+      "screenshots/g82-b-primary-successor-frozen.png",
+      "screenshots/g82-b-primary-p12-successor-ready.png",
+      "screenshots/g82-b-primary-p10-successor-transmitted.png",
+      "screenshots/g82-b-primary-p11-closed.png",
+      "screenshots/g82-b-primary-old-run-retained.png"
+    ]
+  }
+}

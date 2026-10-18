@@ -1,0 +1,89 @@
+{
+  "case": "already-transmitted recovery",
+  "database": "tajwal_qa_gdpb_transmitted",
+  "month": "2026-05",
+  "alias": "B",
+  "allowanceWrite": {
+    "priorPersonalAllowance": "none",
+    "action": "create",
+    "amount": "10.0000",
+    "recurring": true,
+    "proration": "none per BR-11",
+    "actorRole": "hr",
+    "reasonPresent": true
+  },
+  "oracle": {
+    "baselineNet": "876.9615",
+    "expectedSuccessorNet": "886.9615",
+    "expectedBankAmount": "886.96",
+    "expectedSignedDifference": "+10.0000",
+    "actualSuccessorNet": "825.5000",
+    "rawPayrollNetChange": "-51.4615",
+    "actualTransferredDifference": "-51.4600"
+  },
+  "oldTransfer": {
+    "status": "transmitted",
+    "total": "876.96",
+    "instructionCount": 1,
+    "sha256": "0dd1f00e7fa7fd7228f30890b3be94c8419e3acf734c1a0f7db6a5061809c931",
+    "unchanged": true
+  },
+  "difference": {
+    "signedDelta": "-51.4600",
+    "status": "acknowledged",
+    "actorPresent": true,
+    "reason": "إقرار فارق وعاء الضمان",
+    "reasonPresent": true,
+    "notePresent": true,
+    "unauthorizedHrAttemptStatus": 403
+  },
+  "recovery": {
+    "p12SettledOtherAliases": 12,
+    "p10GenerationStatus": 409,
+    "p10Reason": "payroll_transmitted_difference_already_disbursed",
+    "p10RecoveryCopyVisible": false,
+    "p11BeforeAcknowledgement": "open difference blocked close",
+    "p11AfterAcknowledgement": "proposal refused",
+    "p11RefusalStatus": 409,
+    "p11RefusalReason": "disbursement_pending",
+    "pendingCurrentP10Instructions": 12,
+    "closeStatus": "not closed"
+  },
+  "laterComponent": {
+    "amount": "-51.4600",
+    "category": "خصم يدوي — GOLD05 May 2026",
+    "targetPeriod": "2026-06",
+    "status": "approved",
+    "linkedDifference": true,
+    "makerCheckerActors": 2,
+    "periodStatus": "open"
+  },
+  "zeroDeltaCase": {
+    "run": false,
+    "reason": "a separate clean transmitted lifecycle clone was required and the case was not cheap within this lane"
+  },
+  "audit": {
+    "allowanceAuditRows": 1,
+    "inputChangeEvents": 1,
+    "differenceCreationActorPresent": true,
+    "acknowledgementActorPresent": true,
+    "acknowledgementReasonPresent": true,
+    "acknowledgementNotePresent": true
+  },
+  "result": {
+    "class": "product",
+    "summary": "unexpected signed difference and P-10/P-11 cannot reach close after acknowledgement"
+  },
+  "evidence": {
+    "moneyTrace": "traces/g82-b-transmitted-post-freeze-money-path.zip",
+    "ackPayrollTrace": "traces/g82-b-transmitted-acknowledgement-recovery-payroll.zip",
+    "ackUnauthorizedHrTrace": "traces/g82-b-transmitted-acknowledgement-recovery-hr.zip",
+    "p10Trace": "traces/g82-b-transmitted-p10-stale-refusal.zip",
+    "p11PayrollTrace": "traces/g82-b-transmitted-p11-close-block-payroll.zip",
+    "p11HrTrace": "traces/g82-b-transmitted-p11-close-block-hr.zip",
+    "p7LinkTrace": "traces/g82-b-p7-g19-link.zip",
+    "p7CheckerTrace": "traces/g82-b-p7-g19-checker-approval.zip",
+    "sql": "sql/1792332427181-g82-b-transmitted-audit-lifecycle-readback.txt",
+    "g19Sql": "sql/1792333536235-g82-b-g19-link-readback.txt"
+  }
+}

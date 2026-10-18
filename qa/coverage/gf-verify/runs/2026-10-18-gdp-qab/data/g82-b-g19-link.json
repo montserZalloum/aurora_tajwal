@@ -1,0 +1,68 @@
+{
+  "case": "already-transmitted G-19 carry link",
+  "alias": "B",
+  "sourcePeriod": "2026-05",
+  "signedDelta": "-51.4600",
+  "component": {
+    "category": "خصم يدوي — GOLD05 May 2026",
+    "targetPeriod": "2026-06",
+    "amount": "-51.4600",
+    "status": "approved"
+  },
+  "approval": {
+    "maker": "QA-GOLD05-PAYROLL",
+    "checker": "QA-GOLD05-HR",
+    "actorCount": 2
+  },
+  "sqlReadback": {
+    "alias": "B",
+    "difference": {
+      "period": "2026-05",
+      "signedDelta": "-51.4600",
+      "status": "acknowledged",
+      "acknowledgementActorPresent": true,
+      "acknowledgementNotePresent": true,
+      "linked": true
+    },
+    "component": {
+      "amount": "-51.4600",
+      "status": "approved",
+      "category": "خصم يدوي — GOLD05 May 2026",
+      "targetPeriod": "2026-06",
+      "reasonPresent": true,
+      "linksDifference": true
+    },
+    "componentAudit": {
+      "actions": [
+        "create",
+        "approve"
+      ],
+      "actorCount": 2,
+      "allEventsReasoned": true
+    },
+    "differenceEvents": [
+      {
+        "action": "created",
+        "actorPresent": true,
+        "reasonPresent": false,
+        "notePresent": false
+      },
+      {
+        "action": "acknowledged",
+        "actorPresent": true,
+        "reasonPresent": true,
+        "notePresent": true
+      }
+    ]
+  },
+  "sqlEvidence": "sql/1792333536235-g82-b-g19-link-readback.txt",
+  "journeyEvidence": {
+    "screenshot": "screenshots/g82-b-p7-g19-link-after.png",
+    "trace": "traces/g82-b-p7-g19-link.zip",
+    "checkerTrace": "traces/g82-b-p7-g19-checker-approval.zip"
+  },
+  "result": {
+    "delta": "-51.4600",
+    "linked": true
+  }
+}
