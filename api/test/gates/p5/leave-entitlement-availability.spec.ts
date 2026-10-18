@@ -50,6 +50,8 @@ describe('gate p5 · leave-entitlement-availability: request caps match projecte
       payRate: '600.0000',
       hoursPerDay: 8,
       contractFrom,
+      // This case isolates entitlement caps; approval/attendance conflicts are covered separately.
+      workedDays: [],
       classify: false,
     })
     const balances = createLeaveBalanceService()
@@ -98,6 +100,7 @@ describe('gate p5 · leave-entitlement-availability: request caps match projecte
       payRate: '600.0000',
       hoursPerDay: 8,
       contractFrom: '2026-01-01',
+      workedDays: [],
       classify: false,
     })
     const { rows: priorRows } = await ownerPool().query<{ count: string }>(
@@ -158,6 +161,7 @@ describe('gate p5 · leave-entitlement-availability: request caps match projecte
       payRate: '600.0000',
       hoursPerDay: 8,
       contractFrom: '2026-01-01',
+      workedDays: [],
       classify: false,
     })
     const { rows: priorRows } = await ownerPool().query<{ count: string }>(

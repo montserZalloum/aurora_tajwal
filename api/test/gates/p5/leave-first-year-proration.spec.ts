@@ -99,6 +99,7 @@ describe('gate p5 · annual grant with first leave-year proration', () => {
       payRate: '600.0000',
       hoursPerDay: 8,
       contractFrom: '2026-04-01',
+      workedDays: [],
       classify: false,
     })
     const noOpenings = await ownerPool().query<{ count: string }>(

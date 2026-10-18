@@ -202,6 +202,8 @@ describe('P-5 · controlled leave-correction refusals and serialization', () => 
     const leaveMonth = await seedPayrollMonthFixture({ period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000', workedDays: [] })
     await seedLeaveBalanceFixture({ personId: leaveMonth.person.id, leaveTypeId: types.ANNUAL!, asOf: '2026-05-01', openingDays: '5.00', anchor: '2026-01-01' })
     const outsideRequest = await approvedAnnual(leaveMonth, types.ANNUAL!, '2026-05-12', '2026-05-13')
+    // Both approvals precede attendance, which this case adds to test correction-range refusals.
+    const retainedRequest = await approvedAnnual(leaveMonth, types.ANNUAL!, '2026-05-11', '2026-05-13')
     const attendance = await seedPayrollMonthFixture({
       period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '300.0000', workedDays: [12, 13],
       personId: leaveMonth.person.id, org: leaveMonth.org, departmentId: leaveMonth.department.id,
@@ -214,7 +216,6 @@ describe('P-5 · controlled leave-correction refusals and serialization', () => 
     )
     expect(outside.status, outside.text).toBe(422)
 
-    const retainedRequest = await approvedAnnual(leaveMonth, types.ANNUAL!, '2026-05-11', '2026-05-13')
     const retained = await proposer.agent.post(`/api/leave-requests/${retainedRequest.id}/corrections`).send(
       correctionBody(reasonCodeId, [{ from_date: '2026-05-11', to_date: '2026-05-12' }]),
     )
