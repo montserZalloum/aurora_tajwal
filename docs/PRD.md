@@ -1788,6 +1788,8 @@ It also makes Golden's "leave plugs the salary gap" behaviour an **automatic cor
 
 **Caps apply symmetrically to all types** (§7-12) — Phosphate caps annual but not sick, an asymmetry rather than a policy.
 
+**Leave and attendance never both pay a day** (PD-765, PD-771). Approving any paid leave (tier percentage > 0) over a workday with payable attendance is refused; attendance that arrives after the approval is kept, raises one review item per date and holds only that employee's payroll, and freeze and close stay blocked until the conflict clears. Wrong attendance is cleared by an audited hours reduction. If the employee genuinely worked, the approved leave is corrected through the maker-checker leave correction (PD-772, an explicit extension of PD-698): the original is kept as `superseded`, the balance and payroll are reconciled, and no attendance is created.
+
 #### 5.5.5 Allowances (`FR-PAY-1`, `BR-11`)
 
 ```
@@ -1801,6 +1803,8 @@ personal_allowance   = amount                                        # never pro
 purpose_allowance    = per definition (transport, …)
 bonus                = per grant
 ```
+
+An allowance change marks the affected payroll runs (PD-770). A frozen payment run whose inputs changed before close is kept unchanged but cannot be settled, paid or closed until a new sequence is frozen; money already transmitted stays final and the signed difference is acknowledged at close and carried as a فروقات component (PD-774).
 
 PH days don't count toward the numerator; a worked 6-hour transition day counts as a **full day** by the live formula. Personal fixed allowances are owner-set (4 × 50 JD Housekeeping at Cementra; 250/485/100/`=50+90` at JPMC/Phosphate) and are per-person overrides (`§9.2`). Whether allowances enter the OT base is a **deferred configuration decision** — see §11.
 
