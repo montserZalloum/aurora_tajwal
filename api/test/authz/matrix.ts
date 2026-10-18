@@ -381,6 +381,8 @@ export const PERMISSIONS = [
   'payroll.leave.read',
   'payroll.leave.request',
   'payroll.leave.decide',
+  'payroll.leave.correct',
+  'payroll.leave.correct_approve',
   'payroll.leave.opening_balance',
   // social security — spec §4 `/ss-assessments*`, `/ss-wage-bounds` (P-8).
   'payroll.ss.read',
@@ -564,6 +566,8 @@ export const SENSITIVE_PERMISSIONS = [
   'payroll.override.apply',
   'payroll.transfer.apply',
   'payroll.advance.write_off',
+  'payroll.leave.correct',
+  'payroll.leave.correct_approve',
   'payroll.ss.override',
   'payroll.ss.manage_bounds',
   'payroll.tax.manage',
@@ -2133,6 +2137,18 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
   },
   'payroll.leave.decide': {
     super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  'payroll.leave.correct': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  'payroll.leave.correct_approve': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
     department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
     internal_auditor: D, data_entry: D,
     external_client_admin: D, employee_self_service: D,

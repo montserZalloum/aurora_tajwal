@@ -26,6 +26,10 @@ export const taxableBaseDefinitionId = (validFrom: string): string =>
 export const payrollReasonCodeId = (code: string): string =>
   seedId('reason_code', `payroll:${code}`)
 
+/** The A-6-owned default reason for a correction after positive attendance. */
+export const leaveCorrectionReasonCodeId = (key: string): string =>
+  seedId('reason_code', `leave_correction:${key}`)
+
 // ------------------------------------------------------------------ the walk
 //
 // P5-T30a's manual-walk seed (`walk.ts`). Every row the walk INSERTS directly

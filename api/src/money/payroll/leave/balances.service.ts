@@ -161,7 +161,7 @@ async function loadMovements(
     `SELECT COALESCE(SUM(opening_days), 0)::text AS opening,
             COALESCE(SUM(accrued), 0)::text AS accrued,
             COALESCE(SUM(taken), 0)::text AS taken,
-            COALESCE(SUM(unpaid_days), 0)::text AS unpaid_days,
+            COALESCE(SUM(unpaid_days - unpaid_days_reversed), 0)::text AS unpaid_days,
             COALESCE(SUM(adjusted), 0)::text AS adjusted,
             (ARRAY_AGG(contract_year_anchor::text ORDER BY as_of DESC, created_at DESC))[1] AS anchor,
             (ARRAY_AGG(id ORDER BY as_of DESC, created_at DESC))[1] AS id,

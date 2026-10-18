@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { dateString, id, reasonText } from '../common.js'
+import { instantString } from '../attendance/enums.js'
 import { leaveRequestListTotalsSchema } from '../list-totals.js'
 import { pageQuerySchema } from '../pagination.js'
 import { leaveAccrualRule, leaveAccrualWindow } from './enums.js'
@@ -225,6 +226,80 @@ export const leaveRequestsResponseSchema = z.strictObject({
   totals: leaveRequestListTotalsSchema,
 })
 export type LeaveRequestsResponse = z.infer<typeof leaveRequestsResponseSchema>
+
+export const LEAVE_CORRECTION_KINDS = ['cancel', 'replace'] as const
+export type LeaveCorrectionKind = (typeof LEAVE_CORRECTION_KINDS)[number]
+
+const leaveCorrectionRangeSchema = z.strictObject({ from_date: dateString, to_date: dateString })
+
+/** Controlled back-office correction of an already approved leave (PD-698 extension). */
+export const createLeaveCorrectionSchema = z.strictObject({
+  kind: z.enum(LEAVE_CORRECTION_KINDS),
+  ranges: z.array(leaveCorrectionRangeSchema).max(64),
+  reason_code_id: id,
+  note: reasonText,
+}).superRefine((input, ctx) => {
+  if (input.kind === 'cancel' && input.ranges.length !== 0) {
+    ctx.addIssue({ code: 'custom', path: ['ranges'], message: 'cancel corrections have no retained ranges' })
+  }
+  if (input.kind === 'replace' && input.ranges.length === 0) {
+    ctx.addIssue({ code: 'custom', path: ['ranges'], message: 'replace corrections require retained ranges' })
+  }
+  for (const [index, range] of input.ranges.entries()) {
+    if (range.to_date < range.from_date) {
+      ctx.addIssue({ code: 'custom', path: ['ranges', index, 'to_date'], message: 'to_date must not precede from_date' })
+    }
+    const previous = input.ranges[index - 1]
+    if (previous && range.from_date <= previous.to_date) {
+      ctx.addIssue({ code: 'custom', path: ['ranges', index, 'from_date'], message: 'ranges must be sorted and non-overlapping' })
+    }
+  }
+})
+export type CreateLeaveCorrectionInput = z.infer<typeof createLeaveCorrectionSchema>
+
+export const decideLeaveCorrectionSchema = z.strictObject({
+  decision_note: z.string().trim().max(1000).nullable().default(null),
+})
+export type DecideLeaveCorrectionInput = z.infer<typeof decideLeaveCorrectionSchema>
+
+export const leaveCorrectionRowSchema = z.strictObject({
+  id,
+  legal_entity_id: id,
+  original_leave_request_id: id,
+  original_status: leaveRequestRowSchema.shape.status,
+  kind: z.enum(LEAVE_CORRECTION_KINDS),
+  status: z.enum(['proposed', 'approved', 'rejected', 'withdrawn']),
+  reason_code_id: id,
+  reason_name_ar: z.string().min(1),
+  note: z.string().min(1),
+  proposed_by: id,
+  proposed_at: instantString,
+  decided_by: id.nullable(),
+  decided_at: instantString.nullable(),
+  decision_note: z.string().nullable(),
+  ranges: z.array(leaveCorrectionRangeSchema),
+  replacement_request_ids: z.array(id),
+})
+export type LeaveCorrectionRow = z.infer<typeof leaveCorrectionRowSchema>
+
+export const leaveCorrectionResponseSchema = z.strictObject({ correction: leaveCorrectionRowSchema })
+export type LeaveCorrectionResponse = z.infer<typeof leaveCorrectionResponseSchema>
+
+export const leaveCorrectionsQuerySchema = z.strictObject({ person: id, ...pageQuerySchema.shape })
+export type LeaveCorrectionsQuery = z.infer<typeof leaveCorrectionsQuerySchema>
+
+export const leaveCorrectionsResponseSchema = z.strictObject({
+  rows: z.array(leaveCorrectionRowSchema),
+  total_row_count: z.int().nonnegative(),
+  totals: z.strictObject({ proposed_count: z.int().nonnegative(), approved_count: z.int().nonnegative() }),
+})
+export type LeaveCorrectionsResponse = z.infer<typeof leaveCorrectionsResponseSchema>
+
+export const leaveCorrectionPreviewSchema = z.strictObject({
+  attended_dates: z.array(dateString),
+  non_working_dates: z.array(dateString),
+})
+export type LeaveCorrectionPreview = z.infer<typeof leaveCorrectionPreviewSchema>
 
 /** Reason text is used by the reject/cancel path when the caller explains the decision. */
 export const leaveDecisionReasonSchema = z.strictObject({

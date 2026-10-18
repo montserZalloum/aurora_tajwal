@@ -271,6 +271,7 @@ export const LOOKUP_REASON_DOMAIN_BY_KIND = {
   'ss-reasons': 'ss',
   'advance-reasons': 'advance',
   'rules-reasons': 'rules',
+  'leave-correction-reasons': 'leave_correction',
 } as const
 export type ReasonLookupKind = keyof typeof LOOKUP_REASON_DOMAIN_BY_KIND
 
@@ -309,6 +310,7 @@ export const LOOKUP_KINDS = [
   'ss-reasons',
   'advance-reasons',
   'rules-reasons',
+  'leave-correction-reasons',
 ] as const
 export type LookupKind = (typeof LOOKUP_KINDS)[number]
 
@@ -366,6 +368,7 @@ export const LOOKUP_ENTITY_BY_KIND: Record<LookupKind, string> = {
   'ss-reasons': 'reason_code',
   'advance-reasons': 'reason_code',
   'rules-reasons': 'reason_code',
+  'leave-correction-reasons': 'reason_code',
 }
 
 /** The POST body for each kind, so one controller and one A-6 form serve all six. */
@@ -380,6 +383,7 @@ export const LOOKUP_CREATE_SCHEMAS: Record<LookupKind, ZodTypeAny> = {
   'ss-reasons': createReasonListItemSchema,
   'advance-reasons': createReasonListItemSchema,
   'rules-reasons': createReasonListItemSchema,
+  'leave-correction-reasons': createReasonListItemSchema,
 }
 
 /** The PUT body per kind. Nationality and grade codes remain stable identifiers. */
@@ -394,6 +398,7 @@ export const LOOKUP_UPDATE_SCHEMAS: Record<LookupKind, ZodTypeAny> = {
   'ss-reasons': updateReasonListItemSchema,
   'advance-reasons': updateReasonListItemSchema,
   'rules-reasons': updateReasonListItemSchema,
+  'leave-correction-reasons': updateReasonListItemSchema,
 }
 
 /** The list/read row for each kind, every one of them carrying `usage_count`. */
@@ -408,6 +413,7 @@ export const LOOKUP_ROW_SCHEMAS: Record<LookupKind, ZodTypeAny> = {
   'ss-reasons': reasonListItemRowSchema,
   'advance-reasons': reasonListItemRowSchema,
   'rules-reasons': reasonListItemRowSchema,
+  'leave-correction-reasons': reasonListItemRowSchema,
 }
 
 // --------------------------------------------------------------- job title

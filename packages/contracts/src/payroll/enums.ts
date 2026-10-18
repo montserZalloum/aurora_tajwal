@@ -221,8 +221,11 @@ export const PARTICIPATION_ROUTING_LABEL_AR = {
 // ------------------------------------------------------------------ leave
 
 /** Spec §1.4 PLAN — `leave_request.status`. */
-export const LEAVE_REQUEST_STATUSES = ['requested', 'approved', 'rejected', 'cancelled'] as const
+export const LEAVE_REQUEST_STATUSES = ['requested', 'approved', 'rejected', 'cancelled', 'superseded'] as const
 export type LeaveRequestStatus = (typeof LEAVE_REQUEST_STATUSES)[number]
+export const LEAVE_CORRECTION_STATUSES = ['proposed', 'approved', 'rejected', 'withdrawn'] as const
+export type LeaveCorrectionStatus = (typeof LEAVE_CORRECTION_STATUSES)[number]
+export const leaveCorrectionStatus = z.enum(LEAVE_CORRECTION_STATUSES)
 
 /** Spec §1.4 PLAN — `leave_balance.source`. */
 export const LEAVE_BALANCE_SOURCES = ['opening', 'accrual', 'request', 'adjustment'] as const

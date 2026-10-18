@@ -81,6 +81,7 @@ const LOOKUP_CONFIG: Record<LookupKind, LookupConfig> = {
   'ss-reasons': reasonKind(LOOKUP_REASON_DOMAIN_BY_KIND['ss-reasons']),
   'advance-reasons': reasonKind(LOOKUP_REASON_DOMAIN_BY_KIND['advance-reasons']),
   'rules-reasons': reasonKind(LOOKUP_REASON_DOMAIN_BY_KIND['rules-reasons']),
+  'leave-correction-reasons': reasonKind(LOOKUP_REASON_DOMAIN_BY_KIND['leave-correction-reasons']),
 }
 
 function archivedColumnOf(kind: LookupKind): string {

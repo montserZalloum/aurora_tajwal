@@ -84,6 +84,12 @@ describe('the authorisation matrix is well formed', () => {
     }
   })
 
+  it('reserves approved-leave correction proposal and approval to HR and super-admin', () => {
+    for (const permission of ['payroll.leave.correct', 'payroll.leave.correct_approve'] as const) {
+      expect(rolesAllowed(permission).toSorted(), permission).toEqual(['hr', 'super_admin'])
+    }
+  })
+
   it('marks exactly the irreversible and the reach-widening actions as sensitive', () => {
     // Spec §2.7: a sensitive action without a reason is a 422. Adding one is a
     // decision, not an oversight, so it changes this line.
@@ -145,6 +151,8 @@ describe('the authorisation matrix is well formed', () => {
       'org.department.close',
       'payroll.advance.write_off',
       'payroll.eos.terminate',
+      'payroll.leave.correct',
+      'payroll.leave.correct_approve',
       'payroll.opening_balance.explain',
       'payroll.opening_balance.internal_close',
       'payroll.opening_balance.post',
