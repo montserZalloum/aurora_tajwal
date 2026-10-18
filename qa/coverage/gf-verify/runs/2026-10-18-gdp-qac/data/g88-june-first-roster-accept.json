@@ -1,0 +1,19 @@
+{
+  "database": "tajwal_qa_gdpc_g88_june_carry_retry",
+  "alias": "S002",
+  "actor": "QA-GDPC-G88-SUPERVISOR",
+  "date": "2026-06-01",
+  "acceptance": {
+    "httpStatus": 200,
+    "acceptedVisible": true,
+    "contractMatched": true
+  },
+  "readiness": {
+    "ready": true,
+    "blockers": [],
+    "signDisabled": false,
+    "signReason": ""
+  },
+  "result": "PASS",
+  "classification": "PASS"
+}

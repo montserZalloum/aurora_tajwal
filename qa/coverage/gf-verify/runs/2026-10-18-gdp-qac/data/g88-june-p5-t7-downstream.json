@@ -1,0 +1,32 @@
+{
+  "database": "tajwal_qa_gdpc_g88_june_carry_retry",
+  "alias": "S002",
+  "period": "2026-06",
+  "p5": {
+    "requestRows": 1,
+    "balanceRows": 0,
+    "targetRequestCount": 0,
+    "requestStatuses": {}
+  },
+  "t7": {
+    "siteScoped": true,
+    "totalQueueRows": 0,
+    "visibleRows": 0,
+    "kindCount": 32,
+    "targetRowsVisible": 0,
+    "totals": {
+      "open": 0,
+      "overdue": 0,
+      "deferred": 0,
+      "escalated": 0,
+      "blocks_close": 0,
+      "unassigned": 0
+    }
+  },
+  "actors": {
+    "hr": "QA-GDPC-G88-HR",
+    "projectManager": "QA-GDPC-G88-ATTENDANCE-MANAGER"
+  },
+  "mutations": 0,
+  "result": "PASS"
+}

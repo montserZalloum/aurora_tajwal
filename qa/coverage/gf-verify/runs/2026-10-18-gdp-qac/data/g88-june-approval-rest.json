@@ -1,0 +1,42 @@
+{
+  "database": "tajwal_qa_gdpc_g88_june_carry_retry",
+  "alias": "S002",
+  "actor": "QA-GDPC-G88-CLIENT/external",
+  "departmentHead": {
+    "pendingBefore": 21,
+    "individuallyApproved": 21,
+    "pendingAfter": 0
+  },
+  "hr": {
+    "pendingBefore": 21,
+    "individuallyApproved": 21,
+    "pendingAfter": 0
+  },
+  "client": {
+    "visibleBefore": 22,
+    "actionableBefore": 21,
+    "alreadyCompletedBefore": 1,
+    "pendingDates": 21,
+    "approvedThisPass": 21,
+    "actionableAfterFirst": 20,
+    "visibleAfter": 22,
+    "actionableAfter": 0,
+    "completedBeforeThisPass": 1
+  },
+  "sqlReadback": {
+    "database": "tajwal_qa_gdpc_g88_june_carry_retry",
+    "alias": "S002",
+    "sheetCount": 22,
+    "states": [
+      {
+        "dailySheetStatus": "supervisor_signed",
+        "instanceState": "completed",
+        "currentRole": "tajwal",
+        "count": 22
+      }
+    ],
+    "nonTerminalCount": 0
+  },
+  "result": "PASS",
+  "classification": "PASS"
+}

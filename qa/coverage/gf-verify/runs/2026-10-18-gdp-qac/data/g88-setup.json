@@ -1,0 +1,127 @@
+{
+  "database": "tajwal_qa_gdpc_g88_june_carry",
+  "alias": "S002",
+  "derivedSetup": {
+    "changedVariable": "continuous employment contract coverage through June; old segment ends at the exclusive 2026-05-17 boundary and a same-terms successor starts that day",
+    "e3": {
+      "actor": "QA-GDPC-G88-HR",
+      "amendmentStatus": "already-present-on-resume",
+      "continuationStatus": 201,
+      "effectiveFrom": "2026-05-18",
+      "payRateChanged": false,
+      "result": {
+        "database": "tajwal_qa_gdpc_g88_june_carry",
+        "alias": "S002",
+        "segments": [
+          {
+            "effectiveFrom": "2026-04-20",
+            "effectiveTo": "2026-05-17",
+            "attendanceType": "يوميات",
+            "payRateKind": "daily",
+            "payRate": "20.0000",
+            "status": "ended"
+          },
+          {
+            "effectiveFrom": "2026-05-17",
+            "effectiveTo": "2026-05-18",
+            "attendanceType": "يوميات",
+            "payRateKind": "daily",
+            "payRate": "20.0000",
+            "status": "active"
+          },
+          {
+            "effectiveFrom": "2026-05-18",
+            "effectiveTo": null,
+            "attendanceType": "يوميات",
+            "payRateKind": "daily",
+            "payRate": "20.0000",
+            "status": "active"
+          }
+        ],
+        "maySegmentBeforeBoundary": true,
+        "boundaryContract": true,
+        "juneContract": true,
+        "sameTermsAtJuneBoundary": true
+      }
+    },
+    "advance": {
+      "actors": [
+        "QA-GDPC-G88-HR",
+        "QA-GDPC-G88-PAYROLL",
+        "QA-GDPC-G88-ATTENDANCE-MANAGER"
+      ],
+      "amount": 400,
+      "duePeriod": "2026-05",
+      "status": "disbursed"
+    },
+    "scheduleRows": 1
+  },
+  "preflight": {
+    "eligibleExistingMayInstalmentsCoveringJune": 0,
+    "unpaidMayCandidates": [
+      {
+        "candidateAlias": "MAY-DUE-1",
+        "amount": "70.0000",
+        "contractFrom": "2026-04-29",
+        "contractTo": "2026-05-18",
+        "attendanceType": "يوميات",
+        "payRateKind": "daily",
+        "payRate": "40.0000"
+      },
+      {
+        "candidateAlias": "MAY-DUE-2",
+        "amount": "90.0000",
+        "contractFrom": "2026-04-24",
+        "contractTo": "2026-05-18",
+        "attendanceType": "يوميات",
+        "payRateKind": "daily",
+        "payRate": "40.0000"
+      },
+      {
+        "candidateAlias": "MAY-DUE-3",
+        "amount": "120.0000",
+        "contractFrom": "2026-04-28",
+        "contractTo": "2026-05-18",
+        "attendanceType": "يوميات",
+        "payRateKind": "daily",
+        "payRate": "35.0000"
+      },
+      {
+        "candidateAlias": "MAY-DUE-4",
+        "amount": "60.0000",
+        "contractFrom": "2026-04-30",
+        "contractTo": "2026-05-18",
+        "attendanceType": "يوميات",
+        "payRateKind": "daily",
+        "payRate": "17.0000"
+      },
+      {
+        "candidateAlias": "MAY-DUE-5",
+        "amount": "20.0000",
+        "contractFrom": "2026-04-29",
+        "contractTo": "2026-05-18",
+        "attendanceType": "يوميات",
+        "payRateKind": "daily",
+        "payRate": "17.0000"
+      }
+    ],
+    "selectedAlias": "S002"
+  },
+  "expected": {
+    "amount": 400,
+    "duePeriod": "2026-05",
+    "postedBeforeMayRun": false,
+    "contractCoverageThroughJune": true
+  },
+  "actual": {
+    "database": "tajwal_qa_gdpc_g88_june_carry",
+    "alias": "S002",
+    "voucher": "QA-GDPC-G88-S002-ZERO-MAY-400",
+    "advanceStatus": "disbursed",
+    "duePeriod": "2026-05",
+    "instalmentAmount": "400.0000",
+    "postedBeforeMayRun": false,
+    "mayCycleCount": 1
+  },
+  "result": "PASS"
+}

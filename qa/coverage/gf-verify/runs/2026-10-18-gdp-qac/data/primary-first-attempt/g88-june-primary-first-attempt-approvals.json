@@ -1,0 +1,50 @@
+{
+  "database": "tajwal_qa_gdpc_g88_june_carry",
+  "alias": "S002",
+  "actor": "QA-GDPC-G88-CLIENT/external",
+  "departmentHead": {
+    "pendingBefore": 21,
+    "individuallyApproved": 21,
+    "pendingAfter": 0
+  },
+  "hr": {
+    "pendingBefore": 21,
+    "individuallyApproved": 21,
+    "pendingAfter": 0
+  },
+  "client": {
+    "visibleBefore": 22,
+    "actionableBefore": 5,
+    "alreadyCompletedBefore": 17,
+    "pendingDates": 5,
+    "approvedThisPass": 5,
+    "actionableAfterFirst": 4,
+    "visibleAfter": 22,
+    "actionableAfter": 0,
+    "priorJune1ApprovalHttpStatus": 200,
+    "priorJune1FollowUpClassification": "harness",
+    "priorJune1FollowUp": "c1.assertCompletedInPlace could not locate the target department in daily C-1; the C-2 monthly read and SQL state are used for verification.",
+    "priorRateLimitAttempt": {
+      "acceptedThisPassBeforeRefusal": 16,
+      "httpStatus": 429,
+      "classification": "environment/setup",
+      "reason": "external session request limit exceeded"
+    }
+  },
+  "sqlReadback": {
+    "database": "tajwal_qa_gdpc_g88_june_carry",
+    "alias": "S002",
+    "sheetCount": 22,
+    "states": [
+      {
+        "dailySheetStatus": "supervisor_signed",
+        "instanceState": "completed",
+        "currentRole": "tajwal",
+        "count": 22
+      }
+    ],
+    "nonTerminalCount": 0
+  },
+  "result": "PASS",
+  "classification": "PASS"
+}

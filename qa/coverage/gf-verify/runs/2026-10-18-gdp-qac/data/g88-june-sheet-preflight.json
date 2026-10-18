@@ -1,0 +1,31 @@
+{
+  "database": "tajwal_qa_gdpc_g88_june_carry",
+  "alias": "S002",
+  "actor": "QA-GDPC-G88-SUPERVISOR",
+  "firstDate": "2026-06-01",
+  "databaseState": {
+    "database": "tajwal_qa_gdpc_g88_june_carry",
+    "alias": "S002",
+    "attendanceRecords": 1,
+    "dailySheetExists": true
+  },
+  "t2": {
+    "ready": false,
+    "date": "2026-06-01",
+    "blockers": [
+      {
+        "kind": "out_of_roster_not_accepted",
+        "day": "2026-06-01",
+        "description": "سُجّل حضور خارج جدول العامل ولم يُقبل بعد.",
+        "resolutionLabel": "فتح خلية الحضور"
+      }
+    ],
+    "signControlPresent": true,
+    "signDisabled": true,
+    "signReason": "التوقيع متوقف: ١ قرارات حضور معلّقة",
+    "panelBlockerCount": 1
+  },
+  "failure": null,
+  "classification": "environment/setup",
+  "result": "BLOCKED"
+}

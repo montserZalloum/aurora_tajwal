@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gdpc_g88_june_carry", "alias" : "S002", "maySettlements" : 2, "mayInstructions" : 2, "targetDuePeriod" : "2026-06", "targetPosted" : false}

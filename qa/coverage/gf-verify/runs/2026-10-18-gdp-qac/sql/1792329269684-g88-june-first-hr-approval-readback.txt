@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gdpc_g88_june_carry_retry", "alias" : "S002", "date" : "2026-06-01", "dailySheetStatus" : "supervisor_signed", "instanceState" : "at_station", "currentSequence" : 4, "currentRole" : "external_client_rep", "currentStationKind" : "client_rep"}
