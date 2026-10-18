@@ -93,9 +93,12 @@ const PAYROLL_RUN_READ_COLUMNS = `
       'source_id', e.source_id, 'operation', e.operation,
       'employment_contract_id', e.employment_contract_id, 'period_ref', trim(e.period_ref),
       'changed_from', e.changed_from, 'changed_to', e.changed_to,
-      'actor_id', e.actor_id, 'recorded_at', e.recorded_at
+      'actor_id', e.actor_id, 'actor_name', actor.display_name,
+      'recorded_at', e.recorded_at
     ) ORDER BY e.recorded_at DESC, e.id DESC)
-      FROM payroll_run_input_change_event e WHERE e.payroll_run_id = r.id), '[]'::jsonb)
+      FROM payroll_run_input_change_event e
+      LEFT JOIN user_account actor ON actor.id = e.actor_id
+      WHERE e.payroll_run_id = r.id), '[]'::jsonb)
       AS input_change_events,
   COALESCE(trim(ap.year_month), to_char(c.period_start, 'YYYY-MM')) AS year_month,
   COALESCE(to_char(c.period_start, 'YYYY-MM-DD'), trim(ap.year_month) || '-01') AS period_start,

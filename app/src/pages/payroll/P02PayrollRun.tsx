@@ -20,6 +20,7 @@ import type {
   ClassificationIncompleteDetails,
   CrossContractOverlapDetails,
   PayrollRunHalt,
+  PayrollRunInputChangeEvent,
   PayCycleHalf,
   PayCycleRow,
   PayrollVersionKind,
@@ -40,7 +41,7 @@ import {
 } from '../../api/payroll'
 import { usePayCycleHalves, usePayCycles } from '../../api/cycles'
 import { useDepartmentsOfSites, useSites } from '../../api/org'
-import { fmtDate, MONTHS_AR } from '../../lib/format'
+import { fmtDate, fmtDateTime, MONTHS_AR } from '../../lib/format'
 import { currentPeriod, periodParts, shiftPeriod } from '../../lib/business-date'
 import {
   CLASSIFICATION_GAP_LABEL_AR,
@@ -91,6 +92,32 @@ const SLIP_STATUS_LABEL: Record<PayslipStatus, string> = {
   settled: 'مُسدَّدة',
   held: 'موقفة',
   suspended: 'معلّقة بقرار موثّق',
+}
+
+function inputChangeSourceLabel(event: PayrollRunInputChangeEvent): string {
+  return event.source_kind === 'leave_correction' ? 'تصحيح إجازة معتمدة' : 'بدل في العقد'
+}
+
+function inputChangeOperationLabel(event: PayrollRunInputChangeEvent): string {
+  const operation = event.operation.toLowerCase()
+  if (event.source_kind === 'leave_correction') {
+    if (operation === 'cancel') return 'إلغاء أيام'
+    if (operation === 'replace') return 'استبدال'
+    return 'تعديل'
+  }
+  if (['insert', 'create', 'created'].includes(operation)) return 'إنشاء'
+  if (['update', 'amend', 'modified'].includes(operation)) return 'تعديل'
+  if (['end', 'ended'].includes(operation)) return 'إنهاء'
+  if (['delete', 'void', 'cancel', 'cancelled'].includes(operation)) return 'إلغاء'
+  return 'تعديل'
+}
+
+function inputChangeEventLine(event: PayrollRunInputChangeEvent): string {
+  const [year, month] = event.period_ref.split('-')
+  const period = year && month ? `${month}/${year}` : event.period_ref
+  const changed = `${fmtDate(event.changed_from)}${event.changed_to ? ` إلى ${fmtDate(event.changed_to)}` : ''}`
+  const actor = event.actor_name?.trim() || (event.actor_id ? 'مستخدم غير معروف' : 'النظام')
+  return `${inputChangeSourceLabel(event)} · ${inputChangeOperationLabel(event)} · ${period} · ${changed} · ${fmtDateTime(event.recorded_at)} · بواسطة ${actor}`
 }
 
 /**
@@ -947,8 +974,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="space-y-1" aria-label="سجل تغيّرات مدخلات الرواتب">
                 <div className="font-semibold">التغيّرات المسجّلة على النسخة</div>
                 {run.input_change_events.map((event) => (
-                  <div key={event.id} data-testid={TESTIDS.p2.inputChangeEvent} data-row-key={event.id} className="rounded border border-red-200 bg-white/70 px-2 py-1 text-xs">
-                    {event.source_kind === 'leave_correction' ? 'تصحيح إجازة معتمدة' : 'تغيير بدل'} · {event.source_table} · {event.source_id} · {event.operation} · {event.period_ref} · {event.changed_from}{event.changed_to ? ` إلى ${event.changed_to}` : ''} · {event.recorded_at}{event.actor_id ? ` · المستخدم ${event.actor_id}` : ''}
+                  <div key={event.id} data-testid={TESTIDS.p2.inputChangeEvent} className="rounded border border-red-200 bg-white/70 px-2 py-1 text-xs">
+                    {inputChangeEventLine(event)}
                   </div>
                 ))}
               </div>
