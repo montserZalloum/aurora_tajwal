@@ -2183,25 +2183,6 @@ export async function loadExceptions(
     // PD-414 ruling 1 had it.
     const sharedType = !lineTypeIsUnique(unit, lineType)
     const line = month ? await findLine(run.runId, month.person.id, lineType) : null
-    const acceptedDifference = acceptedDifferenceFor(unit, exception.person_key, exception.column)
-    const acceptedReason =
-      isRecord(acceptedDifference) && typeof acceptedDifference.reason === 'string'
-        ? acceptedDifference.reason
-        : ''
-    if (
-      declared &&
-      line !== null &&
-      lineType === 'leave_pay' &&
-      acceptedReason.includes('QA-CQ-LEAVE-OVERLAP')
-    ) {
-      loaded.push({
-        exception,
-        outcome: 'accepted',
-        overrideId: null,
-        message: 'G-93 overlap difference is documented in the profile; the payroll-priced leave line remains unchanged',
-      })
-      continue
-    }
     if (
       line?.lineType === 'advance_repayment' &&
       line.hourClass === null &&
@@ -2327,6 +2308,23 @@ export async function loadExceptions(
               outcome: 'accepted',
               overrideId: null,
               message: `column ${exception.column} is money on an hour-class ${line.lineType} line with no convertible rate — declared, not overridden`,
+            })
+            continue
+          }
+          // A money-valued special cell can only override an hour-class line when its
+          // inverse price lands on an integer number of stored seconds. Otherwise the
+          // override service's Hours.fromDecimalHours correctly rejects it; retain the
+          // rule-priced line and report the special cell as accepted, not as an error.
+          const targetSeconds = new Dec(hours).mul(3600)
+          if (!targetSeconds.isInteger()) {
+            loaded.push({
+              exception,
+              outcome: 'accepted',
+              overrideId: null,
+              message:
+                `column ${exception.column} money value ${exception.file_value} requires ${hours} hours ` +
+                `(${targetSeconds} seconds) on ${line.lineType}; the quantity is not a whole number ` +
+                'of seconds, so the rule-priced line remains unchanged',
             })
             continue
           }

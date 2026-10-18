@@ -76,8 +76,18 @@ describe('p5 gate · corpus 07/jpmc-shadeeh', () => {
       return candidate['person_key'] === annualPersonKey && candidate['column'] === 'BI'
     }) as Record<string, unknown> | undefined
     expect(annualProfileAcceptance?.['reason']).toContain('QA-CQ-LEAVE-OVERLAP')
-    expect(exceptions.find((entry) => entry.exception.cell === 'BI32')?.outcome,
-      'the G-93 profile acceptance keeps the special leave-pay cell from being overridden').toBe('accepted')
+    expect(annualProfileAcceptance?.['reason']).toContain('JOD 112')
+    expect(annualProfileAcceptance?.['reason']).toContain('JOD 14')
+    expect(annualProfileAcceptance?.['reason']).toContain('JOD 126')
+    expect(annualProfileAcceptance?.['rule']).toContain('OWNER-Q3')
+    const annualException = exceptions.find((entry) => entry.exception.cell === 'BI32')
+    expect(annualException, 'BI32 is the hand-entered special leave-pay exception').toMatchObject({
+      outcome: 'accepted',
+      overrideId: null,
+      exception: { kind: 'خاصة', file_value: '29.00', rule_value: '28.06', delta: '0.94' },
+    })
+    expect(annualException?.message).toContain('not a whole number of seconds')
+    expect(annualException?.message).toContain('59657.142857')
     expect(annualCell, 'file BI32 29 JOD, system 112 JOD, delta +83 JOD')
       .toMatchObject({ file: '29', system: '112.00000000000000000000', delta: '83', bucket: 'a' })
 
