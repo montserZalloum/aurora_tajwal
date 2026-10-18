@@ -129,12 +129,15 @@ export function createPaymentFileService(): PaymentFileService {
             details: { channel: input.channel, scope: input.scope },
           })
         }
-        const { rows: sourceRuns } = await tx.query<{ payroll_run_id: string }>(
-          `SELECT DISTINCT p.payroll_run_id
+        const { rows: sourceRuns } = await tx.query<{
+          payroll_run_id: string
+          person_id: string
+          period_ref: string
+        }>(
+          `SELECT DISTINCT p.payroll_run_id, p.person_id, trim(p.period_ref::text) AS period_ref
              FROM settlement s
              JOIN payslip p ON p.id = ANY(s.payslip_ids)
-            WHERE s.id = ANY($1::text[])
-            ORDER BY p.payroll_run_id`,
+            WHERE s.id = ANY($1::text[])`,
           [instructions.map((row) => String(row['settlement_id']))],
         )
         await assertPayrollRunsAllowanceFresh(
@@ -144,6 +147,10 @@ export function createPaymentFileService(): PaymentFileService {
         )
         await assertNoTransmittedDifferenceForPayrollRuns(tx, {
           runIds: sourceRuns.map((source) => source.payroll_run_id),
+          subjects: sourceRuns.map((source) => ({
+            personId: source.person_id,
+            periodRef: source.period_ref,
+          })),
           screen: 'P-10',
         })
         const amounts = instructions.map((row) => Money.of(String(row['amount']), 2))
@@ -305,7 +312,8 @@ export function createPaymentFileService(): PaymentFileService {
         }
         const sourceRunQuery = scoped(
           {
-            text: `SELECT DISTINCT p.payroll_run_id
+            text: `SELECT DISTINCT p.payroll_run_id, p.person_id,
+                          trim(p.period_ref::text) AS period_ref
                      FROM payment_instruction pi
                      JOIN settlement s ON s.id = pi.settlement_id
                      JOIN payslip p ON p.id = ANY(s.payslip_ids)
@@ -315,7 +323,11 @@ export function createPaymentFileService(): PaymentFileService {
           scopeFor(writeCtx),
           { legal_entity: 'pi.legal_entity_id' },
         )
-        const { rows: sourceRuns } = await tx.query<{ payroll_run_id: string }>(
+        const { rows: sourceRuns } = await tx.query<{
+          payroll_run_id: string
+          person_id: string
+          period_ref: string
+        }>(
           sourceRunQuery.text,
           sourceRunQuery.values,
         )
@@ -338,6 +350,10 @@ export function createPaymentFileService(): PaymentFileService {
         )
         await assertNoTransmittedDifferenceForPayrollRuns(tx, {
           runIds: sourceRunIds,
+          subjects: sourceRuns.map((source) => ({
+            personId: source.person_id,
+            periodRef: source.period_ref,
+          })),
           screen: 'P-10',
         })
         // E2E-R02-014: a filed instruction is frozen (PD-575) so a newer completed run's

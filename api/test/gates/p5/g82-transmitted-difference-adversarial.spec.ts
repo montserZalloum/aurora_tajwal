@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
+import { seedDisbursementFixture } from '../../fixtures/p1/index.js'
+import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
 import {
   P5_PERIOD_MAY,
   seedAccountingPeriodFixture,
@@ -15,9 +17,18 @@ import {
 } from '../../fixtures/p5/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import { createApprovedComponent } from '../../support/approved-component.js'
+import { createPayrollRunService } from '../../../src/money/payroll/index.js'
+import type { WriteContext } from '../../../src/platform/db/repository.js'
 
 const FREEZE_REASON = 'تجميد نسخة الدفع النهائية'
 const IBAN = 'JO94CBJO0010000000000131000302'
+const LINK_CARRY_CTX: WriteContext = {
+  actorId: 'g82-linked-component-carry',
+  actorRole: 'payroll_accountant',
+  realm: 'staff',
+  requestId: 'g82-linked-component-carry',
+}
 
 let app: TestApp
 
@@ -515,6 +526,245 @@ describe('G-82 · transmitted-difference adversarial review', () => {
     const transmitted = await operator.agent.post(`/api/payments/files/${seededFile.id}/transmit`).send({})
     expect(transmitted.status, transmitted.text).toBe(409)
     expect(transmitted.body.details).toMatchObject({ reason: 'payroll_transmitted_difference_acknowledgement_required' })
+  })
+
+  it('lets another person complete P-10 while one person has a difference, then closes after that difference is acknowledged', async () => {
+    const base = await seedTransmittedBase()
+    const other = await seedPayrollMonthFixture({
+      org: base.month.org,
+      departmentId: base.month.department.id,
+      period: P5_PERIOD_MAY,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '300.0000',
+      classify: false,
+      workedDays: [],
+    })
+    const operator = await app.asStaff()
+    await ownerPool().query('UPDATE contract_allowance SET amount = 20 WHERE id = $1', [base.allowance.id])
+
+    const successor = await seedPayrollRunFixture({
+      accountingPeriodId: base.period.id,
+      versionKind: 'payment',
+      sequence: 2,
+      status: 'completed',
+    })
+    const changedSlip = await seedPayslipFixture({
+      payrollRunId: successor.id,
+      personId: base.month.person.id,
+      contractId: base.month.contract.id,
+      periodRef: P5_PERIOD_MAY,
+      gross: '110.0000',
+      deductions: '0.0000',
+      net: '110.0000',
+    })
+    const otherSlip = await seedPayslipFixture({
+      payrollRunId: successor.id,
+      personId: other.person.id,
+      contractId: other.contract.id,
+      periodRef: P5_PERIOD_MAY,
+      gross: '300.0000',
+      deductions: '0.0000',
+      net: '300.0000',
+    })
+    const frozen = await operator.agent.post(`/api/payroll/runs/${successor.id}/freeze`)
+      .set('Idempotency-Key', 'g82-person-scoped-file-guard-freeze')
+      .send({ reason: FREEZE_REASON })
+    expect(frozen.status, frozen.text).toBe(201)
+
+    const listed = await operator.agent.get('/api/payroll/transmitted-differences')
+    expect(listed.status, listed.text).toBe(200)
+    const difference = (listed.body.rows as Array<Record<string, unknown>>)
+      .find((row) => row['new_payroll_run_id'] === successor.id)
+    // Independent oracle: B's transmitted 100.00 is now 110.00, so B alone has +10.00 open.
+    expect(difference).toMatchObject({
+      person_id: base.month.person.id,
+      old_net: '100.0000',
+      new_net: '110.0000',
+      signed_delta: '10.0000',
+      status: 'open',
+    })
+
+    const bankId = other.lookups.bankIds[0]
+    if (!bankId) throw new Error('second payroll month returned no bank id for P-10')
+    await seedDisbursementFixture({ personId: other.person.id, bankId })
+    const assembled = await operator.agent.post('/api/settlements')
+      .set('Idempotency-Key', 'g82-person-scoped-file-settlement')
+      .send({ person_id: other.person.id, period: P5_PERIOD_MAY })
+    expect(assembled.status, assembled.text).toBe(201)
+    const settlementId = (assembled.body as { settlement: { id: string } }).settlement.id
+    const settled = await operator.agent.post(`/api/settlements/${settlementId}/settle`)
+      .set('Idempotency-Key', 'g82-person-scoped-file-settle')
+    expect(settled.status, settled.text).toBe(201)
+
+    const generated = await operator.agent.post('/api/payments/files')
+      .set('Idempotency-Key', 'g82-person-scoped-file-generate')
+      .send({ scope: P5_PERIOD_MAY, channel: 'bank' })
+    expect(generated.status, generated.text).toBe(201)
+    const fileId = (generated.body as { id: string }).id
+    const transmitted = await operator.agent.post(`/api/payments/files/${fileId}/transmit`)
+      .set('Idempotency-Key', 'g82-person-scoped-file-transmit')
+      .send({})
+    expect(transmitted.status, transmitted.text).toBe(201)
+
+    const closeBlockersPath = `/api/payroll/periods/${base.period.id}/close-blockers`
+    const pending = await operator.agent.get(closeBlockersPath)
+    expect(pending.status, pending.text).toBe(200)
+    expect(pending.body.workflow).toMatchObject({
+      state: 'transmitted_difference_pending',
+      ready: false,
+      open_transmitted_difference_count: 1,
+    })
+    const refused = await operator.agent.post(`/api/payroll/periods/${base.period.id}/propose-close`).send({})
+    expect(refused.status, refused.text).toBe(409)
+    expect(refused.body.details).toMatchObject({ reason: 'payroll_transmitted_difference_acknowledgement_required' })
+
+    const reasonCodeId = await seedReasonCode({ domain: 'payroll', code: 'G82_PERSON_SCOPE_ACK' })
+    const acknowledged = await operator.agent
+      .post(`/api/payroll/transmitted-differences/${difference?.['id']}/acknowledge`)
+      .send({ reason_code_id: reasonCodeId, note: 'إقرار فرق الشخص بعد بقاء تحويله السابق نهائياً' })
+    expect(acknowledged.status, acknowledged.text).toBe(200)
+
+    const ready = await operator.agent.get(closeBlockersPath)
+    expect(ready.status, ready.text).toBe(200)
+    expect(ready.body.workflow).toMatchObject({ state: 'ready', ready: true, open_transmitted_difference_count: 0 })
+
+    const proposer = await app.asStaff()
+    const checker = await app.asStaff()
+    const proposed = await proposer.agent.post(`/api/payroll/periods/${base.period.id}/propose-close`).send({})
+    expect(proposed.status, proposed.text).toBe(200)
+    const approved = await checker.agent.post(`/api/payroll/periods/${base.period.id}/approve-close`).send({})
+    expect(approved.status, approved.text).toBe(200)
+
+    const periodState = await ownerPool().query<{ status: string }>(
+      'SELECT status FROM accounting_period WHERE id = $1',
+      [base.period.id],
+    )
+    expect(periodState.rows).toEqual([{ status: 'closed' }])
+    expect(otherSlip.id).toBeTruthy()
+    expect(changedSlip.id).toBeTruthy()
+  })
+
+  it('keeps an acknowledged difference link on each carried component version without duplicating the P-11 row', async () => {
+    const base = await seedTransmittedBase()
+    const operator = await app.asStaff()
+    await ownerPool().query('UPDATE contract_allowance SET amount = 20 WHERE id = $1', [base.allowance.id])
+    const maySuccessor = await freezeSuccessorForBase(operator.agent, base, 2, '110.0000', 'g82-linked-carry-may')
+    const listed = await operator.agent.get('/api/payroll/transmitted-differences')
+    const difference = (listed.body.rows as Array<Record<string, unknown>>)
+      .find((row) => row['new_payroll_run_id'] === maySuccessor.runId)
+    expect(difference).toMatchObject({ signed_delta: '10.0000', status: 'open' })
+    const reasonCodeId = await seedReasonCode({ domain: 'payroll', code: 'G82_LINKED_CARRY_ACK' })
+    const acknowledged = await operator.agent
+      .post(`/api/payroll/transmitted-differences/${difference?.['id']}/acknowledge`)
+      .send({ reason_code_id: reasonCodeId, note: 'إقرار الفرق تمهيداً لترحيله إلى فترة لاحقة' })
+    expect(acknowledged.status, acknowledged.text).toBe(200)
+
+    const laterPeriod = await seedAccountingPeriodFixture({
+      departmentId: base.month.department.id,
+      yearMonth: '2026-07',
+      status: 'open',
+    })
+    await ownerPool().query(
+      "UPDATE contract_allowance SET valid_to = '2026-05-31' WHERE id = $1",
+      [base.allowance.id],
+    )
+    await ownerPool().query('UPDATE person SET ss_enrolled = false WHERE id = $1', [base.month.person.id])
+    const laterMonth = await seedPayrollMonthFixture({
+      org: base.month.org,
+      contractId: base.month.contract.id,
+      period: '2026-07',
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '300.0000',
+      ssEnrolled: false,
+      classify: false,
+      workedDays: [],
+    })
+    await completeDepartmentDaysFixture({ departmentId: base.month.department.id, yearMonth: '2026-07' })
+    const service = createPayrollRunService()
+    const source = await service.start({ accounting_period_id: laterPeriod.id, version_kind: 'payment' }, LINK_CARRY_CTX)
+    const { rows: [sourceSlip] } = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM payslip
+        WHERE payroll_run_id = $1 AND person_id = $2
+          AND employment_contract_id = $3 AND period_ref = '2026-07'`,
+      [source.run_id, base.month.person.id, laterMonth.contract.id],
+    )
+    if (!sourceSlip) throw new Error('the July payment run did not produce its linked-component payslip')
+    const positiveCategory = laterMonth.lookups.settlementCategoryIds[0]
+    if (!positiveCategory) throw new Error('July fixture returned no positive settlement category id')
+    const component = await createApprovedComponent({
+      payslip_id: sourceSlip.id,
+      settlement_category_id: positiveCategory,
+      payroll_transmitted_difference_id: difference?.['id'] as string,
+      amount: '10.0000',
+      target_period: '2026-07',
+      reason: 'ترحيل فرق التحويل المعتمد إلى راتب لاحق',
+    }, LINK_CARRY_CTX)
+    const frozen = await operator.agent.post(`/api/payroll/runs/${source.run_id}/freeze`)
+      .set('Idempotency-Key', 'g82-linked-carry-july-source')
+      .send({ reason: FREEZE_REASON })
+    expect(frozen.status, frozen.text).toBe(201)
+
+    await seedContractAllowanceFixture({
+      contractId: laterMonth.contract.id,
+      allowanceTypeId: laterMonth.lookups.allowanceTypeIds[0]!,
+      scope: 'personal',
+      amount: '5.0000',
+      validFrom: '2026-07-01',
+    })
+    const second = await service.start({ accounting_period_id: laterPeriod.id, version_kind: 'payment' }, LINK_CARRY_CTX)
+    const third = await service.start({ accounting_period_id: laterPeriod.id, version_kind: 'payment' }, LINK_CARRY_CTX)
+    const { rows: carried } = await ownerPool().query<{
+      sequence: number
+      exact_amount: string
+      adjustment_status: string
+      adjustment_id: string | null
+      settlement_category_id: string
+      trace_id: string | null
+      payroll_transmitted_difference_id: string | null
+    }>(
+      `SELECT r.sequence, l.exact_amount::numeric(30, 4)::text AS exact_amount,
+              l.adjustment_status, l.adjustment_id, l.settlement_category_id, l.trace_id,
+              l.payroll_transmitted_difference_id
+         FROM payroll_run r
+         JOIN payslip p ON p.payroll_run_id = r.id
+         JOIN payslip_line l ON l.payslip_id = p.id AND l.line_type = 'settlement_component'
+        WHERE r.id = ANY($1::text[]) AND p.person_id = $2
+          AND p.employment_contract_id = $3 AND p.period_ref = '2026-07'
+        ORDER BY r.sequence`,
+      [[second.run_id, third.run_id], base.month.person.id, laterMonth.contract.id],
+    )
+    // Independent oracle: the acknowledged difference is +10.0000, so each successor
+    // carries one +10.0000 P-7 line with the same adjustment, category, trace and link.
+    expect(carried).toEqual([
+      {
+        sequence: 2,
+        exact_amount: '10.0000',
+        adjustment_status: 'approved',
+        adjustment_id: expect.any(String),
+        settlement_category_id: positiveCategory,
+        trace_id: expect.any(String),
+        payroll_transmitted_difference_id: difference?.['id'],
+      },
+      {
+        sequence: 3,
+        exact_amount: '10.0000',
+        adjustment_status: 'approved',
+        adjustment_id: expect.any(String),
+        settlement_category_id: positiveCategory,
+        trace_id: expect.any(String),
+        payroll_transmitted_difference_id: difference?.['id'],
+      },
+    ])
+    expect(carried[0]?.adjustment_id).toBe(component.id)
+    expect(carried[1]?.adjustment_id).toBe(component.id)
+
+    const listedAfterCarry = await operator.agent.get('/api/payroll/transmitted-differences')
+    const linkedRows = (listedAfterCarry.body.rows as Array<Record<string, unknown>>)
+      .filter((row) => row['id'] === difference?.['id'])
+    expect(linkedRows).toHaveLength(1)
+    expect(linkedRows[0]).toMatchObject({ carry_status: 'linked' })
   })
 
   it('does not create transmitted-difference rows from close-blocker reads', async () => {

@@ -663,23 +663,22 @@ async function assertTransmittedDifferenceLink(
     period_ref: string
     signed_delta: string
     status: string
-    linked_line_id: string | null
+    linked_line_ids: string[] | null
   }>(
     `SELECT d.legal_entity_id, d.person_id, trim(d.period_ref) AS period_ref,
             d.signed_delta::text AS signed_delta, d.status,
-            (SELECT pl.id FROM payslip_line pl
+            (SELECT array_agg(pl.id ORDER BY pl.id) FROM payslip_line pl
               WHERE pl.payroll_transmitted_difference_id = d.id
-                AND pl.adjustment_status IS DISTINCT FROM 'cancelled'
-              LIMIT 1) AS linked_line_id
+                AND pl.adjustment_status IS DISTINCT FROM 'cancelled') AS linked_line_ids
        FROM payroll_transmitted_difference d
       WHERE d.id = $1
       FOR UPDATE OF d`,
     [differenceId],
   )
   const difference = rows[0]
+  const linkedLineIds = difference?.linked_line_ids ?? []
   if (difference?.status === 'superseded'
-      || (difference !== undefined && difference.linked_line_id !== null
-        && difference.linked_line_id !== linkedLineId)) {
+      || (linkedLineIds.length > 0 && (!linkedLineId || !linkedLineIds.includes(linkedLineId)))) {
     throw transmittedDifferenceLinkConflict(differenceId)
   }
   const invalid = !difference

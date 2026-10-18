@@ -8,10 +8,14 @@ import {
   HOUR,
   P5_PERIOD_MAY,
   seedAccountingPeriodFixture,
+  seedContractAllowanceFixture,
   seedPayrollMonthFixture,
   seedPayrollRuleLayer,
   seedPayrollRunFixture,
+  seedPaymentFileFixture,
+  seedPaymentInstructionFixture,
   seedPayslipFixture,
+  seedSettlementFixture,
 } from '../../fixtures/p5/index.js'
 import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
 import { ownerPool } from '../../setup.js'
@@ -344,6 +348,185 @@ describe('p5 gate · unfrozen P-7 components carry into a replacement payment ru
     expect(await componentsOf(rerun.run_id, month.person.id)).toEqual([
       { status: 'computed', net: '188.0000', amounts: ['-102.0000'] },
     ])
+  })
+
+  it('carries a component from an outdated frozen payment through successive recomputes exactly once', async () => {
+    const { month, period, negativeCategory } = await seedMay()
+    const source = await createPayrollRunService().start({
+      accounting_period_id: period.id,
+      version_kind: 'payment',
+    }, CTX)
+    const sourceSlipId = await slipOf(source.run_id, month.person.id)
+    await createApprovedComponent({
+      payslip_id: sourceSlipId,
+      settlement_category_id: negativeCategory,
+      amount: '-102.0000',
+      target_period: P5_PERIOD_MAY,
+      reason: 'Approved deduction before the frozen run is marked outdated',
+    }, CTX)
+
+    const operator = await app.asStaff()
+    const frozen = await operator.agent.post(`/api/payroll/runs/${source.run_id}/freeze`)
+      .set('Idempotency-Key', 'p7-outdated-frozen-source')
+      .send({ reason: 'تجميد نسخة راتب مع بند فروقات معتمد' })
+    expect(frozen.status, frozen.text).toBe(201)
+
+    await seedContractAllowanceFixture({
+      contractId: month.contract.id,
+      allowanceTypeId: month.lookups.allowanceTypeIds[0]!,
+      scope: 'personal',
+      amount: '80.0000',
+      validFrom: '2026-05-01',
+    })
+    const { rows: marked } = await ownerPool().query<{ input_change_at: Date | string | null }>(
+      'SELECT input_change_at FROM payroll_run WHERE id = $1',
+      [source.run_id],
+    )
+    expect(marked[0]?.input_change_at, 'the allowance change marks frozen F1 outdated').not.toBeNull()
+
+    const second = await createPayrollRunService().start({
+      accounting_period_id: period.id,
+      version_kind: 'payment',
+    }, CTX)
+    const third = await createPayrollRunService().start({
+      accounting_period_id: period.id,
+      version_kind: 'payment',
+    }, CTX)
+    const frozenThird = await operator.agent.post(`/api/payroll/runs/${third.run_id}/freeze`)
+      .set('Idempotency-Key', 'p7-outdated-frozen-successor')
+      .send({ reason: 'تجميد النسخة المصححة' })
+    expect(frozenThird.status, frozenThird.text).toBe(201)
+
+    const { rows } = await ownerPool().query<{
+      sequence: number
+      run_status: string
+      net: string
+      component_count: number
+      amounts: string[]
+    }>(
+      `SELECT r.sequence, r.status AS run_status, p.net::text AS net,
+              count(l.id)::int AS component_count,
+              COALESCE(array_agg(l.exact_amount::numeric(30, 4)::text ORDER BY l.sequence)
+                FILTER (WHERE l.id IS NOT NULL), '{}') AS amounts
+         FROM payroll_run r
+         JOIN payslip p ON p.payroll_run_id = r.id
+         LEFT JOIN payslip_line l
+           ON l.payslip_id = p.id AND l.line_type = 'settlement_component'
+        WHERE r.id = ANY($1::text[])
+          AND p.person_id = $2 AND p.employment_contract_id = $3 AND p.period_ref = $4
+        GROUP BY r.id, r.sequence, r.status, p.id
+        ORDER BY r.sequence`,
+      [[second.run_id, third.run_id], month.person.id, month.contract.id, P5_PERIOD_MAY],
+    )
+    // Independent oracle: 290 basic − 102 P-7 + 80 personal allowance = 268 on both
+    // replacement sequences. R3 inherits the single line from latest version R2.
+    expect(rows).toEqual([
+      { sequence: 2, run_status: 'completed', net: '268.0000', component_count: 1, amounts: ['-102.0000'] },
+      { sequence: 3, run_status: 'frozen', net: '268.0000', component_count: 1, amounts: ['-102.0000'] },
+    ])
+  })
+
+  it('uses the carried P-7 amount when reconciling a transmitted outdated frozen run', async () => {
+    const { month, period } = await seedMay()
+    const positiveCategory = month.lookups.settlementCategoryIds[0]
+    if (!positiveCategory) throw new Error('seedLookupsFixture returned no positive settlement category id')
+    const source = await createPayrollRunService().start({
+      accounting_period_id: period.id,
+      version_kind: 'payment',
+    }, CTX)
+    const sourceSlipId = await slipOf(source.run_id, month.person.id)
+    await createApprovedComponent({
+      payslip_id: sourceSlipId,
+      settlement_category_id: positiveCategory,
+      amount: '64.1700',
+      target_period: P5_PERIOD_MAY,
+      reason: 'Approved earning included in the transmitted source amount',
+    }, CTX)
+
+    const operator = await app.asStaff()
+    const frozen = await operator.agent.post(`/api/payroll/runs/${source.run_id}/freeze`)
+      .set('Idempotency-Key', 'p7-outdated-transmitted-source')
+      .send({ reason: 'تجميد نسخة الدفع قبل التحويل' })
+    expect(frozen.status, frozen.text).toBe(201)
+
+    const { rows: sourceTotals } = await ownerPool().query<{
+      gross: string
+      deductions: string
+      net: string
+    }>(
+      'SELECT gross::text, deductions::text, net::text FROM payslip WHERE id = $1',
+      [sourceSlipId],
+    )
+    const sourceTotalsRow = sourceTotals[0]
+    if (!sourceTotalsRow) throw new Error('the frozen source slip has no totals')
+    const settlement = await seedSettlementFixture({
+      personId: month.person.id,
+      periodRef: P5_PERIOD_MAY,
+      payslipIds: [sourceSlipId],
+      gross: sourceTotalsRow.gross,
+      deductions: sourceTotalsRow.deductions,
+      net: sourceTotalsRow.net,
+      settled: true,
+    })
+    const instruction = await seedPaymentInstructionFixture({
+      settlementId: settlement.id,
+      personId: month.person.id,
+      channel: 'bank',
+      channelData: { bank_id: 'P7-CARRY-BANK', iban: 'JO94CBJO0010000000000131000302', account_name: 'CARRIED COMPONENT' },
+    })
+    await seedPaymentFileFixture({
+      channel: 'bank',
+      scopeRef: P5_PERIOD_MAY,
+      instructionIds: [instruction.id],
+      status: 'transmitted',
+    })
+
+    await seedContractAllowanceFixture({
+      contractId: month.contract.id,
+      allowanceTypeId: month.lookups.allowanceTypeIds[0]!,
+      scope: 'personal',
+      amount: '10.0000',
+      validFrom: '2026-05-01',
+    })
+    const second = await createPayrollRunService().start({
+      accounting_period_id: period.id,
+      version_kind: 'payment',
+    }, CTX)
+    const third = await createPayrollRunService().start({
+      accounting_period_id: period.id,
+      version_kind: 'payment',
+    }, CTX)
+    const frozenThird = await operator.agent.post(`/api/payroll/runs/${third.run_id}/freeze`)
+      .set('Idempotency-Key', 'p7-outdated-transmitted-successor')
+      .send({ reason: 'تجميد النسخة المصححة بعد انتقال بند الفروقات' })
+    expect(frozenThird.status, frozenThird.text).toBe(201)
+
+    const { rows: carried } = await ownerPool().query<{ run_id: string; sequence: number; amount: string }>(
+      `SELECT r.id AS run_id, r.sequence, l.exact_amount::numeric(30, 4)::text AS amount
+         FROM payroll_run r
+         JOIN payslip p ON p.payroll_run_id = r.id
+         JOIN payslip_line l ON l.payslip_id = p.id AND l.line_type = 'settlement_component'
+        WHERE r.id = ANY($1::text[]) AND p.person_id = $2 AND p.period_ref = $3
+        ORDER BY r.sequence, l.sequence`,
+      [[second.run_id, third.run_id], month.person.id, P5_PERIOD_MAY],
+    )
+    expect(carried).toEqual([
+      { run_id: second.run_id, sequence: 2, amount: '64.1700' },
+      { run_id: third.run_id, sequence: 3, amount: '64.1700' },
+    ])
+
+    const listed = await operator.agent.get('/api/payroll/transmitted-differences')
+    expect(listed.status, listed.text).toBe(200)
+    const difference = (listed.body.rows as Array<Record<string, unknown>>)
+      .find((row) => row['new_payroll_run_id'] === third.run_id && row['old_settlement_id'] === settlement.id)
+    // Independent oracle: F1 paid TRUNC(290 + 64.17, 2) = 354.17; R3 owes
+    // 290 + 64.17 + 10 = 364.17, so the transmitted difference is exactly +10.00.
+    expect(difference).toMatchObject({
+      old_net: '354.1700',
+      new_net: '364.1700',
+      signed_delta: '10.0000',
+      status: 'open',
+    })
   })
 
   it('never carries across a frozen payment version (the close, PD-374)', async () => {

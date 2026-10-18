@@ -1,5 +1,18 @@
 -- G-82: find the latest marked frozen payment sequence, even when computed or failed
 -- sequences were allocated between it and the fresh successor.
+-- A linked P-7 component is copied with each run version. Keep one link per payslip while
+-- allowing the immutable historical copies to retain their common difference reference.
+DROP INDEX IF EXISTS payslip_line_one_transmitted_difference_link;
+CREATE UNIQUE INDEX payslip_line_one_transmitted_difference_link
+  ON payslip_line (payroll_transmitted_difference_id)
+  WHERE payroll_transmitted_difference_id IS NOT NULL
+    AND adjustment_status IS DISTINCT FROM 'cancelled'
+    AND adjustment_id = id;
+CREATE UNIQUE INDEX payslip_line_one_transmitted_difference_link_per_version
+  ON payslip_line (payroll_transmitted_difference_id, payslip_id)
+  WHERE payroll_transmitted_difference_id IS NOT NULL
+    AND adjustment_status IS DISTINCT FROM 'cancelled';
+
 CREATE OR REPLACE FUNCTION payroll_transmitted_difference_state_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = public AS $$
 BEGIN
@@ -142,16 +155,21 @@ BEGIN
     ON CONFLICT (id) DO NOTHING
     RETURNING transmitted_difference_id
   ), linked_carry AS MATERIALIZED (
-    SELECT difference.old_settlement_id, difference.accounting_period_id, difference.pay_cycle_id,
-           difference.period_ref,
-           sum(difference.signed_delta)::NUMERIC(18,4) AS amount
-      FROM payroll_transmitted_difference difference
-      JOIN payslip_line component
-        ON component.payroll_transmitted_difference_id = difference.id
-       AND component.adjustment_status IS DISTINCT FROM 'cancelled'
-     WHERE difference.status = 'acknowledged'
-     GROUP BY difference.old_settlement_id, difference.accounting_period_id,
-              difference.pay_cycle_id, difference.period_ref
+    SELECT linked.old_settlement_id, linked.accounting_period_id, linked.pay_cycle_id,
+           linked.period_ref,
+           sum(linked.signed_delta)::NUMERIC(18,4) AS amount
+      FROM (
+        SELECT DISTINCT difference.id, difference.old_settlement_id,
+               difference.accounting_period_id, difference.pay_cycle_id,
+               difference.period_ref, difference.signed_delta
+          FROM payroll_transmitted_difference difference
+          JOIN payslip_line component
+            ON component.payroll_transmitted_difference_id = difference.id
+           AND component.adjustment_status IS DISTINCT FROM 'cancelled'
+         WHERE difference.status = 'acknowledged'
+      ) linked
+     GROUP BY linked.old_settlement_id, linked.accounting_period_id,
+              linked.pay_cycle_id, linked.period_ref
   ), inserted AS (
     INSERT INTO payroll_transmitted_difference
       (id, legal_entity_id, person_id, accounting_period_id, pay_cycle_id, period_ref,

@@ -255,26 +255,40 @@ export async function assertNoTransmittedDifferenceForPayrollRuns(
   tx: Queryable,
   input: {
     runIds: readonly string[]
-    personId?: string
+    subjects: readonly { personId: string; periodRef: string }[]
     screen: 'P-10' | 'P-12'
     includeAcknowledged?: boolean
   },
 ): Promise<void> {
   const runIds = [...new Set(input.runIds)].toSorted()
-  if (runIds.length === 0) return
+  const subjects = [...new Map(input.subjects.map((subject) => [
+    JSON.stringify([subject.personId, subject.periodRef]),
+    subject,
+  ])).values()]
+  if (runIds.length === 0 || subjects.length === 0) return
   const { rows } = await tx.query<{
     id: string
     new_payroll_run_id: string
     status: 'open' | 'acknowledged'
   }>(
     `SELECT id, new_payroll_run_id, status
-       FROM payroll_transmitted_difference
-      WHERE new_payroll_run_id = ANY($1::text[])
-        AND (status = 'open' OR ($3::boolean AND status = 'acknowledged'))
-        AND ($2::text IS NULL OR person_id = $2)
-      ORDER BY created_at, id
+       FROM payroll_transmitted_difference difference
+      WHERE difference.new_payroll_run_id = ANY($1::text[])
+        AND (difference.status = 'open' OR ($4::boolean AND difference.status = 'acknowledged'))
+        AND EXISTS (
+          SELECT 1
+            FROM unnest($2::text[], $3::text[]) AS subject(person_id, period_ref)
+           WHERE subject.person_id = difference.person_id
+             AND subject.period_ref = difference.period_ref
+        )
+      ORDER BY difference.created_at, difference.id
       LIMIT 1`,
-    [runIds, input.personId ?? null, input.includeAcknowledged ?? true],
+    [
+      runIds,
+      subjects.map((subject) => subject.personId),
+      subjects.map((subject) => subject.periodRef),
+      input.includeAcknowledged ?? true,
+    ],
   )
   const difference = rows[0]
   if (!difference) return
