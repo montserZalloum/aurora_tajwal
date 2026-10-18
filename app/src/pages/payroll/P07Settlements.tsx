@@ -20,6 +20,7 @@ import {
   useSettlementComponents,
   useUpdateSettlementComponent,
   useSettlementComponentDecision,
+  usePayrollTransmittedDifferences,
 } from '../../api/settlements'
 import { TESTIDS } from '../../testids'
 import type { SettlementCategoryRow } from '@tajwal/contracts'
@@ -57,6 +58,7 @@ type ComponentView = {
   local: boolean
   status: 'pending' | 'approved' | 'cancelled'
   readOnly: boolean
+  differenceId: string | null
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
@@ -71,6 +73,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     page,
     limit,
   })
+  const carriedDifferencesQuery = usePayrollTransmittedDifferences()
   // The periods endpoint defaults to the current month. P-7 permits retroactive
   // target periods, so use its served data floor to load the full payroll window.
   const periodsProbeQuery = usePayrollPeriods()
@@ -103,9 +106,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [fAmount, setFAmount] = useState('')
   const [fPeriod, setFPeriod] = useState(() => currentPeriod())
   const [fReason, setFReason] = useState('')
+  const [fDifferenceId, setFDifferenceId] = useState('')
 
   const effectivePerson = fPerson || persons[0]?.id || ''
   const effectiveCategory = fCategory || categories[0]?.id || ''
+  const carriedDifferences = carriedDifferencesQuery.data?.rows ?? []
+  const selectableDifferences = carriedDifferences.filter((row) =>
+    row.status === 'acknowledged'
+      && row.carry_status === 'acknowledged'
+      && row.person_id === effectivePerson
+      && row.period_ref < fPeriod,
+  )
 
   // The component is written ON a payslip; the assembled السلب is the read that
   // names one. Fetched only while the create form is open (no stray read on mount).
@@ -129,6 +140,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       local: false,
       status: r.adjustment_status ?? 'approved',
       readOnly: r.read_only ?? false,
+      differenceId: r.payroll_transmitted_difference_id ?? null,
     }))
 
   const byId = new Map<string, ComponentView>()
@@ -156,6 +168,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     setFAmount('')
     setFPeriod(currentPeriod())
     setFReason('')
+    setFDifferenceId('')
   }
 
   function submitNew() {
@@ -166,6 +179,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       amount: toMoney4(fAmount, fSign === '-' ? -1 : 1),
       target_period: fPeriod,
       reason: fReason.trim(),
+      ...(fDifferenceId ? { payroll_transmitted_difference_id: fDifferenceId } : {}),
     }
     create.mutate(body, {
       onSuccess: (reply) => {
@@ -181,6 +195,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           local: true,
           status: 'pending',
           readOnly: false,
+          differenceId: fDifferenceId || null,
         }, ...rows])
         setOpenNew(false)
         resetForm()
@@ -241,6 +256,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     },
     { key: 'amount', header: 'المبلغ ±', numeric: true, render: (r) => <Num value={r.amount} kind="money" bold /> },
     { key: 'period', header: 'الفترة المستهدفة', render: (r) => <Code>{r.period}</Code> },
+    { key: 'carried', header: 'فرق مُرحّل', render: (r) => r.differenceId
+      ? <Badge data-testid={TESTIDS.p7.linkedDifference} tone="blue">مرتبط بفرق تحويل سابق</Badge>
+      : <span className="text-slate-400">—</span> },
     { key: 'type', header: 'النوع', render: (r) => <Badge tone="slate">{PAYSLIP_LINE_TYPE_AR[r.lineType as keyof typeof PAYSLIP_LINE_TYPE_AR]}</Badge> },
     {
       key: 'status',
@@ -312,6 +330,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         )}
       >
         <p className="text-[11px] text-slate-500 px-3 pt-2">تعديلات مالية لمرة واحدة على راتب الموظف: إضافة أو خصم بفئة ومبلغ وفترة وسبب. لا يؤثر الطلب في الراتب حتى يعتمده مستخدم آخر. تصحيح شهر مغلق يُسجَّل في فترة لاحقة مفتوحة.</p>
+        {carriedDifferences.length > 0 && (
+          <Callout tone="amber" className="mx-3 mt-2" title="فروقات تحويلات سابقة">
+            <div className="space-y-1">
+              {carriedDifferences.map((row) => (
+                <div key={row.id} data-testid={TESTIDS.p7.transmittedDifference} data-row-key={row.id}>
+                  {personName.get(row.person_id) ?? 'عامل'} · {row.period_ref} · {row.signed_delta} · {row.carry_status === 'open' ? 'بانتظار الإقرار' : row.carry_status === 'linked' ? 'مرتبط ببند فروقات لاحق' : 'مُقرّ، بانتظار الربط بفروقات'}
+                </div>
+              ))}
+            </div>
+          </Callout>
+        )}
         <DataTable rowTestId={TESTIDS.p7.row} cols={cols} rows={visible} rowKey={(r) => r.id} totals={componentsQuery.data?.totals} totalRowCount={total} />
       </Card>
 
@@ -332,6 +361,26 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       >
         <Field label="الموظف">
           <PersonPicker value={effectivePerson || null} onChange={(next) => setFPerson(next?.id ?? '')} />
+        </Field>
+        <Field label="فرق تحويل سابق — اختياري">
+          <Select
+            data-testid={TESTIDS.p7.transmittedDifferenceSelect}
+            value={fDifferenceId}
+            onChange={(event) => {
+              const selected = selectableDifferences.find((row) => row.id === event.target.value)
+              setFDifferenceId(event.target.value)
+              if (selected) {
+                setFPerson(selected.person_id)
+                setFSign(selected.signed_delta.startsWith('-') ? '-' : '+')
+                setFAmount(selected.signed_delta.replace(/^-/, ''))
+              }
+            }}
+          >
+            <option value="">بدون ربط فرق مُرحّل</option>
+            {selectableDifferences.map((row) => (
+              <option key={row.id} value={row.id}>{row.period_ref} · {row.signed_delta}</option>
+            ))}
+          </Select>
         </Field>
         <Field label="الفئة">
           <Select data-testid={TESTIDS.p7.category} value={effectiveCategory} onChange={(e) => setFCategory(e.target.value)}>

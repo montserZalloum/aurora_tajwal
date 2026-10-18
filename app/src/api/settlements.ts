@@ -9,6 +9,8 @@ import type {
   CreateSettlementComponentInput,
   SettlementComponentsListResponse as ContractSettlementComponentsListResponse,
   UpdateSettlementComponentInput,
+  PayrollTransmittedDifferencesResponse,
+  AcknowledgeTransmittedDifferenceInput,
 } from '@tajwal/contracts'
 import type { SettlementComponentListTotals } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
@@ -65,6 +67,37 @@ const KEYS = {
     ['settlement-components', 'list', params.person ?? null, params.period ?? null, params.page ?? 1, params.limit ?? 50] as const,
   /** The prefix this module's reads share — a write invalidates it. */
   all: () => ['settlement-components'] as const,
+  transmittedDifferences: () => ['payroll-transmitted-differences'] as const,
+}
+
+/** Entity-scoped carried differences (open, acknowledged and linked) for P-7/P-11. */
+export function usePayrollTransmittedDifferences(): UseQueryResult<PayrollTransmittedDifferencesResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery<PayrollTransmittedDifferencesResponse, ApiError>(
+    {
+      queryKey: KEYS.transmittedDifferences(),
+      queryFn: () => api.get<PayrollTransmittedDifferencesResponse>('/payroll/transmitted-differences'),
+      enabled: hasProvider,
+      placeholderData: keepPreviousData,
+    },
+    client,
+  )
+}
+
+export function useAcknowledgeTransmittedDifference() {
+  const { client } = useAmbientClient()
+  return useMutation<{ id: string }, ApiError, { id: string; body: AcknowledgeTransmittedDifferenceInput }>(
+    {
+      mutationFn: ({ id, body }) =>
+        api.post<{ id: string }>(`/payroll/transmitted-differences/${id}/acknowledge`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.transmittedDifferences() })
+        void client.invalidateQueries({ queryKey: ['close'] })
+        void client.invalidateQueries({ queryKey: PAYROLL_QUERY_ROOT })
+      },
+    },
+    client,
+  )
 }
 
 // ── the reads ────────────────────────────────────────────────────────────────
@@ -112,6 +145,7 @@ export function useCreateSettlementComponent(): UseMutationResult<
         api.post<SettlementComponentMutationResponse>('/settlement-components', body),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.all() })
+        void client.invalidateQueries({ queryKey: KEYS.transmittedDifferences() })
       },
     },
     client,

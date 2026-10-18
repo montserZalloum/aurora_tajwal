@@ -208,6 +208,7 @@ function paymentRun(
   id: string,
   status: PayrollRunRow['status'],
   scope: { periodId?: string; yearMonth?: string; cycleId?: string },
+  outdatedFrozen = false,
 ): PayrollRunRow {
   return {
     id,
@@ -226,6 +227,8 @@ function paymentRun(
     rule_set_version: 1,
     input_snapshot_id: null,
     allowance_stale_at: null,
+    input_change_at: outdatedFrozen ? '2026-10-18T10:00:00Z' : null,
+    input_change_kind: outdatedFrozen ? 'allowance' : null,
     frozen: status === 'frozen',
     computed_at: '2026-08-01T06:00:00Z',
     computed_by: '01USER000000000000000P12',
@@ -240,6 +243,7 @@ function paymentRun(
 function serveBase(options: {
   paymentRunStatus?: PayrollRunRow['status']
   staleAllowanceRunId?: string
+  outdatedFrozenRunId?: string
   siblingDepartmentStale?: boolean
 } = {}) {
   const assembled = options.siblingDepartmentStale
@@ -262,7 +266,7 @@ function serveBase(options: {
   serve('GET', /^\/api\/payroll\/runs(\?.*)?$/, {
     body: {
       rows: [
-        { ...paymentRun(APR_RUN_ID, options.paymentRunStatus ?? 'frozen', { periodId: CYCLE_HALVES[0]!.accounting_period_id ?? undefined, yearMonth: '2026-04' }), allowance_stale_at: options.staleAllowanceRunId === APR_RUN_ID ? '2026-08-01T06:00:00Z' : null },
+        { ...paymentRun(APR_RUN_ID, options.paymentRunStatus ?? 'frozen', { periodId: CYCLE_HALVES[0]!.accounting_period_id ?? undefined, yearMonth: '2026-04' }, options.outdatedFrozenRunId === APR_RUN_ID), allowance_stale_at: options.staleAllowanceRunId === APR_RUN_ID ? '2026-08-01T06:00:00Z' : null },
         paymentRun(MAY_RUN_ID, options.paymentRunStatus ?? 'frozen', { periodId: CYCLE_HALVES[1]!.accounting_period_id ?? undefined, yearMonth: '2026-05' }),
         paymentRun(CYCLE_RUN_ID, options.paymentRunStatus ?? 'frozen', { cycleId: CYCLE_ID }),
         ...(options.siblingDepartmentStale
@@ -315,6 +319,19 @@ describe('P-12 assembles the person\'s slips, then settles once (spec §6.5 P-12
     expect(notice.textContent).toContain('أعد احتساب الرواتب')
     expect(notice.querySelector('a')?.getAttribute('href')).toBe('/payroll/run')
     expect((screen.getByTestId(TESTIDS.p12.assemble) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('refuses assembly and settlement when the latest frozen run was changed after freeze', async () => {
+    serveBase({ outdatedFrozenRunId: APR_RUN_ID })
+    mount()
+    await settle()
+
+    const notice = await waitFor(() => screen.getByTestId(TESTIDS.p12.outdatedFrozen))
+    expect(notice.textContent).toContain('أعد احتساب نسخة دفع جديدة وجمّدها')
+    expect(notice.querySelector('a')?.getAttribute('href')).toBe('/payroll/run')
+    expect((screen.getByTestId(TESTIDS.p12.assemble) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByTestId(TESTIDS.p12.settle)).toBeNull()
+    expect(notice.textContent).not.toMatch(/P-\d+/)
   })
 
   it('does not let a stale sibling-department run block this person\'s frozen settlement slips', async () => {

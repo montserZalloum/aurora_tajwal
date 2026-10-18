@@ -31,6 +31,7 @@ export const DIALOG_TESTIDS = { confirm: 'dialog-confirm', cancel: 'dialog-cance
 export const TESTIDS = {
   p7: {
     filterPerson: 'p7-filter-person', periodFilter: 'p7-period-filter', row: 'p7-row', create: 'p7-create', createSubmit: 'p7-create-submit', category: 'p7-category', sign: 'p7-sign',
+    transmittedDifference: 'p7-transmitted-difference', transmittedDifferenceSelect: 'p7-transmitted-difference-select', linkedDifference: 'p7-linked-transmitted-difference',
     amount: 'p7-amount', targetPeriod: 'p7-target-period', reason: 'p7-reason',
     edit: (id: string) => `p7-edit-${id}`, editDialog: 'p7-edit-dialog', editCategory: 'p7-edit-category',
     editSign: 'p7-edit-sign', editAmount: 'p7-edit-amount', editTargetPeriod: 'p7-edit-target-period',
@@ -600,6 +601,7 @@ export const TESTIDS = {
     negativeNetPropose: 'p2-negative-net-propose', negativeNetRerun: 'p2-negative-net-rerun',
     overlapRefusal: 'p2-overlap-refusal',
     allowanceStale: 'p2-allowance-stale', recomputeAllowance: 'p2-recompute-allowance', allowanceStaleRow: 'p2-allowance-stale-row',
+    outdatedFrozen: 'p2-outdated-frozen', outdatedFrozenRow: 'p2-outdated-frozen-row', inputChangeEvent: 'p2-input-change-event',
     sickLeaveAttendanceConflict: 'p2-sick-leave-attendance-conflict',
     sickLeaveAttendanceConflictT1: 'p2-sick-leave-attendance-conflict-t1',
     sickLeaveAttendanceConflictDetails: 'p2-sick-leave-attendance-conflict-details',
@@ -677,6 +679,8 @@ export const TESTIDS = {
     exportFile: 'p10-download', transmitFile: 'p10-transmit-file', recall: 'p10-recall',
     voidFile: 'p10-void-file', voidFileEditor: 'p10-void-file-editor',
     noEligible: 'p10-no-eligible', staleFile: 'p10-stale-file', workflowGate: 'p10-workflow-gate',
+    outdatedFrozenRefusal: 'p10-outdated-frozen-refusal',
+    outdatedFrozenTransmitRefusal: 'p10-outdated-frozen-transmit-refusal',
     voidDialog: 'dialog-p10-void-file', voidReason: 'p10-void-reason', confirmVoid: 'p10-confirm-void',
   },
   p11: {
@@ -693,10 +697,16 @@ export const TESTIDS = {
     noChainSummary: 'p11-no-chain-summary',
     unapprovedDays: 'p11-unapproved-days', unapprovedDay: 'p11-unapproved-day',
     workflowGate: 'p11-workflow-gate',
+    transmittedDifferenceRow: 'p11-transmitted-difference-row',
+    acknowledgeDifference: (id: string) => `p11-acknowledge-difference-${id}`,
+    acknowledgeDifferenceDialog: 'p11-acknowledge-difference-dialog',
+    acknowledgeDifferenceReason: 'p11-acknowledge-difference-reason',
+    acknowledgeDifferenceNote: 'p11-acknowledge-difference-note',
+    acknowledgeDifferenceSubmit: 'p11-acknowledge-difference-submit',
   },
   p12: {
     person: 'p12-person', month: 'p12-month', cycle: 'p12-cycle', assemble: 'p12-assemble',
-    settle: 'p12-settle', slipRow: 'p12-slip-row', error: 'p12-error', runReadiness: 'p12-run-readiness', allowanceStale: 'p12-allowance-stale',
+    settle: 'p12-settle', slipRow: 'p12-slip-row', error: 'p12-error', runReadiness: 'p12-run-readiness', allowanceStale: 'p12-allowance-stale', outdatedFrozen: 'p12-outdated-frozen',
   },
   s1: {
     tabs: 's1-tabs', requestLeave: 's1-request-leave', leaveType: 's1-leave-type', leaveStart: 's1-leave-start',

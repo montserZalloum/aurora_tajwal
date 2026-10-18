@@ -213,7 +213,10 @@ export async function readRunReadiness(page: ActionPage, input: { person: string
     await choosePerson(page, input.person, 'p12-person-input', 'p12-person-option')
     await chooseMonth(await monthPicker(page, 'p12-month'), input.month)
     const readiness = page.getByTestId('p12-run-readiness')
-    await readiness.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+      await readiness.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    const outdated = page.getByTestId('p12-outdated-frozen')
+      .or(page.getByText(/تغيّرت بيانات الرواتب بعد تجميد نسخة الدفع/)).first()
+    const outdatedFrozen = await outdated.isVisible().catch(() => false)
     const assemble = page.getByTestId('p12-assemble')
     const settle = page.getByTestId('p12-settle')
     const assembleControlPresent = (await assemble.count()) > 0
@@ -221,6 +224,8 @@ export async function readRunReadiness(page: ActionPage, input: { person: string
     return {
       readinessVisible: true,
       readinessText: (await readiness.innerText()).replace(/\s+/g, ' ').trim(),
+      outdatedFrozen,
+      outdatedFrozenRemedy: outdatedFrozen ? (await outdated.innerText()).replace(/\s+/g, ' ').trim() : null,
       assembleControlPresent,
       settleControlPresent,
       assembleEnabled: assembleControlPresent && await assemble.isEnabled(),

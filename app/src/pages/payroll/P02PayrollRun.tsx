@@ -336,7 +336,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // PD-421: a cycle run's two monthly halves are shown beside its progress.
   const cycleHalvesQuery = usePayCycleHalves(runCycleId)
   const run = runQuery.data?.run
-  const allowanceStale = !!run && run.allowance_stale_at !== null && run.status !== 'frozen'
+  const allowanceStale = !!run
+    && (run.input_change_at !== null || run.allowance_stale_at !== null)
+    && run.status !== 'frozen'
+  const outdatedFrozenRun = !!run && run.status === 'frozen' && run.input_change_at !== null
   const freezeScopeQuery = usePayrollRuns(
     run?.pay_cycle_id
       ? { cycle: run.pay_cycle_id, page: 1, limit: 100 }
@@ -409,7 +412,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   const recomputeStaleRun = () => {
-    if (!run || run.allowance_stale_at === null || run.status === 'frozen' || start.isPending) return
+    if (!run || (run.input_change_at === null && run.allowance_stale_at === null) || start.isPending) return
+    if (run.status === 'frozen' && !outdatedFrozenRun) return
+    if (selectedCell && (selectedCell.status === 'proposed' || selectedCell.status === 'closed')) return
     const attempt: PayrollRunStartAttempt | null = run.pay_cycle_id
       ? {
           body: { pay_cycle_id: run.pay_cycle_id, version_kind: run.version_kind },
@@ -515,8 +520,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     { key: 'status', header: 'الحالة', render: (r) => (
       <div className="flex flex-col items-start gap-1">
         <Badge tone={r.status === 'completed' || r.status === 'frozen' ? 'emerald' : r.status === 'halted' || r.status === 'failed' ? 'red' : 'blue'}>{PAYROLL_RUN_STATUS_LABEL_AR[r.status]}</Badge>
-        {r.allowance_stale_at !== null && r.status !== 'frozen' && (
-          <Badge data-testid={TESTIDS.p2.allowanceStaleRow} tone="red">تغيّرت البدلات — أعد احتساب الرواتب</Badge>
+        {r.status === 'frozen' && r.input_change_at != null && (
+          <Badge data-testid={TESTIDS.p2.outdatedFrozenRow} tone="red">تغيّرت المدخلات بعد التجميد</Badge>
+        )}
+        {(r.input_change_at != null || r.allowance_stale_at != null) && r.status !== 'frozen' && (
+          <Badge data-testid={TESTIDS.p2.allowanceStaleRow} tone="red">
+            {r.input_change_kind === 'leave_correction' ? 'صُحّحت إجازة معتمدة' : 'تغيّرت البدلات'} — أعد احتساب الرواتب
+          </Badge>
         )}
       </div>
     ) },
@@ -910,10 +920,36 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {allowanceStale && (
         <Callout data-testid={TESTIDS.p2.allowanceStale} tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="إعادة احتساب الرواتب مطلوبة">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span>تغيّرت بيانات البدلات بعد آخر احتساب. لا تعتمد على هذه النتائج قبل إعادة الاحتساب.</span>
+            <span>{run?.input_change_kind === 'leave_correction' ? 'صُحّحت إجازة معتمدة بعد آخر احتساب. لا تعتمد على هذه النتائج قبل إعادة الاحتساب.' : 'تغيّرت بيانات البدلات بعد آخر احتساب. لا تعتمد على هذه النتائج قبل إعادة الاحتساب.'}</span>
             <Button data-testid={TESTIDS.p2.recomputeAllowance} variant="primary" disabled={start.isPending} onClick={recomputeStaleRun}>
               {start.isPending ? 'جارٍ الاحتساب…' : 'أعد احتساب الرواتب'}
             </Button>
+          </div>
+        </Callout>
+      )}
+
+      {outdatedFrozenRun && run && (
+        <Callout data-testid={TESTIDS.p2.outdatedFrozen} tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="نسخة الدفع المجمّدة أصبحت قديمة">
+          <div className="space-y-3">
+            <p>تغيّرت بيانات الرواتب بعد تجميد هذه النسخة. لا تعدّل النسخة المجمّدة. أعد احتساب نسخة دفع جديدة ثم جمّدها قبل متابعة التسوية وملفات الصرف والإقفال. إذا وُجد ملف صرف مُنشأ للنسخة السابقة، ألغِه بسبب موثّق ثم أنشئ ملفاً جديداً.</p>
+            {selectedCell?.status === 'proposed' && <p>اسحب اقتراح الإقفال أولاً من شاشة الإقفال، ثم أعد الاحتساب والتجميد.</p>}
+            {selectedCell?.status === 'closed' ? (
+              <p>الفترة مقفلة؛ اتبع مسار إعادة الفتح والفروقات المعتمد.</p>
+            ) : (
+              <Button data-testid={TESTIDS.p2.recomputeAllowance} variant="primary" disabled={start.isPending || selectedCell?.status === 'proposed'} onClick={recomputeStaleRun}>
+                {start.isPending ? 'جارٍ الاحتساب…' : 'أعد احتساب نسخة دفع جديدة'}
+              </Button>
+            )}
+            {run.input_change_events && run.input_change_events.length > 0 && (
+              <div className="space-y-1" aria-label="سجل تغيّرات مدخلات الرواتب">
+                <div className="font-semibold">التغيّرات المسجّلة على النسخة</div>
+                {run.input_change_events.map((event) => (
+                  <div key={event.id} data-testid={TESTIDS.p2.inputChangeEvent} data-row-key={event.id} className="rounded border border-red-200 bg-white/70 px-2 py-1 text-xs">
+                    {event.source_kind === 'leave_correction' ? 'تصحيح إجازة معتمدة' : 'تغيير بدل'} · {event.source_table} · {event.source_id} · {event.operation} · {event.period_ref} · {event.changed_from}{event.changed_to ? ` إلى ${event.changed_to}` : ''} · {event.recorded_at}{event.actor_id ? ` · المستخدم ${event.actor_id}` : ''}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </Callout>
       )}

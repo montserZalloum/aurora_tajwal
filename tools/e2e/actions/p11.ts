@@ -95,6 +95,18 @@ export async function readReadiness(page: ActionPage, input: Period, opts: Actio
     const noChainSummaryText = await noChainSummary.count()
       ? (await noChainSummary.innerText()).replace(/\s+/g, ' ').trim()
       : null
+    const differenceRows = page.getByTestId('p11-transmitted-difference-row')
+    const transmittedDifferences = await differenceRows.count()
+      ? await differenceRows.evaluateAll((rows) => rows.map((row) => ({
+          id: row.getAttribute('data-row-key') ?? '',
+          text: (row.textContent ?? '').replace(/\s+/g, ' ').trim(),
+          acknowledgeAvailable: !!row.querySelector('button'),
+        })))
+      : []
+    const differenceSummary = transmittedDifferences.length
+      ? null
+      : await page.getByText(/فروقات تحويلات سابقة بانتظار الإقرار/).first().innerText().catch(async () =>
+          page.getByText(/السابق\s+.+الجديد\s+.+الفرق\s+/).first().innerText().catch(() => null))
     return {
       status: (await page.getByTestId('p11-status').innerText()).trim(),
       blockers,
@@ -102,9 +114,55 @@ export async function readReadiness(page: ActionPage, input: Period, opts: Actio
       noChainSummaryText,
       paymentRun: (await page.getByTestId('p11-payment-run-readiness').innerText().catch(() => '')).trim(),
       workflow: (await page.getByTestId('p11-workflow-gate').innerText().catch(() => '')).trim(),
+      transmittedDifferences,
+      transmittedDifferenceSummary: differenceSummary?.replace(/\s+/g, ' ').trim() ?? null,
       proposeEnabled: await page.getByTestId('p11-propose').isEnabled(),
       approveEnabled: await page.getByTestId('p11-approve').isEnabled(),
     }
+  })
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+/** Acknowledge an open transmitted difference through the visible P-11 reason form. */
+export async function acknowledgeTransmittedDifference(page: ActionPage, input: Period & {
+  person: string
+  differencePeriod: string
+  signedDelta: string
+  reason: string
+  note: string
+}, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-11', 'acknowledgeTransmittedDifference', opts, async () => {
+    await selectPeriod(page, input, opts)
+    if (input.note.trim().length < 3) throw new HarnessError('CONFIGURATION', 'P-11 transmitted-difference acknowledgement needs a note of at least three characters.')
+    const matchingText = new RegExp(`${escapeRegExp(input.person)}.*${escapeRegExp(input.differencePeriod)}.*${escapeRegExp(input.signedDelta)}`)
+    const exactRows = page.getByTestId('p11-transmitted-difference-row')
+      .filter({ hasText: input.person }).filter({ hasText: input.differencePeriod }).filter({ hasText: input.signedDelta })
+    const exactCount = await exactRows.count()
+    if (exactCount > 1) throw new HarnessError('SELECTOR_AMBIGUOUS', 'P-11 has more than one matching transmitted difference.')
+    const row = exactCount === 1 ? exactRows.first() : page.getByText(matchingText).first().locator('xpath=..')
+    const rowKey = await row.getAttribute('data-row-key')
+    if (!rowKey) throw new HarnessError('SELECTOR_NOT_FOUND', 'P-11 matching transmitted difference did not expose its row key.')
+    const opener = page.getByTestId(`p11-acknowledge-difference-${rowKey}`)
+      .or(row.getByRole('button', { name: 'إقرار الفرق', exact: true })).first()
+    await opener.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    await opener.click()
+    const dialog = page.getByTestId('p11-acknowledge-difference-dialog')
+      .or(page.getByRole('dialog').filter({ hasText: 'إقرار فرق تحويل سابق' })).first()
+    await dialog.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    const reason = dialog.getByTestId('p11-acknowledge-difference-reason').or(dialog.locator('select')).first()
+    await reason.selectOption({ label: input.reason })
+    await dialog.getByTestId('p11-acknowledge-difference-note').or(dialog.locator('textarea')).first().fill(input.note)
+    const response = await clickAndWaitForApi(dialog.getByTestId('p11-acknowledge-difference-submit')
+      .or(dialog.getByRole('button', { name: 'إقرار الفرق', exact: true })).first(), {
+      page,
+      method: 'POST',
+      urlPattern: new RegExp(`/api/payroll/transmitted-differences/${escapeRegExp(rowKey)}/acknowledge(?:\\?.*)?$`),
+      timeoutMs: opts.config?.timeoutMs ?? 30_000,
+    })
+    return { id: rowKey, status: response.status, acknowledged: response.status >= 200 && response.status < 300, response: response.json }
   })
 }
 export async function propose(page: ActionPage, input: Period, opts: ActionOptions = {}) {

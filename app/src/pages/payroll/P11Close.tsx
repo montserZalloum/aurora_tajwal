@@ -30,6 +30,7 @@ import { Field, Select, Textarea } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import type { ScreenDef } from '../../nav/screens'
 import { useReasonCodes } from '../../api/identity'
+import { useAcknowledgeTransmittedDifference, usePayrollTransmittedDifferences } from '../../api/settlements'
 import { useClassificationCoverage, useClassificationRequests } from '../../api/classification'
 import {
   useAccountingPeriodAudit,
@@ -274,6 +275,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [overrideTarget, setOverrideTarget] = useState<{ queue_item_id: string; kind: CloseBlockerKind; halt_reason?: PayslipHaltReason | null } | null>(null)
   const [overrideReasonCode, setOverrideReasonCode] = useState('')
   const [overrideNote, setOverrideNote] = useState('')
+  const [acknowledgeTarget, setAcknowledgeTarget] = useState<{ id: string; personId: string; periodRef: string; delta: string } | null>(null)
+  const [acknowledgeReasonCode, setAcknowledgeReasonCode] = useState('')
+  const [acknowledgeNote, setAcknowledgeNote] = useState('')
   const periodsPage = usePage('periods')
   const auditPage = usePage('audit')
 
@@ -320,6 +324,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const rolesQuery = useRoles()
   const policiesQuery = useClosePolicies(departmentId, { enabled: !!departmentId })
   const blockersQuery = useCloseBlockers(periodId, departmentId)
+  const transmittedDifferencesQuery = usePayrollTransmittedDifferences()
+  const acknowledgeDifference = useAcknowledgeTransmittedDifference()
   const overrideBlocker = useOverrideBlocker(periodId)
 
   const me = meQuery.data
@@ -339,11 +345,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const proposeDisabledByRole = roleKnown && policy !== null && !myRoleIds.has(policy.proposer_role_id)
   const approveDisabledByRole = roleKnown && policy !== null && !myRoleIds.has(policy.approver_role_id)
   const canOverride = (me?.permissions ?? []).includes('payroll.period.override_blocker')
+  const canAcknowledgeDifference = (me?.permissions ?? []).includes('payroll.settlement.settle')
   const canReadApprovalChains = (me?.permissions ?? []).includes('workflow.approval_chain.read')
 
   const targetDay = policy?.target_day_of_month ?? selectedRow?.target_day ?? null
   const closeBlockerItems = blockersQuery.data?.items ?? []
   const closeWorkflow = blockersQuery.data?.workflow ?? null
+  const currentRunDifferences = (transmittedDifferencesQuery.data?.rows ?? []).filter((row) =>
+    row.new_payroll_run_id === closeWorkflow?.latest_payment_run_id,
+  )
+  const openTransmittedDifferences = currentRunDifferences.filter((row) => row.status === 'open')
   const closePrerequisitesReady = closeWorkflow?.ready === true && closeBlockerItems.length === 0
   const approvalBlocker = closeBlockerItems.find((item) => item.kind === 'unapproved_days')
   const noChainDays = approvalBlocker?.days?.filter((day) => day.reason === 'no_chain') ?? []
@@ -352,7 +363,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // PD-689…691: this is a frozen run version plus completed settlement/disbursement, not
   // a month-close side effect. The server rechecks this workflow before both close steps.
   const paymentRunStatus = closeWorkflow?.latest_payment_run_status ?? null
-  const paymentRunReady = paymentRunStatus === 'frozen'
+  const paymentRunReady = paymentRunStatus === 'frozen' && closeWorkflow?.state !== 'input_changed_after_freeze'
   const allowanceStale = closeWorkflow?.state === 'allowance_stale'
 
   const propose = useProposeClosePeriod()
@@ -366,6 +377,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const reopenReasonCodes = reopenReasonCodesQuery.data?.rows ?? []
   const overrideReasonCodes = overrideReasonCodesQuery.data?.rows ?? []
+  const acknowledgementReasonCodes = reopenReasonCodes
   const overrideNoteTrimmed = overrideNote.trim()
   const overrideReady = overrideReasonCode !== '' || overrideNoteTrimmed.length >= 3
   const auditRows = auditQuery.data?.rows ?? []
@@ -420,6 +432,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         body: { reason_code_id: reopenReasonCode, note: reopenNote.trim() === '' ? null : reopenNote.trim() },
       },
       { onSuccess: () => { setReopenOpen(false); setReopenReasonCode(''); setReopenNote('') } },
+    )
+  }
+
+  function submitDifferenceAcknowledgement() {
+    if (!acknowledgeTarget || !acknowledgeReasonCode || acknowledgeNote.trim().length < 3) return
+    acknowledgeDifference.mutate(
+      {
+        id: acknowledgeTarget.id,
+        body: { reason_code_id: acknowledgeReasonCode, note: acknowledgeNote.trim() },
+      },
+      {
+        onSuccess: () => {
+          setAcknowledgeTarget(null)
+          setAcknowledgeReasonCode('')
+          setAcknowledgeNote('')
+        },
+      },
     )
   }
 
@@ -535,6 +564,52 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Field>
         {reopen.error && (
           <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّرت إعادة الفتح">{reopen.error.messageAr}</Callout>
+        )}
+      </Modal>
+
+      <Modal
+        data-testid={TESTIDS.p11.acknowledgeDifferenceDialog}
+        open={acknowledgeTarget !== null}
+        onClose={() => setAcknowledgeTarget(null)}
+        title="إقرار فرق تحويل سابق"
+        icon={<AlertTriangle className="w-4 h-4" />}
+        refId="PD-374 · G-19"
+        footer={(
+          <>
+            <Button data-testid={TESTIDS.dialog.cancel} onClick={() => setAcknowledgeTarget(null)}>إلغاء</Button>
+            <Button
+              data-testid={TESTIDS.p11.acknowledgeDifferenceSubmit}
+              variant="primary"
+              disabled={!acknowledgeReasonCode || acknowledgeNote.trim().length < 3 || acknowledgeDifference.isPending}
+              onClick={submitDifferenceAcknowledgement}
+            >إقرار الفرق</Button>
+          </>
+        )}
+      >
+        <Callout tone="amber" title="التحويل السابق يبقى كما أُرسل">
+          يظهر فرق {acknowledgeTarget?.delta ?? '—'} كفروقات معلّقة للمعالجة في فترة مفتوحة لاحقة. اختر سبباً واكتب ملاحظة للتدقيق.
+        </Callout>
+        <Field label="سبب الإقرار" required>
+          <Select
+            data-testid={TESTIDS.p11.acknowledgeDifferenceReason}
+            value={acknowledgeReasonCode}
+            onChange={(event) => setAcknowledgeReasonCode(event.target.value)}
+          >
+            {acknowledgementReasonCodes.map((reason) => (
+              <option key={reason.id} value={reason.id}>{reason.name_ar}</option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="ملاحظة الإقرار" required hint="تُحفظ مع سجل الفرق ويجب ألا تقل عن 3 أحرف.">
+          <Textarea
+            data-testid={TESTIDS.p11.acknowledgeDifferenceNote}
+            value={acknowledgeNote}
+            onChange={(event) => setAcknowledgeNote(event.target.value)}
+            placeholder="سبب الإقرار وكيفية متابعة الفرق…"
+          />
+        </Field>
+        {acknowledgeDifference.isError && (
+          <Callout tone="red" title="تعذّر إقرار الفرق">{acknowledgeDifference.error.messageAr}</Callout>
         )}
       </Modal>
 
@@ -721,8 +796,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 {paymentRunReady ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <AlertTriangle className="w-3.5 h-3.5 text-red-500" />}
                 {paymentRunReady
                   ? 'أحدث نسخة دفع مجمّدة — التسوية والصرف يسبقان إقفال الشهر'
-                  : allowanceStale
-                    ? <>تغيّرت بيانات البدلات بعد آخر احتساب — <Link data-testid={TESTIDS.p11.allowanceStalePaymentReadiness} className="font-bold underline" to="/payroll/run">أعد احتساب الرواتب</Link></>
+                  : closeWorkflow?.state === 'input_changed_after_freeze'
+                    ? <>تغيّرت بيانات الرواتب بعد التجميد — {status === 'proposed' ? 'اسحب اقتراح الإقفال أولاً، ثم ' : ''}أعد احتساب نسخة دفع جديدة وجمّدها من <Link data-testid={TESTIDS.p11.allowanceStalePaymentReadiness} className="font-bold underline" to="/payroll/run">تشغيل الرواتب</Link></>
+                    : allowanceStale
+                      ? <>{closeWorkflow.input_change_kind === 'leave_correction' ? 'صُحّحت إجازة معتمدة' : 'تغيّرت بيانات البدلات'} بعد آخر احتساب — <Link data-testid={TESTIDS.p11.allowanceStalePaymentReadiness} className="font-bold underline" to="/payroll/run">أعد احتساب الرواتب</Link></>
                   : paymentRunStatus === null
                     ? 'لا توجد نسخة دفع لهذه الفترة — شغّل الرواتب ثم جمّد نسختها النهائية'
                     : `أحدث نسخة دفع غير مجمّدة (${PAYROLL_RUN_STATUS_LABEL_AR[paymentRunStatus]}) — جمّدها قبل اعتماد التسوية`}
@@ -940,7 +1017,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             title={closePrerequisitesReady ? 'اكتملت خطوات الصرف — يمكن إقفال الشهر' : 'الإقفال ينتظر اكتمال الصرف'}
           >
             {!closeWorkflow ? 'جارٍ قراءة الجاهزية أو تعذّر تحميلها؛ سيبقى الاقتراح والاعتماد معطّلين حتى تصل قراءة مؤكدة.' : closeWorkflow.state === 'allowance_stale' ? (
-              <span data-testid={TESTIDS.p11.allowanceStale}>تغيّرت بيانات البدلات بعد آخر احتساب. أعد احتساب الرواتب في <Link className="font-semibold underline" to="/payroll/run">تشغيل الرواتب</Link> ثم أعد مراجعة جاهزية الإقفال.</span>
+              <span data-testid={TESTIDS.p11.allowanceStale}>{closeWorkflow.input_change_kind === 'leave_correction' ? 'صُحّحت إجازة معتمدة بعد آخر احتساب.' : 'تغيّرت بيانات البدلات بعد آخر احتساب.'} أعد احتساب الرواتب في <Link className="font-semibold underline" to="/payroll/run">تشغيل الرواتب</Link> ثم أعد مراجعة جاهزية الإقفال.</span>
+            ) : closeWorkflow.state === 'input_changed_after_freeze' ? (
+              <>تغيّرت بيانات الرواتب بعد تجميد نسخة الدفع. {status === 'proposed' ? 'اسحب اقتراح الإقفال أولاً، ثم ' : ''}أعد احتساب نسخة دفع جديدة وجمّدها من <Link className="font-semibold underline" to="/payroll/run">تشغيل الرواتب</Link> قبل المتابعة.</>
+            ) : closeWorkflow.state === 'transmitted_difference_pending' ? (
+              <>التحويل السابق يبقى كما أُرسل. أقرّ فرق المبلغ مع السبب من شاشة إقفال الفترة، ثم عالجه كفروقات في فترة مفتوحة لاحقة.</>
             ) : closeWorkflow.state === 'missing_run' ? (
               <>ابدأ نسخة الدفع النهائية من <Link className="font-semibold underline" to="/payroll/run">تشغيل الرواتب</Link> ثم جمّدها بسبب موثّق.</>
             ) : closeWorkflow.state === 'run_not_frozen' ? (
@@ -953,6 +1034,30 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <>الصرف جاهز، لكن بقيت <Num value={closeBlockerItems.length} kind="int" /> بنود حاجبة ظاهرة أدناه؛ عالجها أو استخدم مسار التجاوز المسبَّب قبل الإقفال.</>
             ) : 'الترتيب: تجميد نسخة الدفع ← التسوية ← ملفات الصرف ← إقفال الشهر.'}
           </Callout>
+
+          {openTransmittedDifferences.length > 0 && (
+            <Card className="shrink-0" title="فروقات تحويلات سابقة بانتظار الإقرار" icon={<AlertTriangle className="w-3.5 h-3.5" />} bodyClass="p-3">
+              <div className="space-y-2">
+                {openTransmittedDifferences.map((difference) => (
+                  <div key={difference.id} data-testid={TESTIDS.p11.transmittedDifferenceRow} data-row-key={difference.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-amber-200 bg-amber-50 p-2 text-xs">
+                    <span>{difference.person_name_ar ?? 'عامل'} · {difference.period_ref} · السابق {difference.old_net} · الجديد {difference.new_net} · الفرق {difference.signed_delta}</span>
+                    {canAcknowledgeDifference ? (
+                      <Button
+                        data-testid={TESTIDS.p11.acknowledgeDifference(difference.id)}
+                        variant="secondary"
+                        onClick={() => {
+                          setAcknowledgeReasonCode('')
+                          setAcknowledgeNote('')
+                          acknowledgeDifference.reset()
+                          setAcknowledgeTarget({ id: difference.id, personId: difference.person_id, periodRef: difference.period_ref, delta: difference.signed_delta })
+                        }}
+                      >إقرار الفرق</Button>
+                    ) : <span>لا تملك صلاحية إقرار الفرق.</span>}
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
 
           {sameActor && (
             <Callout tone="red" className="shrink-0" icon={<ShieldAlert className="w-3.5 h-3.5" />} title="مرفوض — فصل الصلاحيات (§7.3)">
