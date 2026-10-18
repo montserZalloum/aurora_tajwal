@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { PoolClient } from 'pg'
 import { createLeaveRequestService } from '../../../src/money/payroll/index.js'
+import { runComputeInline } from '../../../src/money/payroll/run/compute.js'
 import {
   reconcileSickLeaveAttendanceConflicts,
   SICK_LEAVE_ATTENDANCE_CONFLICT,
@@ -9,7 +10,7 @@ import { lockPersonSegments, recheckQueueItems } from '../../../src/operations/a
 import { manualPair } from '../../../src/operations/attendance/ingestion/punches.service.js'
 import type { ScopeContext } from '../../../src/kernel/iam/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
-import { withTransaction } from '../../../src/platform/db/tx.js'
+import { withTransaction, type Tx } from '../../../src/platform/db/tx.js'
 import { ammanInstant } from '../../fixtures/corpus/index.js'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { seedImportBatchFixture, seedPunchEventsFixture } from '../../fixtures/p3/index.js'
@@ -19,6 +20,8 @@ import {
   seedLeaveTypesFixture,
   seedPayrollMonthFixture,
   seedPayrollRuleLayer,
+  seedAccountingPeriodFixture,
+  seedPayrollRunFixture,
 } from '../../fixtures/p5/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
@@ -34,6 +37,7 @@ const FROM = '2026-05-12'
 const RETAINED = '2026-05-13'
 
 type Month = Awaited<ReturnType<typeof seedPayrollMonthFixture>>
+type AgentHttpResponse = { status: number; text: string; body: Record<string, unknown> }
 
 function correctionBody(reasonCodeId: string) {
   return {
@@ -211,6 +215,41 @@ async function withDeadline<T>(promise: Promise<T>, label: string): Promise<T> {
   } finally {
     if (timer) clearTimeout(timer)
   }
+}
+
+function deferred<T = void>() {
+  let resolve!: (value: T | PromiseLike<T>) => void
+  const promise = new Promise<T>((done) => { resolve = done })
+  return { promise, resolve }
+}
+
+function txPausedAfterQuery(
+  tx: Tx,
+  matches: (sql: string) => boolean,
+  onPause: () => void,
+  resume: Promise<void>,
+): Tx {
+  const originalQuery = tx.query.bind(tx)
+  let paused = false
+  const query = (async (...args: Parameters<Tx['query']>) => {
+    const queryConfig: unknown = args[0]
+    const sql = typeof queryConfig === 'string'
+      ? queryConfig
+      : (queryConfig as { text?: string } | null)?.text ?? ''
+    const result = await originalQuery(...args)
+    if (!paused && matches(sql)) {
+      paused = true
+      onPause()
+      await resume
+    }
+    return result
+  }) as Tx['query']
+  return new Proxy(tx, {
+    get(target, property, receiver) {
+      if (property === 'query') return query
+      return Reflect.get(target, property, receiver)
+    },
+  })
 }
 
 async function takePersonBlocker(personId: string): Promise<{ client: PoolClient; pid: number }> {
@@ -429,6 +468,134 @@ describe('P-5 · approved leave correction real-connection concurrency', () => {
       [SICK_LEAVE_ATTENDANCE_CONFLICT, correctionFirst.leaveMonth.person.id, RETAINED],
     )
     expect(postCorrectionConflict.rows).toEqual([{ status: 'open' }])
+  })
+
+  it('serializes correction approval against payroll start and compute in both orderings without deadlock', async () => {
+    const correctionFirst = await proposeCorrection(app, await seedSickCorrectionScenario())
+    const correctionFirstPeriod = await seedAccountingPeriodFixture({
+      departmentId: correctionFirst.leaveMonth.department.id, yearMonth: '2026-05',
+    })
+    const correctionFirstOldRun = await seedPayrollRunFixture({
+      accountingPeriodId: correctionFirstPeriod.id, versionKind: 'payment', status: 'completed',
+    })
+    const startSubjectKey = JSON.stringify([
+      'payroll_start', 'month', correctionFirst.leaveMonth.department.id, '2026-05',
+    ])
+    const subjectBlocker = await ownerPool().connect()
+    await subjectBlocker.query('BEGIN')
+    const subjectBlockerPid = Number((await subjectBlocker.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid)
+    await subjectBlocker.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [startSubjectKey])
+    const payrollAgent = await app.asStaff()
+    const payrollStart: Promise<AgentHttpResponse> = payrollAgent.agent
+      .post('/api/payroll/runs')
+      .set('Idempotency-Key', 'gdp-correct-correction-first-payroll')
+      .send({ accounting_period_id: correctionFirstPeriod.id, version_kind: 'audit' })
+      .then((response) => response)
+    let correctionApproval: Promise<AgentHttpResponse> | null = null
+    try {
+      await waitForBlockedBackend(subjectBlockerPid)
+      const approver = await app.asStaff()
+      const approvalPromise: Promise<AgentHttpResponse> = approver.agent
+        .post(`/api/leave-corrections/${correctionFirst.correctionId}/approve`)
+        .send({ decision_note: 'تم التحقق من الحضور' })
+        .then((response) => response)
+      correctionApproval = approvalPromise
+      const approved = await withDeadline(approvalPromise, 'correction while payroll start waits on subject')
+      expect(approved.status, approved.text).toBe(200)
+      const markedOldRun = await ownerPool().query<{ input_change_at: Date | null }>(
+        'SELECT input_change_at FROM payroll_run WHERE id = $1', [correctionFirstOldRun.id],
+      )
+      expect(markedOldRun.rows[0]?.input_change_at).not.toBeNull()
+      await subjectBlocker.query('COMMIT')
+      const started = await withDeadline(payrollStart, 'payroll start after correction')
+      expect(started.status, started.text).toBe(201)
+      const freshRun = await ownerPool().query<{ status: string; input_change_at: Date | null }>(
+        'SELECT status, input_change_at FROM payroll_run WHERE id = $1', [String(started.body.run_id)],
+      )
+      expect(freshRun.rows[0]?.input_change_at).toBeNull()
+      const correctionEvents = await ownerPool().query<{ source_table: string; source_id: string; employment_contract_id: string }>(
+        `SELECT source_table, source_id, employment_contract_id FROM payroll_run_input_change_event
+          WHERE payroll_run_id = $1 ORDER BY employment_contract_id`, [correctionFirstOldRun.id],
+      )
+      expect(correctionEvents.rows).toEqual([
+        correctionFirst.leaveMonth.contract.id,
+        correctionFirst.attendanceMonth.contract.id,
+      ].toSorted().map((employmentContractId) => ({
+        source_table: 'leave_correction', source_id: correctionFirst.correctionId, employment_contract_id: employmentContractId,
+      })))
+    } finally {
+      await subjectBlocker.query('ROLLBACK').catch(() => undefined)
+      subjectBlocker.release()
+      await payrollStart.catch(() => undefined)
+      await correctionApproval?.catch(() => undefined)
+    }
+
+    const payrollFirst = await proposeCorrection(app, await seedSickCorrectionScenario())
+    const existingMayPeriod = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM accounting_period WHERE department_id = $1 AND trim(year_month::text) = '2026-05'`,
+      [payrollFirst.leaveMonth.department.id],
+    )
+    const payrollFirstPeriod = existingMayPeriod.rows[0]
+      ?? await seedAccountingPeriodFixture({ departmentId: payrollFirst.leaveMonth.department.id, yearMonth: '2026-05' })
+    const queuedRun = await seedPayrollRunFixture({
+      accountingPeriodId: payrollFirstPeriod.id, versionKind: 'post_audit', status: 'queued',
+    })
+    const runRows = await ownerPool().query<{ computed_by: string; legal_entity_id: string }>(
+      'SELECT computed_by, legal_entity_id FROM payroll_run WHERE id = $1', [queuedRun.id],
+    )
+    const computeContext: WriteContext & { legalEntityId: string } = {
+      ...ORIGINAL_APPROVER,
+      actorId: runRows.rows[0]!.computed_by,
+      legalEntityId: runRows.rows[0]!.legal_entity_id,
+    }
+    const computeReached = deferred<void>()
+    const resumeCompute = deferred<void>()
+    let computePid = 0
+    const compute = withTransaction(async (tx) => {
+      await tx.query(`SET LOCAL lock_timeout = '5s'`)
+      computePid = Number((await tx.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid)
+      const intercepted = txPausedAfterQuery(
+        tx,
+        (sql) => sql.includes('SELECT id FROM accounting_period WHERE id = $1 FOR UPDATE'),
+        () => computeReached.resolve(),
+        resumeCompute.promise,
+      )
+      await runComputeInline(intercepted, queuedRun.id, computeContext)
+    })
+    let payrollFirstApproval: Promise<AgentHttpResponse> | null = null
+    try {
+      await computeReached.promise
+      const approver = await app.asStaff()
+      const approvalPromise: Promise<AgentHttpResponse> = approver.agent
+        .post(`/api/leave-corrections/${payrollFirst.correctionId}/approve`)
+        .send({ decision_note: 'تم التحقق من الحضور' })
+        .then((response) => response)
+      payrollFirstApproval = approvalPromise
+      const correctionPid = await waitForBlockedBackend(computePid)
+      expect(correctionPid).toBeGreaterThan(0)
+      resumeCompute.resolve()
+      const [computed, approved] = await withDeadline(
+        Promise.all([compute, approvalPromise]),
+        'payroll-compute-first correction race',
+      )
+      expect(computed).toBeUndefined()
+      expect(approved.status, approved.text).toBe(200)
+      const staleRun = await ownerPool().query<{ input_change_at: Date | null }>(
+        'SELECT input_change_at FROM payroll_run WHERE id = $1', [queuedRun.id],
+      )
+      expect(staleRun.rows[0]?.input_change_at).not.toBeNull()
+      const events = await ownerPool().query<{ source_table: string; source_id: string; operation: string }>(
+        `SELECT source_table, source_id, operation FROM payroll_run_input_change_event WHERE payroll_run_id = $1`,
+        [queuedRun.id],
+      )
+      expect(events.rows).toHaveLength(2)
+      expect(events.rows.every((event) => event.source_table === 'leave_correction'
+        && event.source_id === payrollFirst.correctionId && event.operation === 'replace')).toBe(true)
+    } finally {
+      resumeCompute.resolve()
+      await compute.catch(() => undefined)
+      await payrollFirstApproval?.catch(() => undefined)
+    }
   })
 
   it('the same measured recheck used by the boot/hourly sweep recovers a committed correction with an open stale item', async () => {

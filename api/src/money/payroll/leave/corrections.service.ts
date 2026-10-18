@@ -28,6 +28,7 @@ import { rosterDays } from '../../../operations/rostering/index.js'
 import { dateRange, insertBalanceMovement } from './leave-support.js'
 import { createLeaveRequestService } from './requests.service.js'
 import { SICK_LEAVE_ATTENDANCE_CONFLICT, sickAttendanceConflictDatesForApproval } from '../sick-leave-attendance-conflict.js'
+import { markPayrollRunsForInputChange } from '../run/freshness.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 
 type CorrectionRange = { from_date: string; to_date: string }
@@ -335,7 +336,6 @@ async function audit(
   })
 }
 
-/** Lane `frozen` owns the implementation. Do not add payroll_run SQL in this wrapper. */
 async function invalidatePayrollForLeaveCorrection(
   tx: Tx,
   input: {
@@ -344,12 +344,24 @@ async function invalidatePayrollForLeaveCorrection(
     from: string
     to: string
     correctionId: string
-    operation: string
+    operation: 'cancel' | 'replace'
     actorId: string | null
   },
 ): Promise<void> {
-  void tx
-  void input
+  // Approval already holds the ordered period rows and leave rows. The shared helper
+  // re-locks periods, then cycles and contracts, and never takes payroll's subject lock.
+  await markPayrollRunsForInputChange(tx, {
+    legalEntityId: input.legalEntityId,
+    contractIds: input.contractIds,
+    from: input.from,
+    to: input.to,
+    source: {
+      kind: 'leave_correction',
+      id: input.correctionId,
+      operation: input.operation,
+    },
+    actorId: input.actorId,
+  })
 }
 
 function monthsBetween(from: string, to: string): string[] {

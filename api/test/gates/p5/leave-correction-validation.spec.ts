@@ -1,15 +1,21 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { createLeaveRequestService } from '../../../src/money/payroll/index.js'
+import { createLeaveRequestService, createPayrollRunService } from '../../../src/money/payroll/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
+import { seedDisbursementFixture } from '../../fixtures/p1/index.js'
 import {
+  approveAttendanceDaysFixture,
   seedAccountingPeriodFixture,
   seedLeaveBalanceFixture,
   seedLeaveRequestFixture,
   seedLeaveTypesFixture,
   seedPayrollMonthFixture,
   seedPayrollRuleLayer,
+  seedPayrollRunFixture,
+  seedPayslipFixture,
+  seedTaxBracketsFixture,
 } from '../../fixtures/p5/index.js'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
+import { drainClassificationRequests } from '../../../src/operations/classification/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
@@ -59,6 +65,87 @@ describe('P-5 · controlled leave-correction refusals and serialization', () => 
 
   afterAll(async () => {
     await app?.close()
+  })
+
+  it('marks a frozen open-month payment outdated and requires a fresh frozen sequence before close', async () => {
+    const types = await seedLeaveTypesFixture()
+    const leaveMonth = await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000',
+      workedDays: [], ssEnrolled: false,
+    })
+    await seedLeaveBalanceFixture({ personId: leaveMonth.person.id, leaveTypeId: types.ANNUAL!, asOf: '2026-05-01', openingDays: '5.00', anchor: '2026-01-01' })
+    const request = await approvedAnnual(leaveMonth, types.ANNUAL!, '2026-05-12', '2026-05-14')
+    const period = await seedAccountingPeriodFixture({ departmentId: leaveMonth.department.id, yearMonth: '2026-05' })
+    const initial = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
+    await seedPayslipFixture({
+      payrollRunId: initial.id, personId: leaveMonth.person.id, contractId: leaveMonth.contract.id,
+      periodRef: '2026-05', gross: '600.0000', deductions: '0.0000', net: '600.0000',
+    })
+    const proposer = await app.asStaff()
+    const payroll = createPayrollRunService()
+    await payroll.freeze(initial.id, { reason: 'تجميد نسخة الدفع قبل تسجيل الحضور' }, {
+      ...APPROVER, actorId: proposer.userAccountId, legalEntityId: leaveMonth.org.legalEntityId,
+    })
+
+    await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000', workedDays: [12],
+      contractId: leaveMonth.contract.id, personId: leaveMonth.person.id, org: leaveMonth.org,
+    })
+    const reasonCodeId = await reasonCode()
+    const proposal = await proposer.agent.post(`/api/leave-requests/${request.id}/corrections`).send(
+      correctionBody(reasonCodeId, [{ from_date: '2026-05-13', to_date: '2026-05-14' }]),
+    )
+    expect(proposal.status, proposal.text).toBe(200)
+    const correctionId = String(proposal.body.correction.id)
+    const checker = await app.asStaff()
+    const approved = await checker.agent.post(`/api/leave-corrections/${correctionId}/approve`).send({ decision_note: 'تم التحقق من الحضور' })
+    expect(approved.status, approved.text).toBe(200)
+
+    const marked = await ownerPool().query<{ frozen: boolean; input_change_at: Date | null }>(
+      'SELECT frozen, input_change_at FROM payroll_run WHERE id = $1', [initial.id],
+    )
+    expect(marked.rows[0]).toMatchObject({ frozen: true })
+    expect(marked.rows[0]?.input_change_at).not.toBeNull()
+    const events = await ownerPool().query<{
+      source_kind: string; source_table: string; source_id: string; operation: string; actor_id: string | null; changed_from: string; changed_to: string
+    }>(
+      `SELECT source_kind, source_table, source_id, operation, actor_id, changed_from::text, changed_to::text
+         FROM payroll_run_input_change_event WHERE payroll_run_id = $1`, [initial.id],
+    )
+    expect(events.rows).toEqual([{
+      source_kind: 'leave_correction', source_table: 'leave_correction', source_id: correctionId, operation: 'replace',
+      actor_id: checker.userAccountId, changed_from: '2026-05-12', changed_to: '2026-05-14',
+    }])
+
+    const blocked = await proposer.agent.post(`/api/payroll/periods/${period.id}/propose-close`).send({})
+    expect(blocked.status, blocked.text).toBe(409)
+    expect(blocked.body.details).toMatchObject({ reason: 'payroll_run_input_changed_after_freeze', run_id: initial.id })
+
+    await seedTaxBracketsFixture()
+    await approveAttendanceDaysFixture({ departmentId: leaveMonth.department.id, yearMonth: '2026-05' })
+    await drainClassificationRequests()
+    const fresh = await payroll.start({ accounting_period_id: period.id, version_kind: 'payment' }, {
+      ...APPROVER, actorId: proposer.userAccountId, legalEntityId: leaveMonth.org.legalEntityId,
+    })
+    const freshState = await ownerPool().query<{ status: string; halt_reasons: unknown }>(
+      'SELECT status, halt_reasons FROM payroll_run WHERE id = $1', [fresh.run_id],
+    )
+    expect(freshState.rows[0], JSON.stringify(freshState.rows[0])).toMatchObject({ status: 'completed' })
+    await payroll.freeze(fresh.run_id, { reason: 'تجميد النسخة المعاد احتسابها' }, {
+      ...APPROVER, actorId: proposer.userAccountId, legalEntityId: leaveMonth.org.legalEntityId,
+    })
+    await seedDisbursementFixture({ personId: leaveMonth.person.id, bankId: leaveMonth.lookups.bankIds[0]! })
+    const assembled = await proposer.agent.post('/api/settlements').send({ period: '2026-05', person_id: leaveMonth.person.id })
+    expect(assembled.status, assembled.text).toBe(201)
+    const settled = await proposer.agent.post(`/api/settlements/${String(assembled.body.settlement.id)}/settle`).send()
+    expect(settled.status, settled.text).toBe(201)
+    const paymentFile = await proposer.agent.post('/api/payments/files').send({ scope: '2026-05', channel: 'bank' })
+    expect(paymentFile.status, paymentFile.text).toBe(201)
+    const close = await proposer.agent.post(`/api/payroll/periods/${period.id}/propose-close`).send({})
+    expect(close.status, close.text).toBe(200)
+    const differentActor = await app.asStaff()
+    const approvedClose = await differentActor.agent.post(`/api/payroll/periods/${period.id}/approve-close`).send({})
+    expect(approvedClose.status, approvedClose.text).toBe(200)
   })
 
   it('requires the proposer permission and both the reason code and a non-empty note', async () => {
@@ -179,6 +266,56 @@ describe('P-5 · controlled leave-correction refusals and serialization', () => 
     expect(response.status, response.text).toBe(409)
     expect(response.body.message_ar).toContain('2026-06')
     expect(response.body.message_ar).toContain('الفروقات')
+  })
+
+  it('refuses approval when a touched month closes after proposal, before balances or payroll events change', async () => {
+    const types = await seedLeaveTypesFixture()
+    const month = await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000', workedDays: [],
+    })
+    await seedLeaveBalanceFixture({ personId: month.person.id, leaveTypeId: types.ANNUAL!, asOf: '2026-05-01', openingDays: '5.00', anchor: '2026-01-01' })
+    const request = await approvedAnnual(month, types.ANNUAL!, '2026-05-31', '2026-06-02')
+    const may = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: '2026-05' })
+    const mayRun = await seedPayrollRunFixture({ accountingPeriodId: may.id, versionKind: 'payment', status: 'completed' })
+    await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000', workedDays: [31],
+      contractId: month.contract.id, personId: month.person.id, org: month.org,
+    })
+    const proposer = await app.asStaff()
+    const reasonCodeId = await reasonCode()
+    const proposal = await proposer.agent.post(`/api/leave-requests/${request.id}/corrections`).send(
+      correctionBody(reasonCodeId, [{ from_date: '2026-06-01', to_date: '2026-06-02' }]),
+    )
+    expect(proposal.status, proposal.text).toBe(200)
+    const correctionId = String(proposal.body.correction.id)
+    await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: '2026-06', status: 'closed' })
+
+    const movementsBefore = await ownerPool().query<{ count: string; taken: string }>(
+      `SELECT count(*)::text AS count, COALESCE(SUM(taken), 0)::text AS taken
+         FROM leave_balance WHERE person_id = $1 AND leave_type_id = $2`, [month.person.id, types.ANNUAL],
+    )
+    const checker = await app.asStaff()
+    const refused = await checker.agent.post(`/api/leave-corrections/${correctionId}/approve`).send({ decision_note: 'مراجعة بعد إقفال الشهر' })
+    expect(refused.status, refused.text).toBe(409)
+    expect(refused.body.message_ar).toContain('2026-06')
+
+    const state = await ownerPool().query<{ correction_status: string; leave_status: string }>(
+      `SELECT lc.status AS correction_status, lr.status AS leave_status
+         FROM leave_correction lc JOIN leave_request lr ON lr.id = lc.original_leave_request_id
+        WHERE lc.id = $1`, [correctionId],
+    )
+    expect(state.rows).toEqual([{ correction_status: 'proposed', leave_status: 'approved' }])
+    const movementsAfter = await ownerPool().query<{ count: string; taken: string }>(
+      `SELECT count(*)::text AS count, COALESCE(SUM(taken), 0)::text AS taken
+         FROM leave_balance WHERE person_id = $1 AND leave_type_id = $2`, [month.person.id, types.ANNUAL],
+    )
+    expect(movementsAfter.rows).toEqual(movementsBefore.rows)
+    const events = await ownerPool().query('SELECT id FROM payroll_run_input_change_event WHERE source_id = $1', [correctionId])
+    expect(events.rows).toEqual([])
+    const runMarker = await ownerPool().query<{ input_change_at: Date | null }>(
+      'SELECT input_change_at FROM payroll_run WHERE id = $1', [mayRun.id],
+    )
+    expect(runMarker.rows[0]?.input_change_at).toBeNull()
   })
 
   it('serializes concurrent proposals and approvals, returns 409 on repeated approval, and refuses all decide routes on superseded', async () => {
