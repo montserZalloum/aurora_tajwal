@@ -79,6 +79,8 @@ describe('p5 gate · corpus 07/jpmc-shadeeh', () => {
     expect(annualProfileAcceptance?.['reason']).toContain('JOD 112')
     expect(annualProfileAcceptance?.['reason']).toContain('JOD 14')
     expect(annualProfileAcceptance?.['reason']).toContain('JOD 126')
+    expect(annualProfileAcceptance?.['reason']).toContain('JOD 97')
+    expect(annualProfileAcceptance?.['reason']).toContain('hidden on main')
     expect(annualProfileAcceptance?.['rule']).toContain('OWNER-Q3')
     const annualException = exceptions.find((entry) => entry.exception.cell === 'BI32')
     expect(annualException, 'BI32 is the hand-entered special leave-pay exception').toMatchObject({
