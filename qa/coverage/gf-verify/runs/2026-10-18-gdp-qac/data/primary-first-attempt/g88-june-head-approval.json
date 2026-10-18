@@ -1,0 +1,16 @@
+{
+  "database": "tajwal_qa_gdpc_g88_june_carry",
+  "alias": "S002",
+  "head": {
+    "actor": "QA-GDPC-G88-DEPARTMENT-HEAD",
+    "pendingBefore": 22,
+    "returnedBefore": 0,
+    "httpStatus": 200
+  },
+  "hrInboxAfter": {
+    "pendingCount": 0,
+    "returnedCount": 0
+  },
+  "result": "BLOCKED",
+  "classification": "environment/setup"
+}

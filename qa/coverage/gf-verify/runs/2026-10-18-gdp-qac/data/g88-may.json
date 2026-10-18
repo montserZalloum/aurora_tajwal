@@ -1,0 +1,99 @@
+{
+  "database": "tajwal_qa_gdpc_g88_june_carry",
+  "alias": "S002",
+  "actors": {
+    "payroll": "QA-GDPC-G88-PAYROLL"
+  },
+  "expected": {
+    "instalmentAmount": "400.0000",
+    "dueBefore": "2026-05",
+    "netAfterStatutoryAndPriorRepaymentsBelow": "400.0000",
+    "recoveryAmount": "0.0000",
+    "dueAfterCarry": "2026-06",
+    "owner": "The provisional May monthly allocation is released when the full JOD 400 is carried to June; the June run will become owner on recovery."
+  },
+  "actual": {
+    "mayFreeDateCycleAttempt": "FROZEN WITHOUT TARGET OWNER: the May free-date cycle has the original contract chain but the E-3 open contract is independent.",
+    "monthlyRun": {
+      "sequence": 1,
+      "status": "frozen",
+      "frozen": true,
+      "payslipCount": 43
+    },
+    "target": {
+      "amount": "400.0000",
+      "duePeriod": "2026-06",
+      "posted": false,
+      "ownerIsThisRun": null,
+      "ownerPeriod": null,
+      "ownerCycleIsNull": true
+    },
+    "targetRecoveryLines": 0,
+    "events": [
+      {
+        "type": "allocation",
+        "period": "2026-05",
+        "targetPeriod": null,
+        "amount": "400.0000"
+      },
+      {
+        "type": "carried_forward",
+        "period": "2026-05",
+        "targetPeriod": "2026-06",
+        "amount": "400.0000"
+      },
+      {
+        "type": "released",
+        "period": "2026-05",
+        "targetPeriod": null,
+        "amount": "400.0000"
+      }
+    ],
+    "slips": [
+      {
+        "gross": "178.3333",
+        "net": "178.3333",
+        "advanceLineCount": 0
+      },
+      {
+        "gross": "0.0000",
+        "net": "0.0000",
+        "advanceLineCount": 0
+      },
+      {
+        "gross": "0.0000",
+        "net": "-60.0000",
+        "advanceLineCount": 1
+      }
+    ],
+    "totalNet": 118.33330000000001,
+    "p4": {
+      "selectedRunVersion": true,
+      "status": "مُسوّاة",
+      "displayedNet": "صافي الشخص (المُجمَّع) 291.6666",
+      "advanceLines": [
+        {
+          "type": "قسط سلفة60.0000تجاوز",
+          "amount": "60.0000"
+        }
+      ],
+      "showsTarget400": false
+    },
+    "p6": {
+      "rowCount": 1,
+      "showsJune400": true
+    },
+    "p12": {
+      "action": "completed",
+      "readback": {
+        "database": "tajwal_qa_gdpc_g88_june_carry",
+        "alias": "S002",
+        "maySettlements": 2,
+        "mayInstructions": 2,
+        "targetDuePeriod": "2026-06",
+        "targetPosted": false
+      }
+    }
+  },
+  "result": "PASS"
+}

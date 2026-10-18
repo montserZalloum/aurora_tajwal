@@ -1,0 +1,64 @@
+{
+  "database": "tajwal_qa_gdpc_g88_june_carry",
+  "alias": "S002",
+  "facts": {
+    "database": "tajwal_qa_gdpc_g88_june_carry",
+    "alias": "S002",
+    "contract": {
+      "from": "2026-05-18",
+      "to": null,
+      "attendanceType": "يوميات",
+      "payRateKind": "daily",
+      "payRate": "20.0000",
+      "coversJune": true
+    },
+    "attendance": {
+      "count": 22,
+      "distinctDates": 22
+    },
+    "unpaidInstallments": [
+      {
+        "amount": "400.0000",
+        "duePeriod": "2026-06",
+        "isTarget": true,
+        "hasPayrollOwner": false,
+        "hasCycleOwner": false
+      }
+    ],
+    "unpaidDueInJune": "400.0000",
+    "target": {
+      "amount": "400.0000",
+      "duePeriod": "2026-06",
+      "posted": false
+    },
+    "eligibleJuneCycles": [],
+    "equalStartPairCount": 0,
+    "mayStatutoryBaseline": {
+      "incomeTax": "0.0000",
+      "employeeSs": "0"
+    }
+  },
+  "oracle": {
+    "ruleBasis": {
+      "PD394": "The cap is the person-level summed net before advance recovery, after SS and tax; scheduled instalments are whole-or-carried-forward.",
+      "PD762": "The earliest-starting eligible cycle owns a carried instalment; equal period_start ties go to lower cycle ID."
+    },
+    "arithmetic": {
+      "workingDays": 22,
+      "dailyRate": 20,
+      "expectedBasicBeforeStatutory": 440,
+      "expectedSocialSecurity": 0,
+      "expectedIncomeTax": 0,
+      "expectedNetBeforeAdvance": 440,
+      "outstandingJuneSchedule": 400,
+      "wholeInstalmentExpected": 400,
+      "expectedOutstandingAfterRecovery": 0
+    },
+    "ownership": {
+      "eligibleJuneCycleCount": 0,
+      "equalStartPairCount": 0,
+      "expectedOwner": "June monthly payment run"
+    }
+  },
+  "result": "PASS"
+}

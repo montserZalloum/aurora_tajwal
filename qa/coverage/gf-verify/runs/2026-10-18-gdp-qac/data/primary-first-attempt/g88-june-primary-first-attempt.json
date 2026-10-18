@@ -1,0 +1,89 @@
+{
+  "database": "tajwal_qa_gdpc_g88_june_carry",
+  "alias": "S002",
+  "model": {
+    "attendanceHoursPerDay": 8,
+    "workDays": 22,
+    "rateSource": "Shutdown daily_wage rate_div_12"
+  },
+  "independentExpected": {
+    "hourlyRate": "20 / 12",
+    "netBeforeAdvance": "(22 * 8) * (20 / 12) = 293.3333",
+    "instalment": "400.0000",
+    "recoveryUnderPd394": "0.0000 because 400 > 293.3333",
+    "outstanding": "400.0000 carried"
+  },
+  "readback": {
+    "database": "tajwal_qa_gdpc_g88_june_carry",
+    "alias": "S002",
+    "run": {
+      "sequence": 1,
+      "status": "completed",
+      "frozen": false,
+      "payslipCount": 1,
+      "targetPayslipCount": 1
+    },
+    "target": {
+      "amount": "400.0000",
+      "duePeriod": "2026-07",
+      "posted": false,
+      "ownerSequence": null,
+      "ownerPeriod": null,
+      "ownerCycleIsNull": true,
+      "targetLines": 0,
+      "targetLineAmount": "0"
+    },
+    "payslip": {
+      "net": "293.3333",
+      "netBeforeAdvance": "293.3333",
+      "advanceRepaymentLineCount": 0
+    },
+    "events": [
+      {
+        "type": "allocation",
+        "period": "2026-05",
+        "targetPeriod": null,
+        "amount": "400.0000",
+        "runSequence": 1
+      },
+      {
+        "type": "carried_forward",
+        "period": "2026-05",
+        "targetPeriod": "2026-06",
+        "amount": "400.0000",
+        "runSequence": 1
+      },
+      {
+        "type": "released",
+        "period": "2026-05",
+        "targetPeriod": null,
+        "amount": "400.0000",
+        "runSequence": 1
+      },
+      {
+        "type": "allocation",
+        "period": "2026-06",
+        "targetPeriod": null,
+        "amount": "400.0000",
+        "runSequence": 1
+      },
+      {
+        "type": "carried_forward",
+        "period": "2026-06",
+        "targetPeriod": "2026-07",
+        "amount": "400.0000",
+        "runSequence": 1
+      },
+      {
+        "type": "released",
+        "period": "2026-06",
+        "targetPeriod": null,
+        "amount": "400.0000",
+        "runSequence": 1
+      }
+    ]
+  },
+  "result": "FAILED",
+  "classification": "uncertain",
+  "note": "The initial 8-hour attendance meets the import but cannot cover the whole instalment under PD-394; the oracle must use the documented 12-hour Shutdown daily rate basis for the recovery run."
+}

@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gdpc_g88_june_carry", "alias" : "S002", "attendanceCount" : 22, "distinctDates" : 22, "weekendRecords" : 0, "firstDate" : "2026-06-01", "lastDate" : "2026-06-30", "junePayslipCount" : 0, "import" : {"status" : "confirmed", "rows" : null, "create" : null, "reject" : null}}

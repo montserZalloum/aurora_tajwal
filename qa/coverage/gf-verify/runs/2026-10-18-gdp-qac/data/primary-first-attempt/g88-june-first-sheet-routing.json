@@ -1,0 +1,23 @@
+{
+  "database": "tajwal_qa_gdpc_g88_june_carry",
+  "alias": "S002",
+  "date": "2026-06-01",
+  "supervisor": {
+    "role": "site_supervisor",
+    "login": "QA-GDPC-G88-SUPERVISOR",
+    "httpStatus": 200
+  },
+  "t2": {
+    "status": "مقفل",
+    "approvalPathVisible": true,
+    "completedVisible": false,
+    "changeTextPresent": false
+  },
+  "departmentHeadInbox": {
+    "pendingCount": 1,
+    "returnedCount": 0,
+    "stationLooksLikeHead": true
+  },
+  "result": "PASS",
+  "classification": "PASS"
+}

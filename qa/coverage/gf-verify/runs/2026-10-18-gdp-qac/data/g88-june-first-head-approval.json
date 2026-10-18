@@ -1,0 +1,23 @@
+{
+  "database": "tajwal_qa_gdpc_g88_june_carry_retry",
+  "alias": "S002",
+  "actor": "QA-GDPC-G88-DEPARTMENT-HEAD",
+  "date": "2026-06-01",
+  "httpStatus": null,
+  "alreadyAdvancedBeforeScript": true,
+  "priorHarnessFailure": {
+    "result": "FAILED_AFTER_ACTION",
+    "classification": "harness",
+    "reason": "The previous script read approval.response.status, but the shared T-16 action returns status directly; SQL confirmed June 1 had already advanced to HR."
+  },
+  "readback": {
+    "database": "tajwal_qa_gdpc_g88_june_carry_retry",
+    "alias": "S002",
+    "dailySheetStatus": "supervisor_signed",
+    "instanceState": "at_station",
+    "currentSequence": 3,
+    "currentRole": "tajwal",
+    "stillAtDepartmentHead": 0
+  },
+  "result": "PASS"
+}

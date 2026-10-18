@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gdpc_g88_june_carry", "alias" : "S002", "sheetCount" : 22, "states" : [{"dailySheetStatus" : "supervisor_signed", "instanceState" : "completed", "currentRole" : "tajwal", "count" : 22}], "nonTerminalCount" : 0}

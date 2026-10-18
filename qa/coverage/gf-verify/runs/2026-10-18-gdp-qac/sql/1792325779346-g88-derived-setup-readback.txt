@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gdpc_g88_june_carry", "alias" : "S002", "voucher" : "QA-GDPC-G88-S002-ZERO-MAY-400", "advanceStatus" : "disbursed", "duePeriod" : "2026-05", "instalmentAmount" : "400.0000", "postedBeforeMayRun" : false, "mayCycleCount" : 1}

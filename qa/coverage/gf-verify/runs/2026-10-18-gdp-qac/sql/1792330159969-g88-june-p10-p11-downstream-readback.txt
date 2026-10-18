@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gdpc_g88_june_carry_retry", "settledTargetRows" : 1, "targetInstructionCount" : 1, "instructionStatuses" : ["incomplete"], "periodStatus" : "open"}

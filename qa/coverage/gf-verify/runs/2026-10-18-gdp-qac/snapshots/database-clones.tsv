@@ -1,0 +1,7 @@
+database	source	stage
+tajwal_qa_gdpc_g88_june_carry	tajwal_qa_shut0405_202605_snap_sheets_r3	primary migrated and QA-seeded clone
+tajwal_qa_gdpc_g88_june_carry_after_baseline	tajwal_qa_gdpc_g88_june_carry	migration 1299 and QA seed baseline
+tajwal_qa_gdpc_g88_june_carry_after_derived	tajwal_qa_gdpc_g88_june_carry	E-3 contract coverage and disbursed May instalment checkpoint
+tajwal_qa_gdpc_g88_june_carry_after_may	tajwal_qa_gdpc_g88_june_carry	May monthly payment frozen and settled; JOD 400 target carried to June without May recovery
+tajwal_qa_gdpc_g88_june_carry_after_june	tajwal_qa_gdpc_g88_june_carry	June T-5 attendance confirmed; independent JOD 400 recovery oracle passed before June computation
+tajwal_qa_gdpc_g88_june_carry_retry	tajwal_qa_gdpc_g88_june_carry_after_may	Retry from settled May checkpoint for 12-hour June attendance and June carry recovery

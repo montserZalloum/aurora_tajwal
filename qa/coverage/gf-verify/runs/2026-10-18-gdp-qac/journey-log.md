@@ -1,0 +1,5 @@
+# Journey log — GDP-QAC G-88 case
+
+| Date (Asia/Amman) | Case | Expected | Actual | Evidence | Verdict |
+|---|---|---|---|---|---|
+| 2026-10-18 | S002: May zero recovery carried to June, recovered once, replacement ownership retained, then frozen and settled | May JOD 400 remains outstanding with no May deduction; June net JOD 440 recovers JOD 400 once; replacement makes sequence 2 the only live owner; P-12 settles that slip once | Verified in browser and SQL. May carry → June; P-4 latest version has one JOD 400 line; P-6 owner sequence 2, recovered JOD 400, outstanding JOD 0; P-5/T-7 no leave request/queue item for S002; one settled P-10 instruction and open P-11 period. | [REPORT.md](REPORT.md); [May](data/g88-may.json); [June oracle](data/g88-june-oracle.json); [rerun](data/g88-june-rerun.json); [settlement](data/g88-june-settlement.json); [P-5/T-7](data/g88-june-p5-t7-downstream.json); [P-10/P-11](data/g88-june-downstream.json); per-action evidence in [action-events.md](action-events.md) | VERIFIED |

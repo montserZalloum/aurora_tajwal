@@ -1,0 +1,65 @@
+{
+  "database": "tajwal_qa_gdpc_g88_june_carry",
+  "alias": "S002",
+  "actor": "QA-GDPC-G88-ATTENDANCE-MANAGER",
+  "setup": "DERIVED: E-3 created continuous same-terms contract coverage through June as the single contract-coverage change; the requested June attendance was then entered through T-5 as the necessary payroll input.",
+  "method": "T-5 manual timesheet import with visible Arabic reason mapping",
+  "workdays": [
+    "2026-06-01",
+    "2026-06-02",
+    "2026-06-03",
+    "2026-06-04",
+    "2026-06-07",
+    "2026-06-08",
+    "2026-06-09",
+    "2026-06-10",
+    "2026-06-11",
+    "2026-06-14",
+    "2026-06-15",
+    "2026-06-16",
+    "2026-06-17",
+    "2026-06-18",
+    "2026-06-21",
+    "2026-06-22",
+    "2026-06-23",
+    "2026-06-24",
+    "2026-06-25",
+    "2026-06-28",
+    "2026-06-29",
+    "2026-06-30"
+  ],
+  "clockIn": "08:00",
+  "clockOut": "16:00",
+  "reason": "لم تُسجَّل بصمة",
+  "preview": {
+    "uploadHttpStatus": 201,
+    "previewHttpStatus": 200,
+    "rows": 22,
+    "create": 22,
+    "reject": 0
+  },
+  "confirmation": {
+    "httpStatus": 200,
+    "status": "confirmed",
+    "created": 22,
+    "rejected": 0,
+    "failed": 0
+  },
+  "readback": {
+    "database": "tajwal_qa_gdpc_g88_june_carry",
+    "alias": "S002",
+    "attendanceCount": 22,
+    "distinctDates": 22,
+    "weekendRecords": 0,
+    "firstDate": "2026-06-01",
+    "lastDate": "2026-06-30",
+    "junePayslipCount": 0,
+    "import": {
+      "status": "confirmed",
+      "rows": null,
+      "create": null,
+      "reject": null
+    }
+  },
+  "result": "PASS"
+}
