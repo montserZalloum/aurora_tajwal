@@ -80,6 +80,18 @@ export async function openPersonDay(page:ActionPage,input:{alias:string;date:str
   return{contractId,cellText:(await target.innerText()).trim(),recordId:cell?.record_id??null,gridCell:cell}
 }
 
+function assertEditableDayCell(gridCell: unknown): void {
+  const locked = gridCell && typeof gridCell === 'object' && 'locked' in gridCell
+    ? (gridCell as { locked?: unknown }).locked
+    : undefined
+  if (typeof locked !== 'boolean') {
+    throw new HarnessError('CONFIGURATION', 'T-1 did not return the selected day-cell lock state.')
+  }
+  if (locked) {
+    throw new HarnessError('CONFIGURATION', 'T-1 target day is locked; no attendance mutation was submitted.')
+  }
+}
+
 /** Retry T-1's visible manual classification request for the currently selected department and month. */
 export async function retryClassification(page:ActionPage,input:{scopeRef:string;period:string},opts:ActionOptions={}):Promise<{status:number;request:Record<string,unknown>}> {
   const run=async()=>{
@@ -159,6 +171,7 @@ async function saveT1Segments(page: ActionPage, recordId: string | null) {
 export async function createManualEntry(page:ActionPage,input:ManualDayInput,opts:ActionOptions={}):Promise<{status:number;json:unknown;cellText:string}> {
   const run=async()=>{
     const opened=await openPersonDay(page,input,opts)
+    assertEditableDayCell(opened.gridCell)
     if(opened.recordId)throw new HarnessError('CONFIGURATION','Manual create target already has a record')
     const cell=page.getByTestId('t1-cell').and(page.locator(`[data-row-key="${opened.contractId}"][data-col-key="${input.date}"]`))
     await cell.dblclick()
@@ -238,6 +251,7 @@ export async function adjustHours(page:ActionPage,input:{
     if(!input.reasonText.trim()||!input.note.trim())throw new HarnessError('CONFIGURATION','T-1 hours adjustment requires a visible reason and an audit note.')
     const opened=await openPersonDay(page,input,opts)
     if(!opened.recordId)throw new HarnessError('CONFIGURATION','T-1 hours adjustment requires an existing attendance record.')
+    assertEditableDayCell(opened.gridCell)
     const cell=page.getByTestId('t1-cell').and(page.locator(`[data-row-key="${opened.contractId}"][data-col-key="${input.date}"]`))
     await cell.dblclick()
     const editor=page.getByTestId('t1-edit-popover')

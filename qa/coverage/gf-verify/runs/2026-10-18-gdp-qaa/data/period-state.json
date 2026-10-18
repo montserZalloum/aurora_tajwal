@@ -1,0 +1,34 @@
+{
+  "alias": "D14",
+  "month": "2026-05",
+  "payrollRuns": [
+    {
+      "version": "تدقيق",
+      "sequence": "1",
+      "status": "مكتمل",
+      "stale": false,
+      "outdatedAfterFreeze": false
+    },
+    {
+      "version": "تدقيق",
+      "sequence": "2",
+      "status": "مكتمل",
+      "stale": false,
+      "outdatedAfterFreeze": false
+    }
+  ],
+  "close": {
+    "status": "مفتوح",
+    "queueBlockerRows": 0,
+    "approvalBlockers": [],
+    "noChain": false,
+    "paymentRun": "لا توجد نسخة دفع لهذه الفترة — شغّل الرواتب ثم جمّد نسختها النهائية\n§2.17",
+    "proposeEnabled": false,
+    "approveEnabled": false,
+    "transmittedDifferenceCount": 0
+  },
+  "screenshots": [
+    "screenshots/period-state-p2.png",
+    "screenshots/period-state-p11.png"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "observedAt": "2026-10-18 15:22:41",
+  "baselineRequest": {
+    "alias": "D01",
+    "type": "إجازة سنوية",
+    "status": "approved"
+  },
+  "proposer": {
+    "status": "approved",
+    "correctionActionVisible": true,
+    "buttonCount": 1
+  },
+  "unauthorized": {
+    "status": "approved",
+    "correctionActionVisible": false,
+    "buttonCount": 0
+  },
+  "screenshots": [
+    "screenshots/correction-permission-proposer.png",
+    "screenshots/correction-permission-without-proposer-role.png"
+  ]
+}

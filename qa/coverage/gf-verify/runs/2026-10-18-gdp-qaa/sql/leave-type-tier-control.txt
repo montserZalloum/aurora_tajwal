@@ -1,0 +1,5 @@
+BEGIN
+kind	name_ar	annual_entitlement_days	accrual_rule	tiers
+annual	إجازة سنوية	14.00	monthly_pro_rata	[{"fromDay" : 1, "toDay" : null, "payPercentage" : 100.00}]
+sick	إجازة مرضية	14.00	annual_grant	[{"fromDay" : 1, "toDay" : 14, "payPercentage" : 100.00}, {"fromDay" : 15, "toDay" : 28, "payPercentage" : 100.00}, {"fromDay" : 15, "toDay" : 28, "payPercentage" : 50.00}]
+ROLLBACK

@@ -1,0 +1,1745 @@
+{
+  "D01": {
+    "eligibleWorkdays": [
+      "2026-05-02"
+    ],
+    "payProfile": "{\"alias\" : \"D01\", \"payRate\" : \"500.0000\", \"payRateKind\" : \"monthly\", \"attendanceType\" : \"شهري\", \"roster\" : [{\"date\" : \"2026-05-01\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-02\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-03\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-04\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-05\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-06\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-07\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-08\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-09\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-10\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-11\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-12\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-13\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-14\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-15\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-16\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-17\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-18\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-19\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-20\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-21\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-22\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-23\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-24\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-25\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-26\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-27\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-28\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-29\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-30\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-31\", \"requiredSeconds\" : 28800}], \"leaveBalances\" : [{\"kind\" : \"annual\", \"asOf\" : \"2026-05-01\", \"opening\" : \"8.91\", \"accrued\" : \"0.00\", \"taken\" : \"0.00\", \"adjusted\" : \"0.00\", \"available\" : \"8.91\"}, {\"kind\" : \"sick\", \"asOf\" : \"2026-05-01\", \"opening\" : \"12.00\", \"accrued\" : \"0.00\", \"taken\" : \"0.00\", \"adjusted\" : \"0.00\", \"available\" : \"12.00\"}], \"requests\" : [{\"kind\" : \"annual\", \"from\" : \"2026-05-02\", \"to\" : \"2026-05-02\", \"status\" : \"approved\"}]}",
+    "blockedDays": [
+      {
+        "date": "2026-05-03",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-04",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-05",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-06",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-07",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-09",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-10",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-11",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-12",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-13",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-14",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-16",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-17",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-18",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-19",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-20",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-21",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-23",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-24",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-31",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      }
+    ]
+  },
+  "D02": {
+    "eligibleWorkdays": [
+      "2026-05-31"
+    ],
+    "payProfile": "{\"alias\" : \"D02\", \"payRate\" : \"840.0000\", \"payRateKind\" : \"monthly\", \"attendanceType\" : \"شهري\", \"roster\" : [{\"date\" : \"2026-05-01\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-02\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-03\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-04\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-05\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-06\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-07\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-08\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-09\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-10\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-11\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-12\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-13\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-14\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-15\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-16\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-17\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-18\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-19\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-20\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-21\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-22\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-23\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-24\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-25\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-26\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-27\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-28\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-29\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-30\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-31\", \"requiredSeconds\" : 28800}], \"leaveBalances\" : [{\"kind\" : \"annual\", \"asOf\" : \"2026-05-01\", \"opening\" : \"24.67\", \"accrued\" : \"0.00\", \"taken\" : \"0.00\", \"adjusted\" : \"0.00\", \"available\" : \"24.67\"}, {\"kind\" : \"sick\", \"asOf\" : \"2026-05-01\", \"opening\" : \"14.00\", \"accrued\" : \"0.00\", \"taken\" : \"0.00\", \"adjusted\" : \"0.00\", \"available\" : \"14.00\"}], \"requests\" : [{\"kind\" : \"annual\", \"from\" : \"2026-05-31\", \"to\" : \"2026-05-31\", \"status\" : \"approved\"}]}",
+    "blockedDays": [
+      {
+        "date": "2026-05-02",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-03",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-04",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-05",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-06",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-07",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-09",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-10",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-11",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-12",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-13",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-14",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-16",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-17",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-18",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-19",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-20",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-21",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-23",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-24",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      }
+    ]
+  },
+  "D03": {
+    "eligibleWorkdays": [
+      "2026-05-23",
+      "2026-05-24"
+    ],
+    "payProfile": "{\"alias\" : \"D03\", \"payRate\" : \"960.0000\", \"payRateKind\" : \"monthly\", \"attendanceType\" : \"شهري\", \"roster\" : [{\"date\" : \"2026-05-01\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-02\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-03\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-04\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-05\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-06\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-07\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-08\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-09\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-10\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-11\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-12\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-13\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-14\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-15\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-16\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-17\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-18\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-19\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-20\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-21\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-22\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-23\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-24\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-25\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-26\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-27\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-28\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-29\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-30\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-31\", \"requiredSeconds\" : 28800}], \"leaveBalances\" : [{\"kind\" : \"annual\", \"asOf\" : \"2026-05-01\", \"opening\" : \"50.92\", \"accrued\" : \"0.00\", \"taken\" : \"0.00\", \"adjusted\" : \"0.00\", \"available\" : \"50.92\"}, {\"kind\" : \"sick\", \"asOf\" : \"2026-05-01\", \"opening\" : \"14.00\", \"accrued\" : \"0.00\", \"taken\" : \"0.00\", \"adjusted\" : \"0.00\", \"available\" : \"14.00\"}], \"requests\" : [{\"kind\" : \"sick\", \"from\" : \"2026-05-23\", \"to\" : \"2026-05-23\", \"status\" : \"approved\"}, {\"kind\" : \"sick\", \"from\" : \"2026-05-24\", \"to\" : \"2026-05-24\", \"status\" : \"approved\"}]}",
+    "blockedDays": [
+      {
+        "date": "2026-05-02",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-03",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-04",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-05",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-06",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-07",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-09",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-10",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-11",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-12",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-13",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-14",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-16",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-17",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-18",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-19",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-20",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-21",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-31",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      }
+    ]
+  },
+  "D04": {
+    "eligibleWorkdays": [],
+    "payProfile": "{\"alias\" : \"D04\", \"payRate\" : \"430.0000\", \"payRateKind\" : \"monthly\", \"attendanceType\" : \"شفتات\", \"roster\" : [{\"date\" : \"2026-05-01\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-02\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-03\", \"requiredSeconds\" : 57600}, {\"date\" : \"2026-05-04\", \"requiredSeconds\" : 57600}, {\"date\" : \"2026-05-05\", \"requiredSeconds\" : 57600}, {\"date\" : \"2026-05-06\", \"requiredSeconds\" : 57600}, {\"date\" : \"2026-05-07\", \"requiredSeconds\" : 57600}, {\"date\" : \"2026-05-08\", \"requiredSeconds\" : 57600}, {\"date\" : \"2026-05-09\", \"requiredSeconds\" : 57600}, {\"date\" : \"2026-05-10\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-11\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-12\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-13\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-14\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-15\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-16\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-17\", \"requiredSeconds\" : 57600}, {\"date\" : \"2026-05-18\", \"requiredSeconds\" : 57600}, {\"date\" : \"2026-05-19\", \"requiredSeconds\" : 57600}, {\"date\" : \"2026-05-20\", \"requiredSeconds\" : 57600}, {\"date\" : \"2026-05-21\", \"requiredSeconds\" : 57600}, {\"date\" : \"2026-05-22\", \"requiredSeconds\" : 57600}, {\"date\" : \"2026-05-23\", \"requiredSeconds\" : 57600}, {\"date\" : \"2026-05-24\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-25\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-26\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-27\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-28\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-29\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-30\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-31\", \"requiredSeconds\" : 57600}], \"leaveBalances\" : [{\"kind\" : \"sick\", \"asOf\" : \"2026-05-01\", \"opening\" : \"7.00\", \"accrued\" : \"0.00\", \"taken\" : \"0.00\", \"adjusted\" : \"0.00\", \"available\" : \"7.00\"}], \"requests\" : []}",
+    "blockedDays": [
+      {
+        "date": "2026-05-03",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-04",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-05",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-06",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-07",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-08",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-09",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-17",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-18",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-19",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-20",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-21",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-22",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-23",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-31",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      }
+    ]
+  },
+  "D05": {
+    "eligibleWorkdays": [],
+    "payProfile": "{\"alias\" : \"D05\", \"payRate\" : \"450.0000\", \"payRateKind\" : \"monthly\", \"attendanceType\" : \"شفتات\", \"roster\" : [{\"date\" : \"2026-05-01\", \"requiredSeconds\" : 57600}, {\"date\" : \"2026-05-02\", \"requiredSeconds\" : 57600}, {\"date\" : \"2026-05-03\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-04\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-05\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-06\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-07\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-08\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-09\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-10\", \"requiredSeconds\" : 57600}, {\"date\" : \"2026-05-11\", \"requiredSeconds\" : 57600}, {\"date\" : \"2026-05-12\", \"requiredSeconds\" : 57600}, {\"date\" : \"2026-05-13\", \"requiredSeconds\" : 57600}, {\"date\" : \"2026-05-14\", \"requiredSeconds\" : 57600}, {\"date\" : \"2026-05-15\", \"requiredSeconds\" : 57600}, {\"date\" : \"2026-05-16\", \"requiredSeconds\" : 57600}, {\"date\" : \"2026-05-17\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-18\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-19\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-20\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-21\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-22\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-23\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-24\", \"requiredSeconds\" : 57600}, {\"date\" : \"2026-05-25\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-26\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-27\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-28\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-29\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-30\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-31\", \"requiredSeconds\" : 0}], \"leaveBalances\" : [{\"kind\" : \"sick\", \"asOf\" : \"2026-05-01\", \"opening\" : \"7.00\", \"accrued\" : \"0.00\", \"taken\" : \"0.00\", \"adjusted\" : \"0.00\", \"available\" : \"7.00\"}], \"requests\" : []}",
+    "blockedDays": [
+      {
+        "date": "2026-05-01",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-02",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-10",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-11",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-12",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-13",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-14",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-15",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-16",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-24",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      }
+    ]
+  },
+  "D06": {
+    "eligibleWorkdays": [
+      "2026-05-02",
+      "2026-05-03",
+      "2026-05-04",
+      "2026-05-05",
+      "2026-05-06",
+      "2026-05-07"
+    ],
+    "payProfile": "{\"alias\" : \"D06\", \"payRate\" : \"500.0000\", \"payRateKind\" : \"monthly\", \"attendanceType\" : \"شهري\", \"roster\" : [{\"date\" : \"2026-05-01\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-02\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-03\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-04\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-05\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-06\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-07\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-08\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-09\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-10\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-11\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-12\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-13\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-14\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-15\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-16\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-17\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-18\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-19\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-20\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-21\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-22\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-23\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-24\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-25\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-26\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-27\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-28\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-29\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-30\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-31\", \"requiredSeconds\" : 28800}], \"leaveBalances\" : [{\"kind\" : \"sick\", \"asOf\" : \"2026-05-01\", \"opening\" : \"14.00\", \"accrued\" : \"0.00\", \"taken\" : \"0.00\", \"adjusted\" : \"0.00\", \"available\" : \"14.00\"}], \"requests\" : []}",
+    "blockedDays": [
+      {
+        "date": "2026-05-09",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-10",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-11",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-12",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-13",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-14",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-16",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-17",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-18",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-19",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-20",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-21",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-23",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-24",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-31",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      }
+    ]
+  },
+  "D07": {
+    "eligibleWorkdays": [
+      "2026-05-12",
+      "2026-05-13",
+      "2026-05-14"
+    ],
+    "payProfile": "{\"alias\" : \"D07\", \"payRate\" : \"350.0000\", \"payRateKind\" : \"monthly\", \"attendanceType\" : \"شهري\", \"roster\" : [{\"date\" : \"2026-05-01\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-02\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-03\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-04\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-05\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-06\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-07\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-08\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-09\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-10\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-11\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-12\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-13\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-14\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-15\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-16\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-17\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-18\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-19\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-20\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-21\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-22\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-23\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-24\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-25\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-26\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-27\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-28\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-29\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-30\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-31\", \"requiredSeconds\" : 28800}], \"leaveBalances\" : [{\"kind\" : \"annual\", \"asOf\" : \"2026-05-01\", \"opening\" : \"7.42\", \"accrued\" : \"0.00\", \"taken\" : \"0.00\", \"adjusted\" : \"0.00\", \"available\" : \"7.42\"}, {\"kind\" : \"sick\", \"asOf\" : \"2026-05-01\", \"opening\" : \"14.00\", \"accrued\" : \"0.00\", \"taken\" : \"0.00\", \"adjusted\" : \"0.00\", \"available\" : \"14.00\"}], \"requests\" : [{\"kind\" : \"annual\", \"from\" : \"2026-05-12\", \"to\" : \"2026-05-12\", \"status\" : \"approved\"}, {\"kind\" : \"annual\", \"from\" : \"2026-05-13\", \"to\" : \"2026-05-13\", \"status\" : \"approved\"}, {\"kind\" : \"annual\", \"from\" : \"2026-05-14\", \"to\" : \"2026-05-14\", \"status\" : \"approved\"}]}",
+    "blockedDays": [
+      {
+        "date": "2026-05-02",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-03",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-04",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-05",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-06",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-07",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-09",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-10",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-11",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-16",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-17",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-18",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-19",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-20",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-21",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-23",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-24",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-31",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      }
+    ]
+  },
+  "D08": {
+    "eligibleWorkdays": [],
+    "payProfile": "{\"alias\" : \"D08\", \"payRate\" : \"475.0000\", \"payRateKind\" : \"monthly\", \"attendanceType\" : \"شهري\", \"roster\" : [{\"date\" : \"2026-05-01\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-02\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-03\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-04\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-05\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-06\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-07\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-08\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-09\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-10\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-11\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-12\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-13\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-14\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-15\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-16\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-17\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-18\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-19\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-20\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-21\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-22\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-23\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-24\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-25\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-26\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-27\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-28\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-29\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-30\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-31\", \"requiredSeconds\" : 28800}], \"leaveBalances\" : [{\"kind\" : \"annual\", \"asOf\" : \"2026-05-01\", \"opening\" : \"14.17\", \"accrued\" : \"0.00\", \"taken\" : \"0.00\", \"adjusted\" : \"0.00\", \"available\" : \"14.17\"}, {\"kind\" : \"sick\", \"asOf\" : \"2026-05-01\", \"opening\" : \"14.00\", \"accrued\" : \"0.00\", \"taken\" : \"0.00\", \"adjusted\" : \"0.00\", \"available\" : \"14.00\"}], \"requests\" : []}",
+    "blockedDays": [
+      {
+        "date": "2026-05-02",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-03",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-04",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-05",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-06",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-07",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-09",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-10",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-11",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-12",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-13",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-14",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-16",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-17",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-18",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-19",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-20",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-21",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-23",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-24",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-31",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      }
+    ]
+  },
+  "D09": {
+    "eligibleWorkdays": [
+      "2026-05-06"
+    ],
+    "payProfile": "{\"alias\" : \"D09\", \"payRate\" : \"450.0000\", \"payRateKind\" : \"monthly\", \"attendanceType\" : \"شهري\", \"roster\" : [{\"date\" : \"2026-05-01\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-02\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-03\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-04\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-05\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-06\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-07\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-08\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-09\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-10\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-11\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-12\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-13\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-14\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-15\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-16\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-17\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-18\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-19\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-20\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-21\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-22\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-23\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-24\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-25\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-26\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-27\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-28\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-29\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-30\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-31\", \"requiredSeconds\" : 28800}], \"leaveBalances\" : [{\"kind\" : \"annual\", \"asOf\" : \"2026-05-01\", \"opening\" : \"28.67\", \"accrued\" : \"0.00\", \"taken\" : \"0.00\", \"adjusted\" : \"0.00\", \"available\" : \"28.67\"}, {\"kind\" : \"sick\", \"asOf\" : \"2026-05-01\", \"opening\" : \"14.00\", \"accrued\" : \"0.00\", \"taken\" : \"0.00\", \"adjusted\" : \"0.00\", \"available\" : \"14.00\"}], \"requests\" : [{\"kind\" : \"annual\", \"from\" : \"2026-05-06\", \"to\" : \"2026-05-06\", \"status\" : \"approved\"}]}",
+    "blockedDays": [
+      {
+        "date": "2026-05-02",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-03",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-04",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-05",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-07",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-09",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-10",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-11",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-12",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-13",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-14",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-16",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-17",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-18",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-19",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-20",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-21",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-23",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-24",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-31",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      }
+    ]
+  },
+  "D10": {
+    "eligibleWorkdays": [
+      "2026-05-06",
+      "2026-05-16",
+      "2026-05-23",
+      "2026-05-24"
+    ],
+    "payProfile": "{\"alias\" : \"D10\", \"payRate\" : \"350.0000\", \"payRateKind\" : \"monthly\", \"attendanceType\" : \"شهري\", \"roster\" : [{\"date\" : \"2026-05-01\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-02\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-03\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-04\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-05\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-06\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-07\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-08\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-09\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-10\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-11\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-12\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-13\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-14\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-15\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-16\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-17\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-18\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-19\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-20\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-21\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-22\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-23\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-24\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-25\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-26\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-27\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-28\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-29\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-30\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-31\", \"requiredSeconds\" : 28800}], \"leaveBalances\" : [{\"kind\" : \"annual\", \"asOf\" : \"2026-05-01\", \"opening\" : \"10.67\", \"accrued\" : \"0.00\", \"taken\" : \"0.00\", \"adjusted\" : \"0.00\", \"available\" : \"10.67\"}, {\"kind\" : \"sick\", \"asOf\" : \"2026-05-01\", \"opening\" : \"14.00\", \"accrued\" : \"0.00\", \"taken\" : \"0.00\", \"adjusted\" : \"0.00\", \"available\" : \"14.00\"}], \"requests\" : [{\"kind\" : \"annual\", \"from\" : \"2026-05-06\", \"to\" : \"2026-05-06\", \"status\" : \"approved\"}, {\"kind\" : \"sick\", \"from\" : \"2026-05-16\", \"to\" : \"2026-05-16\", \"status\" : \"approved\"}, {\"kind\" : \"sick\", \"from\" : \"2026-05-23\", \"to\" : \"2026-05-23\", \"status\" : \"approved\"}, {\"kind\" : \"sick\", \"from\" : \"2026-05-24\", \"to\" : \"2026-05-24\", \"status\" : \"approved\"}]}",
+    "blockedDays": [
+      {
+        "date": "2026-05-02",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-03",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-04",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-05",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-07",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-09",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-10",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-11",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-12",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-13",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-14",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-17",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-18",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-19",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-20",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-21",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-31",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      }
+    ]
+  },
+  "D11": {
+    "eligibleWorkdays": [],
+    "payProfile": "{\"alias\" : \"D11\", \"payRate\" : \"450.0000\", \"payRateKind\" : \"daily\", \"attendanceType\" : \"يوميات\", \"roster\" : [{\"date\" : \"2026-05-01\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-02\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-03\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-04\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-05\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-06\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-07\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-08\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-09\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-10\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-11\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-12\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-13\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-14\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-15\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-16\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-17\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-18\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-19\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-20\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-21\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-22\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-23\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-24\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-25\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-26\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-27\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-28\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-29\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-30\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-31\", \"requiredSeconds\" : 43200}], \"leaveBalances\" : [{\"kind\" : \"annual\", \"asOf\" : \"2026-05-01\", \"opening\" : \"9.44\", \"accrued\" : \"0.00\", \"taken\" : \"0.00\", \"adjusted\" : \"0.00\", \"available\" : \"9.44\"}, {\"kind\" : \"sick\", \"asOf\" : \"2026-05-01\", \"opening\" : \"9.33\", \"accrued\" : \"0.00\", \"taken\" : \"0.00\", \"adjusted\" : \"0.00\", \"available\" : \"9.33\"}], \"requests\" : []}",
+    "blockedDays": [
+      {
+        "date": "2026-05-02",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-03",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-04",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-05",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-06",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-07",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-09",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-10",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-11",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-12",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-13",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-14",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-15",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-16",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-17",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-18",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-19",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-20",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-21",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-22",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-23",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-24",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-31",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      }
+    ]
+  },
+  "D12": {
+    "eligibleWorkdays": [],
+    "payProfile": "{\"alias\" : \"D12\", \"payRate\" : \"450.0000\", \"payRateKind\" : \"daily\", \"attendanceType\" : \"يوميات\", \"roster\" : [{\"date\" : \"2026-05-01\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-02\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-03\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-04\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-05\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-06\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-07\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-08\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-09\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-10\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-11\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-12\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-13\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-14\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-15\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-16\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-17\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-18\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-19\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-20\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-21\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-22\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-23\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-24\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-25\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-26\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-27\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-28\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-29\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-30\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-31\", \"requiredSeconds\" : 43200}], \"leaveBalances\" : [{\"kind\" : \"sick\", \"asOf\" : \"2026-05-01\", \"opening\" : \"9.33\", \"accrued\" : \"0.00\", \"taken\" : \"0.00\", \"adjusted\" : \"0.00\", \"available\" : \"9.33\"}], \"requests\" : []}",
+    "blockedDays": [
+      {
+        "date": "2026-05-02",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-03",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-04",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-05",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-06",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-07",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-09",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-10",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-11",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-12",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-13",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-14",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-15",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-16",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-17",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-18",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-19",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-20",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-21",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-22",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-23",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-24",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-31",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      }
+    ]
+  },
+  "D13": {
+    "eligibleWorkdays": [
+      "2026-05-02",
+      "2026-05-03",
+      "2026-05-04",
+      "2026-05-05",
+      "2026-05-06",
+      "2026-05-07",
+      "2026-05-09",
+      "2026-05-10",
+      "2026-05-11",
+      "2026-05-12",
+      "2026-05-13",
+      "2026-05-14",
+      "2026-05-15",
+      "2026-05-16",
+      "2026-05-17",
+      "2026-05-18"
+    ],
+    "payProfile": "{\"alias\" : \"D13\", \"payRate\" : \"450.0000\", \"payRateKind\" : \"daily\", \"attendanceType\" : \"يوميات\", \"roster\" : [{\"date\" : \"2026-05-01\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-02\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-03\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-04\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-05\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-06\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-07\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-08\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-09\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-10\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-11\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-12\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-13\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-14\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-15\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-16\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-17\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-18\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-19\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-20\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-21\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-22\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-23\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-24\", \"requiredSeconds\" : 43200}, {\"date\" : \"2026-05-25\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-26\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-27\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-28\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-29\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-30\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-31\", \"requiredSeconds\" : 43200}], \"leaveBalances\" : [], \"requests\" : []}",
+    "blockedDays": [
+      {
+        "date": "2026-05-19",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-20",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-21",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-22",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-23",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-24",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      },
+      {
+        "date": "2026-05-31",
+        "dailySheetStatus": "supervisor_signed",
+        "recordCount": 1,
+        "liveCount": 0,
+        "positiveLiveCount": 0
+      }
+    ]
+  },
+  "D14": {
+    "eligibleWorkdays": [
+      "2026-05-02",
+      "2026-05-03",
+      "2026-05-04",
+      "2026-05-05",
+      "2026-05-06",
+      "2026-05-07",
+      "2026-05-09",
+      "2026-05-10",
+      "2026-05-11",
+      "2026-05-12",
+      "2026-05-13",
+      "2026-05-14",
+      "2026-05-16",
+      "2026-05-17",
+      "2026-05-18",
+      "2026-05-19",
+      "2026-05-20",
+      "2026-05-21",
+      "2026-05-23",
+      "2026-05-24",
+      "2026-05-31"
+    ],
+    "payProfile": "{\"alias\" : \"D14\", \"payRate\" : \"500.0000\", \"payRateKind\" : \"monthly\", \"attendanceType\" : \"شهري\", \"roster\" : [{\"date\" : \"2026-05-01\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-02\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-03\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-04\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-05\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-06\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-07\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-08\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-09\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-10\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-11\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-12\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-13\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-14\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-15\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-16\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-17\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-18\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-19\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-20\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-21\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-22\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-23\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-24\", \"requiredSeconds\" : 28800}, {\"date\" : \"2026-05-25\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-26\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-27\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-28\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-29\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-30\", \"requiredSeconds\" : 0}, {\"date\" : \"2026-05-31\", \"requiredSeconds\" : 28800}], \"leaveBalances\" : [], \"requests\" : []}",
+    "blockedDays": []
+  }
+}

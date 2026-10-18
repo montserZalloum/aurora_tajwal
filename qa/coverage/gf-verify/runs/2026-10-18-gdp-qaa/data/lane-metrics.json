@@ -1,0 +1,41 @@
+{
+  "label": "gdp qaa G-93 paid leave and correction retest",
+  "models": "unavailable",
+  "wallMinutes": "unavailable",
+  "shellCommands": 346,
+  "failedCommands": 58,
+  "scriptReruns": 14,
+  "runScriptsCreated": 16,
+  "runScriptFilesInFolder": 23,
+  "runSqlFilesInFolder": 0,
+  "runScriptsEditedAfterCreate": 7,
+  "sharedActionFilesTouched": 1,
+  "sharedActionsUsed": 17,
+  "sharedActionNames": [
+    "a13.acceptInvitation",
+    "a13.grantRole",
+    "a13.grantScope",
+    "a13.inviteUser",
+    "a13.resendInvitation",
+    "p11.readReadiness",
+    "p2.readRuns",
+    "p2.selectPeriod",
+    "p5.approveRequest",
+    "p5.createRequest",
+    "p5.inspectRequestActions",
+    "p5.readRequests",
+    "p5.readSummary",
+    "t1.createManualEntry",
+    "t1.openPersonDay",
+    "t5.confirmTimesheetImport",
+    "t5.uploadTimesheetReasonPreview"
+  ],
+  "evidence": {
+    "screenshots": 6,
+    "traces": 0,
+    "dataFiles": 11,
+    "total": 17
+  },
+  "businessCases": 5,
+  "commandsPerCase": 69
+}

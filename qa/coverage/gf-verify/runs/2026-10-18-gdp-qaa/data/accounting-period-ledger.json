@@ -1,0 +1,10 @@
+{
+  "alias": "D14",
+  "periods": [
+    {
+      "month": "2026-05",
+      "status": "open"
+    }
+  ],
+  "sql": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792326392935-accounting-period-ledger.txt"
+}

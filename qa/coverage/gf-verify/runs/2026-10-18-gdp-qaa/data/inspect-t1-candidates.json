@@ -1,0 +1,50 @@
+{
+  "inspectedAt": "2026-10-18 15:18:42",
+  "rows": [
+    {
+      "alias": "D14",
+      "date": "2026-05-02",
+      "cellText": "",
+      "locked": true,
+      "kind": "عمل",
+      "hours": null,
+      "source": null,
+      "hasRecord": false,
+      "segmentCount": 0
+    },
+    {
+      "alias": "D14",
+      "date": "2026-05-03",
+      "cellText": "",
+      "locked": true,
+      "kind": "عمل",
+      "hours": null,
+      "source": null,
+      "hasRecord": false,
+      "segmentCount": 0
+    },
+    {
+      "alias": "D07",
+      "date": "2026-05-12",
+      "cellText": "",
+      "locked": true,
+      "kind": "عمل",
+      "hours": null,
+      "source": null,
+      "hasRecord": false,
+      "segmentCount": 0
+    },
+    {
+      "alias": "D03",
+      "date": "2026-05-23",
+      "cellText": "",
+      "locked": true,
+      "kind": "عمل",
+      "hours": null,
+      "source": null,
+      "hasRecord": false,
+      "segmentCount": 0
+    }
+  ],
+  "screenshot": null
+}

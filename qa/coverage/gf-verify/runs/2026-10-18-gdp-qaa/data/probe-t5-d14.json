@@ -1,0 +1,36 @@
+{
+  "DERIVED": true,
+  "alias": "D14",
+  "dates": [
+    "2026-05-02",
+    "2026-05-03"
+  ],
+  "preview": {
+    "status": 200,
+    "counts": {
+      "rows": 2,
+      "create": 0,
+      "reject": 2
+    },
+    "rows": [
+      {
+        "date": "2026-05-02",
+        "verdict": "reject",
+        "errorCodes": [
+          "daily_sheet_immutable"
+        ],
+        "errorMessageAr": "اعتمد العميل هذا الكشف نهائياً، ولا يمكن تعديل بيانات الحضور بعد الاعتماد."
+      },
+      {
+        "date": "2026-05-03",
+        "verdict": "reject",
+        "errorCodes": [
+          "daily_sheet_immutable"
+        ],
+        "errorMessageAr": "اعتمد العميل هذا الكشف نهائياً، ولا يمكن تعديل بيانات الحضور بعد الاعتماد."
+      }
+    ]
+  },
+  "confirmation": null,
+  "screenshot": "screenshots/probe-t5-d14-preview.png"
+}
