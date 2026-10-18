@@ -85,6 +85,18 @@ const PRECEDING_VERSION_KIND: Record<string, string | null> = {
 
 const PAYROLL_RUN_READ_COLUMNS = `
   r.*,
+  (SELECT e.source_kind FROM payroll_run_input_change_event e
+    WHERE e.payroll_run_id = r.id
+    ORDER BY e.recorded_at DESC, e.id DESC LIMIT 1) AS input_change_kind,
+  COALESCE((SELECT jsonb_agg(jsonb_build_object(
+      'id', e.id, 'source_kind', e.source_kind, 'source_table', e.source_table,
+      'source_id', e.source_id, 'operation', e.operation,
+      'employment_contract_id', e.employment_contract_id, 'period_ref', trim(e.period_ref),
+      'changed_from', e.changed_from, 'changed_to', e.changed_to,
+      'actor_id', e.actor_id, 'recorded_at', e.recorded_at
+    ) ORDER BY e.recorded_at DESC, e.id DESC)
+      FROM payroll_run_input_change_event e WHERE e.payroll_run_id = r.id), '[]'::jsonb)
+      AS input_change_events,
   COALESCE(trim(ap.year_month), to_char(c.period_start, 'YYYY-MM')) AS year_month,
   COALESCE(to_char(c.period_start, 'YYYY-MM-DD'), trim(ap.year_month) || '-01') AS period_start,
   COALESCE(
@@ -692,8 +704,9 @@ export function createPayrollRunService() {
             frozen: boolean
             input_snapshot_id: string | null
             allowance_stale_at: Date | string | null
+            input_change_at: Date | string | null
           }>(
-            `SELECT sequence, id, status, frozen, input_snapshot_id, allowance_stale_at FROM payroll_run
+            `SELECT sequence, id, status, frozen, input_snapshot_id, allowance_stale_at, input_change_at FROM payroll_run
               WHERE accounting_period_id IS NOT DISTINCT FROM $1
                 AND pay_cycle_id IS NOT DISTINCT FROM $2
                 AND version_kind = $3
@@ -753,7 +766,8 @@ export function createPayrollRunService() {
                 WHERE accounting_period_id IS NOT DISTINCT FROM $1
                   AND pay_cycle_id IS NOT DISTINCT FROM $2
                   AND version_kind = $3 AND status = 'completed'
-                  AND allowance_stale_at IS NULL`,
+                  AND allowance_stale_at IS NULL
+                  AND input_change_at IS NULL`,
               [scope.accountingPeriodId, scope.payCycleId, preceding],
             )
           }
@@ -1280,6 +1294,7 @@ export function createPayrollRunService() {
             details: { run_id: run.id },
           })
         }
+        await tx.query('SELECT payroll_create_transmitted_differences_for_run($1)', [run.id])
         await createAuditWriter().write({
           actorId: ctx.actorId,
           legalEntityId: run.legal_entity_id,
@@ -1548,6 +1563,9 @@ function mapRunRow(row: Record<string, unknown>): PayrollRunRow {
     rule_set_version: Number(row['rule_set_version']),
     input_snapshot_id: (row['input_snapshot_id'] as string | null) ?? null,
     allowance_stale_at: instant(row['allowance_stale_at']),
+    input_change_at: instant(row['input_change_at']),
+    input_change_kind: (row['input_change_kind'] as PayrollRunRow['input_change_kind']) ?? null,
+    input_change_events: (row['input_change_events'] as PayrollRunRow['input_change_events']) ?? [],
     frozen: Boolean(row['frozen']),
     computed_at: instant(row['computed_at']),
     computed_by: String(row['computed_by']),

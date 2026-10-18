@@ -85,9 +85,17 @@ export function createSettlementService(): SettlementService {
             ? (cycle['work_package_ids'] as string[])
             : []
           legalEntityId = String(cycle['legal_entity_id'])
+          await assertPayrollRunsAllowanceFresh(
+            tx,
+            await latestPersonPaymentRuns(tx, { payCycleId: input.pay_cycle_id, personId: input.person_id }, scope),
+          )
           slips = await cycleSlips(tx, input.pay_cycle_id, input.person_id, scope)
         } else {
           periodRef = input.period as string
+          await assertPayrollRunsAllowanceFresh(
+            tx,
+            await latestPersonPaymentRuns(tx, { period: periodRef, personId: input.person_id }, scope),
+          )
           slips = await periodSlips(tx, input.period as string, input.person_id, scope)
           if (slips[0]) legalEntityId = String(slips[0]['legal_entity_id'])
         }
@@ -307,6 +315,50 @@ export function createSettlementService(): SettlementService {
       })
     },
   }
+}
+
+async function latestPersonPaymentRuns(
+  tx: Tx,
+  target: { period: string; personId: string } | { payCycleId: string; personId: string },
+  scope: ScopeContext,
+): Promise<string[]> {
+  const monthly = 'period' in target
+  const query = scoped(
+    {
+      text: monthly
+        ? `WITH latest_runs AS MATERIALIZED (
+             SELECT DISTINCT ON (r.accounting_period_id) r.id, r.status
+               FROM payroll_run r
+               JOIN accounting_period ap ON ap.id = r.accounting_period_id
+              WHERE trim(ap.year_month::text) = $1
+                AND r.version_kind = 'payment'
+                AND r.status <> 'failed'
+              ORDER BY r.accounting_period_id, ${payrollVersionOrder('r')}
+           )
+           SELECT DISTINCT p.payroll_run_id
+             FROM latest_runs latest
+             JOIN payslip p ON p.payroll_run_id = latest.id
+            WHERE p.person_id = $2 AND latest.status = 'frozen'`
+        : `WITH latest_runs AS MATERIALIZED (
+             SELECT r.id, r.status
+               FROM payroll_run r
+              WHERE r.pay_cycle_id = $1
+                AND r.version_kind = 'payment'
+                AND r.status <> 'failed'
+              ORDER BY ${payrollVersionOrder('r')}
+              LIMIT 1
+           )
+           SELECT DISTINCT p.payroll_run_id
+             FROM latest_runs latest
+             JOIN payslip p ON p.payroll_run_id = latest.id
+            WHERE p.person_id = $2 AND latest.status = 'frozen'`,
+      values: monthly ? [target.period, target.personId] : [target.payCycleId, target.personId],
+    },
+    scope,
+    { legal_entity: 'p.legal_entity_id' },
+  )
+  const { rows } = await tx.query<{ payroll_run_id: string }>(query.text, query.values)
+  return rows.map((row) => row.payroll_run_id)
 }
 
 async function loadCycle(tx: Tx, cycleId: string, scope: ScopeContext): Promise<Record<string, unknown>> {

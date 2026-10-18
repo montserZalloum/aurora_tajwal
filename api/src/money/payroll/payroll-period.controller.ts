@@ -14,12 +14,14 @@ import { z } from 'zod'
 import {
   DomainError,
   approveClosePeriodSchema,
+  acknowledgeTransmittedDifferenceSchema,
   payrollPeriodsQuerySchema,
   proposeClosePeriodSchema,
   reopenPeriodSchema,
   updatePayrollSettingsSchema,
   withdrawClosePeriodSchema,
   type ApproveClosePeriodInput,
+  type AcknowledgeTransmittedDifferenceInput,
   type ClosePeriodResponse,
   type CloseBlockersResponse,
   type PayrollPeriodsQuery,
@@ -45,6 +47,10 @@ import {
   type OverrideBlockerInput,
   type OverrideBlockerResponse,
 } from './close/periods.service.js'
+import {
+  acknowledgePayrollTransmittedDifference,
+  listPayrollTransmittedDifferences,
+} from './run/transmitted-differences.service.js'
 
 /**
  * `POST /payroll/periods/{id}/override-blocker` (PD-460, spec §2.6). NOT exported from
@@ -170,6 +176,25 @@ export class PayrollPeriodController {
     @Req() request: HttpRequest,
   ): Promise<CloseBlockersResponse> {
     return notFound(() => closeBlockersService(periodId, writeContextFor(request), departmentId))
+  }
+
+  @RequirePermission('payroll.settlement.read')
+  @Get('payroll/transmitted-differences')
+  async transmittedDifferences(@Req() request: HttpRequest) {
+    return listPayrollTransmittedDifferences(requestScope(request))
+  }
+
+  @RequirePermission('payroll.settlement.settle')
+  @HttpCode(200)
+  @Post('payroll/transmitted-differences/:differenceId/acknowledge')
+  async acknowledgeTransmittedDifference(
+    @Param('differenceId') differenceId: string,
+    @Body(zodBody(acknowledgeTransmittedDifferenceSchema)) body: AcknowledgeTransmittedDifferenceInput,
+    @Req() request: HttpRequest,
+  ): Promise<{ id: string }> {
+    return notFound(() =>
+      acknowledgePayrollTransmittedDifference(differenceId, body, writeContextFor(request)),
+    )
   }
 
   /** `POST /payroll/periods/{id}/override-blocker` (PD-460, spec §2.6) — sensitive. */

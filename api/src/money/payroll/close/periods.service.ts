@@ -37,7 +37,7 @@ import {
   type PeriodRow,
 } from './support.js'
 import { closeHooks, type CloseHookEvent } from './close-hooks.js'
-import { staleAllowanceRunError } from '../run/freshness.js'
+import { outdatedFrozenRunError, stalePayrollRunError } from '../run/freshness.js'
 
 /**
  * P6-T11b — the department's `close_policy` role check, the `approval_action
@@ -615,6 +615,68 @@ type CloseWorkflowPeriod = Omit<Pick<PeriodRow, 'id' | 'legal_entity_id' | 'depa
   id: string | null
 }
 
+async function cycleHalfOutdatedRun(
+  tx: Parameters<typeof collectBlockers>[0],
+  period: CloseWorkflowPeriod,
+): Promise<{
+  id: string
+  status: string
+  frozen: boolean
+  input_change_at: Date | string | null
+  source_kind: 'allowance' | 'leave_correction' | null
+} | null> {
+  const { rows } = await tx.query<{
+    id: string
+    status: string
+    frozen: boolean
+    input_change_at: Date | string | null
+    source_kind: 'allowance' | 'leave_correction' | null
+  }>(
+    `WITH relevant_cycles AS MATERIALIZED (
+       SELECT DISTINCT r.pay_cycle_id
+         FROM payroll_run_input_change_event event
+         JOIN payroll_run r ON r.id = event.payroll_run_id
+         JOIN employment_contract ec ON ec.id = event.employment_contract_id
+        WHERE r.legal_entity_id = $1
+          AND r.pay_cycle_id IS NOT NULL
+          AND r.version_kind = 'payment'
+          AND trim(event.period_ref) = trim($2::text)
+          AND ec.department_id = $3
+     ), latest_runs AS MATERIALIZED (
+       SELECT DISTINCT ON (r.pay_cycle_id)
+              r.id, r.pay_cycle_id, r.status, r.frozen, r.input_change_at
+         FROM payroll_run r
+         JOIN relevant_cycles c ON c.pay_cycle_id = r.pay_cycle_id
+        WHERE r.legal_entity_id = $1
+          AND r.version_kind = 'payment'
+          AND r.status <> 'failed'
+        ORDER BY r.pay_cycle_id, ${payrollVersionOrder('r')}
+     ), half_events AS MATERIALIZED (
+       SELECT latest.id AS run_id, event.source_kind, event.recorded_at
+         FROM latest_runs latest
+         JOIN payroll_run_input_change_event event ON event.payroll_run_id = latest.id
+         JOIN employment_contract ec ON ec.id = event.employment_contract_id
+        WHERE trim(event.period_ref) = trim($2::text) AND ec.department_id = $3
+     )
+     SELECT latest.id, latest.status, latest.frozen,
+            COALESCE(latest.input_change_at, half_events.recorded_at) AS input_change_at,
+            half_events.source_kind
+       FROM latest_runs latest
+       LEFT JOIN LATERAL (
+         SELECT source_kind, recorded_at
+           FROM half_events
+          WHERE half_events.run_id = latest.id
+          ORDER BY recorded_at DESC
+          LIMIT 1
+       ) half_events ON true
+      WHERE NOT latest.frozen OR half_events.source_kind IS NOT NULL
+      ORDER BY latest.pay_cycle_id
+      LIMIT 1`,
+    [period.legal_entity_id, period.year_month, period.department_id],
+  )
+  return rows[0] ?? null
+}
+
 /**
  * The close snapshot is selected before P-12 and P-10. A completed successor run makes
  * an older frozen run ineligible; every positive slip from the latest frozen run must be
@@ -638,8 +700,13 @@ export async function closeWorkflowReadiness(
     id: string
     status: string
     allowance_stale_at: Date | string | null
+    input_change_at: Date | string | null
+    input_change_kind: 'allowance' | 'leave_correction' | null
   }>(
-    `SELECT r.id, r.status, r.allowance_stale_at
+    `SELECT r.id, r.status, r.allowance_stale_at, r.input_change_at,
+            (SELECT e.source_kind FROM payroll_run_input_change_event e
+              WHERE e.payroll_run_id = r.id
+              ORDER BY e.recorded_at DESC, e.id DESC LIMIT 1) AS input_change_kind
        FROM payroll_run r
       WHERE r.accounting_period_id = $1
         AND r.legal_entity_id = $2
@@ -650,16 +717,74 @@ export async function closeWorkflowReadiness(
     [period.id, period.legal_entity_id],
   )
   const latest = runs[0]
-  if (latest && latest.status !== 'frozen' && latest.allowance_stale_at !== null) {
+  const instant = (value: Date | string | null) =>
+    value instanceof Date ? value.toISOString() : value
+  if (latest && latest.status !== 'frozen' &&
+      (latest.input_change_at !== null || latest.allowance_stale_at !== null)) {
     return {
       latest_payment_run_id: latest.id,
       latest_payment_run_status: latest.status as CloseWorkflowReadiness['latest_payment_run_status'],
       unsettled_slip_count: 0,
       unready_instruction_count: 0,
       state: 'allowance_stale',
+      input_change_at: instant(latest.input_change_at ?? latest.allowance_stale_at),
+      input_change_kind: latest.input_change_kind ?? 'allowance',
+      reason: latest.input_change_kind === 'leave_correction'
+        ? 'payroll_run_stale_leave_correction'
+        : 'payroll_run_stale_allowance',
       ready: false,
     }
   }
+  if (latest?.status === 'frozen' && latest.input_change_at !== null) {
+    return {
+      latest_payment_run_id: latest.id,
+      latest_payment_run_status: 'frozen',
+      unsettled_slip_count: 0,
+      unready_instruction_count: 0,
+      state: 'input_changed_after_freeze',
+      input_change_at: instant(latest.input_change_at),
+      input_change_kind: latest.input_change_kind,
+      reason: 'payroll_run_input_changed_after_freeze',
+      ready: false,
+    }
+  }
+
+  // A free-date cycle run is one run across its calendar-month halves, while an
+  // accounting-period close is half-specific. Check this before the monthly missing-run
+  // refusal too: a cycle may be the only payment subject in that department-month.
+  const cycleHalfChange = await cycleHalfOutdatedRun(tx, period)
+  if (cycleHalfChange) {
+    const changeAt = instant(cycleHalfChange.input_change_at)
+    if (cycleHalfChange.frozen) {
+      return {
+        latest_payment_run_id: cycleHalfChange.id,
+        latest_payment_run_status: 'frozen',
+        unsettled_slip_count: 0,
+        unready_instruction_count: 0,
+        state: 'input_changed_after_freeze',
+        input_change_at: changeAt,
+        input_change_kind: cycleHalfChange.source_kind,
+        reason: 'payroll_run_input_changed_after_freeze',
+        ready: false,
+      }
+    }
+    return {
+      latest_payment_run_id: cycleHalfChange.id,
+      latest_payment_run_status: cycleHalfChange.status as CloseWorkflowReadiness['latest_payment_run_status'],
+      unsettled_slip_count: 0,
+      unready_instruction_count: 0,
+      state: cycleHalfChange.input_change_at !== null ? 'allowance_stale' : 'run_not_frozen',
+      input_change_at: changeAt,
+      input_change_kind: cycleHalfChange.source_kind ?? 'allowance',
+      ...(cycleHalfChange.input_change_at !== null ? {
+        reason: cycleHalfChange.source_kind === 'leave_correction'
+          ? 'payroll_run_stale_leave_correction'
+          : 'payroll_run_stale_allowance',
+      } : {}),
+      ready: false,
+    }
+  }
+
   if (!latest || latest.status !== 'frozen') {
     return {
       latest_payment_run_id: latest?.id ?? null,
@@ -667,6 +792,28 @@ export async function closeWorkflowReadiness(
       unsettled_slip_count: 0,
       unready_instruction_count: 0,
       state: latest ? 'run_not_frozen' : 'missing_run',
+      ready: false,
+    }
+  }
+
+  // Freeze and readiness both call this idempotent detector. It records an explicit
+  // carried-difference row when a fresh sequence supersedes money already sent or recalled.
+  await tx.query('SELECT payroll_create_transmitted_differences_for_run($1)', [latest.id])
+  const { rows: openDifferences } = await tx.query<{ count: number | string }>(
+    `SELECT count(*)::int AS count FROM payroll_transmitted_difference
+      WHERE new_payroll_run_id = $1 AND legal_entity_id = $2 AND status = 'open'`,
+    [latest.id, period.legal_entity_id],
+  )
+  const openDifferenceCount = Number(openDifferences[0]?.count ?? 0)
+  if (openDifferenceCount > 0) {
+    return {
+      latest_payment_run_id: latest.id,
+      latest_payment_run_status: 'frozen',
+      unsettled_slip_count: 0,
+      unready_instruction_count: 0,
+      state: 'transmitted_difference_pending',
+      open_transmitted_difference_count: openDifferenceCount,
+      reason: 'payroll_transmitted_difference_acknowledgement_required',
       ready: false,
     }
   }
@@ -681,6 +828,13 @@ export async function closeWorkflowReadiness(
           AND p.legal_entity_id = $2
           AND p.status IN ('computed', 'approved', 'settled')
           AND p.net > 0
+          AND NOT EXISTS (
+            SELECT 1 FROM payroll_transmitted_difference difference
+             WHERE difference.new_payroll_run_id = p.payroll_run_id
+               AND difference.legal_entity_id = p.legal_entity_id
+               AND difference.person_id = p.person_id
+               AND difference.status = 'acknowledged'
+          )
      ), target_settlements AS (
        SELECT s.*
          FROM settlement s
@@ -726,8 +880,9 @@ export async function closeWorkflowReadiness(
     latest_payment_run_status: 'frozen',
     unsettled_slip_count: unsettledSlipCount,
     unready_instruction_count: unreadyInstructionCount,
-    state,
-    ready: state === 'ready',
+      state,
+      open_transmitted_difference_count: 0,
+      ready: state === 'ready',
   }
 }
 
@@ -738,7 +893,28 @@ function assertCloseWorkflowReady(
 ): void {
   if (readiness.ready) return
   if (readiness.state === 'allowance_stale' && readiness.latest_payment_run_id) {
-    throw staleAllowanceRunError(readiness.latest_payment_run_id)
+    throw stalePayrollRunError(
+      readiness.latest_payment_run_id,
+      'P-11',
+      readiness.input_change_kind ?? 'allowance',
+      readiness.input_change_at,
+    )
+  }
+  if (readiness.state === 'input_changed_after_freeze' && readiness.latest_payment_run_id) {
+    throw outdatedFrozenRunError(readiness.latest_payment_run_id, 'P-11')
+  }
+  if (readiness.state === 'transmitted_difference_pending') {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 409,
+      messageAr: 'التحويل السابق يبقى كما أُرسل. أقرّ فرق المبلغ مع السبب من شاشة إقفال الفترة، ثم عالجه كفروقات في فترة مفتوحة لاحقة.',
+      messageEn:
+        'the transmitted settlement remains final; acknowledge the amount difference with a reason in P-11, then post it as a typed difference in a later open period',
+      details: {
+        reason: 'payroll_transmitted_difference_acknowledgement_required',
+        workflow: readiness,
+      },
+    })
   }
   const stepLabel = step === 'propose' ? 'proposing' : 'approving'
   const messageAr = readiness.state === 'missing_run'
