@@ -177,13 +177,14 @@ async function loadMovements(
   )
   const row = rows[0]
   if (!row?.id) return zeroMovement()
+  const anchor = row.anchor ?? await currentContractAnchor(tx, personId, asOf)
   return {
     opening: new Dec(row.opening),
     accrued: new Dec(row.accrued),
     taken: new Dec(row.taken),
     unpaidDays: new Dec(row.unpaid_days),
     adjusted: new Dec(row.adjusted),
-    anchor: row.anchor ?? asOf,
+    anchor,
     latestId: row.id,
     hasEntitlementMovement: row.has_entitlement_movement ?? false,
   }

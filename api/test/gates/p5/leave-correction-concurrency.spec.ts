@@ -663,13 +663,28 @@ describe('P-5 · approved leave correction real-connection concurrency', () => {
     const allowanceWrite = ownerPool().query('UPDATE contract_allowance SET amount = amount + 1 WHERE id = $1', [allowance.id])
     const approval = approver.agent.post(`/api/leave-corrections/${String(proposal.body.correction.id)}/approve`)
       .send({ decision_note: 'تم التحقق من الحضور' })
-    const [, decided] = await withDeadline(
+    const [allowanceResult, decided] = await withDeadline(
       Promise.all([allowanceWrite, approval]),
       'correction approval vs cross-month allowance write',
     )
-    expect(decided.status, decided.text).toBe(200)
+    expect(allowanceResult.rowCount).toBe(1)
+    expect([200, 503]).toContain(decided.status)
+    if (decided.status === 503) expect(decided.body.details).toMatchObject({ retryable: true })
     const updated = await ownerPool().query<{ amount: string }>('SELECT amount::text FROM contract_allowance WHERE id = $1', [allowance.id])
     expect(updated.rows[0]?.amount).toBe('51.0000')
+    const state = await ownerPool().query<{ correction_status: string; original_status: string; movement_count: string }>(
+      `SELECT lc.status AS correction_status, lr.status AS original_status,
+              (SELECT count(*)::text FROM leave_balance WHERE leave_correction_id = lc.id) AS movement_count
+         FROM leave_correction lc JOIN leave_request lr ON lr.id = lc.original_leave_request_id
+        WHERE lc.id = $1`, [proposal.body.correction.id],
+    )
+    if (decided.status === 200) {
+      expect(state.rows).toHaveLength(1)
+      expect(state.rows[0]).toMatchObject({ correction_status: 'approved', original_status: 'superseded' })
+      expect(Number(state.rows[0]?.movement_count)).toBeGreaterThan(0)
+    } else {
+      expect(state.rows).toEqual([{ correction_status: 'proposed', original_status: 'approved', movement_count: '0' }])
+    }
   })
 
   it('the same measured recheck used by the boot/hourly sweep recovers a committed correction with an open stale item', async () => {

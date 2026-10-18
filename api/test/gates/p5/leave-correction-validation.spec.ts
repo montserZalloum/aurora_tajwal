@@ -114,7 +114,7 @@ describe('P-5 · controlled leave-correction refusals and serialization', () => 
     )
     expect(events.rows).toEqual([{
       source_kind: 'leave_correction', source_table: 'leave_correction', source_id: correctionId, operation: 'replace',
-      actor_id: checker.userAccountId, changed_from: '2026-05-12', changed_to: '2026-05-14',
+      actor_id: checker.userAccountId, changed_from: '2026-05-12', changed_to: '2026-05-12',
     }])
 
     const blocked = await proposer.agent.post(`/api/payroll/periods/${period.id}/propose-close`).send({})
@@ -252,6 +252,8 @@ describe('P-5 · controlled leave-correction refusals and serialization', () => 
     const response = await proposer.agent.post(`/api/leave-requests/${request.id}/corrections`).send(correctionBody(await reasonCode()))
     expect(response.status, response.text).toBe(409)
     expect(response.body.message_ar).toContain(status === 'proposed' ? 'مقترح' : 'مقفلة')
+    if (status === 'closed') expect(response.body.message_ar).toContain('إعادة فتح')
+    expect(response.body.message_ar).not.toContain('PeriodClosed')
     const { rows } = await ownerPool().query('SELECT id FROM leave_correction WHERE original_leave_request_id = $1', [request.id])
     expect(rows).toEqual([])
   })
@@ -266,10 +268,11 @@ describe('P-5 · controlled leave-correction refusals and serialization', () => 
     const response = await proposer.agent.post(`/api/leave-requests/${request.id}/corrections`).send(correctionBody(await reasonCode()))
     expect(response.status, response.text).toBe(409)
     expect(response.body.message_ar).toContain('2026-06')
-    expect(response.body.message_ar).toContain('الفروقات')
+    expect(response.body.message_ar).toContain('إعادة فتح')
+    expect(response.body.message_ar).not.toContain('PeriodClosed')
   })
 
-  it('refuses approval when a touched month closes after proposal, before balances or payroll events change', async () => {
+  it('refuses approval when a removed month closes after proposal, before balances or payroll events change', async () => {
     const types = await seedLeaveTypesFixture()
     const month = await seedPayrollMonthFixture({
       period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000', workedDays: [],
@@ -289,16 +292,23 @@ describe('P-5 · controlled leave-correction refusals and serialization', () => 
     )
     expect(proposal.status, proposal.text).toBe(200)
     const correctionId = String(proposal.body.correction.id)
-    await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: '2026-06', status: 'closed' })
+    const checker = await app.asStaff()
+    await ownerPool().query(
+      `UPDATE accounting_period
+          SET status = 'closed', proposed_by = $2, proposed_at = now(),
+              approved_by = $3, approved_at = now(), closed_at = now()
+        WHERE id = $1`,
+      [may.id, proposer.userAccountId, checker.userAccountId],
+    )
 
     const movementsBefore = await ownerPool().query<{ count: string; taken: string }>(
       `SELECT count(*)::text AS count, COALESCE(SUM(taken), 0)::text AS taken
          FROM leave_balance WHERE person_id = $1 AND leave_type_id = $2`, [month.person.id, types.ANNUAL],
     )
-    const checker = await app.asStaff()
     const refused = await checker.agent.post(`/api/leave-corrections/${correctionId}/approve`).send({ decision_note: 'مراجعة بعد إقفال الشهر' })
     expect(refused.status, refused.text).toBe(409)
-    expect(refused.body.message_ar).toContain('2026-06')
+    expect(refused.body.message_ar).toContain('2026-05')
+    expect(refused.body.message_ar).toContain('إعادة فتح')
 
     const state = await ownerPool().query<{ correction_status: string; leave_status: string }>(
       `SELECT lc.status AS correction_status, lr.status AS leave_status

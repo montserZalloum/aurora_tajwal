@@ -218,7 +218,12 @@ export function useDecideLeaveCorrection(): UseMutationResult<
   const { client } = useAmbientClient()
   return useMutation(
     {
-      mutationFn: ({ correctionId, decision, body }) => api.post<LeaveCorrectionResponse>(`/leave-corrections/${correctionId}/${decision}`, body),
+      mutationFn: ({ correctionId, decision, body }) =>
+        decision === 'approve'
+          ? api.post<LeaveCorrectionResponse>(`/leave-corrections/${correctionId}/approve`, body)
+          : decision === 'reject'
+            ? api.post<LeaveCorrectionResponse>(`/leave-corrections/${correctionId}/reject`, body)
+            : api.post<LeaveCorrectionResponse>(`/leave-corrections/${correctionId}/withdraw`, body),
       onSuccess: () => { void client.invalidateQueries({ queryKey: KEYS.all() }) },
     },
     client,
