@@ -22,6 +22,14 @@ import {
   seedPersonFixture,
   seedTagFixture,
 } from '../../fixtures/p1/index.js'
+import {
+  seedAccountingPeriodFixture,
+  seedPaymentFileFixture,
+  seedPayrollRuleLayer,
+  seedPayrollRunFixture,
+  seedPayslipFixture,
+  seedSettlementFixture,
+} from '../../fixtures/p5/index.js'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -95,6 +103,7 @@ type MergeWorld = {
   survivorJobNumber: string
   mergedJobNumber: string
   siteId: string
+  departmentId: string
   survivorContractId: string
   mergedContractId: string
   /** The merged man's two identifier rows: his internal reference and his badge. */
@@ -253,6 +262,7 @@ async function seedMergeWorld(): Promise<MergeWorld> {
     survivorJobNumber: '82501',
     mergedJobNumber: '82502',
     siteId: org.siteId,
+    departmentId: org.openDepartmentId,
     survivorContractId: survivorContract.id,
     mergedContractId: mergedContract.id,
     mergedIdentifierIds: identifierRows.map((row) => row.id),
@@ -1078,5 +1088,84 @@ describe('BD-B23 · two active primary contracts need a reviewable merge conflic
     expect(failure.status).toBe(409)
     expect(failure.details['constraint']).toBe('employment_contract_one_primary')
     await expectMergedManUntouched(world)
+  })
+})
+
+describe('PD-774 · transmitted differences follow the person through a merge', () => {
+  it('changes only person_id on the transmitted-difference history row', async () => {
+    const world = await seedMergeWorld()
+    const ctx = await mergeContext()
+    await seedPayrollRuleLayer()
+    const period = await seedAccountingPeriodFixture({
+      departmentId: world.departmentId,
+      yearMonth: '2026-05',
+    })
+    const oldRun = await seedPayrollRunFixture({
+      accountingPeriodId: period.id,
+      versionKind: 'payment',
+      sequence: 1,
+      status: 'completed',
+    })
+    const oldSlip = await seedPayslipFixture({
+      payrollRunId: oldRun.id,
+      personId: world.mergedId,
+      contractId: world.mergedContractId,
+      periodRef: '2026-05',
+      gross: '100.0000',
+      deductions: '0.0000',
+      net: '100.0000',
+    })
+    const run = await seedPayrollRunFixture({
+      accountingPeriodId: period.id,
+      versionKind: 'payment',
+      sequence: 2,
+      status: 'frozen',
+    })
+    const settlement = await seedSettlementFixture({
+      personId: world.mergedId,
+      periodRef: '2026-05',
+      payslipIds: [oldSlip.id],
+      gross: '100.0000',
+      deductions: '0.0000',
+      net: '100.0000',
+      settled: true,
+    })
+    const file = await seedPaymentFileFixture({
+      channel: 'bank',
+      scopeRef: '2026-05',
+      status: 'transmitted',
+    })
+    await ownerPool().query(
+      `INSERT INTO payroll_transmitted_difference
+         (id, legal_entity_id, person_id, accounting_period_id, period_ref,
+          old_settlement_id, transmitted_file_id, old_net, new_payroll_run_id,
+          new_net, signed_delta, status)
+       VALUES ('MERGE-TRANSMITTED-DIFFERENCE', $1, $2, $3, '2026-05', $4, $5,
+               100.0000, $6, 110.0000, 10.0000, 'open')`,
+      [
+        await defaultLegalEntityId(),
+        world.mergedId,
+        period.id,
+        settlement.id,
+        file.id,
+        run.id,
+      ],
+    )
+    const before = await ownerPool().query<{ row: Record<string, unknown> }>(
+      'SELECT to_jsonb(d) AS row FROM payroll_transmitted_difference d WHERE id = $1',
+      ['MERGE-TRANSMITTED-DIFFERENCE'],
+    )
+
+    const { result } = await performMerge(world, ctx)
+
+    const after = await ownerPool().query<{ row: Record<string, unknown> }>(
+      'SELECT to_jsonb(d) AS row FROM payroll_transmitted_difference d WHERE id = $1',
+      ['MERGE-TRANSMITTED-DIFFERENCE'],
+    )
+    expect(result.merged.status).toBe('archived')
+    expect(after.rows[0]?.row['person_id']).toBe(world.survivorId)
+    const withoutPerson = (row: Record<string, unknown> | undefined) =>
+      Object.fromEntries(Object.entries(row ?? {}).filter(([column]) => column !== 'person_id'))
+    expect(withoutPerson(after.rows[0]?.row)).toEqual(withoutPerson(before.rows[0]?.row))
   })
 })

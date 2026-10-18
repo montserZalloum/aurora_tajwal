@@ -1,5 +1,38 @@
 -- G-82: find the latest marked frozen payment sequence, even when computed or failed
 -- sequences were allocated between it and the fresh successor.
+CREATE OR REPLACE FUNCTION payroll_transmitted_difference_state_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path = public AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'payroll_transmitted_difference is retained history' USING ERRCODE = 'P5004';
+  END IF;
+  -- Identity merges repoint the person key on retained money history. This is the only
+  -- source-column update permitted; state transitions and every other source value remain
+  -- guarded by the original checks below.
+  IF NEW.person_id IS DISTINCT FROM OLD.person_id
+     AND (to_jsonb(NEW) - 'person_id') IS NOT DISTINCT FROM (to_jsonb(OLD) - 'person_id') THEN
+    RETURN NEW;
+  END IF;
+  IF OLD.status NOT IN ('open', 'acknowledged') OR NEW.status NOT IN ('acknowledged', 'superseded')
+     OR OLD.status = 'superseded' OR NEW.status = OLD.status THEN
+    RAISE EXCEPTION 'transmitted difference has an invalid state transition' USING ERRCODE = 'P5004';
+  END IF;
+  IF (to_jsonb(NEW) - ARRAY[
+        'status','acknowledged_by','acknowledged_at','reason_code_id','note','superseded_by','superseded_at'
+      ])
+       IS DISTINCT FROM
+     (to_jsonb(OLD) - ARRAY[
+        'status','acknowledged_by','acknowledged_at','reason_code_id','note','superseded_by','superseded_at'
+      ]) THEN
+    RAISE EXCEPTION 'transmitted difference source values are immutable' USING ERRCODE = 'P5004';
+  END IF;
+  RETURN NEW;
+END
+$$;
+
+COMMENT ON FUNCTION payroll_transmitted_difference_state_guard() IS
+  '1297/1300: retained money history only permits state transitions, plus a person_id-only repoint by identity merge.';
+
 CREATE OR REPLACE FUNCTION payroll_create_transmitted_differences_for_run(p_run_id TEXT)
 RETURNS SETOF TEXT LANGUAGE plpgsql SET search_path = public AS $$
 DECLARE

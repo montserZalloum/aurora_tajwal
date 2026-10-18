@@ -1051,6 +1051,13 @@ function personMonthMover(spec: {
 const PHASE_5_MOVERS: readonly Mover[] = [
   tableMover({ entity: 'payslips', table: 'payslip', personColumn: 'person_id' }),
   tableMover({ entity: 'settlements', table: 'settlement', personColumn: 'person_id' }),
+  // Transmitted differences are retained settlement history. Migration 1300 allows the
+  // identity merge to change only this person key while preserving the money and decision.
+  tableMover({
+    entity: 'transmitted_differences',
+    table: 'payroll_transmitted_difference',
+    personColumn: 'person_id',
+  }),
   tableMover({ entity: 'payment_instructions', table: 'payment_instruction', personColumn: 'person_id' }),
   tableMover({ entity: 'suspense_balances', table: 'suspense_balance', personColumn: 'person_id' }),
   tableMover({ entity: 'advances', table: 'advance', personColumn: 'person_id' }),
