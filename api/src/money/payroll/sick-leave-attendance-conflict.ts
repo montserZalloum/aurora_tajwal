@@ -10,6 +10,7 @@ import {
 import type { WriteContext } from '../../platform/db/repository.js'
 import type { Tx } from '../../platform/db/tx.js'
 import { fixedPayExemptVerdicts } from '../../operations/attendance/facts/fixed-pay-exempt.js'
+import { rosterDays } from '../../operations/rostering/projections/roster-day.js'
 
 /** Persisted queue / halt key; retain the old sick-prefixed value for stored-row compatibility. */
 export const LEAVE_ATTENDANCE_CONFLICT_KIND = 'sick_leave_attendance_conflict' as const
@@ -47,56 +48,84 @@ const payrollAttendedDayPredicate = (alias: string): string => `${alias}.payable
  * unconditional type ladder and the kernel's 100% fallback. Sick remains eligible by its
  * established rule, even when its approved snapshot is entirely zero.
  */
-export function leaveAttendanceConflictEligibleSql(requestAlias = 'lr', typeAlias = 'lt'): string {
-  for (const alias of [requestAlias, typeAlias]) {
-    if (!/^[a-z_][a-z0-9_]*$/i.test(alias)) throw new Error(`invalid SQL alias: ${alias}`)
+/** One non-sick leave day's paid predicate; mirrors tier-pct.ts snapshot and fallback order. */
+export function leaveAttendanceConflictDayPositiveSql(
+  requestAlias = 'lr',
+  dayIndexExpression = 'covered.day_index',
+): string {
+  if (!/^[a-z_][a-z0-9_]*$/i.test(requestAlias)) throw new Error(`invalid SQL alias: ${requestAlias}`)
+  if (!/^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$/i.test(dayIndexExpression)) {
+    throw new Error(`invalid SQL day-index expression: ${dayIndexExpression}`)
   }
-  const appliedPct = (entry: string) => `CASE
-      WHEN jsonb_typeof(${entry}->'pct') = 'string'
-       AND ${entry}->>'pct' ~ '^[0-9]+([.][0-9]+)?$'
-        THEN (${entry}->>'pct')::numeric
-      WHEN jsonb_typeof(${entry}->'pay_percentage') = 'string'
-       AND ${entry}->>'pay_percentage' ~ '^[0-9]+([.][0-9]+)?$'
-        THEN (${entry}->>'pay_percentage')::numeric
-      ELSE 0
-    END`
   const appliedArray = `CASE
     WHEN jsonb_typeof(${requestAlias}.tier_applied) = 'array' THEN ${requestAlias}.tier_applied
     ELSE '[]'::jsonb
   END`
+  const parsedStringPct = (entry: string, field: 'pct' | 'pay_percentage') => `CASE
+      WHEN jsonb_typeof(${entry}->'${field}') = 'string' THEN CASE
+        WHEN btrim(${entry}->>'${field}') = '' THEN 0::numeric
+        WHEN btrim(${entry}->>'${field}') ~ '^[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?$'
+          THEN btrim(${entry}->>'${field}')::numeric
+        ELSE 0::numeric
+      END
+      ELSE NULL::numeric
+    END`
+  const appliedEntry = `(${appliedArray} -> (${dayIndexExpression} - 1))`
+  const appliedPct = `CASE
+    WHEN ${parsedStringPct(appliedEntry, 'pct')} IS NOT NULL
+      THEN ${parsedStringPct(appliedEntry, 'pct')}
+    ELSE ${parsedStringPct(appliedEntry, 'pay_percentage')}
+  END`
+  const snapshotPct = `CASE
+    WHEN jsonb_typeof(${requestAlias}.tier_applied) = 'array'
+     AND jsonb_array_length(${appliedArray}) >= ${dayIndexExpression}
+      THEN ${appliedPct}
+    ELSE NULL::numeric
+  END`
+  return `COALESCE(
+    ${snapshotPct},
+    (
+      SELECT tier.pay_percentage
+        FROM leave_tier tier
+       WHERE tier.leave_type_id = ${requestAlias}.leave_type_id
+         AND tier.condition_kind = 'none'
+         AND tier.archived_at IS NULL
+         AND tier.from_day <= ${dayIndexExpression}
+         AND (tier.to_day IS NULL OR tier.to_day >= ${dayIndexExpression})
+       ORDER BY tier.sequence
+       LIMIT 1
+    ),
+    100.00::numeric
+  ) > 0`
+}
+
+export function leaveAttendanceConflictEligibleSql(requestAlias = 'lr', typeAlias = 'lt'): string {
+  for (const alias of [requestAlias, typeAlias]) {
+    if (!/^[a-z_][a-z0-9_]*$/i.test(alias)) throw new Error(`invalid SQL alias: ${alias}`)
+  }
   return `(
     ${typeAlias}.kind = 'sick'
-    OR (
-      jsonb_typeof(${requestAlias}.tier_applied) = 'array'
-      AND jsonb_array_length(${appliedArray}) > 0
-      AND EXISTS (
-        SELECT 1
-          FROM jsonb_array_elements(${appliedArray}) AS applied(value)
-         WHERE ${appliedPct('applied.value')} > 0
-      )
-    )
-    OR (
-      jsonb_array_length(${appliedArray}) = 0
-      AND EXISTS (
-        SELECT 1
-          FROM generate_series(
-            1,
-            (${requestAlias}.to_date - ${requestAlias}.from_date) + 1
-          ) AS covered(day_index)
-         WHERE COALESCE((
-           SELECT tier.pay_percentage
-             FROM leave_tier tier
-            WHERE tier.leave_type_id = ${requestAlias}.leave_type_id
-              AND tier.condition_kind = 'none'
-              AND tier.archived_at IS NULL
-              AND tier.from_day <= covered.day_index
-              AND (tier.to_day IS NULL OR tier.to_day >= covered.day_index)
-            ORDER BY tier.sequence
-            LIMIT 1
-         ), 100.00::numeric) > 0
-      )
+    OR EXISTS (
+      SELECT 1
+        FROM generate_series(
+          1,
+          (${requestAlias}.to_date - ${requestAlias}.from_date) + 1
+        ) AS covered(day_index)
+       WHERE ${leaveAttendanceConflictDayPositiveSql(requestAlias, 'covered.day_index')}
     )
   )`
+}
+
+function hasNonExemptPayableComponents(
+  attendanceContractIds: Iterable<string>,
+  leaveContractIds: Iterable<string>,
+  entryDate: string,
+  exemptByContractDate: ReadonlyMap<string, boolean>,
+): boolean {
+  const hasNonExempt = (contractIds: Iterable<string>) => [...contractIds].some(
+    (contractId) => exemptByContractDate.get(`${contractId}|${entryDate}`) !== true,
+  )
+  return hasNonExempt(attendanceContractIds) && hasNonExempt(leaveContractIds)
 }
 
 /**
@@ -159,6 +188,13 @@ const LIVE_CONFLICT_MEASURE_SQL = `
      AND leave_contract.legal_entity_id = lr.legal_entity_id
      AND leave_contract.effective_from <= cd.entry_date
      AND (leave_contract.effective_to IS NULL OR cd.entry_date < leave_contract.effective_to)
+    JOIN LATERAL (
+      SELECT 1
+        FROM rostering_day(ARRAY[leave_contract.id]::text[], cd.entry_date, cd.entry_date, 'payroll') leave_day
+       WHERE leave_day.source <> 'none'
+         AND leave_day.day_kind = 'work'
+         AND leave_day.roster_seconds > 0
+    ) leave_workday ON TRUE
    WHERE NOT EXISTS (
      SELECT 1
        FROM accounting_period protected_period
@@ -205,6 +241,24 @@ export async function sickAttendanceConflictDatesForApproval(
     .map((row) => row.entry_date))].sort()
 }
 
+/** Conflict dates use the leave contract's payroll roster: rest/PH/unrostered dates are not leave days. */
+export async function leaveAttendanceConflictDatesForApproval(
+  tx: Tx,
+  input: { legalEntityId: string; personId: string; employmentContractId: string; fromDate: string; toDate: string },
+): Promise<string[]> {
+  const attendanceDates = await sickAttendanceConflictDatesForApproval(tx, input)
+  if (attendanceDates.length === 0) return []
+  const attendanceDateSet = new Set(attendanceDates)
+  const workLeaveDates = await rosterDays(
+    [input.employmentContractId], input.fromDate, input.toDate, 'payroll', tx,
+  )
+  return workLeaveDates
+    .filter((day) => day.source !== 'none' && day.day_kind === 'work' && day.roster_seconds > 0)
+    .map((day) => day.date)
+    .filter((date) => attendanceDateSet.has(date))
+    .sort()
+}
+
 export async function refuseLeaveApprovalForAttendance(
   tx: Tx,
   input: {
@@ -220,7 +274,7 @@ export async function refuseLeaveApprovalForAttendance(
   // classification completion only measure live state and never acquire it, preserving the
   // global writer order (arrival before classification).
   await lockPersonSegments(tx, input.personId)
-  const conflictingDates = await sickAttendanceConflictDatesForApproval(tx, input)
+  const conflictingDates = await leaveAttendanceConflictDatesForApproval(tx, input)
   if (conflictingDates.length === 0) return
   throw new DomainError({
     code: DOMAIN_ERROR_CODES.SickLeaveAttendanceConflict,
@@ -277,11 +331,12 @@ export async function reconcileSickLeaveAttendanceConflicts(
     const verdicts = await fixedPayExemptVerdicts([...ids], date, date)
     for (const [key, verdict] of verdicts) exemptByContractDate.set(key, verdict.exempt)
   }
-  const priceableRows = rows.filter((row) =>
-    row.attendance_contract_ids.some((contractId) =>
-      exemptByContractDate.get(`${contractId}|${row.entry_date}`) !== true)
-    && row.leave_contract_ids.some((contractId) =>
-      exemptByContractDate.get(`${contractId}|${row.entry_date}`) !== true))
+  const priceableRows = rows.filter((row) => hasNonExemptPayableComponents(
+    row.attendance_contract_ids,
+    row.leave_contract_ids,
+    row.entry_date,
+    exemptByContractDate,
+  ))
   if (priceableRows.length === 0) return new Map()
 
   const { rows: entities } = await tx.query<{ code: string }>(
@@ -388,6 +443,13 @@ export async function hasSickLeaveAttendanceConflict(
         AND leave_contract.legal_entity_id = lr.legal_entity_id
         AND leave_contract.effective_from <= ar.entry_date
         AND (leave_contract.effective_to IS NULL OR ar.entry_date < leave_contract.effective_to)
+       JOIN LATERAL (
+         SELECT 1
+           FROM rostering_day(ARRAY[leave_contract.id]::text[], ar.entry_date, ar.entry_date, 'payroll') leave_day
+          WHERE leave_day.source <> 'none'
+            AND leave_day.day_kind = 'work'
+            AND leave_day.roster_seconds > 0
+       ) leave_workday ON TRUE
       WHERE lr.legal_entity_id = $1
         AND lr.person_id = $2
         AND lr.status = 'approved'
@@ -399,9 +461,12 @@ export async function hasSickLeaveAttendanceConflict(
   if (rows.length === 0) return false
   const contractIds = [...new Set(rows.flatMap((row) => [row.attendance_contract_id, row.leave_contract_id]))]
   const verdicts = await fixedPayExemptVerdicts(contractIds, entryDate, entryDate)
-  return rows.some((row) =>
-    verdicts.get(`${row.attendance_contract_id}|${entryDate}`)?.exempt !== true
-    && verdicts.get(`${row.leave_contract_id}|${entryDate}`)?.exempt !== true)
+  const attendanceContractIds = new Set(rows.map((row) => row.attendance_contract_id))
+  const leaveContractIds = new Set(rows.map((row) => row.leave_contract_id))
+  return hasNonExemptPayableComponents(
+    attendanceContractIds, leaveContractIds, entryDate,
+    new Map([...verdicts].map(([key, verdict]) => [key, verdict.exempt])),
+  )
 }
 
 export const sickLeaveAttendanceConflictRecheck: QueueRecheck = async (items, tx) => {

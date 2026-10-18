@@ -453,10 +453,10 @@ describe('G-93 · sick leave approval versus payroll attendance', () => {
     const types = await seedLeaveTypesFixture()
     const sickTypeId = types.SICK
     if (!sickTypeId) throw new Error('seedLeaveTypesFixture returned no SICK type')
-    const world = await seedRoutingWorld(app, ['2026-05-12'])
+    const world = await seedRoutingWorld(app, ['2026-09-12'])
     await seedLeaveRequestFixture({
       personId: world.person.id, contractId: world.contract.id, leaveTypeId: sickTypeId,
-      from: '2026-05-12', to: '2026-05-12', days: '1.00', status: 'approved',
+      from: '2026-09-12', to: '2026-09-12', days: '1.00', status: 'approved',
     })
     const measured = await withTransaction((tx) => reconcileSickLeaveAttendanceConflicts(tx, {
       legalEntityId: world.org.legalEntityId, personIds: [world.person.id],
@@ -476,14 +476,14 @@ describe('G-93 · sick leave approval versus payroll attendance', () => {
     const conflict = await ownerPool().query<{ status: string; blocks_close: boolean }>(
       `SELECT status, blocks_close FROM review_queue_item
         WHERE kind = 'sick_leave_attendance_conflict' AND person_id = $1
-          AND subject_ref->>'entry_date' = '2026-05-12' AND status <> 'resolved'`,
+          AND subject_ref->>'entry_date' = '2026-09-12' AND status <> 'resolved'`,
       [world.person.id],
     )
     expect(conflict.rows).toEqual([{ status: 'open', blocks_close: true }])
     // The service is also read directly to assert T-2 does not mark or discard the T-7 item.
     const itemId = await ownerPool().query<{ id: string }>(
       `SELECT id FROM review_queue_item WHERE kind = 'sick_leave_attendance_conflict'
-        AND person_id = $1 AND subject_ref->>'entry_date' = '2026-05-12' AND status <> 'resolved'`,
+        AND person_id = $1 AND subject_ref->>'entry_date' = '2026-09-12' AND status <> 'resolved'`,
       [world.person.id],
     )
     expect(itemId.rows).toHaveLength(1)
@@ -517,7 +517,7 @@ describe('G-93 · sick leave approval versus payroll attendance', () => {
     expect(approved.request.status).toBe('approved')
   })
 
-  it('counts positive payroll attendance on a rest day even though it is not basic time', async () => {
+  it('allows sick approval when positive payroll attendance is on a rest day', async () => {
     const types = await seedLeaveTypesFixture()
     const sickTypeId = types.SICK
     if (!sickTypeId) throw new Error('seedLeaveTypesFixture returned no SICK type')
@@ -540,11 +540,22 @@ describe('G-93 · sick leave approval versus payroll attendance', () => {
       from: '2026-05-12', to: '2026-05-12', days: '1.00', status: 'requested',
     })
 
-    await expect(createLeaveRequestService().decide(request.id, {
+    const approved = await createLeaveRequestService().decide(request.id, {
       note: null, document_key: null, condition_kind: null,
     }, {
       actorId: 'G93-REST-DAY-APPROVER', actorRole: 'hr_officer', realm: 'staff', requestId: 'G93-REST-DAY-APPROVAL',
-    })).rejects.toMatchObject({ status: 409, code: 'SickLeaveAttendanceConflict' })
+    })
+    expect(approved.request.status).toBe('approved')
+    const measured = await withTransaction((tx) => reconcileSickLeaveAttendanceConflicts(tx, {
+      legalEntityId: month.org.legalEntityId, personIds: [month.person.id],
+    }))
+    expect(measured.get(month.person.id)).toBeUndefined()
+    const queue = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM review_queue_item WHERE kind = 'sick_leave_attendance_conflict'
+        AND legal_entity_id = $1 AND person_id = $2 AND status <> 'resolved'`,
+      [month.org.legalEntityId, month.person.id],
+    )
+    expect(queue.rows).toHaveLength(0)
   })
 
   it('does not expose conflict dates to an account without leave-decision permission', async () => {

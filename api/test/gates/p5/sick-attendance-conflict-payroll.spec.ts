@@ -3,7 +3,7 @@ import { closeBlockers, createAccountingPeriodService, overrideBlocker } from '.
 import { PayrollRunModule } from '../../../src/money/payroll/payroll-run.module.js'
 import { ClassificationModule } from '../../../src/operations/classification/classification.module.js'
 import { createLeaveRequestService, createLeaveTypeService, createPayrollRunService } from '../../../src/money/payroll/index.js'
-import { reconcileSickLeaveAttendanceConflicts } from '../../../src/money/payroll/sick-leave-attendance-conflict.js'
+import { hasSickLeaveAttendanceConflict, reconcileSickLeaveAttendanceConflicts } from '../../../src/money/payroll/sick-leave-attendance-conflict.js'
 import { runComputeInline } from '../../../src/money/payroll/run/compute.js'
 import { readPayrollInputs } from '../../../src/money/payroll/run/inputs.js'
 import type { ScopeContext } from '../../../src/kernel/iam/index.js'
@@ -99,11 +99,102 @@ describe('G-93 · sick conflict payroll, freeze, and close protections', () => {
     await ensurePayrollTestActor()
   })
 
+  it.each([
+    { typeKey: 'ANNUAL', label: 'annual' },
+    { typeKey: 'SICK', label: 'sick' },
+  ])('approves $label leave across Sun–Sat when the only attendance is on its rest day, with no conflict hold', async ({ typeKey }) => {
+    const types = await seedLeaveTypesFixture()
+    const leaveTypeId = types[typeKey]
+    if (!leaveTypeId) throw new Error(`seedLeaveTypesFixture returned no ${typeKey} type`)
+    const month = await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000',
+      restWeekdays: [2], workedDays: [12], ssEnrolled: false,
+    })
+    if (typeKey === 'ANNUAL') {
+      await seedLeaveBalanceFixture({
+        personId: month.person.id, leaveTypeId, asOf: '2026-05-31', openingDays: '14.00', anchor: '2026-01-01',
+      })
+    }
+    const request = await seedLeaveRequestFixture({
+      personId: month.person.id, contractId: month.contract.id, leaveTypeId,
+      from: '2026-05-10', to: '2026-05-16', days: '7.00', status: 'requested',
+    })
+    const ctx = { ...BASE_CTX, legalEntityId: month.org.legalEntityId, actorRole: 'hr_officer' as const }
+    const approval = await createLeaveRequestService().decide(request.id, {
+      note: null, document_key: null, condition_kind: null,
+    }, ctx)
+    expect(approval.request.status).toBe('approved')
+    const recheckConflict = await withTransaction((tx) => hasSickLeaveAttendanceConflict(
+      tx, month.org.legalEntityId, month.person.id, '2026-05-12',
+    ))
+    expect(recheckConflict).toBe(false)
+
+    new PayrollRunModule()
+    const period = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: '2026-05' })
+    const run = await seedPayrollRunFixture({ versionKind: 'audit', accountingPeriodId: period.id, status: 'queued' })
+    const inputs = await readPayrollInputs(run.id, ctx)
+    await withTransaction((tx) => runComputeInline(tx, run.id, ctx, inputs))
+
+    const slip = await ownerPool().query<{ status: string; halt_reason: string | null }>(
+      'SELECT status, halt_reason FROM payslip WHERE payroll_run_id = $1 AND person_id = $2',
+      [run.id, month.person.id],
+    )
+    expect(slip.rows[0]?.halt_reason).not.toBe('sick_leave_attendance_conflict')
+    const queue = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM review_queue_item WHERE legal_entity_id = $1
+        AND kind = 'sick_leave_attendance_conflict' AND person_id = $2 AND status <> 'resolved'`,
+      [month.org.legalEntityId, month.person.id],
+    )
+    expect(queue.rows).toHaveLength(0)
+  })
+
+  it('uses the same fixed-pay exemption sets for attendance and leave on two contracts', async () => {
+    await seedPayrollRuleLayer({
+      parameters: { fingerprint_exempt_policy: { policy: 'fixed_salary_no_premiums' } },
+    })
+    const types = await seedLeaveTypesFixture()
+    const exemptContract = await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000',
+      workedDays: [], fingerprintExempt: true, ssEnrolled: false,
+    })
+    const attendanceContract = await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'يوميات', payRateKind: 'daily', payRate: '30.0000',
+      workedDays: [12], personId: exemptContract.person.id, org: exemptContract.org,
+      departmentId: exemptContract.department.id, jobTitleId: exemptContract.lookups.jobTitleIds[1], ssEnrolled: false,
+    })
+    await seedLeaveRequestFixture({
+      personId: exemptContract.person.id, contractId: exemptContract.contract.id, leaveTypeId: types.ANNUAL!,
+      from: '2026-05-12', to: '2026-05-12', days: '1.00', status: 'approved',
+    })
+
+    const measured = await withTransaction((tx) => reconcileSickLeaveAttendanceConflicts(tx, {
+      legalEntityId: exemptContract.org.legalEntityId, personIds: [exemptContract.person.id],
+    }))
+    expect(measured.get(exemptContract.person.id)).toBeUndefined()
+    const suppressedByExemptLeave = await withTransaction((tx) => hasSickLeaveAttendanceConflict(
+      tx, exemptContract.org.legalEntityId, exemptContract.person.id, '2026-05-12',
+    ))
+    expect(suppressedByExemptLeave).toBe(false)
+
+    await seedLeaveRequestFixture({
+      personId: exemptContract.person.id, contractId: attendanceContract.contract.id, leaveTypeId: types.ANNUAL!,
+      from: '2026-05-12', to: '2026-05-12', days: '1.00', status: 'approved',
+    })
+    const payableSetsOverlap = await withTransaction((tx) => reconcileSickLeaveAttendanceConflicts(tx, {
+      legalEntityId: exemptContract.org.legalEntityId, personIds: [exemptContract.person.id],
+    }))
+    expect(payableSetsOverlap.get(exemptContract.person.id)?.map((item) => item.entryDate)).toEqual(['2026-05-12'])
+    const retainedByRecheck = await withTransaction((tx) => hasSickLeaveAttendanceConflict(
+      tx, exemptContract.org.legalEntityId, exemptContract.person.id, '2026-05-12',
+    ))
+    expect(retainedByRecheck).toBe(true)
+  })
+
   it('excludes unpaid, all-zero other, and fully-capped annual requests, but uses positive applied money even for unpaid kind', async () => {
     const types = await seedLeaveTypesFixture()
     const month = await seedPayrollMonthFixture({
       period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000',
-      workedDays: [12, 13, 14, 15, 16],
+      workedDays: [12, 13, 14, 15, 16], restWeekdays: [2],
     })
     const allZeroOther = await createLeaveTypeService().create({
       kind: 'other',
@@ -255,6 +346,29 @@ describe('G-93 · sick conflict payroll, freeze, and close protections', () => {
     expect(approval.tier_applied).toMatchObject([{ pct: '100.00' }, { pct: '0.00' }])
 
     await manualPairFor(month, '2026-07-07')
+    const measured = await withTransaction((tx) => reconcileSickLeaveAttendanceConflicts(tx, {
+      legalEntityId: month.org.legalEntityId, personIds: [month.person.id],
+    }))
+    expect(measured.get(month.person.id)?.map((item) => item.entryDate)).toEqual(['2026-07-07'])
+  })
+
+  it('keeps the 0% sick tail date in an otherwise eligible request conflict', async () => {
+    const types = await seedLeaveTypesFixture()
+    const sickTypeId = types.SICK
+    if (!sickTypeId) throw new Error('seedLeaveTypesFixture returned no SICK type')
+    const month = await seedPayrollMonthFixture({
+      period: '2026-07', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000',
+      workedDays: [7], ssEnrolled: false,
+    })
+    await seedLeaveRequestFixture({
+      personId: month.person.id, contractId: month.contract.id, leaveTypeId: sickTypeId,
+      from: '2026-07-06', to: '2026-07-07', days: '2.00', status: 'approved',
+      tierApplied: [
+        { date: '2026-07-06', day_index: 1, pct: '100.00', pay_percentage: '100.00' },
+        { date: '2026-07-07', day_index: 2, pct: '0.00', pay_percentage: '0.00' },
+      ],
+    })
+
     const measured = await withTransaction((tx) => reconcileSickLeaveAttendanceConflicts(tx, {
       legalEntityId: month.org.legalEntityId, personIds: [month.person.id],
     }))
