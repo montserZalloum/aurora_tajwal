@@ -666,7 +666,7 @@ async function cycleHalfOutdatedRun(
          SELECT source_kind, recorded_at
            FROM half_events
           WHERE half_events.run_id = latest.id
-          ORDER BY recorded_at DESC
+          ORDER BY recorded_at DESC, id DESC
           LIMIT 1
        ) half_events ON true
       WHERE NOT latest.frozen OR half_events.source_kind IS NOT NULL
@@ -749,9 +749,22 @@ export async function closeWorkflowReadiness(
     }
   }
 
+  // Preserve the legacy monthly close contract: a cycle-only department-month still
+  // reports missing_run when it has no monthly payment run. Cycle blockers apply once
+  // that required monthly run exists.
+  if (!latest) {
+    return {
+      latest_payment_run_id: null,
+      latest_payment_run_status: null,
+      unsettled_slip_count: 0,
+      unready_instruction_count: 0,
+      state: 'missing_run',
+      ready: false,
+    }
+  }
+
   // A free-date cycle run is one run across its calendar-month halves, while an
-  // accounting-period close is half-specific. Check this before the monthly missing-run
-  // refusal too: a cycle may be the only payment subject in that department-month.
+  // accounting-period close is half-specific.
   const cycleHalfChange = await cycleHalfOutdatedRun(tx, period)
   if (cycleHalfChange) {
     const changeAt = instant(cycleHalfChange.input_change_at)
@@ -796,13 +809,60 @@ export async function closeWorkflowReadiness(
     }
   }
 
-  // Freeze and readiness both call this idempotent detector. It records an explicit
-  // carried-difference row when a fresh sequence supersedes money already sent or recalled.
-  await tx.query('SELECT payroll_create_transmitted_differences_for_run($1)', [latest.id])
-  const { rows: openDifferences } = await tx.query<{ count: number | string }>(
-    `SELECT count(*)::int AS count FROM payroll_transmitted_difference
-      WHERE new_payroll_run_id = $1 AND legal_entity_id = $2 AND status = 'open'`,
-    [latest.id, period.legal_entity_id],
+  // Difference rows are written transactionally by the successor freeze. Readiness is a
+  // pure read: GET blockers and the escalation job must never create accounting records.
+  const { rows: openDifferences } = await tx.query<{
+    count: number | string
+    open_run_ids: string[] | null
+    current_run_ids: string[] | null
+  }>(
+    `WITH relevant_cycles AS MATERIALIZED (
+       SELECT DISTINCT cycle.id AS pay_cycle_id
+         FROM pay_cycle cycle
+         JOIN pay_cycle_participation participant ON participant.pay_cycle_id = cycle.id
+         JOIN employment_contract ec ON ec.id = participant.employment_contract_id
+        WHERE cycle.legal_entity_id = $2
+          AND ec.department_id = $3
+          AND cycle.period_start <=
+              (date_trunc('month', to_date($4 || '-01', 'YYYY-MM-DD')) + INTERVAL '1 month - 1 day')::date
+          AND COALESCE(cycle.period_end,
+              (date_trunc('month', cycle.period_start) + INTERVAL '1 month - 1 day')::date) >=
+              date_trunc('month', to_date($4 || '-01', 'YYYY-MM-DD'))::date
+     ), latest_cycle_runs AS MATERIALIZED (
+       SELECT DISTINCT ON (r.pay_cycle_id) r.id, r.pay_cycle_id, r.status, r.frozen
+         FROM payroll_run r
+         JOIN relevant_cycles cycle ON cycle.pay_cycle_id = r.pay_cycle_id
+        WHERE r.legal_entity_id = $2
+          AND r.version_kind = 'payment'
+          AND r.status <> 'failed'
+        ORDER BY r.pay_cycle_id, ${payrollVersionOrder('r')}
+     ), current_runs AS MATERIALIZED (
+       SELECT $5::text AS id
+       UNION
+       SELECT id FROM latest_cycle_runs WHERE status = 'frozen' AND frozen = true
+     ), matching_open AS MATERIALIZED (
+       SELECT difference.new_payroll_run_id
+         FROM payroll_transmitted_difference difference
+        WHERE difference.legal_entity_id = $2
+          AND difference.period_ref = $4
+          AND difference.status = 'open'
+          AND (
+            (difference.new_payroll_run_id = $5
+              AND difference.accounting_period_id = $1
+              AND difference.pay_cycle_id IS NULL)
+            OR EXISTS (
+              SELECT 1 FROM latest_cycle_runs cycle_run
+               WHERE cycle_run.id = difference.new_payroll_run_id
+                 AND cycle_run.pay_cycle_id = difference.pay_cycle_id
+                 AND cycle_run.status = 'frozen' AND cycle_run.frozen = true
+            )
+          )
+     )
+     SELECT (SELECT count(*)::int FROM matching_open) AS count,
+            (SELECT array_agg(DISTINCT new_payroll_run_id ORDER BY new_payroll_run_id)
+               FROM matching_open) AS open_run_ids,
+            (SELECT array_agg(DISTINCT id ORDER BY id) FROM current_runs) AS current_run_ids`,
+    [period.id, period.legal_entity_id, period.department_id, period.year_month, latest.id],
   )
   const openDifferenceCount = Number(openDifferences[0]?.count ?? 0)
   if (openDifferenceCount > 0) {
@@ -813,6 +873,7 @@ export async function closeWorkflowReadiness(
       unready_instruction_count: 0,
       state: 'transmitted_difference_pending',
       open_transmitted_difference_count: openDifferenceCount,
+      transmitted_difference_run_ids: openDifferences[0]?.open_run_ids ?? [latest.id],
       reason: 'payroll_transmitted_difference_acknowledgement_required',
       ready: false,
     }
@@ -830,9 +891,10 @@ export async function closeWorkflowReadiness(
           AND p.net > 0
           AND NOT EXISTS (
             SELECT 1 FROM payroll_transmitted_difference difference
-             WHERE difference.new_payroll_run_id = p.payroll_run_id
+             WHERE difference.new_payroll_run_id = ANY($4::text[])
                AND difference.legal_entity_id = p.legal_entity_id
                AND difference.person_id = p.person_id
+               AND difference.period_ref = $3
                AND difference.status = 'acknowledged'
           )
      ), target_settlements AS (
@@ -866,7 +928,7 @@ export async function closeWorkflowReadiness(
              OR i.file_status IS NULL
              OR i.file_status NOT IN ('generated', 'transmitted')
              OR i.amount::numeric IS DISTINCT FROM i.net_payable::numeric)) AS unready_instruction_count`,
-    [latest.id, period.legal_entity_id, period.year_month],
+    [latest.id, period.legal_entity_id, period.year_month, openDifferences[0]?.current_run_ids ?? [latest.id]],
   )
   const unsettledSlipCount = Number(counts[0]?.unsettled_slip_count ?? 0)
   const unreadyInstructionCount = Number(counts[0]?.unready_instruction_count ?? 0)

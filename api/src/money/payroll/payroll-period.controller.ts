@@ -193,7 +193,10 @@ export class PayrollPeriodController {
     @Req() request: HttpRequest,
   ): Promise<{ id: string }> {
     return notFound(() =>
-      acknowledgePayrollTransmittedDifference(differenceId, body, writeContextFor(request)),
+      acknowledgePayrollTransmittedDifference(differenceId, body, {
+        ...writeContextFor(request),
+        scope: requestScope(request),
+      }),
     )
   }
 

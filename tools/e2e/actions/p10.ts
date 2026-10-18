@@ -109,6 +109,28 @@ export async function readOutdatedFrozenRefusal(page: ActionPage, input: { scope
   })
 }
 
+/** Read a transmitted-difference refusal for file generation or transmission. */
+export async function readTransmittedDifferenceRefusal(page: ActionPage, input: { scope: string; channel: Channel }, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-10', 'readTransmittedDifferenceRefusal', opts, async () => {
+    await enter(page, input.scope, input.channel)
+    const generated = page.getByTestId('p10-transmitted-difference-refusal')
+      .or(page.getByText(/فرق تحويل سابق بانتظار الإقرار|أُقرّ أن التحويل السابق يغطي|يبقى التحويل السابق كما أُرسل/)).first()
+    const transmitted = page.getByTestId('p10-transmitted-difference-transmit-refusal')
+      .or(page.getByText(/فرق تحويل سابق بانتظار الإقرار|أُقرّ أن التحويل السابق يغطي|يبقى التحويل السابق كما أُرسل/)).last()
+    const generatedVisible = await generated.isVisible().catch(() => false)
+    const transmittedVisible = await transmitted.isVisible().catch(() => false)
+    return {
+      generatedVisible,
+      generatedCopy: generatedVisible ? (await generated.innerText()).replace(/\s+/g, ' ').trim() : null,
+      transmittedVisible,
+      transmittedCopy: transmittedVisible ? (await transmitted.innerText()).replace(/\s+/g, ' ').trim() : null,
+      remedyVisible: (generatedVisible ? await generated.innerText() : '')
+        .concat(' ', transmittedVisible ? await transmitted.innerText() : '')
+        .includes('فروقات'),
+    }
+  })
+}
+
 export async function recall(page: ActionPage, input: { scope: string; channel: Channel; reason: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'P-10', 'recallFile', opts, async () => {
     await enter(page, input.scope, input.channel)

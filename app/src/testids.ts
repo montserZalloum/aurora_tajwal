@@ -693,6 +693,8 @@ export const TESTIDS = {
     noEligible: 'p10-no-eligible', staleFile: 'p10-stale-file', workflowGate: 'p10-workflow-gate',
     outdatedFrozenRefusal: 'p10-outdated-frozen-refusal',
     outdatedFrozenTransmitRefusal: 'p10-outdated-frozen-transmit-refusal',
+    transmittedDifferenceRefusal: 'p10-transmitted-difference-refusal',
+    transmittedDifferenceTransmitRefusal: 'p10-transmitted-difference-transmit-refusal',
     voidDialog: 'dialog-p10-void-file', voidReason: 'p10-void-reason', confirmVoid: 'p10-confirm-void',
   },
   p11: {
@@ -718,7 +720,7 @@ export const TESTIDS = {
   },
   p12: {
     person: 'p12-person', month: 'p12-month', cycle: 'p12-cycle', assemble: 'p12-assemble',
-    settle: 'p12-settle', slipRow: 'p12-slip-row', error: 'p12-error', runReadiness: 'p12-run-readiness', allowanceStale: 'p12-allowance-stale', outdatedFrozen: 'p12-outdated-frozen',
+    settle: 'p12-settle', slipRow: 'p12-slip-row', error: 'p12-error', runReadiness: 'p12-run-readiness', allowanceStale: 'p12-allowance-stale', outdatedFrozen: 'p12-outdated-frozen', transmittedDifferenceRefusal: 'p12-transmitted-difference-refusal',
   },
   s1: {
     tabs: 's1-tabs', requestLeave: 's1-request-leave', leaveType: 's1-leave-type', leaveStart: 's1-leave-start',

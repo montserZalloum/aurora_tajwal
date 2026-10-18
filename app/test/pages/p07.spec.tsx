@@ -261,6 +261,8 @@ describe('P-7 shows and links carried transmitted differences', () => {
   it('shows open, acknowledged, and linked states and offers an acknowledged prior difference for a new proposal', async () => {
     const differenceBase = {
       legal_entity_id: 'TAJWAL',
+      accounting_period_id: '01PERIOD00000000000000001',
+      pay_cycle_id: null,
       person_id: '01PERSON0000000000000042',
       person_name_ar: 'أحمد الرياحي',
       period_ref: '2026-01',
@@ -270,6 +272,7 @@ describe('P-7 shows and links carried transmitted differences', () => {
       new_payroll_run_id: '01PAYRUN000000000000000001',
       new_payslip_ids: ['01PAYSLIP0000000000000001'],
       new_net: '110.0000',
+      already_carried_amount: '0.0000',
       signed_delta: '10.0000',
       source_event_ids: ['01INPUTEVENT00000000000001'],
       created_at: '2026-10-18T10:00:00Z',
@@ -277,6 +280,8 @@ describe('P-7 shows and links carried transmitted differences', () => {
       acknowledged_at: null,
       reason_code_id: null,
       note: null,
+      superseded_by: null,
+      superseded_at: null,
       settlement_component_id: null,
     }
     serve('GET', /^\/api\/persons(\?.*)?$/, {
@@ -290,15 +295,17 @@ describe('P-7 shows and links carried transmitted differences', () => {
           { ...differenceBase, id: '01DIFFERENCEOPEN0000000001', status: 'open', carry_status: 'open' },
           { ...differenceBase, id: '01DIFFERENCEACK00000000001', status: 'acknowledged', carry_status: 'acknowledged' },
           { ...differenceBase, id: '01DIFFERENCELINK0000000001', status: 'acknowledged', carry_status: 'linked', settlement_component_id: '01COMPONENT0000000000001' },
+          { ...differenceBase, id: '01DIFFERENCESUPERSEDED001', status: 'superseded', carry_status: 'superseded', superseded_by: '01USER0000000000000000001', superseded_at: '2026-10-18T10:05:00Z' },
         ],
       },
     })
     mount()
-    await waitFor(() => expect(screen.getAllByTestId(TESTIDS.p7.transmittedDifference)).toHaveLength(3))
+    await waitFor(() => expect(screen.getAllByTestId(TESTIDS.p7.transmittedDifference)).toHaveLength(4))
     const rows = screen.getAllByTestId(TESTIDS.p7.transmittedDifference)
     expect(rows[0]?.textContent).toContain('بانتظار الإقرار')
     expect(rows[1]?.textContent).toContain('مُقرّ، بانتظار الربط بفروقات')
     expect(rows[2]?.textContent).toContain('مرتبط ببند فروقات لاحق')
+    expect(rows[3]?.textContent).toContain('استُبدل بفرق أحدث')
 
     await openNewForm()
     const carriedSelect = await waitFor(() => screen.getByTestId(TESTIDS.p7.transmittedDifferenceSelect) as HTMLSelectElement)

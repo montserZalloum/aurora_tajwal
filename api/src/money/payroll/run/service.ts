@@ -1294,6 +1294,10 @@ export function createPayrollRunService() {
             details: { run_id: run.id },
           })
         }
+        await tx.query(
+          `SELECT set_config('tajwal.payroll_input_actor_id', $1, true)`,
+          [ctx.actorId ?? ''],
+        )
         await tx.query('SELECT payroll_create_transmitted_differences_for_run($1)', [run.id])
         await createAuditWriter().write({
           actorId: ctx.actorId,

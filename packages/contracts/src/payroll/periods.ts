@@ -237,6 +237,8 @@ export const closeWorkflowReadinessSchema = z.strictObject({
   input_change_kind: z.enum(['allowance', 'leave_correction']).nullable().optional(),
   reason: z.string().min(1).optional(),
   open_transmitted_difference_count: z.int().nonnegative().optional(),
+  /** Latest monthly or free-date-cycle sequence ids whose differences apply to this half. */
+  transmitted_difference_run_ids: z.array(id).optional(),
   ready: z.boolean(),
 })
 export type CloseWorkflowReadiness = z.infer<typeof closeWorkflowReadinessSchema>

@@ -334,6 +334,30 @@ describe('P-12 assembles the person\'s slips, then settles once (spec §6.5 P-12
     expect(notice.textContent).not.toMatch(/P-\d+/)
   })
 
+  it('shows the transmitted-difference remedy when the fresh successor is already covered by sent money', async () => {
+    serveBase()
+    serve('POST', /^\/api\/settlements$/, {
+      status: 409,
+      body: {
+        code: 'ValidationFailed',
+        message_ar: 'هناك فرق تحويل سابق بانتظار الإقرار. يبقى التحويل السابق كما أُرسل؛ أقرّ الفرق ثم سجّله كبند فروقات لاحق قبل متابعة تجميع التسوية.',
+        message_en: 'a transmitted payroll difference still needs acknowledgement',
+        details: { reason: 'payroll_transmitted_difference_acknowledgement_required', transmitted_difference_id: '01DIFFERENCE0000000000001' },
+        trace_id: '01TRACE0000000000000186',
+      },
+    })
+    mount()
+    await settle()
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.p12.runReadiness).textContent).toContain('أحدث نسخة دفع مجمّدة'))
+
+    fireEvent.click(screen.getByTestId(TESTIDS.p12.assemble))
+    await waitFor(() => expect(callsTo('POST', /^\/api\/settlements$/)).toHaveLength(1))
+    const notice = await waitFor(() => screen.getByTestId(TESTIDS.p12.transmittedDifferenceRefusal))
+    expect(notice.textContent).toContain('التحويل السابق كما أُرسل')
+    expect(notice.textContent).toContain('فروقات')
+    expect(notice.textContent).not.toMatch(/P-\d+/)
+  })
+
   it('does not let a stale sibling-department run block this person\'s frozen settlement slips', async () => {
     serveBase({ siblingDepartmentStale: true })
     serve('POST', /^\/api\/settlements$/, { body: { settlement: ASSEMBLED } })

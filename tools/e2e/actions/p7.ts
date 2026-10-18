@@ -17,7 +17,7 @@ export async function readCarriedDifferences(page: ActionPage, opts: ActionOptio
         }))),
       }
     }
-    const fallback = page.getByText(/(?:بانتظار الإقرار|مرتبط ببند فروقات لاحق|مُقرّ، بانتظار الربط بفروقات)/)
+    const fallback = page.getByText(/(?:بانتظار الإقرار|مرتبط ببند فروقات لاحق|مُقرّ، بانتظار الربط بفروقات|استُبدل بفرق أحدث)/)
     return {
       rows: await fallback.evaluateAll((items) => items.map((item) => ({
         id: item.getAttribute('data-row-key') ?? '',
