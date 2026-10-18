@@ -6,11 +6,16 @@ import {
 } from '@tanstack/react-query'
 import type {
   CreateLeaveBalanceOpeningInput,
+  CreateLeaveCorrectionInput,
   CreateLeaveRequestInput,
   CreateLeaveTypeInput,
   DecideLeaveRequestInput,
+  DecideLeaveCorrectionInput,
   DocumentKind,
   LeaveBalanceOpeningResponse,
+  LeaveCorrectionPreview,
+  LeaveCorrectionResponse,
+  LeaveCorrectionsResponse,
   LeaveBalancesResponse as ContractLeaveBalancesResponse,
   LeaveRequestApproveResponse,
   LeaveRequestResponse,
@@ -18,6 +23,7 @@ import type {
   LeaveTypeResponse,
   LeaveTypesResponse,
   PersonDocument,
+  ReasonListItemRow,
   UpdateLeaveTypeInput,
 } from '@tajwal/contracts'
 import type { LeaveRequestListTotals } from '@tajwal/contracts'
@@ -59,14 +65,20 @@ import type { PageParams } from './query-plumbing'
 
 export type {
   CreateLeaveBalanceOpeningInput,
+  CreateLeaveCorrectionInput,
   CreateLeaveRequestInput,
   CreateLeaveTypeInput,
   DecideLeaveRequestInput,
+  DecideLeaveCorrectionInput,
   DocumentKind,
   LeaveAccrualRule,
   LeaveAccrualWindow,
   LeaveBalanceOpeningResponse,
   LeaveBalanceRow,
+  LeaveCorrectionRow,
+  LeaveCorrectionPreview,
+  LeaveCorrectionResponse,
+  LeaveCorrectionsResponse,
   LeaveContiguityError,
   LeaveRequestApproveResponse,
   LeaveRequestResponse,
@@ -98,8 +110,84 @@ const KEYS = {
     ['leave', 'balances', person ?? null, asOf ?? null, page.page, page.limit] as const,
   requests: (person: string | null | undefined, asOf: string | null | undefined, status: string | undefined, page: PageParams) =>
     ['leave', 'requests', person ?? null, asOf ?? null, status ?? null, page.page, page.limit] as const,
+  corrections: (person: string | null | undefined, page: PageParams = OPTION_PAGE) =>
+    ['leave', 'corrections', person ?? null, page.page, page.limit] as const,
+  correctionPreview: (requestId: string | null | undefined) => ['leave', 'correction-preview', requestId ?? null] as const,
+  correctionReasons: () => ['leave', 'correction-reasons'] as const,
   /** The prefix every leave read shares — a write invalidates them together. */
   all: () => ['leave'] as const,
+}
+
+export function useLeaveCorrections(
+  person: string | null | undefined,
+  page: PageParams = OPTION_PAGE,
+): UseQueryResult<LeaveCorrectionsResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.corrections(person, page),
+      queryFn: () => api.get<LeaveCorrectionsResponse>(`/leave-corrections${qs({ person: person ?? undefined }, page)}`),
+      enabled: hasProvider && !!person,
+      ...keepPreviousWithin(person),
+    },
+    client,
+  )
+}
+
+export function useLeaveCorrectionPreview(requestId: string | null | undefined): UseQueryResult<LeaveCorrectionPreview, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.correctionPreview(requestId),
+      queryFn: () => api.get<LeaveCorrectionPreview>(`/leave-requests/${requestId}/correction-preview`),
+      enabled: hasProvider && !!requestId,
+    },
+    client,
+  )
+}
+
+export function useLeaveCorrectionReasons(): UseQueryResult<{ rows: ReasonListItemRow[] }, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.correctionReasons(),
+      queryFn: () => api.get<{ rows: ReasonListItemRow[] }>(`/lookups/leave-correction-reasons${qs({}, OPTION_PAGE)}`),
+      enabled: hasProvider,
+    },
+    client,
+  )
+}
+
+export function useProposeLeaveCorrection(): UseMutationResult<
+  LeaveCorrectionResponse,
+  ApiError,
+  { leaveRequestId: string; body: CreateLeaveCorrectionInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ leaveRequestId, body }) => api.post<LeaveCorrectionResponse>(`/leave-requests/${leaveRequestId}/corrections`, body),
+      onSuccess: () => { void client.invalidateQueries({ queryKey: KEYS.all() }) },
+    },
+    client,
+  )
+}
+
+export type LeaveCorrectionDecision = 'approve' | 'reject' | 'withdraw'
+
+export function useDecideLeaveCorrection(): UseMutationResult<
+  LeaveCorrectionResponse,
+  ApiError,
+  { correctionId: string; decision: LeaveCorrectionDecision; body: DecideLeaveCorrectionInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ correctionId, decision, body }) => api.post<LeaveCorrectionResponse>(`/leave-corrections/${correctionId}/${decision}`, body),
+      onSuccess: () => { void client.invalidateQueries({ queryKey: KEYS.all() }) },
+    },
+    client,
+  )
 }
 
 // ── the reads ────────────────────────────────────────────────────────────────

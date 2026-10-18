@@ -632,6 +632,18 @@ export const TESTIDS = {
   },
   p5: {
     balanceRow: 'p5-balance-row', unpaidDays: 'p5-unpaid-days', approvalError: 'p5-approval-error',
+    correctionOpen: (id: string) => `p5-correction-open-${id}`,
+    correctionDialog: 'dialog-p5-leave-correction', correctionKind: 'p5-correction-kind',
+    correctionRangeFrom: (index: number) => `p5-correction-range-from-${index}`,
+    correctionRangeTo: (index: number) => `p5-correction-range-to-${index}`,
+    correctionRangeRow: (index: number) => `p5-correction-range-row-${index}`,
+    correctionAddRange: 'p5-correction-add-range', correctionReason: 'p5-correction-reason',
+    correctionNote: 'p5-correction-note', correctionSubmit: 'p5-correction-submit',
+    correctionAttendance: 'p5-correction-attendance', pendingCorrectionRow: 'p5-pending-correction-row',
+    approveCorrection: (id: string) => `p5-correction-approve-${id}`,
+    rejectCorrection: (id: string) => `p5-correction-reject-${id}`,
+    correctionHistory: 'p5-correction-history',
+    correctionHistoryRow: (id: string) => `p5-correction-history-row-${id}`,
   },
   p6: {
     statusFilter: 'p6-status-filter', row: 'p6-row', request: 'p6-request',

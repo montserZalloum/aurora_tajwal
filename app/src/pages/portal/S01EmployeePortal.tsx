@@ -135,10 +135,11 @@ const LEAVE_STATUS_LABEL: Record<LeaveRequestStatus, string> = {
   approved: 'معتمدة',
   rejected: 'مرفوضة',
   cancelled: 'ملغاة',
+  superseded: 'استبدلت بتصحيح معتمد',
 }
 /** Narrower than `Tone` — `Callout`'s own tone union has no `purple`/`orange`/`cyan`/`pink`. */
 const LEAVE_STATUS_TONE: Record<LeaveRequestStatus, 'amber' | 'emerald' | 'red' | 'slate'> = {
-  requested: 'amber', approved: 'emerald', rejected: 'red', cancelled: 'slate',
+  requested: 'amber', approved: 'emerald', rejected: 'red', cancelled: 'slate', superseded: 'slate',
 }
 
 const ADVANCE_STATUS_LABEL: Record<AdvanceStatus, string> = {

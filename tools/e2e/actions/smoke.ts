@@ -62,6 +62,12 @@ if (only === 's1') {
   process.exit(0)
 }
 
+if (only === 'p5-leave-correction-actions') {
+  const { runP5LeaveCorrectionActionsSmoke } = await import('./smoke-p5-leave-correction-actions.js')
+  await runP5LeaveCorrectionActionsSmoke()
+  process.exit(0)
+}
+
 if (only === 'classification-run') {
   const { runClassificationRunSmoke } = await import('./smoke-classification-run.js')
   await runClassificationRunSmoke()
