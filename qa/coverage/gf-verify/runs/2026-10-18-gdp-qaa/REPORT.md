@@ -41,7 +41,7 @@ These are hand calculations from BR-10b, the Golden contract rates, roster hours
 
 - The five-case ledger is [`journey-log.md`](journey-log.md). Fixture, permissions, payroll state, and SQL evidence are under `data/`, `sql/`, and `screenshots/`.
 - Two T-1 diagnostic screenshots were removed because they exposed employee names and numbers. Their JSON and SQL readbacks use D aliases only. A scan of the retained JSON/SQL artifacts found no identity-key or UUID fields.
-- **Trace requirement not met in this checkpoint:** there are no full trace archives. The probe scripts used `evidence: 'none'`; the blocked journeys were not recorded as full traces. They must be captured on the continuation run with the trace archive sanitized before retention.
+- **Trace requirement not met — harness/evidence block:** there are no full trace archives. The probe scripts used `evidence: 'none'`; the blocked journeys were not recorded as full traces. They must be captured on the continuation run with the trace archive sanitized before retention.
 - Actions changed: `t1.createManualEntry` and `t1.adjustHours` now fail fast on a locked cell (or if the lock state is missing); the T-1 catalogue row was updated. No new action was added. `rtk pnpm -C tools/e2e typecheck` passed after this change. No product code changed.
 - Lane metrics are in [`data/lane-metrics.json`](data/lane-metrics.json). Relay result metadata is absent, so model and wall time are unavailable there; the brief requested gpt-6-luna/max. The benchmark row is in `qa/QA-PERFORMANCE-BENCHMARK.md`.
 
